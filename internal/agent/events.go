@@ -595,8 +595,13 @@ type SummaryEvent struct {
 	// before and after.
 	PreTokens  int
 	PostTokens int
-	// Err says why the summary could not be made. It is nil on success.
+	// Err says why the summary could not be made. It is nil on success,
+	// and when the summary was stopped.
 	Err error
+	// Stopped says the summary was stopped before it was made: the person
+	// stopped the turn, or a prompt stopped the work of a session left on
+	// its own. The conversation is as it was, and PostTokens is 0.
+	Stopped bool
 }
 
 // SideEvent says a side request has ended.

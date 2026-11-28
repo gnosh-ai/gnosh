@@ -216,7 +216,11 @@ func (g *fileLog) event(ev any) {
 	case *agent.DriverEvent:
 		g.logf("turn", "the check %s holds the turn open (%d in a row, checkpoint %v): %s", ev.Name, ev.Streak, ev.Checkpoint, ev.Objection)
 	case *agent.SummaryEvent:
-		g.logf("context", "summary %s (%s): %d tokens before, %d after%s", ev.Phase, ev.Trigger, ev.PreTokens, ev.PostTokens, failedWith(ev.Err))
+		stopped := ""
+		if ev.Stopped {
+			stopped = ", stopped"
+		}
+		g.logf("context", "summary %s (%s): %d tokens before, %d after%s%s", ev.Phase, ev.Trigger, ev.PreTokens, ev.PostTokens, stopped, failedWith(ev.Err))
 	case *agent.RoomEvent:
 		g.logf("context", "about %d tokens slid out of the view: %s", ev.Freed, ev.Notice)
 	case *agent.ContextEvent:

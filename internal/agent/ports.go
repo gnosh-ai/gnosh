@@ -310,6 +310,11 @@ type Entry struct {
 	Provider string
 	// Usage is the token count the provider reported for the request.
 	Usage core.Usage
+	// Estimate is, for an EntryAssistant, the loop's own estimate of the
+	// session's request the reply answers, which Usage is the provider's
+	// count of; 0 when it is not known. A session opened again ties its
+	// estimates to the newest such pair, as the process that wrote it had.
+	Estimate int
 	// StopReason is why an EntryAssistant's reply ended. A reply the model
 	// finished carries what the provider said. A reply that was cut short
 	// carries core.StopCancelled when the person stopped the turn, and

@@ -90,7 +90,12 @@ func (a *Agent) summarize(ctx context.Context, t *turn, trigger, instructions st
 			return
 		}
 		ev := &SummaryEvent{Phase: "end", Trigger: trigger, Part: which, PreTokens: pre, PostTokens: post}
-		if err != nil && !errors.Is(err, errStopped) {
+		switch {
+		case errors.Is(err, errStopped):
+			// Not "summarized, about 0 after" (the Mac Studio's screen, 27
+			// November, four times over while nothing had changed).
+			ev.Stopped = true
+		case err != nil:
 			ev.Err = err
 		}
 		a.emit(ev)

@@ -137,6 +137,7 @@ type loopFields struct {
 	Model       string            `json:"model,omitempty"`
 	Provider    string            `json:"provider,omitempty"`
 	Usage       *core.Usage       `json:"usage,omitempty"`
+	Est         int               `json:"est,omitempty"`
 	Silent      bool              `json:"silent,omitempty"`
 	BadInputs   map[string]string `json:"badInputs,omitempty"`
 	ToolName    string            `json:"tool,omitempty"`
@@ -225,6 +226,7 @@ func (l *sessionLog) encode(e agent.Entry) []transcript.Entry {
 		te = transcript.AssistantEntry(msg, e.StopReason)
 		usage := e.Usage
 		f.Model, f.Provider, f.Usage = e.Model, e.Provider, &usage
+		f.Est = e.Estimate
 		f.Silent, f.BadInputs, f.DurationNS = e.Silent, e.BadInputs, int64(e.Duration)
 	case agent.EntryResult:
 		te = transcript.UserEntry(core.Message{Blocks: []core.Block{core.ToolResultBlock(e.ToolUseID, e.Result)}}, transcript.SourceToolResults)
@@ -349,6 +351,7 @@ func decode(te *transcript.Entry) []agent.Entry {
 		if f.Usage != nil {
 			e.Usage = *f.Usage
 		}
+		e.Estimate = f.Est
 		e.Silent, e.BadInputs, e.Duration = f.Silent, f.BadInputs, time.Duration(f.DurationNS)
 	case agent.EntryResult:
 		for _, b := range te.Message.Blocks {

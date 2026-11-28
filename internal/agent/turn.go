@@ -731,7 +731,7 @@ func (a *Agent) storeReply(t *turn, rep *reply) error {
 	err := a.appendLog(Entry{
 		Kind: EntryAssistant, Turn: t.id, Message: rep.msg,
 		Model: rep.model.Info.ID, Provider: rep.model.Provider.Name(),
-		Usage: rep.usage, StopReason: rep.stop,
+		Usage: rep.usage, StopReason: rep.stop, Estimate: rep.est,
 		Silent: silent, BadInputs: rep.bad, Duration: rep.dur,
 	})
 	if err != nil {
@@ -789,7 +789,7 @@ func (a *Agent) storePartial(t *turn, rep *reply, m Model, why core.StopReason) 
 	entries := []Entry{{
 		Kind: EntryAssistant, Turn: t.id, Message: rep.msg,
 		Model: rep.model.Info.ID, Provider: rep.model.Provider.Name(),
-		Usage: rep.usage, StopReason: why,
+		Usage: rep.usage, StopReason: why, Estimate: rep.est,
 		Silent: silent, BadInputs: rep.bad, Duration: rep.dur,
 	}}
 	if !silent {

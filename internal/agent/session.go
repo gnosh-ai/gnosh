@@ -700,8 +700,46 @@ func (a *Agent) settle() error {
 	a.mu.Lock()
 	a.sent = a.sent || before
 	a.mu.Unlock()
+	a.reanchor()
 	a.settled = true
 	return nil
+}
+
+// reanchor ties the estimates of a session opened again to the provider's
+// count of its newest request, as they were tied in the process that sent
+// it (counted). Without it a reopened session goes by its estimate alone,
+// which ran a seventh over the provider's count on a long conversation (a
+// Mac Studio session, 27 November: 255,772 against llama.cpp's 222,855).
+// Past the point where room is made that started a summary of a
+// conversation that did not need one, and on a local model each try of it
+// was minutes of reading the whole conversation again. The newest reply of
+// the session's model that kept both its estimate and its count is taken;
+// none from before the newest summary, after which the count of the long
+// conversation is no guide (summarize).
+func (a *Agent) reanchor() {
+	m := a.setup().model
+	if a.anchor.ok || m.Provider == nil {
+		return
+	}
+	a.logMu.Lock()
+	defer a.unlockLog()
+	for e, err := range a.opts.Log.Recent(a.bg) {
+		if err != nil {
+			return
+		}
+		switch e.Kind {
+		case EntrySummary:
+			return
+		case EntryAssistant:
+			if e.Estimate <= 0 || e.Usage.PromptTokens() <= 0 {
+				continue // (written before replies kept their estimate)
+			}
+			if e.Model == m.Info.ID && e.Provider == m.Provider.Name() {
+				a.counted(e.Estimate, e.Usage, m)
+			}
+			return
+		}
+	}
 }
 
 // promptOf rebuilds a prompt from the blocks an entry kept of it.

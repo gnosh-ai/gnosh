@@ -715,6 +715,10 @@ func TestTurnEnds(t *testing.T) {
 	g.liveHas("* writing a summary of the conversation, to make room")
 	g.ev(&agent.SummaryEvent{Phase: "end", Trigger: "auto", PreTokens: 250000, PostTokens: 4500})
 	g.once("The conversation was summarized: about 250k tokens before, about 4.5k after.")
+	// A stopped summary says so, and not "summarized, about 0 after".
+	g.ev(&agent.SummaryEvent{Phase: "start", Trigger: "auto", PreTokens: 256000})
+	g.ev(&agent.SummaryEvent{Phase: "end", Trigger: "auto", PreTokens: 256000, Stopped: true})
+	g.once("The summary was stopped. The conversation is as it was.").committedLacks("about 0 after")
 	g.ev(&agent.RoomEvent{Freed: 41000, Notice: "popped `write the tests`: about 41k tokens left the model's view"})
 	g.once("note: popped `write the tests`: about 41k tokens left the model's view")
 	// One of gnosh's own prompts is not shown; the line that says why a

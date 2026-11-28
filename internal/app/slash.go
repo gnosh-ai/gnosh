@@ -529,6 +529,9 @@ func (l *live) slashCompact(ctx context.Context, c *SlashContext) error {
 		return errors.New("no summary was made: see the lines above for why")
 	case ev.Err != nil:
 		return fmt.Errorf("no summary was made: %w", ev.Err)
+	case ev.Stopped:
+		// (The session's notice has said so.)
+		return nil
 	}
 	c.Say("The conversation was summarized: about %s tokens before, about %s after.", tokenCount(ev.PreTokens), tokenCount(ev.PostTokens))
 	return nil

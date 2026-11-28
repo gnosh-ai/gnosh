@@ -37,7 +37,7 @@ func promptEntry(id, turn, text string) agent.Entry {
 func callEntry(turn, id, tool, input string) agent.Entry {
 	return agent.Entry{Kind: agent.EntryAssistant, Turn: turn, Model: "m", Provider: "p", StopReason: core.StopToolUse,
 		Message: core.Message{Role: core.RoleAssistant, Blocks: []core.Block{core.ToolUse(id, tool, json.RawMessage(input))}},
-		Usage:   core.Usage{InputTokens: 100, OutputTokens: 9}}
+		Usage:   core.Usage{InputTokens: 100, OutputTokens: 9}, Estimate: 110}
 }
 
 func resultEntry(turn, id, tool, text string) agent.Entry {
@@ -47,7 +47,7 @@ func resultEntry(turn, id, tool, text string) agent.Entry {
 func answerEntry(turn, text string) agent.Entry {
 	return agent.Entry{Kind: agent.EntryAssistant, Turn: turn, Model: "m", Provider: "p", StopReason: core.StopEndTurn,
 		Message: core.Message{Role: core.RoleAssistant, Blocks: []core.Block{core.Text(text)}},
-		Usage:   core.Usage{InputTokens: 120, OutputTokens: 4}}
+		Usage:   core.Usage{InputTokens: 120, OutputTokens: 4}, Estimate: 130}
 }
 
 // shape writes a conversation as one line per message: its role and what
@@ -125,7 +125,7 @@ func TestLogRoundTrip(t *testing.T) {
 				t.Errorf("the result read back: %+v", e)
 			}
 		case agent.EntryAssistant:
-			if e.Turn != "t1" || e.Model != "m" || e.Provider != "p" || e.Usage.InputTokens == 0 {
+			if e.Turn != "t1" || e.Model != "m" || e.Provider != "p" || e.Usage.InputTokens == 0 || e.Estimate == 0 {
 				t.Errorf("a reply read back: %+v", e)
 			}
 		}
@@ -161,6 +161,16 @@ func TestLogRoundTrip(t *testing.T) {
 	v2, _ := newSessionLog(again, prompt.Builtin()).View(ctx)
 	if !reflect.DeepEqual(v.Messages, v2.Messages) {
 		t.Errorf("the view read from the file differs from the one that was sent:\n%s\n---\n%s", shape(v.Messages), shape(v2.Messages))
+	}
+	// And the newest reply with its count and the estimate it was sent with,
+	// which a reopened session measures by.
+	for e := range newSessionLog(again, prompt.Builtin()).Recent(ctx) {
+		if e.Kind == agent.EntryAssistant {
+			if e.Estimate != 130 || e.Usage.InputTokens != 120 {
+				t.Errorf("the newest reply read back by a later process: estimate %d, usage %+v", e.Estimate, e.Usage)
+			}
+			break
+		}
 	}
 }
 

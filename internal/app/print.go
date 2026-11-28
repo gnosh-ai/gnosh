@@ -627,7 +627,7 @@ func (f *printer) Event(ev any) {
 		case ev.Phase == "start":
 			f.stderr("the conversation is being summarized to make room (%s).", ev.Trigger)
 			f.line(statusLine{Type: "system", Subtype: "status", UUID: newUUID(), SessionID: f.sessionID(), Status: ptr("compacting")})
-		case ev.Err == nil:
+		case ev.Err == nil && !ev.Stopped:
 			f.line(compactLine{Type: "system", Subtype: "compact_boundary", UUID: newUUID(), SessionID: f.sessionID(),
 				Metadata: compactMeta{Trigger: ev.Trigger, PreTokens: ev.PreTokens}})
 			f.line(statusLine{Type: "system", Subtype: "status", UUID: newUUID(), SessionID: f.sessionID()})

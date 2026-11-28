@@ -717,6 +717,12 @@ func (s *session) summary(ev *agent.SummaryEvent) {
 	case ev.Err != nil:
 		s.notice(agent.LevelWarning, fmt.Sprintf("No summary was made: %v", ev.Err))
 		s.setPhase(phWorking)
+	case ev.Stopped:
+		// (One asked for by hand says so itself, as the session's notice.)
+		if ev.Trigger != "manual" {
+			s.say("The summary was stopped. The conversation is as it was.")
+		}
+		s.setPhase(phWorking)
 	case ev.Part == "after":
 		// (The rewind that follows says what became of it.)
 		s.setPhase(phWorking)

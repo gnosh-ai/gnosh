@@ -6221,3 +6221,37 @@ or kept with the reason said (27).
     finding). sideExtraBody keeps every other side request (names,
     reviews, suggestions) off the conversation's slot too; a side question
     about the conversation (/btw) still goes where the conversation is.
+
+401. **A reopened session measures its conversation as the closed one
+    did, and a stopped summary says so.** Jae, 27 November 2026, after
+    restarting gnosh on the Mac Studio: "ssh studio is broken... it's
+    taking longer than it should", then, told the conversation was near
+    the end of its window: "what do you mean full? shouldn't happen." The
+    process he closed had measured the conversation by the server's count,
+    222,855 tokens, under the point where room is made (242,144 of
+    262,144). The new one had no count yet and went by its estimate, about
+    a seventh over: 255,772. The session stood in no frame, so there was
+    nothing to slide, and every prompt after the restart began a summary
+    of a conversation that fitted. The new build's system prompt was not
+    the old one's, so the server's saved reading was no use, and each try
+    began reading some 215K tokens again at about 400 a second: nine
+    minutes before the summary could begin. Each try the person stopped
+    was shown as "The conversation was summarized: about 256k tokens
+    before, about 0 after", though nothing had changed. Two things now.
+    Each reply keeps, beside the provider's count, the loop's estimate of
+    the request it answered (the session file's "est"), and a session
+    opened again ties its estimates to the newest such pair, as the
+    process that wrote them had: from a reply of the model the session
+    uses, and none from before the newest summary, after which the count
+    of the long conversation is no guide; a log written before this keeps
+    no estimates and is measured as before. And a summary that is stopped
+    ends as stopped (SummaryEvent.Stopped), not as a success with about 0
+    tokens after: "The summary was stopped. The conversation is as it
+    was." (a summary asked for by hand said so already, and still does,
+    once); print mode no longer writes a compact boundary for it. On the
+    Mac Studio the conversation's own requests now go to slot 0 by name
+    (extraBody {"id_slot": 0}), beside the side requests' slot 1 (item
+    400): the server had kept the conversation on slot 0 only by matching
+    its start, and after the restart nothing matched, so the tries went to
+    slot 2, jarvis's, and then to slot 1, each one starting again from
+    nothing.

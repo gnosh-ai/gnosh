@@ -492,6 +492,13 @@ gnosh has to estimate (text not yet sent), an estimate from characters is
 scaled by how far the last estimate was off; number-heavy text ran 1.44
 times the plain estimate on the AI box.
 
+A session opened again goes on from the count of its newest request: each
+reply keeps the estimate of the request it answered beside the provider's
+count, and a new process ties its estimates to the newest such pair, as the
+process that wrote them had (DECISIONS 401). Without it, a restart went by
+the estimate alone, a seventh over the count on a long conversation, and
+made room that was not needed.
+
 ### LOOP-53 It must hold under small windows too (P1)
 
 Jae, 2026-11-07, on a benchmark where the earlier gnosh ran a 32K-window

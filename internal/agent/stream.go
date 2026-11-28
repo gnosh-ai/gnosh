@@ -253,6 +253,7 @@ type reply struct {
 	dur    time.Duration
 	first  time.Duration
 	marker string // the stop marker the reply ended on, when it counted
+	est    int    // the loop's estimate of a main request, kept with its count
 }
 
 // empty reports whether nothing at all arrived.
@@ -311,6 +312,7 @@ func (a *Agent) exchange(ctx context.Context, t *turn, purpose string, req *core
 			a.rs = retryState{}
 			if purpose == "main" {
 				a.counted(est, rep.usage, m)
+				rep.est = est
 			}
 			return rep, nil
 		}

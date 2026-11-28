@@ -871,6 +871,9 @@ func TestManualCompact(t *testing.T) {
 	if len(r.log.of(EntrySummary)) != 1 {
 		t.Error("a stopped summary was stored")
 	}
+	if evs := eventsOf[*SummaryEvent](r.rec); len(evs) == 0 || !evs[len(evs)-1].Stopped || evs[len(evs)-1].Err != nil {
+		t.Errorf("the end of the stopped summary = %+v", evs)
+	}
 	if got := slices.ContainsFunc(notices(r.rec, LevelInfo), func(s string) bool { return strings.Contains(s, "The summary was stopped") }); !got {
 		t.Errorf("the person was not told: %v", notices(r.rec, ""))
 	}
@@ -941,4 +944,100 @@ func TestContextTooLongWithTheServersNumbers(t *testing.T) {
 	if len(warn) != 1 || !strings.Contains(warn[0], "against a window of 3,000") {
 		t.Errorf("warnings = %v", warn)
 	}
+}
+
+// A session opened again measures its conversation by the provider's count
+// of its newest request, as the process that sent it did, and not by its
+// estimate alone (reanchor). A Mac Studio session, 27 November 2026: the
+// estimate ran a seventh over llama.cpp's count, past the point where room
+// is made, and every prompt after the restart began a summary of a
+// conversation that fitted, minutes of the server's reading each time.
+func TestReopenedSessionKeepsTheCount(t *testing.T) {
+	const dense = 0.75 // the server counts three tokens for four estimated
+	setup := func(o *Options) {
+		o.Model.Info.ContextWindow = 10000 // room is made past 8,000
+		o.Tools = []core.Tool{fileTool(600)}
+	}
+	j := &job{want: 13}
+	r := newRig(t, setup)
+	r.model.honest, r.model.dense = true, dense
+	r.model.answer(j.respond)
+	if res := r.run("read the files"); res.Reason != EndCompleted {
+		t.Fatalf("result = %+v", res)
+	}
+	reqs := r.model.requests()
+	real := r.model.realTokens(reqs[len(reqs)-1])
+	if est := int(float64(real) / dense); j.summaryCount() != 0 || est <= 8000 || real >= 8000 {
+		t.Fatalf("the first process made %d summaries, its last request estimated %d and counted %d: the test needs neither summary nor count past 8,000, and the estimate past it",
+			j.summaryCount(), est, real)
+	}
+	for _, e := range r.log.of(EntryAssistant) {
+		if e.Estimate <= 0 {
+			t.Fatalf("a reply was stored without its estimate: %+v", e)
+		}
+	}
+
+	// reopen opens a session again on entries, as a new process would.
+	reopen := func(entries []Entry) (*rig, *job) {
+		l := newMemLog()
+		l.entries = entries
+		j := &job{} // done at once
+		r := newRig(t, func(o *Options) { setup(o); o.Log = l })
+		r.model.honest, r.model.dense = true, dense
+		r.model.answer(j.respond)
+		if res := r.run("thanks"); res.Reason != EndCompleted {
+			t.Fatalf("result = %+v", res)
+		}
+		return r, j
+	}
+	again, j2 := reopen(r.log.all())
+	if n := j2.summaryCount(); n != 0 {
+		t.Errorf("the session opened again made %d summaries of a conversation of %d tokens of a window of 10,000", n, real)
+	}
+	again.checkLog()
+
+	// Without the estimates (a log written before replies kept them), the
+	// estimate alone is past the point, and a summary is made: what the
+	// test above guards against.
+	var old []Entry
+	for _, e := range r.log.all() {
+		e.Estimate = 0
+		old = append(old, e)
+	}
+	if _, j3 := reopen(old); j3.summaryCount() == 0 {
+		t.Error("with no estimate kept, no summary was made: the test does not reach what it guards against")
+	}
+}
+
+// A summary that is stopped says so, and not that it was made with about 0
+// tokens after (the Mac Studio's screen, 27 November 2026, four times over
+// while the conversation stood as it was).
+func TestStoppedSummarySaysSo(t *testing.T) {
+	j := &job{want: 14}
+	reached := make(chan struct{})
+	j.summary = func(int, *core.Request) step { return step{at: once(reached), stall: true} }
+	r := newRig(t, func(o *Options) {
+		o.Model.Info.ContextWindow = 8000
+		o.Tools = []core.Tool{fileTool(600)}
+	})
+	r.model.honest = true
+	r.model.answer(j.respond)
+	done := make(chan TurnResult, 1)
+	go func() { done <- r.run("read fourteen files") }()
+	<-reached
+	r.a.Interrupt()
+	if res := <-done; res.Reason != EndStopped {
+		t.Fatalf("result = %+v", res)
+	}
+	events := eventsOf[*SummaryEvent](r.rec)
+	if len(events) != 2 || events[0].Phase != "start" || events[0].Trigger != "auto" {
+		t.Fatalf("summary events = %+v", events)
+	}
+	if end := events[1]; end.Phase != "end" || !end.Stopped || end.Err != nil || end.PostTokens != 0 {
+		t.Errorf("the end of a stopped summary = %+v", end)
+	}
+	if len(r.log.of(EntrySummary)) != 0 {
+		t.Error("a stopped summary was stored")
+	}
+	r.checkLog()
 }
