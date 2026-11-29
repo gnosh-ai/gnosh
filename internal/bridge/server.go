@@ -105,7 +105,37 @@ type session struct {
 	// line was said of since their last slide.
 	slidAt map[string]string
 	soon   map[string]bool
+	// slides counts, per frame, how many times a covered room has slid it
+	// without the frame being popped: a frame that keeps sliding is stuck,
+	// and after maxFrameSlides the bridge falls back to the host's own
+	// compaction so a run can never slide worse than it would compact
+	// (§10.4). popped says a frame the session stood in has been popped
+	// since the last push, and verifyTold that the back-at-root verify note
+	// has been given since.
+	slides     map[string]int
+	popped     bool
+	verifyTold bool
+	// toldStuck holds the frames the stuck-frame "split or pop" note was
+	// said of, said once before the frame hits its slide limit.
+	toldStuck map[string]bool
+	// keep, task and unsure are the kept facts (§10.6): whether the host
+	// asked for them, the task as the person last typed it, and what closed
+	// todos said they left unchecked. poppedSince says a pop came since the
+	// list was last shown, keptTold that it was shown at all, and
+	// instructed that the first push was told what a pop's result must carry.
+	keep        bool
+	task        string
+	unsure      []string
+	poppedSince bool
+	keptTold    bool
+	instructed  bool
 }
+
+// maxFrameSlides is how many times one frame may slide before the bridge
+// stops sliding it and leaves room-making to the host's compaction. A frame
+// that has slid this many times without being popped is not making progress
+// a slide can help (one round-2 run slid a single frame 44 times).
+const maxFrameSlides = 6
 
 // New makes a Server.
 func New(o Options) *Server {
@@ -306,6 +336,20 @@ func (s *Server) call(ctx context.Context, req Request) Reply {
 	if rep.Content == nil {
 		rep.Content = []core.Block{}
 	}
+	// The session's first push is told what a pop's result must carry: only
+	// the result stays, so the task's requirements and what is unchecked
+	// must be in it (§10.6).
+	s.mu.Lock()
+	if ss.keep && !ss.instructed {
+		for _, f := range rep.Frames {
+			if f.Kind == "push" {
+				ss.instructed = true
+				rep.Content = append(rep.Content, core.Text(keepInstruction))
+				break
+			}
+		}
+	}
+	s.mu.Unlock()
 	return rep
 }
 
@@ -320,7 +364,17 @@ func (s *Server) apply(ss *session, f Frame) {
 			ss.pushedAt = map[string]int{}
 		}
 		ss.pushedAt[f.ID] = ss.used
+		ss.verifyTold = false
 	case "pop":
+		ss.popped = true
+		ss.poppedSince = true
+		if ss.keep {
+			ss.unsure = append(ss.unsure, unsureOf(f.Result)...)
+			if len(ss.unsure) > 6 {
+				ss.unsure = ss.unsure[len(ss.unsure)-6:]
+			}
+		}
+		delete(ss.slides, f.ID)
 		for i := len(ss.stack) - 1; i >= 0; i-- {
 			if ss.stack[i] == f.ID {
 				ss.stack = ss.stack[:i]
