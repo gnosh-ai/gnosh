@@ -29,7 +29,9 @@ func isSummaryRequest(r apptest.Request) bool {
 
 // With a small context window, a conversation that outgrows it is made to
 // fit before each request goes out: no request is ever larger than the
-// window the server reported, and the work carries on.
+// window the server reported, and the work carries on. The session stands
+// in no frame, and the root is a frame too (DECISIONS 402), so the room is
+// made by sliding its oldest rounds out, not by a summary.
 func TestContextWindowIsNeverExceeded(t *testing.T) {
 	const window = 16000
 	w := apptest.NewWorld(t)
@@ -61,10 +63,13 @@ func TestContextWindowIsNeverExceeded(t *testing.T) {
 			summaries++
 		}
 	}
-	if summaries == 0 {
-		t.Errorf("the conversation outgrew the window and no room was made")
+	if summaries != 0 {
+		t.Errorf("%d summaries were made, where the root's oldest rounds should have slid out", summaries)
 	}
-	has(t, "stderr", r.err, "summarized")
+	if !strings.Contains(r.err, "slid the oldest part of the conversation") {
+		t.Errorf("the conversation outgrew the window and no room was made; stderr:\n%s", r.err)
+	}
+	hasNot(t, "stderr", r.err, "summarized")
 	checkSession(t, w, w.Sessions()[0])
 }
 

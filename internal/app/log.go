@@ -547,9 +547,10 @@ func (l *sessionLog) Recent(ctx context.Context) iter.Seq2[agent.Entry, error] {
 }
 
 // MakeRoom takes the oldest part of the conversation out of the view
-// without a summary, when the session stands in frames: the slide. The
-// slide is recorded in the file before MakeRoom returns, so that every
-// later view cuts the same place.
+// without a summary: the slide. It cuts in the frames the session stands
+// in, or, standing in none, in the root, which is a frame too (DECISIONS
+// 402). The slide is recorded in the file before MakeRoom returns, so that
+// every later view cuts the same place.
 func (l *sessionLog) MakeRoom(ctx context.Context, req agent.RoomRequest) (agent.Room, error) {
 	l.mu.Lock()
 	keep := l.prompts[req.Protect]
@@ -569,7 +570,7 @@ func (l *sessionLog) MakeRoom(ctx context.Context, req agent.RoomRequest) (agent
 		return agent.Room{}, fmt.Errorf("the slide could not be recorded: %w", err)
 	}
 	var room agent.Room
-	var told []prompt.Slide
+	var told, root []prompt.Slide
 	var notices []string
 	names := fstools.Defaults()
 	for _, c := range cuts {
@@ -587,14 +588,23 @@ func (l *sessionLog) MakeRoom(ctx context.Context, req agent.RoomRequest) (agent
 		case c.Before != "":
 			told = append(told, prompt.Slide{Frame: c.Before, Before: true, Files: files})
 			notices = append(notices, fmt.Sprintf("slid what came before `%s`: about %s tokens out of the model's context, instead of compacting", c.Before, tokenCount(c.Tokens)))
+		default:
+			root = append(root, prompt.Slide{Root: true, Files: files})
+			notices = append(notices, fmt.Sprintf("slid the oldest part of the conversation: about %s tokens out of the model's context, instead of compacting", tokenCount(c.Tokens)))
 		}
 	}
 	room.Notice = strings.Join(notices, "; ")
 	// A prompt a person typed is about to carry the frame line, which
 	// tells the model of the slide. At every other moment the model is
-	// told here.
-	if req.Moment != agent.RoomBeforePrompt && l.texts != nil {
-		room.Reminder = l.texts.SlideLine(told)
+	// told here, and of the root's at every moment: the frame line names
+	// only the frames on the stack, and at the root there is none.
+	if l.texts != nil {
+		switch {
+		case req.Moment != agent.RoomBeforePrompt:
+			room.Reminder = l.texts.SlideLine(append(told, root...))
+		case len(root) > 0:
+			room.Reminder = l.texts.SlideLine(root)
+		}
 	}
 	for _, f := range l.slid {
 		func() {

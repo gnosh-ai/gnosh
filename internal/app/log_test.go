@@ -327,12 +327,48 @@ func TestLogSlideMakesRoom(t *testing.T) {
 	raw, _ := os.ReadFile(ts.Path())
 	has(t, "the session's file", string(raw), `"slide"`)
 
-	// With no frame to slide in, there is no room to give: the loop then
-	// goes on to a summary.
+	// With no frame, the root is the frame (DECISIONS 402): its oldest
+	// rounds go, and since no frame line will name them, the model is told
+	// by a note even before a prompt the person typed.
+	rootLog, rootTS, _ := newTestLog(t)
+	if err := rootLog.Append(ctx, promptEntry("p1", "t1", "look into the logs")); err != nil {
+		t.Fatal(err)
+	}
+	for i := 1; i <= 12; i++ {
+		id := fmt.Sprintf("r%d", i)
+		if err := rootLog.Append(ctx, callEntry("t1", id, "Bash", `{"command":"step"}`), resultEntry("t1", id, "Bash", fmt.Sprintf("look %d: %s", i, filler))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := rootLog.Append(ctx, answerEntry("t1", "Here is what the logs say.")); err != nil {
+		t.Fatal(err)
+	}
+	if stack := rootTS.Stack(); len(stack) != 0 {
+		t.Fatalf("the session stands in %+v", stack)
+	}
+	room, err = rootLog.MakeRoom(ctx, agent.RoomRequest{Need: 2000, Moment: agent.RoomBeforePrompt, EstimateMessage: estimate})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if room.Freed < 2000 {
+		t.Fatalf("a session in no frame freed %d tokens, want at least the 2000 asked for", room.Freed)
+	}
+	has(t, "the line for the person", room.Notice, "the oldest part of the conversation", "instead of compacting")
+	has(t, "the line for the model", room.Reminder, "Earlier rounds of this conversation left your context")
+	rooted, _ := rootLog.View(ctx)
+	got = shape(rooted.Messages)
+	has(t, "the view after the root's slide", got, "look into the logs", "look 1:", "look 12:", "Here is what the logs say.")
+	hasNot(t, "the view after the root's slide", got, "look 2:")
+	if err := transcript.Check(rooted.Messages); err != nil {
+		t.Errorf("the view after the root's slide is not a conversation a provider accepts: %v", err)
+	}
+
+	// A root with no round of tools has nothing to cut: the loop then goes
+	// on to a summary.
 	plain, _, _ := newTestLog(t)
 	plain.Append(ctx, promptEntry("p1", "t1", "hello"), answerEntry("t1", strings.Repeat("words ", 2000)))
 	if room, err := plain.MakeRoom(ctx, agent.RoomRequest{Need: 500, Moment: agent.RoomBeforePrompt, EstimateMessage: estimate}); err != nil || room.Freed != 0 {
-		t.Errorf("a session without frames gave room: %+v, %v", room, err)
+		t.Errorf("a session with no rounds gave room: %+v, %v", room, err)
 	}
 }
 

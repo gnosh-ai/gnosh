@@ -376,12 +376,17 @@ func TestViewProperties(t *testing.T) {
 			}
 		}
 
-		// The stack is the same either way, and with no frame nothing slides.
+		// The stack is the same either way, and with no frame only the root
+		// slides: the root is a frame too (DECISIONS 402).
 		if len(info0.Stack) != len(info1.Stack) {
 			fail("the stack is %+v plain and %+v slid", info0.Stack, info1.Stack)
 		}
-		if len(info0.Stack) == 0 && len(info1.NewSlides) > 0 {
-			fail("slides were planned with no frame on the stack: %q", slideRefs(info1.NewSlides))
+		if len(info0.Stack) == 0 {
+			for _, c := range info1.Cuts {
+				if c.Planned && (c.Frame != "" || c.Before != "") {
+					fail("with no frame on the stack a slide named one: %+v", c)
+				}
+			}
 		}
 
 		// The first message of the conversation stays.

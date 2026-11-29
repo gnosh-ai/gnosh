@@ -6,8 +6,7 @@ package transcript
 // (op "slide"), so that every later view cuts the same place.
 
 // planSlides picks, applies and returns the cuts of a slide that frees at
-// least need tokens, or as much as can go. It cuts nothing when the
-// session stands in no frame.
+// least need tokens, or as much as can go.
 //
 // What goes, in order, until enough is freed:
 //
@@ -16,6 +15,11 @@ package transcript
 //	(b) each frame that has a frame above it, from the bottom: its whole
 //	    body, from its push round to the next frame's push;
 //	(c) the oldest rounds of the frame the session stands in.
+//
+// The root is a frame too. A session that stands in no frame has the
+// oldest rounds of its root cut, from the summary (or the start) on, as
+// (a) cuts them before a first frame, and its newest rounds kept as (c)
+// keeps a frame's (DECISIONS 402: "it should always operate in a frame").
 //
 // Every cut starts after a round that stays (the first round of the
 // region, or the frame's push round) and ends before a reply with a tool
@@ -27,7 +31,7 @@ package transcript
 // as well. The walk stops at the first frame whose push the model no
 // longer has.
 func (c *conv) planSlides(st *derived, need int, opts ViewOptions) []cut {
-	if need <= 0 || len(st.stack) == 0 {
+	if need <= 0 {
 		return nil
 	}
 	keep := max(opts.KeepRounds, 1)
@@ -40,23 +44,27 @@ func (c *conv) planSlides(st *derived, need int, opts ViewOptions) []cut {
 		}
 		push = append(push, f.row)
 	}
-	if len(push) == 0 {
+	if len(st.stack) > 0 && len(push) == 0 {
 		return nil
 	}
 
 	var out []cut
 	// slide cuts from after anchor's round to before until, and reports
 	// whether enough has now been freed. i is the frame of the stack whose
-	// start is cut, or -1 for the rounds before the first frame.
+	// start is cut, or -1 for the rounds before the first frame (with no
+	// frame, the root's own).
 	slide := func(i, anchor, until int) bool {
 		if until < 0 || c.entries[c.rows[anchor].ent].UUID == "" || c.entries[c.rows[until].ent].UUID == "" {
 			return false
 		}
 		ct := cut{kind: OpSlide, ent: -1, pushEnt: -1, at: len(c.rows), noteRow: -1, turn: len(c.rows), live: true, lo: -1, hi: -1}
-		if i >= 0 {
+		switch {
+		case i >= 0:
 			ct.frame, ct.of = st.stack[i].id, st.stack[i].ent
-		} else {
+		case len(st.stack) > 0:
 			ct.of, ct.before = st.stack[0].ent, st.stack[0].id
+		default:
+			ct.live = false // the root's: no frame on the stack names it
 		}
 		c.bound(&ct, anchor, until, st.stack)
 		if ct.from >= ct.to || c.span(ct.from, ct.to) == 0 {
@@ -69,6 +77,27 @@ func (c *conv) planSlides(st *derived, need int, opts ViewOptions) []cut {
 		}
 		need -= ct.tokens
 		return need <= 0
+	}
+
+	// The root, when the session stands in no frame: its oldest rounds go
+	// as the rounds before a first frame do in (a), the turns before the
+	// prompt first and then the turn's own, and its newest stay as a
+	// frame's do in (c).
+	if len(st.stack) == 0 {
+		end := len(c.rows)
+		if prompt >= c.start {
+			if a := c.firstRound(c.start, prompt-1); a >= 0 {
+				if slide(-1, a, c.partial(a, prompt-1, prompt, need, 1)) {
+					return out
+				}
+			}
+			if a := c.firstRound(prompt+1, end-1); a >= 0 {
+				slide(-1, a, c.partial(a, end-1, end, need, keep))
+			}
+		} else if a := c.firstRound(c.start, end-1); a >= 0 {
+			slide(-1, a, c.partial(a, end-1, end, need, keep))
+		}
+		return out
 	}
 
 	// (a) The rounds before the first frame.

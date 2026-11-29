@@ -83,46 +83,160 @@ const specNested = `
 `
 
 // Section 8.1: "At the point where the session would be compacted, standing
-// in frames, gnosh cuts instead of summarizing ... Compaction remains only
-// with no frame to cut." And 8.2: "If nothing can slide, the ordinary
-// compaction decision runs."
-func TestSpec8_1_OnlyASessionInFramesSlides(t *testing.T) {
+// in frames, gnosh cuts instead of summarizing." The root is a frame too
+// (DECISIONS 402; Jae, 28 November 2026: "the whole thing about gnosh is no
+// compaction" and "it should always operate in a frame"): a session that
+// stands in no frame, having entered none or left the last, slides its own
+// oldest rounds. And 8.2: "If nothing can slide, the ordinary compaction
+// decision runs."
+func TestSpec8_1_TheRootIsAFrameToo(t *testing.T) {
 	const rounds = `
 		prompt go
-		call t1:Read
+		@a1 call t1:Read
 		results t1
-		call t2:Read
+		@a2 call t2:Read
 		results t2
-		call t3:Read
+		@a3 call t3:Read
 		results t3
 	`
-	if refs, _, _, _ := slid(t, rounds, 1000, ""); len(refs) != 0 {
-		t.Errorf("a session in no frame slid %q", refs)
+	root := func(t *testing.T, cuts []Cut) {
+		t.Helper()
+		for _, c := range cuts {
+			if c.Frame != "" || c.Before != "" || c.Live {
+				t.Errorf("a slide of the root named a frame: %+v", c)
+			}
+		}
 	}
-	if refs, _, _, _ := slid(t, rounds+`
-		call t4:gnovm_run
-		results t4
-		push A t4
-		call t5:Edit
-		results t5
-	`, 1000, ""); len(refs) == 0 {
-		t.Errorf("a session in a frame did not slide")
-	}
-	// A frame entered and left again is no frame to cut.
-	if refs, _, _, _ := slid(t, rounds+`
-		call t4:gnovm_run
-		results t4
-		push A t4
-		call t5:Edit
-		results t5
-		call t6:gnovm_run
-		results t6
-		pop A t6 done
-		call t7:Read
-		results t7
-	`, 1000, ""); len(refs) != 0 {
-		t.Errorf("a session that left its frame slid %q", refs)
-	}
+	t.Run("a session in no frame slides its root", func(t *testing.T) {
+		refs, cuts, view, _ := slid(t, rounds, 1000, "")
+		if !reflect.DeepEqual(refs, []string{"- a1 a3"}) || freed(cuts) != 20 {
+			t.Errorf("slides = %q freeing %d", refs, freed(cuts))
+		}
+		root(t, cuts)
+		// Its first round stays as a push round does, and its newest.
+		if want := tidy(`
+			U: go
+			A: call(t1)
+			U: result(t1)*
+			A: call(t3)
+			U: result(t3)
+		`); view != want {
+			t.Errorf("view:\n%s\n--- want ---\n%s", view, want)
+		}
+	})
+	t.Run("a session in a frame slides as before", func(t *testing.T) {
+		refs, cuts, _, _ := slid(t, rounds+`
+			@a4 call t4:gnovm_run
+			results t4
+			push A t4
+			@a5 call t5:Edit
+			results t5
+		`, 1000, "")
+		if len(refs) == 0 || cuts[0].Before != "A" {
+			t.Errorf("slides = %q, cuts %+v", refs, cuts)
+		}
+	})
+	t.Run("a session that left its frame slides its root", func(t *testing.T) {
+		refs, cuts, view, _ := slid(t, rounds+`
+			@a4 call t4:gnovm_run
+			results t4
+			push A t4
+			@a5 call t5:Edit
+			results t5
+			@a6 call t6:gnovm_run
+			results t6
+			pop A t6 done
+			@a7 call t7:Read
+			results t7
+		`, 1000, "")
+		if !reflect.DeepEqual(refs, []string{"- a1 a7"}) {
+			t.Errorf("slides = %q", refs)
+		}
+		root(t, cuts)
+		if want := tidy(`
+			U: go
+			A: call(t1)
+			U: result(t1)*
+			A: call(t7)
+			U: result(t7)
+		`); view != want {
+			t.Errorf("view:\n%s\n--- want ---\n%s", view, want)
+		}
+	})
+	t.Run("at the root the prompt being answered stays", func(t *testing.T) {
+		refs, cuts, view, _ := slid(t, `
+			prompt first look around
+			@a1 call t1:Read
+			results t1
+			@a2 call t2:Read
+			results t2
+			@a3 call t3:Read
+			results t3
+			say here is what I found
+			@q prompt now fix it
+			@a4 call t4:Read
+			results t4
+			@a5 call t5:Read
+			results t5
+			@a6 call t6:Read
+			results t6
+		`, 1000, "q")
+		// The turns before the prompt first, then the turn's own rounds,
+		// as before a first frame (8.3 (a)).
+		if !reflect.DeepEqual(refs, []string{"- a1 a3", "- a4 a6"}) || freed(cuts) != 40 {
+			t.Errorf("slides = %q freeing %d", refs, freed(cuts))
+		}
+		root(t, cuts)
+		if want := tidy(`
+			U: first look around
+			A: call(t1)
+			U: result(t1)*
+			A: call(t3)
+			U: result(t3)
+			A: here is what I found
+			U: now fix it
+			A: call(t4)
+			U: result(t4)*
+			A: call(t6)
+			U: result(t6)
+		`); view != want {
+			t.Errorf("view:\n%s\n--- want ---\n%s", view, want)
+		}
+	})
+	t.Run("a recorded slide of the root stays the root's when a frame is entered after it", func(t *testing.T) {
+		msgs, info := mustView(t, script(t, rounds+`
+			slide - @a1 @a3
+			@a4 call t4:gnovm_run
+			results t4
+			push A t4
+			@a5 call t5:Edit
+			results t5
+		`), ViewOptions{Estimate: ten, Trace: true})
+		if got := render(msgs); strings.Contains(got, "call(t2)") {
+			t.Errorf("the recorded slide no longer cuts:\n%s", got)
+		}
+		var slides []Cut
+		for _, c := range info.Cuts {
+			if c.Kind == OpSlide {
+				slides = append(slides, c)
+			}
+		}
+		if len(slides) != 1 || slides[0].Tokens != 20 {
+			t.Fatalf("cuts = %+v", info.Cuts)
+		}
+		root(t, slides)
+	})
+	t.Run("with nothing between the root's first and newest rounds nothing slides", func(t *testing.T) {
+		if refs, _, _, _ := slid(t, `
+			prompt go
+			call t1:Read
+			results t1
+			call t2:Read
+			results t2
+		`, 1000, ""); len(refs) != 0 {
+			t.Errorf("slid %q", refs)
+		}
+	})
 }
 
 // Section 8.3 (a): "First: the rounds before the first frame ... The

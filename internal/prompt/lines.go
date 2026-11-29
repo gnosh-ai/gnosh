@@ -163,6 +163,9 @@ type Slide struct {
 	// Before set, the rounds that came before it was entered.
 	Frame  string
 	Before bool
+	// Root is set, and Frame empty, for the oldest rounds of a session that
+	// stood in no frame: the root is a frame too, and they are its.
+	Root bool
 	// Files are the files the rounds that went had edited, as the model
 	// is told of them, so that it does not go back to work it has done.
 	Files []string
@@ -205,10 +208,10 @@ func (s *Set) slides(list []Slide) string {
 	var out []string
 	for _, sl := range list {
 		id := oneLine(sl.Frame, maxName)
-		if id == "" {
+		if id == "" && !sl.Root {
 			continue
 		}
-		vals := values{"show": id}
+		vals := values{}
 		if len(sl.Files) > 0 {
 			files := make([]string, len(sl.Files))
 			for i, f := range sl.Files {
@@ -216,10 +219,13 @@ func (s *Set) slides(list []Slide) string {
 			}
 			vals["files"] = strings.Join(files, ", ")
 		}
-		if sl.Before {
-			vals["before"] = id
-		} else {
-			vals["frame"] = id
+		switch {
+		case id == "":
+			vals.flag("root", true)
+		case sl.Before:
+			vals["show"], vals["before"] = id, id
+		default:
+			vals["show"], vals["frame"] = id, id
 		}
 		out = append(out, s.bare(textSlide, vals))
 	}

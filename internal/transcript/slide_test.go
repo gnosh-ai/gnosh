@@ -319,7 +319,9 @@ func TestSlide(t *testing.T) {
 			tokens: 130,
 		},
 		{
-			name: "outside any frame nothing slides: that is left to a summary",
+			// The root is a frame too (DECISIONS 402): its first round stays
+			// as a frame's push round does, and its newest as a frame's.
+			name: "outside any frame the root slides",
 			src: `
 				prompt go
 				call t1
@@ -333,13 +335,34 @@ func TestSlide(t *testing.T) {
 			want: `
 				U: go
 				A: call(t1)
-				U: result(t1)
-				A: call(t2)
-				U: result(t2)
+				U: result(t1)*
 				A: call(t3)
 				U: result(t3)
 			`,
-			tokens: 70,
+			slides: []string{"- e2 e6"},
+			tokens: 50,
+			over:   true,
+		},
+		{
+			// What is left to a summary: a root with nothing between the
+			// round that stays first and the newest.
+			name: "a root of two rounds cannot slide",
+			src: `
+				prompt go
+				call t1
+				results t1
+				call t2
+				results t2
+			`,
+			opts: ViewOptions{Budget: 20},
+			want: `
+				U: go
+				A: call(t1)
+				U: result(t1)
+				A: call(t2)
+				U: result(t2)
+			`,
+			tokens: 50,
 			over:   true,
 		},
 		{

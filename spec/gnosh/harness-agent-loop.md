@@ -469,8 +469,9 @@ room to be written.)
 Order of remedies:
 
 1. **Frames**: finished todos are already out of the context (`frames.md`).
-2. **The slide**: where the session stands in frames, the oldest rounds
-   leave, with no summary (`frames.md`).
+2. **The slide**: the oldest rounds leave, with no summary, in the frames
+   the session stands in, or in the root when it stands in none: the root
+   is a frame too (`frames.md` §8.1, DECISIONS 402).
 3. **A summary**, only when there is nothing to slide (LOOP-60).
 
 ### LOOP-51 An unknown window is a small one (P0)

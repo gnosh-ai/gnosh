@@ -145,7 +145,8 @@ type Cut struct {
 	Above []string
 	// Before is, for a slide of the rounds before the first frame, the
 	// frame that was at the bottom of the stack then: the frame the
-	// slide's line names.
+	// slide's line names. A slide of the root, made while the session
+	// stood in no frame, has neither Frame nor Before.
 	Before string
 	// Between counts the messages that lie between the two rounds, apart
 	// from the spared prompts and what continues a summary, whether or not

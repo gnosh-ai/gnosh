@@ -166,6 +166,61 @@ func TestSlideInsteadOfASummary(t *testing.T) {
 	has(t, "the frame line", frameLine, "The start of `"+todo+"` left your context to make room")
 }
 
+// The slide at the root, end to end. The root is a frame too (DECISIONS
+// 402; Jae, 28 November 2026: "it should always operate in a frame"): a
+// session that never enters a todo and fills its window gets no summary
+// either. The oldest rounds of the root leave the model's view, its first
+// round and its newest stay, the model is told before its next reply, and
+// the person is told.
+func TestSlideAtTheRootInsteadOfASummary(t *testing.T) {
+	read := func(name string) map[string]any { return map[string]any{"file_path": name} }
+	w := newWorld(t,
+		reply(call("c1", "Read", read("alpha.txt"))),
+		reply(call("c2", "Read", read("bravo.txt"))),
+		reply(call("c3", "Read", read("charlie.txt"))),
+		reply(call("c4", "Read", read("delta.txt"))),
+		says("I read the four files."),
+	)
+	for _, name := range []string{"alpha", "bravo", "charlie", "delta"} {
+		w.Write(name+".txt", filler(name, 6000))
+	}
+	// Room above what the session starts with for two and a half of the
+	// files: the third read takes it over the point, and so does the
+	// fourth.
+	window := ((startTokens(t, "read the four files")+4000)*5 + 3) / 4
+	point := pointOf(window)
+	w.Model.SetWindow(window)
+	r := w.run("-y", "-p", "read the four files")
+	r.wantCode(t, 0)
+	w.script.done()
+	reqs := w.script.requests()
+	if len(reqs) != 5 {
+		t.Fatalf("the run made %d requests, want 5: a slide asks no model for anything", len(reqs))
+	}
+	for i, req := range reqs {
+		wellFormed(t, fmt.Sprintf("request %d", i), req)
+		if size := len(req.Body) / 4; size >= point {
+			t.Errorf("request %d is about %d tokens, and room is made at %d", i, size, point)
+		}
+	}
+
+	// The prompt and the first round stay, as a frame's push round does,
+	// and so does the newest; what came between went.
+	last := string(reqs[4].Body)
+	has(t, "the last request", last, "read the four files", "alpha line 0005", "delta line 0005")
+	hasNot(t, "the last request", last, "bravo line 0005", "charlie line 0005")
+
+	// The model is told before its next reply, in gnosh's own words.
+	told := prompt.Builtin().SlideLine([]prompt.Slide{{Root: true}})
+	if got := lastUser(t, reqs[4]); got != told {
+		t.Errorf("what the model was told of the slide:\n%s\nwant:\n%s", got, told)
+	}
+
+	// The person is told, and nothing was summarized.
+	has(t, "stderr", r.err, "slid the oldest part of the conversation: about ", " tokens out of the model's context, instead of compacting")
+	hasNot(t, "stderr", r.err, "summar")
+}
+
 // A slide whose rounds edited files names them, so that the model does not
 // go back over work it has done (box 2, 16 November: a todo over sixteen
 // files slid thirteen times while the model read them again).

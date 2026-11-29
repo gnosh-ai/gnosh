@@ -6255,3 +6255,29 @@ or kept with the reason said (27).
     its start, and after the restart nothing matched, so the tries went to
     slot 2, jarvis's, and then to slot 1, each one starting again from
     nothing.
+
+402. **The root is a frame too: a session in no frame slides instead of
+    being summarized.** Jae, 28 November 2026, told why the Mac Studio's
+    gnosh had made a summary the night before (item 401): "look, the
+    whole thing about gnosh is no compaction. why is it compacting", and,
+    offered a slide for a session that stands in no frame: "it should
+    always operate in a frame." The session had grown for hours outside
+    any todo. After its last todo was popped (27 November, 16:45 UTC)
+    the model went on at the root, and the conversation grew from 146K
+    to 210K tokens in two hours with no frame open. The slide cut
+    only in the frames a session stood in, so at the point (242,144 of
+    262,144) there was nothing to cut, and the summary ran. Now the root
+    counts as a frame. A session that stands in no frame, having entered
+    none or left the last, slides the oldest rounds of its root as the
+    rounds before a first frame slide (frames.md §8.3 (r)): its first
+    round stays as the anchor, the turns before the prompt being answered
+    go before the turn's own rounds, and the newest stay. The slide entry
+    names no frame, and a recorded one stays the root's when a frame is
+    entered later. No frame line names the root, so the model is told by
+    a note of its own at every moment, before a typed prompt too:
+    "Earlier rounds of this conversation left your context to make room;
+    what you kept in mem is still there, and mem.Show() has its outline."
+    The person reads "slid the oldest part of the conversation: about N
+    tokens out of the model's context, instead of compacting". A summary
+    is left for what has nothing to cut: a round bigger than the window,
+    or a root with no round between its first and its newest.

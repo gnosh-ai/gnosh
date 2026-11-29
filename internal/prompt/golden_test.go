@@ -161,6 +161,8 @@ func goldenFiles() []goldenFile {
 					{"after two slides", s.FrameLine(goldenStack, []Slide{{Frame: "fix-flaky", Before: true}, {Frame: "fix-flaky"}})},
 					{"a slide told of by itself", s.SlideLine([]Slide{{Frame: "fix-flaky", Before: true}})},
 					{"at the root", s.FrameLine(nil, nil) + s.SlideLine(nil)},
+					{"a slide of the root", s.SlideLine([]Slide{{Root: true}})},
+					{"a slide of the root, where files were edited", s.SlideLine([]Slide{{Root: true, Files: []string{"internal/net/listen.go"}}})},
 				}
 			},
 		},

@@ -434,6 +434,15 @@ leaves the model's context, "since mem holds the plan, the results and the
 thoughts", and the model is told so. **No summary is written and no model
 call is made.** "Compaction remains only with no frame to cut."
 
+**The root is a frame too** (DECISIONS 402). Jae, 2026-11-28, after the Mac
+Studio's session had grown for hours outside any todo and was summarized:
+"the whole thing about gnosh is no compaction. why is it compacting", and
+"it should always operate in a frame." A session that stands in no frame,
+having entered none or left the last, slides the oldest rounds of its
+root (§8.3). Compaction remains only where nothing is left to cut: a
+round bigger than the window, or a root with no round between its first
+and its newest.
+
 ### 8.2 When it is tried
 
 At the two points where a session would be summarized:
@@ -453,8 +462,8 @@ At either point, with
 - `W` = the model's context window (the harness's fallback window when the
   model's is not known),
 
-if `T − E > P` and the session stands in at least one frame, try a slide
-that frees `need = (T − E) − P + W/10`. "The slide frees what is over the
+if `T − E > P`, try a slide that frees `need = (T − E) − P + W/10`, in
+the frames the session stands in or, standing in none, in the root. "The slide frees what is over the
 point as asked and a tenth of the window besides, so the rounds that follow
 have room."
 
@@ -506,6 +515,22 @@ prompt, when the prompt lies in its body).
 The walk stops, with no slide, at the first frame whose push row is not
 among the rows. When that is the bottom frame, (a) is skipped as well.
 
+**(r) At the root, with no frame on the stack**, the whole region from the
+last summary (or the session's start) is the root's, and it is cut as (a)
+cuts the region before a first frame: its first round stays as the anchor;
+if the prompt the turn is answering lies in it, the turns before the prompt
+go first and then the turn's own rounds after it, each part anchored by its
+own first round. Where the region runs to the end, its newest rounds stay
+as the top frame's do in (c). The slide entry names no frame (§8.6), and a
+recorded one stays the root's when a frame is entered later. No frame line
+names the root, so the model is told of its slide by a note of its own at
+every moment, before a typed prompt too: "Earlier rounds of this
+conversation left your context to make room; what you kept in mem is still
+there, and mem.Show() has its outline. Your reads there are forgotten: read
+a file again before you edit it." The person reads "slid the oldest part
+of the conversation: about N tokens out of the model's context, instead of
+compacting".
+
 ### 8.4 How much a partial cut takes
 
 For a cut "to a row of the agent's choosing" ((a) and (c)): let `body` be
@@ -540,7 +565,7 @@ messages, removed from your context to make room.]`).
 
 The flag on a slid row is `slide:<frame>:<push call id>:<pop call id>`,
 where `<frame>` is the frame whose body was cut (empty for the rounds before
-the first frame), `<push call id>` is the first call of the anchor round's
+the first frame, and for the root's own, §8.3 (r)), `<push call id>` is the first call of the anchor round's
 assistant row (the frame's push call for a frame), and `<pop call id>` is
 the first call of the row the cut ends before (the next frame's push call
 for a whole body). So "a record
@@ -773,7 +798,8 @@ worker death and found kept (`machines.md` §9.5).
 - Compaction "stays for the two cases the discipline can miss: a step whose
   own work is bigger than the window, and a model that stops popping". With
   the slide it runs only "with no frame to cut, or no body of more than one
-  round before the prompt".
+  round before the prompt"; since the root counts as a frame (§8.1,
+  DECISIONS 402), a session in no frame has its root to cut.
 - **The stack survives a summary.** "A frame still open when the context
   fills is compacted as today; the stack survives it […], and its next pop
   removes everything after the summary […]."

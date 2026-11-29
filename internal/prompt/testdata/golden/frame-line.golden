@@ -19,3 +19,9 @@
 === at the root ===
 
 
+=== a slide of the root ===
+<gnosh>Earlier rounds of this conversation left your context to make room; what you kept in mem is still there, and mem.Show() has its outline. Your reads there are forgotten: read a file again before you edit it.</gnosh>
+
+=== a slide of the root, where files were edited ===
+<gnosh>Earlier rounds of this conversation left your context to make room (there you edited internal/net/listen.go, which is done); what you kept in mem is still there, and mem.Show() has its outline. Your reads there are forgotten: read a file again before you edit it.</gnosh>
+
