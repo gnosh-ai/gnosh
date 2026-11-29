@@ -132,6 +132,17 @@ type agentView struct {
 	// their notification channel.
 	prev  map[string]string
 	notes []string
+	// askedAt is when each question waiting on a run was first listed,
+	// lastKey when the last key came, and keyGap how long before the key
+	// in hand: a question takes no answer until it has been seen
+	// (guardShown) and the person has stopped typing (guardPause), as the
+	// session's own questions do (settled).
+	askedAt map[string]time.Time
+	lastKey time.Time
+	keyGap  time.Duration
+	// typedAt is when what is in the box began to be typed: words begun
+	// before a question was seen are for the run, not an answer.
+	typedAt time.Time
 
 	// flags are what the runs started from the view are given: the -y,
 	// mode, model and effort gnosh agents was given, as /model and
@@ -196,6 +207,16 @@ func (v *agentView) refresh() {
 	v.looked = v.now()
 	v.runs = v.src.Runs()
 	v.sortRuns()
+	asked := map[string]time.Time{}
+	for _, r := range v.runs {
+		if q := r.Question; q != nil {
+			asked[q.ID] = v.looked
+			if at, ok := v.askedAt[q.ID]; ok {
+				asked[q.ID] = at
+			}
+		}
+	}
+	v.askedAt = asked
 	doing, status := map[string][]string{}, map[string]string{}
 	// (Those the person stopped are told of no more, and get no words
 	// again.)
@@ -269,7 +290,7 @@ func (v *agentView) sortRuns() {
 
 // runFolder is the folder a run's group is named by when the list is
 // grouped by folder.
-func runFolder(r app.AgentRun) string { return firstNonEmpty(r.Folder, "(folder not known)") }
+func runFolder(r app.AgentRun) string { return oneLine(firstNonEmpty(r.Folder, "(folder not known)")) }
 
 // rank is where a run's group stands in the list: Needs input, Working,
 // Completed.
@@ -511,6 +532,11 @@ func (v *agentView) tick() {
 
 // input takes in one thing the terminal reported.
 func (v *agentView) input(ev term.Event) {
+	now := v.now()
+	v.keyGap, v.lastKey = now.Sub(v.lastKey), now
+	if strings.TrimSpace(v.box.Text()) == "" {
+		v.typedAt = now
+	}
 	if v.watch != nil {
 		v.watchInput(ev)
 		return
@@ -659,7 +685,7 @@ func (v *agentView) key(k term.Key) {
 		} else {
 			v.say("The runs are grouped by how they stand. Ctrl+S groups them by folder.")
 		}
-	case empty && v.answering() && k.Code == term.KeyRune && k.Rune >= '1' && k.Rune <= '9' && k.Mod&^term.ModShift == 0:
+	case empty && v.answering() && v.settled() && k.Code == term.KeyRune && k.Rune >= '1' && k.Rune <= '9' && k.Mod&^term.ModShift == 0:
 		r, _ := v.chosen()
 		if i := int(k.Rune - '1'); i < len(r.Question.Choices) {
 			v.answer(r, r.Question.Choices[i], "")
@@ -670,8 +696,15 @@ func (v *agentView) key(k term.Key) {
 			v.reply(r, strings.TrimSpace(v.box.Text()))
 		}
 	case !empty && v.answering() && !v.viewWords() && k.IsKey(term.KeyEnter, 0):
+		// Words for the question: no, with them; or, typed before the
+		// question was seen, words for the run, which it reads once it
+		// goes on.
 		r, _ := v.chosen()
-		v.answerWords(r, strings.TrimSpace(v.box.Text()))
+		if v.wordsFor(r) {
+			v.answerWords(r, strings.TrimSpace(v.box.Text()))
+		} else {
+			v.reply(r, strings.TrimSpace(v.box.Text()))
+		}
 	case empty && typedRune(k, ' '):
 		v.peek, v.help = !v.peek, false
 	case empty && typedRune(k, '?'):
@@ -838,7 +871,7 @@ func (v *agentView) dispatch(prompt string) {
 	v.box.Reset()
 	v.starting++
 	v.say("Starting a run in %s …", where)
-	src := v.src
+	src, sel := v.src, v.sel
 	v.async(func() func(*agentView) {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
@@ -850,6 +883,14 @@ func (v *agentView) dispatch(prompt string) {
 				return
 			}
 			v.refresh()
+			// The new run is chosen only if the person has chosen no other
+			// and typed nothing since: words typed for the run they peek
+			// at went, with Enter, to the new one (the relay review of
+			// 2026-11-19).
+			if v.sel != sel || v.box.Text() != "" {
+				v.say("Started %s in %s.", app.RunShort(id), where)
+				return
+			}
 			v.sel = id
 			v.keepChoice()
 			v.say("Started %s in %s: Enter watches it.", app.RunShort(id), where)
@@ -1048,7 +1089,7 @@ func (v *agentView) layWatch(force bool) {
 	}
 	w.shown = len(entries)
 	width := max(w.width, 10)
-	w.lines, _ = layTranscript(&v.th, v.m, entries, width, false)
+	w.lines, _ = layTranscript(&v.th, v.m, entries, width, false, "Ctrl+E")
 	if len(w.lines) == 0 {
 		w.lines = []string{v.th.Quiet.Render(fit(v.m, "(nothing in its conversation yet)", width))}
 	}
@@ -1080,7 +1121,7 @@ func (v *agentView) watchInput(ev term.Event) {
 			// its steps, and one that is over goes on with them, as
 			// Claude Code's attached session takes a prompt; one that
 			// waits on a question is answered no, with them.
-			if r, ok := v.byID(w.id); ok && r.Question != nil {
+			if r, ok := v.byID(w.id); ok && r.Question != nil && v.wordsFor(r) {
 				v.answerWords(r, strings.TrimSpace(v.box.Text()))
 			} else if ok {
 				v.reply(r, strings.TrimSpace(v.box.Text()))
@@ -1124,10 +1165,38 @@ func (v *agentView) watchInput(ev term.Event) {
 }
 
 // watchedAsks reports whether the run watched waits on a question with
-// answers to choose from.
+// answers to choose from that takes an answer now (settledFor).
 func (v *agentView) watchedAsks() bool {
 	r, ok := v.byID(v.watch.id)
-	return ok && r.Question != nil && len(r.Question.Choices) > 0
+	return ok && r.Question != nil && len(r.Question.Choices) > 0 && v.settledFor(r)
+}
+
+// settled reports whether the question of the run chosen takes an answer
+// now, and settledFor that of run r: it has been on the screen guardShown,
+// and the key in hand came guardPause after the one before it. A digit or
+// words typed before then are typing (a review: "2 tests still fail…"
+// typed for a run that just came to a question answered it 2).
+func (v *agentView) settled() bool {
+	r, ok := v.chosen()
+	return ok && v.settledFor(r)
+}
+
+func (v *agentView) settledFor(r app.AgentRun) bool {
+	if r.Question == nil {
+		return false
+	}
+	at, ok := v.askedAt[r.Question.ID]
+	return ok && v.now().Sub(at) >= guardShown && v.keyGap >= guardPause
+}
+
+// wordsFor reports whether the words in the box answer the question of run
+// r: they began to be typed once it had been on the screen guardShown.
+func (v *agentView) wordsFor(r app.AgentRun) bool {
+	if r.Question == nil {
+		return false
+	}
+	at, ok := v.askedAt[r.Question.ID]
+	return ok && !v.typedAt.Before(at.Add(guardShown))
 }
 
 // listPlaceholder and watchPlaceholder are what the box says while it is
@@ -1183,7 +1252,7 @@ func (v *agentView) statusOf(r app.AgentRun) string {
 	case running(r):
 		return firstNonEmpty(v.status[r.ID], "starting")
 	case r.State == "stopped" || r.State == "failed":
-		return strings.TrimSuffix(r.State+v.th.Sep+firstNonEmpty(last, r.Ending), v.th.Sep)
+		return strings.TrimSuffix(r.State+v.th.Sep+firstNonEmpty(last, oneLine(r.Ending)), v.th.Sep)
 	}
 	return firstNonEmpty(last, "(it printed nothing)")
 }
@@ -1348,7 +1417,7 @@ func (v *agentView) peekLines(r app.AgentRun, width int) []string {
 	case r.Question != nil:
 		state = "needs input" + th.Sep + "waiting " + shortAge(v.now().Sub(r.Question.Since))
 	}
-	head := "─ " + runName(r) + th.Sep + state + th.Sep + firstNonEmpty(r.Folder, "(folder not known)") + " ─"
+	head := "─ " + runName(r) + th.Sep + state + th.Sep + runFolder(r) + " ─"
 	out := []string{th.Quiet.Render(fit(v.m, head, width))}
 	if p := strings.TrimSpace(r.Prompt); p != "" {
 		rows := wrap(v.m, oneLine(p), width, th.Prompt.Render(th.PromptMark), strings.Repeat(" ", v.m.Width(th.PromptMark)))
@@ -1396,12 +1465,28 @@ func (v *agentView) questionLines(q *app.AgentQuestion, width, most int) []strin
 	th := &v.th
 	out := []string{fit(v.m, th.Ask.Render(th.AskMark)+" "+oneLine(q.Title), width)}
 	var text []string
-	for _, l := range safeLines(q.Text) {
-		lead := "  " + strings.Repeat(" ", len(l)-len(strings.TrimLeft(l, " ")))
+	lines, left := safeLines(q.Text), 0
+	for i, l := range lines {
+		if len(text) > most {
+			// (What is not shown is not wrapped: the text may be long,
+			// and this is drawn several times a second.)
+			left = len(lines) - i
+			break
+		}
+		// A line keeps at most a quarter of the width of its indent:
+		// with all of it, a line indented past the width wrapped to a
+		// character a row, or none, and was drawn blank (the relay
+		// review of 2026-11-19).
+		pad := min(len(l)-len(strings.TrimLeft(l, " ")), width/4)
+		lead := "  " + strings.Repeat(" ", pad)
 		text = append(text, wrap(v.m, strings.TrimLeft(l, " "), width, lead, lead)...)
 	}
 	if len(text) > most {
-		text = append(text[:most:most], th.Quiet.Render(fit(v.m, fmt.Sprintf("  … %s", count(len(text)-most, "more row", "more rows")), width)))
+		more := count(len(text)-most, "more row", "more rows")
+		if left > 0 {
+			more += " and " + count(left, "more line", "more lines")
+		}
+		text = append(text[:most:most], th.Quiet.Render(fit(v.m, "  … "+more, width)))
 	}
 	out = append(out, text...)
 	for i, c := range q.Choices {
@@ -1590,7 +1675,11 @@ func runAgentView(o Options, info app.AgentViewInfo) (code int) {
 		fmt.Fprintf(os.Stderr, "gnosh: the agent view could not take the screen: %v\n", err)
 		return 1
 	}
-	defer func() { _, _ = p.Close() }()
+	defer func() {
+		if p != nil {
+			_, _ = p.Close()
+		}
+	}()
 
 	v := newAgentView(th, m, now, info)
 	results := make(chan func(*agentView), 16)
@@ -1634,7 +1723,6 @@ func runAgentView(o Options, info app.AgentViewInfo) (code int) {
 	}
 	tick := time.NewTicker(250 * time.Millisecond)
 	defer tick.Stop()
-	var err2 error
 	for !v.quit {
 		if v.clear {
 			v.clear = false
@@ -1687,7 +1775,13 @@ func runAgentView(o Options, info app.AgentViewInfo) (code int) {
 				v.refresh()
 			}
 			cols, rows = size()
-			if p, err2 = term.OpenView(t, cols, rows, m.Width, caps.SynchronizedOutput); err2 != nil {
+			// (A view that could not be opened again is nil: the close on
+			// the way out skips it. It was called on nil, and panicked: the
+			// TUI review of 2026-11-19.)
+			np, err := term.OpenView(t, cols, rows, m.Width, caps.SynchronizedOutput)
+			p = np
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "gnosh: the agent view could not take the screen back: %v\n", err)
 				return 1
 			}
 			scr = &agentScreen{p: p}

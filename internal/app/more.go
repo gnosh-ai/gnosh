@@ -16,7 +16,9 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/cli"
 	"github.com/gnosh-ai/gnosh/internal/config"
 	"github.com/gnosh-ai/gnosh/internal/core"
+	"github.com/gnosh-ai/gnosh/internal/instructions"
 	"github.com/gnosh-ai/gnosh/internal/prompt"
+	"github.com/gnosh-ai/gnosh/internal/text"
 	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
 
@@ -39,7 +41,7 @@ func (l *live) slashContext(ctx context.Context, c *SlashContext) error {
 	cs := l.agent.Context()
 	est := prompt.EstimateTokens
 	system := 0
-	for _, part := range l.system {
+	for _, part := range l.systemNow() {
 		system += est(part)
 	}
 	tools := 0
@@ -87,23 +89,69 @@ func (l *live) slashContext(ctx context.Context, c *SlashContext) error {
 		c.Say("%s", row)
 	}
 	if l.instr != nil {
-		c.Say("The instruction files in effect from the start:")
-		n := 0
+		// Those given as the model went to work where they apply are
+		// listed apart: they were listed as in effect from the start
+		// (the instruction-files review of 2026-11-20).
+		var start, late []instructions.File
 		for _, f := range l.instr.Files() {
-			c.Say("      %s  %s", f.Path, thousands(est(f.Text)))
-			n++
+			if f.Late {
+				late = append(late, f)
+			} else {
+				start = append(start, f)
+			}
 		}
-		if n == 0 {
+		c.Say("The instruction files in effect from the start:")
+		for _, f := range start {
+			c.Say("      %s  %s", f.Path, thousands(est(f.Text)))
+		}
+		if len(start) == 0 {
 			c.Say("      none")
+		}
+		if len(late) > 0 {
+			c.Say("Given along the way, for the work they apply to:")
+			for _, f := range late {
+				c.Say("      %s  %s", f.Path, thousands(est(f.Text)))
+			}
 		}
 	}
 	return nil
 }
 
-// cleanTitle makes a session's name of what was typed: one line, of a
-// length a list can show.
+// cleanTitle makes a session's name of what was typed: one line, of at
+// most maxTitle characters, with no control character, and nothing drawn
+// as nothing: a name, or a first prompt a name is made of, pasted from
+// coloured output kept its escape sequences, which lists then wrote out
+// (the settings-commands review of 2026-11-20; Claude Code takes such
+// characters out of a name too, and caps it at 200 characters).
 func cleanTitle(s string) string {
-	return oneLine(strings.Join(strings.Fields(s), " "), 120)
+	s, _ = text.CleanInvisible(text.Strip(s))
+	s = strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) {
+			return ' '
+		}
+		return r
+	}, s)
+	s = strings.Join(strings.Fields(s), " ")
+	if r := []rune(s); len(r) > maxTitle {
+		s = strings.TrimRight(string(r[:maxTitle]), " ")
+	}
+	return s
+}
+
+// maxTitle is the most characters a session's name has, Claude Code's
+// cap.
+const maxTitle = 200
+
+// personsTitle is the name the person typed, cleaned (cleanTitle), and an
+// error when what they typed is nothing once its invisible characters are
+// taken out, as Claude Code refuses such a name wherever a session is
+// named; nothing typed is no name, and no error.
+func personsTitle(typed string) (string, error) {
+	name := cleanTitle(typed)
+	if name == "" && strings.TrimSpace(typed) != "" {
+		return "", errors.New("that name is empty once its invisible characters are taken out, so it was not given")
+	}
+	return name, nil
 }
 
 // title is the session's name: the last one the person gave, or else the
@@ -134,7 +182,8 @@ func (l *live) nameAfter(text string) {
 		return
 	}
 	first, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
-	name := cleanTitle(first)
+	// (Short, as lists show a name: the person's own may be longer.)
+	name := oneLine(cleanTitle(first), 120)
 	if name == "" {
 		l.named.Store(false)
 		return
@@ -149,7 +198,10 @@ func (l *live) nameAfter(text string) {
 // slashRename is /rename: it names the session, and shows the name it
 // has.
 func (l *live) slashRename(ctx context.Context, c *SlashContext) error {
-	name := cleanTitle(c.Args)
+	name, err := personsTitle(c.Args)
+	if err != nil {
+		return err
+	}
 	if name == "" {
 		switch have, byPerson := l.title(); {
 		case have == "":
@@ -174,7 +226,10 @@ func (l *live) slashRename(ctx context.Context, c *SlashContext) error {
 // (controls.Command); a name given labels the one left behind, as Claude
 // Code's /clear does, for /resume and gnosh -r.
 func (l *live) slashClear(ctx context.Context, c *SlashContext) error {
-	name := cleanTitle(c.Args)
+	name, err := personsTitle(c.Args)
+	if err != nil {
+		return fmt.Errorf("nothing was cleared: %w", err)
+	}
 	if name == "" {
 		return nil
 	}
@@ -238,8 +293,10 @@ func (l *live) slashResume(ctx context.Context, c *SlashContext) error {
 			return nil
 		}
 		c.Say("The other sessions of this folder, the one written to last first:")
+		l.resumeShown = l.resumeShown[:0]
 		for i, ch := range choices {
 			c.Say("  %d. %s  %s  %s", i+1, ch.ID[:min(8, len(ch.ID))], ch.Modified.Local().Format("2006-01-02 15:04"), oneLine(ch.Title, 80))
+			l.resumeShown = append(l.resumeShown, ch.ID)
 		}
 		c.Say("/resume N opens one in place of this session, which is kept. An id or a name works too, and so do words from a session's name or first prompt, which finds it among all of them.")
 		return nil
@@ -248,8 +305,16 @@ func (l *live) slashResume(ctx context.Context, c *SlashContext) error {
 		return errors.New("a turn is running. Stop it first, then open another session")
 	}
 	id := ""
-	if n, err := strconv.Atoi(word); err == nil && n >= 1 && n <= len(choices) {
-		id = choices[n-1].ID
+	// A number is the place in the list as it was shown, or, with none
+	// shown, as it stands.
+	shown := l.resumeShown
+	if len(shown) == 0 {
+		for _, ch := range choices {
+			shown = append(shown, ch.ID)
+		}
+	}
+	if n, err := strconv.Atoi(word); err == nil && n >= 1 && n <= len(shown) {
+		id = shown[n-1]
 	} else {
 		found, err := l.findSession(ctx, word)
 		if err != nil {
@@ -292,7 +357,10 @@ func (l *live) slashBranch(ctx context.Context, c *SlashContext) error {
 	if !slices.ContainsFunc(l.ts.Entries(), func(e transcript.Entry) bool { return e.Type == transcript.TypeUser }) {
 		return errors.New("there is nothing to copy yet: the conversation has not begun")
 	}
-	name := cleanTitle(c.Args)
+	name, err := personsTitle(c.Args)
+	if err != nil {
+		return err
+	}
 	l.branchTo = &name
 	return nil
 }
@@ -610,7 +678,14 @@ func (p *program) sessionsCommand(ctx context.Context, inv cli.Invocation) int {
 		if !ok {
 			return cli.ExitFailure
 		}
-		name := cleanTitle(strings.Join(inv.Args[1:], " "))
+		name, err := personsTitle(strings.Join(inv.Args[1:], " "))
+		if err == nil && name == "" {
+			err = errors.New("the new title is empty")
+		}
+		if err != nil {
+			p.errf("%s.", strings.ToUpper(err.Error()[:1])+err.Error()[1:])
+			return cli.ExitFailure
+		}
 		ts, err := store.Open(ctx, id)
 		if err != nil {
 			var locked *transcript.LockedError
@@ -692,7 +767,11 @@ func printEntry(p *program, e agent.Entry) {
 	case agent.EntryResult:
 		fmt.Fprintf(p.stdout, "  = %s\n", visible(resultLine(e.Result, e.Denied, e.Interrupted)))
 	case agent.EntrySummary:
-		fmt.Fprintf(p.stdout, "\n[%s] (the conversation up to here was replaced by a summary)\n", stamp)
+		if e.Covers != "" {
+			fmt.Fprintf(p.stdout, "\n[%s] (the conversation before an earlier prompt was replaced by a summary; what followed that prompt stays)\n", stamp)
+		} else {
+			fmt.Fprintf(p.stdout, "\n[%s] (the conversation up to here was replaced by a summary)\n", stamp)
+		}
 	case agent.EntryTurn:
 		if e.Reason != agent.EndCompleted {
 			fmt.Fprintf(p.stdout, "  -- the turn ended: %s\n", e.Reason)

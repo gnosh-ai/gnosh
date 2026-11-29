@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,11 +19,19 @@ import (
 //	each call being written or run: its heading, and its last output
 //	(a blank row)
 //	what gnosh is doing or waiting for   one row, only while it is busy
+//	the session's task list, unless Ctrl+T has put it out of sight
 //	the prompts that wait for their turn
 //	the question, when one is put; otherwise the prompt box
-//	the session's task list, unless Ctrl+T has put it out of sight
 //	the status line                    one row
 //	a short notice a key called for    for a few seconds; wrapped, three rows at most
+//
+// The rows a person types into, and the status line and notice that go
+// with them, are the region's last rows, as Claude Code's input box is
+// the last thing on its screen; the task list stands above them, under
+// the row that says what gnosh is doing (Jae, 2026-11-21: "the todos
+// should be above the prompt not below it"). The renderer keeps the
+// region on the bottom rows of the screen from the first frame (Jae,
+// 2026-11-22: "the text field is not fixed on bottom of screen").
 //
 // It is kept small: everything above the row that says what gnosh is
 // doing is cut from its top when the region would grow past its bound,
@@ -143,7 +152,8 @@ func (s *session) compose() (lines []string, row, col int) {
 	}
 
 	// What is still being written, in what room is left: its last rows
-	// when it has more. No blank row stands above it or below it.
+	// when it has more. A blank row goes above it when there is one to
+	// spare, and another below it when there are two.
 	var stream []string
 	if room > 0 {
 		stream = s.streamLines(w)
@@ -151,12 +161,22 @@ func (s *session) compose() (lines []string, row, col int) {
 			stream = stream[len(stream)-room:]
 		}
 	}
+	spare := room - len(stream)
+	gapAbove := spare >= 1 && s.last != blkNone
+	gapBelow := len(stream) > 0 && (spare >= 2 || spare == 1 && !gapAbove)
 
 	lines = make([]string, 0, bound)
+	if gapAbove {
+		lines = append(lines, "")
+	}
 	lines = append(lines, stream...)
+	if gapBelow {
+		lines = append(lines, "")
+	}
 	if act != "" {
 		lines = append(lines, act)
 	}
+	lines = append(lines, tasks...)
 	lines = append(lines, notes...)
 	if midRow >= 0 {
 		row, col = len(lines)+midRow, midCol
@@ -164,7 +184,6 @@ func (s *session) compose() (lines []string, row, col int) {
 		row = -1
 	}
 	lines = append(lines, mid...)
-	lines = append(lines, tasks...)
 	lines = append(lines, status...)
 	lines = append(lines, hint...)
 
@@ -204,7 +223,10 @@ func (s *session) placeholder() string {
 	case s.busy && len(s.personQueue()) > 0:
 		return "Type to queue another prompt; Up takes the queue back"
 	case s.busy:
-		return "Type to queue a prompt; Esc stops the turn"
+		if k := s.keyHint("chat:cancel", "Esc"); k != "" {
+			return "Type to queue a prompt; " + k + " stops the turn"
+		}
+		return "Type to queue a prompt"
 	case s.failHint != "":
 		return s.failHint
 	}
@@ -258,14 +280,23 @@ func (s *session) streamLines(width int) []string {
 			if !s.detail {
 				// Folded, only its last rows show: say every time how
 				// to have all of it.
-				head += s.th.Quiet.Render(s.th.Sep + "Ctrl+O shows all of it")
+				if h := s.transcriptHint(s.th.Sep, "shows all of it"); h != "" {
+					head += s.th.Quiet.Render(h)
+				}
 			}
 			out = append(out, fit(s.m, head, width))
 		}
 		out = append(out, rows...)
 	}
 	if rp.md != nil {
-		out = append(out, rp.md.Live()...)
+		live := rp.md.Live()
+		if !rp.begun && len(live) > 0 && len(out) > 0 {
+			out = append(out, "")
+		}
+		out = append(out, live...)
+	}
+	if len(s.calls) > 0 && len(out) > 0 {
+		out = append(out, "")
 	}
 	shown := s.calls
 	const most = 4
@@ -350,7 +381,7 @@ func (s *session) queueLines(width, most int) []string {
 	return rows
 }
 
-// taskLines draws the session's task list under the prompt box: a box for
+// taskLines draws the session's task list above the prompt box: a box for
 // each task, ticked when it is done and pointed at when it is the one in
 // hand, which reads the way it does while it is being done. A list longer
 // than its rows shows the tasks around the one in hand, and counts the
@@ -434,6 +465,13 @@ func (s *session) hintLines(width int, now time.Time) []string {
 		words = s.hint
 	case s.q == nil || s.q.guarded:
 		words = s.ed.Hint().String()
+		if h := s.ed.Hint(); h == editor.HintCtrlCExit || h == editor.HintCtrlDExit {
+			// Leaving stops what runs in the background: said before the
+			// second press, not found out after it.
+			if n, err := strconv.Atoi(oneLine(s.facts["background"])); err == nil && n > 0 {
+				words += ": " + count(n, "command running in the background stops", "commands running in the background stop") + " with it"
+			}
+		}
 	}
 	if words == "" {
 		return nil
@@ -449,8 +487,10 @@ func (s *session) hintLines(width int, now time.Time) []string {
 // for, with how long that has lasted. It is empty when the session is
 // idle; the status line then says so.
 //
-// Nothing in it moves but the clock, and nothing in it looks like data: a
-// mark, plain words, a time.
+// Nothing in it looks like data: a mark, plain words, a time. With colour
+// the mark turns and colour falls through the words, the more the longer
+// the model has been in one thought (fall.go); the words stay as they
+// are.
 func (s *session) activityLine(width int, now time.Time) string {
 	th := &s.th
 	// what says it in full and brief in fewer words, for a terminal too
@@ -533,7 +573,14 @@ func (s *session) activityLine(width int, now time.Time) string {
 			what = firstNonEmpty(s.said(), "working")
 		}
 	}
-	markText, markWidth := s.busyMark(now)
+	// With colour, and unless a question waits for the person (a line
+	// that waits for someone does not move), the line moves: its mark
+	// turns, and the fall passes over its words (fall.go).
+	moving := th.Fall.moves() && s.q == nil
+	markWidth := s.m.Width(th.BusyMark)
+	if moving {
+		markWidth = 1
+	}
 	room := width - markWidth - 1
 	if brief != "" && s.m.Width(what) > room {
 		what = brief
@@ -545,37 +592,24 @@ func (s *session) activityLine(width int, now time.Time) string {
 	if extra != "" {
 		parts = append(parts, extra)
 	}
-	if !s.stopping && s.q == nil {
-		parts = append(parts, "Esc stops")
+	if k := s.keyHint("chat:cancel", "Esc"); k != "" && !s.stopping && s.q == nil {
+		parts = append(parts, k+" stops")
 	}
 	// As many of the parts as fit; what gnosh is doing is always there.
-	mark := markText + " "
-	line := th.Activity.Render(parts[0])
+	rest := ""
 	used := s.m.Width(parts[0])
 	for _, p := range parts[1:] {
 		if used+s.m.Width(th.Sep)+s.m.Width(p) > room {
 			break
 		}
-		line += th.Quiet.Render(th.Sep + p)
+		rest += th.Sep + p
 		used += s.m.Width(th.Sep) + s.m.Width(p)
 	}
-	return fit(s.m, mark+line, width)
-}
-
-// busyMark draws the mark that leads the activity line, and says how wide
-// it is. While gnosh works and there is colour, it is the fall (fall.go):
-// sparkle marks dropping to the right across a few cells, calm and nearly
-// grey at first, and more of them, faster and in more colour the longer
-// the model has been in one thought. With no colour, and while a question
-// waits for the person, it is BusyMark, standing still: a line that waits
-// for someone does not move.
-func (s *session) busyMark(now time.Time) (string, int) {
-	th := &s.th
-	if !th.Fall.moves() || s.q != nil {
-		return th.Busy.Render(th.BusyMark), s.m.Width(th.BusyMark)
+	if !moving {
+		return fit(s.m, th.Busy.Render(th.BusyMark)+" "+th.Activity.Render(parts[0])+th.Quiet.Render(rest), width)
 	}
-	s.fall.step(&th.Fall, now, depthOf(s.thinkingFor(now)))
-	return s.fall.draw(&th.Fall), th.Fall.Cells
+	s.fall.step(now, depthOf(s.thinkingFor(now)), used)
+	return fit(s.m, s.fall.mark(&th.Fall)+" "+s.fall.wash(&th.Fall, s.m, parts[0], rest), width)
 }
 
 // thinkingFor is how long the thought that is arriving now has lasted, or
@@ -614,14 +648,17 @@ func (s *session) running() string {
 		if h.shell {
 			return "running " + firstNonEmpty(h.arg, "a command")
 		}
+		// (The name as the call's heading gives it: an MCP tool's as
+		// Claude Code names it.)
+		name := firstNonEmpty(h.name, oneLine(c.name))
 		if h.arg != "" {
-			return "running " + oneLine(c.name) + " " + h.arg
+			return "running " + name + " " + h.arg
 		}
-		return "running " + oneLine(c.name)
+		return "running " + name
 	}
 	names := make([]string, len(started))
 	for i, c := range started {
-		names[i] = oneLine(c.name)
+		names[i] = firstNonEmpty(s.headOf(c.name, c.input, &c.action).name, oneLine(c.name))
 	}
 	return fmt.Sprintf("running %d tool calls: %s", len(started), strings.Join(names, ", "))
 }

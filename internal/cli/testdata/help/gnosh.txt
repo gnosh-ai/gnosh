@@ -19,6 +19,8 @@ Commands
   session <command>       Look at and manage sessions. (Not built yet.)
   mem [show|find|log]     Read the project's mem, without a model. (Not built
                           yet.)
+  bridge                  Serve the project's machines, mem and frames view to
+                          another harness, without a model. (Not built yet.)
   prompt <command>        Read gnosh's own words to the model, and make any of
                           them yours. (Not built yet.)
   agents                  The sessions that run in the background, and those
@@ -75,6 +77,11 @@ Which model
   --reasoning-effort, --effort <level>
       How hard the model thinks in this run. The levels depend on the model.
       (Not built yet.)
+  --fallback-model <models>
+      Models to go on with, tried in order, when the model cannot answer (its
+      server is down, not ready or too busy): up to three, separated by
+      commas. The switch holds for the rest of the turn; the next one asks the
+      model first again. (Not built yet.)
 
 Permissions
   -y, --yolo, --dangerously-skip-permissions
@@ -202,6 +209,10 @@ Print mode
       With --output-format stream-json: also write the replies as they arrive,
       as the Messages API's streaming events (stream_event lines). (Not built
       yet.)
+  --include-hook-events
+      With --output-format stream-json: also write each hook's start and end
+      (system lines hook_started and hook_response); the SessionStart hooks'
+      are written without it. (Not built yet.)
   --replay-user-messages
       With --input-format and --output-format stream-json: write each user
       message read back on standard output, as a user line with isReplay. (Not

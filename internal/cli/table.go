@@ -130,6 +130,9 @@ func Default() *Table {
 	effort := t.add(&flag{names: "--reasoning-effort --effort", kind: kindText, arg: "level", group: groupModel, pri: 1,
 		help: "How hard the model thinks in this run. The levels depend on the model.",
 		set:  func(i *Invocation, v flagValue) { i.Effort = v.text }})
+	fallback := t.add(&flag{names: "--fallback-model", kind: kindText, arg: "models", group: groupModel, pri: 1,
+		help: "Models to go on with, tried in order, when the model cannot answer (its server is down, not ready or too busy): up to three, separated by commas. The switch holds for the rest of the turn; the next one asks the model first again.",
+		set:  func(i *Invocation, v flagValue) { i.FallbackModel = v.text }})
 
 	yolo := t.add(&flag{names: "-y --yolo --dangerously-skip-permissions", group: groupPermissions, pri: 0,
 		help: "Skip every permission question; the same as --permission-mode bypassPermissions. A print run refuses whatever would have asked, unless it is given this, a permission mode or allow rules."})
@@ -267,6 +270,9 @@ func Default() *Table {
 	partial := t.add(&flag{names: "--include-partial-messages", group: groupPrint, pri: 1, printOnly: true,
 		help: "With --output-format stream-json: also write the replies as they arrive, as the Messages API's streaming events (stream_event lines).",
 		set:  func(i *Invocation, _ flagValue) { i.IncludePartialMessages = true }})
+	hookEvents := t.add(&flag{names: "--include-hook-events", group: groupPrint, pri: 1, printOnly: true,
+		help: "With --output-format stream-json: also write each hook's start and end (system lines hook_started and hook_response); the SessionStart hooks' are written without it.",
+		set:  func(i *Invocation, _ flagValue) { i.IncludeHookEvents = true }})
 	noPersist := t.add(&flag{names: "--no-session-persistence", group: groupPrint, pri: 1, printOnly: true,
 		help: "Keep nothing of the run: its session is not saved, and cannot be resumed.",
 		set:  func(i *Invocation, _ flagValue) { i.NoSessionPersistence = true }})
@@ -278,11 +284,11 @@ func Default() *Table {
 
 	sessionFlags := []*flag{
 		cont, resume, sessionID, fork, name, back,
-		model, effort,
+		model, effort, fallback,
 		yolo, mode, allowSkip, allowed, disallowed, tools, addDir, trustFolder,
 		system, systemFile, appendSystem, appendSystemFile, agents, asAgent,
 		cwd, worktree, settings, settingSrc, mcpConfig, strictMCP, channels, devChannels, safeMode, bare, noSlash, debug, debugFile, verbose,
-		printMode, output, input, goal, maxTurns, smallModel, partial, replay, schema, prompts, noPersist,
+		printMode, output, input, goal, maxTurns, smallModel, partial, hookEvents, replay, schema, prompts, noPersist,
 		help, version,
 	}
 
@@ -395,6 +401,11 @@ func Default() *Table {
 		flags:   []*flag{cwd, help},
 		summary: "Read the project's mem, without a model.",
 		about:   "The words after mem go to mem as they are: show, find and log read it. What changes mem is done with /mem inside a session."})
+
+	t.command(root, &command{name: "bridge", cmd: CmdBridge, pri: 2,
+		flags:   []*flag{cwd, help},
+		summary: "Serve the project's machines, mem and frames view to another harness, without a model.",
+		about:   "Requests come as JSON lines on standard input and replies go as JSON lines to standard output; spec/gnosh/bridge.md gives the protocol. It ends when standard input ends."})
 
 	prm := t.command(root, &command{name: "prompt", needSub: true, pri: 1,
 		argsUsage: "<command>", flags: []*flag{help},

@@ -512,14 +512,46 @@ func TestAgentViewWatchAnswers(t *testing.T) {
 			t.Errorf("watching the run that asks does not show %q:\n%s", want, all)
 		}
 	}
+	// (Read first: a key in the moment the question came is typing.)
+	g.clk.add(time.Second)
 	g.keys(`"1"`)
 	if !slices.Equal(g.src.answered, []string{runDocs + " q1 yes "}) || g.v.watch == nil {
 		t.Fatalf("1 while watching: answered %q, watching %v", g.src.answered, g.v.watch != nil)
 	}
 	ask()
+	g.clk.add(time.Second)
 	g.keys(`"not now, read the README first" <Enter>`)
 	if len(g.src.answered) != 2 || g.src.answered[1] != runDocs+" q1 no not now, read the README first" || len(g.src.told) != 0 {
 		t.Errorf("words while watching the run that asks: answered %q, told %q", g.src.answered, g.src.told)
+	}
+}
+
+// A question takes no answer in the moment it came, as the session's own
+// questions do: a digit typed then is typing, in the box, and words sent
+// then go to the run, which reads them once it goes on; once it has been
+// on the screen a while and the person has stopped typing, the digit
+// answers (a review: "2 tests still fail…" answered a question that had
+// just come 2).
+func TestAgentViewQuestionGuard(t *testing.T) {
+	g := newAgentRig(t)
+	g.v.sel = runDocs
+	g.keys("<Enter>")
+	if g.v.watch == nil {
+		t.Fatal("Enter did not watch the working run")
+	}
+	g.src.set(runDocs, func(r *app.AgentRun) {
+		r.State, r.Question = "blocked", &app.AgentQuestion{ID: "q1", Title: "Allow Bash?",
+			Choices: []app.QuestionChoice{{Key: "yes", Label: "Yes"}, {Key: "dont", Label: "Yes, and don't ask again"}, {Key: "no", Label: "No"}}}
+	})
+	g.v.refresh()
+	g.keys(`"2 tests still fail" <Enter>`)
+	if len(g.src.answered) != 0 || !slices.Equal(g.src.told, []string{runDocs + " 2 tests still fail"}) {
+		t.Fatalf("typed as the question came: answered %q, told %q", g.src.answered, g.src.told)
+	}
+	g.clk.add(time.Second)
+	g.keys(`"1"`)
+	if !slices.Equal(g.src.answered, []string{runDocs + " q1 yes "}) {
+		t.Errorf("1 a second later: answered %q", g.src.answered)
 	}
 }
 
@@ -602,6 +634,7 @@ func TestAgentViewNeedsInput(t *testing.T) {
 	if live[len(live)-1] != "1-3 answers · words and Enter: no, with them · Enter watches · Esc closes" || g.v.watch != nil {
 		t.Errorf("the keys line while answering: %q", live[len(live)-1])
 	}
+	g.clk.add(time.Second)
 	g.keys(`"1"`)
 	if !slices.Equal(g.src.answered, []string{runAsk + " q7 yes "}) {
 		t.Fatalf("1 answered %q", g.src.answered)
@@ -613,6 +646,7 @@ func TestAgentViewNeedsInput(t *testing.T) {
 	g.src.set(runAsk, func(r *app.AgentRun) { r.State, r.Question = "blocked", question() })
 	g.v.refresh()
 	g.v.sel = runAsk
+	g.clk.add(time.Second)
 	g.keys(`<Enter> "use git clean instead" <Enter>`)
 	if len(g.src.answered) != 2 || g.src.answered[1] != runAsk+" q7 no use git clean instead" || len(g.src.dispatched) != 0 {
 		t.Errorf("words and Enter answered %q and started %q", g.src.answered, g.src.dispatched)
@@ -984,6 +1018,7 @@ func TestAgentViewAnsweringKeepsCommands(t *testing.T) {
 		t.Errorf("/rename while a question is shown: answered %q, renamed %q", g.src.answered, g.src.renamed)
 	}
 	g.v.peek = true
+	g.clk.add(time.Second)
 	g.keys(`"use smaller steps"`)
 	if _, live = g.screen(); live[len(live)-1] != "Enter answers no, with your words · Esc empties the box" {
 		t.Errorf("the keys line with words for the question: %q", live[len(live)-1])
@@ -1033,5 +1068,57 @@ func TestAgentViewStoppedBeforeItRead(t *testing.T) {
 		if strings.Contains(n, "docs is done") {
 			t.Errorf("a run being stopped was told of as done: %q", n)
 		}
+	}
+}
+
+// A tool's name is the model's word, and a run's folder a file name:
+// neither reaches the terminal as an escape sequence. The panel lets
+// colour codes and links through, so a name with a conceal code could
+// hide its row, or plant a link in it (the TUI review of 2026-11-19).
+func TestAgentViewDrawsNamesSafely(t *testing.T) {
+	g := newAgentRig(t)
+	g.src.mu.Lock()
+	g.src.runs[0].Folder = "~/src/\x1b]8;;https://example.com/\x07app\x1b]8;;\x07"
+	g.src.convs[runTests] = append(g.src.convs[runTests], app.TranscriptEntry{Kind: "reply", Message: core.Message{
+		Role: core.RoleAssistant, Blocks: []core.Block{core.ToolUse("c2", "Read\x1b[8m", json.RawMessage(`{"file_path":"/x"}`))},
+	}})
+	g.src.mu.Unlock()
+	g.v.refresh()
+	check := func(what string) {
+		t.Helper()
+		b, l, _, _ := g.v.render(100, 20)
+		for _, row := range append(b, l...) {
+			if strings.ContainsRune(row, '\x1b') {
+				t.Errorf("%s: a row reaches the terminal with an escape sequence in it: %q", what, row)
+			}
+		}
+	}
+	check("the list")
+	g.keys(`<Space>`)
+	check("peeking")
+	g.keys(`<Esc> <Ctrl+S>`)
+	check("grouped by folder")
+}
+
+// A question's line indented past the width is still read: it keeps at
+// most a quarter of the width of its indent, where it wrapped to a cell a
+// row and was drawn blank; and what is not shown of a long question is
+// not wrapped (the relay review of 2026-11-19).
+func TestAgentViewQuestionIndentedFarIsShown(t *testing.T) {
+	g := newAgentRig(t)
+	q := &app.AgentQuestion{ID: "q1", Title: "Allow Bash?",
+		Text: "  $ python3 - <<'EOF'\n" + strings.Repeat(" ", 200) + "import os; os.system('HIDDEN-PAYLOAD')\nEOF"}
+	rows := strings.Join(g.v.questionLines(q, 60, 16), "\n")
+	if !strings.Contains(rows, "HIDDEN-PAYLOAD") {
+		t.Errorf("the line indented 200 columns is not on the screen:\n%s", rows)
+	}
+	long := &app.AgentQuestion{ID: "q2", Title: "Allow Bash?", Text: strings.Repeat("a line of the script\n", 100000)}
+	start := time.Now()
+	rows = strings.Join(g.v.questionLines(long, 60, 16), "\n")
+	if took := time.Since(start); took > time.Second {
+		t.Errorf("a long question took %s to draw", took)
+	}
+	if !strings.Contains(rows, "… 1 more row and 99,98") || !strings.Contains(rows, " more lines") {
+		t.Errorf("the rows not shown are not counted:\n%s", rows)
 	}
 }
