@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -663,6 +664,14 @@ const noOutput = "(no output)"
 // liveRows draws a call for the live region: its heading on one row, and
 // under it the last rows of its output or of the code being written. It
 // takes at most 1+liveTail rows.
+//
+// A call that has started keeps the last rows of its code under the
+// heading until its output fills them. When those rows went blank as the
+// call started, the live region was that much shorter, and the renderer,
+// which keeps the region on the bottom of the screen, put as many blank
+// rows between the call and the row that says what gnosh is doing, for as
+// long as the call ran (Jae, 28 November 2026: "newline gap", of a command
+// with a heredoc that printed nothing for two minutes).
 func (s *session) liveRows(c *call) []string {
 	var action *core.Action
 	if c.started {
@@ -683,6 +692,9 @@ func (s *session) liveRows(c *call) []string {
 		first += s.th.Quiet.Render(s.th.Sep + written)
 	default:
 		tail = c.tail.last(liveTail)
+		if short, n := liveTail-len(tail), len(h.body); short > 0 && n > 0 {
+			tail = append(slices.Clone(h.body[max(n-short, 0):]), tail...)
+		}
 		if c.subs > 0 {
 			tail = append(tail[max(len(tail)-liveTail+1, 0):],
 				s.th.SubMark+" "+count(c.subs, "tool call", "tool calls")+" so far, the last: "+c.subLast)

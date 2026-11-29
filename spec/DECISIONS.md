@@ -6281,3 +6281,19 @@ or kept with the reason said (27).
     tokens out of the model's context, instead of compacting". A summary
     is left for what has nothing to cut: a round bigger than the window,
     or a root with no round between its first and its newest.
+
+403. **A running call keeps the last rows of its code until its output
+    fills them.** Jae, 28 November 2026, of a screen of the Mac Studio's
+    gnosh: "newline gap". The model had written a command over ssh that
+    began with a heredoc, and while it wrote it the live region showed the
+    call's heading and the last three rows of its code. When the call
+    started, those rows showed its output instead, and it had none: the
+    script's output went through `head`, which holds it until the end. The
+    region was three rows shorter, and the renderer, which keeps the
+    region on the bottom of the screen and cannot move the scrollback down
+    again, stood blank rows between the call's heading and the line that
+    said what was running, for the two minutes the command ran. A call that
+    has started now keeps the last rows of its code under its heading
+    until its output fills them, a row at a time, as a terminal would
+    show a command and then what it printed. The region does not shrink
+    as the call starts, and there is nothing to leave a gap.

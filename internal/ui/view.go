@@ -17,7 +17,8 @@ import (
 //	                                   but for the answer's own next rows
 //	the part of the answer that may still change, or the end of the
 //	  model's reasoning while that is folded
-//	each call being written or run: its heading, and its last output
+//	each call being written or run: its heading, and its last output,
+//	or the last rows of its code until the output fills them
 //	(a blank row)
 //	what gnosh is doing or waiting for   one row, only while it is busy
 //	the session's task list, unless Ctrl+T has put it out of sight

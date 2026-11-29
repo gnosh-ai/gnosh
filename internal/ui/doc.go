@@ -74,7 +74,7 @@
 //	what is still being written: the lines of the answer that may still
 //	  change, the last rows of the reasoning while it is folded, and each
 //	  call that is being written or is running, with the last rows of its
-//	  output
+//	  output, or of its code until the output fills them
 //	a blank row
 //	one line that says what gnosh is doing or waiting for, while it is busy
 //	the session's task list, unless Ctrl+T has put it out of sight
