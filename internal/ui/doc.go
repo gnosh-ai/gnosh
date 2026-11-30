@@ -162,8 +162,12 @@
 // says what gnosh is doing, a row a task, as Claude Code shows its list:
 // "[x]" for one that is done, "[>]" for the one in hand, in the words it
 // has while it is being done, "[ ]" for one still to do. It takes eight
-// rows at most; a longer list shows the tasks around the one in hand and
-// counts the rest. It is never written into the scrollback.
+// rows at most, and what is done gives its rows up first: a longer list
+// shows what is not done, from the one in hand on when that is too long
+// as well, and a list that fits leaves out the done tasks that read as
+// another of its tasks does, their numbers aside (the turns of a loop:
+// "tick 231: ...", "tick 232: ..."). A last row counts what is left out:
+// "and 17 tasks done". It is never written into the scrollback.
 //
 // The region is bounded: it takes at most one row less than the terminal
 // has (and never more than sixty), the question and the prompt box scroll

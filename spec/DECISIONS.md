@@ -6297,3 +6297,27 @@ or kept with the reason said (27).
     until its output fills them, a row at a time, as a terminal would
     show a command and then what it printed. The region does not shrink
     as the call starts, and there is nothing to leave a gap.
+
+404. **In the task list, what is done gives its rows up to what is
+    not.** Jae, 29 November 2026, of the Mac Studio's list: "these lines
+    are annoying", over six rows of it, "[x] tick 230: monitors; light
+    pass — hourly syndication tweet-result check" to the same of tick
+    235. The model there worked in a loop, and made a todo of each turn
+    of it, entered and popped, so that the turn's work left its context:
+    what frames are for. The goal's list had come to 22 todos, 17 of them
+    done. A list longer than its eight rows showed the tasks around the
+    one in hand, beginning one before it, "so that what was just finished
+    is still in sight". With the tick in hand the last of the list, that
+    was six finished ticks over it, each saying what the others said, and
+    the goal's four todos still open were out of sight behind "and 15
+    more tasks". Now what is done gives way first. A list longer than its
+    rows lists only what is not done, and from the task in hand on when
+    that is longer than the rows too. A list that fits is listed whole,
+    since a plan of a few steps reads best with its ticks, but for the
+    done tasks that read as another task of the list does, their numbers
+    aside ("tick 8: ..." beside "tick 9: ..."): the turns of something
+    done over and over, which filled a short list the same way. The row
+    that counts what is not listed says "and 17 tasks done" when all of
+    it is done, and "and 23 more tasks (12 of 30 done)", as before, when
+    it is not. The Studio's list as it stood reads its four open todos,
+    the tick in hand, and "and 17 tasks done".

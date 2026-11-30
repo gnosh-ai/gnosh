@@ -1031,7 +1031,8 @@ func TestTaskList(t *testing.T) {
 	g.keys(`<Ctrl+T>`).liveLacks("[x] Read the spec").liveHas("The task list is out of sight", "tasks 2/3: Test it")
 	g.keys(`<Ctrl+T>`).liveHas("[x] Read the spec", "[>] Test it")
 
-	// A list longer than its rows shows the tasks around the one in hand.
+	// A list longer than its rows shows what is not done, from the one in
+	// hand on, and counts the rest.
 	long := make([]app.Task, 30)
 	for i := range long {
 		long[i] = app.Task{Content: fmt.Sprintf("Step %d", i+1), Status: app.TaskPending}
@@ -1041,8 +1042,8 @@ func TestTaskList(t *testing.T) {
 	}
 	long[12].Status = app.TaskInProgress
 	g.ev(&app.TasksEvent{Tasks: long})
-	g.liveHas("[x] Step 12", "[>] Step 13", "[ ] Step 14", "and 23 more tasks (12 of 30 done)", "tasks 12/30")
-	g.liveLacks("Step 11", "Step 19")
+	g.liveHas("  [>] Step 13", "[ ] Step 14", "[ ] Step 19", "and 23 more tasks (12 of 30 done)", "tasks 12/30")
+	g.liveLacks("[x]", "Step 20")
 	// In a terminal with few rows the list gives way to the box; in a
 	// narrow one the status line keeps what matters more.
 	g.resize(120, 4)
@@ -1062,6 +1063,117 @@ func TestTaskList(t *testing.T) {
 		c.tasks = []app.Task{{Content: "Carry on", ActiveForm: "Carrying on", Status: app.TaskInProgress}}
 	})
 	g.liveHas("[>] Carrying on", "tasks 0/1")
+}
+
+// What is done gives its rows up to what is not (Jae, 29 November 2026,
+// of the Mac Studio's list, which stood six rows of a loop's finished
+// ticks over the tick in hand and kept its open todos out of sight:
+// "these lines are annoying"). A list longer than its rows lists only
+// what is left to do; a list that fits leaves out the done tasks that
+// read as another of its tasks does, their numbers aside; and a row
+// counts what is left out.
+func TestTaskListCountsWhatIsDone(t *testing.T) {
+	g := newRig(t, 120, 34, text.NoColor)
+	tick := func(n int, status string) app.Task {
+		return app.Task{Content: fmt.Sprintf("tick %d: monitors; light pass — hourly check", n), Status: status}
+	}
+	// The rows the list takes: a row a task listed, and the one that
+	// counts the rest.
+	rows := func() int {
+		n := 0
+		for _, l := range g.live {
+			l = strings.TrimSpace(l)
+			box := strings.HasPrefix(l, "[x] ") || strings.HasPrefix(l, "[>] ") || strings.HasPrefix(l, "[ ] ")
+			if box || strings.HasPrefix(l, "and ") || strings.HasSuffix(l, "tasks done") {
+				n++
+			}
+		}
+		return n
+	}
+
+	// The Studio's list as it stood: four todos not begun, one done, the
+	// first tick with a note of its own, fifteen ticks more, and the tick
+	// in hand.
+	list := []app.Task{
+		{Content: "open the signup page", Status: app.TaskPending},
+		{Content: "complete signup", Status: app.TaskPending},
+		{Content: "unmask the number", Status: app.TaskPending},
+		{Content: "report the number", Status: app.TaskPending},
+		{Content: "retry with the work address", Status: app.TaskCompleted},
+	}
+	noted := tick(220, app.TaskCompleted)
+	noted.Content += "; the gate's finding recorded"
+	list = append(list, noted)
+	for n := 221; n <= 235; n++ {
+		list = append(list, tick(n, app.TaskCompleted))
+	}
+	hand := tick(236, app.TaskInProgress)
+	hand.ActiveForm = "in `sign-up/tick-236-monitors-light` \"tick 236: monitors\""
+	list = append(list, hand)
+	g.ev(&app.TasksEvent{Tasks: list})
+	g.liveHas("[ ] open the signup page", "[ ] complete signup", "[ ] unmask the number", "[ ] report the number",
+		"[>] in `sign-up/tick-236-monitors-light`", "and 17 tasks done", "tasks 17/22")
+	g.liveLacks("[x]", "tick 235", "tick 220", "retry with", "more task")
+	if n := rows(); n != 6 {
+		t.Fatalf("the list takes %d rows, and should take 6:\n%s", n, strings.Join(g.live, "\n"))
+	}
+	// Between two ticks none is in hand, and the list is what is left.
+	list[len(list)-1] = tick(236, app.TaskCompleted)
+	g.ev(&app.TasksEvent{Tasks: list})
+	g.liveHas("[ ] open the signup page", "[ ] report the number", "and 18 tasks done", "tasks 18/22").liveLacks("[x]", "[>]", "tick 23")
+	if n := rows(); n != 5 {
+		t.Fatalf("the list takes %d rows, and should take 5:\n%s", n, strings.Join(g.live, "\n"))
+	}
+
+	// A list that fits is listed whole, but for the done turns of what is
+	// done over and over: a number of more digits is a number still.
+	g.ev(&app.TasksEvent{Tasks: []app.Task{
+		{Content: "Read the spec", Status: app.TaskCompleted},
+		tick(8, app.TaskCompleted), tick(9, app.TaskCompleted), tick(10, app.TaskCompleted),
+		tick(11, app.TaskInProgress),
+		{Content: "Write it up", Status: app.TaskPending},
+	}})
+	g.liveHas("[x] Read the spec", "[>] tick 11: monitors", "[ ] Write it up", "and 3 tasks done", "tasks 4/6")
+	g.liveLacks("tick 8", "tick 9", "tick 10", "more task")
+	if n := rows(); n != 4 {
+		t.Fatalf("the list takes %d rows, and should take 4:\n%s", n, strings.Join(g.live, "\n"))
+	}
+	// One turn alone reads as no other task does, and is listed.
+	g.ev(&app.TasksEvent{Tasks: []app.Task{tick(1, app.TaskCompleted), {Content: "Write it up", Status: app.TaskInProgress}}})
+	g.liveHas("[x] tick 1: monitors", "[>] Write it up", "tasks 1/2").liveLacks("tasks done", "more task")
+
+	// With nothing left to list, the row that counts is the list.
+	g.ev(&app.TasksEvent{Tasks: []app.Task{tick(1, app.TaskCompleted), tick(2, app.TaskCompleted), tick(3, app.TaskCompleted)}})
+	g.liveHas("3 tasks done", "tasks 3/3").liveLacks("[x]", "and 3")
+	if n := rows(); n != 1 {
+		t.Fatalf("the list takes %d rows, and should take 1:\n%s", n, strings.Join(g.live, "\n"))
+	}
+	all := make([]app.Task, 12)
+	for i := range all {
+		all[i] = app.Task{Content: "Chapter " + strings.Repeat("i", i+1), Status: app.TaskCompleted}
+	}
+	g.ev(&app.TasksEvent{Tasks: all})
+	g.liveHas("12 tasks done", "tasks 12/12").liveLacks("[x]", "and 12", "Chapter")
+
+	// What is left to do may be longer than the rows too: the list then
+	// begins at the task in hand, or ends with it, and the row counts
+	// what is not listed of both kinds.
+	long := make([]app.Task, 0, 14)
+	for i := range 3 {
+		long = append(long, app.Task{Content: fmt.Sprintf("Done %c", 'a'+i), Status: app.TaskCompleted})
+	}
+	for i := range 11 {
+		long = append(long, app.Task{Content: fmt.Sprintf("Open %c", 'a'+i), Status: app.TaskPending})
+	}
+	long[len(long)-1].Status = app.TaskInProgress
+	g.ev(&app.TasksEvent{Tasks: long})
+	g.liveHas("[ ] Open e", "[ ] Open j", "[>] Open k", "and 7 more tasks (3 of 14 done)").liveLacks("[x]", "Open d")
+	if n := rows(); n != 8 {
+		t.Fatalf("the list takes %d rows, and should take 8:\n%s", n, strings.Join(g.live, "\n"))
+	}
+	// And a list with nothing done in it is cut as it always was.
+	g.ev(&app.TasksEvent{Tasks: long[3:]})
+	g.liveHas("[ ] Open e", "[>] Open k", "and 4 more tasks (0 of 11 done)").liveLacks("Open d")
 }
 
 // facts is an event of the session's that puts facts on the status line.

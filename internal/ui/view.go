@@ -2,9 +2,11 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/text"
@@ -429,28 +431,44 @@ func (s *session) queueLines(width, most int) []string {
 
 // taskLines draws the session's task list above the prompt box: a box for
 // each task, ticked when it is done and pointed at when it is the one in
-// hand, which reads the way it does while it is being done. A list longer
-// than its rows shows the tasks around the one in hand, and counts the
-// rest.
+// hand, which reads the way it does while it is being done.
+//
+// What is done gives its rows up first. A list that fits its rows is
+// listed whole, but for the done tasks that read as another task of it
+// does (doneAgain): the turns of something done over and over. A list
+// longer than its rows lists only what is not done, and from the task in
+// hand on when that is longer than the rows too. One row counts what is
+// not listed.
 func (s *session) taskLines(width, most int) []string {
 	n := len(s.tasks)
 	if s.hideTasks || most < 1 || n == 0 {
 		return nil
 	}
-	th := &s.th
-	from, to := 0, n
+	listed := make([]int, 0, n)
 	if n > most {
-		// One row says how many are not shown. The window begins one
-		// task before the one in hand, or before the first that is not
-		// done, so that what was just finished is still in sight.
-		now := s.taskInHand()
-		keep := most - 1
-		from = min(max(now-1, 0), n-keep)
-		to = from + keep
+		for i, t := range s.tasks {
+			if t.Status != app.TaskCompleted {
+				listed = append(listed, i)
+			}
+		}
+		if keep := most - 1; len(listed) > keep {
+			// The task in hand is one of them: it is not done.
+			at, _ := slices.BinarySearch(listed, s.taskInHand())
+			from := min(at, len(listed)-keep)
+			listed = listed[from : from+keep]
+		}
+	} else {
+		again := s.doneAgain()
+		for i := range s.tasks {
+			if !again[i] {
+				listed = append(listed, i)
+			}
+		}
 	}
+	th := &s.th
 	rows := make([]string, 0, most)
-	for _, t := range s.tasks[from:to] {
-		row := ""
+	for _, i := range listed {
+		t, row := s.tasks[i], ""
 		switch t.Status {
 		case app.TaskCompleted:
 			row = th.Quiet.Render(th.TaskDone + " " + oneLine(t.Content))
@@ -461,11 +479,60 @@ func (s *session) taskLines(width, most int) []string {
 		}
 		rows = append(rows, fit(s.m, "  "+row, width))
 	}
-	if n > most {
+	if rest := n - len(listed); rest > 0 {
+		// What is not listed is counted: as done, when all of it is.
 		done, _ := s.taskCount()
-		rows = append(rows, fit(s.m, th.Quiet.Render(fmt.Sprintf("  and %s (%d of %d done)", count(n-(to-from), "more task", "more tasks"), done, n)), width))
+		doneListed := 0
+		for _, i := range listed {
+			if s.tasks[i].Status == app.TaskCompleted {
+				doneListed++
+			}
+		}
+		words := fmt.Sprintf("and %s (%d of %d done)", count(rest, "more task", "more tasks"), done, n)
+		if rest == done-doneListed {
+			words = count(rest, "task done", "tasks done")
+			if len(listed) > 0 {
+				words = "and " + words
+			}
+		}
+		rows = append(rows, fit(s.m, th.Quiet.Render("  "+words), width))
 	}
 	return rows
+}
+
+// doneAgain marks the done tasks that read as another task of the list
+// does, their numbers aside: "tick 231: the monitors" beside "tick 232:
+// the monitors", the turns of a loop. One turn says what each of them
+// did, and the others only fill the list.
+func (s *session) doneAgain() []bool {
+	words := make([]string, len(s.tasks))
+	times := make(map[string]int, len(s.tasks))
+	for i, t := range s.tasks {
+		words[i] = lessNumbers(oneLine(t.Content))
+		times[words[i]]++
+	}
+	again := make([]bool, len(s.tasks))
+	for i, t := range s.tasks {
+		again[i] = t.Status == app.TaskCompleted && times[words[i]] > 1
+	}
+	return again
+}
+
+// lessNumbers is s with a "0" for each of its numbers.
+func lessNumbers(s string) string {
+	var b strings.Builder
+	in := false
+	for _, r := range s {
+		digit := unicode.IsDigit(r)
+		switch {
+		case !digit:
+			b.WriteRune(r)
+		case !in:
+			b.WriteByte('0')
+		}
+		in = digit
+	}
+	return b.String()
 }
 
 // taskInHand is the place in the list of the task being done, or of the
