@@ -502,8 +502,9 @@ func (s *session) taskLines(width, most int) []string {
 
 // doneAgain marks the done tasks that read as another task of the list
 // does, their numbers aside: "tick 231: the monitors" beside "tick 232:
-// the monitors", the turns of a loop. One turn says what each of them
-// did, and the others only fill the list.
+// the monitors", the turns of a loop. None of them is listed: the turn in
+// hand, when there is one, says what each of them did, and the row that
+// counts says how many there were.
 func (s *session) doneAgain() []bool {
 	words := make([]string, len(s.tasks))
 	times := make(map[string]int, len(s.tasks))
