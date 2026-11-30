@@ -1395,6 +1395,18 @@ func TestMemTodos(t *testing.T) {
 	require.Equal(t, []TaskLine{line("tag it", LineWorking)}, MemTodos(gnovm.MemGoal{Name: "tag", Title: "tag it"}, "s1"))
 	require.Equal(t, []TaskLine{line("tag it", LineDone)}, MemTodos(gnovm.MemGoal{Name: "tag", Title: "tag it", Status: "done"}, "s1"))
 
+	// A todo made of a thought has no title: its line reads by the last
+	// part of its name, as mem names it.
+	thought := gnovm.MemGoal{Name: "ship", Title: "ship it", Steps: []gnovm.MemStep{{Name: "ship/build", Title: "build"}, {Name: "ship/try-again", Status: "done"}}}
+	require.Equal(t, []TaskLine{
+		{Name: "ship/build", Title: "build", AtWork: "build"},
+		{Name: "ship/try-again", Title: "`try-again`", AtWork: "`try-again`", State: LineDone},
+	}, MemTodos(thought, "s1"))
+	require.Equal(t, "`try-again`", LineTitle("ship/try-again", ""))
+	require.Equal(t, "`ship`", LineTitle("ship", ""))
+	require.Equal(t, "build", LineTitle("ship/build", "build"))
+	require.Equal(t, "", LineTitle("", ""))
+
 	// SessionTodos shows the last goal a call changed, and nothing for no
 	// session or no goal.
 	setter := &todoSetter{todos: map[string][]TaskLine{}}

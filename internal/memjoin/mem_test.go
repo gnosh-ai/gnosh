@@ -207,6 +207,42 @@ func TestDigestAfterASummary(t *testing.T) {
 	w.script.done()
 }
 
+// A todo made of a thought has no title, and its line reads by its name:
+// in the list, on the line that reads its frame, and from a session's file
+// that kept it with no words. (The Mac Studio's list, 29 November 2026,
+// held a box with nothing beside it, and the reminder a "5.  (in
+// progress)"; and the list a file kept so was not read when the session
+// was opened again.)
+func TestTaskListNamesATodoWithNoTitle(t *testing.T) {
+	b := newBench(t, Options{}, nil)
+	j := b.join()
+	b.mem(`mem.Todo("sign up", "open the page", "fill the form").Push()`)
+	b.mem(`mem.Frame("sign-up").Think("Try the work address first: the form refuses free mail").Push()`)
+	if got, want := b.list(), "[ ] open the page | [ ] fill the form | [>] in `sign-up/try-work-address-first`"; got != want {
+		t.Errorf("the task list, standing in the todo made of a thought:\n%s\nwant:\n%s", got, want)
+	}
+	b.mem(`mem.Pop("the work address was refused too: the form takes company domains only")`)
+	if got, want := b.list(), "[>] in `sign-up` \"sign up\" | [ ] fill the form | [x] `try-work-address-first`"; got != want {
+		t.Errorf("the task list once that todo is done:\n%s\nwant:\n%s", got, want)
+	}
+	j.mu.Lock()
+	kept := encodeTasks(j.tasks.list)
+	j.mu.Unlock()
+	const named = "{\"name\":\"sign-up/try-work-address-first\",\"title\":\"`try-work-address-first`\",\"state\":\"done\"}"
+	if !strings.HasSuffix(kept, named+"]") {
+		t.Errorf("the task list as the session's file keeps it: %s", kept)
+	}
+	// A file written before kept the line with no words.
+	old := strings.Replace(kept, "\"title\":\"`try-work-address-first`\"", `"title":""`, 1)
+	if old == kept {
+		t.Fatalf("the kept list has no such line: %s", kept)
+	}
+	back, ok := decodeTasks(old)
+	if want, _ := decodeTasks(kept); !ok || fmt.Sprint(back) != fmt.Sprint(want) {
+		t.Errorf("a list kept with a line of no words read back: %v, %v\nwant:\n%v", back, ok, want)
+	}
+}
+
 // The task list is mem's: after a kept call it is the todos of the last
 // task the call changed, the front end is handed it with the frame the
 // session stands in on the line in progress, and the session's file holds

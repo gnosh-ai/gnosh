@@ -6321,3 +6321,20 @@ or kept with the reason said (27).
     it is done, and "and 23 more tasks (12 of 30 done)", as before, when
     it is not. The Studio's list as it stood reads its four open todos,
     the tick in hand, and "and 17 tasks done".
+
+405. **A todo made of a thought reads by its name in the task list.**
+    Seen on the same screen (item 404): one row of the list was a ticked
+    box with nothing beside it. mem.Frame(id).Think("...").Push() makes
+    the thought a todo, and such a todo has no title: mem names it by its
+    name alone (`sign-up/try-work-address`), and says the thought when
+    it is entered. The task list took the title for the line's words, so
+    the line had none: a bare "[x]" in the list, "in `id` """ on the line
+    that reads the frame, and "5.  (in progress)" in the reminder the
+    model is given of where its todos stand. And a session's file that
+    kept such a list was not read when the session was opened again, a
+    line with no words being taken for no list of this build's, so the
+    list was gone until the next kept call on mem. A todo with no title
+    now reads by the last part of its name, in backticks as a name is
+    written, in the list and in the reminder; the line that reads its
+    frame says "in `id`" and quotes nothing; and a list kept with a named
+    line of no words is read, that line by its name.

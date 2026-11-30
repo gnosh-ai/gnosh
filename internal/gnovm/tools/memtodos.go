@@ -24,7 +24,8 @@ type TaskLine struct {
 	// Name is the todo's name in mem, as its frame goes by while a session
 	// stands in it ("" in a list a session's file kept before names were).
 	Name string
-	// Title is the todo's words, as mem holds them.
+	// Title is the todo's words, as mem holds them; for a todo with none,
+	// its name (LineTitle).
 	Title string
 	// AtWork is how the line reads while it is the one being worked. For
 	// a todo of mem's that is the same words; whoever shows the list may
@@ -80,17 +81,31 @@ func SessionTodos(sessions TodoSetter) MemGoalsFunc {
 	}
 }
 
+// LineTitle is the words a todo's line reads: its title, or, for a todo
+// that has none, the last part of its name, in backticks as a name is
+// written. A todo made of a thought has no title, and mem names it by its
+// name alone (`fix-flaky/find-cause`); a line of it with no words was a
+// box with nothing beside it.
+func LineTitle(name, title string) string {
+	if title != "" || name == "" {
+		return title
+	}
+	return "`" + name[strings.LastIndex(name, "/")+1:] + "`"
+}
+
 // MemTodos is goal g as a session's todos: its steps, the one this session
 // started, or else the one its next is in, in progress; the other open ones
 // pending; the done ones completed. Steps dropped or forgotten are left
-// out. A goal with no steps is one todo.
+// out. A goal with no steps is one todo. A todo with no title reads by its
+// name (LineTitle).
 func MemTodos(g gnovm.MemGoal, sessionID string) []TaskLine {
 	if len(g.Steps) == 0 {
 		state := LineWorking
 		if g.Status == "done" {
 			state = LineDone
 		}
-		return []TaskLine{{Name: g.Name, Title: g.Title, AtWork: g.Title, State: state}}
+		title := LineTitle(g.Name, g.Title)
+		return []TaskLine{{Name: g.Name, Title: title, AtWork: title, State: state}}
 	}
 	started := false
 	for _, s := range g.Steps {
@@ -108,7 +123,8 @@ func MemTodos(g gnovm.MemGoal, sessionID string) []TaskLine {
 			!started && (g.Next == s.Name || strings.HasPrefix(g.Next, s.Name+"/")):
 			state = LineWorking
 		}
-		todos = append(todos, TaskLine{Name: s.Name, Title: s.Title, AtWork: s.Title, State: state})
+		title := LineTitle(s.Name, s.Title)
+		todos = append(todos, TaskLine{Name: s.Name, Title: title, AtWork: title, State: state})
 	}
 	return todos
 }

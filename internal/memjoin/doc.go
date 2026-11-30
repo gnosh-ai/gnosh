@@ -195,7 +195,8 @@
 // The task list (IC 10, 6.7; mem.md section 15): mem's todos for the last
 // task a call of the session changed, each with where it stands. While
 // the session stands in a frame, the line in progress reads the frame: in
-// `id` "purpose".
+// `id` "purpose". A todo made of a thought has no title, and its line
+// reads by its name: "`find-cause`", and in `fix-flaky/find-cause`.
 //
 // The status line: "frame", the frame the session stands in, or nothing
 // at the root; and "goal", the name of the todo the session's /goal

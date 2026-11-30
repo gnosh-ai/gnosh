@@ -60,9 +60,12 @@ func encodeTasks(list []gnovmtools.TaskLine) string {
 }
 
 // decodeTasks reads a task list as a session's file keeps it. ok is false
-// for a value that is not one: a line with no words, or a state that is
-// none of the three. A list that is not read is not shown; the session's
-// list comes back with its next kept call on mem, which holds it.
+// for a value that is not one: a line with no words and no name, or a
+// state that is none of the three. A list that is not read is not shown;
+// the session's list comes back with its next kept call on mem, which
+// holds it. A line kept with a name and no words is a todo made of a
+// thought, as files written before such a line read by its name kept it,
+// and reads by its name here too.
 func decodeTasks(value string) (list []gnovmtools.TaskLine, ok bool) {
 	var kept []keptLine
 	if json.Unmarshal([]byte(value), &kept) != nil {
@@ -71,10 +74,11 @@ func decodeTasks(value string) (list []gnovmtools.TaskLine, ok bool) {
 	list = make([]gnovmtools.TaskLine, 0, len(kept))
 	for _, k := range kept {
 		state, known := lineState(k.State)
-		if k.Title == "" || !known {
+		title := gnovmtools.LineTitle(k.Name, k.Title)
+		if title == "" || !known {
 			return nil, false
 		}
-		l := gnovmtools.TaskLine{Name: k.Name, Title: k.Title, AtWork: k.AtWork, State: state}
+		l := gnovmtools.TaskLine{Name: k.Name, Title: title, AtWork: k.AtWork, State: state}
 		if l.AtWork == "" {
 			l.AtWork = l.Title
 		}
@@ -202,6 +206,11 @@ func (j *join) showTasks(stack []transcript.Frame) {
 		task := app.Task{Content: l.Title, ActiveForm: l.AtWork, Status: taskStatus(l.State)}
 		if i == reads && top.ID != "" {
 			task.ActiveForm = fmt.Sprintf("in `%s` %q", top.ID, top.Label)
+			if top.Label == "" {
+				// The frame of a todo made of a thought has no purpose
+				// to quote.
+				task.ActiveForm = fmt.Sprintf("in `%s`", top.ID)
+			}
 		}
 		tasks = append(tasks, task)
 	}
