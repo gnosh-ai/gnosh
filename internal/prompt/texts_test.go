@@ -170,6 +170,10 @@ var budgets = map[string]int{
 	textStyleConcise:   180,
 	textStyleExplain:   220,
 	textStyleLearning:  320,
+	// (Grew by the line to check mem before working: the away turn of a
+	// session must not re-work a todo mem shows closed — the duplicate
+	// close of 2026-12-02.)
+	textAway: 200,
 	// (Only in the system prompt of a sub-agent whose kind keeps a
 	// memory.)
 	textAgentMemory: 220,
