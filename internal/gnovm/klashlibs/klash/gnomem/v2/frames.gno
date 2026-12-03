@@ -1169,15 +1169,31 @@ func (m *Mem) NextHint(id string) string {
 	return "next: mem.Done(" + quote(parent) + ", \"…\") once it holds"
 }
 
-// Think keeps a thought on the present frame and returns it: one journal
-// line, no cut, nothing on the server. Think(text) names it for you, from
-// the text (gnosh's small model, or its words), with -2, -3 when mem has
-// that name; Think(name, text) names it yourself. Thoughts are what a
-// frame keeps besides its result, and the one way anything a frame learned
-// or was told outlives its pop: they stay in mem under the frame, popped
-// or not. At the unbound root there is no frame to think on.
+// Think keeps a thought and returns it: one journal line, no cut, nothing
+// on the server. Think(text) keeps it on the present frame, naming it for
+// you, from the text (gnosh's small model, or its words), with -2, -3 when
+// mem has that name; Think(name, text) names it yourself. When name is an
+// existing todo's id — top-level or nested, from the root too — the
+// thought is kept on that todo, as mem.Note does, so a note for a todo
+// other than the one in hand lands where it was meant. Thoughts are what
+// a frame keeps besides its result, and the one way anything a frame
+// learned or was told outlives its pop: they stay in mem under the frame,
+// popped or not. At the unbound root, Think(text) has no frame to go on
+// and is refused.
 func (m *Mem) Think(args ...string) Thought {
 	p := m.present()
+	if len(args) == 2 {
+		if name := m.resolve(args[0]); m.get(name) != nil {
+			it := m.item(name)
+			text := clip(text("the thought", args[1]), maxText)
+			if text == "" {
+				panic("a thought needs words: mem.Think(" + quote(name) + ", \"what you found\")")
+			}
+			tname := m.note(name, it, text)
+			println("noted on " + ref(name, it.Title) + " as thought `" + tname + "`")
+			return Thought{name: tname, Text: text, frame: name, m: m}
+		}
+	}
 	if p == "" {
 		panic("you are at the root, in no frame, so a thought has no frame to go on: mem.Frame(\"todo-name\").Think(\"…\") keeps it on a todo, and mem.Fact(\"name\", \"…\") keeps project knowledge")
 	}
