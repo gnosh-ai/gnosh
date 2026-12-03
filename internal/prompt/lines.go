@@ -377,8 +377,8 @@ func (s *Set) LoopCheckIn(turns int) string {
 }
 
 // Away returns the prompt a session sends itself when the person seems to
-// be away (the awayAfter option): take the next step of the recent work,
-// or the most pressing todo in mem, in a todo of its own, and write
+// be away (the awayAfter option): work the recent work or the most
+// pressing todo in mem in a long stretch, in a todo of its own, and write
 // AwayIdle alone on a line when nothing is worth doing.
 func (s *Set) Away() string {
 	return s.fill(textAway, values{"marker": AwayIdle})

@@ -213,7 +213,7 @@ func specs() []spec {
 		{name: textPaceNote, kind: KindLine, need: []string{"elapsed", "why"}, may: []string{"stuck", "faster", "command"},
 			when: "With the next request, when a pace check found the work stuck or saw a faster way, and moved a stuck command to the background."},
 		{name: textAway, kind: KindLine, need: []string{"marker"},
-			when: "As a hidden prompt of the session's own, when the person has been away for the awayAfter option's time: take the next step of the recent work, and how to say nothing is worth doing."},
+			when: "As a hidden prompt of the session's own, when the person has been away for the awayAfter option's time: keep working the recent work in a long stretch, and how to say nothing is worth doing."},
 		{name: textCloseSendBack, kind: KindLine, need: []string{"todo"}, may: []string{"undone", "refusal"},
 			when: "Once per turn, when the turn would end in a todo whose last close was refused."},
 		{name: textGoalNotMet, kind: KindLine, need: []string{"name", "condition", "reason"},

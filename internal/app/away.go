@@ -27,9 +27,10 @@ import (
 // failed, and Esc rest the work for a while.
 
 // awayRest is how many of the option's waits the session lets pass before
-// it works on its own again after a turn that rested it: ten minutes, at a
-// minute.
-const awayRest = 10
+// it works on its own again after a turn that rested it: five minutes, at
+// the option's seconds. (Jae, 3 December 2026: "there should be a timeout
+// (it should be like 5 minutes btw not 1)".)
+const awayRest = 5
 
 // awayNotice is the line the person sees as such a turn starts.
 const awayNotice = "Working on its own while you are away: your next prompt stops it, and what it did is kept."
