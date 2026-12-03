@@ -46,8 +46,22 @@ const (
 	// CmdMem reads the project's mem; Invocation.Args holds the words after
 	// `mem`, for mem itself to read.
 	CmdMem Command = "mem"
-	// CmdLogs prints the project's log.
+	// CmdPromptShow and the two after it are `gnosh prompt ...`: gnosh's
+	// texts to the model listed or printed, the folder of the person's own,
+	// and gnosh's written there to edit (Invocation.Force writes over a
+	// file that is there).
+	CmdPromptShow   Command = "prompt show"
+	CmdPromptPath   Command = "prompt path"
+	CmdPromptExport Command = "prompt export"
+	// CmdAgents lists the sessions in the background, of every folder or
+	// of Invocation.Cwd's.
+	CmdAgents Command = "agents"
+	// CmdLogs prints the project's log, or a background run's.
 	CmdLogs Command = "logs"
+	// CmdStop stops a session that runs in the background.
+	CmdStop Command = "stop"
+	// CmdAttach opens the agent view on one session in the background.
+	CmdAttach Command = "attach"
 	// CmdDirs says which config and data folders are in use.
 	CmdDirs Command = "dirs"
 	// CmdSSH is `gnosh ssh`: ssh, with what the far side copies put on
@@ -147,6 +161,9 @@ type Invocation struct {
 	// ForkSession says to go on in a copy of the conversation and leave the
 	// original as it was.
 	ForkSession bool
+	// Background says to start the session in the background (--bg): a
+	// run of its own on the prompt, while this command returns at once.
+	Background bool
 	// Name is the name to give the session (-n).
 	Name string
 	// NoSessionPersistence keeps nothing of a run: its session is not
@@ -164,6 +181,10 @@ type Invocation struct {
 	// IncludePartialMessages is --include-partial-messages: stream-json
 	// also carries the main agent's replies as streaming events.
 	IncludePartialMessages bool
+	// IncludeHookEvents is --include-hook-events: stream-json carries
+	// every hook's start and end (hook_started, hook_response), not only
+	// the SessionStart hooks'.
+	IncludeHookEvents bool
 	// Agents is --agents: sub-agents defined for this run, as a JSON
 	// object of agents by name, or the path of a file that holds one.
 	Agents string
@@ -178,6 +199,9 @@ type Invocation struct {
 	Model string
 	// SmallModel is the model for a print run's short side jobs.
 	SmallModel string
+	// FallbackModel is --fallback-model, as typed: the models to go on
+	// with when the model cannot answer, separated by commas.
+	FallbackModel string
 	// Effort is the thinking level for the run (--reasoning-effort or
 	// --effort), as typed: the levels depend on the model.
 	Effort string
@@ -258,8 +282,13 @@ type Invocation struct {
 	// means no limit.
 	MaxTurns int
 
-	// JSON asks a subcommand to print JSON (`session ...`).
+	// JSON asks a subcommand to print JSON (`session ...`, `agents`).
 	JSON bool
+	// All belongs to `agents`: also every session in the background that
+	// is done, not only those of the last week.
+	All bool
+	// Force belongs to `prompt export`: write over a file that is there.
+	Force bool
 	// Hosts belongs to `doctor`: also try each declared host, which reaches
 	// out to other machines.
 	Hosts bool

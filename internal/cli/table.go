@@ -17,6 +17,7 @@ const (
 	idNoPersist = "--no-session-persistence"
 	idYolo      = "--yolo"
 	idMode      = "--permission-mode"
+	idBack      = "--bg"
 )
 
 // The headings flags are listed under in help, in the order they appear.
@@ -113,6 +114,9 @@ func Default() *Table {
 		help:  "Give the new conversation this ID, which must be a UUID. It is for a new conversation only: not with -c, -r or --fork-session.",
 		check: isUUID,
 		set:   func(i *Invocation, v flagValue) { i.SessionID = v.text }})
+	back := t.add(&flag{names: "--bg --background", group: groupConversation, pri: 1,
+		help: "Start the session in the background and return at once: it works on the prompt as a run of its own, as /background has a session go on, and gnosh says its ID and how to follow it (gnosh agents, gnosh logs, gnosh stop, gnosh -r). A call that needs a yes waits for one in gnosh agents, listed there under Needs input. With -c, or -r and a session's ID or name, it goes on with that session instead of a new one. Not with -p, --fork-session or --no-session-persistence.",
+		set:  func(i *Invocation, _ flagValue) { i.Background = true }})
 	fork := t.add(&flag{names: "--fork-session", group: groupConversation, pri: 1,
 		help: "With -c or -r: go on in a copy of the session and leave the original as it was.",
 		set:  func(i *Invocation, _ flagValue) { i.ForkSession = true }})
@@ -126,6 +130,9 @@ func Default() *Table {
 	effort := t.add(&flag{names: "--reasoning-effort --effort", kind: kindText, arg: "level", group: groupModel, pri: 1,
 		help: "How hard the model thinks in this run. The levels depend on the model.",
 		set:  func(i *Invocation, v flagValue) { i.Effort = v.text }})
+	fallback := t.add(&flag{names: "--fallback-model", kind: kindText, arg: "models", group: groupModel, pri: 1,
+		help: "Models to go on with, tried in order, when the model cannot answer (its server is down, not ready or too busy): up to three, separated by commas. The switch holds for the rest of the turn; the next one asks the model first again.",
+		set:  func(i *Invocation, v flagValue) { i.FallbackModel = v.text }})
 
 	yolo := t.add(&flag{names: "-y --yolo --dangerously-skip-permissions", group: groupPermissions, pri: 0,
 		help: "Skip every permission question; the same as --permission-mode bypassPermissions. A print run refuses whatever would have asked, unless it is given this, a permission mode or allow rules."})
@@ -263,6 +270,9 @@ func Default() *Table {
 	partial := t.add(&flag{names: "--include-partial-messages", group: groupPrint, pri: 1, printOnly: true,
 		help: "With --output-format stream-json: also write the replies as they arrive, as the Messages API's streaming events (stream_event lines).",
 		set:  func(i *Invocation, _ flagValue) { i.IncludePartialMessages = true }})
+	hookEvents := t.add(&flag{names: "--include-hook-events", group: groupPrint, pri: 1, printOnly: true,
+		help: "With --output-format stream-json: also write each hook's start and end (system lines hook_started and hook_response); the SessionStart hooks' are written without it.",
+		set:  func(i *Invocation, _ flagValue) { i.IncludeHookEvents = true }})
 	noPersist := t.add(&flag{names: "--no-session-persistence", group: groupPrint, pri: 1, printOnly: true,
 		help: "Keep nothing of the run: its session is not saved, and cannot be resumed.",
 		set:  func(i *Invocation, _ flagValue) { i.NoSessionPersistence = true }})
@@ -273,12 +283,12 @@ func Default() *Table {
 		help: "Print which build of gnosh this is: when it was built, and from which commit. (With -p, -v means --verbose.)"})
 
 	sessionFlags := []*flag{
-		cont, resume, sessionID, fork, name,
-		model, effort,
+		cont, resume, sessionID, fork, name, back,
+		model, effort, fallback,
 		yolo, mode, allowSkip, allowed, disallowed, tools, addDir, trustFolder,
 		system, systemFile, appendSystem, appendSystemFile, agents, asAgent,
 		cwd, worktree, settings, settingSrc, mcpConfig, strictMCP, channels, devChannels, safeMode, bare, noSlash, debug, debugFile, verbose,
-		printMode, output, input, goal, maxTurns, smallModel, partial, replay, schema, prompts, noPersist,
+		printMode, output, input, goal, maxTurns, smallModel, partial, hookEvents, replay, schema, prompts, noPersist,
 		help, version,
 	}
 
@@ -298,6 +308,15 @@ func Default() *Table {
 	sessionJSON := t.add(&flag{names: "--json", id: "session --json", pri: 1,
 		help: "Print JSON instead of text.",
 		set:  func(i *Invocation, _ flagValue) { i.JSON = true }})
+	promptForce := t.add(&flag{names: "--force", id: "prompt export --force", pri: 1,
+		help: "Write over a file of that name that is there already.",
+		set:  func(i *Invocation, _ flagValue) { i.Force = true }})
+	agentsJSON := t.add(&flag{names: "--json", id: "agents --json", pri: 1,
+		help: "Print JSON instead of text: the working sessions, and with --all the others too.",
+		set:  func(i *Invocation, _ flagValue) { i.JSON = true }})
+	agentsAll := t.add(&flag{names: "--all", id: "agents --all", pri: 1,
+		help: "Also list every session that is done, not only those of the last week.",
+		set:  func(i *Invocation, _ flagValue) { i.All = true }})
 	logsFollow := t.add(&flag{names: "-f --follow", id: "logs --follow", pri: 1,
 		help: "Keep printing as the log grows.",
 		set:  func(i *Invocation, _ flagValue) { i.Follow = true }})
@@ -383,9 +402,42 @@ func Default() *Table {
 		summary: "Read the project's mem, without a model.",
 		about:   "The words after mem go to mem as they are: show, find and log read it. What changes mem is done with /mem inside a session."})
 
-	t.command(root, &command{name: "logs", cmd: CmdLogs, pri: 1,
+	prm := t.command(root, &command{name: "prompt", needSub: true, pri: 1,
+		argsUsage: "<command>", flags: []*flag{help},
+		summary: "Read gnosh's own words to the model, and make any of them yours.",
+		about:   "These start no model. A file of yours in the folder gnosh prompt path names stands in for gnosh's text of its name in every session from then on. What fills the model's window, each tool's share with it, is /context all (in a session, or gnosh -p '/context all')."})
+	t.command(prm, &command{name: "show", cmd: CmdPromptShow, pri: 1, maxArgs: 1, argsUsage: "[name]",
+		flags:   []*flag{help},
+		summary: "List gnosh's texts to the model, or print one as it is sent.",
+		about:   "The list says where each text goes and how large it is, and which are yours. With a name, the text in force is printed, and what it is, when it is sent and where it came from are said on standard error, so that the text alone can be kept in a file."})
+	t.command(prm, &command{name: "path", cmd: CmdPromptPath, pri: 1,
+		flags:   []*flag{help},
+		summary: "Print the folder your own texts go in."})
+	t.command(prm, &command{name: "export", cmd: CmdPromptExport, pri: 1, maxArgs: -1, argsUsage: "[name...]",
+		flags:   []*flag{promptForce, help},
+		summary: "Write gnosh's own texts into the folder yours go in, to edit them.",
+		about:   "With no name, every text. A file that is there is kept unless --force is given. An exported text changes nothing until its words are changed: its first line marks it as gnosh's own, and is never sent."})
+
+	t.command(root, &command{name: "agents", cmd: CmdAgents, pri: 1,
+		flags:   []*flag{agentsJSON, agentsAll, cwd, yolo, mode, model, effort, help},
+		finish:  func(inv *Invocation, p *parsed, _ Env) *Error { return finishYolo(inv, p) },
+		summary: "The sessions that run in the background, and those that ran: a view of them on a terminal.",
+		about:   "The sessions gnosh --bg, /background and /fork started, from every folder (with --cwd, from that folder and the folders in it): the working ones first, then those done in the last week. On a terminal it is a view to work in, as Claude Code's agent view: Space peeks at a run, Enter watches a working one or opens one that is over, Ctrl+X stops one, a prompt typed at the bottom starts one, and ? lists the keys; -y, --permission-mode, --model and --effort go to the runs it starts. Elsewhere, and with --json, it prints the list, each run named by the start of its ID, which gnosh logs, gnosh stop and gnosh -r take."})
+
+	t.command(root, &command{name: "logs", cmd: CmdLogs, pri: 1, maxArgs: 1, argsUsage: "[session]",
 		flags:   []*flag{logsFollow, logsTail, cwd, help},
-		summary: "Print the end of the project's log, or follow it."})
+		summary: "Print the end of the project's log, or follow it.",
+		about:   "With a session's ID (or the start of one), what that session printed as a run in the background (gnosh --bg, /background, /fork; gnosh agents lists them); --follow follows it until the run is done."})
+
+	t.command(root, &command{name: "attach", cmd: CmdAttach, pri: 1, minArgs: 1, maxArgs: 1, argsUsage: "<session>",
+		flags:   []*flag{cwd, help},
+		summary: "Open the agent view on a session that runs in the background.",
+		about:   "As Claude Code's claude attach: the session is a run that gnosh --bg, /background or /fork started, named by its ID, the start of one, or its name (gnosh agents lists them). A working run is watched as it goes, one that waits on a question shows the question, and one that is over opens as gnosh -r opens it. It needs a terminal; elsewhere gnosh logs -f follows a run."})
+
+	t.command(root, &command{name: "stop", aliases: []string{"kill"}, cmd: CmdStop, pri: 1, minArgs: 1, maxArgs: 1, argsUsage: "<session>",
+		flags:   []*flag{cwd, help},
+		summary: "Stop a session that runs in the background.",
+		about:   "The session is a run that gnosh --bg, /background or /fork started, named by its ID or the start of one (gnosh agents lists them). It is stopped as Esc stops a turn, and given a minute to end in good order before it is made to; what it did so far is kept: gnosh -r opens it."})
 
 	t.command(root, &command{name: "dirs", cmd: CmdDirs, pri: 1,
 		flags:   []*flag{cwd, help},

@@ -130,7 +130,7 @@ func (h Hook) label() string {
 // argument quoted where a shell would need it.
 func (h Hook) CommandLine() string {
 	if h.URL != "" {
-		return "POST " + h.URL
+		return "POST " + ShownURL(h.URL)
 	}
 	if h.Prompt != "" && h.Agent {
 		return "agent: " + shorten(h.Prompt, 80)
@@ -469,7 +469,8 @@ func (e *ConfigError) Error() string {
 //     relative path.
 //
 // And as warnings: a matcher that fits no tool gnosh has (when
-// Options.ToolNames is given), or none of the values its event can have.
+// Options.ToolNames is given), or none of the values its event can have;
+// an http hook whose URL Options.HTTPURLs does not let it post to.
 func Check(cfg Config, opts Options) []Problem {
 	out := slices.Clone(cfg.problems)
 	tools := newToolNames(opts.Renamed, opts.Guards)
@@ -490,6 +491,9 @@ func Check(cfg Config, opts Options) []Problem {
 			out = append(out, Problem{Source: h.Source, Message: msg + " Remove it until gnosh has the event."})
 			continue
 		}
+		if h.URL != "" && opts.HTTPURLs != nil && !URLAllowed(h.URL, opts.HTTPURLs) {
+			out = append(out, Problem{Source: h.Source, Warning: true, Message: fmt.Sprintf("the http hook %s is at an address allowedHttpHookUrls does not let an http hook post to, so it never runs.", h.label())})
+		}
 		if h.Global && startsWithRelativePath(h.Command) {
 			out = append(out, Problem{Source: h.Source, Message: fmt.Sprintf("the command of the hook %s starts with a relative path. A hook's command is found from the folder a session works in, and this hook applies in every folder. Write the full path, or a command found on PATH.", h.label())})
 		}
@@ -498,6 +502,9 @@ func Check(cfg Config, opts Options) []Problem {
 			continue
 		}
 		switch {
+		case info.subject == toolName && bareServer(h.Matcher) != "":
+			server := bareServer(h.Matcher)
+			out = append(out, Problem{Source: h.Source, Warning: true, Message: fmt.Sprintf("the matcher %s of the hook %s names the MCP server %s, and fits none of its tools, which are named mcp__%s__ and the tool's name: %s fits them all.", quote(h.Matcher), h.label(), server, server, quote("mcp__"+server+"__.*"))})
 		case info.subject == toolName && len(opts.ToolNames) > 0 && !strings.Contains(h.Matcher, "mcp__"):
 			if !slices.ContainsFunc(opts.ToolNames, func(tool string) bool { ok, _ := tools.fit(m, tool); return ok }) {
 				out = append(out, Problem{Source: h.Source, Warning: true, Message: fmt.Sprintf("the matcher %s of the hook %s fits no tool gnosh has, so the hook never runs.", quote(h.Matcher), h.label())})
@@ -520,6 +527,19 @@ func stopping(problems []Problem) []Problem {
 		}
 	}
 	return out
+}
+
+// bareServer returns the server a tool matcher names alone, as
+// "mcp__memory", or "": such a matcher fits none of the server's tools.
+func bareServer(matcher string) string {
+	for _, part := range strings.Split(matcher, "|") {
+		part = strings.TrimSpace(part)
+		name, ok := strings.CutPrefix(part, "mcp__")
+		if ok && name != "" && !strings.Contains(name, "__") && strings.Trim(name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") == "" {
+			return name
+		}
+	}
+	return ""
 }
 
 // startsWithRelativePath reports whether the first word of a command line

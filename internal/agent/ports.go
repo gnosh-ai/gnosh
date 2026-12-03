@@ -62,6 +62,14 @@ type Model struct {
 	// Extra is merged into every request to this model, main and side.
 	Extra map[string]any
 
+	// SideExtra is merged, after Extra, into the side requests asked of
+	// this model that are not about the conversation (SideRequest.Session):
+	// a place of their own on the model server, such as {"id_slot": 1} for
+	// llama.cpp, so that a short side question never takes the session's
+	// place in the server's cache. With it set, a side request may be
+	// asked beside the session's own (SideRequest.Beside).
+	SideExtra map[string]any
+
 	// ResendsThinking says the provider sends the thinking of earlier
 	// replies back to the model, so that the loop counts it when it
 	// estimates how long a request is.
@@ -345,9 +353,13 @@ type Entry struct {
 	Reason EndReason
 
 	// Trigger is "auto" or "manual" for an EntrySummary, and PreTokens is
-	// about how long the conversation was before it.
+	// about how long the conversation was before it. Covers names the
+	// session-file entry a summary of part of the conversation stands in
+	// for, up to and including it (SummaryPart); empty, the summary stands
+	// in for everything before it.
 	Trigger   string
 	PreTokens int
+	Covers    string
 }
 
 // Gate answers one question: may this tool call run? Behind it are the
@@ -420,6 +432,9 @@ type Decision struct {
 	Halt bool
 	// Unattended marks a refusal made only because nobody could be asked.
 	Unattended bool
+	// Context is what the model reads about the call beside its result,
+	// whatever was decided: a PreToolUse hook's added text.
+	Context []Part
 }
 
 // Concurrent is a Tool that can say whether one of its calls may run beside
@@ -438,6 +453,24 @@ type Concurrent interface {
 // it; an adapter for an outside tool must never copy it from what that tool
 // sent.
 const MetaHalt = "gnosh.halt"
+
+// MetaPlanned is the key of core.ToolResult.Meta by which a tool that ends
+// the turn (MetaHalt) says that the end is what the call was for, not
+// something gone wrong: a /loop's run that has scheduled the next one, a
+// move into or out of a work tree. Its value is true. The turn's result
+// says so (TurnResult.Planned), its notice is information, not a warning,
+// and the front ends show the turn as done. Only the harness's own tools
+// set it.
+const MetaPlanned = "gnosh.planned"
+
+// StopWork is the error a moment returns to stop the work it stands before,
+// as a hook's "continue": false does: the session's start refuses the
+// prompt it stands before and every one after it (a sub-agent's start, its
+// task), and the end of a summary made in a turn ends that turn. Reason is
+// what the person and the model are told.
+type StopWork struct{ Reason string }
+
+func (h *StopWork) Error() string { return h.Reason }
 
 // Part is a piece of hidden text that rides on a prompt or is put between
 // two rounds. It is stored exactly as given, so its author marks it the way
@@ -496,6 +529,14 @@ type Moments struct {
 	// without that provider's lines.
 	PromptLines []func(ctx context.Context, info LineInfo) ([]Part, error)
 
+	// MoreRounds, when set, is asked after a round's tool calls, before
+	// what the person queued meanwhile is handed to the turn and the model
+	// asked again, with the number of requests the turn has made: false
+	// ends the turn there, halted, with why as its detail, and what was
+	// queued goes out as a turn of its own. (The cap on a run's replies,
+	// --max-turns: one that stopped the next request instead had the
+	// queued words handed to a turn that never answered them.)
+	MoreRounds func(turn string, rounds int) (more bool, why string)
 	// BeforeRequest are asked, in order, before every request of a turn
 	// for reminders to put in front of the model. An error is a warning.
 	BeforeRequest []func(ctx context.Context, info RequestInfo) ([]Part, error)
@@ -613,8 +654,10 @@ type RequestInfo struct {
 	// Turn is the turn's id and Round counts its requests from one.
 	Turn  string
 	Round int
-	// Used and Point are the size of the conversation at the last count
-	// and the point at which room is made, both in tokens.
+	// Used is the size of the conversation as the request would send it,
+	// measured as the request is about to be made, so that what a pop or a
+	// slide took out since the last request counts; Point is the point at
+	// which room is made. Both are in tokens.
 	Used  int
 	Point int
 }
@@ -665,6 +708,10 @@ type ToolVerdict struct {
 	// says why, for the person.
 	Halt   bool
 	Reason string
+	// Notes are lines for the person, shown under the call
+	// (core.ToolResult.Notes): placed there, and not given as notices,
+	// which would stand above the call, drawn once it is done.
+	Notes []string
 }
 
 // SummaryInfo is what BeforeSummary and AfterSummary are told.
@@ -677,6 +724,9 @@ type SummaryInfo struct {
 	Summary string
 	// PreTokens is about how long the conversation was before it.
 	PreTokens int
+	// Window is the model's window as the loop believes it: what is given
+	// back after the summary keeps to a small share of it.
+	Window int
 }
 
 // EndInfo is what SessionEnd is told.

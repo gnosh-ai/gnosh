@@ -87,7 +87,11 @@ type config struct {
 	files func(dir string) []fileEntry
 	// project lists the project in a directory for the fuzzy @ search
 	// (mention.go), or is nil for none.
-	project func(dir string) []string
+	project func(dir string, ignored bool) []string
+	// programs lists the programs on the PATH, for shell mode's Tab
+	// (shellcomplete.go), or is nil for none. It is slow, and is run in
+	// the background.
+	programs func() []string
 }
 
 // phase is what the session is doing, as the line above the prompt box
@@ -168,6 +172,8 @@ type session struct {
 	// record showed it whole: the note that the turn goes on does not say
 	// it again.
 	hookSaid string
+	// pasting says a Ctrl+V is reading the clipboard (picture.go).
+	pasting bool
 	// profile, light and themed are config's, for the theme option
 	// (themecmd.go).
 	profile text.Profile
@@ -184,6 +190,13 @@ type session struct {
 	inline *term.Renderer
 	panel  *term.Panel
 	view   *transcriptView
+	// agents is the agent view while it is open over the session, and
+	// leftAt when ← was pressed in the empty box (agentsover.go).
+	// agentsHintUntil is when the status line stops saying "← for
+	// agents", a few seconds after the session began.
+	agents          *agentsOverlay
+	leftAt          time.Time
+	agentsHintUntil time.Time
 	// changed are the files the session's calls changed, the newest
 	// first, for the panel.
 	changed []changedFile
@@ -198,10 +211,19 @@ type session struct {
 	cwd, home  string
 	branchOf   func(string) string
 	listDir    func(string) []fileEntry
+	// programs lists the PATH's programs, and progNames is the list as
+	// last made, at progAt, or being made again when progLoading
+	// (shellcomplete.go).
+	programs    func() []string
+	progNames   []string
+	progAt      time.Time
+	progLoading bool
 	// listProject and index are the fuzzy @ search's lister and what it
-	// last listed (mention.go).
-	listProject func(string) []string
+	// last listed (mention.go); suggest is what the person's own @ search
+	// command answered (filesuggest.go).
+	listProject func(dir string, ignored bool) []string
 	index       fileIndex
+	suggest     suggested
 
 	// pending are the lines that wait to be committed at the next frame,
 	// last is the kind of block the last of them ends, and dirty says
@@ -237,16 +259,37 @@ type session struct {
 	// stopArmed is when Ctrl+X Ctrl+K was pressed once, waiting for the
 	// second press that stops the background sub-agents.
 	stopArmed time.Time
+	// listing says a picker's list is being read (loadThen): heldInput is
+	// what the person typed meanwhile, for the list; listAgain says how to
+	// ask for it again; listGen counts the lists let go before they came.
+	listing   bool
+	heldInput []term.Event
+	listAgain string
+	listGen   int
+	// refeed is input, set when the session is made: a list that came
+	// takes in what was held for it by it (a call to input from there
+	// would tie the slash commands' table to itself).
+	refeed func(term.Event)
 
 	// q is the question on the screen and qwait the ones behind it.
 	q     *question
 	qwait []*question
+	// closedText is what the prompt box held when the last question
+	// closed, and closedAt when: what is typed between an answer and a
+	// masked question that follows it is taken out of the box again
+	// (secretGap).
+	closedText string
+	closedAt   time.Time
 
 	// busy says the session has work in hand: from its BusyEvent to its
 	// IdleEvent. ph is what it is doing and since when.
 	busy  bool
 	ph    phase
 	since time.Time
+	// fall is what falls through the words of the line that says what
+	// the session is doing, as it stood when the line was last drawn
+	// (fall.go).
+	fall fall
 	// heard is when the session last reported anything.
 	heard time.Time
 	// stopping says the person stopped the turn and its end has not
@@ -279,10 +322,12 @@ type session struct {
 	loop  bool
 
 	// cmdq are slash commands that wait for the turn to end, cmdRun the
-	// one that is running, and cmdStop what stops it.
-	cmdq    []string
-	cmdRun  string
-	cmdStop context.CancelFunc
+	// one that is running, and cmdStop what stops it. cmdShown says the
+	// running one was shown as typed when it started.
+	cmdq     []string
+	cmdRun   string
+	cmdStop  context.CancelFunc
+	cmdShown bool
 
 	// What the status line says.
 	info app.SessionInfo
@@ -333,6 +378,13 @@ type session struct {
 	// the Notification hooks were told of it.
 	idleSince time.Time
 	idleTold  bool
+	// begun is when the interface began, and awayTold the start of the
+	// time away the session was last told of (Controls.Away), so that it
+	// is told once for each. awayTurn says the turn running is one the
+	// session started on its own while the person was away.
+	begun    time.Time
+	awayTold time.Time
+	awayTurn bool
 
 	// done says the session is over; code is the exit code and why the
 	// reason, in the SessionEnd hooks' words. restarting says it ends for
@@ -349,12 +401,13 @@ func newSession(cfg config) *session {
 		th: cfg.theme, profile: cfg.profile, light: cfg.light, themed: cfg.themed,
 		m: cfg.metrics, now: cfg.now, c: cfg.controls, r: cfg.renderer, inline: cfg.renderer, host: cfg.host,
 		cols: max(cfg.cols, 1), rows: max(cfg.rows, 1), termCols: max(cfg.cols, 1), home: cfg.home,
-		branchOf: cfg.branch, listDir: cfg.files, listProject: cfg.project, selectKey: cfg.selectKey,
+		branchOf: cfg.branch, listDir: cfg.files, listProject: cfg.project, programs: cfg.programs, selectKey: cfg.selectKey,
 		facts: map[string]string{},
 	}
 	if s.now == nil {
 		s.now = time.Now
 	}
+	s.refeed = s.input
 	s.ed = editor.New(editor.Options{
 		Theme:    s.th.Editor,
 		Complete: s.complete,
@@ -369,14 +422,18 @@ func newSession(cfg config) *session {
 
 // start writes the header and takes in what the session is.
 func (s *session) start() {
+	s.begun = s.now()
+	s.agentsHintUntil = s.now().Add(agentsHintFor)
 	s.refresh()
 	s.tasks = s.c.Tasks()
 	s.readDeliverables()
 	s.header()
 	// (What in the keybindings file cannot be used is said at once.)
 	s.keysNow()
-	// (The project is listed for the fuzzy @ search while nothing waits.)
+	// (The project is listed for the fuzzy @ search while nothing waits,
+	// and the PATH's programs for shell mode's Tab.)
 	s.indexed()
+	s.programNames()
 	s.recap()
 	if h, ok := s.c.(historian); ok {
 		var drafts []editor.Draft
@@ -437,19 +494,44 @@ func (s *session) header() {
 		where += th.Quiet.Render(" (" + s.branch + ")")
 	}
 	s.put(wrap(s.m, where, s.cols, "", "  ")...)
-	s.put(wrap(s.m, th.Quiet.Render("? shows the keys"+th.Sep+"/help lists the commands"+th.Sep+"Esc stops a turn"), s.cols, "", "")...)
+	welcome := "? shows the keys" + th.Sep + "/help lists the commands"
+	if k := s.keyHint("chat:cancel", "Esc"); k != "" {
+		welcome += th.Sep + k + " stops a turn"
+	}
+	s.put(wrap(s.m, th.Quiet.Render(welcome), s.cols, "", "")...)
+	s.put(wrap(s.m, th.credits(), s.cols, "", "")...)
 }
 
-// begin starts a block of the given kind in the scrollback. No blank line
-// stands between blocks: each begins with a mark of its own, and the
-// screen is for what was said and done. (Jae, 14 November 2026: "remove
-// the newline after prompt and before done etc, in general don't print
-// empty lines".) The empty lines of the model's own answer, between its
-// paragraphs, are the answer's and stay.
+// The addresses the header's last line names. gnosh's licence asks an
+// interface built on gnosh to show "built on gnosh" with a link to
+// gnoshURL, and the GnoVM's licence, gno.land's, asks an interface that
+// includes the GnoVM to show "built on gno.land" with a link to gnoURL
+// (LICENSE.md and internal/gnovm/LICENSE.md, the Additional Terms).
+const (
+	gnoshURL = "https://gnosh.ai"
+	gnoURL   = "https://gno.land"
+)
+
+// credits is the header's last line: gnosh's address, the credit the
+// GnoVM's licence asks for, and the command that shows the legal notices
+// (DECISIONS item 139).
+func (th *Theme) credits() string {
+	return th.Profile.Hyperlink(gnoshURL, gnoshURL) + th.Quiet.Render(th.Sep+"built on gno.land (") +
+		th.Profile.Hyperlink(gnoURL, gnoURL) + th.Quiet.Render(")"+th.Sep+"/license")
+}
+
+// begin starts a block of the given kind in the scrollback: a blank line
+// goes first where the block before it should stand apart. (Jae, 19
+// November 2026: "put the blank lines back into gnosh...", after his 14
+// November "in general don't print empty lines".)
 func (s *session) begin(kind blockKind) {
 	if !s.fold.empty() {
 		// (Focus view: the run of calls before this block is one line.)
 		s.writeFold()
+	}
+	packed := kind == s.last && (kind == blkNotice || kind == blkToolLine || kind == blkAsk)
+	if s.last != blkNone && !packed {
+		s.pending = append(s.pending, "")
 	}
 	s.last = kind
 }
@@ -537,31 +619,74 @@ func (s *session) leave(code int, why string) {
 	s.done, s.code, s.why = true, code, why
 }
 
+// liveCommitter is a screen that commits lines and replaces the live
+// region in one write (term.Renderer, term.Panel).
+type liveCommitter interface {
+	CommitLive(commit, lines []string, cursorRow, cursorCol int) error
+}
+
+// joiner is a screen that can keep the first rows of the live region
+// right under the committed lines, above the blank rows that keep the
+// region on the bottom of the screen (term.Renderer).
+type joiner interface {
+	SetJoined(n int)
+}
+
 // frame writes what is waiting: first the lines to commit, for good, and
 // then the live region as it stands now. It is the only place the session
 // writes to the terminal.
 func (s *session) frame() {
-	if len(s.pending) > 0 {
-		if s.onCommit != nil {
-			s.onCommit(s.pending)
+	if s.agents != nil || s.view != nil {
+		s.commitPending()
+		if s.agents != nil {
+			s.agentsFrame()
+		} else {
+			s.viewFrame()
 		}
-		s.keep(s.r.Commit(s.pending...))
-		s.pending = s.pending[:0]
-	}
-	if s.view != nil {
-		s.viewFrame()
 		s.dirty = false
 		return
 	}
 	if s.panel != nil {
 		s.keep(s.panel.SetPanel(s.panelLines(s.panel.TextWidth())))
 	}
-	lines, row, col := s.compose()
+	lines, row, col, joined := s.compose()
+	if j, ok := s.r.(joiner); ok {
+		j.SetJoined(joined)
+	}
+	// What moves from the live region to the scrollback goes in the same
+	// write as the region without it: committed first and drawn again
+	// below, it would stand on the screen twice for a moment, and at the
+	// bottom of the screen push the box up off the last row.
+	if lc, both := s.r.(liveCommitter); both && len(s.pending) > 0 {
+		if s.onCommit != nil {
+			s.onCommit(s.pending)
+		}
+		if s.onLive != nil {
+			s.onLive(lines, row, col)
+		}
+		s.keep(lc.CommitLive(s.pending, lines, row, col))
+		s.pending = s.pending[:0]
+		s.dirty = false
+		return
+	}
+	s.commitPending()
 	if s.onLive != nil {
 		s.onLive(lines, row, col)
 	}
 	s.keep(s.r.SetLive(lines, row, col))
 	s.dirty = false
+}
+
+// commitPending commits the lines that wait, by themselves.
+func (s *session) commitPending() {
+	if len(s.pending) == 0 {
+		return
+	}
+	if s.onCommit != nil {
+		s.onCommit(s.pending)
+	}
+	s.keep(s.r.Commit(s.pending...))
+	s.pending = s.pending[:0]
 }
 
 // keep remembers the first error a write to the terminal gave. A terminal
@@ -583,6 +708,15 @@ func (s *session) resize(cols, rows int) {
 	s.termCols, s.rows = cols, rows
 	if r, ok := s.c.(resizeTeller); ok {
 		r.Resized()
+	}
+	if o := s.agents; o != nil {
+		// The agent view is laid out again for the new size, as the
+		// transcript view is.
+		s.keep(o.scr.p.Resize(cols, rows))
+		o.scr.drawn = nil
+		s.relayout(cols)
+		s.dirty = true
+		return
 	}
 	if s.view != nil {
 		// The view is laid out again for the new size; what the session
@@ -637,6 +771,9 @@ func (s *session) tick() {
 		s.q.guarded = false
 		s.dirty = true
 	}
+	if q := s.q; q != nil && q.idle > 0 && !q.answered && now.Sub(q.idleSince(s.lastInput)) >= q.idle {
+		s.questionAway(q)
+	}
 	if s.hint != "" && !now.Before(s.hintUntil) {
 		s.hint = ""
 		s.dirty = true
@@ -644,6 +781,15 @@ func (s *session) tick() {
 	if s.busy || s.cmdRun != "" || s.q != nil || s.ed.Hint() != editor.HintNone {
 		// Something on the screen counts seconds.
 		s.dirty = true
+	}
+	if s.agents != nil {
+		// The agent view counts seconds, and looks at the runs again.
+		s.agents.v.tick()
+		s.dirty = true
+	}
+	if !s.agentsHintUntil.IsZero() && !now.Before(s.agentsHintUntil) {
+		s.agentsHintUntil = time.Time{}
+		s.dirty = s.dirty || s.agentsOffered()
 	}
 	if s.busy && now.Sub(s.heard) > 3*time.Second {
 		// Nothing may look busy with nothing in flight. The session
@@ -656,6 +802,7 @@ func (s *session) tick() {
 		}
 	}
 	s.notify(now)
+	s.away(now)
 }
 
 // wake is when the loop should next call tick with nothing else going on,
@@ -683,9 +830,16 @@ func (s *session) wake() time.Time {
 	if s.busy || s.cmdRun != "" || s.q != nil || s.ed.Hint() != editor.HintNone {
 		soon(now.Add(time.Second).Truncate(time.Second))
 	}
-	if (s.busy || s.cmdRun != "") && s.q == nil && len(s.th.Spinner) > 0 && s.th.SpinEvery > 0 {
-		// The spinner takes its next step.
-		soon(now.Add(s.th.SpinEvery))
+	if s.agents != nil {
+		soon(now.Add(agentsLook))
+	}
+	if !s.agentsHintUntil.IsZero() && s.agentsOffered() {
+		soon(s.agentsHintUntil)
+	}
+	if (s.busy || s.cmdRun != "") && s.q == nil && s.th.Fall.moves() {
+		// The fall goes on through the working line: the deeper the
+		// thought, the sooner the next step.
+		soon(now.Add(s.th.Fall.every(s.fall.depth)))
 	}
 	if s.info.NotifyHooks || s.host.desktop(s.info.NotifChannel, "") {
 		if q := s.q; q != nil && !q.notified {
@@ -694,6 +848,9 @@ func (s *session) wake() time.Time {
 		if s.idleWaits() {
 			soon(s.idleSince.Add(idleNotifyAfter))
 		}
+	}
+	if s.awayWaits() {
+		soon(s.awayFrom().Add(s.info.AwayAfter))
 	}
 	return at
 }
@@ -765,6 +922,31 @@ func (s *session) idleWaits() bool {
 	return !s.busy && !s.idleTold && !s.idleSince.IsZero() && !s.lastInput.After(s.idleSince)
 }
 
+// awayFrom is when the person's time away began: the last of the
+// interface's start, the session's going idle and the last key pressed.
+func (s *session) awayFrom() time.Time {
+	return later(later(s.begun, s.idleSince), s.lastInput)
+}
+
+// awayWaits reports whether the session is still to be told that the
+// person is away (the awayAfter option): nothing is in hand, asked or
+// running behind !, and it was not told of this time away yet.
+func (s *session) awayWaits() bool {
+	return s.info.AwayAfter > 0 && !s.busy && !s.done && s.q == nil && s.cmdRun == "" && !s.begun.IsZero() && !s.awayTold.Equal(s.awayFrom())
+}
+
+// away tells the session that the person is away, once the awayAfter
+// option's time has gone by with the session idle and no key pressed, once
+// for each time away: it may start a turn of its own (Jae, 26 November
+// 2026: "i don't want the studio to be idle for long").
+func (s *session) away(now time.Time) {
+	if !s.awayWaits() || now.Before(s.awayFrom().Add(s.info.AwayAfter)) {
+		return
+	}
+	s.awayTold = s.awayFrom()
+	s.c.Away()
+}
+
 // later returns the later of two moments.
 func later(a, b time.Time) time.Time {
 	if b.After(a) {
@@ -776,6 +958,7 @@ func later(a, b time.Time) time.Time {
 // goIdle notes that the session has nothing in hand.
 func (s *session) goIdle() {
 	s.busy, s.stopping = false, false
+	s.awayTurn = false
 	s.ph, s.since = phIdle, s.now()
 	s.idleSince, s.idleTold = s.now(), false
 	s.retries = 0

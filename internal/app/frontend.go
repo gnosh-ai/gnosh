@@ -154,6 +154,10 @@ type Controls interface {
 	// (a turn finished a while ago and nothing was typed since). It does
 	// not wait for them.
 	Notify(kind, title, message string)
+	// Away tells the session that the person seems to be away: it has sat
+	// idle, with no key pressed, for SessionInfo.AwayAfter. The session may
+	// start a turn of its own, which the person's next prompt stops.
+	Away()
 	// RunEnd is called by the front end of a non-interactive run when its
 	// last turn has ended, with the exit code the run would end with, and
 	// returns the code it ends with: a feature may raise it. The features
@@ -273,6 +277,10 @@ type SessionControls interface {
 	// /hooks with nothing after it opens, and a note on those configured
 	// and not in force.
 	HookChoices() ([]HookChoice, string)
+	// AgentChoices lists the kinds of sub-agent, for the read-only browser
+	// that /agents with nothing after it opens, and whether the model can
+	// start them (the Agent tool is on).
+	AgentChoices() ([]AgentChoice, bool)
 	// PermissionRules returns the permission mode and the rules in force,
 	// for the picker that /permissions with nothing after it opens;
 	// adding and taking out a rule are the commands /permissions allow,
@@ -372,6 +380,17 @@ type SessionInfo struct {
 	// "verbose" or "focus" (each run of tool calls folded into one line).
 	// It wins over Verbose; "" leaves Verbose to decide.
 	ViewMode string
+	// HideTurnDuration says a turn that ended as it should goes without
+	// the line that says how long it took (the showTurnDuration option
+	// off, as the session has it now).
+	HideTurnDuration bool
+	// ListIgnored says the @ file picker lists what git ignores too (the
+	// respectGitignore option off, as the session has it now).
+	ListIgnored bool
+	// FileSuggestion says a command of the person's offers the paths an @
+	// mention completes to (Claude Code's fileSuggestion), which the
+	// controls' SuggestFiles runs, in place of the picker's own search.
+	FileSuggestion bool
 	// SidePanel says the session starts with the side panel on (the
 	// sidePanel option).
 	SidePanel bool
@@ -394,6 +413,11 @@ type SessionInfo struct {
 	NotifChannel string
 	// Theme is the theme option: "auto", "dark", "light" or "ansi".
 	Theme string
+	// AskTimeout is how long a question of the model's (AskUserQuestion)
+	// may go without a key before the interface closes it by itself, with
+	// what was picked by then and the Choice AskedAway (the
+	// askUserQuestionTimeout option); zero for never.
+	AskTimeout time.Duration
 	// Vim says the box takes vim's keys (the editorMode option, "vim"),
 	// and VimRemaps are the INSERT-mode pairs that stand for Esc (the
 	// vimInsertModeRemaps option).
@@ -404,6 +428,10 @@ type SessionInfo struct {
 	// NotifyHooks says a Notification hook is configured, so that the
 	// timers behind Controls.Notify are worth keeping.
 	NotifyHooks bool
+	// AwayAfter is how long the session sits idle with no key pressed
+	// before the interface calls Controls.Away (the awayAfter option);
+	// zero for never.
+	AwayAfter time.Duration
 }
 
 // HookEvent says that hooks ran at one of the session's moments, and what
@@ -507,11 +535,17 @@ type QuestionData struct {
 	// the engine found could destroy what has to be kept. No channel is
 	// sent it.
 	PersonOnly bool
+	// Stops is what a bare "no" stops, when it is not the turn: "that
+	// sub-agent", for a question of a sub-agent in the background.
+	Stops string
 }
 
 // Deadline is when the question is taken back unanswered, or the zero
 // time.
 func (d QuestionData) Deadline() time.Time { return d.Until }
+
+// NoStops is what a bare "no" stops, or "" for the turn.
+func (d QuestionData) NoStops() string { return d.Stops }
 
 // TasksEvent says the session's task list has changed, and carries all of
 // it: the list a front end shows under the prompt, in order. An empty list
@@ -525,6 +559,8 @@ type TasksEvent struct {
 // CapEvent says a non-interactive run reached the number of replies it was
 // given with --max-turns, and its turn is being stopped there.
 type CapEvent struct {
-	// Turns is the number that was given.
+	// Turns is the number that was given, and Turn the turn that reached
+	// it.
 	Turns int
+	Turn  string
 }

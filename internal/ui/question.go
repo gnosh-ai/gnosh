@@ -44,6 +44,9 @@ import (
 const (
 	guardShown = 400 * time.Millisecond
 	guardPause = 600 * time.Millisecond
+	// secretGap is how soon after a question closed a masked question
+	// takes back what was typed into the prompt box in between.
+	secretGap = 10 * time.Second
 )
 
 // asker is a question of the menu package, as the session holds one.
@@ -77,6 +80,10 @@ type question struct {
 	guarded bool
 	// deadline is when the asker takes the question back, or zero.
 	deadline time.Time
+	// idle is how long the model's questions (AskUserQuestion) may go
+	// without a key before the interface closes them by itself, with what
+	// was picked by then (the askUserQuestionTimeout option), or zero.
+	idle time.Duration
 	// width is the terminal width the question's body was laid out for.
 	width int
 	// notified says the Notification hooks were told that it waits.
@@ -90,9 +97,28 @@ type question struct {
 	local func(res menu.Result)
 }
 
+// awayCountdown is how long before the model's questions close by
+// themselves the screen counts down to it.
+const awayCountdown = 20 * time.Second
+
+// idleSince is when the question's time without a key began: when it was
+// put on the screen, or the last key after that.
+func (qs *question) idleSince(lastInput time.Time) time.Time {
+	if lastInput.After(qs.opened) {
+		return lastInput
+	}
+	return qs.opened
+}
+
 // deadliner is what the Data of a question with a time limit has.
 type deadliner interface {
 	Deadline() time.Time
+}
+
+// noStopper is what the Data of a permission question has whose bare "no"
+// stops something other than the turn (a sub-agent in the background).
+type noStopper interface {
+	NoStops() string
 }
 
 // menuGutter is how many cells a question keeps at the left of the rows of
@@ -120,13 +146,20 @@ func newQuestion(th *Theme, m text.Metrics, width int, q agent.Question, at int)
 		var out []string
 		if strings.TrimSpace(q.Text) != "" && q.Text != q.Title {
 			for _, l := range strings.Split(strings.TrimRight(q.Text, "\n"), "\n") {
-				out = append(out, safeLine(l))
+				// What a person is asked about is read as it is: a
+				// character drawn as nothing, or one that turns the
+				// order of the rest around, shows as its code point
+				// (the TUI review of 2026-11-19).
+				out = append(out, text.ShowInvisible(safeLine(l)))
 			}
 		}
 		// The change a person is asked to approve is shown to them: every
 		// hunk, drawn to the width the question has for its body, so that
 		// its numbers and signs stay in their columns.
 		if a := q.Action; a != nil && a.Preview != nil && a.Preview.Kind == "diff" {
+			if len(out) > 0 {
+				out = append(out, "")
+			}
 			out = append(out, diff.Render(*a.Preview, diff.RenderOptions{
 				Width: max(width-menuGutter(th, m), 8), Profile: th.Profile, Theme: &th.Diff, Metrics: m, MaxLines: 1000,
 			})...)
@@ -154,8 +187,12 @@ func newQuestion(th *Theme, m text.Metrics, width int, q agent.Question, at int)
 				// come with it. Each gets a row of its own, and Tab on
 				// the first opens a note as well.
 				no = len(opts)
+				stops := "the turn"
+				if d, ok := q.Data.(noStopper); ok && d.NoStops() != "" {
+					stops = d.NoStops()
+				}
 				opts = append(opts,
-					menu.Option{Label: "No", Description: "the call does not run, and the turn stops", Text: menu.TextOptional,
+					menu.Option{Label: "No", Description: "the call does not run, and " + stops + " stops", Text: menu.TextOptional,
 						Placeholder: "or say what to do instead, and the model carries on"},
 					menu.Option{Label: "No, and tell the model what to do instead", Text: menu.TextRequired,
 						Placeholder: "the model reads this and carries on"})
@@ -202,15 +239,20 @@ func newQuestion(th *Theme, m text.Metrics, width int, q agent.Question, at int)
 
 // rebuild lays the question out again for a new width, where its body
 // was drawn for the old one: a change shown as a diff, whose columns are
-// laid out for one width. The cursor stays on its option. A question on
-// which a text field is open is left as it is, so that nothing typed is
-// lost; its body is then wrapped by the question itself.
+// laid out for one width. The cursor stays on its option, and what was
+// typed under an option stays with it: a "No" with a note lost the note
+// and stopped the turn (the TUI review of 2026-11-19). A question on which
+// a text field is open is left as it is; its body is then wrapped by the
+// question itself.
 func (qs *question) rebuild(th *Theme, m text.Metrics, width int) {
 	sel, ok := qs.ui.(*menu.Select)
 	if !ok || sel.Typing() || qs.width == width || qs.q.Action == nil || qs.q.Action.Preview == nil {
 		return
 	}
 	fresh := newQuestion(th, m, width, qs.q, sel.Selected())
+	if fs, ok := fresh.ui.(*menu.Select); ok {
+		fs.TakeTexts(sel)
+	}
 	qs.ui, qs.width = fresh.ui, width
 }
 

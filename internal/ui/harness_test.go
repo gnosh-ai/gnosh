@@ -539,6 +539,7 @@ type controls struct {
 	ctxs      agent.ContextStatus
 	info      app.SessionInfo
 	notified  []string
+	aways     int // how often Away was called
 	quit      string
 	sigs      chan os.Signal
 	tasks     []app.Task
@@ -550,10 +551,16 @@ type controls struct {
 	servers   []app.MCPChoice
 	hooks     []app.HookChoice
 	hooksNote string
+	agents    []app.AgentChoice
+	agentsOn  bool
 	rules     []app.PermissionRule
 	skills    []app.SkillChoice
 	levels    []string
 	level     string
+	// suggest answers SuggestFiles, the person's own @ search, when set.
+	suggest func(query string) ([]string, error)
+	// picture answers PastePicture (Ctrl+V), when set.
+	picture func(ctx context.Context) (string, error)
 	// agentsStopped counts the calls of StopBackgroundAgents, and
 	// agentsRunning is what each says it stopped.
 	agentsStopped int
@@ -583,6 +590,12 @@ func (c *controls) MCPChoices() []app.MCPChoice {
 }
 
 // HookChoices is the hooks a test set, and its note.
+func (c *controls) AgentChoices() ([]app.AgentChoice, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.agents), c.agentsOn
+}
+
 func (c *controls) HookChoices() ([]app.HookChoice, string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -759,6 +772,17 @@ func (c *controls) Context() agent.ContextStatus {
 	return c.ctxs
 }
 
+func (c *controls) SuggestFiles(_ context.Context, query string) ([]string, bool, error) {
+	c.mu.Lock()
+	f := c.suggest
+	c.mu.Unlock()
+	if f == nil {
+		return nil, false, nil
+	}
+	paths, err := f(query)
+	return paths, true, err
+}
+
 func (c *controls) Info() app.SessionInfo {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -788,6 +812,12 @@ func (c *controls) Signals() <-chan os.Signal { return c.sigs }
 func (c *controls) Notify(kind, title, message string) {
 	c.mu.Lock()
 	c.notified = append(c.notified, kind)
+	c.mu.Unlock()
+}
+
+func (c *controls) Away() {
+	c.mu.Lock()
+	c.aways++
 	c.mu.Unlock()
 }
 
@@ -919,4 +949,12 @@ func (g *rig) start() *rig {
 	meta := g.c.prompts[n-1].Meta
 	g.c.mu.Unlock()
 	return g.ev(busy(), turnStart(), &agent.PromptEvent{ID: id, Prompt: agent.Prompt{ID: id, Text: words, Meta: meta}}, request(1))
+}
+
+// PastePicture is what picture says, or that there is no clipboard.
+func (c *controls) PastePicture(ctx context.Context) (string, error) {
+	if c.picture == nil {
+		return "", app.ErrNoClipboard
+	}
+	return c.picture(ctx)
 }

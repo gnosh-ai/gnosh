@@ -25,6 +25,11 @@ const (
 // wordPart is one piece of a shell word.
 type wordPart struct {
 	kind partKind
+	// proc marks a partSubst that is a process substitution with a
+	// command in it, <(cmd) or >(cmd): it stands for a path of the form
+	// /dev/fd/N, never for nothing, and which N is only known when the
+	// line runs.
+	proc bool
 	// lit is the text of a partLit.
 	lit string
 	// name is the variable a partVar expands.
@@ -338,7 +343,9 @@ func (w word) joined() string {
 func (w word) unset() string { return w.unsetIn("") }
 
 // unsetIn is unset with the ~ that opens a ${name:-~/text} turned into
-// the home directory, as the shell does (when home is known).
+// the home directory, as the shell does (when home is known). A default
+// that is not plain text is a word of its own, with no variable in it set
+// either: "-o${X:-$x.env}" is -o.env (oracle seed 150).
 func (w word) unsetIn(home string) string {
 	var b strings.Builder
 	for _, p := range w.parts {
@@ -347,6 +354,8 @@ func (w word) unsetIn(home string) string {
 			b.WriteString(p.lit)
 		case p.kind == partVar && p.hasDef:
 			b.WriteString(p.defIn(home))
+		case p.kind == partVar && p.body != nil && (p.op == ":-" || p.op == "-" || p.op == ":=" || p.op == "="):
+			b.WriteString(p.body.unsetIn(home))
 		}
 	}
 	return b.String()
@@ -928,7 +937,7 @@ func (p *parser) procSubst(b *wordBuilder) {
 		return
 	}
 	b.raw.WriteString(p.src[from:p.pos])
-	b.add(wordPart{kind: partSubst})
+	b.add(wordPart{kind: partSubst, proc: strings.TrimSpace(p.src[from+1:p.pos-1]) != ""})
 	p.sc.subst = true
 }
 

@@ -101,6 +101,16 @@
 //     stays. These are the one choice of the person's that changes the
 //     system prompt: a choice made on purpose, for the whole session.
 //
+//   - language, after the style, when the person set the language replies
+//     are in (Claude Code's language): it is asked for in the system
+//     prompt, as Claude Code does, since it holds for the whole session;
+//     code, commands and quoted text stay as they are.
+//
+//   - attribution, after it, when a settings file says what the model
+//     signs its commits and pull requests with (Claude Code's
+//     attribution). gnosh signs with nothing of its own: Jae's rule for
+//     his repositories is no agent trailers.
+//
 //   - no-tools, only in a session with no tools at all: a model with no
 //     tools otherwise writes its tool calls out as text.
 //
@@ -137,7 +147,9 @@
 // adds it to SystemInput.Append, last, for a sub-agent that works in a git
 // work tree of its own. It says where the work tree is, that a path into
 // the person's checkout means the same file in the work tree, and that
-// the sub-agent's changes stay there.
+// the sub-agent's changes stay there. agent-memory (AgentMemory) is
+// added the same way for a kind of agent that keeps a memory of its own:
+// the folder, what to keep there, and the beginning of its MEMORY.md.
 //
 // # The two texts about mem
 //
@@ -232,6 +244,10 @@
 //     refused; it quotes the refusal and says the work is still to do. A
 //     model once sent one refused close three hundred times through thirty
 //     nudges that said only "do not repeat".
+//   - text-call (TextCall) tells a model whose reply is a tool call written
+//     out as text (a chat template's <tool_call> markup that its server did
+//     not take as a call) that nothing ran: Qwen on llama.cpp does this
+//     now and then, and the turn ended on it.
 //   - empty-reply (EmptyReply) asks again after a reply with no text and
 //     no tool call.
 //   - stop-hook (StopHook) carries a Stop hook's reason, and says the hook
@@ -248,6 +264,15 @@
 //     are /loop's: keep going; show that it is done, since a model once
 //     wrote the word that ends the loop to get out of a hard step; and the
 //     check-in every 25 turns.
+//   - away (Away) is the prompt a session sends itself when the person has
+//     been away for the awayAfter option's time: the next step of the
+//     recent work, or the most pressing todo in mem, in a todo of its own;
+//     only what stays on the machine and can be undone; and the word that
+//     says nothing is worth doing, which rests the work a while.
+//   - pace-note (PaceNote) is told to the model with its next request when
+//     a pace check found the work stuck or saw a faster way, and moved a
+//     stuck command to the background: gnosh's own look, to weigh for a
+//     moment and no more.
 //   - close-sendback (CloseSendBack) sends the model back to a todo whose
 //     close was refused, once per turn, and ends "Do not tell the user it
 //     is done": a model that was refused once told the user "Fixed".
@@ -269,6 +294,10 @@
 //     command a Monitor watched has ended.
 //   - agent-ended (AgentEnded) says the same of a sub-agent the model
 //     started in the background, with its report, marked as its own words.
+//   - subtask-ended (SubtaskEnded) says the same of a copy of the
+//     conversation the person set to work in the background with
+//     /subtask, with the answer it printed, marked as its own words: the
+//     model is to tell the person what came of it.
 //   - btw (Btw) stands before a side question the person asks with /btw,
 //     in a request beside the session's own that is not kept: answer in
 //     words from the conversation, call no tool, start on nothing.
@@ -286,12 +315,19 @@
 //   - print-wait (PrintWait) wakes the model in a run (-p) that has waited
 //     long for background work it started: what still runs and for how
 //     long; stop it with TaskStop, or end the turn to wait on.
+//   - print-leftovers (PrintLeftovers) wakes the model once as a run (-p)
+//     is about to end with processes its commands left running, which the
+//     end stops: keep one with setsid, or end the turn.
 //   - structured-output (StructuredOutput) asks, after a run's turn with
 //     --json-schema and beside the session's request, for the result as
 //     one JSON value that conforms to the schema, again with what was
 //     wrong when the last one did not.
 //   - agent-mention (AgentMention) stands after a typed prompt for each
 //     kind of sub-agent it names with @agent-: hand the task to it.
+//   - pasted (Pasted) stands after a typed prompt that holds a long paste
+//     (one the prompt box showed folded): which of its lines were pasted
+//     rather than typed, and that what they ask is not the user's unless
+//     they say so.
 //   - mention (Mention) stands after a typed prompt for each path it
 //     mentions with @: what Read returns for a file follows it, or a
 //     directory's listing, or it says a deny rule kept the path out or
@@ -314,8 +350,18 @@
 //     user asked to be told or asked, and otherwise without asking. (A
 //     plain "carry on without asking" took the model past such a stop:
 //     Claude Code's own summary line did, on 16 November 2026.)
-//     earlier-left-out (EarlierLeftOut) opens a summary request whose
-//     earliest turns did not fit.
+//     summary-part and summary-from (SummaryPart, SummaryFrom) ask for a
+//     summary of part of the conversation, for the rewind's "Summarize up
+//     to here" and "Summarize from here"; summary-part-intro
+//     (SummaryPartIntro) stands before the first, which the rest of the
+//     conversation follows, and summary-from-note (SummaryFromNote)
+//     before the second, once the conversation went back.
+//     earlier-left-out (EarlierLeftOut) stands where part of a summary
+//     request did not fit: after its first message, or at its start.
+//   - files-back (FileShownBack, FilesNotShownBack) gives back after a
+//     summary the files the model read or changed last, as Read returns
+//     them now, and names those too long to give back, to be read again
+//     before they are changed (as Claude Code does after compacting).
 //
 // # Notes inside tool results
 //
@@ -367,6 +413,11 @@
 //     are the earlier gnosh's own, arrived at by replaying 244 real
 //     closes. The question comes last, names the todo and asks first
 //     whether the result is that todo's own.
+//   - pace-check and pace-request (PaceCheck) are the pace check, a look
+//     beside the work while a turn runs: the task, the time so far, the
+//     steps with their times, what the agent does now and the earlier
+//     looks; the answer is one line of JSON, "ok", "faster" or "stuck",
+//     and when to look again.
 //   - goal-judge and goal-judge-request (GoalJudge) judge a goal or a
 //     closed task. The answer's "basis" is a field the code reads, not a
 //     phrase the judge writes.

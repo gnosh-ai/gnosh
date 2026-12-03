@@ -19,8 +19,17 @@ Commands
   session <command>       Look at and manage sessions. (Not built yet.)
   mem [show|find|log]     Read the project's mem, without a model. (Not built
                           yet.)
-  logs                    Print the end of the project's log, or follow it.
+  prompt <command>        Read gnosh's own words to the model, and make any of
+                          them yours. (Not built yet.)
+  agents                  The sessions that run in the background, and those
+                          that ran: a view of them on a terminal. (Not built
+                          yet.)
+  logs [session]          Print the end of the project's log, or follow it.
                           (Not built yet.)
+  attach <session>        Open the agent view on a session that runs in the
+                          background. (Not built yet.)
+  stop <session>          Stop a session that runs in the background. (Not
+                          built yet.)
   dirs                    Say which config and data folders are in use. (Not
                           built yet.)
   ssh [ssh args]          Run ssh, putting what the far side copies on this
@@ -50,6 +59,14 @@ Which conversation
   -n, --name <name>
       Name the session: the new one, the one resumed, or the --fork-session
       copy. (Not built yet.)
+  --bg, --background
+      Start the session in the background and return at once: it works on the
+      prompt as a run of its own, as /background has a session go on, and
+      gnosh says its ID and how to follow it (gnosh agents, gnosh logs, gnosh
+      stop, gnosh -r). A call that needs a yes waits for one in gnosh agents,
+      listed there under Needs input. With -c, or -r and a session's ID or
+      name, it goes on with that session instead of a new one. Not with -p,
+      --fork-session or --no-session-persistence. (Not built yet.)
 
 Which model
   -m, --model <model>
@@ -58,6 +75,11 @@ Which model
   --reasoning-effort, --effort <level>
       How hard the model thinks in this run. The levels depend on the model.
       (Not built yet.)
+  --fallback-model <models>
+      Models to go on with, tried in order, when the model cannot answer (its
+      server is down, not ready or too busy): up to three, separated by
+      commas. The switch holds for the rest of the turn; the next one asks the
+      model first again. (Not built yet.)
 
 Permissions
   -y, --yolo, --dangerously-skip-permissions
@@ -185,6 +207,10 @@ Print mode
       With --output-format stream-json: also write the replies as they arrive,
       as the Messages API's streaming events (stream_event lines). (Not built
       yet.)
+  --include-hook-events
+      With --output-format stream-json: also write each hook's start and end
+      (system lines hook_started and hook_response); the SessionStart hooks'
+      are written without it. (Not built yet.)
   --replay-user-messages
       With --input-format and --output-format stream-json: write each user
       message read back on standard output, as a user line with isReplay. (Not

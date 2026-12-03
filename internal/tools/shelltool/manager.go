@@ -65,10 +65,15 @@ type Manager struct {
 	detached  map[int][]procInfo  // sessions of ended commands where something that let go of their output runs on, with those processes
 	tasks     map[string]*job     // background commands by id; ended ones stay
 	order     []string            // the ids in tasks, oldest first
-	calls     map[string]*job     // foreground commands by the id of the call that waits for them
-	pending   map[string]bool     // calls about to start a foreground command, by id: true once asked to go to the background as it starts
-	kept      []keptFile          // output files of finished foreground commands, oldest first
-	keptBytes int64               // how much disk those files take
+	// ended are the ids of the background commands that have ended, in
+	// the order they ended: maxEndedTasks of them are kept.
+	ended     []string
+	calls     map[string]*job // foreground commands by the id of the call that waits for them
+	pending   map[string]bool // calls about to start a foreground command, by id: true once asked to go to the background as it starts
+	remote    map[string]bool // calls described that name another machine, by id: they never go to the background
+	kept      []keptFile      // output files of finished foreground commands, oldest first
+	keptBytes int64           // how much disk those files take
+	capRuns   map[string]int  // the model's commands let run, by the text of Options.ScriptCaps they hold
 
 	wg sync.WaitGroup // every goroutine the manager has started
 
@@ -137,6 +142,7 @@ func New(opts Options) *Manager {
 		tasks:        make(map[string]*job),
 		calls:        make(map[string]*job),
 		pending:      make(map[string]bool),
+		remote:       make(map[string]bool),
 	}
 	m.shell = m.opt.Shell
 	if m.shell == "" {
@@ -185,6 +191,26 @@ func (m *Manager) SetHosts(hosts []Host) {
 func (m *Manager) HostNames() []string {
 	_, names := m.hostSet()
 	return slices.Clone(names)
+}
+
+// Hosts are the machines calls may name, as declared now, in that order.
+func (m *Manager) Hosts() []Host {
+	return listed(m.hostSet())
+}
+
+// Declared is hosts as SetHosts takes them: without a name that is empty,
+// "local", or given before.
+func Declared(hosts []Host) []Host {
+	return listed(hostTable(hosts))
+}
+
+// listed is a table of hosts as a list, in the order of names.
+func listed(table map[string]*Host, names []string) []Host {
+	out := make([]Host, 0, len(names))
+	for _, n := range names {
+		out = append(out, *table[n])
+	}
+	return out
 }
 
 // hostSet is the table of declared hosts as it stands.
@@ -286,7 +312,10 @@ func (m *Manager) Background(callID string) bool {
 func (m *Manager) BackgroundSoon(callID string) bool {
 	m.mu.Lock()
 	if j := m.calls[callID]; j == nil {
-		ok := callID != "" && !m.opt.NoBackground && !m.closed
+		// (A call for another machine stays in the foreground: one asked
+		// for while its question was open said it had gone, and kept the
+		// turn. The hosts review of 2026-11-19.)
+		ok := callID != "" && !m.opt.NoBackground && !m.closed && !m.remote[callID]
 		if ok {
 			m.pending[callID] = true
 		}
@@ -295,6 +324,21 @@ func (m *Manager) BackgroundSoon(callID string) bool {
 	}
 	m.mu.Unlock()
 	return m.Background(callID)
+}
+
+// remoteCall notes, as a call is described, whether it names another
+// machine, for BackgroundSoon.
+func (m *Manager) remoteCall(callID string, remote bool) {
+	if callID == "" {
+		return
+	}
+	m.mu.Lock()
+	if remote {
+		m.remote[callID] = true
+	} else {
+		delete(m.remote, callID)
+	}
+	m.mu.Unlock()
 }
 
 // expect notes that the call callID is about to start a foreground
@@ -312,6 +356,86 @@ func (m *Manager) expect(callID string) (forget func()) {
 		delete(m.pending, callID)
 		m.mu.Unlock()
 	}
+}
+
+// LeftRunning says what Close would stop of what finished commands left
+// running, holding their output or not (cmd >log 2>&1 &, nohup cmd &):
+// each process group still there, with its programs, as the command's
+// result named it ("process group 4242 (python3)"). What started a
+// session of its own (setsid) is not in it: Close leaves that alone. It is
+// what a run tells the model before it ends (app's printwait.go), so that
+// a server the task needs is not stopped unseen.
+func (m *Manager) LeftRunning() []string {
+	m.mu.Lock()
+	sessions := make(map[int][]procInfo, len(m.lingering)+len(m.detached))
+	for j, procs := range m.lingering {
+		sessions[j.pid] = append(sessions[j.pid], procs...)
+	}
+	for sid, procs := range m.detached {
+		sessions[sid] = append(sessions[sid], procs...)
+	}
+	m.mu.Unlock()
+	var out []string
+	for sid, then := range sessions {
+		if sid <= 1 || len(then) == 0 {
+			continue
+		}
+		// As sweep finds them: the same processes, or else those that
+		// carry the session's mark.
+		now, err := m.procs(sid)
+		if err != nil || len(now) == 0 {
+			continue
+		}
+		if !sameProcess(now, then) {
+			if now = m.marked(now); len(now) == 0 {
+				continue
+			}
+		}
+		if text, _ := describeGroups(now); text != "" {
+			out = append(out, text)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// StopLeftRunning stops what finished commands left running, as Close
+// does at the end, and returns what LeftRunning said of it: a run about to
+// end stops them before it tells the model, so that one started again to
+// outlive the run (with setsid) finds its port and its files free. The
+// manager goes on.
+func (m *Manager) StopLeftRunning() []string {
+	left := m.LeftRunning()
+	m.stopLeft(false)
+	return left
+}
+
+// stopLeft stops what finished commands left behind, still holding their
+// output, and what they left that let go of it; closing, it also closes
+// their output and waits for what was read of it.
+func (m *Manager) stopLeft(closing bool) {
+	m.mu.Lock()
+	left := make(map[*job][]procInfo, len(m.lingering))
+	for j, procs := range m.lingering {
+		left[j] = procs
+	}
+	detached := m.detached
+	m.detached = make(map[int][]procInfo)
+	m.mu.Unlock()
+	var sweeps sync.WaitGroup
+	for j, procs := range left {
+		sweeps.Go(func() {
+			m.sweep(j.pid, procs)
+			if closing {
+				j.pipe.Close()
+				waitFor(j.pumped, m.opt.PipeGrace+time.Second)
+			}
+		})
+	}
+	for sid, procs := range detached {
+		sweeps.Go(func() { m.sweep(sid, procs) })
+	}
+	sweeps.Wait()
 }
 
 // Close stops every command the manager started and is still running,
@@ -369,29 +493,7 @@ func (m *Manager) close() error {
 		}
 	}
 
-	// What finished commands left behind, still holding their output, and
-	// what they left that let go of it.
-	m.mu.Lock()
-	left := make(map[*job][]procInfo, len(m.lingering))
-	for j, procs := range m.lingering {
-		left[j] = procs
-	}
-	detached := m.detached
-	m.detached = make(map[int][]procInfo)
-	m.mu.Unlock()
-	var sweeps sync.WaitGroup
-	for j, procs := range left {
-		sweeps.Go(func() {
-			m.sweep(j.pid, procs)
-			j.pipe.Close()
-			waitFor(j.pumped, m.opt.PipeGrace+time.Second)
-		})
-	}
-	for sid, procs := range detached {
-		sweeps.Go(func() { m.sweep(sid, procs) })
-	}
-	sweeps.Wait()
-
+	m.stopLeft(true)
 	m.notes.close()
 
 	// Every goroutine should be done by now. One that is not is waiting on
@@ -585,7 +687,12 @@ func (m *Manager) keepDetached(sid int, left []procInfo) bool {
 
 // pruneDetached forgets the sessions on the books (detached) in which no
 // process is left. The sessions are looked at without the lock held; one
-// put on the books again meanwhile, under the same id, is kept.
+// put on the books again meanwhile, under the same id, is kept. A session
+// must look empty twice, pruneRecheck apart: a look at a session is not one
+// moment, and a process that started a last one and ended while it was
+// looked at can make it look empty. (A clean-copy CI saw it: a launcher's
+// shell started its server and ended as the session was looked at, the
+// session was forgotten, and Close left the server running.)
 func (m *Manager) pruneDetached() {
 	m.mu.Lock()
 	books := make(map[int][]procInfo, len(m.detached))
@@ -593,7 +700,18 @@ func (m *Manager) pruneDetached() {
 		books[sid] = procs
 	}
 	m.mu.Unlock()
+	empty := make(map[int][]procInfo)
 	for sid, then := range books {
+		if now, err := m.procs(sid); err != nil || len(now) > 0 {
+			continue
+		}
+		empty[sid] = then
+	}
+	if len(empty) == 0 {
+		return
+	}
+	time.Sleep(pruneRecheck)
+	for sid, then := range empty {
 		if now, err := m.procs(sid); err != nil || len(now) > 0 {
 			continue
 		}
@@ -604,6 +722,30 @@ func (m *Manager) pruneDetached() {
 		m.mu.Unlock()
 	}
 }
+
+// stillThere looks at a session again, pruneRecheck later, and keeps of
+// left the processes that are still in it. A look at a session is not one
+// moment: a process that closed the output as it ended may be seen before
+// it is gone (a CI run on a busy machine saw `(sleep 0.1; echo late) &`
+// reported as left running).
+func (m *Manager) stillThere(sid int, left []procInfo) []procInfo {
+	time.Sleep(pruneRecheck)
+	again, err := m.procs(sid)
+	if err != nil {
+		return left
+	}
+	var out []procInfo
+	for _, p := range left {
+		if slices.ContainsFunc(again, func(q procInfo) bool { return q.pid == p.pid && q.start == p.start }) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// pruneRecheck is how long pruneDetached waits before it looks again at a
+// session that looked empty.
+const pruneRecheck = 50 * time.Millisecond
 
 // settle is called when a command's output has closed for good. A command
 // whose leftovers held it open (lingering) is taken off that list; when
@@ -640,14 +782,43 @@ func (m *Manager) settle(j *job) {
 	}
 }
 
+// maxEndedTasks is how many ended background commands are kept, each with
+// its output's start and end in memory and its output file on disk.
+var maxEndedTasks = 100
+
 // release takes a command that has ended off the list of running ones. It
-// is called once for each command that started.
+// is called once for each command that started, its ending recorded.
+//
+// A long session (a /loop, say) runs many background commands: of those
+// that ended, the last maxEndedTasks are kept, and an older one is let go
+// of, its output file with it unless something it left running still
+// writes there. They all stayed until the session ended, in memory and on
+// disk.
 func (m *Manager) release(j *job) {
+	var drop []*job
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	delete(m.running, j)
-	if j.taskID() != "" {
+	if id := j.taskID(); id != "" {
 		m.bgRunning--
+		m.ended = append(m.ended, id)
+		for len(m.ended) > maxEndedTasks {
+			old := m.ended[0]
+			m.ended = m.ended[1:]
+			if oj := m.tasks[old]; oj != nil {
+				delete(m.tasks, old)
+				m.order = slices.DeleteFunc(m.order, func(x string) bool { return x == old })
+				drop = append(drop, oj)
+			}
+		}
+	}
+	m.mu.Unlock()
+	for _, oj := range drop {
+		oj.mu.Lock()
+		held := oj.end != nil && oj.end.held
+		oj.mu.Unlock()
+		if !held && oj.out != nil {
+			os.Remove(oj.out.path)
+		}
 	}
 }
 
