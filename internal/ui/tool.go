@@ -65,13 +65,15 @@ type call struct {
 	// model writes them, then the arguments the tool is given.
 	input []byte
 	// started says the call has been put to the gate; before that the
-	// model is still writing it. began is when that happened, for the
-	// time a call with no output shows while it runs.
+	// model is still writing it.
 	started bool
-	began   time.Time
 	action  core.Action
 	// tail is the end of the call's live output.
 	tail tailBuf
+	// now is what the call runs just now, in the tool's own words
+	// (agent.ToolRunningEvent): for a command, the programs its shell has
+	// going. It is "" until the tool says.
+	now string
 	// hooks are the hooks that ran on the call, one line each.
 	hooks []string
 	// subs counts the tool calls a sub-agent made under this call, and
@@ -685,13 +687,6 @@ func (s *session) liveRows(c *call) []string {
 			tail = append(tail[max(len(tail)-liveTail+1, 0):],
 				s.th.SubMark+" "+count(c.subs, "tool call", "tool calls")+" so far, the last: "+c.subLast)
 		}
-		// A call that has said nothing and been at it a while shows how
-		// long: a silent one (mem, a slow tool) otherwise reads as hung.
-		if len(tail) == 0 && !c.began.IsZero() {
-			if took := s.now().Sub(c.began); took >= 2*time.Second {
-				first += s.th.Quiet.Render(s.th.Sep + span(took) + " so far")
-			}
-		}
 	}
 	rows := []string{fit(s.m, first, s.cols)}
 	for _, l := range tail {
@@ -845,6 +840,10 @@ func (s *session) endBlock(c *call, ev *agent.ToolEndEvent) (rows []string, comp
 		}
 		summary = took
 	default:
+		if ev.Name == "gnovm_run" {
+			// The receipt quotes again what the code just above says.
+			text = withoutEchoes(text, str(argsOf(input), "code"))
+		}
 		summary, under = s.resultSummary(ev.Name, res, text)
 		summary = join(summary, took)
 	}
