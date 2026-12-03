@@ -27,7 +27,7 @@ func TestModes(t *testing.T) {
 		{"notebook edit inside", func(e *Engine) Decision { return file(e, "NotebookEdit", "/proj/a.ipynb") }, [5]Behavior{Ask, Allow, Deny, Deny, Allow}},
 		{"edit in an added directory", func(e *Engine) Decision { return file(e, "Edit", "/extra/a") }, [5]Behavior{Ask, Allow, Deny, Deny, Allow}},
 		{"edit outside", func(e *Engine) Decision { return file(e, "Edit", "/etc/hosts") }, [5]Behavior{Ask, Ask, Deny, Deny, Allow}},
-		{"edit a protected path", func(e *Engine) Decision { return file(e, "Edit", "/proj/.git/config") }, [5]Behavior{Ask, Ask, Ask, Deny, Allow}},
+		{"edit a protected path", func(e *Engine) Decision { return file(e, "Edit", "/proj/.git/config") }, [5]Behavior{Ask, Ask, Ask, Deny, Ask}},
 		{"read-only command", func(e *Engine) Decision { return bash(e, "git status") }, [5]Behavior{Allow, Allow, Allow, Allow, Allow}},
 		{"other command", func(e *Engine) Decision { return bash(e, "make test") }, [5]Behavior{Ask, Ask, Ask, Deny, Allow}},
 		{"file command inside", func(e *Engine) Decision { return bash(e, "rm -rf build") }, [5]Behavior{Ask, Allow, Ask, Deny, Allow}},
