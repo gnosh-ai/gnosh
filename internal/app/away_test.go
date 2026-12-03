@@ -82,7 +82,7 @@ func TestAwayWorksOnItsOwnAndRests(t *testing.T) {
 		}
 		// The same conversation: the person's prompt and the answer are in
 		// it, and the hidden prompt after them.
-		has(t, "the request of the turn on its own", string(reqs[1].Body), "look into the flaky test", "The flaky test races on the cache.", "The user is away from the keyboard", "AWAY_IDLE")
+		has(t, "the request of the turn on its own", string(reqs[1].Body), "look into the flaky test", "The flaky test races on the cache.", "The user is away:", "AWAY_IDLE")
 		data, _ := os.ReadFile(w.Sessions()[0])
 		has(t, "the session's file", string(data), `"hidden":true,"src":"away"`)
 	}
@@ -132,7 +132,7 @@ func TestAwayTurnGivesWayToThePerson(t *testing.T) {
 		t.Fatalf("%d requests, want the person's turn, the turn on its own, and the person's next", len(reqs))
 	}
 	has(t, "the person's next request", string(reqs[2].Body), "what did you find?")
-	if !strings.Contains(string(reqs[2].Body), "The user is away from the keyboard") {
+	if !strings.Contains(string(reqs[2].Body), "The user is away:") {
 		t.Errorf("the person's next request does not hold the stopped turn's prompt: the conversation lost it")
 	}
 }
