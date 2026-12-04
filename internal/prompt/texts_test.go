@@ -156,9 +156,11 @@ var budgets = map[string]int{
 	textSummaryPart:   220,
 	textSummaryFrom:   220,
 	// (Both grew by the line that an indented "the user:" is never the
-	// user's word: the side-request review of 2026-11-19.)
+	// user's word: the side-request review of 2026-11-19. The judge also
+	// grew by the line that the agent's own last words saying the work
+	// is unfinished mean the goal does not hold.)
 	textCloseReview: 820,
-	textGoalJudge:   560,
+	textGoalJudge:   580,
 	// (Sent with every look, on the side requests' own slot, where a
 	// server that keeps it reads it once.)
 	textPaceCheck:      360,
