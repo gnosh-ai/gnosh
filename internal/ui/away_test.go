@@ -46,15 +46,50 @@ func TestAwayIsToldOncePerTimeAway(t *testing.T) {
 	g.wait(2 * time.Second)
 	settled(2, "61 s after a key")
 
-	// While a turn runs, never; a minute after it ends, again.
+	// While a turn runs, never; the turn's end is the machine's doing, not
+	// the person's, so it does NOT restart the away count (Jae, 6 December
+	// 2026: "you responded and within a minute i think, mem.Show()...
+	// should wait at least 3 minutes ... before doing anything"): with no
+	// key since before the turn, the session is already past the option's
+	// time the moment the turn ends.
 	g.keys(`<Enter>`).start()
 	g.wait(3 * time.Minute)
 	settled(2, "3 minutes into a turn")
 	g.ev(turnEnd(agent.EndCompleted), idle())
-	g.wait(59 * time.Second)
-	settled(2, "59 s after the turn ended")
 	g.wait(2 * time.Second)
-	settled(3, "61 s after the turn ended")
+	settled(3, "just after the turn ended, no key since before it")
+}
+
+// The away count runs from the person's last key, not from the turn's
+// end: a reply that lands a minute after their last key is followed, a
+// minute later, by the away turn (the machine's own work does not push
+// the person's time away back).
+func TestAwayCountsFromLastKeyNotTurnEnd(t *testing.T) {
+	g := newRig(t, 80, 24, text.NoColor, func(c *controls) { c.info.AwayAfter = time.Minute })
+	aways := func() int {
+		g.c.mu.Lock()
+		defer g.c.mu.Unlock()
+		return g.c.aways
+	}
+
+	// A key, then a turn that runs a minute: at its end the person has
+	// already been away the option's whole time, so the away turn comes
+	// at once, not another minute later.
+	g.keys(`"fix the thing" <Enter>`).start()
+	g.wait(30 * time.Second)
+	g.ev(turnEnd(agent.EndCompleted), idle())
+	g.wait(35 * time.Second)
+	if got := aways(); got != 1 {
+		t.Fatalf("65 s after the person's key (turn ran 30 s of it), the session was told %d times, want 1", got)
+	}
+
+	// And the reply the away turn produced does not push the count out:
+	// with no key after it, the next away turn follows on the option's
+	// schedule from the same last key, once.
+	g.wait(59 * time.Second)
+	if got := aways(); got != 1 {
+		t.Fatalf("124 s after the key, the session was told %d times, want still 1 (told once per time away)", got)
+	}
 }
 
 // With the option off, the session is never told.

@@ -923,9 +923,14 @@ func (s *session) idleWaits() bool {
 }
 
 // awayFrom is when the person's time away began: the last of the
-// interface's start, the session's going idle and the last key pressed.
+// interface's start and the last key pressed. The session's going idle is
+// NOT part of it (Jae, 6 December 2026: "you responded and within a minute
+// i think, mem.Show()... should wait at least 3 minutes ... before doing
+// anything"): a turn's end is the machine's doing, not the person's, and
+// counting from it fired the away turn a minute after every reply instead
+// of a minute after the person last touched the keyboard.
 func (s *session) awayFrom() time.Time {
-	return later(later(s.begun, s.idleSince), s.lastInput)
+	return later(s.begun, s.lastInput)
 }
 
 // awayWaits reports whether the session is still to be told that the
