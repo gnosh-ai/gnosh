@@ -172,8 +172,13 @@ var budgets = map[string]int{
 	textStyleLearning:  320,
 	// (Grew by the line to check mem before working: the away turn of a
 	// session must not re-work a todo mem shows closed — the duplicate
-	// close of 2026-12-02.)
-	textAway: 200,
+	// close of 2026-12-02. Grew again by the line that the grace window
+	// has passed when the away turn starts: the session waited before
+	// working once already, and waiting again inside the turn wasted the
+	// turn — Jae, 2026-12-06: "you responded and within a minute i
+	// think, mem.Show()... should wait at least 3 minutes ... before
+	// doing anything.")
+	textAway: 240,
 	// (Only in the system prompt of a sub-agent whose kind keeps a
 	// memory.)
 	textAgentMemory: 220,

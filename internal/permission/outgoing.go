@@ -35,6 +35,16 @@ func (e *Engine) outgoingDanger(req *request) string {
 		// the page, which the fetch rules already judge.
 		return ""
 	}
+	if req.info.class == classQuiet {
+		// A quiet tool's whole point is that it never asks (names.go):
+		// PushNotification tells the person the session is working for
+		// them, and SendMessage speaks through a channel they set up. If
+		// the outgoing gate asked for these, an unattended session could
+		// neither report nor reach its person, and the plain interface's
+		// own "sends no notifications" answer would never be heard (the
+		// plain-mode test hung 60 s on the ask, found 2026-12-06).
+		return ""
+	}
 	if why, ok := sendTools[req.canon]; ok {
 		if f := why(req.input, func(key string) string {
 			var s string
