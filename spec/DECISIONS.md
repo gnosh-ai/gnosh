@@ -6338,3 +6338,41 @@ or kept with the reason said (27).
     written, in the list and in the reminder; the line that reads its
     frame says "in `id`" and quotes nothing; and a list kept with a named
     line of no words is read, that line by its name.
+
+406. **A session is told when its instruction files change.** Its files
+    were given to a session once, ahead of its first prompt, and read
+    again only after a summary (the instruction-files review of 20
+    November). Since item 402 a session in no frame slides too, so a
+    session may run for days and never have a summary, and then nothing
+    its person wrote into a file ever reached it: not in the running
+    process, and not in a later one that took the conversation up again,
+    which read the files anew and gave none of them, the conversation
+    having had its first prompt long before. Seen on the Studio on 7
+    December: at 04:21 its person had rules for one site written into
+    his GNOSH.md, the first of them never to put a build of that site
+    live by hand; at 04:43 the session, at work on the site since days,
+    did, and the site's pages were empty again. Now the files are looked
+    at before each request, as the settings are (the same moment,
+    BeforeRequest; a look is a few lookups of size and time). When one in
+    effect from the start has changed, they are read again and the model
+    is given a note, stored like any reminder: under "Changed standing
+    instructions", a file that only grew at its end by what was added (a
+    rule added to a long file is then what the model reads, not the file
+    it was already given with the rule somewhere in it), a file edited
+    otherwise whole, a new file whole, and a file that went by its name,
+    each with a line that says which it is. The person sees one line:
+    the files' names, and that the model is told before its next reply.
+    A file saved again with the same text is nothing to tell. The first
+    look of a process is at the conversation itself: a file in effect
+    that the conversation does not hold as the file is now is given
+    whole, and held from then on, so that taking the session up a second
+    time gives nothing. The files given along the way stay given:
+    reading again forgets them, so each is looked up once more where the
+    model first met it, one that reads the same is not said twice, and
+    one that changed is told with the rest. A summary still gives the
+    files back as before. What is not done: a file given by what was
+    added to it is given whole once more by the next process that takes
+    the session up (the conversation holds it in two pieces, and the
+    look asks for one), and a file that went while the session was
+    closed is not noticed, since only the running process knows what it
+    was given.

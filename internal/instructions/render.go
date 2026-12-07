@@ -19,7 +19,18 @@ The files run from the most general to the most specific; where two of them disa
 These instruction files cover what you have just started working on. They carry the same weight as the standing instructions you were given at the start of the session, and they hold from here on. Each file begins at a line of the form "=== path (what the file is) ===".
 `
 
+	changedIntro = `Changed standing instructions
+
+These instruction files were changed on disk after you were given them. Follow them as they are now: what is written here replaces what you were given of the same file, carries the same weight as the standing instructions from the start of the session, and holds from here on. If something you are doing goes against them as they are now, stop doing it. Each file begins at a line of the form "=== path (what the file is) ===", and a line in square brackets after it says what happened to the file.
+`
+
 	cutNote = "[This is only the start of the file, which is too long to give whole. Read the rest with the Read tool.]"
+
+	// What happened to a changed file, said under it.
+	addedNote    = "[A new file: all of it is given above.]"
+	editedNote   = "[This file was edited: above is all of it as it reads now, in place of what you were given.]"
+	appendedNote = "[Text was added at the end of this file: above is what was added. The rest of the file is as you were given it.]"
+	removedNote  = "[This file is gone or empty now: what it said no longer holds.]"
 )
 
 // Render returns the text to hand the model at the start of a session: a
@@ -59,26 +70,52 @@ func Shown(f File) string {
 func render(intro string, files []File) string {
 	var b strings.Builder
 	for _, f := range files {
-		text := strings.TrimLeft(strings.TrimRight(f.Text, " \t\n"), "\n")
-		if text == "" {
+		one := Block(f)
+		if one == "" {
 			continue
 		}
 		if b.Len() == 0 {
 			b.WriteString(intro)
 		}
-		b.WriteString("\n=== ")
-		b.WriteString(plain(f.Path))
-		b.WriteString(" (")
-		b.WriteString(describe(f))
-		b.WriteString(") ===\n")
-		b.WriteString(guard(text))
-		b.WriteString("\n")
-		if f.Truncated {
-			b.WriteString(cutNote)
-			b.WriteString("\n")
-		}
+		b.WriteString(one)
 	}
 	return b.String()
+}
+
+// Block is one file as the model is given it, in Render and RenderFiles
+// alike: the line that introduces it, then its text. It is empty for a
+// file with no text. A conversation that holds a file's Block holds the
+// file as it is; one that holds only what Shown returns for it holds an
+// older text of it.
+func Block(f File) string {
+	text := shownText(f)
+	if text == "" {
+		return ""
+	}
+	one := block(f, text)
+	if f.Truncated {
+		one += cutNote + "\n"
+	}
+	return one
+}
+
+// shownText is the text of f that the model is given: without the blank
+// lines before it and the blanks after it.
+func shownText(f File) string {
+	return strings.TrimLeft(strings.TrimRight(f.Text, " \t\n"), "\n")
+}
+
+// header is the line that introduces f, from the line break before it.
+func header(f File) string {
+	return "\n=== " + plain(f.Path) + " (" + describe(f) + ") ===\n"
+}
+
+// block is text under the line that introduces f.
+func block(f File, text string) string {
+	if text == "" {
+		return ""
+	}
+	return header(f) + guard(text) + "\n"
 }
 
 // describe says in a few words what kind of file f is: whose it is and what

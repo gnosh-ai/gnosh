@@ -47,6 +47,16 @@
 // Each is returned once. Set.Forget makes them returnable again, for when
 // the part of the conversation that held them has been cut away.
 //
+// # When a file changes
+//
+// Set.Changed says which of the files and folders that were looked at are
+// no longer as they were, and Set.Reload reads again what Load read.
+// Changes compares the files in effect from the start before and after,
+// and RenderChanges words what a model that was given the first must be
+// told: a file that only grew at its end by what was added, any other
+// edit whole. Holds asks a conversation whether it holds a file as the
+// file is now, for a session taken up again after its files were edited.
+//
 // # A worked example
 //
 // Take this tree, a session started in /work/shop, and these options:

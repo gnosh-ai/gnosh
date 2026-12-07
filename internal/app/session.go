@@ -282,6 +282,9 @@ type live struct {
 	// settings is how the settings files stood when last looked at, for
 	// taking in a change while the session runs (settingswatch.go).
 	settings settingsWatch
+	// instrWatch is what the look at the instruction files before each
+	// request keeps (instructionswatch.go).
+	instrWatch instrWatch
 
 	// agentReady is the agent, once the session made it, for code that
 	// runs beside the session's opening (hooks in the background) and so
