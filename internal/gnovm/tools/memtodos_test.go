@@ -12,6 +12,7 @@ package gnovmtools
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"sync"
 	"testing"
 
@@ -65,12 +66,13 @@ func TestMemGoalIsTheSessionsTodos(t *testing.T) {
 }
 
 // A session's task list as mem gives it (mem.md section 15): the task in
-// hand first; the open todos under the todo the session stands in after the
-// line that holds it; then the way back, a step of the task that holds it
-// reading as that; and the session's other open todos at the top last.
+// hand first, as a tree: its own line, its todos one deeper, and under each
+// todo on the way down to the one the session stands in, that todo's own;
+// then the way back, a line of the tree that holds it reading as that; and
+// the session's other open todos at the top last.
 func TestMemLines(t *testing.T) {
-	step := func(name, title string, state LineState) TaskLine {
-		return TaskLine{Name: name, Title: title, AtWork: title, State: state}
+	line := func(depth int, name, title string, state LineState) TaskLine {
+		return TaskLine{Name: name, Title: title, AtWork: title, State: state, Depth: depth}
 	}
 	of := func(kind LineKind, name, title string) TaskLine {
 		return TaskLine{Name: name, Title: title, AtWork: title, State: LineOpen, Kind: kind}
@@ -81,25 +83,68 @@ func TestMemLines(t *testing.T) {
 		{Name: "ship/docs", Title: "docs"},
 	}}
 
-	// Nothing but the task: its todos, as MemTodos gives them.
-	require.Equal(t, MemTodos(ship, "s1"), MemLines(gnovm.MemList{Goals: []gnovm.MemGoal{ship}, In: "ship/test"}, "s1"))
+	// Nothing but the task: its own line, in progress while one under it
+	// is, and its todos under it, as MemTodos gives them.
+	require.Equal(t, []TaskLine{
+		line(0, "ship", "ship it", LineWorking),
+		line(1, "ship/build", "build", LineDone),
+		line(1, "ship/test", "test", LineWorking),
+		line(1, "ship/docs", "docs", LineOpen),
+	}, MemLines(gnovm.MemList{Goals: []gnovm.MemGoal{ship}, In: "ship/test"}, "s1"))
 	require.Empty(t, MemLines(gnovm.MemList{}, "s1"))
 
-	// Standing two todos down in a step: what is open under that todo
-	// follows the step's line, and what else the session has open at the
-	// top comes last.
+	// At the root, with nothing started: the todo mem would give next is the
+	// line in progress, and the task's line with it.
+	idle := ship
+	idle.Steps = []gnovm.MemStep{{Name: "ship/build", Title: "build", Status: "done"}, {Name: "ship/test", Title: "test"}, {Name: "ship/docs", Title: "docs"}}
+	idle.Next = "ship/test"
+	require.Equal(t, []TaskLine{
+		line(0, "ship", "ship it", LineWorking),
+		line(1, "ship/build", "build", LineDone),
+		line(1, "ship/test", "test", LineWorking),
+		line(1, "ship/docs", "docs", LineOpen),
+	}, MemLines(gnovm.MemList{Goals: []gnovm.MemGoal{idle}}, "s1"))
+
+	// A task that is done is ticked with its todos.
+	done := gnovm.MemGoal{Name: "ship", Title: "ship it", Status: "done", Steps: []gnovm.MemStep{{Name: "ship/build", Title: "build", Status: "done"}}}
+	require.Equal(t, []TaskLine{
+		line(0, "ship", "ship it", LineDone),
+		line(1, "ship/build", "build", LineDone),
+	}, MemLines(gnovm.MemList{Goals: []gnovm.MemGoal{done}}, "s1"))
+
+	// Standing two todos down in a step: every todo on the way down has a
+	// line under the one it is a todo of, with its own todos beside it, so
+	// the session's stack reads down the tree. A todo on the way is in
+	// progress though the session only passed through it; one that was
+	// dropped has no line. What else the session has open at the top comes
+	// last.
 	list := gnovm.MemList{
 		Goals: []gnovm.MemGoal{ship},
 		In:    "ship/test/race",
-		Under: []gnovm.MemRow{{Name: "ship/test/race/rerun", Title: "run it again"}, {Name: "ship/test/race/why"}},
-		Tops:  []gnovm.MemRow{{Name: "rename-port-flag", Title: "rename the port flag"}},
+		Path: []gnovm.MemLevel{
+			{Name: "ship/test", Steps: []gnovm.MemStep{
+				{Name: "ship/test/unit", Title: "the unit tests", Status: "done"},
+				{Name: "ship/test/race", Title: "find the race"},
+				{Name: "ship/test/old", Title: "an old idea", Status: "dropped"},
+				{Name: "ship/test/lint", Title: "lint", Doing: "s2"},
+			}},
+			{Name: "ship/test/race", Steps: []gnovm.MemStep{
+				{Name: "ship/test/race/rerun", Title: "run it again", Doing: "s1"},
+				{Name: "ship/test/race/why"},
+			}},
+		},
+		Tops: []gnovm.MemRow{{Name: "rename-port-flag", Title: "rename the port flag"}},
 	}
 	require.Equal(t, []TaskLine{
-		step("ship/build", "build", LineDone),
-		step("ship/test", "test", LineWorking),
-		of(LineUnder, "ship/test/race/rerun", "run it again"),
-		of(LineUnder, "ship/test/race/why", "`why`"),
-		step("ship/docs", "docs", LineOpen),
+		line(0, "ship", "ship it", LineWorking),
+		line(1, "ship/build", "build", LineDone),
+		line(1, "ship/test", "test", LineWorking),
+		line(2, "ship/test/unit", "the unit tests", LineDone),
+		line(2, "ship/test/race", "find the race", LineWorking),
+		line(3, "ship/test/race/rerun", "run it again", LineWorking),
+		line(3, "ship/test/race/why", "`why`", LineOpen),
+		line(2, "ship/test/lint", "lint", LineOpen),
+		line(1, "ship/docs", "docs", LineOpen),
 		of(LineTop, "rename-port-flag", "rename the port flag"),
 	}, MemLines(list, "s1"))
 
@@ -108,7 +153,7 @@ func TestMemLines(t *testing.T) {
 	// way back, after it.
 	flag := gnovm.MemGoal{Name: "rename-port-flag", Title: "rename the port flag"}
 	require.Equal(t, []TaskLine{
-		step("rename-port-flag", "rename the port flag", LineWorking),
+		line(0, "rename-port-flag", "rename the port flag", LineWorking),
 		of(LineBack, "ship/test/race", "find the race"),
 		of(LineBack, "old-task/a", "an older one"),
 		of(LineTop, "tidy-changelog", "tidy the changelog"),
@@ -121,24 +166,36 @@ func TestMemLines(t *testing.T) {
 
 	// A todo entered where it belongs, under another todo of the same
 	// task: the step the session stood in reads as the way back, in its
-	// own place, and is not in progress while the session is elsewhere.
+	// own place in the tree, and is not in progress while the session is
+	// elsewhere. The task's own line, which holds them both, stays.
 	ship.Steps = append(ship.Steps, gnovm.MemStep{Name: "ship/readme", Title: "a README", Doing: "s1"})
+	back := of(LineBack, "ship/test/race", "find the race")
+	back.Depth = 1
 	require.Equal(t, []TaskLine{
-		step("ship/build", "build", LineDone),
-		of(LineBack, "ship/test/race", "find the race"),
-		step("ship/docs", "docs", LineOpen),
-		step("ship/readme", "a README", LineWorking),
+		line(0, "ship", "ship it", LineWorking),
+		line(1, "ship/build", "build", LineDone),
+		back,
+		line(1, "ship/docs", "docs", LineOpen),
+		line(1, "ship/readme", "a README", LineWorking),
 	}, MemLines(gnovm.MemList{Goals: []gnovm.MemGoal{ship}, In: "ship/readme", Back: []gnovm.MemRow{{Name: "ship/test/race", Title: "find the race"}}}, "s1"))
 
 	// The way back into the very step the session stands in is a line of
-	// its own: the step's line is the one in progress.
+	// its own: the step's line is one in progress, with the todo the
+	// session stands in under it.
 	require.Equal(t, []TaskLine{
-		step("ship/build", "build", LineDone),
-		step("ship/test", "test", LineWorking),
-		step("ship/docs", "docs", LineOpen),
-		step("ship/readme", "a README", LineWorking),
+		line(0, "ship", "ship it", LineWorking),
+		line(1, "ship/build", "build", LineDone),
+		line(1, "ship/test", "test", LineWorking),
+		line(2, "ship/test/lint", "lint", LineWorking),
+		line(1, "ship/docs", "docs", LineOpen),
+		line(1, "ship/readme", "a README", LineWorking),
 		of(LineBack, "ship/test/race", "find the race"),
-	}, MemLines(gnovm.MemList{Goals: []gnovm.MemGoal{ship}, In: "ship/test/lint", Back: []gnovm.MemRow{{Name: "ship/test/race", Title: "find the race"}}}, "s1"))
+	}, MemLines(gnovm.MemList{
+		Goals: []gnovm.MemGoal{ship},
+		In:    "ship/test/lint",
+		Path:  []gnovm.MemLevel{{Name: "ship/test", Steps: []gnovm.MemStep{{Name: "ship/test/lint", Title: "lint"}}}},
+		Back:  []gnovm.MemRow{{Name: "ship/test/race", Title: "find the race"}},
+	}, "s1"))
 }
 
 // The list reaches whoever shows it after every kept call that changed a
@@ -180,20 +237,20 @@ func TestMemListReachesTheSessionsList(t *testing.T) {
 	words := func(lines []TaskLine) []string {
 		var out []string
 		for _, l := range lines {
-			out = append(out, string(l.Kind)+":"+l.State.String()+":"+l.Title)
+			out = append(out, strings.Repeat("·", l.Depth)+string(l.Kind)+":"+l.State.String()+":"+l.Title)
 		}
 		return out
 	}
 
-	require.Equal(t, []string{":working:build", ":open:test"}, words(mem(`mem.Todo("ship it", "build", "test").Push()`)))
-	require.Equal(t, []string{":working:build", ":open:test"}, words(mem(`mem.Next()`)))
+	require.Equal(t, []string{":working:ship it", "·:working:build", "·:open:test"}, words(mem(`mem.Todo("ship it", "build", "test").Push()`)))
+	require.Equal(t, []string{":working:ship it", "·:working:build", "·:open:test"}, words(mem(`mem.Next()`)))
 	require.Equal(t, []string{"ship", "ship/build"}, stack)
 
 	// Filed at the top, for later.
-	require.Equal(t, []string{":working:build", ":open:test", "top:open:rename the port flag"},
+	require.Equal(t, []string{":working:ship it", "·:working:build", "·:open:test", "top:open:rename the port flag"},
 		words(mem(`mem.Later("rename the port flag")`)))
-	// Filed under the todo in hand.
-	require.Equal(t, []string{":working:build", "under:open:pick the compiler", ":open:test", "top:open:rename the port flag"},
+	// Filed under the todo in hand: a line under its line.
+	require.Equal(t, []string{":working:ship it", "·:working:build", "··:open:pick the compiler", "·:open:test", "top:open:rename the port flag"},
 		words(mem(`mem.Todo("pick the compiler")`)))
 	// A read hands over no list.
 	handed := len(lists)
@@ -204,7 +261,7 @@ func TestMemListReachesTheSessionsList(t *testing.T) {
 	require.Equal(t, []string{":working:rename the port flag", "back:open:build"},
 		words(mem(`mem.Frame("rename-port-flag").Push()`)))
 	// Closed: the session is back, and the list is the task's again.
-	require.Equal(t, []string{":working:build", "under:open:pick the compiler", ":open:test"},
+	require.Equal(t, []string{":working:ship it", "·:working:build", "··:open:pick the compiler", "·:open:test"},
 		words(mem(`mem.Pop("the flag is --listen now")`)))
 	require.Equal(t, []string{"ship", "ship/build"}, stack)
 }

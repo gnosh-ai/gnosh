@@ -889,9 +889,13 @@ func (m *Mem) Help(call ...string) string                 // the calls to know, 
   stays, prompts, replies and tool results, and Gnosh names the sessions
   that still show a redacted secret.
 - **Short by construction.** Show's outline stays under about 3000 bytes:
-  the rules, what is due, the open todos in the order made, as Next takes
-  them (a long run of finished todos folded into one line), the todos
-  closed lately, and the newest facts, with the rest of them by group.
+  the rules, what is due, the open todos (a long run of finished todos
+  folded into one line), the todos closed lately, and the newest facts,
+  with the rest of them by group. The open todos start with the ones the
+  session that asks stands in, the one it works in first; the rest follow
+  in the order made, as Next takes them. An outline that had no room for
+  some says how many: "… (cut: 9 more open todos at the top not listed; …)".
+  `/mem` typed in a session reads the same way.
 
 ## The machines
 

@@ -160,11 +160,14 @@
 // The task list is the session's own (app.TasksEvent: what mem holds as
 // the frame's tasks). It stands above the prompt box, under the row that
 // says what gnosh is doing, a row a task, as Claude Code shows its list:
-// "[x]" for one that is done, "[>]" for the one in hand, in the words it
-// has while it is being done, "[ ]" for one still to do. It takes eight
+// "[x]" for one that is done, "[>]" for one in hand, in the words it has
+// while it is being done, "[ ]" for one still to do. A task under another
+// stands two columns to the right of it, so the frames the session is in
+// read down the list as a stack, the innermost the one being worked. It takes eight
 // rows at most, and what is done gives its rows up first: a longer list
 // shows what is not done, from the one in hand on when that is too long
-// as well, and a list that fits leaves out the done tasks that read as
+// as well, with the tasks that one stands under kept above it, and a
+// list that fits leaves out the done tasks that read as
 // another of its tasks does, their numbers aside (the turns of a loop:
 // "tick 231: ...", "tick 232: ..."). A last row counts what is left out:
 // "and 17 tasks done". It is never written into the scrollback.

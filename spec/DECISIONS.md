@@ -6660,3 +6660,55 @@ or kept with the reason said (27).
     to the top only, not under another todo (the Op can, and the undo of
     a move uses it); and a move typed while a call of the session's is
     under way is recorded after that call's own pushes and pops.
+
+413. **The list above the prompt draws the session's stack as a tree, and
+    mem's outline starts with the work the session is in.** Jae, 7
+    December 2026, of the Studio's session, which stood three todos deep
+    in work he could not find on its screen (he named the work, which is
+    not public): "Why don't i see todo frame stack/tree for the [work] on
+    ssh studio". Two things hid it.
+
+    The list above the prompt had one level. It was the direct todos of
+    the top-level todo the session stood in, and the line among them that
+    held the frame read "in `id` "purpose"", with the frame's whole name.
+    The todos between that line and the frame had no line, and neither had
+    theirs: a session five todos deep showed one row for all of it, and
+    after item 412 moved the work to the top, three todos deep, still one
+    row. Now the task in hand is a tree. mem's `Tasks` names the way down
+    (`path`: every todo between the task and the one the session stands
+    in, each with its direct todos, in place of `under`, which had the
+    open todos of the last alone), and the list has the task's own line,
+    its todos one deeper, and under each todo on the way its own, done
+    ones ticked. Every frame of the stack is a line in progress, under the
+    line of the frame it was entered from and two columns to the right of
+    it; the innermost is marked as the one in hand (`app.Task.Depth`,
+    `InHand`). The lines read their todos' own words: the frame's name is
+    in the status line, and no line strings the names together. The eight
+    rows go as before, what is done first, and a list still too long
+    keeps the lines the one in hand stands under, where a window "from the
+    task in hand on" would have begun at the task's line and cut the
+    frame. The reminder of mem, which numbers the todos for the model in a
+    list with no tree, reads as it did.
+
+    mem's outline listed the open todos in the order made and stopped at
+    about 3,000 bytes. In a mem with many open todos the newest were the
+    ones cut, and a todo moved to the top is the newest there: `/mem`
+    typed in the session that worked in it did not show it, nor did the
+    model's own `mem.Show()`, and the cut said nothing of what it left
+    out. Now the outline starts with the top-level todos of the session's
+    stack, the one it works in first and then the ones it goes back to;
+    the rest follow in the order made; and a cut says how many open todos
+    it had no room for. `/mem` typed in a session is told that session's
+    stack, as its last call on mem left it in its peers record, and for
+    the person the cut names `/mem find`, where it named the model's
+    `mem.Find`.
+
+    No prompt text changed, and no layout of mem's store: the sources
+    that fix it are untouched, and a session's file keeps each line's
+    depth beside it, which an older gnosh reads past.
+
+    Not done: the todos of a todo the session is not in are not listed,
+    so a branch of the task beside the one in hand shows as its one line;
+    the outline's 3,000 bytes are the same for the person as for the
+    model; and a session whose peers record is gone (none of its calls
+    moved its stack for a week) has `/mem` in the order made.

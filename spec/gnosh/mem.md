@@ -495,7 +495,10 @@ func (m *Mem) Help(call ...string) string
 
 - **`mem.Show()`** is the outline, about 3,000 bytes at most: a header with
   counts; the rules; the questions for the user; what is due; the open
-  todos **in the order made** with their todos, progress and `← next`; the
+  todos with their todos, progress and `← next`, **the ones the calling
+  session stands in first** (the top-level todo of each frame of its stack,
+  from the one it works in down to the ones it goes back to) and the rest
+  **in the order made**; the
   five newest closed; the ten newest facts, with the rest named by group
   ("… 22 more facts, in `api/` (1), `auth/` (1), …: mem.Show("api") lists a
   group"). More than five closed todos in a row fold into one line.
@@ -1462,23 +1465,30 @@ session's stack, the result carries the session's list as it then stands
 (`MemList`, which is `mem.Tasks` read as the session, with its stack after
 the call), and the harness shows it. Its lines, in order:
 
-1. **The task in hand**: the top-level todo the session stands in; at the
-   root, the last one the call changed.
-   - a todo with todos under it: one line per direct todo that is not
-     dropped or forgotten; done ones completed; the one this session holds
-     (or, if it holds none, the one `next` is in) in progress; the rest
-     pending;
+1. **The task in hand**, as a tree: the top-level todo the session stands
+   in; at the root, the last one the call changed.
+   - a todo with todos under it: its own line, at depth 0, in progress
+     while a line under it is or the session stands in it, completed when
+     it is done; then one line per direct todo that is not dropped or
+     forgotten, at depth 1: done ones completed; the one this session
+     holds (or, if it holds none, the one `next` is in) in progress; the
+     rest pending;
    - a todo with none: itself, in progress, or completed when done.
-2. **Under the one in hand**: after the line that holds the todo the
-   session stands in, one pending line for each open todo directly under
-   that todo, when they are not the task's own direct todos: "under it:"
-   and its words.
+2. **The way down**: under the line of each todo between the task and the
+   todo the session stands in, and under that one's, one line per direct
+   todo of it that is not dropped or forgotten, one deeper than its own
+   (`MemList.Path`, which names each todo on the way with its direct
+   todos). A todo the session stands in or under, or holds, is in
+   progress. So every frame of the session's stack has a line, each under
+   the one it was entered from, and the innermost is the line in hand; the
+   todos of a todo the session is not in are not listed. The front end
+   draws a line two columns to the right for each step of depth.
 3. **The way back**: for each todo on the session's stack that it entered
    from outside it (`Resume`), nearest first, the todo it goes on with
    once that one is closed, while that one is open: a pending line "then
-   back to `id` "words"". When a direct todo of the task in hand holds it,
-   and the session does not stand in that todo, that todo's own line reads
-   so, in its place, and is not in progress.
+   back to `id` "words"". When a line of the tree other than the task's
+   own holds it, and the session does not stand in that line's todo, that
+   line reads so, in its place and at its depth, and is not in progress.
 4. **The session's other open todos at the top**, the newest first, 20 at
    most: those it made or holds, which are neither the task in hand nor on
    its stack; pending lines in their own words. Other work the user asked
@@ -1486,9 +1496,23 @@ the call), and the harness shows it. Its lines, in order:
    the first of them: the screen has eight rows for the list, and of more
    todos than that the newest are the ones in sight.
 
-A todo is listed once. While the session stands in a frame, the in-progress
-line that holds it reads "in `id` "purpose"" (FRAMES §7: "the sidebar shows
-the present frame where it shows mem's open work").
+A todo is listed once. While the session stands in a frame, the line of
+that frame's todo is marked as the one in hand (FRAMES §7: "the sidebar
+shows the present frame where it shows mem's open work"), and the status
+line has the frame's name.
+
+Until 2026-12-07 the list had no tree. The line in progress that held the
+frame read "in `id` "purpose"", the whole name of the frame; the open
+todos directly under the frame followed it as "under it: …"; and the
+todos between the task and the frame had no line. A session three todos
+deep in its work showed one row for all of it. Jae, of that row: "the
+frames are nested unnecessarily it should be flatter, not all stringed
+together", and then: "Why don't i see todo frame stack/tree". A list a
+session's file kept before that day has no depths and may have "under it:"
+lines; it is shown as it is until the reading at the session's start
+replaces it. The reminder of mem (§14) numbers the todos for the model in a
+list with no tree, as it did: the task's own todos, the open todos under
+the one in hand as "under it: …", the way back and the todos at the top.
 
 Until 2026-12-07 the list was the **last** top-level todo a call changed,
 with its direct todos, and nothing else. A todo filed anywhere else was in
@@ -1510,9 +1534,9 @@ starts nothing.
 
 Left out, and known: a todo the session closed at the top leaves the list
 (the chat has its pop), where the task's own done todos are ticked and
-counted; a todo filed under a todo that is neither the task in hand nor the
-one the session stands in; other sessions' todos; and whatever the model
-kept nowhere, since gnosh files nothing by itself.
+counted; a todo filed under a todo the session does not stand in or under,
+unless that todo is the task itself; other sessions' todos; and whatever
+the model kept nowhere, since gnosh files nothing by itself.
 
 `/rewind` leaves mem alone. `/branch` copies the task list, not the goal
 binding.

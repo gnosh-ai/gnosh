@@ -289,7 +289,7 @@ func (j *join) memReminder() string {
 		return ""
 	}
 	var todos []prompt.Todo
-	for _, l := range list {
+	for _, l := range remindLines(list, j.ts.Stack()) {
 		status := "pending"
 		switch l.State {
 		case gnovmtools.LineDone:
@@ -300,6 +300,42 @@ func (j *join) memReminder() string {
 		todos = append(todos, prompt.Todo{Title: lineWords(l), Status: status})
 	}
 	return j.texts.MemReminder(j.frames(), todos)
+}
+
+// remindLines is the task list as the reminder of mem numbers it for the
+// model: a flat list, which has no way to say that one line stands under
+// another. So of the tree of the task in hand it takes the task's own
+// todos, and the open todos directly under the one the session stands in,
+// each as "under it: …" after the line that holds that one; the task's own
+// line and the todos between are left out, as the frame line beside the
+// reminder names the stack. The way back and the todos at the top follow
+// as they are. A task with no todos is its one line.
+func remindLines(list []gnovmtools.TaskLine, stack []transcript.Frame) []gnovmtools.TaskLine {
+	hand := lineInHand(list, stack)
+	out := make([]gnovmtools.TaskLine, 0, len(list))
+	under := false // whether the lines being read are the todos of the line in hand
+	for i, l := range list {
+		if i > hand && under && (l.Kind != gnovmtools.LineStep || l.Depth <= list[hand].Depth) {
+			under = false
+		}
+		if i == hand {
+			under = true
+		}
+		switch {
+		case l.Kind != gnovmtools.LineStep, l.Depth == 1:
+			out = append(out, l)
+		case l.Depth == 0:
+			// The task's own line of a tree is left out: the lines under
+			// it are the list. A line with none under it is a todo.
+			if i+1 == len(list) || list[i+1].Depth == 0 {
+				out = append(out, l)
+			}
+		case under && i > hand && l.Depth == list[hand].Depth+1 && l.State != gnovmtools.LineDone:
+			l.Kind, l.State, l.Depth = gnovmtools.LineUnder, gnovmtools.LineOpen, 0
+			out = append(out, l)
+		}
+	}
+	return out
 }
 
 // afterSummary is the join's AfterSummary: a summary stands in place of

@@ -230,15 +230,22 @@ type MemList struct {
 	Goals []MemGoal `json:"goals"`
 	// In is the todo the session stands in; "" at the root.
 	In string `json:"in"`
-	// Under are the open todos directly under In that are not steps of
-	// the task in hand.
-	Under []MemRow `json:"under"`
+	// Path is the way down from the task in hand to In, when In is under
+	// the task: every todo on it, from the task's own step to In, each with
+	// its direct todos. The list is drawn as a tree with them.
+	Path []MemLevel `json:"path"`
 	// Back is the way back, nearest first: the todos the session goes on
 	// with as it closes those it entered from outside them (Todo.Resume).
 	Back []MemRow `json:"back"`
 	// Tops are the session's other open todos at the top, the newest
 	// first.
 	Tops []MemRow `json:"tops"`
+}
+
+// MemLevel is a todo on a MemList's path, with its direct todos.
+type MemLevel struct {
+	Name  string    `json:"name"`
+	Steps []MemStep `json:"steps"`
 }
 
 // MemRow is a todo of a MemList that is not a step of its task in hand.
@@ -430,9 +437,9 @@ func (h *memHost) touched(r *memRealm, caller string, ops []memOp, working func(
 }
 
 // list is the task list of session caller as it stands with stack, read
-// from the store r now holds (mem.Tasks): the task in hand, the open todos
-// under the one it stands in, the way back, and its other open todos at
-// the top. At the root the task in hand is the last goal the call changed.
+// from the store r now holds (mem.Tasks): the task in hand, the todos on
+// the way down to the one it stands in, the way back, and its other open
+// todos at the top. At the root the task in hand is the last goal the call changed.
 // nil when it cannot be read.
 func (h *memHost) list(r *memRealm, caller, bound string, stack []string, changed []MemGoal, working func(session, id string) bool) *MemList {
 	task := ""

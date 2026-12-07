@@ -2,11 +2,13 @@ package memjoin
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/gnosh-ai/gnosh/internal/app"
 	gnovmtools "github.com/gnosh-ai/gnosh/internal/gnovm/tools"
 )
 
@@ -23,9 +25,10 @@ func (b *bench) work(file string) {
 
 // The task list shows what the person asked for while the session worked
 // on something else, wherever the model files it: at the top for later, as
-// its own todo; under the todo in hand, as a todo under it; and taken up at
-// once, as the todo in hand with the way back under it, one line for each
-// todo the session goes on with as it closes the ones above. Closed, it is
+// its own todo; under the todo in hand, as a line under its line; and taken
+// up at once, as the todo in hand with the way back under it, one line for
+// each todo the session goes on with as it closes the ones above. The task
+// in hand is a tree: its own line, and its todos under it. Closed, it is
 // gone from the list, and the session stands where it stood. (Jae, 7
 // December 2026: he asked a session for something while it worked five
 // todos deep on something else, "and yet i don't see it in the list". The
@@ -35,8 +38,9 @@ func (b *bench) work(file string) {
 func TestTaskListShowsWorkAskedForMeanwhile(t *testing.T) {
 	const (
 		todo1  = "rename-greeting/change-hello-hi-greet"
-		inHand = "[>] in `" + todo1 + "` \"change hello to hi in greet.txt\""
-		rest   = "[ ] note the change in NOTES.md"
+		inHand = "[>] rename the greeting | · [>>] change hello to hi in greet.txt"
+		under  = "· · [ ] check the spelling of hi"
+		rest   = "· [ ] note the change in NOTES.md"
 		back   = "[ ] then back to `" + todo1 + "` \"change hello to hi in greet.txt\""
 	)
 	b := newBench(t, Options{}, nil)
@@ -59,7 +63,7 @@ func TestTaskListShowsWorkAskedForMeanwhile(t *testing.T) {
 	// Filed under the todo in hand, and not entered: a line under it.
 	b.mem(`mem.Todo("check the spelling of hi")`)
 	want("with a todo filed under the one in hand",
-		inHand+" | [ ] under it: check the spelling of hi | "+rest+" | [ ] improve the task list")
+		inHand+" | "+under+" | "+rest+" | [ ] improve the task list")
 
 	// The session's file keeps the list with what each line is, and it
 	// reads back the same.
@@ -68,7 +72,9 @@ func TestTaskListShowsWorkAskedForMeanwhile(t *testing.T) {
 	j.mu.Unlock()
 	kept := encodeTasks(list)
 	for _, piece := range []string{
-		`{"name":"` + todo1 + `/check-spelling-hi","title":"check the spelling of hi","state":"open","kind":"under"}`,
+		`{"name":"rename-greeting","title":"rename the greeting","state":"working"}`,
+		`{"name":"` + todo1 + `","title":"change hello to hi in greet.txt","state":"working","depth":1}`,
+		`{"name":"` + todo1 + `/check-spelling-hi","title":"check the spelling of hi","state":"open","depth":2}`,
 		`{"name":"improve-task-list","title":"improve the task list","state":"open","kind":"top"}`,
 	} {
 		if !strings.Contains(kept, piece) {
@@ -81,47 +87,139 @@ func TestTaskListShowsWorkAskedForMeanwhile(t *testing.T) {
 	if _, ok := decodeTasks(`[{"title":"tag it","state":"open","kind":"sideways"}]`); ok {
 		t.Error("a line of a kind this build does not know was read as a task list")
 	}
+	if _, ok := decodeTasks(`[{"title":"tag it","state":"open","depth":-1}]`); ok {
+		t.Error("a line less deep than the task was read as a task list")
+	}
+	// A list an older gnosh kept, with a todo under the one in hand as a
+	// line of a kind of its own, is still read.
+	if read, ok := decodeTasks(`[{"name":"a/b","title":"b","state":"working"},{"name":"a/b/c","title":"c","state":"open","kind":"under"}]`); !ok || len(read) != 2 || lineWords(read[1]) != "under it: c" {
+		t.Errorf("a list an older gnosh kept was read as %v, %v", read, ok)
+	}
 
 	// Taken up: it is the todo in hand, and the todo the session stood in
 	// is the way back. Its task is not listed a second time.
 	b.mem(`mem.Frame("improve-task-list").Push()`)
-	want("in the other work", "[>] in `improve-task-list` \"improve the task list\" | "+back)
+	want("in the other work", "[>>] improve the task list | "+back)
 	b.work("list.txt")
 	b.mem(`mem.Pop("the list shows every todo the session has open")`)
-	want("back from the other work", inHand+" | [ ] under it: check the spelling of hi | "+rest)
+	want("back from the other work", inHand+" | "+under+" | "+rest)
 
 	// Other work made at the top and entered in one call, which is what the
 	// frame line asks for; and one more from inside it: the way back is
 	// every step of it, nearest first.
 	b.mem(`mem.Later("answer the port question").Push()`)
-	want("in other work entered at once", "[>] in `answer-port-question` \"answer the port question\" | "+back)
+	want("in other work entered at once", "[>>] answer the port question | "+back)
 	b.work("ports.txt")
 	b.mem(`mem.Later("look up the port list").Push()`)
 	want("in other work entered from other work",
-		"[>] in `look-up-port-list` \"look up the port list\" | [ ] then back to `answer-port-question` \"answer the port question\" | "+back)
+		"[>>] look up the port list | [ ] then back to `answer-port-question` \"answer the port question\" | "+back)
 	b.work("portlist.txt")
 	b.mem(`mem.Pop("8080 and 9090 are taken")`)
-	want("one step back", "[>] in `answer-port-question` \"answer the port question\" | "+back)
+	want("one step back", "[>>] answer the port question | "+back)
 	b.work("answer.txt")
 	b.mem(`mem.Pop("told the user: 8080 and 9090 are taken")`)
-	want("all the way back", inHand+" | [ ] under it: check the spelling of hi | "+rest)
+	want("all the way back", inHand+" | "+under+" | "+rest)
 
 	// Left open, the other work is still the session's, at the top.
 	b.mem(`mem.Later("tidy the changelog").Push()`)
 	b.work("changelog.txt")
 	b.mem(`mem.Leave("the user wants it after the release")`)
-	want("with other work left open", inHand+" | [ ] under it: check the spelling of hi | "+rest+" | [ ] tidy the changelog")
+	want("with other work left open", inHand+" | "+under+" | "+rest+" | [ ] tidy the changelog")
 
-	// The reminder of mem lists the same lines, in the same words.
+	// The reminder of mem numbers the todos for the model, in a list that
+	// has no tree: the task's own todos, the one filed under the todo in
+	// hand as "under it: …", and the one at the top.
 	j.mu.Lock()
 	j.remind.replies = remindAfter
 	j.mu.Unlock()
 	reminder := j.memReminder()
-	for _, piece := range []string{"change hello to hi in greet.txt", "under it: check the spelling of hi", "note the change in NOTES.md", "tidy the changelog"} {
+	for _, piece := range []string{
+		"1. change hello to hi in greet.txt (in progress)\n2. under it: check the spelling of hi (pending)\n3. note the change in NOTES.md (pending)\n4. tidy the changelog (pending)",
+	} {
 		if !strings.Contains(reminder, piece) {
 			t.Errorf("the reminder of mem lacks %q:\n%s", piece, reminder)
 		}
 	}
+	if strings.Contains(reminder, "rename the greeting (") {
+		t.Errorf("the reminder of mem numbers the task's own line among its todos:\n%s", reminder)
+	}
+}
+
+// A session several todos deep in its work has a line for each of them:
+// the list is the task as a tree, down to the todo the session is in, with
+// the todos of each on the way beside it and what is under the one in hand
+// (Jae, 7 December 2026, of a session three todos deep in work it had
+// filed under two other things: "Why don't i see todo frame stack/tree".
+// The list had the task's own todos, and the whole of the work in hand was
+// the name on one of its lines). Moved to the top, the work is the task in
+// hand with its own tree, and what it was filed under is the way back.
+func TestTaskListDrawsTheStackAsATree(t *testing.T) {
+	b := newBench(t, Options{}, nil)
+	j := b.join()
+	want := func(what, list string) {
+		t.Helper()
+		if got := b.list(); got != list {
+			t.Errorf("the task list, %s:\n%s\nwant:\n%s", what, strings.ReplaceAll(got, " | ", "\n"), strings.ReplaceAll(list, " | ", "\n"))
+		}
+	}
+	b.mem(`mem.Todo("sort the photos", "find the folder", "name the albums").Push()`)
+	b.mem(`mem.Next()`)
+	b.work("a.txt")
+	// Other work, filed under the todo in hand as it was before such work
+	// went to the top, and work under that.
+	b.mem(`mem.Todo("build the importer").Push()`)
+	b.work("b.txt")
+	b.mem(`mem.Todo("round one").Push()`)
+	b.work("c.txt")
+	b.mem(`mem.Pop("round one reads a file")`)
+	b.mem(`mem.Todo("round two").Push()`)
+	b.work("d.txt")
+	b.mem(`mem.Todo("run every test").Push()`)
+	b.work("e.txt")
+	b.mem(`mem.Todo("fix the failing one")`)
+	want("five todos deep", "[>] sort the photos"+
+		" | · [>] find the folder"+
+		" | · · [>] build the importer"+
+		" | · · · [x] round one"+
+		" | · · · [>] round two"+
+		" | · · · · [>>] run every test"+
+		" | · · · · · [ ] fix the failing one"+
+		" | · [ ] name the albums")
+	if got, _ := b.fact("frame"); got != "sort-photos/find-folder/build-importer/round-two/run-every-test" {
+		t.Errorf("the status line's frame: %q", got)
+	}
+
+	// The model's reminder numbers its todos in a list with no tree, as it
+	// did: the task's own, and the one under the todo in hand.
+	j.mu.Lock()
+	j.remind.replies = remindAfter
+	j.mu.Unlock()
+	if reminder := j.memReminder(); !strings.Contains(reminder, "1. find the folder (in progress)\n2. under it: fix the failing one (pending)\n3. name the albums (pending)") || strings.Contains(reminder, "round one") || strings.Contains(reminder, "sort the photos (") {
+		t.Errorf("the reminder of mem:\n%s", reminder)
+	}
+
+	// Moved to the top by the person: the work is the task in hand, a tree
+	// of its own, and the todo it was filed under is the way back.
+	var said []string
+	if err := j.memSlash(context.Background(), &app.SlashContext{Args: "top build-importer", Session: b.s, Say: func(format string, a ...any) { said = append(said, fmt.Sprintf(format, a...)) }}); err != nil {
+		t.Fatalf("/mem top: %v\n%s", err, strings.Join(said, "\n"))
+	}
+	want("moved to the top", "[>] build the importer"+
+		" | · [x] round one"+
+		" | · [>] round two"+
+		" | · · [>>] run every test"+
+		" | · · · [ ] fix the failing one"+
+		" | [ ] then back to `sort-photos/find-folder` \"find the folder\"")
+	if got, _ := b.fact("frame"); got != "build-importer/round-two/run-every-test" {
+		t.Errorf("the status line's frame after the move: %q", got)
+	}
+
+	// A todo closed is a ticked line under the one the session is back in,
+	// and what was under it is no longer listed.
+	b.mem(`mem.Drop("fix-failing-one", "none fails")`)
+	b.mem(`mem.Pop("every test passes")`)
+	want("back in round two", "[>] build the importer | · [x] round one | · [>>] round two | · · [x] run every test"+
+		" | [ ] then back to `sort-photos/find-folder` \"find the folder\"")
 }
 
 // How the lines that are not steps of the task in hand read.
@@ -154,8 +252,12 @@ func TestReopenedSessionReadsItsTaskListFromMem(t *testing.T) {
 	const (
 		todo1  = "rename-greeting/change-hello-hi-greet"
 		todo2  = "rename-greeting/note-change-notes-md"
-		inHand = "[>] in `" + todo1 + "` \"change hello to hi in greet.txt\""
-		rest   = "[ ] note the change in NOTES.md"
+		inHand = "[>] rename the greeting | · [>>] change hello to hi in greet.txt"
+		under  = "· · [ ] check the spelling of hi"
+		rest   = "· [ ] note the change in NOTES.md"
+		// The list as an older gnosh kept it, which had no tree: the
+		// task's own todos, side by side.
+		kept = "[>>] change hello to hi in greet.txt | [ ] note the change in NOTES.md"
 	)
 	var reads []func()
 	b := newBench(t, Options{refresh: func(read func()) { reads = append(reads, read) }}, nil)
@@ -171,7 +273,7 @@ func TestReopenedSessionReadsItsTaskListFromMem(t *testing.T) {
 	b.mem(`mem.Next()`)
 	b.mem(`mem.Later("improve the task list")`)
 	b.mem(`mem.Todo("check the spelling of hi")`)
-	full := inHand + " | [ ] under it: check the spelling of hi | " + rest + " | [ ] improve the task list"
+	full := inHand + " | " + under + " | " + rest + " | [ ] improve the task list"
 	if got := b.list(); got != full {
 		t.Fatalf("the task list:\n%s\nwant:\n%s", got, full)
 	}
@@ -184,7 +286,7 @@ func TestReopenedSessionReadsItsTaskListFromMem(t *testing.T) {
 	j.setTasks(old)
 	sent := len(b.sent)
 	b.c.Ready(nil)
-	if got, want := b.list(), inHand+" | "+rest; got != want {
+	if got, want := b.list(), kept; got != want {
 		t.Errorf("the list on the screen as the session is opened again:\n%s\nwant the file's:\n%s", got, want)
 	}
 	if len(reads) != 1 {
@@ -214,7 +316,7 @@ func TestReopenedSessionReadsItsTaskListFromMem(t *testing.T) {
 	}
 	b.mem(`mem.Later("tidy the changelog")`)
 	// (What was filed last is the first of the todos at the top.)
-	newer := inHand + " | [ ] under it: check the spelling of hi | " + rest + " | [ ] tidy the changelog | [ ] improve the task list"
+	newer := inHand + " | " + under + " | " + rest + " | [ ] tidy the changelog | [ ] improve the task list"
 	if got := b.list(); got != newer {
 		t.Fatalf("the task list after another call:\n%s\nwant:\n%s", got, newer)
 	}

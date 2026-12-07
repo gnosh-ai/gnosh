@@ -292,8 +292,10 @@ the present call's round, by the definition of work in `frames.md` §9. (P1)
 
 ### 6.7 The task list's frame
 
-While the session stands in a frame, the task list's in-progress line reads
-"in `id` "purpose"". (P2)
+While the session stands in a frame, the task list has a line for every
+frame of its stack that is the task in hand or under it, each as deep as
+its todo stands under the task, and marks the line of the innermost as the
+one in hand (`mem.md` §15). The status line has the frame's name. (P2)
 
 ---
 
@@ -348,9 +350,9 @@ the harness specs' to fix).
 
 After a kept mem call that changed a todo or the session's stack, show the
 `MemList` it carries as the session's task list, by the mapping in `mem.md`
-§15: the task in hand with its todos, the open todos under the one the
-session stands in, the way back, and the session's other open todos at the
-top. When a session is opened again, read the list from mem again
+§15: the task in hand as a tree, down to the todo the session stands in
+and the todos under that one, the way back, and the session's other open
+todos at the top. When a session is opened again, read the list from mem again
 (`mem.Tasks`, as the session, with its stack) off the session's start. The
 task list is only ever written from mem. There is no separate todo tool.
 (P1)
@@ -463,7 +465,7 @@ and what to build:
 | Where | What | Detail | P |
 |---|---|---|---|
 | the chat | every mem call as a `gnovm_run` call headed by its Gno code, with mem's receipt and the pop's clauses as the result; popped rows stay visible, not dimmed or folded | §5.4, `frames.md` §12.10 | P0 (plain); P2 (the header) |
-| the task list above the prompt | the todos of the task in hand; the open todos under the one the session stands in; the way back; the session's other open todos at the top; the frame the session is in | §10, §6.7 | P1 |
+| the task list above the prompt | the task in hand as a tree: its todos, and the todos on the way down to the one the session stands in, each line as deep as its todo; the way back; the session's other open todos at the top; which line the session is in | §10, §6.7 | P1 |
 | the status area | the start notice (what is due, what waits on the user); "Goal met: …"; goal warnings; rule warnings; "popped `x`: about N tokens…"; "slid `x`…"; an unchecked close; where an erased secret is still shown | §4.10, §6.2.8, §9.8, §11 | P1 |
 | `/mem` | text, as `mem.md` §12 | §12 | P1 |
 | stderr of a non-interactive run | the same notices, one line each | | P1 |

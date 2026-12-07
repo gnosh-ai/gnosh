@@ -93,7 +93,17 @@ func (h *Host) memAnswer(ctx context.Context, project, session, args string, tit
 		for _, n := range strings.Fields(rest) {
 			names = append(names, strconv.Quote(n))
 		}
-		out, err := m.user(ctx, session, "mem.Show("+strings.Join(names, ", ")+")", titles, via, reply)
+		// The outline starts with the todos the session it is typed in
+		// stands in: its stack, as its last call on mem left it in its
+		// peers record. An outline is cut once it is long enough, and what
+		// the person looks for first is the work in hand.
+		var stack []string
+		if len(names) == 0 && session != "" {
+			if p, ok := m.readPeer(session); ok {
+				stack = p.Stack
+			}
+		}
+		out, err := m.userIn(ctx, session, stack, "mem.Show("+strings.Join(names, ", ")+")", titles, via, reply)
 		if line := m.meaningLine(ctx); err == nil && len(names) == 0 && line != "" {
 			out = strings.TrimRight(out, "\n") + "\n" + line + "\n"
 		}
@@ -191,7 +201,14 @@ func (h *Host) repairVM(ctx context.Context, project, name string) (string, erro
 // a failure marked refused in reply. Sessions are named for the user
 // (memSessions).
 func (h *memHost) user(ctx context.Context, session, code string, titles map[string]string, via string, reply *memReply) (string, error) {
-	res, err := h.call(ctx, memRequest{Code: code, Session: session, User: true})
+	return h.userIn(ctx, session, nil, code, titles, via, reply)
+}
+
+// userIn is user, for a read that is told where session stands: stack is
+// its stack of frames, which the realm reads as frames() and changes
+// nothing by.
+func (h *memHost) userIn(ctx context.Context, session string, stack []string, code string, titles map[string]string, via string, reply *memReply) (string, error) {
+	res, err := h.call(ctx, memRequest{Code: code, Session: session, User: true, Frames: stack})
 	reply.erased = res.Erased
 	var busy *busyError
 	if errors.As(err, &busy) {
@@ -205,13 +222,15 @@ func (h *memHost) user(ctx context.Context, session, code string, titles map[str
 	for _, n := range res.Notes {
 		out += "\n(" + n + ")"
 	}
-	// mem's text points the agent at mem.Show; the user has via.
+	// mem's text points the agent at mem.Show and mem.Find; the user has
+	// via.
 	out = memShowRe.ReplaceAllStringFunc(out, func(call string) string {
 		if name := memShowRe.FindStringSubmatch(call)[1]; name != "" {
 			return via + " show " + name
 		}
 		return via
 	})
+	out = memFindRe.ReplaceAllString(out, via+" find $1")
 	return memSessions(out, session, titles), nil
 }
 
@@ -238,6 +257,10 @@ func (h *memHost) named(ctx context.Context, session, name string) []string {
 
 // memShowRe is a call of mem.Show in mem's text, with the name it shows.
 var memShowRe = regexp.MustCompile(`mem\.Show\((?:"([^"]*)")?\)`)
+
+// memFindRe is a call of mem.Find in mem's text, with the words it looks
+// for.
+var memFindRe = regexp.MustCompile(`mem\.Find\("([^"]*)"\)`)
 
 // memSessions names the sessions in mem's text, where gnomem says
 // "session " and an id's first 8 bytes, as /mem log does: session, which

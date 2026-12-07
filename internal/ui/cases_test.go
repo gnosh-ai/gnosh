@@ -1065,6 +1065,83 @@ func TestTaskList(t *testing.T) {
 	g.liveHas("[>] Carrying on", "tasks 0/1")
 }
 
+// A task under another stands to the right of it, so the tasks the session
+// is in read down the list as a stack, each under the one it was entered
+// from (Jae, 7 December 2026, of a session three todos deep in its work,
+// whose list had one row for all of it: "Why don't i see todo frame
+// stack/tree"). A list longer than its rows keeps the tasks the one in hand
+// stands under, whatever else it leaves out: without them the row in hand
+// would stand under nothing.
+func TestTaskListDrawsTheStackAsATree(t *testing.T) {
+	g := newRig(t, 120, 34, text.NoColor)
+	// at is how far from the left the row that holds words starts.
+	at := func(words string) int {
+		t.Helper()
+		for _, l := range g.live {
+			if strings.Contains(l, words) {
+				return len(l) - len(strings.TrimLeft(l, " "))
+			}
+		}
+		t.Fatalf("no row of the list holds %q:\n%s", words, strings.Join(g.live, "\n"))
+		return 0
+	}
+	g.ev(&app.TasksEvent{Tasks: []app.Task{
+		{Content: "build the importer", Status: app.TaskInProgress},
+		{Content: "round four", Status: app.TaskCompleted, Depth: 1},
+		{Content: "round five", Status: app.TaskInProgress, Depth: 1},
+		{Content: "run every test", Status: app.TaskInProgress, Depth: 2, InHand: true},
+		{Content: "fix the failing gate", Status: app.TaskPending, Depth: 3},
+		{Content: "round six", Status: app.TaskPending, Depth: 1},
+		{Content: "then back to `fix-picture-page`", Status: app.TaskPending},
+	}})
+	g.liveHas("[>] build the importer", "[x] round four", "[>] round five", "[>] run every test", "[ ] fix the failing gate", "[ ] round six", "[ ] then back to `fix-picture-page`")
+	left := at("[>] build the importer")
+	for words, depth := range map[string]int{
+		"[x] round four": 1, "[>] round five": 1, "[>] run every test": 2, "[ ] fix the failing gate": 3, "[ ] round six": 1, "[ ] then back to": 0,
+	} {
+		if got := at(words) - left; got != 2*depth {
+			t.Errorf("the row %q stands %d columns right of the task's, and should stand %d:\n%s", words, got, 2*depth, strings.Join(g.live, "\n"))
+		}
+	}
+
+	// Longer than its rows, with todos not begun before the ones the
+	// session is in: the task, the todo and the one in hand stay, with what
+	// follows the one in hand, and a row counts the rest.
+	long := []app.Task{{Content: "build the importer", Status: app.TaskInProgress}}
+	for n := 1; n <= 6; n++ {
+		long = append(long, app.Task{Content: fmt.Sprintf("an earlier todo %d", n), Status: app.TaskPending, Depth: 1})
+	}
+	long = append(long,
+		app.Task{Content: "round five", Status: app.TaskInProgress, Depth: 1},
+		app.Task{Content: "run every test", Status: app.TaskInProgress, Depth: 2, InHand: true},
+		app.Task{Content: "fix the failing gate", Status: app.TaskPending, Depth: 3},
+		app.Task{Content: "write it up", Status: app.TaskPending, Depth: 3},
+		app.Task{Content: "round six", Status: app.TaskPending, Depth: 1},
+		app.Task{Content: "round seven", Status: app.TaskPending, Depth: 1},
+		app.Task{Content: "round eight", Status: app.TaskPending, Depth: 1},
+	)
+	g.ev(&app.TasksEvent{Tasks: long})
+	g.liveHas("[>] build the importer", "[>] round five", "[>] run every test", "[ ] fix the failing gate", "[ ] write it up", "[ ] round six", "[ ] round seven",
+		"and 7 more tasks (0 of 14 done)")
+	g.liveLacks("an earlier todo", "round eight")
+	if got := at("[>] run every test") - at("[>] build the importer"); got != 4 {
+		t.Errorf("the row in hand stands %d columns right of the task's, and should stand 4:\n%s", got, strings.Join(g.live, "\n"))
+	}
+
+	// A list no part of which says which task is in hand reads as before:
+	// from the first being done on.
+	flat := []app.Task{}
+	for n := 1; n <= 12; n++ {
+		status := app.TaskPending
+		if n == 9 {
+			status = app.TaskInProgress
+		}
+		flat = append(flat, app.Task{Content: fmt.Sprintf("step %d of twelve", n), Status: status})
+	}
+	g.ev(&app.TasksEvent{Tasks: flat})
+	g.liveHas("[ ] step 6 of twelve", "[>] step 9 of twelve", "[ ] step 12 of twelve", "and 5 more tasks (0 of 12 done)").liveLacks("step 5 of twelve")
+}
+
 // What is done gives its rows up to what is not (Jae, 29 November 2026,
 // of the Mac Studio's list, which stood six rows of a loop's finished
 // ticks over the tick in hand and kept its open todos out of sight:

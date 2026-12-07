@@ -218,17 +218,17 @@ func TestTaskListNamesATodoWithNoTitle(t *testing.T) {
 	j := b.join()
 	b.mem(`mem.Todo("sign up", "open the page", "fill the form").Push()`)
 	b.mem(`mem.Frame("sign-up").Think("Try the work address first: the form refuses free mail").Push()`)
-	if got, want := b.list(), "[ ] open the page | [ ] fill the form | [>] in `sign-up/try-work-address-first`"; got != want {
+	if got, want := b.list(), "[>] sign up | · [ ] open the page | · [ ] fill the form | · [>>] `try-work-address-first`"; got != want {
 		t.Errorf("the task list, standing in the todo made of a thought:\n%s\nwant:\n%s", got, want)
 	}
 	b.mem(`mem.Pop("the work address was refused too: the form takes company domains only")`)
-	if got, want := b.list(), "[>] in `sign-up` \"sign up\" | [ ] fill the form | [x] `try-work-address-first`"; got != want {
+	if got, want := b.list(), "[>>] sign up | · [>] open the page | · [ ] fill the form | · [x] `try-work-address-first`"; got != want {
 		t.Errorf("the task list once that todo is done:\n%s\nwant:\n%s", got, want)
 	}
 	j.mu.Lock()
 	kept := encodeTasks(j.tasks.list)
 	j.mu.Unlock()
-	const named = "{\"name\":\"sign-up/try-work-address-first\",\"title\":\"`try-work-address-first`\",\"state\":\"done\"}"
+	const named = "{\"name\":\"sign-up/try-work-address-first\",\"title\":\"`try-work-address-first`\",\"state\":\"done\",\"depth\":1}"
 	if !strings.HasSuffix(kept, named+"]") {
 		t.Errorf("the task list as the session's file keeps it: %s", kept)
 	}
@@ -255,8 +255,9 @@ func TestTaskListFromMem(t *testing.T) {
 	}
 	b.mem(`mem.Todo("rename the project", "rename it in the code", "rename it in the tests").Push()`)
 	want := []gnovmtools.TaskLine{
-		{Name: "rename-project/rename-code", Title: "rename it in the code", AtWork: "rename it in the code", State: gnovmtools.LineWorking},
-		{Name: "rename-project/rename-tests", Title: "rename it in the tests", AtWork: "rename it in the tests", State: gnovmtools.LineOpen},
+		{Name: "rename-project", Title: "rename the project", AtWork: "rename the project", State: gnovmtools.LineWorking},
+		{Name: "rename-project/rename-code", Title: "rename it in the code", AtWork: "rename it in the code", State: gnovmtools.LineWorking, Depth: 1},
+		{Name: "rename-project/rename-tests", Title: "rename it in the tests", AtWork: "rename it in the tests", State: gnovmtools.LineOpen, Depth: 1},
 	}
 	check := func(what string, want []gnovmtools.TaskLine) {
 		t.Helper()
@@ -268,16 +269,17 @@ func TestTaskListFromMem(t *testing.T) {
 		}
 	}
 	check("after the plan", want)
-	// The session stands in the task: the line in progress reads the
-	// frame, and the status line names it.
-	if got, want := b.list(), "[>] in `rename-project` \"rename the project\" | [ ] rename it in the tests"; got != want {
+	// The session stands in the task: the task's line is the one in hand,
+	// the todo mem would give it next is in progress under it, and the
+	// status line names the frame.
+	if got, want := b.list(), "[>>] rename the project | · [>] rename it in the code | · [ ] rename it in the tests"; got != want {
 		t.Errorf("the task list the front end was handed after the plan:\n%s\nwant:\n%s", got, want)
 	}
 	if got, _ := b.fact("frame"); got != "rename-project" {
 		t.Errorf("the status line's frame after the plan: %q", got)
 	}
 	b.mem(`mem.Next()`)
-	if got, want := b.list(), "[>] in `rename-project/rename-code` \"rename it in the code\" | [ ] rename it in the tests"; got != want {
+	if got, want := b.list(), "[>] rename the project | · [>>] rename it in the code | · [ ] rename it in the tests"; got != want {
 		t.Errorf("the task list, standing in the first todo:\n%s\nwant:\n%s", got, want)
 	}
 	if got, _ := b.fact("frame"); got != "rename-project/rename-code" {
@@ -287,13 +289,13 @@ func TestTaskListFromMem(t *testing.T) {
 	os.WriteFile(filepath.Join(b.project, "main.go"), []byte("package gnosh\n"), 0o644)
 	b.call("Read", map[string]any{"file_path": filepath.Join(b.project, "main.go")})
 	b.mem("mem.Pop(\"looked at main.go: it says gnosh\")\nmem.Next()")
-	want[0].State, want[1].State = gnovmtools.LineDone, gnovmtools.LineWorking
+	want[1].State, want[2].State = gnovmtools.LineDone, gnovmtools.LineWorking
 	check("after the first todo was popped", want)
-	if got, want := b.list(), "[x] rename it in the code | [>] in `rename-project/rename-tests` \"rename it in the tests\""; got != want {
+	if got, want := b.list(), "[>] rename the project | · [x] rename it in the code | · [>>] rename it in the tests"; got != want {
 		t.Errorf("the task list, standing in the second todo:\n%s\nwant:\n%s", got, want)
 	}
-	// The second todo and then the task are popped: at the root no line
-	// reads a frame, and the status line names none.
+	// The second todo and then the task are popped: at the root no line is
+	// in hand, and the status line names no frame.
 	os.WriteFile(filepath.Join(b.project, "main_test.go"), []byte("package gnosh\n"), 0o644)
 	b.call("Read", map[string]any{"file_path": filepath.Join(b.project, "main_test.go")})
 	b.mem(`mem.Pop("looked at main_test.go: it says gnosh")`)
@@ -304,10 +306,10 @@ func TestTaskListFromMem(t *testing.T) {
 	if got, ok := b.fact("frame"); !ok || got != "" {
 		t.Errorf("the status line's frame at the root: %q", got)
 	}
-	if got, want := b.list(), "[x] rename it in the code | [x] rename it in the tests"; got != want {
+	if got, want := b.list(), "[x] rename the project | · [x] rename it in the code | · [x] rename it in the tests"; got != want {
 		t.Errorf("the task list once the task is done:\n%s\nwant:\n%s", got, want)
 	}
-	want[1].State = gnovmtools.LineDone
+	want[0].State, want[2].State = gnovmtools.LineDone, gnovmtools.LineDone
 
 	// The session's file holds the list, so that a session opened again,
 	// or a copy of it, has it.
@@ -322,7 +324,7 @@ func TestTaskListFromMem(t *testing.T) {
 	}
 	// It is kept in words of the join's own, and reads back as it was. A
 	// value that is no list of this build's is not read.
-	if got, want := stored[len(stored)-1], `[{"name":"rename-project/rename-code","title":"rename it in the code","state":"done"},{"name":"rename-project/rename-tests","title":"rename it in the tests","state":"done"}]`; got != want {
+	if got, want := stored[len(stored)-1], `[{"name":"rename-project","title":"rename the project","state":"done"},{"name":"rename-project/rename-code","title":"rename it in the code","state":"done","depth":1},{"name":"rename-project/rename-tests","title":"rename it in the tests","state":"done","depth":1}]`; got != want {
 		t.Errorf("the task list as the session's file keeps it:\n%s\nwant:\n%s", got, want)
 	}
 	if back, ok := decodeTasks(stored[len(stored)-1]); !ok || fmt.Sprint(back) != fmt.Sprint(want) {

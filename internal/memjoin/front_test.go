@@ -84,10 +84,12 @@ func TestTaskListAndStatusLineReachTheFrontEnd(t *testing.T) {
 	if got, want := f.facts(0), []string{"frame=" + task, "frame=" + todo1, "frame=" + todo2}; !reflect.DeepEqual(got, want) {
 		t.Errorf("the status facts the front end was handed:\n%q\nwant:\n%q", got, want)
 	}
+	// The list is the task as a tree, and the line of the todo the session
+	// is in is the one in hand: the task's own line first, then each todo's.
 	wantLists := []string{
-		"[>] in `" + task + "` \"rename the greeting\" | [ ] note the change in NOTES.md",
-		"[>] in `" + todo1 + "` \"change hello to hi in greet.txt\" | [ ] note the change in NOTES.md",
-		"[x] change hello to hi in greet.txt | [>] in `" + todo2 + "` \"note the change in NOTES.md\"",
+		"[>>] rename the greeting | · [>] change hello to hi in greet.txt | · [ ] note the change in NOTES.md",
+		"[>] rename the greeting | · [>>] change hello to hi in greet.txt | · [ ] note the change in NOTES.md",
+		"[>] rename the greeting | · [x] change hello to hi in greet.txt | · [>>] note the change in NOTES.md",
 	}
 	if got := f.taskLists(0); !reflect.DeepEqual(got, wantLists) {
 		t.Errorf("the task lists the front end was handed:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(wantLists, "\n"))

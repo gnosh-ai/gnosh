@@ -190,8 +190,9 @@ type Options struct {
 
 	// OnMemList is told the session's task list as it stands after a kept
 	// call to mem that changed a todo or the session's stack: the task in
-	// hand, the open todos under the one the session stands in, the way
-	// back, and its other open todos at the top (MemLines maps it). It is
+	// hand, the todos on the way down to the one the session stands in,
+	// the way back, and its other open todos at the top (MemLines maps
+	// it). It is
 	// called after OnMemGoals. Whoever shows a task list takes this one:
 	// OnMemGoals names only what the call changed, and a todo filed
 	// outside the task in hand is in none of its goals' steps.

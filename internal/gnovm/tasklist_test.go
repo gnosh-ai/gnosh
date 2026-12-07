@@ -10,8 +10,12 @@
 package gnovm
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
+	"regexp"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -42,10 +46,31 @@ func rowNames(rows []MemRow) []string {
 	return out
 }
 
+// wayDown writes a list's path on one line: each todo on it with the todos
+// directly under it, by their words and how they stand.
+func wayDown(path []MemLevel) string {
+	var levels []string
+	for _, l := range path {
+		var steps []string
+		for _, s := range l.Steps {
+			word := s.Title
+			if s.Status != "" {
+				word += " (" + s.Status + ")"
+			}
+			if s.Doing != "" {
+				word += " [" + s.Doing + "]"
+			}
+			steps = append(steps, word)
+		}
+		levels = append(levels, l.Name+": "+strings.Join(steps, ", "))
+	}
+	return strings.Join(levels, " | ")
+}
+
 // A session's task list holds every todo it has open, wherever it filed it:
-// the task in hand with its steps, the open todos under the one it stands
-// in, the way back from a todo it entered from outside, and its other open
-// todos at the top. A list of the task in hand alone did not show a todo
+// the task in hand with its steps, the todos on the way down to the one it
+// stands in with theirs, the way back from a todo it entered from outside,
+// and its other open todos at the top. A list of the task in hand alone did not show a todo
 // filed at the top, which is where other work the user asks for meanwhile
 // goes (Jae, 7 December 2026: he asked a session for something while it
 // worked on something else, "and yet i don't see it in the list").
@@ -61,7 +86,7 @@ func TestTasksListsWhatTheSessionHasOpen(t *testing.T) {
 	require.Equal(t, "build-greet", list.Goals[0].Name)
 	require.Len(t, list.Goals[0].Steps, 2)
 	require.Equal(t, "build-greet/go-mod", list.In)
-	require.Empty(t, list.Under)
+	require.Equal(t, "build-greet/go-mod: ", wayDown(list.Path), "the step it stands in has nothing under it yet")
 	require.Empty(t, list.Back)
 	require.Empty(t, list.Tops)
 
@@ -74,14 +99,14 @@ func TestTasksListsWhatTheSessionHasOpen(t *testing.T) {
 	// Filed under the todo in hand, and not entered: it is under it.
 	s.said("s1", `mem.Todo("pick the module path")`)
 	list = s.tasks(t, "s1")
-	require.Equal(t, []MemRow{{Name: "build-greet/go-mod/pick-module-path", Title: "pick the module path"}}, list.Under)
+	require.Equal(t, []MemLevel{{Name: "build-greet/go-mod", Steps: []MemStep{{Name: "build-greet/go-mod/pick-module-path", Title: "pick the module path"}}}}, list.Path)
 	require.Equal(t, []string{"rename-port-flag"}, rowNames(list.Tops))
 
 	// Another session has none of it: the list is the session's own.
 	list = s.tasks(t, "s2")
 	require.Empty(t, list.Goals)
 	require.Empty(t, list.In)
-	require.Empty(t, list.Under)
+	require.Empty(t, list.Path)
 	require.Empty(t, list.Back)
 	require.Empty(t, list.Tops)
 	// At the root, the task in hand is the one gnosh names.
@@ -96,7 +121,7 @@ func TestTasksListsWhatTheSessionHasOpen(t *testing.T) {
 	list = s.tasks(t, "s1")
 	require.Equal(t, "answer-port-question", list.Goals[0].Name)
 	require.Equal(t, "answer-port-question", list.In)
-	require.Empty(t, list.Under)
+	require.Empty(t, list.Path, "a todo at the top has no way down to it")
 	require.Equal(t, []MemRow{{Name: "build-greet/go-mod", Title: "go.mod"}}, list.Back)
 	require.Equal(t, []string{"rename-port-flag"}, rowNames(list.Tops))
 
@@ -119,7 +144,7 @@ func TestTasksListsWhatTheSessionHasOpen(t *testing.T) {
 	list = s.tasks(t, "s1")
 	require.Equal(t, "build-greet", list.Goals[0].Name)
 	require.Equal(t, "build-greet/go-mod", list.In)
-	require.Equal(t, []string{"build-greet/go-mod/pick-module-path"}, rowNames(list.Under))
+	require.Equal(t, "build-greet/go-mod: pick the module path", wayDown(list.Path))
 	require.Empty(t, list.Back)
 	require.Equal(t, []string{"rename-port-flag"}, rowNames(list.Tops), "a todo closed is no longer listed, and one still open is")
 
@@ -131,7 +156,7 @@ func TestTasksListsWhatTheSessionHasOpen(t *testing.T) {
 	require.Equal(t, "build-greet", list.Goals[0].Name)
 	require.Equal(t, "build-greet/readme", list.In)
 	require.Equal(t, []string{"build-greet/go-mod"}, rowNames(list.Back))
-	require.Empty(t, list.Under)
+	require.Equal(t, "build-greet/readme: ", wayDown(list.Path))
 	s.said("s1", `mem.Pop("README.md says how to run it")`)
 
 	// Left open, a todo taken up is the session's still, at the top.
@@ -149,4 +174,124 @@ func TestTasksListsWhatTheSessionHasOpen(t *testing.T) {
 	list = s.tasks(t, "s3")
 	require.Equal(t, "tidy-changelog", list.Goals[0].Name)
 	require.Empty(t, list.Tops)
+}
+
+// The way down: for a session that stands several todos under its task, mem
+// names every todo between the task and the one it stands in, each with the
+// todos directly under it, done ones too, and who holds each. gnosh draws
+// the list above the prompt as a tree with them, so that every frame of the
+// session's stack has a line (Jae, 7 December 2026, of a session three
+// todos deep: "Why don't i see todo frame stack/tree"). Until then the list
+// had the task's own todos and the open todos under the one in hand, and
+// nothing of what lay between.
+func TestTasksNamesTheWayDown(t *testing.T) {
+	s := newFramesStory(t)
+	s.said("s1", `mem.Todo("build greet", "go.mod", "Hello in greet.go").Push()`)
+	s.said("s1", `mem.Next()`)
+	s.said("s1", `mem.Todo("pick the module path", "ask the registry", "note the path").Push()`)
+	s.said("s1", `mem.Next()`)
+	s.said("s1", `mem.Pop("the registry has greet free")`)
+	s.said("s1", `mem.Next()`)
+	s.said("s1", `mem.Todo("spell it out")`)
+
+	list := s.tasks(t, "s1")
+	require.Equal(t, "build-greet", list.Goals[0].Name)
+	require.Equal(t, "build-greet/go-mod/pick-module-path/note-path", list.In)
+	require.Equal(t, "build-greet/go-mod: pick the module path [s1]"+
+		" | build-greet/go-mod/pick-module-path: ask the registry (done), note the path [s1]"+
+		" | build-greet/go-mod/pick-module-path/note-path: spell it out", wayDown(list.Path))
+
+	// At the root there is no way down, whatever task gnosh names.
+	require.Empty(t, s.tasks(t, "s2", "build-greet").Path)
+}
+
+// An outline is cut once it is long enough. It starts with the todos the
+// session that asks stands in, the one it works in first and then the ones
+// it goes back to, and says how many open todos it had no room for. Until
+// 7 December 2026 it listed the open todos in the order made and stopped: in
+// a mem with many of them the newest were the ones left out, among them a
+// todo just moved to the top with a session in it, and nothing said how
+// many were left out (Jae, of a session's work he could not find: "Why
+// don't i see todo frame stack/tree"). The person who types /mem in a
+// session reads it the same way, with the session's stack as its last call
+// left it.
+func TestOutlineStartsWithTheTodosTheSessionStandsIn(t *testing.T) {
+	t.Parallel()
+	h := newTestHost(t, t.TempDir())
+	ctx := context.Background()
+	ok := func(session string, stack []string, code string) string {
+		t.Helper()
+		res, err := h.Run(ctx, RunRequest{Project: "/proj", Session: session, Name: MemVM, Code: code, Frames: stack})
+		require.NoError(t, err, code)
+		require.NoError(t, res.Err, res.Output)
+		return res.Output
+	}
+	typed := func(session, args string) string {
+		t.Helper()
+		out, err := h.MemCommand(ctx, "/proj", session, args, nil)
+		require.NoError(t, err, args)
+		return out
+	}
+	// Thirty things asked long ago and never done: more than an outline has
+	// room for.
+	for i := range 30 {
+		ok("s0", nil, fmt.Sprintf(`mem.Later("an older thing number %d that was asked long ago and never done", "its first step %d", "its second step %d")`, i, i, i))
+	}
+	// The newest todo at the top is the one a session works in.
+	ok("s1", nil, `mem.Todo("build the importer", "read the file", "write the rows").Push()`)
+	stack := []string{"build-importer"}
+	ok("s1", stack, `mem.Next()`)
+	stack = append(stack, "build-importer/read-file")
+
+	const head = "mem: 31 todos open\ntodos:\n  [ ] `build-importer` \"build the importer\""
+	left := regexp.MustCompile(`… \(cut: (\d+) more open todos at the top not listed; `)
+	out := ok("s1", stack, `println(mem.Show())`)
+	require.True(t, strings.HasPrefix(out, head), out)
+	require.Contains(t, out, "`build-importer/read-file` \"read the file\"")
+	require.Contains(t, out, "`older-thing-number-0`", "the rest follows in the order made")
+	require.Regexp(t, left, out)
+	require.Contains(t, out, `not listed; mem.Show("name") shows one todo, mem.Find("words") searches)`)
+
+	// Typed by the person in that session: the same order, and the way to
+	// the rest in the person's own commands.
+	out = typed("s1", "")
+	require.True(t, strings.HasPrefix(out, head), out)
+	require.Regexp(t, left, out)
+	require.Contains(t, out, "not listed; /mem show name shows one todo, /mem find words searches)")
+
+	// A session that stands in none of it reads the order made, in which the
+	// newest todo is among the ones not listed; so does the person there.
+	out = ok("s2", nil, `println(mem.Show())`)
+	require.True(t, strings.HasPrefix(out, "mem: 31 todos open\ntodos:\n  [ ] `older-thing-number-0`"), out)
+	require.NotContains(t, out, "build-importer")
+	require.Regexp(t, left, out)
+	require.NotContains(t, typed("s2", ""), "build-importer")
+
+	// Other work taken up from inside it: that is first, then the todo the
+	// session goes back to.
+	ok("s1", stack, `mem.Later("answer the port question").Push()`)
+	stack = append(stack, "answer-port-question")
+	for _, out := range []string{ok("s1", stack, `println(mem.Show())`), typed("s1", "")} {
+		first, second := strings.Index(out, "`answer-port-question`"), strings.Index(out, "`build-importer` \"build the importer\"")
+		older := strings.Index(out, "`older-thing-number-0`")
+		require.True(t, first > 0 && first < second && second < older, out)
+	}
+
+	// An outline that has room for every todo says nothing of a cut, and is
+	// in the order made but for the session's own.
+	h2 := newTestHost(t, t.TempDir())
+	run := func(session string, stack []string, code string) string {
+		t.Helper()
+		res, err := h2.Run(ctx, RunRequest{Project: "/proj", Session: session, Name: MemVM, Code: code, Frames: stack})
+		require.NoError(t, err, code)
+		require.NoError(t, res.Err, res.Output)
+		return res.Output
+	}
+	run("s1", nil, `mem.Later("tidy the changelog")`)
+	run("s1", nil, `mem.Todo("build the importer").Push()`)
+	out = run("s1", []string{"build-importer"}, `println(mem.Show())`)
+	require.NotContains(t, out, "cut:")
+	require.Less(t, strings.Index(out, "`build-importer`"), strings.Index(out, "`tidy-changelog`"), out)
+	out = run("s2", nil, `println(mem.Show())`)
+	require.Less(t, strings.Index(out, "`tidy-changelog`"), strings.Index(out, "`build-importer`"), out)
 }

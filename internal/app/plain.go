@@ -1105,18 +1105,20 @@ func (f *plain) printTasks(tasks []Task) {
 }
 
 // taskLines writes a task list as lines: a box for each task, ticked when
-// it is done and pointed at when it is the one in hand, which is written
-// the way it reads while it is being done.
+// it is done and pointed at when it is in hand, which is written the way
+// it reads while it is being done. A task under another stands two columns
+// to the right of it (Task.Depth).
 func taskLines(tasks []Task) []string {
 	out := make([]string, 0, len(tasks))
 	for _, t := range tasks {
+		in := strings.Repeat("  ", min(max(t.Depth, 0), 8))
 		switch t.Status {
 		case TaskCompleted:
-			out = append(out, "[x] "+oneLine(t.Content, 200))
+			out = append(out, in+"[x] "+oneLine(t.Content, 200))
 		case TaskInProgress:
-			out = append(out, "[>] "+oneLine(firstOf(t.ActiveForm, t.Content), 200))
+			out = append(out, in+"[>] "+oneLine(firstOf(t.ActiveForm, t.Content), 200))
 		default:
-			out = append(out, "[ ] "+oneLine(t.Content, 200))
+			out = append(out, in+"[ ] "+oneLine(t.Content, 200))
 		}
 	}
 	return out

@@ -588,22 +588,30 @@ func (f *front) noticed(from int) []string {
 }
 
 // taskLine writes a task list as a front end shows it, on one line: a
-// line that is done, the one in progress as it reads while it is being
-// done, and the ones still to come.
+// line that is done, the ones in progress as they read while they are
+// being done, and the ones still to come. A line that stands under another
+// has a dot before it for each step down the tree, and the line of the todo
+// the session is in is pointed at twice.
 func taskLine(tasks []app.Task) string {
 	var parts []string
 	for _, t := range tasks {
+		in := strings.Repeat("· ", t.Depth)
 		switch t.Status {
 		case app.TaskCompleted:
-			parts = append(parts, "[x] "+t.Content)
+			parts = append(parts, in+"[x] "+t.Content)
 		case app.TaskInProgress:
 			text := t.ActiveForm
 			if text == "" {
 				text = t.Content
 			}
-			parts = append(parts, "[>] "+text)
+			if t.InHand {
+				in += "[>>] "
+			} else {
+				in += "[>] "
+			}
+			parts = append(parts, in+text)
 		default:
-			parts = append(parts, "[ ] "+t.Content)
+			parts = append(parts, in+"[ ] "+t.Content)
 		}
 	}
 	return strings.Join(parts, " | ")

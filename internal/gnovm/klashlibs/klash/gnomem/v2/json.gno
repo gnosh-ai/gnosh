@@ -155,8 +155,11 @@ func (m *Mem) JSON(names ...string) string {
 //     (gnosh names the last one a call of the session changed); none when
 //     there is neither.
 //   - in: the todo the session stands in; "" at the root.
-//   - under: the open todos directly under that one, when they are not the
-//     task's own steps: what was filed under the work in hand.
+//   - path: the way down from the task in hand to the todo the session
+//     stands in, when that one is under the task: every todo on it, from
+//     the task's own step to the one the session stands in, each with its
+//     direct todos as goals gives the task's. gnosh draws the task as a
+//     tree with them: the todos of each under its line.
 //   - back: the way back, nearest first: for each todo on the session's
 //     stack that it entered from outside it (Resume), the todo it goes on
 //     with once that one is closed, while that one is open.
@@ -166,7 +169,7 @@ func (m *Mem) JSON(names ...string) string {
 //     and what was asked last is the first of them: of more than gnosh has
 //     rows for, the newest are the ones in sight.
 //
-// A todo is listed once: under, back and tops name nothing that goals shows
+// A todo is listed once: back and tops name nothing that goals or path shows
 // as a step, but for a step the way back leads to, which gnosh then reads
 // as that.
 func (m *Mem) Tasks(task ...string) string {
@@ -194,17 +197,20 @@ func (m *Mem) Tasks(task ...string) string {
 	}
 	j.close("]")
 	j.field("in", in)
-	j.key("under")
+	j.key("path")
 	j.open("[")
-	if in != "" && in != t {
-		n := 0
-		m.eachStep(in, func(step string, s *Todo) bool {
-			if s.Status == "" {
-				row(step, s)
-				n++
+	if in != t && strings.HasPrefix(in, t+"/") {
+		at := t
+		for _, part := range strings.Split(in[len(t)+1:], "/") {
+			at += "/" + part
+			if m.get(at) == nil {
+				break
 			}
-			return n == maxJSONSteps
-		})
+			j.open("{")
+			j.field("name", at)
+			m.stepsJSON(&j, at)
+			j.close("}")
+		}
 	}
 	j.close("]")
 	j.key("back")
@@ -292,23 +298,7 @@ func (m *Mem) goalJSON(j *jsonWriter, name string, withSteps bool) {
 			}
 		})
 		j.close("]")
-		j.key("steps")
-		j.open("[")
-		n := 0
-		m.eachStep(name, func(step string, s *Todo) bool {
-			j.open("{")
-			for _, kv := range [][2]string{{"name", step}, {"title", s.Title}, {"status", s.Status}, {"for", s.For}, {"doing", m.doer(step, s)}} {
-				j.field(kv[0], kv[1])
-			}
-			if s.Parallel {
-				j.key("parallel")
-				j.boolean(true)
-			}
-			j.close("}")
-			n++
-			return n == maxJSONSteps
-		})
-		j.close("]")
+		m.stepsJSON(j, name)
 	}
 	j.key("held")
 	j.open("[")
@@ -327,6 +317,29 @@ func (m *Mem) goalJSON(j *jsonWriter, name string, withSteps bool) {
 	}
 	j.close("]")
 	j.close("}")
+}
+
+// stepsJSON writes the key steps: the direct todos of item name, at most
+// maxJSONSteps, each with its name, title and status, whether it is for the
+// user, and who started it.
+func (m *Mem) stepsJSON(j *jsonWriter, name string) {
+	j.key("steps")
+	j.open("[")
+	n := 0
+	m.eachStep(name, func(step string, s *Todo) bool {
+		j.open("{")
+		for _, kv := range [][2]string{{"name", step}, {"title", s.Title}, {"status", s.Status}, {"for", s.For}, {"doing", m.doer(step, s)}} {
+			j.field(kv[0], kv[1])
+		}
+		if s.Parallel {
+			j.key("parallel")
+			j.boolean(true)
+		}
+		j.close("}")
+		n++
+		return n == maxJSONSteps
+	})
+	j.close("]")
 }
 
 // jsonWriter writes JSON by hand: Gno has no encoding/json.

@@ -39,6 +39,8 @@ func (m *Mem) Show(names ...string) string {
 		return cut(sb.String())
 	}
 	m.showHeader(&sb)
+	// left counts the open todos at the top the outline had no room for.
+	left := 0
 	if m.rules.Size() > 0 {
 		sb.WriteString("rules:\n")
 		m.rules.Iterate("", "", func(n string, v any) bool {
@@ -66,12 +68,34 @@ func (m *Mem) Show(names ...string) string {
 	}
 	if m.open.Size() > 0 {
 		sb.WriteString("todos:\n")
-		// In the order made, the order Next takes them in from the root:
-		// listed newest first, a plan's steps made as todos at the top
+		// The todos the session stands in come first, the one it works in
+		// at the top, then the ones it goes back to: an outline is cut once
+		// it is long enough, and in a mem with many open todos the newest
+		// were the ones cut, among them a todo just moved to the top with
+		// the session in it (Jae, 7 December 2026, of a session's work he
+		// could not find: "Why don't i see todo frame stack/tree").
+		first := map[string]bool{}
+		stack := frames()
+		for i := len(stack) - 1; i >= 0 && sb.Len() <= maxShow; i-- {
+			task := goalOf(stack[i])
+			if it := m.get(task); it == nil || it.Status != "" || first[task] {
+				continue
+			}
+			first[task] = true
+			m.outline(&sb, task)
+		}
+		// The rest in the order made, the order Next takes them in from the
+		// root: listed newest first, a plan's steps made as todos at the top
 		// read backwards (QA, 2026-11-04).
 		m.eachTask(func(task string, _ *Todo) bool {
-			m.outline(&sb, task)
-			return sb.Len() > maxShow
+			switch {
+			case first[task]:
+			case sb.Len() > maxShow:
+				left++
+			default:
+				m.outline(&sb, task)
+			}
+			return false
 		})
 	}
 	if m.closed.Size() > 0 {
@@ -97,6 +121,9 @@ func (m *Mem) Show(names ...string) string {
 		if more := m.facts.Size() - len(shown); more > 0 {
 			sb.WriteString("  … " + plural(more, "more fact") + ", " + m.factGroups(shown) + "\n")
 		}
+	}
+	if left > 0 {
+		return cutSaying(sb.String(), plural(left, "more open todo")+" at the top not listed; ")
 	}
 	return cut(sb.String())
 }
@@ -615,12 +642,16 @@ func factLine(name, text string) string {
 }
 
 // cut ends a long outline at a line, saying so.
-func cut(s string) string {
+func cut(s string) string { return cutSaying(s, "") }
+
+// cutSaying is cut, with what else the cut left out said first: how many
+// open todos the outline had no room for.
+func cutSaying(s, more string) string {
 	if len(s) <= maxShow {
 		return s
 	}
 	i := strings.LastIndex(s[:maxShow], "\n")
-	return s[:i+1] + "… (cut: mem.Show(\"name\") shows one todo, mem.Find(\"words\") searches)\n"
+	return s[:i+1] + "… (cut: " + more + "mem.Show(\"name\") shows one todo, mem.Find(\"words\") searches)\n"
 }
 
 // factsBeside says which facts share name's first segment, for a receipt:

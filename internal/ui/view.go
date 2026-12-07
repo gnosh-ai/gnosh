@@ -430,15 +430,19 @@ func (s *session) queueLines(width, most int) []string {
 }
 
 // taskLines draws the session's task list above the prompt box: a box for
-// each task, ticked when it is done and pointed at when it is the one in
-// hand, which reads the way it does while it is being done.
+// each task, ticked when it is done and pointed at when it is in hand,
+// which reads the way it does while it is being done. A task under another
+// stands two columns to the right of it (app.Task.Depth), so the tasks the
+// session is in read down the list as a stack: each one under the one it
+// was entered from, and the innermost the one being worked.
 //
 // What is done gives its rows up first. A list that fits its rows is
 // listed whole, but for the done tasks that read as another task of it
 // does (doneAgain): the turns of something done over and over. A list
 // longer than its rows lists only what is not done, and from the task in
-// hand on when that is longer than the rows too. One row counts what is
-// not listed.
+// hand on when that is longer than the rows too, with the tasks the one in
+// hand stands under kept above it: without them it would stand under
+// nothing. One row counts what is not listed.
 func (s *session) taskLines(width, most int) []string {
 	n := len(s.tasks)
 	if s.hideTasks || most < 1 || n == 0 {
@@ -452,10 +456,20 @@ func (s *session) taskLines(width, most int) []string {
 			}
 		}
 		if keep := most - 1; len(listed) > keep {
-			// The task in hand is one of them: it is not done.
-			at, _ := slices.BinarySearch(listed, s.taskInHand())
-			from := min(at, len(listed)-keep)
-			listed = listed[from : from+keep]
+			// The task in hand is one of them: it is not done. Nor are
+			// the tasks it stands under, the nearest of which are kept.
+			hand := s.taskInHand()
+			above := s.tasksAbove(hand)
+			above = slices.DeleteFunc(above, func(i int) bool { return s.tasks[i].Status == app.TaskCompleted })
+			if room := max(keep-1, 0); len(above) > room {
+				above = above[len(above)-room:]
+			}
+			rest := slices.DeleteFunc(slices.Clone(listed), func(i int) bool { return slices.Contains(above, i) })
+			room := keep - len(above)
+			at, _ := slices.BinarySearch(rest, hand)
+			from := max(min(at, len(rest)-room), 0)
+			listed = append(above, rest[from:min(from+room, len(rest))]...)
+			slices.Sort(listed)
 		}
 	} else {
 		again := s.doneAgain()
@@ -477,7 +491,7 @@ func (s *session) taskLines(width, most int) []string {
 		default:
 			row = th.Quiet.Render(th.TaskTodo) + " " + oneLine(t.Content)
 		}
-		rows = append(rows, fit(s.m, "  "+row, width))
+		rows = append(rows, fit(s.m, "  "+strings.Repeat("  ", min(max(t.Depth, 0), maxTaskDepth))+row, width))
 	}
 	if rest := n - len(listed); rest > 0 {
 		// What is not listed is counted: as done, when all of it is.
@@ -536,9 +550,39 @@ func lessNumbers(s string) string {
 	return b.String()
 }
 
-// taskInHand is the place in the list of the task being done, or of the
-// first that is not done when none is, or of the last.
+// maxTaskDepth is how far to the right a task of the list is drawn at
+// most, in steps of two columns: a task deeper than that stands with the
+// ones at that depth, so that its words keep their room.
+const maxTaskDepth = 8
+
+// tasksAbove is the places of the tasks the one at place i stands under,
+// the outermost first: for each depth less than its own, the nearest task
+// above it at that depth or less.
+func (s *session) tasksAbove(i int) []int {
+	var above []int
+	if i < 0 || i >= len(s.tasks) {
+		return nil
+	}
+	depth := s.tasks[i].Depth
+	for k := i - 1; k >= 0 && depth > 0; k-- {
+		if d := s.tasks[k].Depth; d < depth {
+			above = append(above, k)
+			depth = d
+		}
+	}
+	slices.Reverse(above)
+	return above
+}
+
+// taskInHand is the place in the list of the task the session is in
+// (app.Task.InHand), or of the first being done when none is marked, or of
+// the first that is not done when none is, or of the last.
 func (s *session) taskInHand() int {
+	for i, t := range s.tasks {
+		if t.InHand {
+			return i
+		}
+	}
 	for i, t := range s.tasks {
 		if t.Status == app.TaskInProgress {
 			return i
@@ -553,15 +597,18 @@ func (s *session) taskInHand() int {
 }
 
 // taskCount is how many of the tasks are done, and what the one in hand
-// says while it is being done.
+// says while it is being done: the one the session is in, or else the
+// first being done.
 func (s *session) taskCount() (done int, doing string) {
+	marked := false
 	for _, t := range s.tasks {
 		switch t.Status {
 		case app.TaskCompleted:
 			done++
 		case app.TaskInProgress:
-			if doing == "" {
+			if doing == "" || t.InHand && !marked {
 				doing = oneLine(firstNonEmpty(t.ActiveForm, t.Content))
+				marked = t.InHand
 			}
 		}
 	}

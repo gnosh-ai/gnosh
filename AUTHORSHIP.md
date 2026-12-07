@@ -471,6 +471,27 @@ judgment of which todo is no part of the one above it. For the Studio
 itself, which no Claude session reads, the two lines to type there, and the
 note its session is told of.
 
+The same day, with that build installed (the work he names is not public,
+and its name is left out here):
+
+> Why don't i see todo frame stack/tree for the […] work on ssh studio
+
+Set: the list above the prompt draws the session's stack as a tree, and
+mem's outline starts with the work the session is in (`spec/DECISIONS.md`
+item 413). He asked why, and named no cure. Claude could not see his
+screen, and found two things in the code that hide a session's work, either
+of which fits his words: the list had one level, so a session three todos
+deep showed one row for all of it; and the outline, cut at about 3,000
+bytes in the order made, left out the newest todo at the top, which a todo
+just moved there is. Claude's part, all of it: mending both rather than
+asking him which he meant; a line for every frame of the stack, each two
+columns right of the one it was entered from, with the todos of each beside
+it; the task's own line at the head of its list, which every list now has;
+lines in the todos' own words, with the frame's name left to the status
+line; which rows stay when the list is longer than its eight; the outline's
+order and the count in its cut; and leaving the model's reminder and every
+prompt text as they were.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

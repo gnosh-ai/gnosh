@@ -665,7 +665,7 @@ func TestStatusOfASessionOpenedAgain(t *testing.T) {
 	if got, want := strings.Join(facts, " "), "frame=rename-project/rename-code goal=project-renamed"; got != want {
 		t.Errorf("the status facts of a session opened again: %q, want %q", got, want)
 	}
-	if got, want := strings.Join(lists, "\n"), "[>] in `rename-project/rename-code` \"rename it in the code\" | [ ] rename it in the tests"; got != want {
+	if got, want := strings.Join(lists, "\n"), "[>] rename the project | · [>>] rename it in the code | · [ ] rename it in the tests"; got != want {
 		t.Errorf("the task list of a session opened again:\n%s\nwant:\n%s", got, want)
 	}
 	c.Close(context.Background())
@@ -737,7 +737,7 @@ func TestReminderCount(t *testing.T) {
 	if fresh.remind.replies != 10 {
 		t.Errorf("a session opened again counts %d replies since mem was last used, want 10", fresh.remind.replies)
 	}
-	if len(fresh.tasks.list) != 1 || fresh.tasks.list[0].Title != "find the cause" || fresh.tasks.list[0].State != gnovmtools.LineWorking {
+	if l := fresh.tasks.list; len(l) != 2 || l[0].Title != "fix the flaky test" || l[1].Title != "find the cause" || l[1].State != gnovmtools.LineWorking || l[1].Depth != 1 {
 		t.Errorf("a session opened again has the task list %+v", fresh.tasks.list)
 	}
 }

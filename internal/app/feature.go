@@ -394,6 +394,15 @@ type Task struct {
 	ActiveForm string
 	// Status is "pending", "in_progress" or "completed".
 	Status string
+	// Depth is how deep the line stands in the list's tree: 0 for a line
+	// at the left, and one more than the nearest line above it that is
+	// less deep for a line of a task under that one. A list with no tree
+	// has every line at 0.
+	Depth int
+	// InHand marks the line of the task the session is in now, the
+	// innermost of the lines in progress it stands under. One line of a
+	// list has it at most.
+	InHand bool
 }
 
 // The values of Task.Status.
