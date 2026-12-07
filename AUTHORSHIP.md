@@ -357,6 +357,27 @@ emergency; the side requests' own slot on the model server
 (sideExtraBody), without which no look is taken, so that the conversation
 keeps its place in the server's cache.
 
+On 7 December 2026, of the Mac Studio's gnosh, which had worked for five
+days on a site of his that kept coming up empty:
+
+> ssh studio keeps failing to fix the problem where [the site] doesn't show anything. what is wrong with gnosh? fix it and studio
+
+(The site's address is left out of this record; the rest is as he typed
+it.) And, an hour later, when Claude had mended the site's code and written
+rules for it into the Studio's GNOSH.md, and the session there, which had
+never been given them, broke the first of them twenty minutes on:
+
+> focus on fixing gnosh
+
+Set: a session is told when its instruction files change, while it runs
+and when it is taken up again (`spec/DECISIONS.md` item 406), and a loop
+that waits on its own name is refused (item 407). Claude's part: finding
+both in what the session left on the server it worked on, since no Claude
+session reads the Studio (the rules it had not been given, and a wait
+that had looped for an hour and a half on `pgrep -f` finding itself);
+that a file which only grew is told by what was added; that the files
+given along the way stay given; and the wording.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

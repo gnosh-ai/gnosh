@@ -294,6 +294,89 @@ func leadingSleep(command string) time.Duration {
 	}
 }
 
+// waitsOnOwnName returns the pattern of a loop that waits on pgrep -f (or
+// pkill -0 -f) and so never ends, and "" for a command with none. The
+// shell that runs a command is given the whole command as an argument,
+// here and on a machine reached with ssh alike, so pgrep -f PATTERN finds
+// that shell for as long as the loop that asks is in it. (A Mac Studio
+// session, 7 December: `while pgrep -f seedposts >/dev/null; do sleep 60;
+// done; echo SEEDER-DONE`, sent to another machine, was still looping an
+// hour and a half after the seed it waited for had ended, and the session
+// never heard that it had.) A pattern written so that it cannot match its
+// own text, with a bracket in it ('[s]eedposts'), is let through, and so
+// is one the shell fills in. The text of a here-document is no command and
+// is not read; what stands in quotes is, since that is how a loop is sent
+// to another machine.
+func waitsOnOwnName(command string) string {
+	text := strings.Join(commandLines(command), "\n")
+	for _, loop := range waitLoop.FindAllStringSubmatch(text, -1) {
+		asked := loop[1]
+		for _, at := range pgrepWord.FindAllStringIndex(asked, -1) {
+			// pgrep's own words: up to what ends a simple command. Its
+			// pattern is the last of them that is no flag, and -f may
+			// stand alone or among other letters (-af).
+			words := shellWords(simpleCommand(asked[at[1]:]))
+			full, pattern := false, ""
+			for _, w := range words {
+				switch {
+				case w.quoted || !strings.HasPrefix(w.text, "-"):
+					pattern = w.raw
+				case !strings.HasPrefix(w.text, "--") && strings.Contains(w.text, "f"):
+					full = true
+				}
+			}
+			if !full || pattern == "" || strings.ContainsAny(pattern, "[$`") {
+				continue
+			}
+			if ws := shellWords(pattern); len(ws) == 1 && ws[0].text != "" {
+				return ws[0].text
+			}
+		}
+	}
+	return ""
+}
+
+var (
+	// waitLoop finds what a while or until loop asks before each turn: up
+	// to its "do".
+	waitLoop = regexp.MustCompile(`(?s)\b(?:while|until)\b(.*?)\bdo\b`)
+	// pgrepWord finds a pgrep or a pkill.
+	pgrepWord = regexp.MustCompile(`\bp(?:grep|kill)\b`)
+)
+
+// simpleCommand is s up to what ends a simple command there: an operator,
+// a closing parenthesis or a line's end outside quotes.
+func simpleCommand(s string) string {
+	var quote byte
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case quote == '\'':
+			if c == '\'' {
+				quote = 0
+			}
+		case c == '\\':
+			i++
+		case quote == '"':
+			if c == '"' {
+				quote = 0
+			}
+		case c == '\'' || c == '"':
+			quote = c
+		case strings.IndexByte(";|&<>)\n", c) >= 0:
+			return s[:i]
+		}
+	}
+	return s
+}
+
+// ownNameWait is the refusal of a loop that waits on its own name.
+func ownNameWait(pattern string) error {
+	bracketed := "[" + pattern[:1] + "]" + pattern[1:]
+	return fmt.Errorf("the command waits in a loop on pgrep -f %s, and that loop never ends: the shell that runs the loop is given the whole command as its own argument, here and on a machine reached with ssh alike, so pgrep -f finds the loop itself for as long as it runs. Wait on the process, not on its name: keep its pid when you start it (some-command & pid=$!) and wait for that (wait $pid in the same shell, or: while kill -0 $pid 2>/dev/null; do sleep 5; done). If the name is all there is, write the pattern so that it cannot match its own text: pgrep -f %s",
+		shellquote.Quote(pattern), shellquote.Quote(bracketed))
+}
+
 // bashArgNames are the arguments Bash takes, in the order a message lists
 // them.
 var bashArgNames = []string{argCommand, argDescription, argTimeout, argBackground, argHost}
@@ -356,6 +439,9 @@ func (m *Manager) rules(a bashArgs, env *core.ToolEnv, person bool) error {
 		if note := m.misreadBefore(a.command); note != "" {
 			return errors.New(note)
 		}
+	}
+	if pattern := waitsOnOwnName(a.command); pattern != "" {
+		return ownNameWait(pattern)
 	}
 	main := env == nil || env.ParentSessionID == ""
 	if limit := m.opt.LongSleep; limit > 0 && a.host == nil && !a.background && main {

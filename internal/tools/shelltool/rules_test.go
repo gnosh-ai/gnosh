@@ -265,6 +265,73 @@ func TestLongSleepIsRefused(t *testing.T) {
 	}
 }
 
+// A loop that waits for pgrep -f to find nothing finds itself and never
+// ends: the shell that runs it has the whole command as its argument. It
+// is refused, with the two ways to wait that do end.
+func TestWaitOnOwnName(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		command string
+		want    string
+	}{
+		// The line of 7 December, as it went to another machine and as it
+		// would be written here.
+		{`ssh root@203.0.113.7 'T=$(cat tok); while pgrep -f seedposts >/dev/null; do sleep 60; done; echo SEEDER-DONE'`, "seedposts"},
+		{"while pgrep -f seedposts >/dev/null; do sleep 60; done; echo done", "seedposts"},
+		{"while pgrep -f 'python3 seed.py'; do sleep 5; done", "python3 seed.py"},
+		{`until ! pgrep -af "seed.py" >/dev/null; do sleep 5; done`, "seed.py"},
+		{"while [ -n \"$(pgrep -f seed.py)\" ]; do sleep 5; done", "seed.py"},
+		{"cd /srv && while pgrep -u chan -f chansite\ndo\n  sleep 1\ndone", "chansite"},
+		{"while pkill -0 -f seed.py; do sleep 5; done", "seed.py"},
+		// Loops that end: on a pid, on an exact name, on a pattern that
+		// cannot match its own text, on something else altogether.
+		{"./seed.py & pid=$!; while kill -0 $pid 2>/dev/null; do sleep 5; done", ""},
+		{"while pgrep -x chansite >/dev/null; do sleep 1; done", ""},
+		{"while pgrep -f '[s]eedposts' >/dev/null; do sleep 60; done", ""},
+		{`while pgrep -f "$name" >/dev/null; do sleep 5; done`, ""},
+		{"until curl -sf localhost:8080/healthz; do sleep 2; done", ""},
+		{"pgrep -f seed.py", ""},
+		{"pgrep -f seed.py && echo still running", ""},
+		{"for p in $(pgrep -f seed.py); do echo $p; done", ""},
+		{"while pgrep -f 'seed|feed' >/dev/null; do sleep 5; done", "seed|feed"},
+		{"while pgrep -c -f seed.py; do sleep 5; done", "seed.py"},
+		{"while pgrep -lx seed.py; do sleep 5; done", ""},
+		// A here-document's text is no command.
+		{"cat > wait.sh <<'EOF'\nwhile pgrep -f seed.py; do sleep 5; done\nEOF\nsh wait.sh", ""},
+	} {
+		if got := waitsOnOwnName(c.command); got != c.want {
+			t.Errorf("%q: the pattern waited on is %q, want %q", c.command, got, c.want)
+		}
+	}
+
+	m := newManager(t, Options{OnEnd: func(Ended) {}})
+	env := newEnv(t)
+	tool := toolNamed(t, m, BashName).(core.Describer)
+	for _, a := range []args{
+		{argCommand: "while pgrep -f seedposts >/dev/null; do sleep 60; done; echo SEEDER-DONE"},
+		{argCommand: "while pgrep -f seedposts >/dev/null; do sleep 60; done; echo SEEDER-DONE", argBackground: true},
+	} {
+		_, err := tool.Describe(core.ToolCall{Input: mustJSON(t, a)}, env)
+		if err == nil {
+			t.Errorf("%v was not refused", a)
+			continue
+		}
+		for _, want := range []string{"waits in a loop on pgrep -f 'seedposts'", "never ends", "while kill -0 $pid 2>/dev/null; do sleep 5; done", "pgrep -f '[s]eedposts'"} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("the refusal does not say %q:\n%s", want, err)
+			}
+		}
+	}
+	res := run(t, t.Context(), m, BashName, env, args{argCommand: "while pgrep -f seedposts >/dev/null; do sleep 60; done; touch ran"})
+	if !res.IsError || !strings.Contains(core.TextOf(res.Content), "that loop never ends") {
+		t.Errorf("Run of a loop that waits on its own name: %q", core.TextOf(res.Content))
+	}
+	// The person's own command is theirs to wait on.
+	if _, err := m.PersonsBash().(core.Describer).Describe(core.ToolCall{Input: mustJSON(t, args{argCommand: "while pgrep -f seed.py; do sleep 5; done"})}, env); err != nil {
+		t.Errorf("the person's own loop was refused: %v", err)
+	}
+}
+
 // The notes under a failure that say what it means, at the moment it is
 // read.
 func TestNotesUnderAFailure(t *testing.T) {

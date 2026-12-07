@@ -6376,3 +6376,25 @@ or kept with the reason said (27).
     look asks for one), and a file that went while the session was
     closed is not noticed, since only the running process knows what it
     was given.
+
+407. **A loop that waits on its own name is refused.** Seen on the same
+    day: the session waited for a job on another machine with
+    `while pgrep -f seedposts >/dev/null; do sleep 60; done; echo
+    SEEDER-DONE` (the job's name is changed here). The job ended ten
+    minutes later. The loop was still
+    going after an hour and a half, and the session never heard that the
+    job was done: the shell that runs a command is given the whole
+    command as an argument, here (`sh -c`) and through ssh alike, so
+    `pgrep -f seedposts` found the shell that was asking, every time. A
+    command with a `while` or `until` that asks `pgrep -f` (or
+    `pkill -0 -f`) for a plain pattern is now refused before it runs, in
+    the foreground or the background, here or on a declared host or
+    inside an `ssh '...'`: the refusal says why the loop cannot end, and
+    the two ways that do, the pid kept when the job was started
+    (`wait $pid`, or `while kill -0 $pid`) and a pattern that cannot
+    match its own text (`pgrep -f '[s]eedposts'`). Such a pattern, one
+    the shell fills in (`"$name"`), `pgrep -x`, a `pgrep -f` outside a
+    loop's question and the text of a here-document are let through, and
+    so is the person's own command. It is a rule of the shell tool's own
+    (`rules.go`), not a permission rule: a script file gets past it, and
+    there the loop ends, the script's command line being its name.
