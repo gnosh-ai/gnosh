@@ -46,6 +46,10 @@ type reviewState struct {
 	// judged once. A todo that is opened again and closed again has a
 	// new entry, and is judged again.
 	judged map[string]int64
+	// unchecked holds the top-level todos whose close the turn-end judge
+	// could not judge and that the agent was sent back for: it is sent
+	// back once a todo, until a close of it is judged.
+	unchecked map[string]bool
 }
 
 // verdict is what a review came to.
@@ -569,10 +573,7 @@ func (j *join) reviewClose(ctx context.Context, w window, callID string, cl gnov
 		// The turn was stopped: a check that did not run has not passed.
 		return j.texts.CloseCancelled(cl.Id, byName)
 	}
-	a := agent.FromContext(ctx)
-	if a == nil {
-		a = j.theAgent()
-	}
+	a := j.model(ctx, true)
 	if a == nil {
 		return unchecked("there is no model to ask")
 	}
