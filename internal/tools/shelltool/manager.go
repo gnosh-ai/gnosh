@@ -261,6 +261,16 @@ func (m *Manager) Tasks() []Task {
 	return out
 }
 
+// Telling reports whether the news that a background command has ended is
+// on its way to Options.OnEnd: queued, or being told now. With the
+// Announced of the tasks that have ended it says whether everything that
+// ended has been told of: a session that would close when nothing runs in
+// the background (to start again, restartwait.go in app) must not close
+// between a command's end and the model hearing of it.
+func (m *Manager) Telling() bool {
+	return m.notes.telling()
+}
+
 // Stop stops the background command with the given id, as the TaskStop
 // tool does, and returns it as it then is. It is for the person's own
 // controls. Stopping a command that has already ended is not an error.

@@ -540,6 +540,12 @@ type controls struct {
 	info      app.SessionInfo
 	notified  []string
 	aways     int // how often Away was called
+
+	// What RestartNow answers, and how often it was asked.
+	restartWhy  string
+	restartOK   bool
+	restartAsks int
+
 	quit      string
 	sigs      chan os.Signal
 	tasks     []app.Task
@@ -819,6 +825,15 @@ func (c *controls) Away() {
 	c.mu.Lock()
 	c.aways++
 	c.mu.Unlock()
+}
+
+// RestartNow answers as the test set it (restartWhy, restartOK), and
+// counts how often it was asked.
+func (c *controls) RestartNow() (string, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.restartAsks++
+	return c.restartWhy, c.restartOK
 }
 
 func (c *controls) RunEnd(res agent.TurnResult, exit int) int { return exit }

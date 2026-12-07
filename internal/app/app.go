@@ -69,7 +69,8 @@ type Options struct {
 
 	// Executable is the path of the program file gnosh was started from.
 	// A file there that is not the one gnosh started from is a newer
-	// gnosh, installed since, and the session says so once (/restart).
+	// gnosh, installed since: the session says so once, and starts again
+	// in it by itself when it can (restartwait.go).
 	Executable string
 	// Relaunch, when not nil, puts gnosh started anew in place of this
 	// process: the program file at Executable, with these arguments after
@@ -78,6 +79,16 @@ type Options struct {
 	// could not be done, in the environment env. Nil means gnosh cannot
 	// start itself again.
 	Relaunch func(args, env []string) error
+	// Starts, when not nil, says whether the program file at program runs:
+	// nil when it does. A session asks before it starts again by itself in
+	// a gnosh that was installed since it started (restartwait.go); a
+	// program that does not start is not gone over to. Nil means the
+	// program is run with --version.
+	Starts func(program string) error
+	// RestartLook is how often a session that sits idle looks whether it
+	// is to start again: whether a newer gnosh was installed, or what a
+	// restart waits for has ended. Zero means every five seconds.
+	RestartLook time.Duration
 	// Detach, when not nil, starts the program file at Executable with
 	// these arguments as a process of its own, which goes on when this
 	// one and its terminal are gone, writing what it prints to the file at

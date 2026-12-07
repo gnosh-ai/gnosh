@@ -64,6 +64,14 @@ func (n *notifier) work() {
 	}
 }
 
+// telling reports whether news waits to be passed on, or the callback is
+// being told now.
+func (n *notifier) telling() bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.busy || len(n.queue) > 0
+}
+
 // close drops whatever is queued. No new call to the callback starts after
 // it returns; one already under way finishes on its own.
 func (n *notifier) close() {

@@ -701,6 +701,14 @@ func (j *job) claim() bool {
 	return true
 }
 
+// isAnnounced reports whether the command's end was shown to the model,
+// or claimed to be.
+func (j *job) isAnnounced() bool {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return j.announced
+}
+
 // label names the command in messages: its background id if it has one,
 // and the start of the command.
 func (j *job) label() string {

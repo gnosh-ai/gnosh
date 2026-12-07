@@ -840,7 +840,8 @@ or kept with the reason said (27).
     --fork-session and -n, no prompt words, and the permission mode, the
     model and the thinking level as they stand; a work tree is kept and
     named. It waits while a turn or background work runs, since closing
-    would stop them. A changed program file (another file, time or size
+    would stop them (refused then, until item 410: now it is kept and
+    happens by itself). A changed program file (another file, time or size
     than gnosh started from) is said once, as a turn ends. The program
     file is the name gnosh was run by, found on the PATH, so that an
     install behind a link counts.
@@ -6479,3 +6480,48 @@ or kept with the reason said (27).
     done todos are ticked and counted; and a todo filed under a todo
     that is neither the task in hand nor the one the session stands in
     is not shown.
+
+410. **A restart that cannot happen yet waits, and happens by itself; a
+    session goes over to a newer gnosh by itself.** Jae, 7 December
+    2026, after a newer gnosh was installed on the Studio and /restart
+    answered him "this is still running in the background, and would be
+    stopped: bg2 (...). /restart once it has ended, or /tasks stop <id>
+    stops it": "it should be easier to restart. i'd rather not have to
+    do it manually on every one, nor to kill tasks". Item 60 had
+    /restart refuse while a turn or work in the background ran, and say
+    once that a newer gnosh was installed: the person was to watch for
+    the work's end, or stop it, and type /restart in every session. Now
+    a restart that cannot happen yet is kept (restartwait.go). /restart
+    says "gnosh starts again in this session by itself once this has
+    ended:" and what it waits for; the model's Restart is answered the
+    same and its turn goes on. And a session wants a restart of its own
+    when the program file it started from has been replaced: it says
+    once that it starts again in the newer gnosh by itself, "once
+    nothing runs in it and nothing is typed. Nothing is stopped for
+    it". A restart that waits happens when no turn runs, no command,
+    Monitor or sub-agent runs in the background, nothing that ended
+    there is still to be told to the model (a command's end is a turn
+    of its own, and a sub-agent's report comes with it: the first full
+    test run, on a busy machine, had gnosh start again between a
+    command's end and the model hearing of it), and nothing the person
+    sent waits to be read. The session looks as each turn ends and every
+    five seconds while it sits idle, so an idle session needs no turn
+    for it. The moment is then the interface's (RestartEvent with Auto):
+    it closes the session only with nothing typed in the box and not
+    sent, no question or list open, and no key pressed for three
+    seconds, and asks the session as it does (Controls.RestartNow),
+    which has the last word; the plain interface, which reads whole
+    lines, asks at once. Before a session goes over to a newer gnosh by
+    itself the program file is tried (--version must run; Options.Starts
+    in tests) once it has stood for two seconds: one that does not start
+    is said once and not gone over to, and /restart still does. A
+    self-paced /loop, which a restart ends, holds the session's own
+    restart back, and the person is told. The why the person reads names
+    which it was: /restart that waited, the model's call, or the newer
+    gnosh. Not done: a command in the background still does not outlive
+    a restart, so a restart waits for it, however long it runs, and
+    behind a Monitor that never ends it waits for good (its output
+    comes through a pipe this process holds; handing that to the gnosh
+    that starts is the work left); what is typed and not sent holds the
+    restart back instead of being carried over it; and a session whose
+    turn runs for hours goes over at its end, not in the middle.

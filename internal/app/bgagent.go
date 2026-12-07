@@ -106,6 +106,12 @@ func (l *live) startBackground(s *subSession, in agentInput, stopsAt int64) core
 			rep, caution = s.report(res, l.p.now().Sub(b.started))
 		}
 		s.close()
+		// From before it leaves the list of those that run until the
+		// model has been told how it ended, its report is on its way: a
+		// restart that waits for work in the background waits for that
+		// too (restartHolds).
+		l.bgEnding.Add(1)
+		defer l.bgEnding.Add(-1)
 		l.bgMu.Lock()
 		for i, x := range l.bgAgents {
 			if x == b {

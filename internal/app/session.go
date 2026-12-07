@@ -320,6 +320,12 @@ type live struct {
 	// Restart call and the person has sent nothing since: the tool is
 	// refused until they do, so that a model cannot restart for ever.
 	restartedByModel atomic.Bool
+	// restartWait is the restart that waits for what would be stopped by
+	// it to end, and what guards it (restartwait.go).
+	restartWait restartWaits
+	// bgEnding counts the sub-agents of the background that have ended
+	// and whose report is on its way to the model (bgagent.go).
+	bgEnding atomic.Int32
 	// crons is the session's scheduled prompts (crontool.go), and self its
 	// self-paced /loop, under loopMu (cronloop.go).
 	crons  cronBook
@@ -704,6 +710,7 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 	l.movedHere()
 	l.treeMoved()
 	l.restartedAtCall()
+	l.watchRestart()
 	return l, nil
 }
 
@@ -1554,6 +1561,7 @@ func (l *live) kill() {
 func (l *live) close(reason string) {
 	l.closeOnce.Do(func() {
 		l.closing.Store(true)
+		l.unwatchRestart()
 		// No FileChanged hook runs after SessionEnd: the watcher ends
 		// first.
 		l.stopWatching()
@@ -1809,6 +1817,10 @@ func (c *controls) Usage() agent.Totals { return c.cur().agent.Usage() }
 
 // Signals delivers the signals the process receives.
 func (c *controls) Signals() <-chan os.Signal { return c.p.o.Signals }
+
+// RestartNow says whether the restart the front end holds the wish for
+// happens now (restartwait.go).
+func (c *controls) RestartNow() (why string, ok bool) { return c.cur().restartNow() }
 
 // Notify fires the person's Notification hooks, and does not wait for
 // them.

@@ -187,7 +187,9 @@ func (s *slashSet) run(ctx context.Context, line string) (res CommandResult, err
 	res.Text = strings.TrimRight(out.String(), "\n")
 	// (/cd ends the session only once it has moved it: saying where the
 	// session is, or that it is there already, ends nothing.)
-	res.Quit = err == nil && (cmd.Name == "exit" || cmd.Name == "restart" || cmd.Name == "background" || cmd.Name == "cd" && s.l.p.restartArgs() != nil)
+	// (And /restart only when it starts gnosh again now: one that waits
+	// for a turn or for work in the background ends nothing yet.)
+	res.Quit = err == nil && (cmd.Name == "exit" || cmd.Name == "background" || (cmd.Name == "cd" || cmd.Name == "restart") && s.l.p.restartArgs() != nil)
 	s.l.flog.logf("turn", "slash command /%s (%d bytes of arguments)%s", cmd.Name, len(args), failedWith(err))
 	// A command may have changed what the status line is told: the
 	// session's name (/rename), the model, its thinking, the style.

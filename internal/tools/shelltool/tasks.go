@@ -47,6 +47,11 @@ type Task struct {
 	// LeftRunning lists the process groups of what the command left
 	// running, still holding its output open, when it ended.
 	LeftRunning []int
+	// Announced says the end of a command that has ended was shown to the
+	// model, or is being: by Options.OnEnd, or by the tool that read or
+	// stopped it. Until then the news of the end is still to come
+	// (Manager.Telling says whether it is on its way out now).
+	Announced bool
 	// Monitor says the command is a Monitor's: what it prints is passed on
 	// as it comes.
 	Monitor bool
@@ -88,6 +93,7 @@ func (j *job) task(now time.Time) Task {
 	}
 	if e := j.ending(); e != nil {
 		t.Running = false
+		t.Announced = j.isAnnounced()
 		t.Duration = e.at.Sub(j.started)
 		t.Reason = e.reason.String()
 		t.ExitCode = e.code

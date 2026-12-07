@@ -24,9 +24,10 @@ import (
 // with --resume=<this session> in place of what chose the conversation
 // (cli.Table.RelaunchArgs), so the conversation, mem's place in it, the
 // permission mode and the work tree go on as they were. A turn that runs,
-// and work in the background, would be stopped with the session, so
-// /restart waits for them; and a newer gnosh is said once, at the end of
-// a turn, so that the person knows /restart has something to bring.
+// and work in the background, would be stopped with the session, so a
+// /restart asked for meanwhile is kept and happens by itself when they
+// have ended; and a session starts again by itself in a newer gnosh that
+// was installed, said once (restartwait.go).
 
 // restartArgs is the command line /restart asked to start again with, or
 // nil.
@@ -79,17 +80,6 @@ func (p *program) newBuild() bool {
 	return !os.SameFile(p.started, now) || !now.ModTime().Equal(p.started.ModTime()) || now.Size() != p.started.Size()
 }
 
-// tellNewBuild says once, as a turn of an interactive session ends, that a
-// newer gnosh is installed than the one running.
-func (l *live) tellNewBuild() {
-	if !l.interactive || l.p.o.Relaunch == nil || l.newBuildSaid.Load() || !l.p.newBuild() {
-		return
-	}
-	if l.newBuildSaid.CompareAndSwap(false, true) {
-		l.notice(agent.LevelInfo, "restart", "A newer gnosh has been installed since this one started: /restart runs it, in this session.")
-	}
-}
-
 // runningWork lists what runs in the background: commands, Monitors and
 // sub-agents, each as its id and what it is.
 func (l *live) runningWork() []string {
@@ -109,12 +99,20 @@ func (l *live) runningWork() []string {
 
 // slashRestart is /restart: it works out the command line to start again
 // with, and ends the session; the program starts again once the session
-// is closed (Main).
+// is closed (Main). While a turn or work in the background runs, which
+// the restart would stop, it is kept instead and happens by itself once
+// they have ended (restartwait.go): nothing is stopped for it, and the
+// person need not ask again.
 func (l *live) slashRestart(ctx context.Context, c *SlashContext) error {
 	if l.p.o.Relaunch == nil {
 		return errors.New("this gnosh cannot start itself again. /exit ends the session, and " + l.info().Resume + " opens it again")
 	}
-	args, err := l.goOnArgs(c, "restart")
+	if holds := l.restartHolds(); len(holds) > 0 {
+		l.waitToRestart(waitingRestart{})
+		c.Say("gnosh starts again in this session by itself once this has ended: " + strings.Join(holds, ", ") + ". Nothing is stopped for it; /tasks stop <id> ends a command sooner." + l.loopEndsNote())
+		return nil
+	}
+	args, err := l.goOnWith()
 	if err != nil {
 		return err
 	}
@@ -123,6 +121,9 @@ func (l *live) slashRestart(ctx context.Context, c *SlashContext) error {
 	p.restart = args
 	l.carryTreeLocked()
 	p.restartMu.Unlock()
+	l.restartWait.mu.Lock()
+	l.restartWait.want = nil
+	l.restartWait.mu.Unlock()
 	if p.newBuild() {
 		c.Say("gnosh starts again, the newer one, in this session." + l.loopEndsNote())
 	} else {

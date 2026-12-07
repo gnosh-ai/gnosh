@@ -247,6 +247,10 @@ type session struct {
 	sending []sent
 	// lastInput is when a key was last pressed.
 	lastInput time.Time
+	// restartWanted says gnosh itself wants the session to start again
+	// (app.RestartEvent with Auto): it does once the person loses nothing
+	// by it (restartWhenQuiet).
+	restartWanted bool
 	// keys is the keybindings file as it was last read (keybindings.go),
 	// nil before the first key.
 	keys *keyFile
@@ -802,6 +806,7 @@ func (s *session) tick() {
 		}
 	}
 	s.notify(now)
+	s.restartWhenQuiet(now)
 	s.away(now)
 }
 
@@ -852,7 +857,43 @@ func (s *session) wake() time.Time {
 	if s.awayWaits() {
 		soon(s.awayFrom().Add(s.info.AwayAfter))
 	}
+	if s.restartWanted {
+		// Looked at again each second until the moment comes.
+		soon(later(s.lastInput.Add(restartQuiet), now.Add(time.Second)))
+	}
 	return at
+}
+
+// restartQuiet is how long no key must have been pressed before the
+// session closes for a restart gnosh itself wants.
+const restartQuiet = 3 * time.Second
+
+// restartWhenQuiet closes the session for the restart gnosh itself wants
+// (a newer gnosh was installed, or a /restart that had to wait can happen
+// now), at a moment when the person loses nothing by it: nothing is in
+// hand or asked, nothing is typed in the box or waits to be sent, no list
+// is open, and no key was pressed for restartQuiet. The session has the
+// last word (Controls.RestartNow): when what a restart would stop is in
+// the way again, the wish is gone until the session sends it again.
+// (Jae, 7 December 2026: "it should be easier to restart. i'd rather not
+// have to do it manually on every one, nor to kill tasks".)
+func (s *session) restartWhenQuiet(now time.Time) {
+	if !s.restartWanted || s.done || s.busy || s.q != nil || s.cmdRun != "" || s.agents != nil || s.view != nil {
+		return
+	}
+	if !s.ed.IsEmpty() || len(s.personQueue())+len(s.cmdq) > 0 || now.Sub(s.lastInput) < restartQuiet {
+		return
+	}
+	s.restartWanted = false
+	why, ok := s.c.RestartNow()
+	if !ok {
+		return
+	}
+	if why != "" {
+		s.say(why)
+	}
+	s.restarting = true
+	s.leave(0, "other")
 }
 
 // How long a question waits, and how long the session sits idle after a

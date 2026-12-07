@@ -222,6 +222,14 @@ func (s *session) handle(ev any) {
 	case *app.PushEvent:
 		ev.Reply <- s.push(ev.Message)
 	case *app.RestartEvent:
+		if ev.Auto {
+			// gnosh itself wants to start again: a newer one was
+			// installed, or a /restart that had to wait can happen. It
+			// does when the person loses nothing by it
+			// (restartWhenQuiet).
+			s.restartWanted = true
+			break
+		}
 		// A tool moved the session (EnterWorktree, ExitWorktree): it
 		// closes, and gnosh starts again where it moved, as after
 		// /restart.

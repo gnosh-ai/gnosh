@@ -413,6 +413,22 @@ Claude session reads the Studio: GitHub's main, fetched before the change
 (nothing of that session's was there), and a note for it in its own
 instruction file, which Jae installs with the build.
 
+The same day, with that build installed and a session's /restart refused
+because a command of its own ran in the background (he pasted the error):
+
+> it should be easier to restart. i'd rather not have to do it manually on every one, nor to kill tasks
+
+Set: a restart that cannot happen yet waits and happens by itself, and a
+session goes over to a newer gnosh by itself (`spec/DECISIONS.md` item
+410). Claude's part: keeping the restart instead of refusing it; the
+session's own wish when its program file is replaced, looked for at each
+turn's end and every five seconds; leaving the moment to the interface
+(nothing typed, no question open, no key for three seconds) with the
+session's last word; trying the newer program before going over to it;
+holding back for a /loop; the words; and saying what is left: a command
+in the background does not yet outlive a restart, so a restart waits for
+it.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

@@ -43,7 +43,7 @@ func (t *restartTool) Spec() core.ToolSpec {
 		Name: restartToolName,
 		Description: "Starts gnosh, the program you run in, again in this session, as the user's /restart does: the conversation, the permission mode and the model carry over, and a gnosh installed since this one started is the one that runs. " +
 			"Use it when the user asks you to restart yourself, or when gnosh itself must start again for the task to go on: a newer gnosh was installed, or a setting that takes effect only at a start was changed. It does not clear the conversation or stop anything else. " +
-			"The call ends this turn; gnosh starts again, tells you so, and the next turn goes on with the task. It is refused while work runs in the background, which a restart would stop.",
+			"The call ends this turn; gnosh starts again, tells you so, and the next turn goes on with the task. While work runs in the background, which a restart would stop, the restart waits instead: gnosh starts again by itself once that work has ended, and you go on meanwhile.",
 		InputSchema: json.RawMessage(`{"type":"object","properties":{"reason":{"type":"string","description":"Why gnosh starts again, in a few words, for the user."}},"additionalProperties":false}`),
 	}
 }
@@ -63,11 +63,17 @@ func (t *restartTool) Run(ctx context.Context, call core.ToolCall, env *core.Too
 	if why := l.cannotRestart(); why != "" {
 		return core.ErrorResult(why), nil
 	}
+	reason := oneLine(strings.TrimSpace(in.Reason), maxRestartReason)
+	if work := l.runningWork(); len(work) > 0 {
+		// The restart would stop it: it waits, and happens by itself once
+		// the work has ended (restartwait.go). The turn goes on.
+		l.waitToRestart(waitingRestart{asked: firstOf(reason, "1")})
+		return core.TextResult("gnosh starts again in this session by itself once this has ended: " + strings.Join(work, ", ") + ". Nothing is stopped for it, and you need not call Restart again. Until then go on with what does not need the restart; once gnosh has started again you are told so."), nil
+	}
 	args, err := l.goOnWith()
 	if err != nil {
 		return core.ErrorResult("gnosh cannot start again: " + err.Error() + "."), nil
 	}
-	reason := oneLine(strings.TrimSpace(in.Reason), maxRestartReason)
 	p := l.p
 	p.restartMu.Lock()
 	p.restart = args
@@ -87,8 +93,8 @@ func (t *restartTool) Run(ctx context.Context, call core.ToolCall, env *core.Too
 	return res, nil
 }
 
-// cannotRestart says why the Restart tool cannot start gnosh again now:
-// "" when it can.
+// cannotRestart says why the Restart tool cannot start gnosh again, now
+// or once what runs in the background has ended: "" when it can.
 func (l *live) cannotRestart() string {
 	if l.p.o.Relaunch == nil {
 		return "This gnosh cannot start itself again."
@@ -96,9 +102,6 @@ func (l *live) cannotRestart() string {
 	if l.restartedByModel.Load() {
 		// A model that restarts at every start would never stop.
 		return "gnosh started again at your Restart call already, and the user has said nothing since: it is not started again until they have."
-	}
-	if work := l.runningWork(); len(work) > 0 {
-		return "This runs in the background and would be stopped by the restart: " + strings.Join(work, ", ") + ". Wait for it to end, or stop it, first."
 	}
 	if n := l.agent.State().Queued; n > 0 {
 		return "The user has sent more that waits to be read, which the restart would lose: read it first, and restart after."

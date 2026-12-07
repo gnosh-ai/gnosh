@@ -1002,7 +1002,7 @@ func (l *live) turnEnded(ctx context.Context, res agent.TurnResult) {
 			c.c.TurnEnded(ctx, res)
 		}
 	}
-	l.tellNewBuild()
+	l.offerRestart()
 	l.loopTurnEnded()
 	l.awayTurnEnded(res)
 	l.suggestNext(res)

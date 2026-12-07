@@ -158,6 +158,13 @@ type Controls interface {
 	// idle, with no key pressed, for SessionInfo.AwayAfter. The session may
 	// start a turn of its own, which the person's next prompt stops.
 	Away()
+	// RestartNow is asked by a front end that holds the wish of a
+	// RestartEvent with Auto, at the moment it would close the session
+	// for it. ok says gnosh starts again now: the front end says why to
+	// the person and ends Run as after /restart. With ok false nothing
+	// happens and the wish is gone: what a restart would stop is in the
+	// way again, and another RestartEvent comes once it is not.
+	RestartNow() (why string, ok bool)
 	// RunEnd is called by the front end of a non-interactive run when its
 	// last turn has ended, with the exit code the run would end with, and
 	// returns the code it ends with: a feature may raise it. The features
@@ -484,8 +491,17 @@ type CommandInfo struct {
 // ExitWorktree), and its turn has ended. A front end ends Run as it does
 // after /restart, with Why, a line for the person, said first; the new
 // start says itself where the session is.
+//
+// With Auto, gnosh itself wants the session to start again: a newer gnosh
+// was installed, or a restart that had to wait can happen now
+// (restartwait.go). Nothing runs that it would stop, and the front end
+// picks the moment: it keeps the wish until the person loses nothing by
+// the restart, with nothing typed and not sent, no question open and no
+// key just pressed, then asks Controls.RestartNow and, when that says so,
+// ends Run as above with the why it gives. Why is empty.
 type RestartEvent struct {
-	Why string
+	Why  string
+	Auto bool
 }
 
 // PushEvent asks the front end to tell the person something the model

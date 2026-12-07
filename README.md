@@ -234,8 +234,9 @@ Built:
   light, both take colours that read there.
 - **What changed**, as Claude Code's `/release-notes`: a build made for
   installing carries the subjects of the commits it was made from;
-  `/release-notes` lists them, and after `/restart` into a newer build
-  the session says what changed since the one it replaced.
+  `/release-notes` lists them, and a session that has started again in a
+  newer build, by `/restart` or by itself, says what changed since the one
+  it replaced.
 - **Themes**, as Claude Code's `/theme`: `auto` (for the background the
   terminal says it has), `dark`, `light`, or `ansi` (the terminal's own
   sixteen colours). Bare `/theme` opens a picker; `/theme light` or
@@ -282,8 +283,11 @@ Built:
   pushes the conversation out of the server's cache.
 
 In a session, Claude Code's commands work as there: `/help`, `/clear`,
-`/restart` (gnosh starts again in the same session, the newer one once a new
-build is installed, which the session says), `/background` (the session goes
+`/restart` (gnosh starts again in the same session; asked for while a turn or
+a background command runs, it waits and happens by itself when they have
+ended, and nothing is stopped for it; a session also starts again by itself
+in a newer build once one is installed, when nothing runs in it and nothing
+is typed, which it says), `/background` (the session goes
 on without the terminal, as a run of its own on the prompt given), `/fork` (a
 copy of the conversation works on the prompt in the background while this
 session goes on), `/subtask` (as `/fork`, and what the copy answers comes

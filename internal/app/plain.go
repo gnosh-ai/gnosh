@@ -111,6 +111,9 @@ type plain struct {
 	// restarting says a tool moved the session (RestartEvent): the loop
 	// closes it, and gnosh starts again where it moved.
 	restarting atomic.Bool
+	// restartWish says gnosh itself wants the session to start again
+	// (RestartEvent with Auto): the loop asks Controls.RestartNow.
+	restartWish atomic.Bool
 }
 
 // lineReader hands out the lines of a stream, one at a time, to whoever
@@ -657,6 +660,17 @@ func (f *plain) Run(ctx context.Context, c Controls) int {
 		}
 	}()
 	for {
+		if f.restartWish.Swap(false) {
+			// This interface reads whole lines and cannot tell a line
+			// half typed, so the moment is now. The session has the
+			// last word, and says what to tell the person.
+			if why, ok := c.RestartNow(); ok {
+				f.mu.Lock()
+				f.say("%s", visible(why))
+				f.mu.Unlock()
+				f.restarting.Store(true)
+			}
+		}
 		if f.restarting.Load() {
 			c.Quit("other")
 			return f.leave(c, cli.ExitOK)
@@ -1402,6 +1416,17 @@ func (f *plain) Event(ev any) {
 			f.say("%s", visible(paceLine(ev)))
 		}
 	case *RestartEvent:
+		if ev.Auto {
+			// gnosh itself wants to start again. The loop asks the
+			// session (not here: its answer may be a notice, and
+			// events come one at a time).
+			f.restartWish.Store(true)
+			select {
+			case f.wake <- struct{}{}:
+			default:
+			}
+			return
+		}
 		f.say("%s", visible(ev.Why))
 		f.restarting.Store(true)
 		select {
