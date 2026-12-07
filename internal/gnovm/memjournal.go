@@ -168,11 +168,44 @@ func (er memErasure) scrub(s string) string {
 //     or whose name holds a secret, loses every Op, its forget among them,
 //     and the entries that had one their statements.
 //
+// An item that was moved had other ids before, and the entries from then
+// name it by them: it is forgotten under every id it had, each of them
+// renamed, and so are the ids an Op holds as a value: the id a move gives,
+// the todo a session goes on with, the todo a thought became.
+//
 // Kinds, fields, status words and who made what are left as they are. It
 // returns the entries, and what gnosh's own copies must lose too (see
 // MemErasure): the goals renamed, old name to new, the texts erased, each
 // with what took its place, and the names forgotten.
 func erase(entries []memEntry, er memErasure) ([]memEntry, MemErasure) {
+	// What an item is forgotten by is the id it has now; the entries made
+	// before a move name it by the id it had.
+	moves := memMoves(entries)
+	if len(moves) > 0 {
+		forgotten := er.forgotten
+		er.forgotten = map[string]bool{}
+		for k := range forgotten {
+			er.forgotten[k] = true
+		}
+		for _, e := range entries {
+			for _, op := range e.Ops {
+				if opTarget(op) != "item" {
+					continue
+				}
+				ids := []string{memItemOf(op.Name)}
+				if op.Kind == "move" {
+					ids = append(ids, op.New)
+				}
+				for _, id := range ids {
+					for p := id; p != ""; p = memParentOf(p) {
+						if forgotten["item "+memNow(moves, p)] {
+							er.forgotten["item "+p] = true
+						}
+					}
+				}
+			}
+		}
+	}
 	renamed := map[string]string{}
 	gone := MemErasure{Texts: map[string]string{}}
 	for _, t := range er.secrets {
@@ -209,11 +242,13 @@ func erase(entries []memEntry, er memErasure) ([]memEntry, MemErasure) {
 		if !er.forgets("item", item) && !er.nameHolds(name) {
 			return addr
 		}
-		if thoughts[addr] == "" {
-			thoughts[addr] = item + "#thought-" + strconv.Itoa(nextThought)
+		// One thought has one new name, under every id its item had.
+		key := memNow(moves, item) + "#" + name
+		if thoughts[key] == "" {
+			thoughts[key] = "thought-" + strconv.Itoa(nextThought)
 			nextThought++
 		}
-		return thoughts[addr]
+		return item + "#" + thoughts[key]
 	}
 	next := 1
 	for _, e := range entries {
@@ -229,34 +264,49 @@ func erase(entries []memEntry, er memErasure) ([]memEntry, MemErasure) {
 		}
 	}
 	// renamed maps each item's id, as the journal has it, to its new id;
-	// an item under a renamed one is renamed with it.
+	// an item under a renamed one is renamed with it. The id a move gives
+	// is an item's id too.
+	// An item that was moved is renamed alike under every id it had: a move
+	// keeps the names of the items under the one it moves, and the entries
+	// after it name them under the new id.
+	given := map[string]string{}
+	rename := func(whole string) {
+		id := ""
+		for _, seg := range strings.Split(whole, "/") {
+			parent := id
+			if id == "" {
+				id = seg
+			} else {
+				id += "/" + seg
+			}
+			if renamed[id] != "" {
+				continue
+			}
+			name := seg
+			if strings.HasPrefix(seg, "forgotten-") {
+				continue
+			}
+			if er.forgets("item", id) || er.nameHolds(seg) {
+				now := memNow(moves, id)
+				if given[now] == "" {
+					given[now] = "forgotten-" + strconv.Itoa(next)
+					next++
+				}
+				name = given[now]
+			}
+			if name != seg || renamed[parent] != "" {
+				renamed[id] = memJoinID(memRenamed(renamed, parent), name)
+			}
+		}
+	}
 	for _, e := range entries {
 		for _, op := range e.Ops {
 			if opTarget(op) != "item" {
 				continue
 			}
-			id := ""
-			for _, seg := range strings.Split(memItemOf(op.Name), "/") {
-				parent := id
-				if id == "" {
-					id = seg
-				} else {
-					id += "/" + seg
-				}
-				if renamed[id] != "" {
-					continue
-				}
-				name := seg
-				if strings.HasPrefix(seg, "forgotten-") {
-					continue
-				}
-				if er.forgets("item", id) || er.nameHolds(seg) {
-					name = "forgotten-" + strconv.Itoa(next)
-					next++
-				}
-				if name != seg || renamed[parent] != "" {
-					renamed[id] = memJoinID(memRenamed(renamed, parent), name)
-				}
+			rename(memItemOf(op.Name))
+			if op.Kind == "move" {
+				rename(op.New)
 			}
 		}
 	}
@@ -285,7 +335,9 @@ func erase(entries []memEntry, er memErasure) ([]memEntry, MemErasure) {
 				if memTextOp(op) {
 					forget(op)
 				}
-				if op.Kind != "set" || op.Field != "status" {
+				// A move holds an id and two places, which are no text of
+				// the item's: the id is renamed below, with the item.
+				if op.Kind != "move" && (op.Kind != "set" || op.Field != "status") {
 					if op.Old != "" {
 						op.Old = memForgotten
 					}
@@ -307,6 +359,15 @@ func erase(entries []memEntry, er memErasure) ([]memEntry, MemErasure) {
 				op.Name = memRenamed(renamed, item)
 				if ok {
 					op.Name += "#" + thought
+				}
+				// The ids an Op holds as a value are renamed with their
+				// items: one left as it was would name nothing, and would
+				// keep the words a name is made of.
+				switch {
+				case op.Kind == "move":
+					op.New = memRenamed(renamed, op.New)
+				case op.Kind == "set" && (op.Field == "resume" || op.Field == "frame"):
+					op.Old, op.New = memRenamed(renamed, op.Old), memRenamed(renamed, op.New)
 				}
 			}
 			ops = append(ops, op)
@@ -331,6 +392,9 @@ func erase(entries []memEntry, er memErasure) ([]memEntry, MemErasure) {
 					f.Purpose, f.Result = er.scrub(f.Purpose), er.scrub(f.Result)
 				}
 				f.Id = memRenamed(renamed, f.Id)
+				if f.To != "" {
+					f.To = memRenamed(renamed, f.To)
+				}
 				frames[i] = f
 			}
 			e.Frames = frames
@@ -339,6 +403,45 @@ func erase(entries []memEntry, er memErasure) ([]memEntry, MemErasure) {
 	}
 	gone.Renamed = renamed
 	return out, gone
+}
+
+// memMoves is what the moves in entries come to, in order: each id an item
+// had before a move, to the id it has after them all (movesOf).
+func memMoves(entries []memEntry) map[string]string {
+	var moves []memOp
+	for _, e := range entries {
+		for _, op := range e.Ops {
+			if op.Kind == "move" {
+				moves = append(moves, op)
+			}
+		}
+	}
+	if len(moves) == 0 {
+		return nil
+	}
+	return movesOf(moves)
+}
+
+// memNow is the id the item that had id has after moves (memMoves): id as
+// its nearest moved ancestor has it, and so on while one was moved. An item
+// under a moved one moved with it, and may have been moved again since.
+func memNow(moves map[string]string, id string) string {
+	for n := 0; n < 64; n++ {
+		next := renamedUnder(moves, id)
+		if next == id {
+			break
+		}
+		id = next
+	}
+	return id
+}
+
+// memParentOf is the id of the item id is under; "" for a goal.
+func memParentOf(id string) string {
+	if i := strings.LastIndexByte(id, '/'); i >= 0 {
+		return id[:i]
+	}
+	return ""
 }
 
 // memRenamed is id as renamed has it, or id.

@@ -35,7 +35,8 @@ type popped struct {
 
 // frameEntries turns the frames a mem call reports into the frame entries
 // that record them, in the call's order, and returns beside each entry how
-// many thoughts its frame held (a pop's only). Only the events this
+// many thoughts its frame held (a pop's only). A move of a todo is one of
+// them: the frames that are the todo, or under it, have new ids. Only the events this
 // session made count: a copy of another session's rows carries that
 // session's events, and such a copy starts at the root.
 func (j *join) frameEntries(callID string, frames []gnovm.MemFrame) ([]transcript.Entry, []int) {
@@ -52,6 +53,14 @@ func (j *join) frameEntries(callID string, frames []gnovm.MemFrame) ([]transcrip
 		case "pop":
 			entries = append(entries, transcript.PopEntry(f.Id, f.Purpose, f.Result, callID))
 			thoughts = append(thoughts, f.Thoughts)
+		case "move":
+			// A todo of the session's stack was moved: by this call, or
+			// since the session's last one, by anybody. The stack goes by
+			// its new id from here on.
+			if f.To != "" {
+				entries = append(entries, transcript.MoveEntry(f.Id, f.To, callID))
+				thoughts = append(thoughts, 0)
+			}
 		}
 	}
 	return entries, thoughts

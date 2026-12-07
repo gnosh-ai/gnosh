@@ -307,12 +307,19 @@ func (m *Mem) showName(sb *strings.Builder, name string) {
 	// give it. A session that asked Show for one was told to call Thought,
 	// and read the files again instead (QA, 2026-11-04).
 	if item, tname := splitAddr(name); tname != "" {
+		item = m.now(item)
 		if it := m.get(item); it != nil && it.Status != "forgotten" {
 			if n := noteNamed(it, tname); n != nil {
 				sb.WriteString(m.thoughtOf(item, *n).String())
 				return
 			}
 		}
+	}
+	// A name a todo had before it was moved shows the todo, under the name
+	// it has now.
+	if n := m.now(name); n != name && m.get(n) != nil && m.getFact(name) == nil && m.getRule(name) == nil {
+		sb.WriteString("`" + name + "` was moved: it is `" + n + "` now\n")
+		name = n
 	}
 	shown := false
 	if it := m.get(name); it != nil && it.Status != "forgotten" {
@@ -364,7 +371,7 @@ func (m *Mem) showName(sb *strings.Builder, name string) {
 // rule, or a group of facts and rules. gnosh mem's reads use it to say
 // that a name is not there, which Show itself only writes.
 func (m *Mem) Has(name string) bool {
-	if it := m.get(name); it != nil && it.Status != "forgotten" {
+	if it := m.get(m.now(name)); it != nil && it.Status != "forgotten" {
 		return true
 	}
 	if m.getFact(name) != nil || m.getRule(name) != nil {

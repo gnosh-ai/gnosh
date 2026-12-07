@@ -571,7 +571,7 @@ func TestHostRunsMem(t *testing.T) {
 	// gnomem's source (memAPI).
 	res = call(`mem.Todo("release 1.3.0").Todo("tag it").Fact("x")`)
 	require.ErrorContains(t, res.Err, "missing field Fact in *klash/gnomem/v2.Frame")
-	require.Contains(t, res.Notes, "a Frame, which mem.Todo(…) and mem.Frame(id) give, has Todo, Wait, Ask, Push, Done, Drop, Reopen, Note, Think and Parallel; Fact is mem's: mem.Fact(args...)")
+	require.Contains(t, res.Notes, "a Frame, which mem.Todo(…) and mem.Frame(id) give, has Todo, Wait, Ask, Push, Done, Drop, Reopen, Note, Think, Parallel and Top; Fact is mem's: mem.Fact(args...)")
 	res = call(`mem.Todo("release 1.3.0").Ask("release-1-3-0/1", "who signs?")`)
 	require.EqualError(t, res.Err, "a Frame's Ask takes 1 argument, not 2: mem.Todo(…).Ask(question), or mem.Ask(name, question) for an item by its name")
 	res = call("mem.Todo(\"release 1.3.0\").Todo(\"tag it\")\nmem.Done(\"release-1.3.0/tag\", \"tagged\")")

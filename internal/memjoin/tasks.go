@@ -177,6 +177,12 @@ func (j *join) refreshTasks(ctx context.Context, task string, seq int) {
 	if err != nil || res == nil || res.Err != nil {
 		return
 	}
+	// A todo the session stands in may have been moved since its last call:
+	// mem answered with the stack as it has it, and says which frames go by
+	// new ids. The session's own record follows, as after a call of its own.
+	if j.followMoves(res.Frames) {
+		j.show()
+	}
 	var list gnovm.MemList
 	if json.Unmarshal([]byte(strings.TrimSpace(res.Output)), &list) != nil {
 		return
@@ -193,6 +199,45 @@ func (j *join) refreshTasks(ctx context.Context, task string, seq int) {
 	}
 	j.setTasks(lines)
 	j.show()
+}
+
+// followMoves records the moves among frames, what a read of mem for the
+// session brought back, in the session's log: a todo of its stack was moved
+// by another session, by /mem or by an undo, and its stack is derived from
+// the log. A call of the session's own keeps its moves beside its result
+// (frameEntries); a read has no result in the log to keep them beside. It
+// reports whether it recorded any.
+func (j *join) followMoves(frames []gnovm.MemFrame) bool {
+	var entries []transcript.Entry
+	for _, f := range frames {
+		if f.Kind == "move" && f.Session == j.id && f.Id != "" && f.To != "" {
+			entries = append(entries, transcript.MoveEntry(f.Id, f.To, ""))
+		}
+	}
+	if len(entries) == 0 {
+		return false
+	}
+	if _, err := j.ts.AppendAll(entries...); err != nil {
+		j.tell(agent.LevelError, "mem", fmt.Sprintf(
+			"a todo this session stands in was moved, and that could not be written to the session's file (%v). mem.Show() says where the session stands.", err))
+		return false
+	}
+	return true
+}
+
+// refreshNow reads the session's task list from mem again, as it stands:
+// after the person's /mem, which may have moved or closed what it shows.
+func (j *join) refreshNow(ctx context.Context) {
+	if !j.main || !j.run || j.ts == nil {
+		return
+	}
+	j.mu.Lock()
+	task, seq := taskOf(j.tasks.list), j.tasks.seq
+	j.mu.Unlock()
+	if task == "" && len(j.ts.Stack()) == 0 {
+		return
+	}
+	j.refreshTasks(ctx, task, seq)
 }
 
 // taskOf is the task a list is of: the top-level todo of its first line

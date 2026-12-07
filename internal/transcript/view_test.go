@@ -149,6 +149,8 @@ func script(t testing.TB, src string) []Entry {
 			e = PushEntry(args[0], "label "+args[0], dash(args[1]))
 		case "pop":
 			e = PopEntry(args[0], "", strings.Join(args[2:], " "), dash(args[1]))
+		case "move":
+			e = MoveEntry(args[0], args[1], dash(args[2]))
 		case "slide":
 			e = Entry{Type: TypeFrame, Op: OpSlide, Frame: dash(args[0]), Anchor: dash(args[1]), Until: dash(args[2])}
 		case "rewind":

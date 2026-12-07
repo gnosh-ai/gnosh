@@ -166,6 +166,17 @@ printed; anything else is refused with the name it should have been.
 | thought | one segment, at most 32 bytes; **unique across all of mem**, so "a thought is just its name" (Jae, 2026-10-31: "why do we need the 'todo#' at all?") |
 | fact, rule | any name, at most 64 bytes: `cmd/test`, `models/qwen3-27b`, `push-after-landing`. Todos, facts and rules are three trees; one name may be in each. |
 
+**A todo's id says where it is filed**, so it changes when the todo is
+moved (`f.Top()`, §5.1; Jae, 2026-12-07: "the frames are nested
+unnecessarily it should be flatter, not all stringed together"): the todo
+and every todo under it get the ids of where they are now, and nothing else
+of them changes. An id a todo had is kept (`Mem.moved`, layout 8): it is
+never given to another todo, and wherever a call takes a name it reaches
+the todo that had it, since a model writes the names in its context and
+those from before a move are the old ones. A call that takes a name without
+resolving it (Ask, Forget) refuses with "`old` was moved: it is `new` now".
+A todo moved back to the top takes the name it had there again.
+
 **Made names.** When the model gives only text (`mem.Todo(task)`,
 `mem.Think(text)`, `mem.Fact(text)`), the name is made in two stages:
 
@@ -242,6 +253,18 @@ func (f *Frame) Parallel() *Frame
   leaves the present frame alone: work found on the way that is not this
   todo's. Next from the root takes top-level todos in the order made, so it
   comes after what is open now.
+- **`f.Top()`** moves todo `f` to the top, with the todos under it: for work
+  filed under a todo it is no part of. Its name is its last part
+  (`fix-flaky/rename-port-flag` → `rename-port-flag`; `-2` when that was
+  given at the top before, to another todo). One Op, `move`; the receipt
+  says the new name, how many todos went with it, the name it had, and that
+  the todo it was under no longer waits for it. Whoever is in it stays in
+  it: the realm tells the host (`moved`), and the caller's stack follows in
+  the same call; a session that stands in it is kept the way back
+  (`Resume`): the frame under it on the caller's stack, or, for a todo
+  another session holds or entered on its way, the todo it was filed under.
+  A todo at the top is told it is there already. `/mem top <name>` is the
+  same call by the user.
 - **`f.Parallel()`** says the todos under `f` may be done at once, in any
   order, by any session; what must follow them is `f`'s own work, done
   before it is popped. The mark goes on the todo they are under. An input
@@ -663,7 +686,7 @@ rebuild a Mem from its Ops whatever this package's code or layout becomes."
 
 ```go
 type Op struct {
-    Kind  string // add, unadd, set, note, unnote, fact, rule, forget, redact
+    Kind  string // add, unadd, set, note, unnote, fact, rule, forget, redact, move
     Name  string // the item, fact or rule; a thought's address item#name
     Field string // set: status, result, wait, for, doing, via, resume, parallel, frame; …
     Old   string
@@ -680,12 +703,21 @@ type Op struct {
 | `fact`, `rule` | goes from Old to New; "" is none | swapped |
 | `forget` | emptied and closed as forgotten; or a fact/rule removed | final |
 | `redact` | Old becomes `(redacted)` | final |
+| `move` | item Name takes the id New, and each item under it the id under New; Field is the place it takes (a step's place among its parent's steps, a goal's Order; "" the last), Old the place it had | `move`, Name and New swapped, Field and Old swapped |
 
 `apply` refuses an Op that does not fit what is there (a `set` whose Old is
 not the current value; an `add` of an existing name or under a closed
 parent; a `set` that would open an item under a closed one or close one
 with an open todo). So "the Ops in the journal are, by construction, exactly
 what happened".
+
+A `move` changes nothing an item holds and no count: the item and those
+under it are re-keyed in every index that goes by an id, the item leaves
+its parent's steps (or the goals) and joins the others, what names a moved
+item elsewhere follows it (a `Resume`, the todo a thought became, the ids
+moved before), and the id it had is kept as one that reaches it. `apply`
+refuses one whose item is missing, whose new id exists or is under the item
+itself, or that would put an open item under a closed one.
 
 **Push and pop are not Ops.** Every Op is replayed on rebuild and reversed
 by undo, and a push or pop means nothing to either. The realm reports them
@@ -820,6 +852,9 @@ same thing, naming it ("undo that first"); or when an inverse does not fit
 (it would leave an open item under a closed one). History stays append-only.
 Undo of an entry that popped a frame undoes its close; the rows the pop
 removed from the context stay removed.
+The undo of a move moves the todo back, to the id and the place it had; the
+id it had meanwhile then reaches it there. Sessions' stacks follow both
+(§8.8).
 
 ### 8.7 Erasure
 
@@ -840,6 +875,12 @@ statements replaced whole. A top-level todo whose name held it is renamed
 `forgotten-<n>`; a fact or rule whose name held it loses every Op. A crash
 after the rename is finished by the next open.
 
+An item that was moved had other ids before, and the entries from before
+the move name it by them. It is forgotten under every id it had: each is
+renamed, the same way under each (a move keeps the names of the items
+under the one it moves), and the ids an Op holds as a value are renamed
+with their items: the id a move gives, a `resume`, a thought's `frame`.
+
 The result carries a `MemErasure` (the erased texts with what took their
 place, the forgotten names, the renames) for the harness to scrub its own
 copies (§16). "It holds the very text erased, so it is never logged and
@@ -847,6 +888,23 @@ never written anywhere."
 
 What history shows afterwards: that something was erased, when and by whom,
 never what.
+
+### 8.8 A session's stack after a move
+
+A session derives its stack from its own pushes and pops, by the ids the
+todos had then (frames.md §3). A move by the session's own call reaches it
+with the call: the realm's `moved(old, now)` is a third kind of frame event
+beside push and pop, kept on the journal entry and with the call's result,
+and the session records it as a frame entry (`op: "move"`), from which its
+stack goes by the new ids. A move by anybody else (another session, `/mem
+top`, `/mem undo`) reaches it at its next call: the store's stamp says
+whether it holds a move at all (`moves`), and only then is mem asked, before
+the call runs, what each frame of the request's stack goes by now
+(`mem.Now`); the call runs with those, and its result begins with a move for
+each frame that changed, which the session records the same way. `/mem top`
+and `/mem undo` typed in a session have its list read again at once, so its
+stack and the list above the prompt follow before its next call. The other
+sessions' peers records are renamed when the move is kept.
 
 ---
 
@@ -1055,6 +1113,8 @@ the user's way in. It is one call through every layer: (session, arguments)
 /mem find <words>    what in mem matches the words
 /mem log [n]         the last n changes (20): when, who, what ran, what it changed
 /mem undo [entry]    reverse one change; with no entry, the last is shown first
+/mem top <name>      move a todo to the top, with the todos under it; the
+                     last part of its name will do
 /mem forget <name>   erase a todo, a fact or a rule, with its history
 /mem redact <text>   take a secret's exact text out of mem and its history
 /mem repair [vm]     build mem's store and index again from its journal; or

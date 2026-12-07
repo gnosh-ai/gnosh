@@ -181,6 +181,8 @@ func applyIndexOp(tx *sql.Tx, op memOp) error {
 			return deleteRow(tx, op.Kind, op.Name)
 		}
 		return putRow(tx, op.Kind, op.Name, map[string]string{"title": op.New})
+	case "move":
+		return moveRows(tx, op.Name, op.New)
 	case "redact":
 		if op.Field == "statements" {
 			return nil
@@ -200,6 +202,43 @@ func applyIndexOp(tx *sql.Tx, op memOp) error {
 			if err := setColumn(tx, kind, op.Name, col, strings.ReplaceAll(s, op.Old, "(redacted)")); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+// moveRows gives the rows of item old, of the items under it and of their
+// thoughts the names they have once old is now: a move changes no text, and
+// a row is found by its name too.
+func moveRows(tx *sql.Tx, old, now string) error {
+	like := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(old)
+	rows, err := tx.Query(`SELECT id, name FROM names WHERE kind IN ('item', 'thought') AND (name = ? OR name LIKE ? ESCAPE '\' OR name LIKE ? ESCAPE '\')`, old, like+"/%", like+"#%")
+	if err != nil {
+		return err
+	}
+	type row struct {
+		id   int64
+		name string
+	}
+	var found []row
+	for rows.Next() {
+		var r row
+		if err := rows.Scan(&r.id, &r.name); err != nil {
+			rows.Close()
+			return err
+		}
+		found = append(found, r)
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	for _, r := range found {
+		name := now + r.name[len(old):]
+		if _, err := tx.Exec(`UPDATE names SET name = ? WHERE id = ?`, name, r.id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`UPDATE docs SET name = ? WHERE rowid = ?`, name, r.id); err != nil {
+			return err
 		}
 	}
 	return nil

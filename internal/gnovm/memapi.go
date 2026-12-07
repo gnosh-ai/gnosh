@@ -35,8 +35,9 @@ var memAPI = readMemAPI()
 
 // memNotCalls are exported for gnosh, not for the model: Bind is /goal's,
 // Apply the journal's, Check the tests', Has gnosh mem's, NextHint the
-// receipt's, and String prints.
-var memNotCalls = map[string]bool{"Bind": true, "Apply": true, "Check": true, "Has": true, "NextHint": true, "String": true, "Name": true, "Kind": true, "Says": true, "NextTodo": true}
+// receipt's, Now the stack's after a move, Named /mem top's, and String
+// prints.
+var memNotCalls = map[string]bool{"Bind": true, "Apply": true, "Check": true, "Has": true, "NextHint": true, "Now": true, "Named": true, "String": true, "Name": true, "Kind": true, "Says": true, "NextTodo": true}
 
 func readMemAPI() memCalls {
 	var api memCalls
@@ -186,6 +187,7 @@ const memHelpText = `mem is your memory, kept by gnosh for this project. The cal
   mem.Done("name", "what came of it")  close a todo by its name
   mem.Drop("name", "why")  give a todo up
   mem.Later("fix the flaky test")  a todo for later, at the top, from anywhere
+  mem.Frame("name").Top()  move a todo to the top, with the todos under it, when it is no part of the one it was filed under
   mem.Think("what you found")  keep a thought on the todo you are in; mem.Frame("name").Think("…") on another
   mem.Thought("name")  read a thought; mem.Recall("words") finds thoughts, todos and facts by meaning
   mem.Ask("name", "TOML or JSON?")  ask the user, under a todo

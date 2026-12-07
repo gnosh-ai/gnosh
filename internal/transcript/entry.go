@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/core"
@@ -28,7 +29,8 @@ const (
 	TypeSummary EntryType = "summary"
 	// TypeRewind says the conversation continues from an earlier entry.
 	TypeRewind EntryType = "rewind"
-	// TypeFrame is a frame boundary: a push, a pop or a slide.
+	// TypeFrame is a frame boundary: a push, a pop or a slide; or a move,
+	// which gives a frame a new id.
 	TypeFrame EntryType = "frame"
 	// TypeTitle is the session's name.
 	TypeTitle EntryType = "title"
@@ -71,6 +73,10 @@ const (
 	// OpSlide records that the oldest rounds of a frame were left out of the
 	// view to make room, without leaving the frame.
 	OpSlide FrameOp = "slide"
+	// OpMove records that a frame has a new id: its todo was moved, with
+	// the todos under it. The frames of the session's stack that are that
+	// one, or under it, go by the new id from there on; nothing is cut.
+	OpMove FrameOp = "move"
 )
 
 // Entry is one line of a session file. The first seven fields are on every
@@ -113,7 +119,8 @@ type Entry struct {
 	// Empty means everything before the summary entry.
 	Covers string
 
-	// To is the UUID of the entry a rewind entry continues from.
+	// To is the UUID of the entry a rewind entry continues from; on a frame
+	// entry that records a move, the id the frame has from there on.
 	To string
 
 	// Op, Frame, Label, Result and ToolUseID describe a frame entry: what
@@ -200,6 +207,27 @@ func PushEntry(id, label, toolUseID string) Entry {
 // tool call toolUseID.
 func PopEntry(id, label, result, toolUseID string) Entry {
 	return Entry{Type: TypeFrame, Op: OpPop, Frame: id, Label: label, Result: result, ToolUseID: toolUseID}
+}
+
+// MoveEntry makes the frame entry for a frame that has a new id: the todo
+// old was moved, with the todos under it, and is now, by the tool call
+// toolUseID ("" when no call of the session's did it).
+func MoveEntry(old, now, toolUseID string) Entry {
+	return Entry{Type: TypeFrame, Op: OpMove, Frame: old, To: now, ToolUseID: toolUseID}
+}
+
+// MovedID is a frame's id after the todo old, with the todos under it, was
+// moved to now: its new id when it is one of them, and id otherwise.
+func MovedID(id, old, now string) string {
+	switch {
+	case old == "" || now == "":
+		return id
+	case id == old:
+		return now
+	case strings.HasPrefix(id, old+"/"):
+		return now + id[len(old):]
+	}
+	return id
 }
 
 // TitleEntry makes a title entry. src is SourceUser for a name the person

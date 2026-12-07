@@ -299,6 +299,13 @@ func (sc *scrubber) edit(en *transcript.Entry) bool {
 		if name := renamed(sc.e, en.Frame); name != en.Frame {
 			en.Frame, changed = name, true
 		}
+		// A move's entry names its todo twice: by the id it had, and by
+		// the one it has.
+		if en.Op == transcript.OpMove {
+			if name := renamed(sc.e, en.To); name != en.To {
+				en.To, changed = name, true
+			}
+		}
 	case transcript.TypeMeta:
 		switch en.Key {
 		case metaGoal:

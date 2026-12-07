@@ -6607,3 +6607,56 @@ or kept with the reason said (27).
     runs; the gnosh that stays with the commands of a restart that failed
     tells no model how they ended; and on a system other than Linux and
     macOS there is no handover.
+
+412. **A todo filed under one it is no part of is moved to the top, and
+    the names it had still reach it.** Jae, 7 December 2026, with the
+    name of the frame the Studio's session stood in, as the list above
+    its prompt showed it: five todos one under another, of which the
+    first three were three things he had asked for one after another,
+    "the frames are nested unnecessarily it should be flatter, not all
+    stringed together. fix studio and gnosh". Item 408 files such work at
+    the top from then on. What was filed before it stood as it was, and
+    mem had no way to take a todo out from under another: a todo's id is
+    its place, the names of the todos above it and then its own, "never
+    renamed", so the name of the last todo was the whole chain, in every
+    receipt, in the outline and in the line above the prompt, and the
+    todo each was filed under could not be closed before work that was
+    never its own.
+
+    Now `mem.Frame("fix-flaky/rename-port-flag").Top()` moves a todo to
+    the top with the todos under it, and `/mem top <name>` is the same
+    call typed by the person. It is one Op, `move`: the todo takes its
+    last name as its id, the todos under it follow, and nothing else of
+    them changes, no result, thought, hold or count. Whoever is in it
+    stays in it. The realm tells the host, as it does a push or a pop,
+    and the session writes a frame entry `op: "move"` beside the call's
+    result, from which its stack, derived from its file, goes by the new
+    ids: the pop that follows finds its frame and cuts from where it was
+    entered under the name it had. A todo somebody else moved (another
+    session, /mem, an undo) is followed at the session's next call: mem
+    is asked what each frame of the stack goes by now, only when its
+    store holds a move at all, the call runs with those, and its result
+    begins with the moves for the session to record; /mem top and /mem
+    undo have the session's list read again at once. mem keeps the todo
+    the moved one was entered from as where its session goes on (item
+    408's `Resume`): the frame under it on the caller's stack, or, for a
+    todo another session holds, the one it was filed under; what pointed
+    at a moved todo follows it.
+
+    The ids the todos had are kept (`Mem.moved`, layout 8, which rebuilds
+    a store of layout 7 from its journal). None is given to another todo,
+    and a call that takes a name reaches the todo by the name it had: a
+    model writes the names in its context, and those from before a move
+    are the old ones. Show says "`old` was moved: it is `new` now" over
+    the todo. The undo of a move moves the todo back, to the place it
+    had, and a todo moved to the top again takes the name it had there.
+    The index goes by the new names; an erasure forgets a moved todo
+    under every name it had, renamed alike under each, and renames the
+    ids Ops hold as values with their items, which it did not do for
+    item 408's `resume` either.
+
+    Not done: gnosh still does not judge for the model, or for the
+    person, which todo is no part of the one it is under; a todo is moved
+    to the top only, not under another todo (the Op can, and the undo of
+    a move uses it); and a move typed while a call of the session's is
+    under way is recorded after that call's own pushes and pops.

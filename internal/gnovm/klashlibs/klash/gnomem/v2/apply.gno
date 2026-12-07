@@ -27,12 +27,18 @@ const maxSteps = 9999
 //   - note: the item already has a thought of that name;
 //   - a set would open an item under a closed one, or close one with an
 //     open step;
-//   - a forget names an open item, or a missing fact or rule.
+//   - a forget names an open item, or a missing fact or rule;
+//   - move: the item is missing, the id it would take exists or is under
+//     the item itself, or the item it would go under is missing, has
+//     maxSteps steps, or is closed while the item is open.
 //
 // A redact naming a missing item, thought, fact or rule changes and stamps
 // nothing.
 func (m *Mem) apply(op Op, at int64) {
 	switch op.Kind {
+	case "move":
+		m.applyMove(op, at)
+		return
 	case "add":
 		m.applyAdd(op)
 	case "unadd":
@@ -156,6 +162,149 @@ func (m *Mem) applyUnadd(op Op) {
 		parent.OpenSteps--
 	}
 	m.counts.Open--
+}
+
+// applyMove gives item op.Name the id op.New, and every item under it the
+// id under that, with all they hold: a step becomes a goal or a step of
+// another item, or a goal becomes a step. Nothing else of them changes, and
+// no count does. op.Field is the place the item takes: among the steps of
+// the item it goes under, from 0, or, for a goal, the Order it has again
+// when no open goal has it; "", or a place that is not there, is the last.
+// What names a moved item elsewhere follows it (a Resume, a thought's
+// todo), and so do the ids moved before; the id each had stays one that
+// reaches it.
+func (m *Mem) applyMove(op Op, at int64) {
+	old, now := op.Name, op.New
+	it := m.get(old)
+	switch {
+	case it == nil:
+		panic("apply: no item `" + old + "`")
+	case now == "" || now == old || strings.IndexByte(now, '#') >= 0 || strings.HasPrefix(now, old+"/"):
+		panic("apply: `" + old + "` cannot be moved to `" + now + "`")
+	case m.get(now) != nil:
+		panic("apply: `" + now + "` exists")
+	}
+	to := parentOf(now)
+	var parent *Todo
+	if to != "" {
+		parent = m.get(to)
+		switch {
+		case parent == nil || parent.Status != "" && it.Status == "":
+			panic("apply: `" + to + "` is missing or closed")
+		case len(parent.Steps) >= maxSteps:
+			panic("apply: `" + to + "` has " + strconv.Itoa(maxSteps) + " steps, the most an item may have")
+		}
+	}
+	// The items that move: it, then those under it.
+	ids := []string{old}
+	m.eachBelow(old, false, func(n string, _ *Todo) { ids = append(ids, n) })
+	// Out of where it was.
+	if from := parentOf(old); from != "" {
+		p := m.get(from)
+		name := old[len(from)+1:]
+		steps := make([]string, 0, len(p.Steps))
+		for _, s := range p.Steps {
+			if s != name {
+				steps = append(steps, s)
+			}
+		}
+		p.Steps = steps
+		p.countStep(it.Status, -1)
+	} else {
+		switch it.Status {
+		case "":
+			m.open.Remove(stampKey(it.Changed, old))
+			m.titles.Remove(sameTitle(it.Title) + "|" + old)
+			m.order.Remove(orderKey(it.Order))
+		case "done", "dropped":
+			m.closed.Remove(stampKey(it.Changed, old))
+		}
+		it.Order = 0
+	}
+	// Under their new ids, in the indexes that go by an id.
+	for _, id := range ids {
+		s := m.get(id)
+		nid := now + id[len(old):]
+		m.items.Remove(id)
+		m.items.Set(nid, s)
+		m.moved.Remove(nid)
+		if s.Status != "" {
+			continue
+		}
+		if s.For != "" {
+			m.asks.Remove(id)
+			m.asks.Set(nid, true)
+		}
+		if s.Wait != "" {
+			m.unwait(id, s.Wait)
+			m.rewait(nid, s.Wait)
+		}
+	}
+	// Into where it goes.
+	if to != "" {
+		name := now[len(to)+1:]
+		i := len(parent.Steps)
+		if n, err := strconv.Atoi(op.Field); err == nil && n >= 0 && n < i {
+			i = n
+		}
+		steps := make([]string, 0, len(parent.Steps)+1)
+		steps = append(steps, parent.Steps[:i]...)
+		steps = append(steps, name)
+		steps = append(steps, parent.Steps[i:]...)
+		parent.Steps = steps
+		parent.countStep(it.Status, 1)
+	} else {
+		if n, err := strconv.Atoi(op.Field); err == nil && n >= 1 && n <= m.made && m.order.Get(orderKey(n)) == nil {
+			it.Order = n
+		} else {
+			m.made++
+			it.Order = m.made
+		}
+		m.taken.Set(now, true)
+		switch it.Status {
+		case "":
+			m.open.Set(stampKey(it.Changed, now), now)
+			m.titles.Set(sameTitle(it.Title)+"|"+now, now)
+			m.order.Set(orderKey(it.Order), now)
+		case "done", "dropped":
+			m.closed.Set(stampKey(it.Changed, now), now)
+		}
+	}
+	// What names a moved item elsewhere follows it.
+	follow := func(id string) string {
+		if id == old || strings.HasPrefix(id, old+"/") {
+			return now + id[len(old):]
+		}
+		return id
+	}
+	m.items.Iterate("", "", func(_ string, v any) bool {
+		s := v.(*Todo)
+		if r := follow(s.Resume); r != s.Resume {
+			s.Resume = r
+		}
+		for i := range s.Notes {
+			if r := follow(s.Notes[i].Step); r != s.Notes[i].Step {
+				notes := make([]note, len(s.Notes))
+				copy(notes, s.Notes)
+				notes[i].Step = r
+				s.Notes = notes
+			}
+		}
+		return false
+	})
+	var was, is []string
+	m.moved.Iterate("", "", func(k string, v any) bool {
+		if r := follow(v.(string)); r != v.(string) {
+			was, is = append(was, k), append(is, r)
+		}
+		return false
+	})
+	for i, k := range was {
+		m.moved.Set(k, is[i])
+	}
+	m.moved.Set(old, now)
+	m.stamp(parentOf(old), at)
+	m.stamp(now, at)
 }
 
 // applyNote appends a thought to an item: under the name in op's address,

@@ -51,6 +51,10 @@ type memHost struct {
 	// unchecked is what the stamps written while the store is brought up
 	// to the journal say of it (memStamp.Unchecked).
 	unchecked bool
+	// moves is whether the store the call holds has a move in it
+	// (memStamp.Moves): read from its stamp as it is opened, and set by the
+	// Ops that bring one.
+	moves bool
 	// embed is the embedding server mem.Find looks by meaning with; nil
 	// looks by words alone.
 	embed *memEmbedder
@@ -152,12 +156,17 @@ type memResult struct {
 // entering a piece of work, or leaving it with its result. The agent keeps
 // them with the call's tool result, derives a session's stack of frames
 // from them, and on a pop removes from the model's context everything since
-// the push (FRAMES.md).
+// the push (FRAMES.md). A move is the third kind: a todo was moved, with the
+// todos under it, and the frames of the session's stack that are among them
+// go by their new ids from there on.
 type MemFrame struct {
-	// Kind is "push" or "pop".
+	// Kind is "push", "pop" or "move".
 	Kind string `json:"kind"`
-	// Id is the frame: `fix-flaky`, `fix-flaky/find-cause`.
+	// Id is the frame: `fix-flaky`, `fix-flaky/find-cause`; for a move, the
+	// id the moved todo had.
 	Id string `json:"id"`
+	// To is the id a moved todo has now.
+	To string `json:"to,omitempty"`
 	// Purpose is the frame's purpose, for the stack line and the sidebar.
 	Purpose string `json:"purpose,omitempty"`
 	// Result is a pop's result.
@@ -267,6 +276,10 @@ func (h *memHost) call(ctx context.Context, q memRequest) (memResult, error) {
 	case q.Session != "":
 		who, caller = "agent", q.Session
 	}
+	// A todo that was moved since the session read its stack goes by
+	// another id now: the call runs with the stack as mem has it, and hands
+	// back what changed, so that the session's own record follows.
+	followed := h.follow(r, caller, &q)
 	mayWait := q.MayWait || q.Pipe != "" && !q.SubAgent && who == "agent" && endsWithBareNext(q.Code) && h.pendingPipe(q.Pipe)
 	mc := memContext{
 		caller: caller, bound: q.Goal, stack: q.Frames, fresh: q.Fresh, names: q.Names, find: h.finder(ctx, x, j), holding: h.holding(j), limit: memLimit{ctx: ctx},
@@ -276,6 +289,9 @@ func (h *memHost) call(ctx context.Context, q memRequest) (memResult, error) {
 	res := memResult{Output: call.Output, Ops: call.Ops, Frames: call.Frames, Notes: notes, Instance: j.instance}
 	if err != nil {
 		return res, err
+	}
+	if len(followed) > 0 {
+		res.Frames = append(followed, call.Frames...)
 	}
 	if who == "agent" {
 		// mem keeps no secrets (memsecret.go): an input of the agent's that
@@ -312,6 +328,12 @@ func (h *memHost) call(ctx context.Context, q memRequest) (memResult, error) {
 		return res, err
 	}
 	res.Seq = e.Seq
+	if hasMove(call.Ops) {
+		// The other sessions' peers records name their stacks by the ids
+		// the todos had: who works on what is read from them.
+		h.moves = true
+		h.renamePeers(movesOf(call.Ops))
+	}
 	// The entry is kept: the Nexts waiting on mem wake for it (afterCall),
 	// though they wait for the lock this call holds. If the store's or the
 	// index's write fails, the next call catches it up from the journal;
@@ -380,6 +402,11 @@ func (h *memHost) touched(r *memRealm, caller string, ops []memOp, working func(
 		if g := goalPart(op.Name); opTarget(op) == "item" && op.Kind != "forget" && g != "" && !slices.Contains(names, g) {
 			names = append(names, g)
 		}
+		// A move changes the goal a todo left and the one it is in now,
+		// the last of the two: at the root, the list is of that one.
+		if g := goalPart(op.New); op.Kind == "move" && g != "" {
+			names = append(slices.DeleteFunc(names, func(n string) bool { return n == g }), g)
+		}
 	}
 	if len(names) == 0 {
 		return nil
@@ -422,6 +449,76 @@ func (h *memHost) list(r *memRealm, caller, bound string, stack []string, change
 		return nil
 	}
 	return &out
+}
+
+// hasMove reports whether ops move a todo.
+func hasMove(ops []memOp) bool {
+	return slices.ContainsFunc(ops, func(op memOp) bool { return op.Kind == "move" })
+}
+
+// movesOf is what ops' moves renamed, the id a todo had to the id it has
+// after them all: a todo moved twice is named once, by its first id and its
+// last.
+func movesOf(ops []memOp) map[string]string {
+	renamed := map[string]string{}
+	for _, op := range ops {
+		if op.Kind != "move" {
+			continue
+		}
+		for was, now := range renamed {
+			renamed[was] = movedID(now, op.Name, op.New)
+		}
+		renamed[op.Name] = op.New
+	}
+	for was, now := range renamed {
+		if was == now {
+			delete(renamed, was)
+		}
+	}
+	return renamed
+}
+
+// follow brings a request's names of todos up to the moves mem holds: the
+// session's stack, the frame it entered last, and its /goal. A session
+// derives its stack from its own pushes and pops, by the ids the todos had
+// then, and a todo moved since, by another session, by /mem, or by an undo,
+// has another. It asks mem what each goes by now (mem.Now), sets them in q,
+// and returns, for an agent's session, a move for every frame of its stack
+// that goes by a new id: the session records them as it does the pushes and
+// pops of the call, so its own stack follows. A store that holds no move is
+// not asked, and a request that cannot be answered is left as it is.
+func (h *memHost) follow(r *memRealm, caller string, q *memRequest) []MemFrame {
+	if !h.moves || len(q.Frames) == 0 && q.Goal == "" {
+		return nil
+	}
+	names := append(append([]string{}, q.Frames...), q.Fresh, q.Goal)
+	args := make([]string, len(names))
+	for i, n := range names {
+		args[i] = strconv.Quote(n)
+	}
+	call, err := r.call("print(mem.Now("+strings.Join(args, ", ")+"))", memContext{caller: "klash"})
+	if err != nil {
+		slog.Warn("mem could not say what a session's todos go by now", "error", err)
+		return nil
+	}
+	now := strings.Split(call.Output, "\n")
+	if len(now) != len(names) {
+		return nil
+	}
+	var events []MemFrame
+	stack := append([]string(nil), q.Frames...)
+	for i := range stack {
+		if was := stack[i]; was != now[i] {
+			if q.Session != "" && !q.User {
+				events = append(events, MemFrame{Kind: "move", Id: was, To: now[i], Session: q.Session})
+			}
+			for k := range stack {
+				stack[k] = movedID(stack[k], was, now[i])
+			}
+		}
+	}
+	q.Frames, q.Fresh, q.Goal = now[:len(stack):len(stack)], now[len(stack)], now[len(stack)+1]
+	return events
 }
 
 // memStatus is status.json: mem.JSON() as gnosh computed it for no session
@@ -537,11 +634,15 @@ func (h *memHost) holding(j *journal) func(text string, ops []memOp) (names, kin
 	return func(text string, ops []memOp) (names, kinds []string, statements bool) {
 		er := memErasure{secrets: []string{text}}
 		seen := map[string]bool{}
+		var moves []memOp
 		see := func(op memOp) {
 			target := opTarget(op)
 			name := op.Name
 			if target == "statements" {
 				return
+			}
+			if op.Kind == "move" {
+				moves = append(moves, op)
 			}
 			held := er.holds(op.Old) || er.holds(op.New) || er.nameHolds(name)
 			if held && !seen[target+" "+name] {
@@ -561,6 +662,27 @@ func (h *memHost) holding(j *journal) func(text string, ops []memOp) (names, kin
 		}
 		for _, op := range ops {
 			see(op)
+		}
+		if len(moves) > 0 {
+			// An item that was moved was named by each id it had: it is one
+			// place, under the id it has now.
+			now := movesOf(moves)
+			var ns, ks []string
+			one := map[string]bool{}
+			for i, n := range names {
+				if kinds[i] == "item" {
+					item, thought, ok := strings.Cut(n, "#")
+					n = memNow(now, item)
+					if ok {
+						n += "#" + thought
+					}
+				}
+				if !one[kinds[i]+" "+n] {
+					one[kinds[i]+" "+n] = true
+					ns, ks = append(ns, n), append(ks, kinds[i])
+				}
+			}
+			names, kinds = ns, ks
 		}
 		return names, kinds, statements
 	}
@@ -625,7 +747,7 @@ func newerGno(v string) bool {
 }
 
 func (h *memHost) stamp(j *journal) memStamp {
-	return memStamp{Layout: memLayout, Gno: stdlibVersion(), Generation: j.generation, Seq: j.seq, End: j.size, Hash: j.lastHash, Unchecked: h.unchecked}
+	return memStamp{Layout: memLayout, Gno: stdlibVersion(), Generation: j.generation, Seq: j.seq, End: j.size, Hash: j.lastHash, Unchecked: h.unchecked, Moves: h.moves}
 }
 
 // open opens mem's store, under the lock, and brings it up to the journal,
@@ -704,6 +826,9 @@ func (h *memHost) open() (r *memRealm, j *journal, notes []string, err error) {
 	if ok {
 		j.seq, j.size, j.lastHash = st.Seq, st.End, st.Hash
 	}
+	// What the store holds of moves is its stamp's to say; a store built
+	// afresh learns it from the Ops it is built from (catchUp).
+	h.moves = ok && st.Moves
 	// A store built afresh, in this call or in earlier ones cut short, is
 	// checked once the whole journal is in it; its stamps say so until.
 	fresh := !ok || st.Unchecked
@@ -844,6 +969,7 @@ func (h *memHost) catchUp(r *memRealm, j *journal) (int, error) {
 			ops = append(ops, op)
 			ats = append(ats, e.Time)
 		}
+		h.moves = h.moves || hasMove(e.Ops)
 		if len(ops) < memBatchOps {
 			return nil
 		}

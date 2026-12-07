@@ -121,6 +121,15 @@ func (m *Mem) Check() string {
 	if c != m.counts {
 		bad("the counts are " + countsText(m.counts) + ", but the items make " + countsText(c))
 	}
+	m.moved.Iterate("", "", func(was string, v any) bool {
+		switch now := v.(string); {
+		case m.get(was) != nil:
+			bad("`" + was + "` was moved to `" + now + "`, and an item has that id again")
+		case m.get(now) == nil:
+			bad("`" + was + "` was moved to `" + now + "`, which is not there")
+		}
+		return len(problems) >= 10
+	})
 	groups := map[string]int{}
 	m.facts.Iterate("", "", func(n string, _ any) bool {
 		groups[factGroup(n)]++

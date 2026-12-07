@@ -66,6 +66,7 @@ func TestMemLayoutPinned(t *testing.T) {
 		5: "9adf99a149924b93",
 		6: "86a035b8b4d597bd",
 		7: "9fbc9c6e663cdcdc",
+		8: "9804e1a76082efac",
 	}
 	want, ok := pins[memLayout]
 	if !ok {

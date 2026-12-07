@@ -807,3 +807,73 @@ func TestStack(t *testing.T) {
 		t.Errorf("the stack of nothing is %q", got)
 	}
 }
+
+// A move gives the frames of the session's stack that are the moved todo,
+// or under it, their new ids: the pops that follow name them by those, find
+// them, and cut from where each was entered under the id it had. A frame
+// that is not one of them keeps its id, and a move of a todo the session
+// does not stand in changes nothing.
+func TestMoveRenamesTheFramesOfTheStack(t *testing.T) {
+	entries := script(t, `
+		prompt the photos, and the page
+		call t1:mem
+		results t1
+		push photos t1
+		call t2:mem
+		results t2
+		push photos/page t2
+		call t3:mem
+		results t3
+		push photos/page/form t3
+		call t4:Read
+		results t4
+		call t5:mem
+		results t5
+		move photos/page page t5
+		move other/thing thing t5
+		call t6:Edit
+		results t6
+	`)
+	ids := func(frames []Frame) string {
+		var s []string
+		for _, f := range frames {
+			s = append(s, f.ID)
+		}
+		return strings.Join(s, " ")
+	}
+	if got := ids(Stack(entries, "")); got != "photos page page/form" {
+		t.Fatalf("the stack after the move is %q, want photos page page/form", got)
+	}
+	// The pop of the innermost, by its new id, takes what was done in it
+	// before the move and after.
+	cuts, stack := Preview(entries, []Entry{
+		{Type: TypeAssistant, Message: core.Message{Role: core.RoleAssistant, Blocks: []core.Block{{Type: core.BlockToolUse, ID: "t7", Name: "mem"}}}},
+		PopEntry("page/form", "", "the form posts", "t7"),
+	}, ViewOptions{})
+	if len(cuts) != 1 || cuts[0].Reason != "" || cuts[0].Frame != "page/form" || cuts[0].PushCall != "t3" || cuts[0].Between == 0 {
+		t.Errorf("the pop after the move cut %+v", cuts)
+	}
+	if got := ids(stack); got != "photos page" {
+		t.Errorf("the stack after the pop is %q, want photos page", got)
+	}
+	// By the id it had, the frame is no longer found.
+	cuts, _ = Preview(entries, []Entry{
+		{Type: TypeAssistant, Message: core.Message{Role: core.RoleAssistant, Blocks: []core.Block{{Type: core.BlockToolUse, ID: "t7", Name: "mem"}}}},
+		PopEntry("photos/page/form", "", "the form posts", "t7"),
+	}, ViewOptions{})
+	if len(cuts) != 1 || cuts[0].Reason == "" {
+		t.Errorf("a pop by the id a moved frame had cut %+v, want nothing", cuts)
+	}
+	for _, c := range []struct{ id, old, now, want string }{
+		{"a/b", "a/b", "b", "b"},
+		{"a/b/c", "a/b", "b", "b/c"},
+		{"a/bc", "a/b", "b", "a/bc"},
+		{"a", "a/b", "b", "a"},
+		{"a/b", "", "b", "a/b"},
+		{"a/b", "a/b", "", "a/b"},
+	} {
+		if got := MovedID(c.id, c.old, c.now); got != c.want {
+			t.Errorf("MovedID(%q, %q, %q) = %q, want %q", c.id, c.old, c.now, got, c.want)
+		}
+	}
+}

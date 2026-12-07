@@ -58,6 +58,11 @@ func (j *join) memSlash(ctx context.Context, c *app.SlashContext) error {
 	if text != "" {
 		c.Say("%s", text)
 	}
+	if sub, _, _ := strings.Cut(args, " "); sub == "top" || sub == "undo" {
+		// A move, or the undo of one, gives todos new ids: the session's
+		// stack and its task list follow at once, not at its next call.
+		j.refreshNow(ctx)
+	}
 
 	// The person asked for a text to be taken out. gnosh's own copies of
 	// it go too, whether or not mem still held it: a session that was
@@ -92,6 +97,8 @@ const memHelp = `/mem                 mem's outline
 /mem find <words>    what in mem matches the words
 /mem log [n]         the last n changes (20): when, who, what ran, what it changed
 /mem undo [entry]    reverse one change; with no entry, the last is shown first
+/mem top <name>      move a todo to the top, with the todos under it; the
+                     last part of its name will do
 /mem forget <name>   erase a todo, a fact or a rule, with its history
 /mem redact <text>   take a secret's exact text out of mem and its history
 /mem repair [vm]     build mem's store and index again from its journal; or

@@ -448,6 +448,29 @@ it does not work, is restarted into as before; staying with the commands,
 and keeping their output, when a restart fails; leaving the Restart
 tool's description alone, so that the model's cache stays; and the words.
 
+The same day, with that build installed, of the frame the Studio's session
+stood in, as the list above its prompt named it (he pasted the name: five
+todos one under another, the first three of them three things he had asked
+for one after the other; they name work of his that is not public, and are
+left out here):
+
+> "[…]"... the frames are nested unnecessarily it should be flatter, not all stringed together. fix studio and gnosh
+
+Set: a todo filed under one it is no part of is moved to the top, with the
+todos under it, and the names it had still reach it (`spec/DECISIONS.md`
+item 412). Claude's part: finding that item 408 mended the filing from
+then on and left what was filed before, with no way in mem to take a todo
+out from under another; a move as an Op of its own rather than a journal
+written again, with the undo that follows from that; keeping the names the
+todos had, since the model's context holds them; having the session's
+stack follow through a frame entry of its own, and through mem's answer
+when somebody else moved the todo; the way back kept as after item 408;
+`Top` as the call's name and `/mem top` as the person's; forgetting a moved
+todo under every name it had; and leaving to the model and to him the
+judgment of which todo is no part of the one above it. For the Studio
+itself, which no Claude session reads, the two lines to type there, and the
+note its session is told of.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

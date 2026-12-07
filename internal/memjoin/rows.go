@@ -159,6 +159,15 @@ func layout(entries []transcript.Entry, session string) []event {
 				out = append(out, event{kind: evPush, uuid: e.UUID, time: e.Timestamp, frame: e.Frame, id: e.ToolUseID})
 			case transcript.OpPop:
 				out = append(out, event{kind: evPop, uuid: e.UUID, time: e.Timestamp, frame: e.Frame, id: e.ToolUseID, text: e.Result})
+			case transcript.OpMove:
+				// The todo was moved, with the todos under it: the session
+				// entered and left them under the ids they had, and what is
+				// asked of them now is asked by the ids they have.
+				for k := range out {
+					if out[k].kind == evPush || out[k].kind == evPop {
+						out[k].frame = transcript.MovedID(out[k].frame, e.Frame, e.To)
+					}
+				}
 			}
 		case transcript.TypeSummary:
 			out = append(out, event{kind: evSummary, uuid: e.UUID, time: e.Timestamp, text: e.Summary})

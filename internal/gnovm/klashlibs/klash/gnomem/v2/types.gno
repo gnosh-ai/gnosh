@@ -35,6 +35,11 @@ type Mem struct {
 	order  bptree.BPTree // orderKey(Order) → name: each open goal, in the order made
 	made   int           // goals made so far: the last one's Order
 	counts Counts
+	// moved is every id an item had before it was moved (an Op of kind
+	// "move") → the id it has now. No item has such an id, and none is
+	// given one again, so a name typed as it once was printed still
+	// reaches its item (now, in frames.gno).
+	moved bptree.BPTree
 }
 
 // Counts are a Mem's items by status, and the open ones that wait or are
@@ -44,7 +49,8 @@ type Counts struct{ Open, Done, Dropped, Forgotten, Waits, ForUser int }
 // Todo is a piece of work: a top-level todo, one under another, or a
 // question or request for the user; seen through the stack, a frame
 // (frames.gno). Its id is its key: the top-level todo's name, then the
-// names of the todos down to it.
+// names of the todos down to it. A move gives it, and the todos under it,
+// new ids: where it is filed is part of its id.
 type Todo struct {
 	Title   string   // what to get done, or what is asked: a frame's purpose; "" for a step made from a thought with no reason given
 	Status  string   // "" while open; "done", "dropped" or "forgotten"
@@ -108,9 +114,9 @@ type Rule struct {
 type Op struct {
 	Kind  string // see below
 	Name  string // the item, fact or rule; an add carries the full id; a note, unnote, or a set of "frame", a thought's address
-	Field string // set: "status", "result", "wait", "for", "doing", "via", "resume", "parallel", or "frame" (a thought's step); redact: "item", "fact", "rule" or "statements"; forget: "" (an item), "fact" or "rule"
-	Old   string // set, fact, rule: before; unadd: the title; unnote, redact: the text taken out
-	New   string // add: the title; set, fact, rule: after; note: the text
+	Field string // set: "status", "result", "wait", "for", "doing", "via", "resume", "parallel", or "frame" (a thought's step); redact: "item", "fact", "rule" or "statements"; forget: "" (an item), "fact" or "rule"; move: the place the item takes, "" for the last
+	Old   string // set, fact, rule: before; unadd: the title; unnote, redact: the text taken out; move: the place the item had
+	New   string // add: the title; set, fact, rule: after; note: the text; move: the id the item takes
 	By    string // add, unadd: who made the item; rule: who set it; a set of "status" that closes an item: who closed it, kept as its Did
 }
 
@@ -132,10 +138,22 @@ type Op struct {
 //	        with Field "fact" or "rule", that is removed        final
 //	redact  Old becomes "(redacted)" in the item, thought, fact
 //	        or rule Name (Field says which)                     final
+//	move    item Name takes the id New, and each item under it
+//	        the id under New: a step becomes a goal, the last
+//	        made, or a step of another item, and a goal a step.
+//	        Field is the place it takes, Old the one it had: a
+//	        step's place among its parent's steps, from 0, or a
+//	        goal's Order; with Field "", it is the last step or
+//	        the last goal made                                  ↔ move, Name and New swapped, Field and Old swapped
 //
 // A set of "status" that closes an item also clears its Via and its
 // Resume: whoever entered it on the way is out of it once it is closed, and
 // nobody goes on from it.
+//
+// A move changes nothing an item holds, and no count. What names a moved
+// item elsewhere follows it: the todo a session goes on with (Resume), the
+// todo a thought became, and the ids moved before; the id it had is kept
+// as one that reaches it (Mem.moved).
 //
 // An Op stamps what it names, and the items above it, as changed at its
 // call's time, whether or not a value changed, so a rebuild gives the same

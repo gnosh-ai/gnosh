@@ -86,6 +86,10 @@ func transcriptEntriesOf(all []transcript.Entry) []TranscriptEntry {
 			t.Kind, t.Text = "summary", e.Summary
 		case transcript.TypeFrame:
 			t.Kind, t.Op, t.Frame, t.Label, t.Text = "frame", string(e.Op), e.Frame, e.Label, e.Result
+			if e.Op == transcript.OpMove {
+				// A move has no result: what it has is the todo's new name.
+				t.Text = e.To
+			}
 		case typeNotice:
 			if f.Text == "" || f.Silent {
 				continue

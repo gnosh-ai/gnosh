@@ -28,6 +28,8 @@ const memUsage = `/mem                 mem's outline
 /mem find <words>    what in mem matches the words
 /mem log [n]         the last n changes (20): when, who, what ran, what it changed
 /mem undo [entry]    reverse one change; with no entry, the last is shown first
+/mem top <name>      move a todo to the top, with the todos under it; the
+                     last part of its name will do
 /mem forget <name>   erase a goal, a step, a fact or a rule, with its history
 /mem redact <text>   take a secret's exact text out of mem and its history
 /mem repair [vm]     build mem's store and index again from its journal; or
@@ -125,6 +127,23 @@ func (h *Host) memAnswer(ctx context.Context, project, session, args string, tit
 			return "/mem undo takes a change's number, as /mem log shows it: /mem undo 12", nil
 		}
 		return m.undo(ctx, session, seq)
+	case "top":
+		if rest == "" || strings.ContainsFunc(rest, unicode.IsSpace) {
+			reply.refused = true
+			return "/mem top takes the name of a todo that is under another, as /mem shows it, or its last part: /mem top release-v2/rename-port-flag", nil
+		}
+		// The names of todos filed one under another are long: the last
+		// part of one will do, where one todo has it.
+		if !strings.Contains(rest, "/") {
+			switch named := m.named(ctx, session, rest); {
+			case len(named) == 1:
+				rest = named[0]
+			case len(named) > 1:
+				reply.refused = true
+				return "more than one todo is named `" + rest + "`: `" + strings.Join(named, "`, `") + "`. /mem top takes the whole name of one", nil
+			}
+		}
+		return m.user(ctx, session, "mem.Frame("+strconv.Quote(rest)+").Top()", titles, via, reply)
 	case "forget":
 		if rest == "" {
 			reply.refused = true
@@ -207,6 +226,16 @@ func (h *memHost) has(ctx context.Context, session string, names []string) bool 
 	return err == nil && strings.TrimSpace(res.Output) == "true"
 }
 
+// named is the todos whose last name, or whole name, is name (mem.Named);
+// none when mem cannot be read.
+func (h *memHost) named(ctx context.Context, session, name string) []string {
+	res, err := h.call(ctx, memRequest{Code: "print(mem.Named(" + strconv.Quote(name) + "))", Session: session, User: true})
+	if err != nil || strings.TrimSpace(res.Output) == "" {
+		return nil
+	}
+	return strings.Split(strings.TrimSpace(res.Output), "\n")
+}
+
 // memShowRe is a call of mem.Show in mem's text, with the name it shows.
 var memShowRe = regexp.MustCompile(`mem\.Show\((?:"([^"]*)")?\)`)
 
@@ -274,9 +303,13 @@ func memEntryText(e memEntry, titles map[string]string) string {
 		lines = append(lines, "    "+memOpText(op))
 	}
 	for _, f := range e.Frames {
-		if f.Kind == "pop" {
+		switch f.Kind {
+		case "pop":
 			lines = append(lines, "    pop `"+f.Id+"` → "+strconv.Quote(memLine(f.Result, 80)))
-		} else {
+		case "move":
+			// The Op above says it; this is only the session's stack
+			// following.
+		default:
 			lines = append(lines, "    "+f.Kind+" `"+f.Id+"`")
 		}
 	}
@@ -320,6 +353,8 @@ func memOpText(op memOp) string {
 			return "redact past statements"
 		}
 		return "redact " + op.Field + " " + name
+	case "move":
+		return "move " + name + " → `" + op.New + "`"
 	}
 	return op.Kind + " " + name
 }
@@ -330,6 +365,7 @@ func memOpText(op memOp) string {
 // refuses an entry that forgets or redacts, which is final, and one that a
 // later entry builds on: one with an Op on the same field of an item, its
 // notes, the same fact or rule, or an item the entry added or one under it.
+// The undo of a move moves the todo back, to the id and the place it had.
 // An inverse that does not fit refuses it too, as an Op that would open a
 // step under a closed goal.
 func (h *memHost) undo(ctx context.Context, session string, seq int64) (string, error) {
@@ -388,12 +424,16 @@ func (h *memHost) undo(ctx context.Context, session string, seq int64) (string, 
 	if err != nil {
 		return fmt.Sprintf("change #%d cannot be undone: %s", seq, strings.TrimPrefix(err.Error(), "apply: ")), nil
 	}
+	h.moves = h.moves || hasMove(inverse)
 	_, offset := now.Zone()
 	e := &memEntry{Seq: j.seq + 1, Time: now.Unix(), Offset: offset, Who: "user", Session: session, Code: "/mem undo " + strconv.FormatInt(seq, 10), Ops: inverse}
 	if err := j.append(e); err != nil {
 		return "", err
 	}
 	h.ring()
+	if hasMove(inverse) {
+		h.renamePeers(movesOf(inverse))
+	}
 	// The entry is kept; a failed write below is caught up by the next call.
 	if err := r.commit(call, h.stamp(j)); err != nil {
 		return "", err
@@ -427,6 +467,10 @@ func memInverse(ops []memOp) (inverse []memOp, why string) {
 			if op.Kind == "rule" {
 				op.By = "user"
 			}
+		case "move":
+			// Back to the id it had, in the place it had.
+			op.Name, op.New = op.New, op.Name
+			op.Field, op.Old = op.Old, op.Field
 		case "forget", "redact":
 			return nil, "it " + op.Kind + "s, which is final"
 		default:

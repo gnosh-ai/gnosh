@@ -266,6 +266,18 @@ mem keeps that todo as where the session goes on, the outline says `then
 back to` it, and the close of the new todo ends with "you are back in" it.
 The frame line of every prompt typed inside a todo says so.
 
+A todo that was filed under one it is no part of is moved to the top, with
+the todos under it: `mem.Frame("fix-flaky/rename-port-flag").Top()`, or
+`/mem top fix-flaky/rename-port-flag` typed by you. Where a todo is filed
+is part of its name, so the names change (`rename-port-flag`, and the todos
+under it) and nothing else does: results, thoughts and holds stay, and a
+session that stands in it stays in it, its stack following the new names.
+The names the todos had still reach them, so a name the agent read before
+the move it may write after it, and none of them is given to another todo.
+The todo it was under no longer waits for it; mem keeps that todo as where
+the session in the moved one goes on, as for a todo entered from outside.
+`/mem undo` moves it back, to the place it had.
+
 You see every pop in the chat as the tool's result (the removed
 rows stay there and in the session's file; only the model's view loses them), the
 frame the agent is in in the task list above the prompt box (with what it

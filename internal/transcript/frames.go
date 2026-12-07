@@ -87,7 +87,9 @@ type derived struct {
 // pop takes the topmost frame with its id off that session's stack and
 // makes a cut; frames above it stay, since the stack is the pushes without
 // a matching pop, in order. A pop that names a frame not on the stack
-// changes nothing. Entries written under another session id (the session a
+// changes nothing. A move gives the frames of that session's stack that
+// are the moved todo, or under it, their new ids, so that the pops that
+// follow, which name them by those, find them. Entries written under another session id (the session a
 // branch came from) keep their cuts but put nothing on this session's
 // stack: a branch starts at the root.
 func (c *conv) derive() *derived {
@@ -146,6 +148,17 @@ func (c *conv) derive() *derived {
 			st.made[n] = len(st.cuts) - 1
 			if cut.live {
 				s.slides = append(s.slides, len(st.cuts)-1)
+			}
+		case OpMove:
+			// The todo was moved, with the todos under it: the frames that
+			// are among them go by their new ids, and so does what is still
+			// told of a slide in one. Nothing is cut, and what was cut
+			// before keeps the name it was cut under.
+			for k := range s.stack {
+				s.stack[k].id = MovedID(s.stack[k].id, e.Frame, e.To)
+			}
+			for _, i := range s.slides {
+				st.cuts[i].frame = MovedID(st.cuts[i].frame, e.Frame, e.To)
 			}
 		}
 	}

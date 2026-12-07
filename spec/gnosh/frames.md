@@ -121,6 +121,15 @@ its own rows.
    - A pop naming a frame that is not on the stack records nothing. (It
      cannot arise while rule 6 holds: mem pops only what the harness told it
      is on the stack.)
+   - A **move** is the third event (2026-12-07; mem.md §5.1 `f.Top()`, §8.8):
+     a todo was moved, with the todos under it, so their ids changed. It
+     gives the frames of the stack that are that todo, or under it, their new
+     ids, and cuts nothing: the pops that follow name them by the new ids,
+     and each cuts from where its frame was entered under the id it had. It
+     is recorded as a frame entry of its own (`op: "move"`, `frame` the id
+     it had, `to` the one it has): by the call that moved the todo, or, when
+     somebody else moved it, by the session's next call, whose result begins
+     with it.
    - Each distinct slide mark found on a row (§8.6) puts that slide's range
      and its frame back, so "a record derived again from the rows cuts the
      same".

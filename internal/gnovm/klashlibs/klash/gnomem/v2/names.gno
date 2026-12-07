@@ -268,10 +268,18 @@ func (m *Mem) item(name string) *Todo {
 // under a frame below it on the stack, the nearest first. A model in `x`
 // names its todo `x/y` by its last part: a Drop of `slug-lowercase`, the
 // todo being `slug-test-add/slug-lowercase`, was refused, and the call
-// with it (QA, 2026-11-04). Anything else is left as given, for the
-// refusal to name.
+// with it (QA, 2026-11-04). A name an item had before it was moved is the
+// name it has now: a model writes the names it read, and the ones in its
+// context from before a move are the old ones. Anything else is left as
+// given, for the refusal to name.
 func (m *Mem) resolve(name string) string {
-	if name == "" || strings.Contains(name, "/") || m.get(name) != nil {
+	if name == "" || m.get(name) != nil {
+		return name
+	}
+	if n := m.now(name); n != name && m.get(n) != nil {
+		return n
+	}
+	if strings.Contains(name, "/") {
 		return name
 	}
 	for _, f := range m.framesDown() {
@@ -306,6 +314,8 @@ func (m *Mem) miss(name string) string {
 		return "no item named \"\": mem.Show() lists them"
 	case low != name && m.get(low) != nil:
 		return "names are lowercase, typed as printed: `" + low + "`"
+	case m.now(name) != name && m.get(m.now(name)) != nil:
+		return "`" + name + "` was moved: it is `" + m.now(name) + "` now"
 	case strings.Contains(name, "#"):
 		item, thought := splitAddr(name)
 		return "`" + name + "` is a thought's address, not an item's: mem.Thought(" + strconv.Quote(thought) + ") reads it, and mem.Show(" + strconv.Quote(item) + ") shows its frame"

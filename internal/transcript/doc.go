@@ -79,11 +79,16 @@
 // names. A slide records that part of the conversation left the view to
 // make room: "anchor" is the reply whose round stays in front of the cut,
 // "until" the reply the cut ends before, and "frame" the frame whose start
-// was cut (absent for the rounds before the first frame).
+// was cut (absent for the rounds before the first frame). A move records
+// that a frame has a new id, since its todo was moved with the todos under
+// it: "frame" is the id it had and "to" the one it has; the frames of the
+// session's stack that are that one, or under it, go by the new id from
+// there on, and nothing is cut.
 //
 //	{"type":"frame","uuid":"u4","parentUuid":"u3","sessionId":"s","timestamp":"2026-11-13T08:00:05.100200000Z","cwd":"/work/app","v":1,"op":"push","frame":"fix-flaky","label":"fix the flaky test","toolUseId":"call_1"}
 //	{"type":"frame","uuid":"u17","parentUuid":"u16","sessionId":"s","timestamp":"2026-11-13T08:09:41.000000000Z","cwd":"/work/app","v":1,"op":"pop","frame":"fix-flaky","label":"fix the flaky test","result":"the test binds port 0 now; 50 runs pass","toolUseId":"call_5"}
 //	{"type":"frame","uuid":"u30","parentUuid":"u29","sessionId":"s","timestamp":"2026-11-13T08:31:02.000000000Z","cwd":"/work/app","v":1,"op":"slide","frame":"update-readme","anchor":"u19","until":"u27"}
+//	{"type":"frame","uuid":"u31","parentUuid":"u30","sessionId":"s","timestamp":"2026-11-13T08:33:10.000000000Z","cwd":"/work/app","v":1,"to":"rename-port-flag","op":"move","frame":"update-readme/rename-port-flag","toolUseId":"call_9"}
 //
 // A summary entry is text that stands in for the conversation before it.
 // "covers" is the last entry it stands in for; without it, that is

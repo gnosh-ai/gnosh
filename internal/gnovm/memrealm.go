@@ -60,8 +60,9 @@ const memLibPath = "klash/gnomem/v2"
 // whether its todos may be done at once (PARALLEL.md); 6 keeps the order
 // top-level todos were made in, and who entered a todo on the way to one
 // under it (Via); 7 keeps the todo a session goes on with after one it
-// entered from outside it (Resume).
-const memLayout = 7
+// entered from outside it (Resume); 8 moves a todo, and keeps the ids a
+// moved todo had (Mem.moved).
+const memLayout = 8
 
 // memLayoutFiles are the library sources memLayout covers.
 var memLayoutFiles = []string{
@@ -223,6 +224,10 @@ type memStamp struct {
 	// rebuild has not been checked yet (memHost.checkRebuild): one cut
 	// across calls is checked by the call that finishes it.
 	Unchecked bool `json:"unchecked,omitempty"`
+	// Moves says the store holds a move: a todo has had another id, which a
+	// session's stack may still name (memHost.follow). A store without one
+	// is never asked.
+	Moves bool `json:"moves,omitempty"`
 }
 
 // memStampKey keeps the stamp beside gno's own keys.

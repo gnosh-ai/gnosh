@@ -43,6 +43,11 @@ func pushed(id, purpose string)
 // result, holding thoughts thoughts.
 func popped(id, purpose, result string, thoughts int)
 
+// moved tells gnosh this input moved item old, with the items under it, to
+// now: a frame of this input's session's stack that is one of them goes by
+// its new id from here on, in frames() too.
+func moved(old, now string)
+
 // nameMade is the name gnosh made for text, when the agent gave none: its
 // small model's answer, or "" when there is none; the realm checks it and
 // falls back to the text's words.

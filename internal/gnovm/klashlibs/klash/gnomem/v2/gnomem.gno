@@ -30,8 +30,10 @@
 // Everything has a name: a lowercase path, printed in backticks. An item's
 // id is its goal's name, then its steps' names: `release-v2`,
 // `release-v2/bump`, `release-v2/bump/version`. A fact's or a rule's name
-// is any path: `cmd/test`. Names are typed exactly as printed, never reused,
-// and never renamed (an erasure aside).
+// is any path: `cmd/test`. Names are typed exactly as printed and never
+// reused. An item's id says where it is filed, so it changes when the item
+// is moved (move.gno), and the id it had still reaches it; nothing else
+// renames one (an erasure aside).
 //
 // An item is open until it is done, dropped or forgotten, and no open item
 // is ever under a closed one. A condition is a step: an item cannot be done
@@ -85,13 +87,17 @@ func (m *Mem) Bind(title string, replacing ...string) *Frame {
 }
 
 // freeStep is base, or base-2, base-3, …, whichever names no step of
-// parent yet.
+// parent yet, and none that was moved away: the id a moved item had is not
+// given again, since it still reaches that item.
 func (m *Mem) freeStep(parent, base string) string {
-	if m.get(parent+"/"+base) == nil {
+	free := func(n string) bool {
+		return m.get(parent+"/"+n) == nil && m.moved.Get(parent+"/"+n) == nil
+	}
+	if free(base) {
 		return base
 	}
 	for i := 2; ; i++ {
-		if n := base + "-" + strconv.Itoa(i); m.get(parent+"/"+n) == nil {
+		if n := base + "-" + strconv.Itoa(i); free(n) {
 			return n
 		}
 	}

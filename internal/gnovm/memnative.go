@@ -94,7 +94,7 @@ type memOp struct {
 var memNativeGas = gno.NativeGasInfo{Base: 1000, SlopeIdx: -1, SlopeKind: gno.SizeFlat}
 
 func init() {
-	for _, name := range []gno.Name{"caller", "today", "bound", "frames", "fresh", "pushed", "popped", "nameMade", "record", "pending", "find", "holding", "working", "workKnown", "closing", "mayWait", "waitOn", "subAgent", "help", "quote", "jsonString"} {
+	for _, name := range []gno.Name{"caller", "today", "bound", "frames", "fresh", "pushed", "popped", "moved", "nameMade", "record", "pending", "find", "holding", "working", "workKnown", "closing", "mayWait", "waitOn", "subAgent", "help", "quote", "jsonString"} {
 		info := memNativeGas
 		gno.RegisterNativeGas(memLibPath, name, &info)
 	}
@@ -140,6 +140,11 @@ func memNative(name gno.Name) func(*gno.Machine) {
 			ctx := memCallContext(m, "popped")
 			thoughts := m.LastBlock().GetPointerTo(nil, gno.NewValuePathBlock(1, 3, "")).TV.GetInt()
 			*ctx.frames = append(*ctx.frames, MemFrame{Kind: "pop", Id: memArg(m, 0), Purpose: memArg(m, 1), Result: memArg(m, 2), Thoughts: int(thoughts), Session: ctx.caller})
+		}
+	case "moved":
+		return func(m *gno.Machine) {
+			ctx := memCallContext(m, "moved")
+			*ctx.frames = append(*ctx.frames, MemFrame{Kind: "move", Id: memArg(m, 0), To: memArg(m, 1), Session: ctx.caller})
 		}
 	case "nameMade":
 		return func(m *gno.Machine) {
@@ -288,8 +293,9 @@ func memCallContext(m *gno.Machine, native string) memContext {
 }
 
 // stackAfter is stack, a session's frames bottom to top, after events, a
-// call's pushes and pops in order: a push goes on top, and a pop takes its
-// frame off.
+// call's pushes, pops and moves in order: a push goes on top, a pop takes
+// its frame off, and a move gives the frames that are the moved todo, or
+// under it, their new ids.
 func stackAfter(stack []string, events []MemFrame) []string {
 	out := append([]string(nil), stack...)
 	for _, e := range events {
@@ -303,9 +309,25 @@ func stackAfter(stack []string, events []MemFrame) []string {
 					break
 				}
 			}
+		case "move":
+			for i, f := range out {
+				out[i] = movedID(f, e.Id, e.To)
+			}
 		}
 	}
 	return out
+}
+
+// movedID is id after the todo old, with the todos under it, was moved to
+// now: its new id when it is one of them, and id otherwise.
+func movedID(id, old, now string) string {
+	if id == old {
+		return now
+	}
+	if strings.HasPrefix(id, old+"/") {
+		return now + id[len(old):]
+	}
+	return id
 }
 
 // memArg is the native's i'th parameter, a string.
