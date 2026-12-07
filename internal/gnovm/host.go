@@ -739,6 +739,10 @@ type RunResult struct {
 	// MemGoals are the goals a call to mem changed, as its session sees
 	// them, for the session's task list.
 	MemGoals []MemGoal `json:",omitempty"`
+	// MemList is the session's task list as it stands after a call to mem
+	// that changed a todo or the session's stack (gnovm_run hands it to
+	// OnMemList).
+	MemList *MemList `json:",omitempty"`
 	// Erased is what a call to mem erased, for gnosh's own copies of mem's
 	// text (gnovm_run hands it to OnMemErased).
 	Erased *MemErasure `json:",omitempty"`

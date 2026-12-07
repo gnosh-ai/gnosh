@@ -268,7 +268,9 @@ The frame line of every prompt typed inside a todo says so.
 
 You see every pop in the chat as the tool's result (the removed
 rows stay there and in the session's file; only the model's view loses them), the
-frame the agent is in in the task list above the prompt box, `/mem log` lists
+frame the agent is in in the task list above the prompt box (with what it
+filed under that todo, the way back from other work it took up, as "then
+back to", and its other open todos at the top), `/mem log` lists
 each push and pop, and `gnosh -p` prints what a pop took out of the
 context. A frame a session holds is its own: no other session, and not
 `/mem`, closes, drops or takes it; the session pops it, resumed by id if it

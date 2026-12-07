@@ -64,7 +64,7 @@
 // whether the todo the session stands in is fresh (memFresh: IC 6.6); the
 // names for the texts a call keeps without naming them (namer: IC 5.5);
 // the check of a close (checkCloses, closesKept: IC 8); and what a kept
-// call hands back (onMemFrames, onMemGoals, onMemErased, onMemRules: IC
+// call hands back (onMemFrames, onMemList, onMemErased, onMemRules: IC
 // 5.3.4), in that order, under a context that stopping the turn does not
 // cancel. A sub-agent's requests are marked as a sub-agent's (IC 7.2).
 //

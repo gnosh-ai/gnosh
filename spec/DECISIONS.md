@@ -6442,3 +6442,40 @@ or kept with the reason said (27).
     work or other work, and the task list above the prompt shows the
     stack and the plan the last call touched, as before, without the
     mark.
+
+409. **The task list shows every todo the session has open, wherever it
+    filed it, and the way back.** Jae, 7 December 2026, with the Studio
+    session's list under his words: "i asked ssh studio to improve
+    itself while it was doing something else and yet i don't see it in
+    the list". The list was the last top-level todo a call of the
+    session changed, with its direct todos (mem.md §15 as it stood). That
+    session stood five todos deep in the first thing it had been asked:
+    a todo filed under the todo in hand, or under any todo but that
+    first one, was in no line of the list. Item 408 then sent other work
+    to the top, where the list did worse. A todo filed there with
+    mem.Later became the list, as one line, and the line read the frame
+    the session stood in: the new todo was named nowhere, and the task's
+    own lines were gone. One entered there showed alone, and its close
+    left one ticked line while the session was back in its task. Now mem
+    hands back the session's whole list after every kept call that
+    changed a todo or the stack (`mem.Tasks`, `MemList`; `MemLines` maps
+    it). First the task in hand with its todos: the top-level todo the
+    session stands in, and at the root the last one the call changed, as
+    before. After the line that holds the todo the session stands in,
+    the open todos directly under that todo: "under it: …". Then the way
+    back, nearest first, from each todo on the stack that was entered
+    from outside it (item 408's `Resume`): "then back to `id` "words"",
+    in the place of the task's own line when one holds it. Last, the
+    session's other open todos at the top, the newest first, so that
+    what was asked last is in sight when there are more than the list
+    has rows for: those it made or holds. A todo is listed once. A session that is opened again
+    reads its list from mem off its start, as the session and with its
+    stack, a read that keeps nothing; the list its file holds is on the
+    screen until then, and a new session reads nothing. The reminder of
+    mem lists the same lines. Not done: gnosh still files nothing by
+    itself, so what the model kept nowhere is in no list, which the list
+    now says truly by not showing it; a todo the session closed at the
+    top leaves the list, the chat having its pop, where the task's own
+    done todos are ticked and counted; and a todo filed under a todo
+    that is neither the task in hand nor the one the session stands in
+    is not shown.

@@ -911,7 +911,11 @@ a report showed work that never happened.
 
 - "The pop's tool result in the chat, which is the notice; no second row and
   no change to the removed rows in v1."
-- The task list's in-progress line reads "in `id` "purpose"".
+- The task list's in-progress line reads "in `id` "purpose"". A todo the
+  session entered from outside it (other work the user asked for, §7) is
+  followed by "then back to `id` "purpose"" for the todo it goes on with,
+  one line for each step of the way back, and a todo filed under the one
+  in hand reads "under it: …" (`mem.md` §15).
 - `/mem log` lists each push and pop with the entry that made them.
 - The header's context figure drops at the next answer.
 - "Nothing is deleted: you still see all of it, the transcript keeps it, and

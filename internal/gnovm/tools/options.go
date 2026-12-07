@@ -188,6 +188,15 @@ type Options struct {
 	// after OnMemFrames, only when the call changed one.
 	OnMemGoals MemGoalsFunc
 
+	// OnMemList is told the session's task list as it stands after a kept
+	// call to mem that changed a todo or the session's stack: the task in
+	// hand, the open todos under the one the session stands in, the way
+	// back, and its other open todos at the top (MemLines maps it). It is
+	// called after OnMemGoals. Whoever shows a task list takes this one:
+	// OnMemGoals names only what the call changed, and a todo filed
+	// outside the task in hand is in none of its goals' steps.
+	OnMemList MemListFunc
+
 	// OnMemErased is told what a kept call to mem erased, so that gnosh
 	// takes it out of its own copies of mem's text too. It holds the very
 	// text erased: it must never be logged or stored. It is called after

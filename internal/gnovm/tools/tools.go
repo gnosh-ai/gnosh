@@ -125,6 +125,10 @@ type DropParams struct {
 // session sees them: what that session's task list should show.
 type MemGoalsFunc func(ctx context.Context, session string, goals []gnovm.MemGoal)
 
+// MemListFunc is told a session's task list as it stands after a call to
+// mem of that session.
+type MemListFunc func(ctx context.Context, session string, list gnovm.MemList)
+
 // MemFramesFunc is told the frames a call to mem pushed and popped, in
 // order, with the call's id, and answers what the call's result tells the
 // model besides mem's own output: on a pop, what was removed from its
@@ -375,6 +379,9 @@ func (t runTool) run(ctx context.Context, p RunParams, call core.ToolCall, env *
 	kept := context.WithoutCancel(ctx)
 	if o.OnMemGoals != nil && len(res.MemGoals) > 0 {
 		o.OnMemGoals(kept, session, res.MemGoals)
+	}
+	if o.OnMemList != nil && res.MemList != nil {
+		o.OnMemList(kept, session, *res.MemList)
 	}
 	if o.OnMemErased != nil && res.Erased != nil {
 		o.OnMemErased(kept, session, *res.Erased)

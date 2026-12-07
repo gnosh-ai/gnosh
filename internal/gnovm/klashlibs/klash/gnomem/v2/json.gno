@@ -24,6 +24,9 @@ const (
 	maxJSONAsks  = 50
 	maxJSONWords = 50
 	maxJSONSteps = 100
+	// maxJSONTops is how many of a session's other todos at the top
+	// Tasks lists.
+	maxJSONTops = 20
 )
 
 // JSON returns, for gnosh and hooks, the goals with names, or with no names:
@@ -137,6 +140,102 @@ func (m *Mem) JSON(names ...string) string {
 		j.close("}")
 		i++
 		return i == maxShowFacts
+	})
+	j.close("]")
+	j.close("}")
+	return j.String()
+}
+
+// Tasks returns, for gnosh, the task list of the session that calls it, as
+// gnosh shows it above the prompt: the work in hand, and what else the
+// session has open, wherever it filed it.
+//
+//   - goals: the task in hand with its steps, as JSON(name) gives it: the
+//     top-level todo the session stands in, or, standing in none, task
+//     (gnosh names the last one a call of the session changed); none when
+//     there is neither.
+//   - in: the todo the session stands in; "" at the root.
+//   - under: the open todos directly under that one, when they are not the
+//     task's own steps: what was filed under the work in hand.
+//   - back: the way back, nearest first: for each todo on the session's
+//     stack that it entered from outside it (Resume), the todo it goes on
+//     with once that one is closed, while that one is open.
+//   - tops: the session's other open todos at the top, the newest first:
+//     those it made or holds, which are neither the task in hand nor on its
+//     stack. Other work the user asked it for is one of these, or in hand,
+//     and what was asked last is the first of them: of more than gnosh has
+//     rows for, the newest are the ones in sight.
+//
+// A todo is listed once: under, back and tops name nothing that goals shows
+// as a step, but for a step the way back leads to, which gnosh then reads
+// as that.
+func (m *Mem) Tasks(task ...string) string {
+	session := caller()
+	stack := frames()
+	in, t := "", ""
+	if n := len(stack); n > 0 {
+		in = stack[n-1]
+		t = goalOf(in)
+	} else if len(task) > 0 {
+		t = task[0]
+	}
+	var j jsonWriter
+	row := func(name string, it *Todo) {
+		j.open("{")
+		j.field("name", name)
+		j.field("title", it.Title)
+		j.close("}")
+	}
+	j.open("{")
+	j.key("goals")
+	j.open("[")
+	if t != "" && m.get(t) != nil {
+		m.goalJSON(&j, t, true)
+	}
+	j.close("]")
+	j.field("in", in)
+	j.key("under")
+	j.open("[")
+	if in != "" && in != t {
+		n := 0
+		m.eachStep(in, func(step string, s *Todo) bool {
+			if s.Status == "" {
+				row(step, s)
+				n++
+			}
+			return n == maxJSONSteps
+		})
+	}
+	j.close("]")
+	j.key("back")
+	j.open("[")
+	on := map[string]bool{}
+	if t != "" {
+		on[t] = true
+	}
+	for i := len(stack) - 1; i >= 0; i-- {
+		on[goalOf(stack[i])] = true
+		it := m.get(stack[i])
+		if it == nil {
+			continue
+		}
+		if back := m.resumes(it); back != "" {
+			row(back, m.get(back))
+		}
+	}
+	j.close("]")
+	j.key("tops")
+	j.open("[")
+	n := 0
+	m.order.ReverseIterate("", "", func(_ string, v any) bool {
+		name := v.(string)
+		it := m.get(name)
+		if on[name] || it.Status != "" || it.By != session && it.Doing != session {
+			return false
+		}
+		row(name, it)
+		n++
+		return n == maxJSONTops
 	})
 	j.close("]")
 	j.close("}")

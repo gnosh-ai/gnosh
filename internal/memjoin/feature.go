@@ -30,6 +30,12 @@ type Options struct {
 	// joined, when not nil, is shown each session's contribution with the
 	// join behind it. It is for the package's own tests too.
 	joined func(c *app.Contribution, j *join)
+	// refresh, when not nil, is handed the reading of a reopened session's
+	// task list from mem (refreshTasks), to run as it likes. With none the
+	// reading runs on a goroutine of its own, and not at all in a process
+	// that runs the machines itself (InProcess), which is a test's: a test
+	// that wants the reading names when it runs.
+	refresh func(read func())
 }
 
 // The data directory's name under gnosh's own data directory, and the name

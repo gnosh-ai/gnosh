@@ -11,6 +11,7 @@ package gnovmtools
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -33,7 +34,31 @@ type TaskLine struct {
 	AtWork string
 	// State is how far the todo has come.
 	State LineState
+	// Kind says what the line is of the list when it is not a step of the
+	// task in hand, or that task itself (LineStep): see the kinds.
+	Kind LineKind
 }
+
+// LineKind is what a TaskLine is of its list.
+type LineKind string
+
+const (
+	// LineStep is a step of the task in hand, or the task itself when it
+	// has no steps.
+	LineStep LineKind = ""
+	// LineUnder is an open todo directly under the todo the session stands
+	// in, which is not a step of the task: what was filed under the work
+	// in hand.
+	LineUnder LineKind = "under"
+	// LineBack is a todo the session goes on with once it closes one it
+	// entered from outside it: the way back, nearest first. Name is that
+	// todo, and Title its words. A step of the task in hand that the way
+	// back leads into is this line, in the step's place.
+	LineBack LineKind = "back"
+	// LineTop is another open todo of the session's at the top: one it
+	// made or holds, such as other work the user asked for meanwhile.
+	LineTop LineKind = "top"
+)
 
 // LineState is how far the todo of a TaskLine has come, as the session
 // that is shown the list sees it.
@@ -91,6 +116,60 @@ func LineTitle(name, title string) string {
 		return title
 	}
 	return "`" + name[strings.LastIndex(name, "/")+1:] + "`"
+}
+
+// MemLines is list as a session's task list. The task in hand comes first,
+// as MemTodos gives it. The open todos under the todo the session stands in
+// follow the line that holds that todo. Then comes the way back, nearest
+// first, each todo a line of its own unless a step of the task holds it:
+// that step's line then reads as the way back, and is no longer in
+// progress, since the session is not in it now. The session's other open
+// todos at the top come last, the newest first.
+func MemLines(list gnovm.MemList, sessionID string) []TaskLine {
+	var lines []TaskLine
+	if len(list.Goals) > 0 {
+		lines = MemTodos(list.Goals[0], sessionID)
+	}
+	holds := func(l TaskLine, id string) bool {
+		return l.Name != "" && (l.Name == id || strings.HasPrefix(id, l.Name+"/"))
+	}
+	// The line that holds the todo the session stands in: the one in
+	// progress when several do (a session may hold steps it is not in).
+	at := -1
+	for i, l := range lines {
+		if list.In != "" && holds(l, list.In) && (at < 0 || l.State == LineWorking && lines[at].State != LineWorking) {
+			at = i
+		}
+	}
+	if len(list.Under) > 0 {
+		under := make([]TaskLine, 0, len(list.Under))
+		for _, r := range list.Under {
+			title := LineTitle(r.Name, r.Title)
+			under = append(under, TaskLine{Name: r.Name, Title: title, AtWork: title, State: LineOpen, Kind: LineUnder})
+		}
+		after := len(lines)
+		if at >= 0 {
+			after = at + 1
+		}
+		lines = slices.Insert(lines, after, under...)
+	}
+	for _, r := range list.Back {
+		title := LineTitle(r.Name, r.Title)
+		back := TaskLine{Name: r.Name, Title: title, AtWork: title, State: LineOpen, Kind: LineBack}
+		step := slices.IndexFunc(lines, func(l TaskLine) bool {
+			return l.Kind == LineStep && l.State != LineDone && holds(l, r.Name) && !holds(l, list.In)
+		})
+		if step >= 0 {
+			lines[step] = back
+		} else {
+			lines = append(lines, back)
+		}
+	}
+	for _, r := range list.Tops {
+		title := LineTitle(r.Name, r.Title)
+		lines = append(lines, TaskLine{Name: r.Name, Title: title, AtWork: title, State: LineOpen, Kind: LineTop})
+	}
+	return lines
 }
 
 // MemTodos is goal g as a session's todos: its steps, the one this session

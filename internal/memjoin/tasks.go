@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
@@ -14,12 +15,19 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
 
-// taskState is the session's task list: mem's todos for the last task a
-// call of the session changed. mem is the one task list, so this is only
-// ever written from what mem hands back. It is guarded by the join's
-// lock.
+// taskState is the session's task list: the task the session has in hand
+// with its todos, the open todos under the one it stands in, the way back
+// from a todo it entered from outside, and its other open todos at the top
+// (gnovmtools.MemLines). mem is the one task list, so this is only ever
+// written from what mem hands back. It is guarded by the join's lock.
 type taskState struct {
 	list []gnovmtools.TaskLine
+	// seq counts the lists set, so that a list read from mem on the side
+	// (refreshTasks) is not put over one a call of the session brought
+	// meanwhile; closed says the session has ended, and no list read late
+	// is shown to it.
+	seq    int
+	closed bool
 }
 
 // load reads the task list from the session's log: the newest one, the
@@ -44,13 +52,16 @@ type keptLine struct {
 	Title  string `json:"title"`
 	AtWork string `json:"at_work,omitempty"`
 	State  string `json:"state"`
+	// Kind is what the line is of the list when it is not a step of the
+	// task in hand: "under", "back" or "top" (gnovmtools.LineKind).
+	Kind string `json:"kind,omitempty"`
 }
 
 // encodeTasks writes a task list as a session's file keeps it.
 func encodeTasks(list []gnovmtools.TaskLine) string {
 	kept := make([]keptLine, len(list))
 	for i, l := range list {
-		kept[i] = keptLine{Name: l.Name, Title: l.Title, State: l.State.String()}
+		kept[i] = keptLine{Name: l.Name, Title: l.Title, State: l.State.String(), Kind: string(l.Kind)}
 		if l.AtWork != l.Title {
 			kept[i].AtWork = l.AtWork
 		}
@@ -60,8 +71,9 @@ func encodeTasks(list []gnovmtools.TaskLine) string {
 }
 
 // decodeTasks reads a task list as a session's file keeps it. ok is false
-// for a value that is not one: a line with no words and no name, or a
-// state that is none of the three. A list that is not read is not shown;
+// for a value that is not one: a line with no words and no name, a state
+// that is none of the three, or a kind that is none of the four. A list
+// that is not read is not shown;
 // the session's list comes back with its next kept call on mem, which
 // holds it. A line kept with a name and no words is a todo made of a
 // thought, as files written before such a line read by its name kept it,
@@ -75,10 +87,16 @@ func decodeTasks(value string) (list []gnovmtools.TaskLine, ok bool) {
 	for _, k := range kept {
 		state, known := lineState(k.State)
 		title := gnovmtools.LineTitle(k.Name, k.Title)
+		kind := gnovmtools.LineKind(k.Kind)
+		switch kind {
+		case gnovmtools.LineStep, gnovmtools.LineUnder, gnovmtools.LineBack, gnovmtools.LineTop:
+		default:
+			known = false
+		}
 		if title == "" || !known {
 			return nil, false
 		}
-		l := gnovmtools.TaskLine{Name: k.Name, Title: title, AtWork: k.AtWork, State: state}
+		l := gnovmtools.TaskLine{Name: k.Name, Title: title, AtWork: k.AtWork, State: state, Kind: kind}
 		if l.AtWork == "" {
 			l.AtWork = l.Title
 		}
@@ -108,21 +126,26 @@ func taskStatus(s gnovmtools.LineState) string {
 	return app.TaskPending
 }
 
-// onMemGoals is the tools' OnMemGoals slot: a kept call changed top-level
-// todos, and mem hands them back as the calling session sees them. The
-// last of them becomes the session's task list.
+// onMemList is the tools' OnMemList slot: a kept call changed a todo or
+// the session's stack, and mem hands back the session's task list as it
+// stands: the task in hand with its todos, the open todos under the one
+// the session stands in, the way back, and its other open todos at the top.
+// So a todo the session files shows in its list wherever it files it:
+// other work the user asks for meanwhile is a todo at the top, and a list
+// of the task in hand alone never showed it (Jae, 7 December 2026: "i asked
+// ssh studio to improve itself while it was doing something else and yet i
+// don't see it in the list").
 //
 // The front end is handed the list once the call's result is in the log
 // (afterStored), when the frames the call pushed and popped are in force:
 // the line in progress reads the frame the session then stands in. A call
 // whose result the loop stored before the call came back has no such
 // moment to come, and its list is handed over here.
-func (j *join) onMemGoals(_ context.Context, _ string, goals []gnovm.MemGoal) {
-	if len(goals) == 0 || !j.main {
+func (j *join) onMemList(_ context.Context, _ string, list gnovm.MemList) {
+	if !j.main {
 		return
 	}
-	list := gnovmtools.MemTodos(goals[len(goals)-1], j.id)
-	j.setTasks(list)
+	j.setTasks(gnovmtools.MemLines(list, j.id))
 	j.mu.Lock()
 	waiting := len(j.inflight) > 0
 	j.mu.Unlock()
@@ -131,12 +154,67 @@ func (j *join) onMemGoals(_ context.Context, _ string, goals []gnovm.MemGoal) {
 	}
 }
 
+// refreshTasks reads the session's task list from mem as it stands and
+// shows it, for a session that is opened again: its file holds the list of
+// its last call on mem, which an older gnosh may have written without the
+// todos filed outside the task in hand, and which says nothing of what
+// other sessions closed since. It asks mem as the session, with the
+// session's own stack, and changes nothing. task is the task the file's
+// list is of, which is the one in hand while the session stands in none;
+// seq is the count of lists set when the reading was asked for: a list a
+// call of the session brought since then stands, and a session that has
+// ended meanwhile is shown nothing.
+func (j *join) refreshTasks(ctx context.Context, task string, seq int) {
+	c, err := j.client()()
+	if err != nil {
+		return
+	}
+	code := "print(mem.Tasks())"
+	if task != "" {
+		code = "print(mem.Tasks(" + strconv.Quote(task) + "))"
+	}
+	res, err := c.Run(ctx, gnovm.RunRequest{Project: j.project, Session: j.id, Name: gnovm.MemVM, Code: code, Frames: j.memStack(ctx, j.id)})
+	if err != nil || res == nil || res.Err != nil {
+		return
+	}
+	var list gnovm.MemList
+	if json.Unmarshal([]byte(strings.TrimSpace(res.Output)), &list) != nil {
+		return
+	}
+	lines := gnovmtools.MemLines(list, j.id)
+	if len(lines) == 0 {
+		return
+	}
+	j.mu.Lock()
+	stale := j.tasks.seq != seq || j.tasks.closed
+	j.mu.Unlock()
+	if stale {
+		return
+	}
+	j.setTasks(lines)
+	j.show()
+}
+
+// taskOf is the task a list is of: the top-level todo of its first line
+// that is a step of the task in hand, or that task itself; "" for a list
+// that names none (one a file kept before lines had names).
+func taskOf(list []gnovmtools.TaskLine) string {
+	for _, l := range list {
+		if l.Kind == gnovmtools.LineStep && l.Name != "" {
+			name, _, _ := strings.Cut(l.Name, "/")
+			return name
+		}
+	}
+	return ""
+}
+
 // setTasks keeps a task list for the session and writes it to its log, so
 // that a session that is opened again, or copied, has it.
 func (j *join) setTasks(list []gnovmtools.TaskLine) {
 	j.mu.Lock()
 	same := sameTasks(j.tasks.list, list)
 	j.tasks.list = list
+	j.tasks.seq++
 	j.mu.Unlock()
 	if same {
 		return
@@ -157,12 +235,12 @@ func sameTasks(a, b []gnovmtools.TaskLine) bool {
 }
 
 // showTasks hands the front end the session's task list, which it shows
-// under the prompt: mem's todos for the last task a call of the session
-// changed, each with where it stands. While the session stands in a
-// frame, the line in progress that holds that frame reads it: in `id`
-// "purpose". stack is the session's stack as it stands. The front end's
-// task has names of its own for the three parts of a line, and they are
-// filled here.
+// under the prompt: the todos of the task in hand, each with where it
+// stands, and after them what else the session has open (lineWords says
+// how each of those reads). While the session stands in a frame, the line
+// in progress that holds that frame reads it: in `id` "purpose". stack is
+// the session's stack as it stands. The front end's task has names of its
+// own for the three parts of a line, and they are filled here.
 //
 // A session may hold several todos at once (mem's holds: a todo entered
 // on the way, or started), and each is a line in progress; only the one
@@ -203,7 +281,10 @@ func (j *join) showTasks(stack []transcript.Frame) {
 	}
 	tasks := make([]app.Task, 0, len(list))
 	for i, l := range list {
-		task := app.Task{Content: l.Title, ActiveForm: l.AtWork, Status: taskStatus(l.State)}
+		task := app.Task{Content: lineWords(l), ActiveForm: l.AtWork, Status: taskStatus(l.State)}
+		if l.Kind != gnovmtools.LineStep {
+			task.ActiveForm = task.Content
+		}
 		if i == reads && top.ID != "" {
 			task.ActiveForm = fmt.Sprintf("in `%s` %q", top.ID, top.Label)
 			if top.Label == "" {
@@ -215,6 +296,28 @@ func (j *join) showTasks(stack []transcript.Frame) {
 		tasks = append(tasks, task)
 	}
 	j.s.Tasks(tasks)
+}
+
+// lineWords is how a line of the task list reads while it is not the one
+// in progress. A step of the task in hand reads its own words, and so does
+// another todo of the session's at the top. A todo filed under the one the
+// session stands in says so, and the way back reads as mem says it: "then
+// back to", the todo, and its words, so that a todo taken up in the middle
+// of another shows where the session goes on once it is closed.
+func lineWords(l gnovmtools.TaskLine) string {
+	switch l.Kind {
+	case gnovmtools.LineUnder:
+		return "under it: " + l.Title
+	case gnovmtools.LineBack:
+		if l.Name == "" {
+			return "then back to " + l.Title
+		}
+		if l.Title == "" || l.Title == gnovmtools.LineTitle(l.Name, "") {
+			return fmt.Sprintf("then back to `%s`", l.Name)
+		}
+		return fmt.Sprintf("then back to `%s` %q", l.Name, l.Title)
+	}
+	return l.Title
 }
 
 // onMemRules is the tools' OnMemRules slot: a kept call set, changed or

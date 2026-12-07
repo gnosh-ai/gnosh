@@ -186,6 +186,9 @@ func mergeRuns(prev, next *RunResult) *RunResult {
 			out.MemGoals = append(out.MemGoals, g)
 		}
 	}
+	if next.MemList != nil {
+		out.MemList = next.MemList
+	}
 	out.Waits = next.Waits
 	return &out
 }

@@ -496,6 +496,7 @@ are not journaled.
 
 ```go
 func (m *Mem) JSON(names ...string) string   // the summary the harness reads (§8.5)
+func (m *Mem) Tasks(task ...string) string   // the calling session's task list (§15)
 func (m *Mem) Check() string                 // "" when the indexes agree with the items
 func (m *Mem) Has(name string) bool
 func (m *Mem) Bind(title string, replacing ...string) *Frame   // /goal; only as the user
@@ -1396,19 +1397,62 @@ landed; it crosses the harness's tool-output trust line. See
 ## 15. The task list above the prompt
 
 "mem is the one task list": the session's visible task list is only ever
-written from mem. After each kept mem call, the result names the top-level
-todos the call changed, as the calling session sees them (`MemGoal`: name,
-title, status, next, and its direct todos each with name, title, status,
-for, doing). The harness shows the **last** one changed:
+written from mem. After each kept mem call that changed a todo or the
+session's stack, the result carries the session's list as it then stands
+(`MemList`, which is `mem.Tasks` read as the session, with its stack after
+the call), and the harness shows it. Its lines, in order:
 
-- a todo with todos under it: one line per direct todo that is not dropped
-  or forgotten; done ones completed; the one this session holds (or, if it
-  holds none, the one `next` is in) in progress; the rest pending;
-- a todo with none: itself, in progress, or completed when done.
+1. **The task in hand**: the top-level todo the session stands in; at the
+   root, the last one the call changed.
+   - a todo with todos under it: one line per direct todo that is not
+     dropped or forgotten; done ones completed; the one this session holds
+     (or, if it holds none, the one `next` is in) in progress; the rest
+     pending;
+   - a todo with none: itself, in progress, or completed when done.
+2. **Under the one in hand**: after the line that holds the todo the
+   session stands in, one pending line for each open todo directly under
+   that todo, when they are not the task's own direct todos: "under it:"
+   and its words.
+3. **The way back**: for each todo on the session's stack that it entered
+   from outside it (`Resume`), nearest first, the todo it goes on with
+   once that one is closed, while that one is open: a pending line "then
+   back to `id` "words"". When a direct todo of the task in hand holds it,
+   and the session does not stand in that todo, that todo's own line reads
+   so, in its place, and is not in progress.
+4. **The session's other open todos at the top**, the newest first, 20 at
+   most: those it made or holds, which are neither the task in hand nor on
+   its stack; pending lines in their own words. Other work the user asked
+   for meanwhile is one of these, or in hand, and what was asked last is
+   the first of them: the screen has eight rows for the list, and of more
+   todos than that the newest are the ones in sight.
 
-While the session stands in a frame, the in-progress line reads "in `id`
-"purpose"" (FRAMES §7: "the sidebar shows the present frame where it shows
-mem's open work").
+A todo is listed once. While the session stands in a frame, the in-progress
+line that holds it reads "in `id` "purpose"" (FRAMES §7: "the sidebar shows
+the present frame where it shows mem's open work").
+
+Until 2026-12-07 the list was the **last** top-level todo a call changed,
+with its direct todos, and nothing else. A todo filed anywhere else was in
+none of its lines; one filed at the top (`mem.Later`, where other work the
+user asks for goes since that day) became the list, as a single line that
+read the frame the session stood in; and the close of one entered there
+left one ticked line while the session was back in its task. Jae, of a
+session five todos deep in the first thing it had been asked: "i asked ssh
+studio to improve itself while it was doing something else and yet i don't
+see it in the list".
+
+A session that is opened again shows the list its file kept, and reads it
+from mem again off its start: `print(mem.Tasks("task"))` as the session,
+with its stack, a read that keeps nothing. So a list an older build wrote,
+or one from before other sessions closed its todos, is put right before the
+model's next call on mem. A list a call of the session brought meanwhile
+stands, and a new session, with no stack and no list, reads nothing and
+starts nothing.
+
+Left out, and known: a todo the session closed at the top leaves the list
+(the chat has its pop), where the task's own done todos are ticked and
+counted; a todo filed under a todo that is neither the task in hand nor the
+one the session stands in; other sessions' todos; and whatever the model
+kept nowhere, since gnosh files nothing by itself.
 
 `/rewind` leaves mem alone. `/branch` copies the task list, not the goal
 binding.

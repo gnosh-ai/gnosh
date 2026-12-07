@@ -393,6 +393,26 @@ the receipts; the "you are back in" line for a todo at the top, which had
 none; fitting the line into its 110 tokens; and leaving to the model the
 judgment of what is other work.
 
+The same day, with the task list of the Studio's session pasted in the
+middle of it (two open lines, the line in hand five todos deep in the
+first thing that session had been asked, "and 21 tasks done"; the list
+names work of his that is not public, and is left out here):
+
+> i asked ssh studio to improve itself while it was doing something else and yet i don't see it in the list: […] //////// coordinate with it but override it if necessary, fix gnosh
+
+Set: the task list shows every todo the session has open, wherever it
+filed it, and the way back (`spec/DECISIONS.md` item 409). Claude's part:
+finding that the list was the last task a call changed and nothing else,
+so that a todo filed anywhere else was in none of its lines, and that
+item 408's own filing at the top replaced the list with one line; what
+the list holds now and in what order; the words "under it:" and "then
+back to"; reading the list from mem again when a session is opened, so
+that the change shows at the restart; and what is left out. Coordinating
+with the Studio's session went through what both can reach, since no
+Claude session reads the Studio: GitHub's main, fetched before the change
+(nothing of that session's was there), and a note for it in its own
+instruction file, which Jae installs with the build.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

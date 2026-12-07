@@ -35,8 +35,8 @@ const (
 	// it is cleared. The newest one written under the session's own id is
 	// the binding in force.
 	metaGoal = "mem.goal"
-	// metaTasks holds the session's task list as JSON: mem's todos for
-	// the last task a call of the session changed.
+	// metaTasks holds the session's task list as JSON: the lines mem last
+	// handed back for it (taskState).
 	metaTasks = "mem.tasks"
 )
 
@@ -297,7 +297,7 @@ func (j *join) memReminder() string {
 		case gnovmtools.LineWorking:
 			status = "in progress"
 		}
-		todos = append(todos, prompt.Todo{Title: l.Title, Status: status})
+		todos = append(todos, prompt.Todo{Title: lineWords(l), Status: status})
 	}
 	return j.texts.MemReminder(j.frames(), todos)
 }

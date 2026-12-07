@@ -185,7 +185,7 @@ names from the words and refuses nothing as fresh. That is the P0 run.
 | 5.3.1 | Render the result text exactly: value, output, frame clauses, one status line, notes; the two error prefixes; the `Next:` hints; cut at 30,000 characters. | `machines.md` §9.5 | P0 |
 | 5.3.2 | A failure of the code is an **error result** the model reads; it is not a harness error. | | P0 |
 | 5.3.3 | **Keep the frame events with the result**: when `RunResult.Frames` is not empty, store it as the result's metadata under `frames`. The metadata is persisted with the result row and copied when the row is copied. | `frames.md` §3 | P0 |
-| 5.3.4 | **After a kept call, with a context that cancellation does not reach**, in this order: (a) hand the frame events to the frames layer and put the text it returns into the result (§6.2); (b) hand `MemGoals` to the task list (§10); (c) hand `Erased` to the scrubber (§11.2); (d) hand `Rules` to the user notice (§11.1). | `frames.md` §11 | P0 (a); P1 (b–d) |
+| 5.3.4 | **After a kept call, with a context that cancellation does not reach**, in this order: (a) hand the frame events to the frames layer and put the text it returns into the result (§6.2); (b) hand `MemList` to the task list (§10); (c) hand `Erased` to the scrubber (§11.2); (d) hand `Rules` to the user notice (§11.1). | `frames.md` §11 | P0 (a); P1 (b–d) |
 | 5.3.5 | **The close-check loop**: while the result has an error and `Closes`, check the not-yet-approved ones; on a refusal return it as the call's error with no output; else add them to `Checked` (by id and result, and by id with any result) and run the same request again. Afterwards tell the close check whether the call was kept. | `close-check.md` §2 | P1 |
 | 5.3.6 | **A worker that died before replying**: ask `Kept` (a VM) or `KeptFrames` (mem) and say which; for mem, apply the frames as in 5.3.4. | `machines.md` §9.5 | P1 |
 | 5.3.7 | **A waiting call may take minutes.** No tool timeout on `gnovm_run`; the user's cancel ends it. | `peers.md` §10 | P1 |
@@ -346,9 +346,14 @@ the harness specs' to fix).
 
 ## 10. The task list
 
-After a kept mem call, show the last `MemGoal` the call changed as the
-session's task list, by the mapping in `mem.md` §15. The task list is only
-ever written from mem. There is no separate todo tool. (P1)
+After a kept mem call that changed a todo or the session's stack, show the
+`MemList` it carries as the session's task list, by the mapping in `mem.md`
+§15: the task in hand with its todos, the open todos under the one the
+session stands in, the way back, and the session's other open todos at the
+top. When a session is opened again, read the list from mem again
+(`mem.Tasks`, as the session, with its stack) off the session's start. The
+task list is only ever written from mem. There is no separate todo tool.
+(P1)
 
 ---
 
@@ -458,7 +463,7 @@ and what to build:
 | Where | What | Detail | P |
 |---|---|---|---|
 | the chat | every mem call as a `gnovm_run` call headed by its Gno code, with mem's receipt and the pop's clauses as the result; popped rows stay visible, not dimmed or folded | §5.4, `frames.md` §12.10 | P0 (plain); P2 (the header) |
-| the task list above the prompt | mem's todos for the last task a call changed; the frame the session is in | §10, §6.7 | P1 |
+| the task list above the prompt | the todos of the task in hand; the open todos under the one the session stands in; the way back; the session's other open todos at the top; the frame the session is in | §10, §6.7 | P1 |
 | the status area | the start notice (what is due, what waits on the user); "Goal met: …"; goal warnings; rule warnings; "popped `x`: about N tokens…"; "slid `x`…"; an unchecked close; where an erased secret is still shown | §4.10, §6.2.8, §9.8, §11 | P1 |
 | `/mem` | text, as `mem.md` §12 | §12 | P1 |
 | stderr of a non-interactive run | the same notices, one line each | | P1 |

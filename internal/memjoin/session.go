@@ -164,7 +164,7 @@ func (j *join) tools() []core.Tool {
 		CheckCloses: j.checkCloses,
 		ClosesKept:  j.closesKept,
 		OnMemFrames: j.onMemFrames,
-		OnMemGoals:  j.onMemGoals,
+		OnMemList:   j.onMemList,
 		OnMemErased: j.onMemErased,
 		OnMemRules:  j.onMemRules,
 	})
@@ -206,7 +206,8 @@ func (w watched) Run(ctx context.Context, req gnovm.RunRequest) (*gnovm.RunResul
 // has gone out yet. The person is told what is due in mem and what waits
 // on them, whether or not the model brings it up, and the front end is
 // handed where the session stands: a session that is opened again stands
-// where its file says.
+// where its file says, and its task list is then read from mem again
+// (refreshSoon).
 func (j *join) ready(a *agent.Agent) {
 	j.mu.Lock()
 	j.agent = a
@@ -215,6 +216,38 @@ func (j *join) ready(a *agent.Agent) {
 		j.memNotice()
 		j.armGoalFlag()
 		j.show()
+		j.refreshSoon()
+	}
+}
+
+// refreshWait is how long the reading of a reopened session's task list
+// may take: it starts the machines' worker when nothing has yet.
+const refreshWait = time.Minute
+
+// refreshSoon has a reopened session's task list read from mem, off the
+// session's start: the list its file holds is on the screen meanwhile. It
+// is for a session a person looks at, which stands in a todo or has a
+// list: a new session has nothing to read, and starts nothing.
+func (j *join) refreshSoon() {
+	if j.s.Tasks == nil || !j.run || j.ts == nil {
+		return
+	}
+	j.mu.Lock()
+	task, seq := taskOf(j.tasks.list), j.tasks.seq
+	j.mu.Unlock()
+	if task == "" && len(j.ts.Stack()) == 0 {
+		return
+	}
+	read := func() {
+		ctx, cancel := context.WithTimeout(context.Background(), refreshWait)
+		defer cancel()
+		j.refreshTasks(ctx, task, seq)
+	}
+	switch {
+	case j.p.opts.refresh != nil:
+		j.p.opts.refresh(read)
+	case !j.p.opts.InProcess:
+		go read()
 	}
 }
 
@@ -237,6 +270,9 @@ func (j *join) busy(ctx context.Context) func() {
 
 // close is Contribution.Close: the session is ending.
 func (j *join) close(context.Context) {
+	j.mu.Lock()
+	j.tasks.closed = true
+	j.mu.Unlock()
 	j.p.remove(j)
 }
 

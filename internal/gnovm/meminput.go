@@ -98,7 +98,7 @@ func declaresFunc(decls string) bool {
 
 // memReads are mem's calls that return text to show: Fact returns a fact
 // it reads, and "" for one it keeps.
-var memReads = map[string]bool{"Show": true, "Find": true, "JSON": true, "Check": true, "String": true, "Help": true, "Fact": true}
+var memReads = map[string]bool{"Show": true, "Find": true, "JSON": true, "Tasks": true, "Check": true, "String": true, "Help": true, "Fact": true}
 
 // memShown are mem's calls that return a value with a String of its own to
 // show: a Frame, a Thought; and Recall, whose Namables are shown one a

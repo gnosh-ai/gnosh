@@ -132,6 +132,9 @@ type memResult struct {
 	Erased  *MemErasure
 	// Goals are the goals the input changed, as its session sees them.
 	Goals []MemGoal
+	// List is the session's task list as it stands after the input, when
+	// the input changed a todo or the session's stack; nil otherwise.
+	List *MemList
 	// Frames are the frames the input pushed and popped, in order.
 	Frames []MemFrame
 	// Closes are the closes gnosh is to check before the input is kept
@@ -206,6 +209,33 @@ type MemStep struct {
 	// session that started the step.
 	For   string `json:"for"`
 	Doing string `json:"doing"`
+}
+
+// MemList is a session's task list as mem gives it (mem.Tasks, mem.md §15):
+// the work in hand, and what else the session has open, wherever it was
+// filed. gnosh shows it above the prompt.
+type MemList struct {
+	// Goals is the task in hand with its steps: the top-level todo the
+	// session stands in, or, at the root, the last one a call of the
+	// session changed. It holds one goal, or none.
+	Goals []MemGoal `json:"goals"`
+	// In is the todo the session stands in; "" at the root.
+	In string `json:"in"`
+	// Under are the open todos directly under In that are not steps of
+	// the task in hand.
+	Under []MemRow `json:"under"`
+	// Back is the way back, nearest first: the todos the session goes on
+	// with as it closes those it entered from outside them (Todo.Resume).
+	Back []MemRow `json:"back"`
+	// Tops are the session's other open todos at the top, the newest
+	// first.
+	Tops []MemRow `json:"tops"`
+}
+
+// MemRow is a todo of a MemList that is not a step of its task in hand.
+type MemRow struct {
+	Name  string `json:"name"`
+	Title string `json:"title"`
 }
 
 // call runs one input against mem, under mem's lock, and keeps what it
@@ -299,6 +329,9 @@ func (h *memHost) call(ctx context.Context, q memRequest) (memResult, error) {
 	}
 	h.writeStatus(r, j)
 	res.Goals = h.touched(r, caller, call.Ops, mc.working)
+	if who == "agent" && !q.SubAgent && (len(res.Goals) > 0 || len(call.Frames) > 0) {
+		res.List = h.list(r, caller, q.Goal, stackAfter(q.Frames, call.Frames), res.Goals, mc.working)
+	}
 	if hint := nextHint(r, caller, q.Goal, q.Frames, call.Frames, call.NilPush, mc.working, q.SubAgent); hint != "" {
 		res.Output += hint + "\n"
 	}
@@ -367,6 +400,28 @@ func (h *memHost) touched(r *memRealm, caller string, ops []memOp, working func(
 		return nil
 	}
 	return out.Goals
+}
+
+// list is the task list of session caller as it stands with stack, read
+// from the store r now holds (mem.Tasks): the task in hand, the open todos
+// under the one it stands in, the way back, and its other open todos at
+// the top. At the root the task in hand is the last goal the call changed.
+// nil when it cannot be read.
+func (h *memHost) list(r *memRealm, caller, bound string, stack []string, changed []MemGoal, working func(session, id string) bool) *MemList {
+	task := ""
+	if n := len(changed); n > 0 {
+		task = strconv.Quote(changed[n-1].Name)
+	}
+	call, err := r.call("print(mem.Tasks("+task+"))", memContext{caller: caller, bound: bound, stack: stack, working: working})
+	var out MemList
+	if err == nil {
+		err = json.Unmarshal([]byte(call.Output), &out)
+	}
+	if err != nil {
+		slog.Warn("mem's task list could not be read", "error", err)
+		return nil
+	}
+	return &out
 }
 
 // memStatus is status.json: mem.JSON() as gnosh computed it for no session
@@ -960,7 +1015,7 @@ func memRules(ops []memOp) []MemRule {
 func (h *Host) runMem(ctx context.Context, req RunRequest) (*RunResult, error) {
 	start := time.Now()
 	res, err := h.mem(req.Project).call(ctx, memRequest{Code: req.Code, Session: req.Session, Req: req.Req, Goal: req.Goal, Frames: req.Frames, Fresh: req.Fresh, Names: req.Names, Pipe: req.WaitPipe, SubAgent: req.SubAgent, CheckCloses: req.CheckCloses, Checked: req.Checked, Run: true})
-	out := &RunResult{VM: MemVM, Output: res.Output, Journaled: res.Seq > 0, Seq: res.Seq, Notes: res.Notes, Wall: time.Since(start), MemGoals: res.Goals, Erased: res.Erased, Frames: res.Frames, Waits: res.Waits, Closes: res.Closes}
+	out := &RunResult{VM: MemVM, Output: res.Output, Journaled: res.Seq > 0, Seq: res.Seq, Notes: res.Notes, Wall: time.Since(start), MemGoals: res.Goals, MemList: res.List, Erased: res.Erased, Frames: res.Frames, Waits: res.Waits, Closes: res.Closes}
 	if res.Seq > 0 {
 		out.Rules = memRules(res.Ops)
 	}
