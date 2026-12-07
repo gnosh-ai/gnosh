@@ -323,6 +323,17 @@ type live struct {
 	// restartWait is the restart that waits for what would be stopped by
 	// it to end, and what guards it (restartwait.go).
 	restartWait restartWaits
+	// sandboxed says the session's commands run in the sandbox, whose
+	// proxy and folders are the session's own: a restart then carries none
+	// of them over (handover.go). handoverTaken says the session took the
+	// background commands of the gnosh before it over, and handoverLost
+	// what did not come through, until the model is told (handoverTold).
+	sandboxed     bool
+	handoverTaken bool
+	handoverLost  []string
+	// handoverDone says the session that took them over came to open: it
+	// follows them from then on as its own.
+	handoverDone bool
 	// bgEnding counts the sub-agents of the background that have ended
 	// and whose report is on its way to the model (bgagent.go).
 	bgEnding atomic.Int32
@@ -709,6 +720,7 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 	l.whatsNew()
 	l.movedHere()
 	l.treeMoved()
+	l.handoverTold()
 	l.restartedAtCall()
 	l.watchRestart()
 	return l, nil
@@ -1572,7 +1584,7 @@ func (l *live) close(reason string) {
 		}
 		// The sub-agents in the background stop first: they use the shell.
 		l.stopBackgroundAgents(15 * time.Second)
-		l.closeShell()
+		l.endShell()
 		if l.hooks != nil && l.hooks.r != nil {
 			// The hooks still running in the background are stopped.
 			l.hooks.r.Close(10 * time.Second)

@@ -3,6 +3,7 @@ package shelltool
 import (
 	"fmt"
 	"sync"
+	"time"
 )
 
 // notifier passes the news that background commands have ended to
@@ -17,6 +18,9 @@ type notifier struct {
 	queue  []*job
 	busy   bool // a goroutine is working through queue
 	closed bool
+	// held says the news is kept and not passed on (hold), until release:
+	// what is queued meanwhile stays queued.
+	held bool
 }
 
 // newNotifier makes a notifier that calls fn, which may be nil.
@@ -36,7 +40,38 @@ func (n *notifier) send(j *job) {
 		return
 	}
 	n.queue = append(n.queue, j)
-	if !n.busy {
+	if !n.busy && !n.held {
+		n.busy = true
+		n.wg.Add(1)
+		go n.work()
+	}
+}
+
+// hold keeps the news from being passed on from now: what ends meanwhile
+// is queued, and stays unannounced. It returns once no call of the
+// callback is under way, or after wait at the most.
+func (n *notifier) hold(wait time.Duration) {
+	n.mu.Lock()
+	n.held = true
+	n.mu.Unlock()
+	deadline := time.Now().Add(wait)
+	for {
+		n.mu.Lock()
+		busy := n.busy
+		n.mu.Unlock()
+		if !busy || time.Now().After(deadline) {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// release ends hold: the news that waits is passed on.
+func (n *notifier) release() {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.held = false
+	if !n.busy && !n.closed && len(n.queue) > 0 {
 		n.busy = true
 		n.wg.Add(1)
 		go n.work()
@@ -48,7 +83,7 @@ func (n *notifier) work() {
 	defer n.wg.Done()
 	for {
 		n.mu.Lock()
-		if n.closed || len(n.queue) == 0 {
+		if n.closed || n.held || len(n.queue) == 0 {
 			n.busy = false
 			n.mu.Unlock()
 			return
@@ -65,11 +100,11 @@ func (n *notifier) work() {
 }
 
 // telling reports whether news waits to be passed on, or the callback is
-// being told now.
+// being told now. News that is held (hold) is not on its way anywhere.
 func (n *notifier) telling() bool {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	return n.busy || len(n.queue) > 0
+	return n.busy || (len(n.queue) > 0 && !n.held)
 }
 
 // close drops whatever is queued. No new call to the callback starts after

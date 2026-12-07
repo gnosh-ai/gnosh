@@ -59,6 +59,10 @@ type Task struct {
 	// (core.ToolEnv.SessionID of a sub-agent's call), or "" when the
 	// session's own model did.
 	Owner string
+	// HandsOver says a command that runs would run on through a handover
+	// (Manager.HandOver): it is this machine's, outside the sandbox, and
+	// not a Monitor's.
+	HandsOver bool
 }
 
 // Ended is the news that a background command has ended, as Options.OnEnd
@@ -88,10 +92,12 @@ func (j *job) task(now time.Time) Task {
 		Started:     j.started,
 		Duration:    now.Sub(j.started),
 		Running:     true,
-		Monitor:     j.mon != nil,
+		Monitor:     j.mon != nil || j.watched,
 		Owner:       j.owner,
 	}
-	if e := j.ending(); e != nil {
+	e := j.ending()
+	t.HandsOver = e == nil && j.handsOver()
+	if e != nil {
 		t.Running = false
 		t.Announced = j.isAnnounced()
 		t.Duration = e.at.Sub(j.started)
@@ -338,7 +344,7 @@ func (t stopTool) Run(ctx context.Context, call core.ToolCall, env *core.ToolEnv
 	unread := total - j.offset
 	j.readMu.Unlock()
 	switch {
-	case j.mon != nil:
+	case j.mon != nil || j.watched:
 		// A Monitor's lines came as notes, not by reading: what is left
 		// of them is in the file.
 		text += fmt.Sprintf(" Everything it printed is in %s.", j.out.path)

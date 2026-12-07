@@ -283,11 +283,12 @@ Built:
   pushes the conversation out of the server's cache.
 
 In a session, Claude Code's commands work as there: `/help`, `/clear`,
-`/restart` (gnosh starts again in the same session; asked for while a turn or
-a background command runs, it waits and happens by itself when they have
-ended, and nothing is stopped for it; a session also starts again by itself
-in a newer build once one is installed, when nothing runs in it and nothing
-is typed, which it says), `/background` (the session goes
+`/restart` (gnosh starts again in the same session, and a command that runs
+in the background runs on through it, with its output and its id; asked for
+while a turn, a sub-agent or a Monitor runs, it waits and happens by itself
+when they have ended, and nothing is stopped for it; a session also starts
+again by itself in a newer build once one is installed, when no turn runs
+and nothing is typed, which it says), `/background` (the session goes
 on without the terminal, as a run of its own on the prompt given), `/fork` (a
 copy of the conversation works on the prompt in the background while this
 session goes on), `/subtask` (as `/fork`, and what the copy answers comes

@@ -74,6 +74,12 @@ type Manager struct {
 	kept      []keptFile      // output files of finished foreground commands, oldest first
 	keptBytes int64           // how much disk those files take
 	capRuns   map[string]int  // the model's commands let run, by the text of Options.ScriptCaps they hold
+	// handoff is what the manager handed over (HandOver), once it has: its
+	// commands are then the handover's to stop, or another gnosh's.
+	handoff *Handoff
+	// keepOutput has Close leave the output files where they are
+	// (CloseKeepingOutput).
+	keepOutput bool
 
 	wg sync.WaitGroup // every goroutine the manager has started
 
@@ -460,8 +466,26 @@ func (m *Manager) Close() error {
 	return m.closeErr
 }
 
+// CloseKeepingOutput is Close, but the output files stay where they are:
+// for a program that stayed with the commands of a session that is gone
+// (the app's keepCarried), whose output nobody has read yet.
+func (m *Manager) CloseKeepingOutput() error {
+	m.mu.Lock()
+	m.keepOutput = true
+	m.mu.Unlock()
+	return m.Close()
+}
+
 func (m *Manager) close() error {
 	m.mu.Lock()
+	if h := m.handoff; h != nil {
+		// Handed over: what it named is stopped by the handover, unless
+		// another gnosh has taken it.
+		m.mu.Unlock()
+		h.Abandon()
+		m.notes.close()
+		return nil
+	}
 	m.closed = true
 	running := make([]*job, 0, len(m.running))
 	for j := range m.running {
@@ -519,6 +543,9 @@ func (m *Manager) close() error {
 
 	m.mu.Lock()
 	dir := m.dir
+	if m.keepOutput {
+		dir = ""
+	}
 	m.mu.Unlock()
 	if dir != "" {
 		if err := os.RemoveAll(dir); err != nil {

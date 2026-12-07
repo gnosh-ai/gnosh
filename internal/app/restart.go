@@ -60,8 +60,20 @@ func (p *program) relaunch(args []string) int {
 		}
 	}
 	env := append(slices.Clone(p.o.Environ), RestartedEnv+"="+firstOf(buildinfo.BuildID, "1"))
-	err := p.o.Relaunch(args, append(env, p.movingEnv()...))
+	env = append(env, p.movingEnv()...)
+	// The commands the session ran in the background are let go of now,
+	// with everything else closed, and handed to the gnosh that starts
+	// (handover.go).
+	handoff, file := p.handOver()
+	if handoff != nil {
+		env = append(env, HandoffEnv+"="+file)
+	}
+	err := p.o.Relaunch(args, env)
 	p.errf("gnosh could not start again (%v). The session is kept: gnosh %s opens it again.", err, shellquote.Words(args))
+	if handoff != nil {
+		// No gnosh took the commands over: this one stays with them.
+		p.takeBack(file)
+	}
 	return cli.ExitFailure
 }
 
@@ -107,27 +119,34 @@ func (l *live) slashRestart(ctx context.Context, c *SlashContext) error {
 	if l.p.o.Relaunch == nil {
 		return errors.New("this gnosh cannot start itself again. /exit ends the session, and " + l.info().Resume + " opens it again")
 	}
-	if holds := l.restartHolds(); len(holds) > 0 {
+	// A command in the background runs on through the restart where gnosh
+	// can carry it over (handover.go), and is then nothing to wait for.
+	carry := l.planHandover(true)
+	if holds := l.restartHoldsWith(carry); len(holds) > 0 {
+		l.unplanHandover(carry)
 		l.waitToRestart(waitingRestart{})
 		c.Say("gnosh starts again in this session by itself once this has ended: " + strings.Join(holds, ", ") + ". Nothing is stopped for it; /tasks stop <id> ends a command sooner." + l.loopEndsNote())
 		return nil
 	}
 	args, err := l.goOnWith()
 	if err != nil {
+		l.unplanHandover(carry)
 		return err
 	}
+	carried := carriedNote(l.carriedWork(carry))
 	p := l.p
 	p.restartMu.Lock()
 	p.restart = args
+	p.handing = carry
 	l.carryTreeLocked()
 	p.restartMu.Unlock()
 	l.restartWait.mu.Lock()
 	l.restartWait.want = nil
 	l.restartWait.mu.Unlock()
 	if p.newBuild() {
-		c.Say("gnosh starts again, the newer one, in this session." + l.loopEndsNote())
+		c.Say("gnosh starts again, the newer one, in this session." + carried + l.loopEndsNote())
 	} else {
-		c.Say("gnosh starts again, in this session." + l.loopEndsNote())
+		c.Say("gnosh starts again, in this session." + carried + l.loopEndsNote())
 	}
 	return nil
 }

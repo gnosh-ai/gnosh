@@ -1010,9 +1010,11 @@ func (l *live) turnEnded(ctx context.Context, res agent.TurnResult) {
 
 // sessionEnd is what happens when the session closes, in the order the
 // specs give: every command the session started is stopped, with what
-// those commands started, and then the SessionEnd hooks run.
+// those commands started, and then the SessionEnd hooks run. (A session
+// that closes for a restart that carries its background commands over
+// stops none: endShell.)
 func (l *live) sessionEnd(ctx context.Context, info agent.EndInfo) {
-	l.closeShell()
+	l.endShell()
 	if !l.hooks.has(hooks.SessionEnd) {
 		return
 	}

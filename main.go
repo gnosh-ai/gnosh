@@ -27,6 +27,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/gnovm"
 	"github.com/gnosh-ai/gnosh/internal/relay"
 	"github.com/gnosh-ai/gnosh/internal/sandbox"
+	"github.com/gnosh-ai/gnosh/internal/tools/shelltool"
 	"github.com/gnosh-ai/gnosh/internal/ui"
 )
 
@@ -49,6 +50,13 @@ func main() {
 		// filter that refuses the command new Unix sockets and becoming
 		// the command (internal/sandbox): nothing else is read.
 		os.Exit(sandbox.FilterMain(os.Args[2:]))
+	}
+	if shelltool.IsHandoverCheck(os.Args[1:]) {
+		// The same program again, asked by a gnosh about to start again
+		// from this file whether its background commands would run on:
+		// it tries, and says (internal/tools/shelltool). Nothing else is
+		// read.
+		os.Exit(shelltool.HandoverCheckMain(os.Args[1:]))
 	}
 	if len(os.Args) > 1 && os.Args[1] == "ssh" && !sshHelp(os.Args[2:]) {
 		// gnosh ssh: every word after ssh is ssh's, so nothing else is
@@ -77,6 +85,7 @@ func main() {
 	_ = os.Unsetenv(app.MovedEnv)
 	_ = os.Unsetenv(app.TreeMoveEnv)
 	_ = os.Unsetenv(app.AsksEnv)
+	_ = os.Unsetenv(app.HandoffEnv)
 	os.Exit(app.Main(context.Background(), app.Options{
 		Args:             os.Args[1:],
 		Stdin:            os.Stdin,

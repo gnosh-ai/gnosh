@@ -429,6 +429,25 @@ holding back for a /loop; the words; and saying what is left: a command
 in the background does not yet outlive a restart, so a restart waits for
 it.
 
+The same words, their second half ("nor to kill tasks"), the same day.
+Claude had offered to make a command in the background outlive a restart
+and asked him for a "go"; he said nothing to that, and ran the scripts he
+had been given. Claude went on without the word: the half of his sentence
+that a waiting restart does not meet is the command that runs for hours.
+
+Set: a command in the background runs on through a restart
+(`spec/DECISIONS.md` item 411). Claude's part, all of it: handing the
+output pipe and the shell to the gnosh that starts in place of the
+process, rather than waiting for the command or running it under a keeper
+of its own; what goes with it (what ended, the news not yet told, what
+finished commands left running) and what does not (a Monitor, the
+sandbox, a sub-agent); the file that is the handover; asking the program
+file first, by having it do a handover there and then
+(`gnosh --handover-check=1`), so that an older gnosh, or a system on which
+it does not work, is restarted into as before; staying with the commands,
+and keeping their output, when a restart fails; leaving the Restart
+tool's description alone, so that the model's cache stays; and the words.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

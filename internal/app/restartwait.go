@@ -77,8 +77,15 @@ func (l *live) restartEvery() time.Duration {
 
 // restartHolds lists what a restart would stop or lose now: a turn that
 // runs, work in the background, and what the person sent that the model
-// has not read.
+// has not read. A command in the background that a restart carries over
+// (handover.go) is not among it.
 func (l *live) restartHolds() []string {
+	return l.restartHoldsWith(l.carries(true))
+}
+
+// restartHoldsWith is restartHolds for a restart that carries the
+// session's background commands over, or does not (carry).
+func (l *live) restartHoldsWith(carry bool) []string {
 	var holds []string
 	if l.agent == nil {
 		return holds
@@ -87,12 +94,14 @@ func (l *live) restartHolds() []string {
 	if st.Busy {
 		holds = append(holds, "the turn that runs")
 	}
-	holds = append(holds, l.runningWork()...)
+	holds = append(holds, l.heldWork(carry)...)
 	// What has ended in the background, and the model has not been told
 	// of yet: its end comes to the model as a turn of its own, and a
 	// session that closed first would lose it (a command's end), or the
-	// whole of it (a sub-agent's report).
-	if l.shell != nil {
+	// whole of it (a sub-agent's report). (A restart that carries the
+	// commands over carries the news of their ends too, held from the
+	// moment the restart is set: planHandover.)
+	if l.shell != nil && !carry {
 		for _, t := range l.shell.Tasks() {
 			if !t.Running && !t.Announced {
 				holds = append(holds, t.ID+", which has ended and is still to be told of")
@@ -181,6 +190,11 @@ func (l *live) offerRestart() {
 		return
 	}
 	r := &l.restartWait
+	// Whether a restart carries the background commands over is asked
+	// here, before the lock: the program file may take a moment to say
+	// (handsOverTo), and the front end's RestartNow must not wait on it.
+	// It is asked only when a restart is wanted, or about to be.
+	carry := (l.restartWaiting() || l.p.newBuild()) && l.carries(true)
 	r.mu.Lock()
 	if r.want == nil && l.p.newBuild() {
 		// Its own: gnosh goes over to the newer one, unless a self-paced
@@ -207,7 +221,11 @@ func (l *live) offerRestart() {
 		r.want = &waitingRestart{own: true}
 		if l.newBuildSaid.CompareAndSwap(false, true) {
 			r.mu.Unlock()
-			l.notice(agent.LevelInfo, "restart", "A newer gnosh has been installed since this one started: this session starts again in it by itself, once nothing runs in it and nothing is typed. Nothing is stopped for it.")
+			if carried := l.carriedWork(carry); len(carried) > 0 {
+				l.notice(agent.LevelInfo, "restart", "A newer gnosh has been installed since this one started: this session starts again in it by itself, once no turn runs and nothing is typed. Nothing is stopped for it."+carriedNote(carried))
+			} else {
+				l.notice(agent.LevelInfo, "restart", "A newer gnosh has been installed since this one started: this session starts again in it by itself, once nothing runs in it and nothing is typed. Nothing is stopped for it.")
+			}
 			r.mu.Lock()
 		}
 	}
@@ -215,7 +233,7 @@ func (l *live) offerRestart() {
 		r.mu.Unlock()
 		return
 	}
-	if len(l.restartHolds()) > 0 || r.want.own && l.currentLoop() != nil {
+	if len(l.restartHoldsWith(carry)) > 0 || r.want.own && l.currentLoop() != nil {
 		// It waits: for what runs to end, or, gnosh's own, for the
 		// person's /loop.
 		r.mu.Unlock()
@@ -272,33 +290,46 @@ func (l *live) restartNow() (why string, ok bool) {
 	r.offered = false
 	want := r.want
 	r.mu.Unlock()
-	if want == nil || l.closing.Load() || l.p.o.Relaunch == nil || len(l.restartHolds()) > 0 {
+	if want == nil || l.closing.Load() || l.p.o.Relaunch == nil {
+		return "", false
+	}
+	// (What the program file said of a handover is known by now:
+	// offerRestart asked, and the front end is not kept waiting.)
+	carry := l.planHandover(false)
+	if len(l.restartHoldsWith(carry)) > 0 {
+		l.unplanHandover(carry)
 		return "", false
 	}
 	newer := l.p.newBuild()
 	if want.own {
 		if !newer {
 			// The file is as it was again: there is nothing to go over to.
+			l.unplanHandover(carry)
 			l.dropRestart(want)
 			return "", false
 		}
 		if l.currentLoop() != nil {
+			l.unplanHandover(carry)
 			return "", false
 		}
 		if err := l.tryProgram(); err != nil {
+			l.unplanHandover(carry)
 			l.dropRestart(want)
 			return "", false
 		}
 	}
 	args, err := l.goOnWith()
 	if err != nil {
+		l.unplanHandover(carry)
 		l.dropRestart(want)
 		l.notice(agent.LevelWarning, "restart", "gnosh did not start again: "+err.Error()+".")
 		return "", false
 	}
+	carried := carriedNote(l.carriedWork(carry))
 	p := l.p
 	p.restartMu.Lock()
 	p.restart = args
+	p.handing = carry
 	if want.asked != "" {
 		p.restartAsking = want.asked
 	}
@@ -319,7 +350,7 @@ func (l *live) restartNow() (why string, ok bool) {
 	default:
 		why = "gnosh starts again, in this session: what /restart waited for has ended."
 	}
-	return why + l.loopEndsNote(), true
+	return why + carried + l.loopEndsNote(), true
 }
 
 // dropRestart takes the restart that waits off, when it is still w.

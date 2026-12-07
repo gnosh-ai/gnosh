@@ -118,6 +118,10 @@ func (l *live) buildTools() error {
 		// sleep in the foreground. It goes on together with that test.
 	}
 	l.shell = shelltool.New(so)
+	l.sandboxed = so.Sandbox != nil
+	// What the gnosh this one took over from left running in the
+	// background, when it is this session's (handover.go).
+	l.takeHandover()
 	all = append(all, l.wrapStop(l.shell.Tools())...)
 	if len(l.cfg.LSPServers) > 0 {
 		// (Only with a language server named: lsp.go.)

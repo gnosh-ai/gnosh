@@ -56,6 +56,10 @@ const (
 	endStopped                      // the stop tool stopped it
 	endClosed                       // the manager was closed
 	endOutputLimit                  // it printed too much
+	// endHanded is not an end: the command runs on, and the goroutine that
+	// saw it through lets go of it, for the gnosh that takes over
+	// (handover.go). No ending records it.
+	endHanded
 )
 
 // String returns the reason as results and Task spell it.
@@ -125,7 +129,14 @@ type job struct {
 
 	spool int64 // how much of the output the output file may hold, when the command has a limit of its own; 0 for the manager's
 
-	cmd     *exec.Cmd
+	cmd *exec.Cmd
+	// taken says the command was started by another gnosh, which this one
+	// took over from (handover.go): it has no cmd, and exit is how its
+	// shell exited, set before exited closes (nil when that could not be
+	// read).
+	taken   bool
+	exit    *exitStatus
+	watched bool     // taken over as a Monitor's command that had ended
 	pid     int      // the shell's process id, which is also its process group and its session
 	pipe    *os.File // our end of the pipe the command's output comes through
 	out     *output
@@ -157,12 +168,26 @@ type job struct {
 	pumped chan struct{}  // closed once no more output will be read
 	done   chan struct{}  // closed once end is set
 
+	// For a handover (handover.go): hand asks the goroutine that sees a
+	// background command through to let go of it, and parked is closed
+	// once it has; handing tells the pump to stop reading and leave the
+	// pipe open, and paused is closed once it has.
+	hand    chan struct{}
+	parked  chan struct{}
+	handing atomic.Bool
+	paused  chan struct{}
+
 	waitErr error // from waiting for the shell; set before exited closes
 
 	mu        sync.Mutex
 	id        string  // its background id; empty while it is a foreground command
 	end       *ending // how it ended; nil while it runs
 	announced bool    // the model has been shown that it ended, or will not be
+	// limit is how long the command may run in the background, 0 for as
+	// long as it likes, and until when that time is up (on the wall's
+	// clock, which another process reads the same).
+	limit time.Duration
+	until time.Time
 
 	readMu sync.Mutex // one reader of new output at a time
 	offset int64      // how much of the output has been returned to the model
@@ -183,6 +208,9 @@ func newJob(m *Manager, a bashArgs, dir string) *job {
 		exited:      make(chan struct{}),
 		pumped:      make(chan struct{}),
 		done:        make(chan struct{}),
+		hand:        make(chan struct{}),
+		parked:      make(chan struct{}),
+		paused:      make(chan struct{}),
 	}
 }
 
@@ -329,18 +357,29 @@ func (j *job) startError(err error) error {
 // process that holds the other end has closed it, or until our end is
 // closed.
 func (j *job) pump() {
-	// These run from the last to the first: the pipe and the file are
-	// closed, then pumped says so, then the manager takes the command off
-	// its list of those still holding a pipe.
 	defer j.m.wg.Done()
-	defer j.m.settle(j)
-	defer close(j.pumped)
-	defer j.out.closeFile()
-	defer j.pipe.Close()
+	handed := false
+	defer func() {
+		if handed {
+			// The command is handed over (handover.go): our end of the
+			// pipe stays open, and what is in it stays there, for the
+			// gnosh that takes over.
+			close(j.paused)
+			return
+		}
+		// The pipe and the file are closed, then pumped says so, then the
+		// manager takes the command off its list of those still holding a
+		// pipe.
+		j.pipe.Close()
+		j.out.closeFile()
+		close(j.pumped)
+		j.m.settle(j)
+	}()
 	if j.m.pumpDelay > 0 {
 		time.Sleep(j.m.pumpDelay)
 	}
 	j.readOutput(make([]byte, pumpBufferBytes))
+	handed = j.handing.Load()
 }
 
 // take takes in a piece of the command's output: into the output, to
@@ -361,6 +400,34 @@ func (j *job) reap() {
 	defer j.m.wg.Done()
 	j.waitErr = j.cmd.Wait()
 	close(j.exited)
+}
+
+// exitStatus is how a shell exited: its exit code, 128+n when signal n
+// killed it, and that signal, or 0.
+type exitStatus struct {
+	code int
+	sig  syscall.Signal
+}
+
+// exitStatus is how the command's shell exited, once it has been reaped;
+// ok is false when its status could not be read.
+func (j *job) exitStatus() (st exitStatus, ok bool) {
+	if j.cmd == nil {
+		if j.exit == nil {
+			return exitStatus{code: -1}, false
+		}
+		return *j.exit, true
+	}
+	ps := j.cmd.ProcessState
+	if ps == nil {
+		return exitStatus{code: -1}, false
+	}
+	st.code = ps.ExitCode()
+	if ws, isStatus := ps.Sys().(syscall.WaitStatus); isStatus && ws.Signaled() {
+		st.sig = ws.Signal()
+		st.code = 128 + int(st.sig)
+	}
+	return st, true
 }
 
 // ask requests that the command be stopped, for the reason given. Only the
@@ -421,13 +488,34 @@ func (j *job) attend(ctx context.Context, limit time.Duration) attended {
 // run from now, or 0 for as long as it likes. It returns when the command
 // has ended and the news of it has been passed on.
 func (j *job) background(limit time.Duration) {
-	var timeout <-chan time.Time
+	j.mu.Lock()
+	j.limit, j.until = limit, time.Time{}
 	if limit > 0 {
-		timer := time.NewTimer(limit)
+		j.until = time.Now().Add(limit)
+	}
+	j.mu.Unlock()
+	j.seeThrough()
+}
+
+// seeThrough is background for a command whose time in the background is
+// set: one that goes there now, or one taken over from another gnosh, whose
+// time runs on from where it was. It returns without a word when the
+// command is handed over in its turn.
+func (j *job) seeThrough() {
+	j.mu.Lock()
+	limit, until := j.limit, j.until
+	j.mu.Unlock()
+	var timeout <-chan time.Time
+	if !until.IsZero() {
+		timer := time.NewTimer(max(time.Until(until), 0))
 		defer timer.Stop()
 		timeout = timer.C
 	}
 	why, _ := j.await(context.Background(), timeout, nil)
+	if why == endHanded {
+		close(j.parked)
+		return
+	}
 	j.finish(why, limit)
 	if j.mon != nil {
 		// A watched command's last lines go before the news of its end:
@@ -455,6 +543,8 @@ func (j *job) await(ctx context.Context, timeout <-chan time.Time, move <-chan s
 		why = endTimeout
 	case <-move:
 		moved = true
+	case <-j.hand:
+		why = endHanded
 	}
 	// A command that has just ended by itself is not stopped, timed out or
 	// moved, even if the other news came in the same instant.
@@ -507,12 +597,8 @@ func (j *job) finish(why endReason, limit time.Duration) {
 
 	e.code = -1
 	if e.reaped = closed(j.exited); e.reaped {
-		if st := j.cmd.ProcessState; st != nil {
-			e.code = st.ExitCode()
-			if ws, ok := st.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
-				e.sig = ws.Signal()
-				e.code = 128 + int(e.sig)
-			}
+		if st, ok := j.exitStatus(); ok {
+			e.code, e.sig = st.code, st.sig
 		} else {
 			e.waitErr = j.waitErr
 		}

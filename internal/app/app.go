@@ -16,6 +16,7 @@ import (
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/cli"
+	"github.com/gnosh-ai/gnosh/internal/tools/shelltool"
 	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
 
@@ -89,6 +90,13 @@ type Options struct {
 	// is to start again: whether a newer gnosh was installed, or what a
 	// restart waits for has ended. Zero means every five seconds.
 	RestartLook time.Duration
+	// HandsOver, when not nil, says whether the program file at program
+	// takes the session's background commands over when gnosh starts again
+	// from it (handover.go): nil when it does. A session asks before a
+	// restart with a command running in the background; when the answer is
+	// no, the restart waits for the command instead. Nil means the program
+	// is run with shelltool.HandoverCheckFlag, which tries a handover.
+	HandsOver func(program string) error
 	// Detach, when not nil, starts the program file at Executable with
 	// these arguments as a process of its own, which goes on when this
 	// one and its terminal are gone, writing what it prints to the file at
@@ -191,6 +199,26 @@ type program struct {
 	// restartReason, until the model has been told (restartedAtCall).
 	restartCalled bool
 	restartReason string
+	// handing says the restart that was asked for carries the session's
+	// background commands over (handover.go), and handed is the session's
+	// shell manager once the session has closed for it: kept open, its
+	// commands running, until the program starts again. Both are guarded
+	// by restartMu. handoff is what the gnosh this one took over from
+	// handed it (HandoffEnv), until the session takes it up, and
+	// handoffErr why it could not be read.
+	handing    bool
+	handed     *handedShell
+	handoff    *shelltool.Handoff
+	handoffErr error
+	// orphans is the shell manager of a session that took background
+	// commands over and then did not come to open: the program stays with
+	// them until they have ended (keepCarried).
+	orphans *shelltool.Manager
+	// handsOver are the program files asked whether a handover to them
+	// works (Options.HandsOver), each as its path and programKey: nil for
+	// one that said yes.
+	handsOverMu sync.Mutex
+	handsOver   map[string]error
 	// runs are the /fork and /subtask runs a session of this program
 	// started and watches, by id (*watchedRun): kept here, and watched
 	// again, when the session is opened again (a rewind), so that a
@@ -308,6 +336,7 @@ func Main(ctx context.Context, o Options) (code int) {
 		if v := recover(); v != nil {
 			code = p.crashed("", v, debug.Stack())
 		}
+		p.dropHandover()
 		p.runEnded(code)
 	}()
 	code = p.run(ctx)
@@ -398,6 +427,15 @@ func newProgram(o Options) *program {
 		}
 		delete(p.env, RestartAskedEnv)
 		p.o.Environ = slices.DeleteFunc(slices.Clone(p.o.Environ), func(kv string) bool { return strings.HasPrefix(kv, RestartAskedEnv+"=") })
+	}
+	if path, ok := p.env[HandoffEnv]; ok {
+		// The word of the gnosh this one took over from, as /restart's is:
+		// the background commands it handed on.
+		if p.restarted && filepath.IsAbs(path) {
+			p.handoff, p.handoffErr = shelltool.ReadHandoff(path)
+		}
+		delete(p.env, HandoffEnv)
+		p.o.Environ = slices.DeleteFunc(slices.Clone(p.o.Environ), func(kv string) bool { return strings.HasPrefix(kv, HandoffEnv+"=") })
 	}
 	if o.Executable != "" {
 		p.started, _ = os.Stat(o.Executable)

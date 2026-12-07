@@ -367,4 +367,20 @@
 // removes the manager's output files and the directory it made for them.
 // It is bounded like everything else, and its error says what, if
 // anything, could not be stopped.
+//
+// # A handover
+//
+// A program that starts again in place of its own process, as gnosh does
+// at /restart, need not stop its background commands for it: the process
+// id stays, so their shells are still its children and a pipe left open
+// is still open. HandOver lets go of them without stopping them, Commit
+// writes down what the manager knows and opens the pipes for the program
+// that comes, and the manager made there takes them up with ReadHandoff
+// and Adopt: the same ids, the same output files, the time limits running
+// on, the news of the ends. What had ended goes with them, and what
+// finished commands left running. A Monitor's command and a command in
+// the sandbox are not handed over (Task.HandsOver says which are), and a
+// handover nobody takes is stopped by Abandon. handover.go says how, and
+// handovercheck.go is the check a program runs to say that a handover to
+// it works on this system (HandoverCheckFlag).
 package shelltool

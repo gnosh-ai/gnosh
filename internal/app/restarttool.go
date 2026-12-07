@@ -64,19 +64,27 @@ func (t *restartTool) Run(ctx context.Context, call core.ToolCall, env *core.Too
 		return core.ErrorResult(why), nil
 	}
 	reason := oneLine(strings.TrimSpace(in.Reason), maxRestartReason)
-	if work := l.runningWork(); len(work) > 0 {
+	// A command in the background runs on through the restart where gnosh
+	// can carry it over (handover.go); the news of one that ends from here
+	// on is carried too.
+	carry := l.planHandover(true)
+	if work := l.heldWork(carry); len(work) > 0 {
 		// The restart would stop it: it waits, and happens by itself once
 		// the work has ended (restartwait.go). The turn goes on.
+		l.unplanHandover(carry)
 		l.waitToRestart(waitingRestart{asked: firstOf(reason, "1")})
 		return core.TextResult("gnosh starts again in this session by itself once this has ended: " + strings.Join(work, ", ") + ". Nothing is stopped for it, and you need not call Restart again. Until then go on with what does not need the restart; once gnosh has started again you are told so."), nil
 	}
 	args, err := l.goOnWith()
 	if err != nil {
+		l.unplanHandover(carry)
 		return core.ErrorResult("gnosh cannot start again: " + err.Error() + "."), nil
 	}
+	carried := carriedNote(l.carriedWork(carry))
 	p := l.p
 	p.restartMu.Lock()
 	p.restart = args
+	p.handing = carry
 	p.restartAsking = firstOf(reason, "1")
 	l.carryTreeLocked()
 	p.restartMu.Unlock()
@@ -87,8 +95,8 @@ func (t *restartTool) Run(ctx context.Context, call core.ToolCall, env *core.Too
 	if p.newBuild() {
 		said += ": the newer gnosh installed since this one started is the one that runs"
 	}
-	l.restartWhy.Store(ptrTo(said + "." + l.loopEndsNote()))
-	res := core.TextResult("gnosh starts again in this session as this turn ends. The conversation, the permission mode and the model carry over; once gnosh has started again you are told so, and the next turn goes on with the task by itself.")
+	l.restartWhy.Store(ptrTo(said + "." + carried + l.loopEndsNote()))
+	res := core.TextResult("gnosh starts again in this session as this turn ends. The conversation, the permission mode and the model carry over; once gnosh has started again you are told so, and the next turn goes on with the task by itself." + carried)
 	res.Meta = map[string]any{agent.MetaHalt: "gnosh starts again", agent.MetaPlanned: true}
 	return res, nil
 }
@@ -131,6 +139,9 @@ func (l *live) restartedAtCall() {
 		text += ", the same build as before"
 	}
 	text += ". The conversation, the permission mode and the model carried over."
+	if runs := l.carriedWork(l.handoverTaken); len(runs) > 0 {
+		text += " In the background " + strings.Join(runs, ", ") + " went on running through the restart; you are told when it ends, as before."
+	}
 	_ = l.agent.Tell(agent.Note{Source: "restart", Text: prompt.Wrap(text)})
 	if _, err := l.agent.Submit(agent.Prompt{
 		Text:   "Go on with the task where you left off.",

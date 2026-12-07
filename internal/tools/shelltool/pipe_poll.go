@@ -3,6 +3,7 @@
 package shelltool
 
 import (
+	"errors"
 	"syscall"
 
 	"golang.org/x/sys/unix"
@@ -30,6 +31,12 @@ func (j *job) readOutput(buf []byte) {
 		waitErr := conn.Read(func(fd uintptr) bool {
 			j.intake.Lock()
 			defer j.intake.Unlock()
+			if j.handing.Load() {
+				// Handed over (handover.go): nothing more is read here, and
+				// what the pipe holds stays in it.
+				n, readErr = 0, errHanding
+				return true
+			}
 			if n, readErr = readNow(int(fd), buf, ask); readErr == syscall.EAGAIN {
 				return false
 			}
@@ -44,6 +51,9 @@ func (j *job) readOutput(buf []byte) {
 		}
 	}
 }
+
+// errHanding ends readOutput for a command that is being handed over.
+var errHanding = errors.New("shelltool: the command is handed over")
 
 // readNow reads what is in the pipe without ever waiting: it reports
 // EAGAIN when there is nothing to read just now and the pipe has not

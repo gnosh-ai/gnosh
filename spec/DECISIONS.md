@@ -6525,3 +6525,85 @@ or kept with the reason said (27).
     that starts is the work left); what is typed and not sent holds the
     restart back instead of being carried over it; and a session whose
     turn runs for hours goes over at its end, not in the middle.
+
+411. **A command in the background runs on through a restart.** Jae, 7
+    December 2026, the second half of the words of item 410: "... nor to
+    kill tasks". Item 410 had a restart wait for a command in the
+    background, because the command ended with the session; a
+    computation of hours then held a restart back for hours, and a newer
+    gnosh with it. Now the command runs on. gnosh starts again in place
+    of its own process (item 60), so the process id stays, and with it
+    what the kernel keeps by process: the command's shell is still its
+    child, and a file descriptor that is not closed on exec is still
+    open. The shell tool's manager lets go of its background commands
+    without stopping them (shelltool handover.go, HandOver), writes down
+    what it knows of them and opens its ends of their output pipes for
+    the program that comes (Commit); the manager of the gnosh that starts
+    reads that (ReadHandoff) and goes on where the other stopped (Adopt):
+    the same pipe into the same output file, the same shell waited for,
+    the same id, the time limit running on, and the news of the end told
+    to the model with the exit status. The command never notices: nothing
+    is sent to it, and what it prints meanwhile waits in its pipe. With
+    it go the commands that have ended and are still listed, the news of
+    an end the model has not read (held from the moment the restart is
+    set, so that none is told to a session that closes first), and what
+    finished commands left running, which a session's end stops and a
+    restart now does not. The file is the handover: whoever removes it
+    has what it names, so nothing is taken twice, and a shell is followed
+    or stopped only when the kernel says it is this process's child.
+
+    What cannot be carried holds a restart back as in item 410: a turn, a
+    sub-agent, a Monitor's command (its lines go to a session that is
+    closing; it runs half an hour at most), and a command in the sandbox,
+    which the session's own proxy and folders serve (with the sandbox on,
+    nothing is carried).
+
+    It is done only where it is known to work. The program file gnosh
+    would start from is asked first, once for each file put there:
+    `gnosh --handover-check=1` does a handover there and then. It starts
+    a command, lets go of it, becomes itself again by the same exec a
+    restart is, takes the command over, and compares what the command
+    printed before and after, and its exit status. A program that fails
+    the check, or is too old to know the flag (it refuses it as any flag
+    it does not know, and starts nothing), is restarted into as before:
+    once the command has ended. So a session on a build before this one
+    reaches this one only when its commands have ended, one last time;
+    from this build to a later one they run on.
+
+    A restart that fails stops nothing either. When the other gnosh does
+    not start, or starts and does not come to open the session, the
+    program that has the commands stays with them until they have ended,
+    says which they are and where their output goes, and leaves the
+    output files (app handover.go, keepCarried); a signal stops them.
+
+    The words: /restart, the session's own restart and the model's
+    Restart say what runs on ("In the background bg1 (...) runs on
+    through it."); the gnosh that starts says "Through the restart bg1
+    (...) went on running in the background."; the model that called
+    Restart reads the same in the note it is given; and what did not come
+    through is told to the model and to the person. The Restart tool's
+    description is as it was, so a model server's cache of the
+    conversation is not lost to this build.
+
+    Checked on Linux by the tests, in one process and through a real exec
+    (shelltool TestBackgroundCommandRunsOnThroughAHandover,
+    TestHandoverCheck, TestHandoverCarriesWhatEndedAndItsNews,
+    TestHandoverKeepsATimeLimit,
+    TestHandoverCarriesWhatACommandLeftRunning,
+    TestAbandonedHandoverStopsItsCommands,
+    TestHandoverIsOnlyItsOwnProcesss, TestMonitorIsNotHandedOver,
+    TestCommandTakenOverIsStoppedByItsID,
+    TestOutputCrossesAHandoverAsItWas; app
+    TestCommandInTheBackgroundRunsOnThroughARestart,
+    TestRestartsByThemselvesCarryACommandInTheBackground,
+    TestRestartWithoutAHandover,
+    TestGnoshThatDoesNotOpenTheSessionStaysWithItsCommands), and on macOS
+    by the check itself, run from the build for it (arm64, a third of a
+    second).
+
+    Not done: a sub-agent in the background and a Monitor are not
+    carried, so a restart waits for them; /cd and a move into a work
+    tree, which also start gnosh again, still refuse while a command
+    runs; the gnosh that stays with the commands of a restart that failed
+    tells no model how they ended; and on a system other than Linux and
+    macOS there is no handover.
