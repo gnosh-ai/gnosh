@@ -2233,7 +2233,8 @@ func TestSpec14_1_TheTrampolineAndTheTask(t *testing.T) {
 
 // Section 14, settled case 3: "A side quest: a new todo pushed inside a
 // todo, popped, carry on." Section 7's line asks for it: "Other work the
-// user asks for meanwhile goes in a frame of its own".
+// user asks for meanwhile is a todo at the top, not under this one". Where
+// mem files it is mem's (Resume); the rows are pushed and popped as here.
 func TestSpec14_3_ASideQuest(t *testing.T) {
 	info := expectView(t, `
 		prompt fix the flaky test

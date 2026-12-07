@@ -266,7 +266,10 @@ func (f *Frame) Todo(task string, todos ...string) *Frame {
 // given after the task under it, leaving the frame you are in alone: work
 // found on the way that is not this todo's. Next from the root takes the
 // top-level todos in the order they were made, so it comes after what is
-// open now.
+// open now. Other work the user asks for now, while you stand in a todo,
+// is such a todo entered at once, mem.Later("…").Push(): the todo you
+// stand in stays open under it, mem keeps it as where you go on, and
+// popping the new one brings you back to it.
 func (m *Mem) Later(task string, todos ...string) *Frame {
 	return m.plan("", task, todos)
 }
@@ -469,7 +472,11 @@ func (m *Mem) pushChain(id, thought string) {
 
 // Push steps into the frame: it becomes this session's, the top of its
 // stack, and from here the context will be cut when it is popped. It
-// returns the frame, so it chains: mem.Frame(id).Push().Ask("…").
+// returns the frame, so it chains: mem.Frame(id).Push().Ask("…"). Entered
+// from inside a todo it is not under, it stands on top of that one, which
+// stays open and held: mem keeps that todo as where the session goes on
+// (Show says "then back to" it), and popping this one brings the session
+// back there.
 func (f *Frame) Push() *Frame {
 	if f == nil || f.m == nil {
 		panic("no frame to push: mem.Frame(id) or mem.Todo(task) gives one")
@@ -547,6 +554,10 @@ func (m *Mem) Leave(why ...string) {
 	if it.Via == me {
 		m.do(Op{Kind: "set", Name: id, Field: "via", Old: me})
 	}
+	if it.Resume != "" {
+		// Left, it is nobody's, and nobody goes on from it.
+		m.do(Op{Kind: "set", Name: id, Field: "resume", Old: it.Resume})
+	}
 	result := "left open"
 	if reason != "" {
 		result += ": " + reason
@@ -555,6 +566,13 @@ func (m *Mem) Leave(why ...string) {
 	msg := "left " + ref(id, it.Title) + " open: it stays a todo, held by nobody, and is off your stack"
 	if p := parentOf(id); p != "" && onStack(frames(), p) {
 		msg += "; to take another todo of `" + p + "`: mem.Frame(\"name\").Push(), mem.Show(\"" + p + "\") lists them (mem.Next() would take this one again)"
+	} else if now := top(frames()); now != "" {
+		// Entered from a todo it is not under: the session is back there.
+		title := ""
+		if q := m.get(now); q != nil {
+			title = q.Title
+		}
+		msg += "; you are back in " + ref(now, title) + ", where you took this one up: go on with it"
 	}
 	println(msg)
 }
@@ -601,6 +619,11 @@ func (m *Mem) enter(id, thought string, above bool) {
 		if it.Via != me {
 			m.do(Op{Kind: "set", Name: id, Field: "via", Old: it.Via, New: me})
 		}
+		if it.Resume != "" {
+			// Entered from the root, on the way: whoever took it up from
+			// another todo is out of it, and nobody goes on from it now.
+			m.do(Op{Kind: "set", Name: id, Field: "resume", Old: it.Resume})
+		}
 		pushed(id, it.Title)
 		println("in " + ref(id, it.Title) + ", the todo above the next one")
 		return
@@ -614,13 +637,25 @@ func (m *Mem) enter(id, thought string, above bool) {
 		// A todo pushed from inside another it is not under stands on top
 		// of that one, which stays open, and held, under it (box 1,
 		// 2026-11-16: three todos of a plan held at once, each pushed from
-		// inside the one before, none popped).
+		// inside the one before, none popped). mem keeps where the session
+		// goes on (Resume): other work the user asks for while the session
+		// stands in a todo is entered this way, a todo at the top or where
+		// it belongs, and the todo it was asked in is what comes after it
+		// (the Studio, 2026-12-07: such work was made a todo of the todo in
+		// hand, where it did not belong, and nothing said where to go on).
 		under := stack[n-1]
 		title := ""
 		if u := m.get(under); u != nil {
 			title = u.Title
 		}
-		println(ref(under, title) + " stays open under it, and held by you: popping this one brings you back to it; if it is done, pop it then with what came of it.")
+		if it.Resume != under {
+			m.do(Op{Kind: "set", Name: id, Field: "resume", Old: it.Resume, New: under})
+		}
+		println(ref(under, title) + " stays open under it, and held by you: mem keeps it as where you go on, and popping this one brings you back to it; if it is done already, pop it then with what came of it.")
+	} else if it.Resume != "" {
+		// Entered from the root, or from the todo it is under: nobody goes
+		// on from it to another todo now.
+		m.do(Op{Kind: "set", Name: id, Field: "resume", Old: it.Resume})
 	}
 	// The thoughts already on it, as a note left for it by another frame or
 	// session (mem.Note), or what it said when it was closed before: they
@@ -1103,12 +1138,8 @@ func thoughtLines(notes []note, max int) string {
 // Gnosh calls it with the stack as it stands after the pop.
 func (m *Mem) NextHint(id string) string {
 	parent := parentOf(id)
-	if it := m.get(id); parent == "" || it == nil || it.Status == "" {
+	if it := m.get(id); it == nil || it.Status == "" {
 		// Left open (Leave): its receipt says what to do.
-		return ""
-	}
-	p := m.get(parent)
-	if p == nil || p.Status != "" {
 		return ""
 	}
 	present := m.present()
@@ -1116,12 +1147,22 @@ func (m *Mem) NextHint(id string) string {
 		// The todo was pushed from inside another it is not under: the pop
 		// brings the session back to that one, which is its work now, not
 		// a todo to push (box 1, 2026-11-16: told to push the todo it stood
-		// in, the model was refused, "already on your stack").
+		// in, the model was refused, "already on your stack"). A todo at
+		// the top is told so too: the close of one that other work was
+		// entered from said only that a whole plan was closed, and nothing
+		// of the todo the session stood in again (the Studio, 2026-12-07).
 		title := ""
 		if q := m.get(present); q != nil {
 			title = q.Title
 		}
-		return "next: you are back in " + ref(present, title) + ", where you pushed this one from: go on with it, and pop it once it is done"
+		return "next: you are back in " + ref(present, title) + ", where you took this one up: go on with it from where you left it, and pop it once it is done"
+	}
+	if parent == "" {
+		return ""
+	}
+	p := m.get(parent)
+	if p == nil || p.Status != "" {
+		return ""
 	}
 	// With other sessions working on the plan, only Next knows what is
 	// left for this one, here or where it steps from; never a name to push,

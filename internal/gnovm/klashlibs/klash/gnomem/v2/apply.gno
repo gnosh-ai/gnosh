@@ -192,9 +192,10 @@ func (m *Mem) applySet(op Op, at int64) {
 		return
 	}
 	it := m.mustItem(op.Name)
-	if op.Field == "via" && it.Status != "" {
-		// Nobody is in a closed todo: closing cleared its Via, and an undo
-		// that would put one back, or take one out, changes nothing.
+	if (op.Field == "via" || op.Field == "resume") && it.Status != "" {
+		// Nobody is in a closed todo, and nobody goes on from one: closing
+		// cleared its Via and its Resume, and an undo that would put one
+		// back, or take one out, changes nothing.
 		return
 	}
 	var cur string
@@ -211,6 +212,8 @@ func (m *Mem) applySet(op Op, at int64) {
 		cur = it.Doing
 	case "via":
 		cur = it.Via
+	case "resume":
+		cur = it.Resume
 	case "parallel":
 		if it.Parallel {
 			cur = "yes"
@@ -252,6 +255,8 @@ func (m *Mem) applySet(op Op, at int64) {
 		it.Doing = op.New
 	case "via":
 		it.Via = op.New
+	case "resume":
+		it.Resume = op.New
 	case "parallel":
 		it.Parallel = op.New == "yes"
 	}
@@ -279,9 +284,11 @@ func (m *Mem) setStatus(name string, it *Todo, status string, at int64) {
 	}
 	top := parent == nil
 	if it.Status == "" {
-		// Leaving open: whoever entered it on the way is out of it.
+		// Leaving open: whoever entered it on the way is out of it, and
+		// nobody goes on from it.
 		m.counts.Open--
 		it.Via = ""
+		it.Resume = ""
 		if top {
 			m.open.Remove(stampKey(it.Changed, name))
 			m.titles.Remove(sameTitle(it.Title) + "|" + name)

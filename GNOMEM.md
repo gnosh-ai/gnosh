@@ -258,7 +258,13 @@ want left for later, it leaves open with `mem.Leave("why")`: the context is
 cut as a pop cuts it, the todo is held by nobody, and the reason stays on it
 as a thought; a pop records the todo done, and a drop records it given up.
 Work found on the way that is not this todo's goes to the top, from
-anywhere, with `mem.Later("…")`.
+anywhere, with `mem.Later("…")`. Other work you ask for while the agent
+stands in a todo is such a todo entered at once, `mem.Later("…").Push()`
+(or one under the todo it belongs to, `mem.Frame("name").Todo("…").Push()`):
+it is not filed under the todo in hand, which stays open and held under it;
+mem keeps that todo as where the session goes on, the outline says `then
+back to` it, and the close of the new todo ends with "you are back in" it.
+The frame line of every prompt typed inside a todo says so.
 
 You see every pop in the chat as the tool's result (the removed
 rows stay there and in the session's file; only the model's view loses them), the
@@ -790,6 +796,7 @@ type Todo struct {
 	For     string   // "user": a question or request for you
 	Doing   string   // the session that holds it; with todos under it, only while that session works
 	Via     string   // the session that entered it on the way to a todo under it, which holds it while it works
+	Resume  string   // the todo its session stood in when it entered this one from outside it: where it goes on once this is closed
 	Order   int      // a top-level todo's place in the order made
 	Steps   []string // the names of the todos under it, in order
 	Notes   []note   // its thoughts, oldest first: name, text, the todo made from it

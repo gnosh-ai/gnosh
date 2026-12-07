@@ -92,6 +92,7 @@ A **Todo** (stored; the model never sees the struct, only frames):
 | Doing | the session that holds it (it pushed or started it) |
 | Did | the session that held it last: who did a done todo |
 | Via | the session that entered it *on the way* to a todo under it (Next from the root); holds it only while that session works |
+| Resume | the todo its session stood in when it entered this one from outside it (a todo not under the one in hand: other work the user asked for meanwhile); where that session goes on once this one is closed or left. Cleared then. |
 | Order | a top-level todo's place in the order made, from 1 |
 | Parallel | its todos may be done at once, in any order, by any session |
 | Steps | the names of the todos under it, in the order added |
@@ -663,7 +664,7 @@ rebuild a Mem from its Ops whatever this package's code or layout becomes."
 type Op struct {
     Kind  string // add, unadd, set, note, unnote, fact, rule, forget, redact
     Name  string // the item, fact or rule; a thought's address item#name
-    Field string // set: status, result, wait, for, doing, via, parallel, frame; …
+    Field string // set: status, result, wait, for, doing, via, resume, parallel, frame; …
     Old   string
     New   string
     By    string
@@ -857,7 +858,8 @@ never what.
 | layout 3 | 2026-10-30 | indexes for titles, word-waits and fact groups (Show went from 309 to 66 ms at 20k items) |
 | layout 4 | 2026-10-31 | frames: steps named, not numbered; thoughts as named notes. Old journals still rebuild: a numbered step becomes a step named by its number, an unnamed note a thought named from its words. |
 | layout 5 | 2026-11-01 | `.Parallel()`, `Did` (who did it) |
-| **layout 6** | 2026-11-04 | creation order for top-level todos, `Via` (entered on the way). Current. |
+| layout 6 | 2026-11-04 | creation order for top-level todos, `Via` (entered on the way) |
+| **layout 7** | 2026-12-07 | `Resume`: the todo a session goes on with after one it entered from outside it. Current. |
 
 **The compatibility promises:**
 

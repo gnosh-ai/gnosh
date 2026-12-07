@@ -6398,3 +6398,47 @@ or kept with the reason said (27).
     so is the person's own command. It is a rule of the shell tool's own
     (`rules.go`), not a permission rule: a script file gets past it, and
     there the loop ends, the script's command line being its name.
+
+408. **Other work asked for inside a todo is a todo of its own at the
+    top, and mem keeps the way back.** Jae, 7 December 2026: "when i ask
+    studio to do something while it is already doing something, even
+    though it is unrelated it becomes filed as a todo of the last thing.
+    instead it should make a new top level (or appropriate) todo, and
+    keep a linked list marker on where to resume after the new todo is
+    done." The frame line, which every prompt typed inside a todo
+    carries, asked for the filing he saw: "Other work the user asks for
+    meanwhile goes in a frame of its own: mem.Todo("rename the port
+    flag").Push()", and a todo made that way is made under the frame the
+    session stands in. The frame of its own was right (frames.md §14,
+    case 3: pushed inside the todo, popped, carry on, its work leaving
+    the context with its pop). Its place in the plan was not: the todo
+    in hand could not be closed before work that was never its own, the
+    outline showed that work as a part of it, and whoever read the plan
+    later read it so. The line now says "Other work the user asks for
+    meanwhile is a todo at the top, not under this one:
+    mem.Later("rename the port flag").Push(); its pop brings you back
+    here." (109 tokens of the line's 110.) Later and Push did that
+    already when called from inside a todo: the new todo stands on the
+    session's stack over the one it was asked in, which stays open and
+    held. What was missing is now said and kept. Entering a todo from a
+    frame it is not under records that frame on it (`Resume`, layout 7):
+    the receipt says the todo in hand "stays open under it, and held by
+    you: mem keeps it as where you go on", the outline marks the new
+    todo "then back to" it for every session that reads the plan, and
+    its full view says where it was taken up from. A todo taken up from
+    one that was itself taken up keeps that one, so they read as a list
+    back to the first. The mark goes when the todo is closed or left,
+    and when it is entered again from the root or from its own parent.
+    The close of such a todo ends with "next: you are back in" the todo
+    below it, "where you took this one up: go on with it from where you
+    left it, and pop it once it is done"; before, a todo at the top was
+    told only that a whole plan was closed, the hint being worked out
+    from its parent, and it has none. mem.Leave says the same. Work that
+    belongs under another todo is mem.Frame("name").Todo("…").Push(),
+    kept the same way: the line has no room to say it, and
+    mem.Help("Later") and GNOMEM.md do. A store of layout 6 is rebuilt
+    from its journal when it is first opened. Not done: gnosh does not
+    judge for the model whether what the user says is the todo's own
+    work or other work, and the task list above the prompt shows the
+    stack and the plan the last call touched, as before, without the
+    mark.

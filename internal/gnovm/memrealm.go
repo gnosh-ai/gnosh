@@ -59,8 +59,9 @@ const memLibPath = "klash/gnomem/v2"
 // 4 names steps and thoughts (FRAMES.md); 5 keeps who held a todo last and
 // whether its todos may be done at once (PARALLEL.md); 6 keeps the order
 // top-level todos were made in, and who entered a todo on the way to one
-// under it (Via).
-const memLayout = 6
+// under it (Via); 7 keeps the todo a session goes on with after one it
+// entered from outside it (Resume).
+const memLayout = 7
 
 // memLayoutFiles are the library sources memLayout covers.
 var memLayoutFiles = []string{

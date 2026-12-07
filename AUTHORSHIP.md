@@ -378,6 +378,21 @@ that had looped for an hour and a half on `pgrep -f` finding itself);
 that a file which only grew is told by what was added; that the files
 given along the way stay given; and the wording.
 
+The same day, of work he asks for while the Studio's session is at other
+work:
+
+> when i ask studio to do something while it is already doing something, even though it is unrelated it becomes filed as a todo of the last thing. instead it should make a new top level (or appropriate) todo, and keep a linked list marker on where to resume after the new todo is done.
+
+Set: other work asked for inside a todo is a todo at the top, entered from
+where the session stands, and mem keeps the todo it was asked in as where
+the session goes on (`spec/DECISIONS.md` item 408). Claude's part: finding
+that the frame line itself asked for the filing he saw; keeping the frame
+(pushed inside the todo, popped back into it) and changing only where the
+todo is filed; `Resume` as the marker, with its words in the outline and
+the receipts; the "you are back in" line for a todo at the top, which had
+none; fitting the line into its 110 tokens; and leaving to the model the
+judgment of what is other work.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

@@ -262,11 +262,26 @@ func (m *Mem) aside(name string, it *Todo, top bool) string {
 		case d != "":
 			parts = append(parts, who(d)+" is in it")
 		}
+		if back := m.resumes(it); back != "" {
+			parts = append(parts, "then back to `"+back+"`")
+		}
 	}
 	if len(parts) == 0 {
 		return ""
 	}
 	return " (" + strings.Join(parts, " · ") + ")"
+}
+
+// resumes is the todo the session that is in it goes on with once it is
+// closed (Resume), while that one is still open; "" for none.
+func (m *Mem) resumes(it *Todo) string {
+	if it.Status != "" || it.Resume == "" {
+		return ""
+	}
+	if back := m.get(it.Resume); back == nil || back.Status != "" {
+		return ""
+	}
+	return it.Resume
 }
 
 // asksUnder reports whether an open step of item name is for the user.
@@ -396,6 +411,9 @@ func (m *Mem) showItem(sb *strings.Builder, name string, it *Todo) {
 		sb.WriteString("  held by " + who(d) + "\n")
 	} else if d := m.doer(name, it); d != "" {
 		sb.WriteString("  " + who(d) + " is in it, on the way to a todo under it\n")
+	}
+	if back := m.resumes(it); back != "" {
+		sb.WriteString("  taken up from " + ref(back, m.get(back).Title) + ", which stays open: its session goes on there once this is closed\n")
 	}
 	sb.WriteString("  made by " + who(it.By) + ", changed " + ago(it.Changed) + "\n")
 	for _, n := range it.Notes {

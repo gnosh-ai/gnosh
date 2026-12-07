@@ -58,6 +58,13 @@ type Todo struct {
 	// another session takes up the plan once it stops. "" none; cleared
 	// when it closes.
 	Via string
+	// Resume is the todo its session stood in when it entered this one
+	// from outside it: a todo that is not under the one the session was
+	// in, as other work the user asks for meanwhile is. The session goes
+	// on there once this one is closed or left; its stack says so while it
+	// lives, and this says so in mem, to whoever reads the plan. "" none;
+	// cleared when it closes or is left.
+	Resume string
 	// Order is a goal's place among the goals, in the order they were
 	// made, from 1; 0 for a todo under another, whose place is its
 	// parent's Steps.
@@ -101,7 +108,7 @@ type Rule struct {
 type Op struct {
 	Kind  string // see below
 	Name  string // the item, fact or rule; an add carries the full id; a note, unnote, or a set of "frame", a thought's address
-	Field string // set: "status", "result", "wait", "for", "doing", "via", "parallel", or "frame" (a thought's step); redact: "item", "fact", "rule" or "statements"; forget: "" (an item), "fact" or "rule"
+	Field string // set: "status", "result", "wait", "for", "doing", "via", "resume", "parallel", or "frame" (a thought's step); redact: "item", "fact", "rule" or "statements"; forget: "" (an item), "fact" or "rule"
 	Old   string // set, fact, rule: before; unadd: the title; unnote, redact: the text taken out
 	New   string // add: the title; set, fact, rule: after; note: the text
 	By    string // add, unadd: who made the item; rule: who set it; a set of "status" that closes an item: who closed it, kept as its Did
@@ -126,8 +133,9 @@ type Op struct {
 //	redact  Old becomes "(redacted)" in the item, thought, fact
 //	        or rule Name (Field says which)                     final
 //
-// A set of "status" that closes an item also clears its Via: whoever
-// entered it on the way is out of it once it is closed.
+// A set of "status" that closes an item also clears its Via and its
+// Resume: whoever entered it on the way is out of it once it is closed, and
+// nobody goes on from it.
 //
 // An Op stamps what it names, and the items above it, as changed at its
 // call's time, whether or not a value changed, so a rebuild gives the same

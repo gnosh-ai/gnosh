@@ -398,7 +398,7 @@ line (`mem.md` §14.2) also carries, as a second system reminder after it
 [D]:
 
 ```
-You are in `fix-flaky/find-cause` "find why TestFlaky fails" (your stack: `fix-flaky`, then `fix-flaky/find-cause`): pop it with its result when it is done; everything until then is removed from your context when you pop it, what the user says included, so keep what matters as a thought. Other work the user asks for meanwhile goes in a frame of its own: mem.Todo("rename the port flag").Push(), popped when done.
+You are in `fix-flaky/find-cause` "find why TestFlaky fails" (your stack: `fix-flaky`, then `fix-flaky/find-cause`): pop it with its result when it is done; everything until then is removed from your context when you pop it, what the user says included, so keep what matters as a thought. Other work the user asks for meanwhile is a todo at the top, not under this one: mem.Later("rename the port flag").Push(); its pop brings you back here.
 ```
 
 - The stack in parentheses appears only when it holds more than one frame.
@@ -996,7 +996,10 @@ mem.Pop("README.md fully renamed klash→gnosh (title, prose, build/usage snippe
    each pop the list is the pushes, the pops and the present todo's work;
    the last Next is the kept no-op whose text says to pop the task.
 2. Nested: pop the task after its todos; its push and its pop remain.
-3. A side quest: a new todo pushed inside a todo, popped, carry on.
+3. A side quest: a new todo pushed inside a todo, popped, carry on. (Since
+   2026-12-07 other work the user asks for is filed at the top, or where it
+   belongs, not under the todo in hand: it is still pushed from inside that
+   todo and popped back into it, and mem keeps the way back as `Resume`.)
 4. Words inside a frame across turns: the model asks, the turn ends, the
    user answers, a prompt is folded in, a notice arrives; the stack is the
    same across the turns; the pop removes earlier turns' words and spares
