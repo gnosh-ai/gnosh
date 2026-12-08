@@ -87,6 +87,7 @@ func (l *live) watchLoad(ev *agent.RequestEvent) {
 	model, estimate := ev.Model, ev.Estimate
 	go func() {
 		shown := ""
+		seen := loadSeen{slot: -1}
 		wait := loadFirst
 		for {
 			select {
@@ -103,7 +104,7 @@ func (l *live) watchLoad(ev *agent.RequestEvent) {
 			if err != nil {
 				return // a server that keeps its slots to itself
 			}
-			text := loadText(load, estimate)
+			text := loadTextSeen(load, estimate, &seen)
 			select {
 			case <-stop:
 				return
@@ -137,6 +138,29 @@ func (l *live) stopLoad() {
 // November: nine minutes of reading this request's own prompt were shown
 // as "the server is also answering 1 other request".)
 func loadText(load core.ServerLoad, estimate int) string {
+	return loadTextSeen(load, estimate, nil)
+}
+
+// loadSeen is what the watcher of one request keeps from look to look: the
+// slot it took for this request's own, -1 for none, and how far that slot
+// had read.
+type loadSeen struct {
+	slot, read int
+}
+
+// loadTextSeen is loadText for a watcher that looks again and again. A
+// slot taken for this request's own at an earlier look is still its own
+// while it is busy, has not begun a reply and has read no less than it had.
+// A server that reads a prompt chunk by chunk counts the prompt up to the
+// end of the chunk it is in, and for the moment between two chunks its two
+// counts are the same: a look in that moment saw a slot that reads nothing,
+// and said "the server is also answering 1 other request" for three
+// seconds of every chunk of the request's own prompt (AI box 1, 8 December
+// 2026, 159K tokens read again after a restart; Jae, of that screen: "ssh
+// ai seems stuck"). One look cannot tell that moment from a short prompt
+// of somebody else's read in full, so the first look that falls into it
+// still says so; seen may be nil, for one look alone.
+func loadTextSeen(load core.ServerLoad, estimate int, seen *loadSeen) string {
 	busy, mine, reader, readers := 0, -1, -1, 0
 	for i, s := range load.Slots {
 		if !s.Busy {
@@ -152,6 +176,17 @@ func loadText(load core.ServerLoad, estimate int) string {
 	}
 	if mine < 0 && readers == 1 && busy < len(load.Slots) {
 		mine = reader
+	}
+	if seen != nil {
+		if mine < 0 && seen.slot >= 0 && seen.slot < len(load.Slots) {
+			if s := load.Slots[seen.slot]; s.Busy && !s.Replying && s.Read >= seen.read && s.Prompt <= estimate+slack(estimate) {
+				mine = seen.slot
+			}
+		}
+		seen.slot = mine
+		if mine >= 0 {
+			seen.read = load.Slots[mine].Read
+		}
 	}
 	switch {
 	case mine >= 0:

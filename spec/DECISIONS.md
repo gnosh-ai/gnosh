@@ -6821,3 +6821,27 @@ or kept with the reason said (27).
     outgoing sends always ask, pushed with them, makes an unattended
     session stop at every command on another machine, and waits on his
     word.
+
+415. **The slot that reads a request's prompt is still that request's
+    between two chunks.** Jae, 8 December 2026, of a session on a machine
+    whose model server had been started again and was reading the
+    session's 159K-token conversation anew: "ssh ai seems stuck". It was
+    not stuck, and the screen had said so in four looks of five: "reading
+    the prompt: … of about 162.8k tokens". In the fifth it said "the
+    server is also answering 1 other request", with no other request on
+    the server. The line under the working mark is made from the server's
+    slots: the server does not say whose a slot is, and a slot that reads
+    a prompt not yet past this request's length, with another slot idle,
+    is taken for this request's own. That server reads a prompt in chunks of 2,048
+    tokens and counts the prompt up to the end of the chunk it is in, so
+    for a second or two between chunks its two counts are the same, and a
+    look in that moment found a slot that reads nothing: for three seconds
+    of every chunk the wait was another request's, on a screen a person
+    watches for twenty minutes to see whether anything moves. One look
+    cannot tell that moment from a short prompt of somebody else's read in
+    full. The watcher of a request looks every three seconds, so it now
+    keeps the slot it took for the request's own: the slot stays so while
+    it is busy, has not begun a reply and has read no less than it had.
+    The first look, when it falls into that moment, still names another
+    request, until the next. Found and measured by another session of
+    his, which read the server's slots and its log beside the screen.

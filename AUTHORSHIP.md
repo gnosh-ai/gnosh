@@ -528,6 +528,20 @@ leaving that session's rule that outgoing sends always ask out of the line
 its machine runs until he says; and saying what is not done: gnosh still
 refuses no build on the machine it runs on.
 
+The same hour, to another session, of gnosh on another machine of his:
+
+> ssh ai seems stuck
+
+Set: the slot that reads a request's prompt is still that request's between
+two chunks (`spec/DECISIONS.md` item 415). He asked for no change: he said
+what he saw. That session found that nothing was stuck, that the line under
+the working mark had named another request in one look of five while the
+server read his own prompt, and why, from the server's slots and its log;
+it sent the finding here as a report. Claude's part: taking it as one of
+the things to fix under his words of that hour ("and whatever you think
+should be fixed"), and the cure, a watcher that keeps the slot it took for
+the request's own from look to look.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude
