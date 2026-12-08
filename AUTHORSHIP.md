@@ -542,6 +542,29 @@ the things to fix under his words of that hour ("and whatever you think
 should be fixed"), and the cure, a watcher that keeps the slot it took for
 the request's own from look to look.
 
+An hour later, to a third session on his laptop, of his machines at home:
+
+> give ssh studio access to ssh ai and ai2. but we need a general way of
+> sending it messages or giving it info without polluting the prompts...
+
+Set: a session is told when the list of its skills is not as its
+conversation holds it (`spec/DECISIONS.md` item 418). The first sentence
+was work on his machines, and none of it is in this repository. The second
+named a need and no design. Claude's part: reading "the prompts" as the
+instruction file every session on that machine is given whole, which had
+grown fourfold in seventeen days by notes written into it for one kind of
+work each; taking gnosh's skills for the way, and no new kind of note or
+mailbox beside them (a line in the list, the text when the work calls for
+it, and a bound on the list that gnosh already keeps), since his rule is to
+cut parallel mechanisms and not to add them; finding what was missing for
+it, that a session which never summarizes was never told of a skill added
+after its first prompt; and the cure: the conversation as the model holds
+it for the measure and not a note of what was told, the four moments at
+which it is read, the tool's description left alone, and the line for the
+person of a session that began without the tool. As before, Claude could
+not see the session his words are about: no Claude session reads that
+machine.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

@@ -33,7 +33,9 @@ import (
 // Either way the skill's text, with its arguments put in, goes into the
 // conversation once and stays there. The model is told which skills there
 // are with the session's first prompt, and again after a summary, together
-// with the text of each skill it had loaded.
+// with the text of each skill it had loaded; and before a request, in a
+// line a skill, when the list is not as its conversation holds it
+// (skillswatch.go).
 //
 // The folders (spec/DECISIONS.md, 15): gnosh's own come first, Claude
 // Code's after them, so that what a person already has keeps working. For

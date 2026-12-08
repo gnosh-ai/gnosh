@@ -285,6 +285,9 @@ type live struct {
 	// instrWatch is what the look at the instruction files before each
 	// request keeps (instructionswatch.go).
 	instrWatch instrWatch
+	// skillWatch is what the look at the skills before a request keeps
+	// (skillswatch.go).
+	skillWatch skillWatch
 
 	// agentReady is the agent, once the session made it, for code that
 	// runs beside the session's opening (hooks in the background) and so

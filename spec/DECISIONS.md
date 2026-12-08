@@ -6845,3 +6845,56 @@ or kept with the reason said (27).
     The first look, when it falls into that moment, still names another
     request, until the next. Found and measured by another session of
     his, which read the server's slots and its log beside the screen.
+
+418. **A session is told when the list of its skills is not as its
+    conversation holds it.** Jae, 8 December 2026, to a session on his
+    laptop: "give ssh studio access to ssh ai and ai2. but we need a
+    general way of sending it messages or giving it info without polluting
+    the prompts...". What a session of his on another machine had to know
+    (which machines it may reach, how his sites are put live, how it
+    changes gnosh itself) had each time been written into that machine's
+    instruction file, which every session there is given whole with its
+    first prompt: the file had grown from 4 KB to 16 KB in seventeen days,
+    and since item 406 an edit that is not at the file's end sends the
+    whole of it again to the session that runs. gnosh has had the other
+    way since November: a skill is a line in a list, the lines together
+    held to a hundredth of the window, and its text enters the
+    conversation only when the work calls for it. But the list went out
+    with a session's first prompt and after a summary, and a session that
+    stands in frames has no summary (item 402): one that runs for days
+    never heard of a skill its person added, in the running process or in
+    one that took the conversation up again, though the Skill tool reads
+    the folders anew and would have loaded it by its name. So before a
+    request the list is compared with the conversation as the model holds
+    it. A skill whose line the conversation does not hold is told in a
+    line: as new, or as described anew when the conversation names it with
+    another description. Its text may have changed with the description,
+    so the model is told to load it again before it next relies on it: a
+    person who changes what a skill says, and wants the sessions that run
+    to know, says so in its description. Skills that left the list since
+    the last look are named as gone. Nothing of a skill's text is told,
+    and the news says that it asks nothing: a session at work goes on with
+    its work. The measure is the conversation and not a note of what was
+    told, because what a session is told inside a todo leaves its context
+    when the todo is popped: the list's news would go with it, and is told
+    again where the session then stands, until it has been told in the
+    root, where it stays. Reading a long conversation before every request
+    would cost more than the look is worth, so it is read at a process's
+    first look, when the list is not as it was at the last, when the
+    conversation is smaller than it was then (a pop, a slide, a summary or
+    a rewind took something out), and at the first request of each turn.
+    The Skill tool's own description, which says the skills were named in
+    the first message, is left as it is: it is part of what a model
+    server keeps of a conversation from one request to the next, and the
+    news says that the new ones are loaded as the ones named before. One
+    thing the look cannot give: a session's tools are those it began with,
+    and one that began with no skill for the model has no Skill tool.
+    Adding it would have the server read the whole conversation again,
+    which is what a restart is. Its person is told once that skills came
+    and that the session can load them once it has started again; the
+    session that starts again has the tool, and its first look tells it
+    the list. Not built: a skill that went while a session was closed is
+    not named as gone to the session taken up again (the Skill tool says
+    so when asked for it), and gnosh carries nothing from one machine to
+    another: how a skill's file comes into a machine's folder is its
+    person's business.
