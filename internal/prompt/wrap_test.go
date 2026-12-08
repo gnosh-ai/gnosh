@@ -95,7 +95,7 @@ func everyLine(s *Set, v string, check func(what, line string)) {
 	}))
 	check("Environment, status unread", s.Environment(Environment{Now: now, Cwd: v, Git: Git{State: GitUnread, Why: v}}))
 	check("MemLine", s.MemLine())
-	check("FrameLine", s.FrameLine(stack, slides))
+	check("FrameLine", s.FrameLine(stack, slides, true))
 	check("SlideLine", s.SlideLine([]Slide{{Frame: "x" + v}}))
 	check("LargeStep", s.LargeStep(v, 12345))
 	check("MemReminder", s.MemReminder(stack, []Todo{{Title: v, Status: v}}))

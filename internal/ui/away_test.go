@@ -9,11 +9,16 @@ import (
 )
 
 // With the awayAfter option on, the session is told that the person is
-// away once its time has gone by with the session idle and no key pressed:
-// once for each time away, never while a turn runs, and a key or a turn's
-// end starts the count again (Jae, 26 November 2026: "i don't want the
-// studio to be idle for long").
-func TestAwayIsToldOncePerTimeAway(t *testing.T) {
+// away once its time has gone by with no key pressed, and again each time
+// it has gone by since: never while a turn runs, and a key starts the count
+// again (Jae, 26 November 2026: "i don't want the studio to be idle for
+// long"). The session may leave the word be while its own work rests. Told
+// once for each time away, as it was until 8 December 2026, a session that
+// had rested once was never asked again, and sat idle for as long as the
+// person stayed away (Jae, of a session that waited hours for a command in
+// the background: "it was just waiting on something and not using time
+// wisely").
+func TestAwayIsToldAgainWhileThePersonStaysAway(t *testing.T) {
 	g := newRig(t, 80, 24, text.NoColor, func(c *controls) { c.info.AwayAfter = time.Minute })
 	aways := func() int {
 		g.c.mu.Lock()
@@ -36,60 +41,67 @@ func TestAwayIsToldOncePerTimeAway(t *testing.T) {
 	settled(0, "59 s after the start")
 	g.wait(2 * time.Second)
 	settled(1, "61 s after the start")
-	g.wait(5 * time.Minute)
-	settled(1, "6 minutes after the start, with no key")
+
+	// Still away: told again a minute after it was told, and each minute
+	// after that, and woken for it.
+	g.wait(58 * time.Second)
+	settled(1, "59 s after it was told")
+	if at := g.s.wake(); at.Sub(g.now) > 2*time.Second {
+		t.Fatalf("59 s after it was told, the session asks to be woken in %v, want within the minute", at.Sub(g.now))
+	}
+	g.wait(2 * time.Second)
+	settled(2, "61 s after it was told")
+	for range 3 {
+		g.wait(61 * time.Second)
+	}
+	settled(5, "five minutes away, with no key")
 
 	// A key: the person is back, and the count starts over.
 	g.keys(`"x"`)
 	g.wait(59 * time.Second)
-	settled(1, "59 s after a key")
+	settled(5, "59 s after a key")
 	g.wait(2 * time.Second)
-	settled(2, "61 s after a key")
+	settled(6, "61 s after a key")
 
 	// While a turn runs, never; the turn's end is the machine's doing, not
 	// the person's, so it does NOT restart the away count (Jae, 6 December
 	// 2026: "you responded and within a minute i think, mem.Show()...
 	// should wait at least 3 minutes ... before doing anything"): with no
-	// key since before the turn, the session is already past the option's
-	// time the moment the turn ends.
+	// key since before the turn, the session is told the moment the turn
+	// ends. What it does with the word after a turn of the person's is its
+	// own to say: it leaves the next word to them for five minutes
+	// (TestAwayLeavesTheNextWordToThePerson, of the session itself).
 	g.keys(`<Enter>`).start()
 	g.wait(3 * time.Minute)
-	settled(2, "3 minutes into a turn")
+	settled(6, "3 minutes into a turn")
 	g.ev(turnEnd(agent.EndCompleted), idle())
 	g.wait(2 * time.Second)
-	settled(3, "just after the turn ended, no key since before it")
-}
+	settled(7, "just after the turn ended, no key since before it")
 
-// The away count runs from the person's last key, not from the turn's
-// end: a reply that lands a minute after their last key is followed, a
-// minute later, by the away turn (the machine's own work does not push
-// the person's time away back).
-func TestAwayCountsFromLastKeyNotTurnEnd(t *testing.T) {
-	g := newRig(t, 80, 24, text.NoColor, func(c *controls) { c.info.AwayAfter = time.Minute })
-	aways := func() int {
-		g.c.mu.Lock()
-		defer g.c.mu.Unlock()
-		return g.c.aways
+	// A turn the session started on its own that ran longer than the
+	// option's time: at its end the session is told again at once, so that
+	// a session at work on its own goes from one stretch to the next (Jae,
+	// 3 December 2026: "there shouldn't be recurring ticks ... once you are
+	// in auto mode, you should keep going, not react to ticks"). A short
+	// one is followed no sooner than the option's time after it was told:
+	// one turn of its own a minute at the most, so that a session that
+	// does little in each cannot fill its conversation with them.
+	own := func(id string) {
+		g.ev(busy(), turnStart(), &agent.PromptEvent{ID: id, Prompt: agent.Prompt{ID: id, Text: "The user is away", Hidden: true, Source: "away"}}, request(1))
 	}
-
-	// A key, then a turn that runs a minute: at its end the person has
-	// already been away the option's whole time, so the away turn comes
-	// at once, not another minute later.
-	g.keys(`"fix the thing" <Enter>`).start()
-	g.wait(30 * time.Second)
+	own("a1")
+	g.wait(3 * time.Minute)
+	settled(7, "3 minutes into a turn of its own")
 	g.ev(turnEnd(agent.EndCompleted), idle())
-	g.wait(35 * time.Second)
-	if got := aways(); got != 1 {
-		t.Fatalf("65 s after the person's key (turn ran 30 s of it), the session was told %d times, want 1", got)
-	}
-
-	// And the reply the away turn produced does not push the count out:
-	// with no key after it, the next away turn follows on the option's
-	// schedule from the same last key, once.
-	g.wait(59 * time.Second)
-	if got := aways(); got != 1 {
-		t.Fatalf("124 s after the key, the session was told %d times, want still 1 (told once per time away)", got)
-	}
+	g.wait(time.Second)
+	settled(8, "just after a long turn of its own ended")
+	own("a2")
+	g.wait(20 * time.Second)
+	g.ev(turnEnd(agent.EndCompleted), idle())
+	g.wait(time.Second)
+	settled(8, "just after a short turn of its own ended")
+	g.wait(40 * time.Second)
+	settled(9, "a minute after it was told")
 }
 
 // With the option off, the session is never told.

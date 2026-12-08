@@ -179,7 +179,7 @@ func specs() []spec {
 			when: "With a session's first prompt, ahead of its text, and again after a summary: the date, the directory, the machine, the state of git."},
 		{name: textMemLine, kind: KindLine,
 			when: "Last on every prompt a person types, in a session that has gnovm_run."},
-		{name: textFrameLine, kind: KindLine, need: []string{"id"}, may: []string{"purpose", "stack", "more", "slides"},
+		{name: textFrameLine, kind: KindLine, need: []string{"id"}, may: []string{"purpose", "stack", "more", "asked", "slides"},
 			when: "After the mem line, while the session stands in a todo. Its first sentence also ends the mem reminder."},
 		{name: textSlide, kind: KindLine, may: []string{"show", "frame", "before", "root", "files"},
 			when: "After the oldest rounds were taken out of the view to make room: inside the next frame line, or as a note of its own before the next reply (always so for the root's, which no frame line names)."},

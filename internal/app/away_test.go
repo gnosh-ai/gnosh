@@ -27,13 +27,52 @@ func (f *awayFront) Run(ctx context.Context, c Controls) int {
 	return 0
 }
 
-// runAway runs an interactive session of w with the front end's steps.
-func runAway(t *testing.T, w *apptest.World, steps func(ctx context.Context, c Controls) error) {
+// runAway runs an interactive session of w with the front end's steps, by
+// the clock clk, which the steps move.
+func runAway(t *testing.T, w *apptest.World, clk *clock, steps func(ctx context.Context, c Controls) error) {
 	t.Helper()
 	o := testOptions(w)
 	o.StdinIsTerminal, o.StdoutIsTerminal = true, true
+	o.Now = clk.Now
 	o.Interactive = func(FrontendInfo) Frontend { return &awayFront{steps: steps} }
 	runWith(t, t.Context(), o).wantCode(t, 0)
+}
+
+// awaySteps are the moves of a test of the session's own work: what the
+// person and the interface do, and how many requests the model has had.
+type awaySteps struct {
+	t   *testing.T
+	w   *apptest.World
+	clk *clock
+	ctx context.Context
+	c   Controls
+}
+
+// say sends a prompt of the person's and waits for its turn.
+func (s awaySteps) say(text string) {
+	s.t.Helper()
+	if _, err := s.c.Submit(agent.Prompt{Text: text}); err != nil {
+		s.t.Fatalf("the prompt %q: %v", text, err)
+	}
+	if err := s.c.Wait(s.ctx); err != nil {
+		s.t.Fatalf("waiting for the turn of %q: %v", text, err)
+	}
+}
+
+// away lets after pass, has the interface say that the person is away, and
+// waits for what that starts. want is how many requests the model has had
+// by then, of everything.
+func (s awaySteps) away(after time.Duration, want int, when string) {
+	s.t.Helper()
+	s.clk.add(after)
+	s.c.Away()
+	time.Sleep(150 * time.Millisecond)
+	if err := s.c.Wait(s.ctx); err != nil {
+		s.t.Fatalf("%s: waiting: %v", when, err)
+	}
+	if got := len(s.w.Model.Requests()); got != want {
+		s.t.Fatalf("%s: the model has had %d requests, want %d", when, got, want)
+	}
 }
 
 // With the awayAfter option on, the interface's word that the person is
@@ -44,6 +83,7 @@ func runAway(t *testing.T, w *apptest.World, steps func(ctx context.Context, c C
 // option off, the word does nothing.
 func TestAwayWorksOnItsOwnAndRests(t *testing.T) {
 	for _, on := range []bool{true, false} {
+		clk := &clock{now: time.Date(2026, 12, 8, 10, 0, 0, 0, time.Local)}
 		w := apptest.NewWorld(t,
 			apptest.Reply{Text: "The flaky test races on the cache."},
 			apptest.Reply{Text: "I wrote a test that shows the race.\n\nAWAY_IDLE"},
@@ -51,24 +91,20 @@ func TestAwayWorksOnItsOwnAndRests(t *testing.T) {
 		if on {
 			w.Settings(`{"options": {"awayAfter": 60}}`)
 		}
-		runAway(t, w, func(ctx context.Context, c Controls) error {
+		runAway(t, w, clk, func(ctx context.Context, c Controls) error {
 			if c.Info().AwayAfter != map[bool]time.Duration{true: time.Minute, false: 0}[on] {
 				t.Errorf("on %v: the interface is told to wait %v", on, c.Info().AwayAfter)
 			}
-			if _, err := c.Submit(agent.Prompt{Text: "look into the flaky test"}); err != nil {
-				return err
+			s := awaySteps{t, w, clk, ctx, c}
+			s.say("look into the flaky test")
+			if !on {
+				s.away(time.Hour, 1, "with the option off")
+				return nil
 			}
-			if err := c.Wait(ctx); err != nil {
-				return err
-			}
-			c.Away()
-			if err := c.Wait(ctx); err != nil {
-				return err
-			}
+			s.away(6*time.Minute, 2, "six minutes after the person's turn")
 			// The work rests now: this sends nothing.
-			c.Away()
-			time.Sleep(200 * time.Millisecond)
-			return c.Wait(ctx)
+			s.away(time.Minute, 2, "a minute after a turn that found nothing more to do")
+			return nil
 		})
 		reqs := w.Model.Requests()
 		if !on {
@@ -82,10 +118,105 @@ func TestAwayWorksOnItsOwnAndRests(t *testing.T) {
 		}
 		// The same conversation: the person's prompt and the answer are in
 		// it, and the hidden prompt after them.
-		has(t, "the request of the turn on its own", string(reqs[1].Body), "look into the flaky test", "The flaky test races on the cache.", "The user is away:", "AWAY_IDLE")
+		has(t, "the request of the turn on its own", string(reqs[1].Body), "look into the flaky test", "The flaky test races on the cache.", "The user is away, and the time is theirs", "AWAY_IDLE")
+		// What the hidden prompt asks for: work in long stretches, other
+		// work while something is waited for, the work where the person's
+		// instructions put it, nothing that reaches other people, and the
+		// person's prompt first. Until 8 December 2026 it said "Do only
+		// what stays on this machine", which a session that builds and
+		// tests on another machine read as: build and test here.
+		has(t, "the hidden prompt", string(reqs[1].Body),
+			"use it in long stretches, not one small step at a time",
+			"keep going until the work is done, waits on the user, or nothing can move",
+			"Waiting is not work",
+			"builds and tests that have a machine of their own run there, not here",
+			"Do nothing that reaches other people or cannot be undone",
+			"The user's next prompt stops you and comes first")
+		if strings.Contains(string(reqs[1].Body), "stays on this machine") {
+			t.Errorf("the hidden prompt still tells the session to do only what stays on this machine")
+		}
 		data, _ := os.ReadFile(w.Sessions()[0])
 		has(t, "the session's file", string(data), `"hidden":true,"src":"away"`)
 	}
+}
+
+// The person's own prompt leaves the next word to them. After its turn the
+// session does not work on its own until five minutes have gone by, though
+// the interface says each minute that they are away: who has just spoken
+// is at the keyboard, reading the answer (Jae, 6 December 2026: "you
+// responded and within a minute i think, mem.Show()... should wait at
+// least 3 minutes ... before doing anything"; 8 December: "i asked it a
+// question or something and instead of waiting for me to prompt again it
+// started doing work. it shouldn't do that as much"). Until then a minute
+// without a key after an answer set it to work.
+func TestAwayLeavesTheNextWordToThePerson(t *testing.T) {
+	clk := &clock{now: time.Date(2026, 12, 8, 10, 0, 0, 0, time.Local)}
+	w := apptest.NewWorld(t,
+		apptest.Reply{Text: "Round five failed on the second gate."},
+		apptest.Reply{Text: "I looked into the second gate."},
+		apptest.Reply{Text: "The first gate passed because its input was small."},
+		apptest.Reply{Text: "I wrote the second gate's failing case down."},
+	)
+	w.Settings(`{"options": {"awayAfter": 60}}`)
+	runAway(t, w, clk, func(ctx context.Context, c Controls) error {
+		s := awaySteps{t, w, clk, ctx, c}
+		s.say("how did round five go?")
+		for minute := 1; minute <= 4; minute++ {
+			s.away(time.Minute, 1, "within five minutes of the person's question")
+		}
+		s.away(2*time.Minute, 2, "six minutes after the person's question")
+		// They are back: the count begins anew at the end of their turn.
+		clk.add(30 * time.Second)
+		s.say("and why did the first gate pass?")
+		s.away(4*time.Minute, 3, "four minutes after the person's second question")
+		s.away(2*time.Minute, 4, "six minutes after it")
+		return nil
+	})
+}
+
+// A session that finds nothing worth doing is asked again once its rest is
+// over, and rests twice as long each time in a row; a turn of its own that
+// did something ends the row, and so does news of gnosh's own, such as a
+// command in the background that has ended: there is something new to go
+// on (Jae, 8 December 2026, of a session that waited hours for such a
+// command: "it was just waiting on something and not using time wisely").
+// A turn of its own that called no tool rests the work as one that said
+// nothing was worth doing: it did nothing, whatever it wrote, and is not
+// sent again a minute later.
+func TestAwayRestsLongerEachTimeNothingIsWorthDoing(t *testing.T) {
+	clk := &clock{now: time.Date(2026, 12, 8, 10, 0, 0, 0, time.Local)}
+	w := apptest.NewWorld(t,
+		apptest.Reply{Text: "The build runs in the background."},
+		apptest.Reply{Text: "AWAY_IDLE"},
+		apptest.Reply{Text: "The build still runs.\n\nAWAY_IDLE"},
+		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Read", Args: `{"file_path":"notes.txt"}`}}},
+		apptest.Reply{Text: "I read the notes for the release while it runs."},
+		apptest.Reply{Text: "The build still runs."},
+		apptest.Reply{Text: "The build passed."},
+		apptest.Reply{Text: "I tagged nothing: that is the user's to do.\n\nAWAY_IDLE"},
+	)
+	w.Write("notes.txt", "the release notes\n")
+	w.Settings(`{"options": {"awayAfter": 60}}`)
+	runAway(t, w, clk, func(ctx context.Context, c Controls) error {
+		s := awaySteps{t, w, clk, ctx, c}
+		s.say("build it in the background")
+		s.away(6*time.Minute, 2, "the first turn of its own, which finds nothing to do")
+		s.away(4*time.Minute, 2, "four minutes into the first rest")
+		s.away(2*time.Minute, 3, "after the first rest, five minutes")
+		s.away(9*time.Minute, 3, "nine minutes into the second rest")
+		s.away(2*time.Minute, 5, "after the second rest, ten minutes: this turn reads a file")
+		s.away(time.Minute, 6, "a minute after a turn that did something: this one only talks")
+		s.away(4*time.Minute, 6, "four minutes into the rest after a turn that called no tool")
+		// News of gnosh's own ends the rest.
+		if _, err := c.Submit(agent.Prompt{Text: "A background command has ended: make build. It finished with exit code 0.", Hidden: true, Own: true, Source: "background"}); err != nil {
+			return err
+		}
+		if err := c.Wait(ctx); err != nil {
+			return err
+		}
+		s.away(time.Minute, 8, "a minute after the news that the command has ended")
+		return nil
+	})
 }
 
 // The person's next prompt stops a turn the session started on its own at
@@ -103,13 +234,15 @@ func TestAwayTurnGivesWayToThePerson(t *testing.T) {
 	)
 	w.Settings(`{"options": {"awayAfter": 60}}`)
 	var took time.Duration
-	runAway(t, w, func(ctx context.Context, c Controls) error {
+	clk := &clock{now: time.Date(2026, 12, 8, 10, 0, 0, 0, time.Local)}
+	runAway(t, w, clk, func(ctx context.Context, c Controls) error {
 		if _, err := c.Submit(agent.Prompt{Text: "look into the flaky test"}); err != nil {
 			return err
 		}
 		if err := c.Wait(ctx); err != nil {
 			return err
 		}
+		clk.add(6 * time.Minute)
 		c.Away()
 		select {
 		case <-arrived:
@@ -132,7 +265,7 @@ func TestAwayTurnGivesWayToThePerson(t *testing.T) {
 		t.Fatalf("%d requests, want the person's turn, the turn on its own, and the person's next", len(reqs))
 	}
 	has(t, "the person's next request", string(reqs[2].Body), "what did you find?")
-	if !strings.Contains(string(reqs[2].Body), "The user is away:") {
+	if !strings.Contains(string(reqs[2].Body), "The user is away, and the time is theirs") {
 		t.Errorf("the person's next request does not hold the stopped turn's prompt: the conversation lost it")
 	}
 }

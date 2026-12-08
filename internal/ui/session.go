@@ -382,10 +382,11 @@ type session struct {
 	// the Notification hooks were told of it.
 	idleSince time.Time
 	idleTold  bool
-	// begun is when the interface began, and awayTold the start of the
-	// time away the session was last told of (Controls.Away), so that it
-	// is told once for each. awayTurn says the turn running is one the
-	// session started on its own while the person was away.
+	// begun is when the interface began, and awayTold when the session was
+	// last told that the person is away (Controls.Away): it is told again
+	// each time the awayAfter option's time has gone by since. awayTurn
+	// says the turn running is one the session started on its own while
+	// the person was away.
 	begun    time.Time
 	awayTold time.Time
 	awayTurn bool
@@ -855,7 +856,7 @@ func (s *session) wake() time.Time {
 		}
 	}
 	if s.awayWaits() {
-		soon(s.awayFrom().Add(s.info.AwayAfter))
+		soon(s.awayNext())
 	}
 	if s.restartWanted {
 		// Looked at again each second until the moment comes.
@@ -974,22 +975,41 @@ func (s *session) awayFrom() time.Time {
 	return later(s.begun, s.lastInput)
 }
 
-// awayWaits reports whether the session is still to be told that the
-// person is away (the awayAfter option): nothing is in hand, asked or
-// running behind !, and it was not told of this time away yet.
+// awayWaits reports whether the session is to be told that the person is
+// away (the awayAfter option): nothing is in hand, asked or running behind
+// !.
 func (s *session) awayWaits() bool {
-	return s.info.AwayAfter > 0 && !s.busy && !s.done && s.q == nil && s.cmdRun == "" && !s.begun.IsZero() && !s.awayTold.Equal(s.awayFrom())
+	return s.info.AwayAfter > 0 && !s.busy && !s.done && s.q == nil && s.cmdRun == "" && !s.begun.IsZero()
+}
+
+// awayNext is when the session is next told that the person is away: the
+// awayAfter option's time after their time away began, and after the
+// session was last told. So a turn the session started on its own that ran
+// longer than the option's time is followed by the next word at once, and
+// a session at work on its own goes from one stretch to the next (Jae, 3
+// December 2026: "once you are in auto mode, you should keep going, not
+// react to ticks"); a shorter one is followed no sooner than the option's
+// time after it began, which is one turn of its own a wait at the most.
+func (s *session) awayNext() time.Time {
+	return later(s.awayFrom(), s.awayTold).Add(s.info.AwayAfter)
 }
 
 // away tells the session that the person is away, once the awayAfter
-// option's time has gone by with the session idle and no key pressed, once
-// for each time away: it may start a turn of its own (Jae, 26 November
-// 2026: "i don't want the studio to be idle for long").
+// option's time has gone by with the session idle and no key pressed, and
+// again each time it has gone by since: it may start a turn of its own
+// (Jae, 26 November 2026: "i don't want the studio to be idle for long").
+// The session may leave the word be: its own work rests after a turn that
+// found nothing worth doing, and for a while after the person has spoken.
+// Told once for each time away, as it was until 8 December 2026, a session
+// that had rested once was never asked again, and sat idle for as long as
+// the person stayed away, whatever was left to do (Jae, of a session that
+// waited hours on a command in the background: "it was just waiting on
+// something and not using time wisely").
 func (s *session) away(now time.Time) {
-	if !s.awayWaits() || now.Before(s.awayFrom().Add(s.info.AwayAfter)) {
+	if !s.awayWaits() || now.Before(s.awayNext()) {
 		return
 	}
-	s.awayTold = s.awayFrom()
+	s.awayTold = now
 	s.c.Away()
 }
 

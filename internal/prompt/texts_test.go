@@ -151,17 +151,20 @@ var budgets = map[string]int{
 	textEnvironment:   240, // (two wordings of its first line, one printed)
 	textMissingResult: 200,
 	textMemLine:       75,
-	textFrameLine:     110,
-	textSummary:       220,
-	textSummaryPart:   220,
-	textSummaryFrom:   220,
+	// (Grew by the sentence that a prompt which only asks something is
+	// answered and is not the word to go on: 8 December 2026.)
+	textFrameLine:   145,
+	textSummary:     220,
+	textSummaryPart: 220,
+	textSummaryFrom: 220,
 	// (Both grew by the line that an indented "the user:" is never the
 	// user's word: the side-request review of 2026-11-19.)
 	textCloseReview: 820,
 	textGoalJudge:   560,
 	// (Sent with every look, on the side requests' own slot, where a
-	// server that keeps it reads it once.)
-	textPaceCheck:      360,
+	// server that keeps it reads it once. Grew by the session that only
+	// waits: 8 December 2026.)
+	textPaceCheck:      410,
 	textCloseRequest:   190, // with the counts of what a long todo leaves out
 	textGoalRequest:    80,
 	textNamer:          110,
@@ -177,8 +180,10 @@ var budgets = map[string]int{
 	// working once already, and waiting again inside the turn wasted the
 	// turn — Jae, 2026-12-06: "you responded and within a minute i
 	// think, mem.Show()... should wait at least 3 minutes ... before
-	// doing anything.")
-	textAway: 240,
+	// doing anything." Grew on 8 December 2026 by what a wait is, where
+	// the work is filed and where it runs; the line on the grace window
+	// went, since the session now waits after the person's turn itself.)
+	textAway: 340,
 	// (Only in the system prompt of a sub-agent whose kind keeps a
 	// memory.)
 	textAgentMemory: 220,

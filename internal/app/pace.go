@@ -37,8 +37,8 @@ import (
 // all, since it would push the conversation out of the server's cache.
 // "ok" is shown to the person for a moment. A faster way, or work found
 // stuck, is shown and told to the model with its next request, to weigh
-// for a moment and no more; a command found stuck goes to the background,
-// so that the model has the turn back at once.
+// for a moment and no more; the silent command such a look was taken for
+// goes to the background, so that the model has the turn back at once.
 
 // How the pace check looks.
 const (
@@ -324,9 +324,12 @@ func (l *live) paceLook(ctx context.Context, a *agent.Agent, turn string, elapse
 		return
 	}
 	note := prompt.PaceNoteInput{Elapsed: elapsed, Stuck: pace == "stuck", Why: why}
-	if pace == "stuck" && quiet != "" && running && l.shell != nil && l.shell.BackgroundSoon(quiet) {
-		// The command it found stuck goes to the background, as Ctrl+B
-		// sends it, so that the model has the turn back now.
+	if quiet != "" && running && l.shell != nil && l.shell.BackgroundSoon(quiet) {
+		// The command the look was taken for goes to the background, as
+		// Ctrl+B sends it, so that the model has the turn back now: one
+		// found stuck, and one that a faster way does not wait for. Told
+		// only when the command has ended, a faster way came too late to
+		// take, and a session that only waited went on waiting.
 		ev.Moved, note.Command = moved, moved
 	}
 	l.deliver(ev)

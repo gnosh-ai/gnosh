@@ -105,6 +105,36 @@ func TestPaceCheckMovesAStuckCommand(t *testing.T) {
 	}
 }
 
+// A look taken for a command's silence that sees a faster way moves the
+// command to the background too, so that the model reads the note now and
+// not when the command has ended: a session that only waits while other
+// work could go on is told to leave the wait and do that work (Jae, 8
+// December 2026: "it was just waiting on something and not using time
+// wisely"). Until then only a command found stuck was moved, and a faster
+// way was told once there was nothing left to be faster than.
+func TestPaceCheckMovesAWaitTheWorkNeedNotSitThrough(t *testing.T) {
+	w := apptest.NewWorld(t,
+		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Bash", Args: `{"command":"sleep 30","description":"wait for the build"}`}}},
+		apptest.Reply{Text: `{"pace": "faster", "why": "it only waits for the build: leave the wait in the background and write the notes meanwhile", "next": 60}`},
+		apptest.Reply{Text: "I wrote the notes while the build ran."},
+	)
+	w.Settings(`{"providers": {"local": {"sideExtraBody": {"id_slot": 1}}}, "options": {"paceCheck": 3600}}`)
+	f, took := runPace(t, w, "build it and write the notes")
+	if took > 20*time.Second {
+		t.Errorf("the session took %v: the command it only waited on was not moved to the background", took)
+	}
+	reqs := w.Model.Requests()
+	if len(reqs) != 3 {
+		t.Fatalf("%d requests, want the turn's, the look's and the turn's next", len(reqs))
+	}
+	has(t, "the look's instructions", string(reqs[1].Body), "An agent that only waits", "say to leave the wait in the background and what to do meanwhile")
+	has(t, "the turn's next request", string(reqs[2].Body), "A pace check, 0:0", "sees a faster way: it only waits for the build", "The command that was running", "now runs in the background", "you are told when it ends")
+	found := f.found()
+	if len(found) != 1 || found[0].Pace != "faster" || !strings.Contains(found[0].Moved, "sleep 30") {
+		t.Errorf("the interface was shown %+v", found)
+	}
+}
+
 // The first look comes once the turn has run for the option's time. A look
 // that finds the work on pace is shown for a moment and told to nobody.
 func TestPaceCheckOnPaceIsOnlyShown(t *testing.T) {

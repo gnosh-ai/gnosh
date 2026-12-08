@@ -201,7 +201,7 @@ func TestP0PlanPushPopAndTheContextShrinks(t *testing.T) {
 	frameLine := prompt.Builtin().FrameLine([]prompt.Frame{
 		{ID: task, Purpose: "rename the greeting"},
 		{ID: todo1, Purpose: "change hello to hi in greet.txt"},
-	}, nil)
+	}, nil, true)
 	if typed.role != "user" || !strings.HasSuffix(typed.text, "yes, go on\n\n"+memLine+"\n\n"+frameLine) {
 		t.Errorf("the prompt typed inside a todo does not end with its words, the mem line and the frame line:\n%s", typed.text)
 	}

@@ -175,17 +175,23 @@ type Slide struct {
 // stands in a todo. stack is the todos it has entered and not left, from
 // the first entered to the one it is in now; with an empty stack there is
 // no line. slides are the slides the model has not been told of, or that
-// concern a todo still on the stack.
-func (s *Set) FrameLine(stack []Frame, slides []Slide) string {
+// concern a todo still on the stack. starts says the prompt starts a turn:
+// the session sat idle, so a prompt that only asks something is answered
+// and is not the word to go on with the todo (Jae, 8 December 2026: "i
+// asked it a question or something and instead of waiting for me to prompt
+// again it started doing work"). A prompt that joins a turn already at
+// work carries no such sentence: the work it found going goes on.
+func (s *Set) FrameLine(stack []Frame, slides []Slide, starts bool) string {
 	if len(stack) == 0 {
 		return ""
 	}
-	return Wrap(s.frameLine(stack, slides, true))
+	return Wrap(s.frameLine(stack, slides, true, starts))
 }
 
 // frameLine is the frame line's text, not yet wrapped. Without more it is
-// the first sentence alone.
-func (s *Set) frameLine(stack []Frame, slides []Slide, more bool) string {
+// the first sentence alone; asked adds what a prompt that starts a turn is
+// told of a question.
+func (s *Set) frameLine(stack []Frame, slides []Slide, more, asked bool) string {
 	top := stack[len(stack)-1]
 	vals := values{
 		"id":      oneLine(top.ID, maxName),
@@ -200,6 +206,7 @@ func (s *Set) frameLine(stack []Frame, slides []Slide, more bool) string {
 		vals["stack"] = strings.Join(ids, ", ")
 	}
 	vals.flag("more", more)
+	vals.flag("asked", more && asked)
 	return s.bare(textFrameLine, vals)
 }
 
@@ -264,7 +271,7 @@ type Todo struct {
 func (s *Set) MemReminder(stack []Frame, todos []Todo) string {
 	vals := values{}
 	if len(stack) > 0 {
-		vals["frame"] = s.frameLine(stack, nil, false)
+		vals["frame"] = s.frameLine(stack, nil, false, false)
 	}
 	var list []string
 	for i, t := range todos {

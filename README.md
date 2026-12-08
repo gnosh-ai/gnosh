@@ -276,7 +276,9 @@ Built:
   command that prints nothing for three seconds is looked at at once.
   "on pace" shows for a moment under the status line; a faster way, or
   work found stuck, stays in the conversation and is told to the model,
-  and a stuck command goes to the background. It runs only where side
+  and the silent command the look was taken for goes to the background,
+  so that a session never sits out a wait while other work could go on.
+  It runs only where side
   requests have a place of their own on the model server (a provider's
   `sideExtraBody`, such as `{"id_slot": 1}` for llama.cpp, which keeps
   every side request off the conversation's slot), so that it never

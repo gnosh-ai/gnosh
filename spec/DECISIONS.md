@@ -6712,3 +6712,112 @@ or kept with the reason said (27).
     the outline's 3,000 bytes are the same for the person as for the
     model; and a session whose peers record is gone (none of its calls
     moved its stack for a week) has `/mem` in the order made.
+
+414. **A session that waits is asked again what else is worth doing, the
+    person's prompt leaves the next word to them, and the hidden prompt of
+    a session's own work no longer keeps the work on the machine.** Jae, 8
+    December 2026, of the Studio's session, three things at once: "it was
+    just waiting on something and not using time wisely. i thought gnosh
+    had a thing where after some time it reassessed whether it was using
+    resources efficiently ... do it. also, it was doing development
+    locally. it should never do that. figure out why it failed, and fix it
+    so it doesn't do that. also, i asked it a question or something and
+    instead of waiting for me to prompt again it started doing work. it
+    shouldn't do that as much." No session can read the Studio, so each
+    was looked for in gnosh's own code first, and each has a cause there.
+
+    What he remembered was there, and not where it ran. On 3 December he
+    had told the Studio's session "there shouldn't be recurring ticks.
+    there should be a timeout (it should be like 5 minutes btw not 1), but
+    once you are in auto mode, you should keep going, not react to ticks"
+    and "I asked you to do something, and instead of answering you did
+    something else", and on 6 December "you responded and within a minute
+    i think, mem.Show()... should wait at least 3 minutes ... before doing
+    anything". That session wrote both into gnosh and pushed them (the
+    commits "away: keep working in long stretches; rest 5 minutes, not 10
+    ticks" and "away: count from the person's last key, not the turn's
+    end"), and no build with them was ever installed on the machine it
+    runs on: the builds installed there since were made from the line
+    that machine had run before, which lacked them. He asked twice, was
+    told it was done, and saw the same session behave as before. The two
+    commits are in that line now, and this item is built on them.
+
+    The wait. The look he remembers is the pace check (item 400), which is
+    taken beside a turn; a session that waits for a command in the
+    background has ended its turn and is asked nothing. What asks it then
+    is its own work while the person is away (item 399), and that had a
+    fault: the interface told the session of a time away once, and a
+    session whose work rested (a turn that found nothing worth doing, a
+    failed one, Esc) left the word be, so the rest of item 399 was for
+    ever, until a key. A session that answered AWAY_IDLE once while a
+    command ran for hours sat out the hours; and with the count taken
+    from the person's last key, as the commit of 6 December has it, one
+    turn of its own was all a session did in a whole time away. Now the
+    interface says so again each time the option's time has gone by since
+    it last did, with the session idle and no key pressed, and the session
+    takes the word up unless its work rests. A turn of its own that ran
+    longer than the option's time is so followed by the next at once,
+    which is his "once you are in auto mode, you should keep going"; a
+    shorter one no sooner than the option's time after it began, one turn
+    of its own a wait at the most, so that a session that does little in
+    each cannot fill its conversation with them. The rest is five of the
+    option's waits and doubles with each turn in a row that found nothing
+    worth doing, up to a hundred and sixty, so that a session with nothing
+    to do asks itself a few times a day and no more. A turn of one reply,
+    which called no tool, did nothing whatever it wrote, and rests the
+    work as one that said so. A turn that did something ends the row, and
+    so does any turn that is neither its own nor the person's, such as
+    the news that a command in the background has ended. The hidden
+    prompt keeps the long stretches of 3 December and says what was
+    missing: waiting is not work, and while one thing waits the session
+    takes other work that does not need it. Inside a turn, a look of the pace check that was
+    taken for a silent command and sees a faster way now sends that
+    command to the background, as one found stuck was sent: told only once
+    the command had ended, the faster way came too late to take; and the
+    look's instructions name the session that only waits as such a case.
+
+    The work on the machine. The hidden prompt of item 399 said "Do only
+    what stays on this machine and can be undone". It was written against
+    pushes, posts and purchases made unattended, and a session whose
+    instructions put builds and tests on another machine read it, every
+    time it worked on its own, as the newest word on where to work. It
+    says now what it meant: the person's standing instructions hold, where
+    work is to run among them, and nothing is done that reaches other
+    people or cannot be undone (no git push, no change to a live site or
+    service, no post, message or purchase, no deletion outside a scratch
+    folder). It also said to do the step "as a todo of its own:
+    mem.Todo(...).Push()", which files work that some other todo already
+    holds, or that belongs to none, under the todo in hand (items 408 and
+    412 are of what that grows into); it names the three cases now.
+
+    The question. Two things set a session to work after it had answered.
+    The time away was counted so that the person who had just spoken was
+    away at once: a minute after the turn's end as the Studio ran it, and
+    by the commit of 6 December from their last key, which is before the
+    turn, so that a turn longer than the option's time was followed by
+    the session's own work the moment its answer stood on the screen. Now
+    a turn the person's own prompt started leaves the next word to them
+    for the option's time and for five minutes at the least ("at least 3
+    minutes", "like 5 minutes"), counted from the end of the last turn
+    that held a prompt of theirs. And the line a prompt carries while the
+    session stands in a todo told it to pop the todo when done, whatever
+    the prompt was: a prompt that starts a turn now carries one sentence
+    more, that a message which only asks something is answered and no
+    more. A prompt that joins a turn at work does not carry it, since the
+    work it found going goes on. The line's budget went from 110 tokens
+    to 135.
+
+    Not done, and known: nothing in gnosh refuses a build or a test on the
+    machine a session runs on. Where work runs is still the person's
+    instruction to the model, which gnosh now leaves alone; a rule gnosh
+    itself holds the model to wants to know what the session ran, and the
+    Studio's session has not been read. The longer wait after a prompt is
+    by the clock and not by what was asked: a person who gives an order
+    and leaves waits five minutes, not one, for the session to go on by
+    itself after that turn. A session with the option off is still asked
+    nothing while it waits between turns. And of what that session pushed
+    in those days, only the two commits on its own work while the person
+    is away were taken into the line its machine runs: the rule that
+    outgoing sends always ask, pushed with them, makes an unattended
+    session stop at every command on another machine, and waits on his
+    word.

@@ -1,10 +1,12 @@
 package memjoin
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app"
 	gnovmtools "github.com/gnosh-ai/gnosh/internal/gnovm/tools"
 	"github.com/gnosh-ai/gnosh/internal/transcript"
@@ -140,5 +142,35 @@ func TestRemindLinesAreAListWithNoTree(t *testing.T) {
 	}
 	if got := words(transcript.Frame{ID: "ship"}, transcript.Frame{ID: "ship/test"}); !slices.Equal(got, []string{"build (done)", "test (working)", "under it: run it again (open)"}) {
 		t.Errorf("the reminder's lines of a list an older gnosh kept: %q", got)
+	}
+}
+
+// A prompt typed while the session sits idle in a todo is told that a
+// message which only asks something is answered and no more; a prompt that
+// joins a turn already at work is not, since the work it found going goes
+// on (Jae, 8 December 2026: "i asked it a question or something and instead
+// of waiting for me to prompt again it started doing work. it shouldn't do
+// that as much").
+func TestFrameLineOfAPromptThatStartsATurn(t *testing.T) {
+	const asked = "If the user's message only asks you something, answer it and stop there"
+	b := newBench(t, Options{}, nil)
+	b.mem(`mem.Todo("rename the greeting", "change hello to hi in greet.txt").Push()`)
+	line := func(folded bool) string {
+		t.Helper()
+		parts, err := b.c.PromptLines[0](context.Background(), agent.LineInfo{Prompt: agent.Prompt{Text: "how far is it?"}, Folded: folded})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var texts []string
+		for _, p := range parts {
+			texts = append(texts, p.Text)
+		}
+		return strings.Join(texts, "\n")
+	}
+	if got := line(false); !strings.Contains(got, "You are in `rename-greeting`") || !strings.Contains(got, asked) {
+		t.Errorf("the lines of a prompt that starts a turn in a todo:\n%s", got)
+	}
+	if got := line(true); !strings.Contains(got, "You are in `rename-greeting`") || strings.Contains(got, asked) {
+		t.Errorf("the lines of a prompt that joins a turn at work:\n%s", got)
 	}
 }

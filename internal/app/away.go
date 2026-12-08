@@ -24,13 +24,35 @@ import (
 // prompt would wait while the server read the whole conversation again.
 // The person's next prompt stops such a turn at once and goes out on what
 // the server kept. A reply that says nothing is worth doing, a turn that
-// failed, and Esc rest the work for a while.
+// failed, and Esc rest the work for a while, longer each time in a row that
+// nothing was worth doing; and the person's own prompt rests it after its
+// turn, since whoever has just spoken is at the keyboard and reads the
+// answer (Jae, 8 December 2026: "i asked it a question or something and
+// instead of waiting for me to prompt again it started doing work. it
+// shouldn't do that as much"). The interface tells the session that the
+// person is away again and again while it sits idle, and the session takes
+// the word up once no rest holds it back.
 
-// awayRest is how many of the option's waits the session lets pass before
-// it works on its own again after a turn that rested it: five minutes, at
-// the option's seconds. (Jae, 3 December 2026: "there should be a timeout
-// (it should be like 5 minutes btw not 1)".)
-const awayRest = 5
+// How the session's own work rests.
+const (
+	// awayRest is how many of the option's waits the session lets pass
+	// before it works on its own again after a turn that rested it: five
+	// minutes, at a minute (Jae, 3 December 2026: "there should be a
+	// timeout (it should be like 5 minutes btw not 1)"). Each further turn
+	// in a row that found nothing worth doing doubles the rest, up to
+	// awayRestMost of the waits (close to three hours): a session with
+	// nothing to do asks itself a few times a day, and one that waits for a
+	// long command is asked again while it waits.
+	awayRest     = 5
+	awayRestMost = 160
+	// awayHere is the least time that passes after a turn the person's own
+	// prompt started before the session works on its own, whatever the
+	// option's time: the person is there, and the next word is theirs (Jae,
+	// 6 December 2026: "you responded and within a minute i think,
+	// mem.Show()... should wait at least 3 minutes ... before doing
+	// anything").
+	awayHere = 5 * time.Minute
+)
 
 // awayNotice is the line the person sees as such a turn starts.
 const awayNotice = "Working on its own while you are away: your next prompt stops it, and what it did is kept."
@@ -44,8 +66,15 @@ type awayState struct {
 	id      string
 	yielded bool
 	// until is when the session may work on its own again after a turn
-	// that rested it.
+	// that rested it, and idle how many turns of its own in a row found
+	// nothing worth doing.
 	until time.Time
+	idle  int
+	// spoke says the person sent a prompt whose turn has not ended, and
+	// here is until when the session leaves the next word to them after
+	// such a turn.
+	spoke bool
+	here  time.Time
 }
 
 // awayAfter is how long the session sits idle with no key pressed before
@@ -63,9 +92,10 @@ func (l *live) awayAfter() time.Duration {
 func (c *controls) Away() { c.cur().awayStart() }
 
 // awayStart sends the session its next piece of work while the person is
-// away, unless the option is off, the work rests, plan mode is on (the
-// model may look and not change), /loop already keeps the session working,
-// or anything else is in hand or waiting.
+// away, unless the option is off, the work rests, the person has only just
+// spoken, plan mode is on (the model may look and not change), /loop
+// already keeps the session working, or anything else is in hand or
+// waiting.
 func (l *live) awayStart() {
 	if l.awayAfter() <= 0 || l.engine.Mode() == permission.ModePlan || l.currentLoop() != nil {
 		return
@@ -78,7 +108,8 @@ func (l *live) awayStart() {
 		return
 	}
 	l.away.mu.Lock()
-	rest := l.p.now().Before(l.away.until)
+	now := l.p.now()
+	rest := now.Before(l.away.until) || now.Before(l.away.here)
 	l.away.mu.Unlock()
 	if rest {
 		return
@@ -102,7 +133,8 @@ func (l *live) awayStart() {
 func (l *live) awayYield(a *agent.Agent) bool {
 	l.away.mu.Lock()
 	defer l.away.mu.Unlock()
-	l.away.until = time.Time{}
+	l.away.until, l.away.idle = time.Time{}, 0
+	l.away.spoke = true
 	if l.away.id == "" {
 		return false
 	}
@@ -125,16 +157,42 @@ func (l *live) awayStopped() {
 	}
 }
 
-// awayTurnEnded follows a turn the session started on its own as it ends:
-// one that found nothing worth doing, or failed, rests the work.
+// awayTurnEnded follows every turn as it ends. One the session started on
+// its own that found nothing worth doing, called no tool, or failed, rests
+// the work, for longer each time in a row; one that did something ends the
+// row. A turn
+// the person's prompt started leaves the next word to them: for the
+// option's time, and for awayHere at the least, counted from the end of
+// the last turn that held a prompt of theirs. Any other turn, such as the
+// one gnosh starts with the news that a command in the background has
+// ended, ends the rest: there is something new to go on.
 func (l *live) awayTurnEnded(res agent.TurnResult) {
+	queued := 0
+	if a := l.agentReady.Load(); a != nil {
+		queued = a.State().Queued
+	}
 	l.away.mu.Lock()
 	defer l.away.mu.Unlock()
-	if l.away.id == "" || !slices.Contains(res.Prompts, l.away.id) {
+	now := l.p.now()
+	own := l.away.id != "" && slices.Contains(res.Prompts, l.away.id)
+	if own {
+		l.away.id, l.away.yielded = "", false
+	}
+	if l.away.spoke {
+		l.away.here = now.Add(max(l.awayAfter(), awayHere))
+		l.away.spoke = queued > 0
 		return
 	}
-	l.away.id, l.away.yielded = "", false
-	if res.Reason == agent.EndFailed || res.Reason == agent.EndCompleted && prompt.HasMarkerLine(res.Text, prompt.AwayIdle) {
-		l.away.until = l.p.now().Add(awayRest * l.awayAfter())
+	switch {
+	case !own:
+		l.away.until, l.away.idle = time.Time{}, 0
+	case res.Reason == agent.EndFailed || res.Reason == agent.EndCompleted && (res.Rounds <= 1 || prompt.HasMarkerLine(res.Text, prompt.AwayIdle)):
+		// (A turn of one reply called no tool: it did nothing, whatever
+		// it said, and is not to be sent again a minute later, and again.)
+		rest := awayRest << min(l.away.idle, 8)
+		l.away.idle++
+		l.away.until = now.Add(time.Duration(min(rest, awayRestMost)) * l.awayAfter())
+	default:
+		l.away.idle = 0
 	}
 }

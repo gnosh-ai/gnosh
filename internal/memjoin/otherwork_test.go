@@ -59,7 +59,7 @@ func TestOtherWorkAskedInATodoIsATodoOfItsOwn(t *testing.T) {
 	frameLine := prompt.Builtin().FrameLine([]prompt.Frame{
 		{ID: task, Purpose: "rename the greeting"},
 		{ID: todo1, Purpose: "change hello to hi in greet.txt"},
-	}, nil)
+	}, nil, true)
 	if typed.role != "user" || !strings.HasSuffix(typed.text, frameLine) {
 		t.Errorf("the prompt typed inside a todo does not end with the frame line:\n%s", typed.text)
 	}

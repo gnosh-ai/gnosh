@@ -159,7 +159,7 @@ func TestSlideInsteadOfASummary(t *testing.T) {
 	frameLine := prompt.Builtin().FrameLine([]prompt.Frame{
 		{ID: task, Purpose: "review the files"},
 		{ID: todo, Purpose: "read all four"},
-	}, []prompt.Slide{{Frame: todo}})
+	}, []prompt.Slide{{Frame: todo}}, true)
 	if !strings.HasSuffix(typed, "are you still in the todo?\n\n"+prompt.Builtin().MemLine()+"\n\n"+frameLine) {
 		t.Errorf("the prompt typed after the slide does not end with the mem line and a frame line that tells of the slide:\n%s", typed)
 	}

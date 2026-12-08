@@ -492,6 +492,42 @@ line; which rows stay when the list is longer than its eight; the outline's
 order and the count in its cut; and leaving the model's reminder and every
 prompt text as they were.
 
+The next day, 8 December 2026, of the same session on the Studio:
+
+> See recent prompts. first, it was just waiting on something and not using time wisely. i thought gnosh had a thing where after some time it reassessed whether it was using resources efficiently. it was one of the design changes many weeks ago. do it. also, it was doing development locally. it should never do that. figure out why it failed, and fix it so it doesn't do that. also, i asked it a question or something and instead of waiting for me to prompt again it started doing work. it shouldn't do that as much. fix all of these things and whatever you think should be fixed.
+
+Set: a session that waits is asked again what else is worth doing, the
+person's prompt leaves the next word to them, and the hidden prompt of a
+session's own work no longer keeps the work on the machine
+(`spec/DECISIONS.md` item 414). Claude could not see the prompts he points
+at: no Claude session reads the Studio, and the look he was handed a
+script for had not come back when this was built. So all of it is from
+gnosh's code and its history, and Claude's part is the finding and the cure
+of each. The finding he could not have made from his chair: what he had
+asked that session for on 3 and 6 December ("there should be a timeout (it
+should be like 5 minutes btw not 1), but once you are in auto mode, you
+should keep going", "should wait at least 3 minutes ... before doing
+anything") the session had written into gnosh and pushed, and no build
+with it was ever installed where the session runs, since the builds Claude
+installed there on 7 December came from the line that machine had run
+before. Those two commits are his words in that session's hands; Claude
+took them into that line and built on them. Claude's own: that the look he
+remembers is taken inside a turn only, and that what asks an idle session,
+its own work while he is away, was told of a time away once and never
+again after a rest; asking again, and at once after a turn of its own; the
+rest that doubles, and the news that ends it; "waiting is not work" in the
+hidden prompt, and the pace check sending a silent command to the
+background for a faster way as it did for a stuck one; that the hidden
+prompt's "Do only what stays on this machine" is a reason, found in the
+code and not proven on the Studio, for a session to build where it runs,
+and its new words; five minutes after a turn of his own prompt, counted
+from the turn's end and not from his last key, by the clock and not by
+what he asked; the sentence for a prompt that only asks something, on a
+prompt that starts a turn and not on one that joins a turn at work;
+leaving that session's rule that outgoing sends always ask out of the line
+its machine runs until he says; and saying what is not done: gnosh still
+refuses no build on the machine it runs on.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

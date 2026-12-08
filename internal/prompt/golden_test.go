@@ -154,13 +154,14 @@ func goldenFiles() []goldenFile {
 			texts: []string{textFrameLine, textSlide},
 			cases: func(s *Set) []goldenCase {
 				return []goldenCase{
-					{"in one todo", s.FrameLine(goldenStack[:1], nil)},
-					{"in a todo under a todo", s.FrameLine(goldenStack, nil)},
-					{"a todo with no title", s.FrameLine([]Frame{{ID: "port-env"}}, nil)},
-					{"after a slide", s.FrameLine(goldenStack, []Slide{{Frame: "fix-flaky/find-cause"}})},
-					{"after two slides", s.FrameLine(goldenStack, []Slide{{Frame: "fix-flaky", Before: true}, {Frame: "fix-flaky"}})},
+					{"in one todo", s.FrameLine(goldenStack[:1], nil, true)},
+					{"in a todo under a todo", s.FrameLine(goldenStack, nil, true)},
+					{"in a todo under a todo, on a prompt that joins a turn at work", s.FrameLine(goldenStack, nil, false)},
+					{"a todo with no title", s.FrameLine([]Frame{{ID: "port-env"}}, nil, true)},
+					{"after a slide", s.FrameLine(goldenStack, []Slide{{Frame: "fix-flaky/find-cause"}}, true)},
+					{"after two slides", s.FrameLine(goldenStack, []Slide{{Frame: "fix-flaky", Before: true}, {Frame: "fix-flaky"}}, true)},
 					{"a slide told of by itself", s.SlideLine([]Slide{{Frame: "fix-flaky", Before: true}})},
-					{"at the root", s.FrameLine(nil, nil) + s.SlideLine(nil)},
+					{"at the root", s.FrameLine(nil, nil, true) + s.SlideLine(nil)},
 					{"a slide of the root", s.SlideLine([]Slide{{Root: true}})},
 					{"a slide of the root, where files were edited", s.SlideLine([]Slide{{Root: true, Files: []string{"internal/net/listen.go"}}})},
 				}

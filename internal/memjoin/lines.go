@@ -118,7 +118,7 @@ func (j *join) promptLines(ctx context.Context, info agent.LineInfo) ([]agent.Pa
 		return parts, nil
 	}
 	parts = append(parts, agent.Part{Source: srcMemLine, Text: j.texts.MemLine()})
-	if line := j.frameLine(); line != "" {
+	if line := j.frameLine(!info.Folded); line != "" {
 		parts = append(parts, agent.Part{Source: srcFrameLine, Text: line})
 	}
 	return parts, nil
@@ -169,13 +169,14 @@ func (j *join) frames() []prompt.Frame {
 // frameLine is the line that follows the mem line while the session
 // stands in a todo: where it stands, and what a pop does. It is written
 // from the stack as it stands at this moment, and it carries the line of
-// every slide that concerns a todo still on the stack.
-func (j *join) frameLine() string {
+// every slide that concerns a todo still on the stack. starts says the
+// prompt starts a turn and does not join one at work.
+func (j *join) frameLine(starts bool) string {
 	frames := j.frames()
 	if len(frames) == 0 {
 		return ""
 	}
-	return j.texts.FrameLine(frames, j.liveSlides())
+	return j.texts.FrameLine(frames, j.liveSlides(), starts)
 }
 
 // liveSlides lists the slides the model is still to be told of: those
