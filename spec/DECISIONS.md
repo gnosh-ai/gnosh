@@ -7079,3 +7079,29 @@ or kept with the reason said (27).
     speed seen: "..., about 5 min left", once it has watched the reading
     move for five seconds. The reading itself is not made shorter here:
     how large a conversation may grow is the person's setting.
+
+420. **A call that sends something out is not put to a person whatever
+    the mode: the rule of 2 December is taken out before release 1.** On
+    2 December 2026 the session on Jae's Mac Studio wrote into main that
+    "a send to the outside world ... [is] put to a person before [it
+    runs], whatever the mode": ssh with a command, rsync and scp to
+    another machine, git push, curl with a body, mail, asked about in
+    every mode, with permissions skipped too, unless an allow rule covered
+    the call (f8599e6, with its tests in c65a8b3). No gnosh installed on a
+    machine of his ever had it: the builds his machines ran were made from
+    a line of work without those commits, and two tests of `internal/app`
+    failed on main from the day it went in (TestSSHInACommand,
+    TestWorktreeFlagKeepsASubAgentsKeptTree). Release 1 is built from main
+    (item 416), so it would have switched the rule on in every session on
+    every machine at once. Asked on 8 December 2026 whether release 1
+    should have it ("should a -y chat stop and ask you "OK?" each time
+    before it runs ssh, rsync, git push or a POST to a server?"), he
+    chose "No, like today". A session he runs with permissions skipped
+    sends its builds and tests to another machine over ssh, by his own
+    rule (item 417), also while he is away, where a question stops it
+    until he is back. So the two commits are undone, and with the rule's
+    file the part of 0a9dc26 that kept it off the quiet tools:
+    `internal/permission` is again, byte for byte, what his machines run.
+    What is put to a person in every mode is what was before: a removal
+    that cannot be undone, and what an ask rule or a hook wants asked. The
+    rule itself is in the history, at f8599e6, for the day he wants one.

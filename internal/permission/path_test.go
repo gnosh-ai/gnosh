@@ -356,7 +356,7 @@ func TestProtectedPaths(t *testing.T) {
 		}
 	}
 	for mode, want := range map[Mode]Behavior{
-		ModeDefault: Ask, ModeAcceptEdits: Ask, ModeDontAsk: Deny, ModeBypass: Ask,
+		ModeDefault: Ask, ModeAcceptEdits: Ask, ModeDontAsk: Deny, ModeBypass: Allow,
 	} {
 		if err := e.SetMode(mode); err != nil {
 			t.Fatal(err)

@@ -633,6 +633,33 @@ line under the working mark. It also told him the one thing that would
 shorten the reading itself, a smaller conversation, and left that setting
 to him.
 
+The same night, when the session that built the releases put three things
+to him before it cut the first one. That a rule written into main on 2
+December by the session on his Studio, which no machine of his had ever run,
+would be switched on everywhere by a release built from main: "should a -y
+chat stop and ask you "OK?" each time before it runs ssh, rsync, git push or
+a POST to a server?" (To the same thing in longer words he had answered
+"what?".) Who builds the programs of a release. And whether his two boxes
+at home get a key to push to gnosh's repository with. He chose, of the
+answers offered:
+
+> No, like today
+
+> GitHub, from the tag
+
+> No: Studio and Claude only
+
+Set: the rule that outgoing sends always ask is taken out of main before
+release 1 (`spec/DECISIONS.md` item 420); GitHub builds a release from its
+tag, as item 416 had it; and a release is made by telling the session on
+his Studio or a Claude session, while the two boxes only receive one. His:
+the three choices. Claude's own: seeing that a release built from main
+would have switched on a rule his machines never ran, and asking before
+cutting it; asking again in plainer words when the first question was not
+one he could answer; undoing the two commits whole rather than adding a
+switch for them; and leaving the rule's code in the history rather than on
+a branch.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

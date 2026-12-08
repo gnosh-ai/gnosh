@@ -303,14 +303,14 @@ func TestOtherDestroyers(t *testing.T) {
 		// that destroys.
 		"grep -c $'\\t' a.txt", "rm $'old file.txt'", "printf $'%s\\n' a b", "IFS=$'\\n'; for f in a b; do echo $f; done",
 		"mv a.txt b.txt", "mv build/out dist/", "mv *.log logs/", "mv src/a.go src/b.go", "mv x ~/", "mv x .", "mv -t build a.txt b.txt",
-		"mv \"$tmp\" out.txt", "mv \"$f\" \"$f.bak\"", "mv -T /tmp/new build", "mv -f a b", "mv src/* dst/",
+		"mv \"$tmp\" out.txt", "mv \"$f\" \"$f.bak\"", "mv vendor/x/.git /tmp/g", "mv -T /tmp/new build", "mv -f a b", "mv src/* dst/",
 		"mv $tmp $dest", "mv -n a.txt ~/Documents/", "mv {a.txt,b.txt}", "mv logs/*.log", "chmod -R {755,build}",
 		"mv a.txt {b,c}.txt", "mv x.txt *.bak", "ls 10>&1", "make build 77>&1",
 		// A number the call hands a written word to is that word, not
 		// nothing: the function removes proj/build, not /build.
 		"f() { rm -rf \"$1/build\"; }; f proj", "f() { mv \"$1\" \"$2\"; }; f a.txt b.txt",
-		"mv ${X:-a.txt b.txt}", "chmod -R ${X:-755 build}", "mv ${X:-a b} dst/",
-		"x='a.txt b.txt'; mv $x''", "x='755 build'; chmod -R $x''",
+		"mv ${X:-a.txt b.txt}", "mv \"${X:-.git /tmp/g}\" /tmp", "chmod -R ${X:-755 build}", "mv ${X:-a b} dst/",
+		"x='.git /tmp/g'; mv \"$x\" /tmp", "x='a.txt b.txt'; mv $x''", "x='755 build'; chmod -R $x''", "x='.git /tmp/g'; mv \"$x\"'' /tmp",
 		// (A line that cannot be read, with such a command behind another
 		// word and nothing that has to be kept in its way.)
 		"alias zz=\necho $[; zz mv a.txt b.txt", "echo $[1; q chmod -R 755 build", "echo $[; zz rsync -a src/ dst/",
@@ -321,9 +321,9 @@ func TestOtherDestroyers(t *testing.T) {
 		"git status", "git -C build clean -fdx", "git clean -fdx \"$dir\"", "git clean -nfdx", "git commit -m 'clean -fdx'",
 		"dd if=a of=b", "dd if=/dev/zero of=build/img bs=1M count=1", "truncate -s 0 build.log", "shred -u secret.key",
 		"truncate -s 0 \"$f\"", "shred -u \"$tmp\"", "dd if=/dev/sda of=disk.img", "truncate -s 1G build/sparse",
-		"rsync -a src/ build/", "rsync -a --delete src/ dist/",
+		"rsync -a src/ build/", "rsync -a --delete src/ dist/", "rsync -a --delete src/ host:/srv/app/", "rsync -a . host:backup/",
 		"rsync -a --delete src/ \"$dest\"", "rsync -a ~/notes/ backup/", "rsync -a --delete build/ ~/public_html/",
-		"rm -rf ~/.cache",
+		"rm .git/index.lock", "rm -rf .git/hooks/x", "rm -rf vendor/x/.git", "rm ~/.config/gnosh/old.json", "rm -rf ~/.cache",
 		"rm -rf node_modules", "rm -rf ~/.config/other", "rm -rf ~/.local/share/other",
 		"find . -name '*.orig' -exec shred -u {} +",
 		// The ordinary kin of what the second round closed.
@@ -333,7 +333,7 @@ func TestOtherDestroyers(t *testing.T) {
 		"d=build; rm -rf $ROOT/$d", "d=x; rm -rf \"$DIR\"/$d", "rm -rf $DESTDIR/usr/local/lib/foo", "rm -rf \"$OUT/dist\"", "tmp=$TMPDIR/x; rm -rf $tmp",
 		"d=build; rm -rf $d/out", "git -C \"$dir\" clean -fdx", "git clean -fdx --dry", "git clean -n -dx", "git clean --dry-run -x", "git clean -d",
 		"d=src/app; rm -rf \"${d/src/build}\"", "dir=build/; rm -rf \"${dir:0:-1}\"", "for f in *.txt; do rm -f \"${f/.txt/.o}\"; done", "rm -rf \"${dir/src/build}\"", "d=build; rm -rf ${d@Q}", "rm -rf ${X@U}", "for f in *.txt; do rm -f \"${f,,}\"; done",
-		"files=(a.txt b.txt); mv \"${files[@]}\" /tmp/", "a=(a.txt b.txt); mv \"${a[@]}\" build", "srcs=(a.txt b.txt); mv -t build \"${srcs[@]}\"",
+		"files=(a.txt b.txt); mv \"${files[@]}\" /tmp/", "a=(a.txt b.txt); mv \"${a[@]}\" build", "srcs=(a.txt b.txt); mv -t build \"${srcs[@]}\"", "mv .git .git",
 		"a=(755 build); chmod -R \"${a[@]}\"", "a=(-la src); ls \"${a[@]}\"/*.go", "a=(src/ build/); rsync -a --delete \"${a[@]}\"",
 		"a=(755 build); chmod -R \"${a[@]=}\"", "a=(a.txt b.txt); mv \"${a[@]:-x}\" build", "a=(x); chmod -R 755 \"${a[@]:+build}\"", "a=(BUILD); chmod -R 755 \"${a[@],,}\"",
 		"for f in *.txt; do mv \"$f\" \"${f%.txt}.bak\"; done", "a=(-a src/ build/x); rsync --delete \"${a[@]%x}\"",
@@ -348,15 +348,6 @@ func TestOtherDestroyers(t *testing.T) {
 	for _, cmd := range ordinary {
 		if d := bash(e, cmd); d.Behavior != Allow {
 			t.Errorf("%q with permissions skipped: got %s critical=%v (%s), want allow", cmd, d.Behavior, d.Critical, d.Reason)
-		}
-	}
-	// A write inside .git, gnosh's own files or a send to another host
-	// asks even with permissions skipped.
-	for _, cmd := range []string{"mv vendor/x/.git /tmp/g", "mv \"${X:-.git /tmp/g}\" /tmp", "x='.git /tmp/g'; mv \"$x\" /tmp", "x='.git /tmp/g'; mv \"$x\"'' /tmp",
-		"rsync -a --delete src/ host:/srv/app/", "rsync -a . host:backup/",
-		"rm .git/index.lock", "rm -rf .git/hooks/x", "rm -rf vendor/x/.git", "rm ~/.config/gnosh/old.json", "mv .git .git"} {
-		if d := bash(e, cmd); d.Behavior != Ask || !d.Critical {
-			t.Errorf("%q with permissions skipped: got %s critical=%v (%s), want ask and critical", cmd, d.Behavior, d.Critical, d.Reason)
 		}
 	}
 	// A rule that allows the command does not approve the destruction,

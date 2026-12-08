@@ -159,28 +159,13 @@ func (e *Engine) safety(req *request) (Decision, bool) {
 	if req.info.class == classFetch && req.host == "" && e.hasGuards(kindDomain) {
 		return ask("The URL has no host gnosh can read, so the rules about hosts could not be checked against it.")
 	}
-	// A change to one of gnosh's own folders changes how gnosh itself
-	// behaves from then on: its settings, what it keeps, what it loads.
-	// The question is put before the mode is read, so no mode and no rule
-	// lets it pass; where nobody can answer, the call is refused.
-	for _, p := range req.writes {
-		if why := e.protectedWhy(p); why != "" {
-			return Decision{Behavior: Ask, Stage: StageSafety, Critical: true,
-				Reason: "This would change " + p + " (" + why + "), and so change how gnosh itself behaves from then on. No rule or mode approves it; a person decides."}, true
-		}
-	}
-	// A command that sends something out under gnosh's own name can be
-	// heard well beyond this machine. It asks the same way, unless a rule
-	// the person wrote or approved at a prompt covers the command: that
-	// approval is the confirmation. What could be approved once and for
-	// all is carried with the question.
-	if why := e.outgoingDanger(req); why != "" && !e.allowCovers(req) {
-		return Decision{Behavior: Ask, Stage: StageSafety, Critical: true,
-			Reason:      why + " No rule or mode approves it; a person decides.",
-			Suggestions: e.outgoingSuggestions(req)}, true
-	}
 	if bypass {
 		return Decision{}, false
+	}
+	for _, p := range req.writes {
+		if why := e.protectedWhy(p); why != "" {
+			return ask("This would change " + p + ": " + why + ". A change there always asks, whatever rule allows the tool.")
+		}
 	}
 	if req.unresolved {
 		return ask("A path in this call has links that could not be followed, so gnosh cannot tell where it really leads.")

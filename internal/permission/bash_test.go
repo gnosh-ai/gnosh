@@ -580,8 +580,8 @@ func TestBashRedirectionsAndFileRules(t *testing.T) {
 		}
 	}
 	e = engine(t, ModeBypass, rules{})
-	if d := bash(e, "echo x > .git/config"); d.Behavior != Ask || !d.Critical {
-		t.Errorf("bypass still asks on a protected write: %+v", d)
+	if d := bash(e, "echo x > .git/config"); d.Behavior != Allow {
+		t.Errorf("bypass should let a protected write run: %+v", d)
 	}
 	e = engine(t, ModeDontAsk, rules{allow: []string{"Bash"}})
 	if d := bash(e, "echo x > .git/config"); d.Behavior != Deny {
