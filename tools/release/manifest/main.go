@@ -3,8 +3,12 @@
 // learn of it (internal/update). tools/release/build.sh runs it once the
 // programs are built.
 //
-//	go run ./tools/release/manifest -version 2 -commit <hash> -time <RFC 3339> \
-//	    -go go1.27.1 -changes changes.txt -dir dist
+//	go run ./tools/release/manifest -version 1.1.0 -count 2 -commit <hash> \
+//	    -time <RFC 3339> -go go1.27.1 -changes changes.txt -dir dist
+//
+// -version is the release's version and -count its place in the row of
+// releases, 1 for the first: the file holds both, since the gnosh of the
+// first release reads the count alone (internal/update).
 //
 // The folder -dir names holds each program twice, as build.sh leaves them:
 // gnosh-<os>-<arch>, the program itself, and gnosh-<os>-<arch>.gz, the
@@ -45,7 +49,8 @@ func main() {
 
 func run(args []string) error {
 	fs := flag.NewFlagSet("manifest", flag.ContinueOnError)
-	version := fs.Int("version", 0, "the release's number")
+	version := fs.String("version", "", "the release's version, as 1.1.0")
+	count := fs.Int("count", 0, "the release's place in the row of releases, 1 for the first")
 	commit := fs.String("commit", "", "the commit the release was built from, by its full hash")
 	at := fs.String("time", "", "that commit's time, in RFC 3339")
 	released := fs.String("released", "", "when the release is made, in RFC 3339 (default: now)")
@@ -58,7 +63,7 @@ func run(args []string) error {
 	if *dir == "" {
 		return fmt.Errorf("-dir names no folder")
 	}
-	r := update.Release{Version: *version, Commit: *commit, Go: *goVersion, Files: map[string]update.File{}}
+	r := update.Release{Semver: *version, Count: *count, Commit: *commit, Go: *goVersion, Files: map[string]update.File{}}
 	var err error
 	if r.Time, err = time.Parse(time.RFC3339, *at); err != nil {
 		return fmt.Errorf("-time %q is no time in RFC 3339: %w", *at, err)
@@ -111,9 +116,11 @@ func run(args []string) error {
 	}
 	data = append(data, '\n')
 	// What every gnosh will read is read here first, the same way.
-	if _, err := update.Parse(data); err != nil {
+	read, err := update.Parse(data)
+	if err != nil {
 		return fmt.Errorf("the file would be one gnosh refuses: %w", err)
 	}
+	r.Number = read.Number
 	if err := os.WriteFile(filepath.Join(*dir, update.Manifest), data, 0o644); err != nil {
 		return err
 	}
@@ -165,7 +172,7 @@ func measure(path string) (int64, string, error) {
 // program measures, for whoever would rather check than trust.
 func notes(r *update.Release) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "gnosh %d, built from commit %s (%s)", r.Version, r.Commit, r.Time.Format("2 January 2006"))
+	fmt.Fprintf(&b, "gnosh %s, built from commit %s (%s)", r.Number, r.Commit, r.Time.Format("2 January 2006"))
 	if r.Go != "" {
 		fmt.Fprintf(&b, " with %s", r.Go)
 	}

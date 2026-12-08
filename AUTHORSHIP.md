@@ -660,6 +660,21 @@ one he could answer; undoing the two commits whole rather than adding a
 switch for them; and leaving the rule's code in the history rather than on
 a branch.
 
+Within the hour of the first release, of its numbering, in two prompts:
+
+> shouldn't it be like... minor version numbers?
+
+> yeah use semver
+
+Set: releases are numbered as semantic versioning numbers them, 1.1.0 after
+1.0.0 (`spec/DECISIONS.md` item 423). His: that whole numbers were the wrong
+numbers, and semver. Claude's own: that the first release stays as it was
+tagged and is 1.0.0; that a release with nothing said is the next minor one,
+and "patch" and "major" are said; the count kept in `release.json` and the
+second name for the second release, so that the gnosh of the first release,
+which runs on his three machines, finds its way over by its own asking; and
+the file of another name for what a machine heard of the releases.
+
 That evening, to the session that had built item 418, of a line a session
 on one of his machines had shown him (the skill's name, which is his own
 work's, is left out here):

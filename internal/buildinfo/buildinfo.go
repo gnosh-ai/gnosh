@@ -2,8 +2,8 @@
 package buildinfo
 
 import (
+	"regexp"
 	"runtime/debug"
-	"strconv"
 	"strings"
 )
 
@@ -35,26 +35,35 @@ var BuildID string
 //	go build -ldflags "-X github.com/gnosh-ai/gnosh/internal/buildinfo.BuildTime=2026-11-15T09:30:00Z" .
 var BuildTime string
 
-// Release is the number of the release this build is, in digits: "1" for
-// the first. Only a build made to be published as a release has one
+// Release is the version of the release this build is, "1.1.0". Only a
+// build made to be published as a release has one
 // (tools/release/build.sh gives it at link time); every other build of the
 // source, on whatever day, is no release and leaves it empty.
 //
-//	go build -ldflags "-X github.com/gnosh-ai/gnosh/internal/buildinfo.Release=2" .
+//	go build -ldflags "-X github.com/gnosh-ai/gnosh/internal/buildinfo.Release=1.1.0" .
 var Release string
 
-// ReleaseNumber is Release as a number: zero for a build that is no
-// release, and for one whose Release is no whole number above zero.
-func ReleaseNumber() int {
-	return releaseNumber(Release)
+// ReleaseVersion is Release as a version of three numbers, or "" for a
+// build that is no release. A whole number alone, which is how the first
+// release was numbered, is that major version: "1" is "1.0.0".
+func ReleaseVersion() string {
+	return releaseVersion(Release)
 }
 
-func releaseNumber(linked string) int {
-	n, err := strconv.Atoi(strings.TrimSpace(linked))
-	if err != nil || n < 1 {
-		return 0
+// releaseRe is a release's version: three whole numbers with dots between
+// them, or one alone.
+var releaseRe = regexp.MustCompile(`^(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))?$`)
+
+func releaseVersion(linked string) string {
+	v := strings.TrimSpace(linked)
+	m := releaseRe.FindStringSubmatch(v)
+	switch {
+	case m == nil, v == "0", v == "0.0.0":
+		return ""
+	case m[2] == "":
+		return v + ".0.0"
 	}
-	return n
+	return v
 }
 
 func init() {

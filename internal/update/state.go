@@ -17,9 +17,10 @@ type State struct {
 	// what it said then; nil when nothing had been released.
 	Checked time.Time `json:"checked"`
 	Latest  *Release  `json:"latest,omitempty"`
-	// Skipped is the number of the release the person said not to be
-	// asked about again; zero for none. A later release is offered again.
-	Skipped int `json:"skipped,omitempty"`
+	// Skipped is the version of the release the person said not to be
+	// asked about again, "1.1.0"; "" for none. A later release is offered
+	// again.
+	Skipped string `json:"skipped,omitempty"`
 }
 
 // ReadState reads the file at path. A file that is not there, or cannot

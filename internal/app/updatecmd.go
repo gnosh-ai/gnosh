@@ -28,7 +28,7 @@ func (p *program) updateCommand(ctx context.Context, inv cli.Invocation) int {
 	// in the way of a newer gnosh.
 	var file, lock string
 	if st, _ := p.prepare(ctx, inv, false); st != nil && st.cfg != nil {
-		file = filepath.Join(st.cfg.Paths.StateDir, "update.json")
+		file = filepath.Join(st.cfg.Paths.StateDir, "releases.json")
 		lock = filepath.Join(st.cfg.Paths.StateDir, "update.lock")
 	}
 	r, err := p.latestRelease(ctx)
@@ -46,7 +46,7 @@ func (p *program) updateCommand(ctx context.Context, inv cli.Invocation) int {
 		fmt.Fprintf(p.stdout, "No release of gnosh has been published yet at %s. This is %s.\n", p.releases().Address(), thisIs(p.o.Build))
 		return cli.ExitOK
 	case !r.Newer(p.thisBuild()):
-		fmt.Fprintf(p.stdout, "This is %s, and no release is newer (the newest is gnosh %d).\n", thisIs(p.o.Build), r.Version)
+		fmt.Fprintf(p.stdout, "This is %s, and no release is newer (the newest is gnosh %s).\n", thisIs(p.o.Build), r.Number)
 		return cli.ExitOK
 	}
 	fmt.Fprintln(p.stdout, p.releaseFacts(r))
@@ -58,28 +58,28 @@ func (p *program) updateCommand(ctx context.Context, inv cli.Invocation) int {
 	}
 	if !inv.Yes {
 		if !p.o.StdinIsTerminal {
-			p.errf("gnosh %d was not installed: nobody is at a terminal to say yes. gnosh update --yes installs it without asking.", r.Version)
+			p.errf("gnosh %s was not installed: nobody is at a terminal to say yes. gnosh update --yes installs it without asking.", r.Number)
 			return cli.ExitFailure
 		}
-		fmt.Fprintf(p.stdout, "\nInstall gnosh %d? Type yes and Enter; anything else leaves this gnosh as it is: ", r.Version)
+		fmt.Fprintf(p.stdout, "\nInstall gnosh %s? Type yes and Enter; anything else leaves this gnosh as it is: ", r.Number)
 		line, _ := bufio.NewReader(p.o.Stdin).ReadString('\n')
 		switch strings.ToLower(strings.TrimSpace(line)) {
 		case "y", "yes":
 		default:
-			fmt.Fprintf(p.stdout, "gnosh %d was not installed.\n", r.Version)
+			fmt.Fprintf(p.stdout, "gnosh %s was not installed.\n", r.Number)
 			return cli.ExitFailure
 		}
 	}
-	fmt.Fprintf(p.stdout, "Fetching gnosh %d …\n", r.Version)
+	fmt.Fprintf(p.stdout, "Fetching gnosh %s …\n", r.Number)
 	kept, already, err := p.installRelease(ctx, r, lock, nil)
 	switch {
 	case err != nil:
-		p.errf("gnosh %d was not installed: %v. The gnosh at %s is as it was.", r.Version, err, p.o.Executable)
+		p.errf("gnosh %s was not installed: %v. The gnosh at %s is as it was.", r.Number, err, p.o.Executable)
 		return cli.ExitFailure
 	case already:
-		fmt.Fprintf(p.stdout, "gnosh %d is installed at %s already.\n", r.Version, p.o.Executable)
+		fmt.Fprintf(p.stdout, "gnosh %s is installed at %s already.\n", r.Number, p.o.Executable)
 		return cli.ExitOK
 	}
-	fmt.Fprintf(p.stdout, "gnosh %d is installed at %s. The gnosh it replaced is kept as %s.\nA session that runs goes over to it by itself, once nothing runs in it and nothing is typed.\n", r.Version, p.o.Executable, kept)
+	fmt.Fprintf(p.stdout, "gnosh %s is installed at %s. The gnosh it replaced is kept as %s.\nA session that runs goes over to it by itself, once nothing runs in it and nothing is typed.\n", r.Number, p.o.Executable, kept)
 	return cli.ExitOK
 }

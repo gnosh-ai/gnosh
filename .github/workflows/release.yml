@@ -1,7 +1,8 @@
 # A release of gnosh is built here, from the tag that names it, and
 # published as the GitHub release every gnosh looks for (internal/update).
 #
-# Pushing the tag v<N> is what makes release N (tools/release/release.sh).
+# Pushing the tag v<X.Y.Z> is what makes release X.Y.Z
+# (tools/release/release.sh).
 # This builds the programs from the tag's commit with
 # tools/release/build.sh, the same script anybody can run to hold the
 # release against a build of their own, and publishes them with what the
@@ -16,13 +17,13 @@ name: release
 on:
   push:
     tags:
-      - 'v[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+'
   workflow_dispatch:
     inputs:
       version:
-        description: The number to build as (nothing is published)
+        description: The version to build as (nothing is published)
         required: true
-        default: '1'
+        default: '1.1.0'
       ref:
         description: The commit, branch or tag to build
         required: true
@@ -60,4 +61,15 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
             --title "gnosh ${GITHUB_REF_NAME#v}" --notes-file notes.md \
             gnosh-*.gz release.json SHA256SUMS
+          # The gnosh of the first release (v1) knows a release by a whole
+          # number, and fetches the second one from a release named v2. So
+          # the second release, whatever its version, is there under that
+          # name too, before it is the newest. Later ones need none of
+          # this: by then a gnosh reads versions.
+          if [ "$(sed -n 's/^  "version": \([0-9]*\),$/\1/p' release.json)" = 2 ]; then
+            gh release create v2 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+              --title "gnosh ${GITHUB_REF_NAME#v}, as the gnosh of the first release fetches it" \
+              --notes "The same files as [$GITHUB_REF_NAME](https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME), under the name a gnosh 1 looks for. Nothing else uses it." \
+              gnosh-*.gz release.json SHA256SUMS
+          fi
           gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest

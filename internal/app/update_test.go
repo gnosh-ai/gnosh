@@ -54,8 +54,8 @@ func newReleasePlace(t *testing.T) *releasePlace {
 func (p *releasePlace) address() string { return p.srv.URL + "/releases" }
 
 // publish makes program the newest release's program for this machine,
-// under the number version.
-func (p *releasePlace) publish(version int, program string, changes ...string) *update.Release {
+// under the version given: "1.1.0".
+func (p *releasePlace) publish(version string, program string, changes ...string) *update.Release {
 	p.t.Helper()
 	var packed bytes.Buffer
 	z := gzip.NewWriter(&packed)
@@ -63,8 +63,14 @@ func (p *releasePlace) publish(version int, program string, changes ...string) *
 	_ = z.Close()
 	sum := sha256.Sum256([]byte(program))
 	platform := update.Platform()
+	number, err := update.ParseVersion(version)
+	if err != nil {
+		p.t.Fatal(err)
+	}
 	r := &update.Release{
-		Version:  version,
+		Number:   number,
+		Semver:   version,
+		Count:    number.Minor + 1,
 		Commit:   "89abcdef0123456789abcdef0123456789abcdef",
 		Time:     time.Date(2026, 12, 8, 7, 29, 0, 0, time.UTC),
 		Released: time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC),
@@ -124,7 +130,7 @@ func programFile(t *testing.T) string {
 // looks that come at once, and a program that always starts.
 func updating(exe string, place *releasePlace, more ...func(*Options)) func(*Options) {
 	return func(o *Options) {
-		o.Build.Release = 1
+		o.Build.Release = "1.0.0"
 		o.Executable = exe
 		o.Releases = place.address()
 		o.UpdateLook = 20 * time.Millisecond
@@ -144,7 +150,7 @@ func TestUpdateAsksAndInstalls(t *testing.T) {
 	w := apptest.NewWorld(t, apptest.Reply{Text: "Hi."})
 	exe := programFile(t)
 	place := newReleasePlace(t)
-	place.publish(2, "gnosh two", "The newest change", "A change with \x1b[31mcolour\x1b[0m in it", "The oldest change")
+	place.publish("1.1.0", "gnosh two", "The newest change", "A change with \x1b[31mcolour\x1b[0m in it", "The oldest change")
 	var mu sync.Mutex
 	var started [][]string
 	s := sitWith(t, w, updating(exe, place, func(o *Options) {
@@ -155,24 +161,24 @@ func TestUpdateAsksAndInstalls(t *testing.T) {
 			return os.ErrPermission
 		}
 	}))
-	s.seeAnywhere("gnosh 2 is out, and this is gnosh 1. /update shows what it changes and installs it; nothing is fetched before you say yes.")
+	s.seeAnywhere("gnosh 1.1.0 is out, and this is gnosh 1.0.0. /update shows what it changes and installs it; nothing is fetched before you say yes.")
 	if n := place.fetched(); n != 0 {
 		t.Fatalf("the program was fetched %d times before anybody was asked", n)
 	}
 
 	s.typeLine("say hi")
 	s.see("Hi.")
-	s.see("? Install gnosh 2?")
-	s.see("gnosh 2 was released on 9 December 2026. This is gnosh 1.")
+	s.see("? Install gnosh 1.1.0?")
+	s.see("gnosh 1.1.0 was released on 9 December 2026. This is gnosh 1.0.0.")
 	s.see("What it changes (3 changes, the newest first):")
 	s.see("  The newest change")
 	s.see("  The oldest change")
-	s.see("It comes from " + place.address() + "/tag/v2 (release v2, commit 89abcdef0123): ")
+	s.see("It comes from " + place.address() + "/tag/v1.1.0 (release v1.1.0, commit 89abcdef0123): ")
 	s.see(" to fetch for " + update.Platform() + ", held against the SHA-256 the release names (")
 	s.see("The gnosh that runs now is kept beside the new one")
 	s.see("  1. Not now")
-	s.see("  2. Yes: fetch gnosh 2 and install it")
-	s.see("  3. Skip gnosh 2: do not offer it again")
+	s.see("  2. Yes: fetch gnosh 1.1.0 and install it")
+	s.see("  3. Skip gnosh 1.1.0: do not offer it again")
 	if strings.Contains(s.out.String(), "\x1b[31m") {
 		t.Errorf("what the release wrote reached the terminal as it was:\n%q", s.out.String())
 	}
@@ -180,8 +186,8 @@ func TestUpdateAsksAndInstalls(t *testing.T) {
 		t.Fatalf("the program was fetched %d times before the yes", n)
 	}
 	s.typeLine("2")
-	s.see("Fetching gnosh 2 for " + update.Platform() + " (")
-	s.see("gnosh 2 is installed. The gnosh it replaced is kept as " + exe + ".before-")
+	s.see("Fetching gnosh 1.1.0 for " + update.Platform() + " (")
+	s.see("gnosh 1.1.0 is installed. The gnosh it replaced is kept as " + exe + ".before-")
 	if data, _ := os.ReadFile(exe); string(data) != "gnosh two" {
 		t.Errorf("the program in place is %q, want the release's", data)
 	}
@@ -207,11 +213,11 @@ func TestUpdateAsksAndInstalls(t *testing.T) {
 	if n := place.fetched(); n != 1 {
 		t.Errorf("the program was fetched %d times, want once", n)
 	}
-	if n := strings.Count(s.out.String(), "gnosh 2 is out"); n != 1 {
+	if n := strings.Count(s.out.String(), "gnosh 1.1.0 is out"); n != 1 {
 		t.Errorf("the release was said %d times, want once", n)
 	}
 	// What the address said is kept for the person's other sessions.
-	if st := update.ReadState(filepath.Join(w.DataDir(), "update.json")); st.Latest == nil || st.Latest.Version != 2 || st.Checked.IsZero() {
+	if st := update.ReadState(filepath.Join(w.DataDir(), "releases.json")); st.Latest == nil || st.Latest.Number != (update.Version{Major: 1, Minor: 1}) || st.Checked.IsZero() {
 		t.Errorf("what the machine heard of the releases is kept as %+v", st)
 	}
 }
@@ -224,18 +230,18 @@ func TestUpdateQuestionClosesAndSkips(t *testing.T) {
 	w := apptest.NewWorld(t, apptest.Reply{Text: "One."}, apptest.Reply{Text: "Two."}, apptest.Reply{Text: "Three."})
 	exe := programFile(t)
 	place := newReleasePlace(t)
-	place.publish(2, "gnosh two", "A change")
+	place.publish("1.1.0", "gnosh two", "A change")
 	s := sitWith(t, w, updating(exe, place, func(o *Options) { o.UpdateAskFor = 150 * time.Millisecond }))
-	s.seeAnywhere("gnosh 2 is out, and this is gnosh 1.")
+	s.seeAnywhere("gnosh 1.1.0 is out, and this is gnosh 1.0.0.")
 	s.typeLine("one")
 	s.see("One.")
-	s.see("? Install gnosh 2?")
+	s.see("? Install gnosh 1.1.0?")
 	// Nobody answers. The session goes on, and does not ask again.
 	time.Sleep(300 * time.Millisecond)
 	s.typeLine("two")
 	s.see("Two.")
 	time.Sleep(100 * time.Millisecond)
-	if n := strings.Count(s.out.String(), "? Install gnosh 2?"); n != 1 {
+	if n := strings.Count(s.out.String(), "? Install gnosh 1.1.0?"); n != 1 {
 		t.Fatalf("the person was asked %d times in one session, want once", n)
 	}
 	if data, _ := os.ReadFile(exe); string(data) != "gnosh one" || place.fetched() != 0 {
@@ -243,12 +249,12 @@ func TestUpdateQuestionClosesAndSkips(t *testing.T) {
 	}
 	// /update asks whenever the person wants, and waits for the answer.
 	s.typeLine("/update")
-	s.see("? Install gnosh 2?")
+	s.see("? Install gnosh 1.1.0?")
 	time.Sleep(300 * time.Millisecond)
 	s.typeLine("3")
-	s.see("gnosh 2 is passed over: it is not offered again on this machine, and the release after it is. /update installs it all the same.")
-	if st := update.ReadState(filepath.Join(w.DataDir(), "update.json")); st.Skipped != 2 {
-		t.Errorf("the release passed over is kept as %d, want 2", st.Skipped)
+	s.see("gnosh 1.1.0 is passed over: it is not offered again on this machine, and the release after it is. /update installs it all the same.")
+	if st := update.ReadState(filepath.Join(w.DataDir(), "releases.json")); st.Skipped != "1.1.0" {
+		t.Errorf("the release passed over is kept as %q, want 1.1.0", st.Skipped)
 	}
 	s.typeLine("/exit")
 	s.exit()
@@ -258,15 +264,15 @@ func TestUpdateQuestionClosesAndSkips(t *testing.T) {
 	s2.typeLine("three")
 	s2.see("Three.")
 	time.Sleep(200 * time.Millisecond)
-	if strings.Contains(s2.out.String(), "gnosh 2") {
+	if strings.Contains(s2.out.String(), "gnosh 1.1.0") {
 		t.Errorf("a release that was passed over is offered again:\n%s", s2.out.String())
 	}
 	// The release after it is offered.
-	place.publish(3, "gnosh three", "A later change")
+	place.publish("1.2.0", "gnosh three", "A later change")
 	s2.typeLine("/update")
-	s2.see("? Install gnosh 3?")
+	s2.see("? Install gnosh 1.2.0?")
 	s2.typeLine("1")
-	s2.see("gnosh 3 was not installed.")
+	s2.see("gnosh 1.2.0 was not installed.")
 	if data, _ := os.ReadFile(exe); string(data) != "gnosh one" {
 		t.Errorf("a no changed the program: %q", data)
 	}
@@ -296,16 +302,16 @@ func TestSlashUpdate(t *testing.T) {
 	}
 	// Nothing released yet, and then a release that is this one.
 	s.typeLine("/update")
-	s.see("This is gnosh 1, and no release is newer.")
-	place.publish(1, "gnosh one", "The first release")
+	s.see("This is gnosh 1.0.0, and no release is newer.")
+	place.publish("1.0.0", "gnosh one", "The first release")
 	s.typeLine("/update")
-	s.see("This is gnosh 1, and no release is newer.")
+	s.see("This is gnosh 1.0.0, and no release is newer.")
 	// A newer one: asked, fetched, installed, started.
-	place.publish(2, "gnosh two", "A change")
+	place.publish("1.1.0", "gnosh two", "A change")
 	s.typeLine("/update")
-	s.see("? Install gnosh 2?")
+	s.see("? Install gnosh 1.1.0?")
 	s.typeLine("2")
-	s.see("gnosh 2 is installed. The gnosh it replaced is kept as " + exe + ".before-")
+	s.see("gnosh 1.1.0 is installed. The gnosh it replaced is kept as " + exe + ".before-")
 	s.see("gnosh starts again, the newer one, in this session.")
 	if code := s.exit(); code != 1 {
 		t.Errorf("exit code %d, want 1 for a start that the test refuses", code)
@@ -351,10 +357,10 @@ func TestUpdateLeavesANewerGnoshToRestart(t *testing.T) {
 	}
 	// A release comes out, and the session's next look learns of it (what
 	// the machine heard before is taken away until it has).
-	place.publish(2, "gnosh two", "A change")
-	state := filepath.Join(w.DataDir(), "update.json")
+	place.publish("1.1.0", "gnosh two", "A change")
+	state := filepath.Join(w.DataDir(), "releases.json")
 	for deadline := time.Now().Add(patience); ; time.Sleep(10 * time.Millisecond) {
-		if st := update.ReadState(state); st.Latest != nil && st.Latest.Version == 2 {
+		if st := update.ReadState(state); st.Latest != nil && st.Latest.Number == (update.Version{Major: 1, Minor: 1}) {
 			break
 		}
 		_ = os.Remove(state)
@@ -366,7 +372,7 @@ func TestUpdateLeavesANewerGnoshToRestart(t *testing.T) {
 	s.see("Again.")
 	s.seeAnywhere("The newer gnosh that was installed does not start")
 	time.Sleep(100 * time.Millisecond)
-	if out := s.out.String(); strings.Contains(out, "gnosh 2 is out") || strings.Contains(out, "? Install gnosh 2?") {
+	if out := s.out.String(); strings.Contains(out, "gnosh 1.1.0 is out") || strings.Contains(out, "? Install gnosh 1.1.0?") {
 		t.Fatalf("a release was said or asked about with a newer gnosh already in place:\n%s", out)
 	}
 	s.typeLine("/update")
@@ -387,7 +393,7 @@ func TestUpdateRefusesABadProgram(t *testing.T) {
 	w := apptest.NewWorld(t)
 	exe := programFile(t)
 	place := newReleasePlace(t)
-	r := place.publish(2, "gnosh two", "A change")
+	r := place.publish("1.1.0", "gnosh two", "A change")
 	var broken atomic.Bool
 	s := sitWith(t, w, updating(exe, place, func(o *Options) {
 		o.Starts = func(string) error {
@@ -403,24 +409,24 @@ func TestUpdateRefusesABadProgram(t *testing.T) {
 	_, _ = z.Write([]byte("gnosh TWO"))
 	_ = z.Close()
 	place.mu.Lock()
-	good := place.files["/releases/download/v2/"+r.Files[update.Platform()].Name]
-	place.files["/releases/download/v2/"+r.Files[update.Platform()].Name] = packed.Bytes()
+	good := place.files["/releases/download/v1.1.0/"+r.Files[update.Platform()].Name]
+	place.files["/releases/download/v1.1.0/"+r.Files[update.Platform()].Name] = packed.Bytes()
 	place.mu.Unlock()
 	s.typeLine("/update")
-	s.see("? Install gnosh 2?")
+	s.see("? Install gnosh 1.1.0?")
 	s.typeLine("2")
-	s.see("gnosh 2 was not installed: the program from ")
-	s.see("is not the one release 2 names")
+	s.see("gnosh 1.1.0 was not installed: the program from ")
+	s.see("is not the one release 1.1.0 names")
 	s.see("The gnosh that runs is as it was")
 	// The release's own program, which does not start here.
 	place.mu.Lock()
-	place.files["/releases/download/v2/"+r.Files[update.Platform()].Name] = good
+	place.files["/releases/download/v1.1.0/"+r.Files[update.Platform()].Name] = good
 	place.mu.Unlock()
 	broken.Store(true)
 	s.typeLine("/update")
-	s.see("? Install gnosh 2?")
+	s.see("? Install gnosh 1.1.0?")
 	s.typeLine("2")
-	s.see("gnosh 2 was not installed: the program of release 2 does not start on this machine")
+	s.see("gnosh 1.1.0 was not installed: the program of release 1.1.0 does not start on this machine")
 	if data, _ := os.ReadFile(exe); string(data) != "gnosh one" {
 		t.Errorf("a program that was refused is in place: %q", data)
 	}
@@ -438,7 +444,7 @@ func TestUpdateCommand(t *testing.T) {
 	place := newReleasePlace(t)
 	cmd := func(change func(*Options), args ...string) result {
 		o := testOptions(w, append([]string{"update"}, args...)...)
-		o.Build.Release = 1
+		o.Build.Release = "1.0.0"
 		o.Executable = exe
 		o.Releases = place.address()
 		o.Starts = func(string) error { return nil }
@@ -448,44 +454,44 @@ func TestUpdateCommand(t *testing.T) {
 		return runWith(t, t.Context(), o)
 	}
 	r := cmd(nil).wantCode(t, 0)
-	has(t, "with nothing released", r.out, "No release of gnosh has been published yet at "+place.address()+". This is gnosh 1.")
+	has(t, "with nothing released", r.out, "No release of gnosh has been published yet at "+place.address()+". This is gnosh 1.0.0.")
 
-	place.publish(2, "gnosh two", "A change")
+	place.publish("1.1.0", "gnosh two", "A change")
 	r = cmd(nil, "--check").wantCode(t, 0)
-	has(t, "--check", r.out, "gnosh 2 was released on 9 December 2026. This is gnosh 1.", "  A change", "held against the SHA-256 the release names")
+	has(t, "--check", r.out, "gnosh 1.1.0 was released on 9 December 2026. This is gnosh 1.0.0.", "  A change", "held against the SHA-256 the release names")
 	// Nobody is at a terminal, and nothing said yes.
 	r = cmd(nil).wantCode(t, 1)
-	has(t, "with nobody to ask", r.err, "gnosh 2 was not installed: nobody is at a terminal to say yes. gnosh update --yes installs it without asking.")
+	has(t, "with nobody to ask", r.err, "gnosh 1.1.0 was not installed: nobody is at a terminal to say yes. gnosh update --yes installs it without asking.")
 	// Anything but a yes leaves the program as it is.
 	r = cmd(func(o *Options) { o.StdinIsTerminal, o.Stdin = true, strings.NewReader("\n") }).wantCode(t, 1)
-	has(t, "an empty answer", r.out, "Install gnosh 2? Type yes and Enter", "gnosh 2 was not installed.")
+	has(t, "an empty answer", r.out, "Install gnosh 1.1.0? Type yes and Enter", "gnosh 1.1.0 was not installed.")
 	if data, _ := os.ReadFile(exe); string(data) != "gnosh one" || place.fetched() != 0 {
 		t.Fatalf("the program changed before a yes (%q, fetched %d times)", data, place.fetched())
 	}
 	r = cmd(func(o *Options) { o.StdinIsTerminal, o.Stdin = true, strings.NewReader("yes\n") }).wantCode(t, 0)
-	has(t, "a yes", r.out, "gnosh 2 is installed at "+exe+". The gnosh it replaced is kept as "+exe+".before-", "A session that runs goes over to it by itself")
+	has(t, "a yes", r.out, "gnosh 1.1.0 is installed at "+exe+". The gnosh it replaced is kept as "+exe+".before-", "A session that runs goes over to it by itself")
 	if data, _ := os.ReadFile(exe); string(data) != "gnosh two" {
 		t.Errorf("the program in place is %q", data)
 	}
 	// Once more, as a script says it: the program in place is the
 	// release's already, and nothing is fetched.
 	r = cmd(nil, "--yes").wantCode(t, 0)
-	has(t, "the release in place", r.out, "gnosh 2 is installed at "+exe+" already.")
+	has(t, "the release in place", r.out, "gnosh 1.1.0 is installed at "+exe+" already.")
 	if n := place.fetched(); n != 1 {
 		t.Errorf("the program was fetched %d times, want once", n)
 	}
 	// The release itself says no release is newer, and so does a build of
 	// a later day that is no release.
-	r = cmd(func(o *Options) { o.Build.Release = 2 }).wantCode(t, 0)
-	has(t, "the newest release", r.out, "This is gnosh 2, and no release is newer (the newest is gnosh 2).")
+	r = cmd(func(o *Options) { o.Build.Release = "1.1.0" }).wantCode(t, 0)
+	has(t, "the newest release", r.out, "This is gnosh 1.1.0, and no release is newer (the newest is gnosh 1.1.0).")
 	r = cmd(func(o *Options) {
-		o.Build.Release, o.Build.Time = 0, time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+		o.Build.Release, o.Build.Time = "", time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
 	}).wantCode(t, 0)
-	has(t, "a later build", r.out, "This is a gnosh built from the source of 10 December 2026, which is no release, and no release is newer (the newest is gnosh 2).")
+	has(t, "a later build", r.out, "This is a gnosh built from the source of 10 December 2026, which is no release, and no release is newer (the newest is gnosh 1.1.0).")
 	// An address that does not answer is said, and nothing changes.
 	place.srv.Close()
 	r = cmd(nil).wantCode(t, 1)
-	has(t, "an address that is down", r.err, "gnosh's releases could not be looked at: ", "This is gnosh 1.")
+	has(t, "an address that is down", r.err, "gnosh's releases could not be looked at: ", "This is gnosh 1.0.0.")
 	// A program that was not told where its releases are looks for none.
 	r = cmd(func(o *Options) { o.Releases = "" }).wantCode(t, 1)
 	has(t, "no address", r.err, "this gnosh was not told where its releases are published")

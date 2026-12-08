@@ -106,7 +106,7 @@ func main() {
 		OpenTerminal: func() (io.ReadCloser, error) { return os.Open("/dev/tty") },
 		Signals:      signals,
 		Exit:         os.Exit,
-		Build:        cli.BuildFromInfo(info).WithLinkedTime(buildinfo.BuildTime).WithRelease(buildinfo.ReleaseNumber()),
+		Build:        cli.BuildFromInfo(info).WithLinkedTime(buildinfo.BuildTime).WithRelease(buildinfo.ReleaseVersion()),
 		BuildID:      buildinfo.BuildID,
 		Executable:   self,
 		Releases:     update.Home,

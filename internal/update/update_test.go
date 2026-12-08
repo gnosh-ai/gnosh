@@ -47,15 +47,21 @@ func (p *place) source() Source { return Source{Base: p.srv.URL + "/releases"} }
 
 // publish makes program the release's program for platform, packed, and
 // returns the release as its release.json then reads.
-func (p *place) publish(version int, platform string, program []byte) *Release {
+func (p *place) publish(version string, platform string, program []byte) *Release {
 	p.t.Helper()
 	var packed bytes.Buffer
 	z := gzip.NewWriter(&packed)
 	_, _ = z.Write(program)
 	_ = z.Close()
 	sum := sha256.Sum256(program)
+	number, err := ParseVersion(version)
+	if err != nil {
+		p.t.Fatal(err)
+	}
 	r := &Release{
-		Version:  version,
+		Number:   number,
+		Semver:   version,
+		Count:    2,
 		Commit:   "0123456789abcdef0123456789abcdef01234567",
 		Time:     time.Date(2026, 12, 8, 7, 29, 0, 0, time.UTC),
 		Released: time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC),
@@ -84,18 +90,18 @@ func TestLatest(t *testing.T) {
 	if _, err := p.source().Latest(context.Background()); !errors.Is(err, ErrNone) {
 		t.Fatalf("with nothing released, Latest said %v, want ErrNone", err)
 	}
-	want := p.publish(2, "linux-amd64", []byte("the program"))
+	want := p.publish("1.1.0", "linux-amd64", []byte("the program"))
 	got, err := p.source().Latest(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Version != 2 || got.Tag() != "v2" || got.Commit != want.Commit || !got.Time.Equal(want.Time) || len(got.Changes) != 2 {
+	if got.Number != (Version{1, 1, 0}) || got.Count != 2 || got.Tag() != "v1.1.0" || got.Commit != want.Commit || !got.Time.Equal(want.Time) || len(got.Changes) != 2 {
 		t.Errorf("Latest read %+v", got)
 	}
 	if f := got.Files["linux-amd64"]; f != want.Files["linux-amd64"] {
 		t.Errorf("Latest read the program as %+v, want %+v", f, want.Files["linux-amd64"])
 	}
-	if page := p.source().Page(got); page != p.srv.URL+"/releases/tag/v2" {
+	if page := p.source().Page(got); page != p.srv.URL+"/releases/tag/v1.1.0" {
 		t.Errorf("the release's page is %s", page)
 	}
 	if (Source{}).base() != Home {
@@ -121,6 +127,7 @@ func TestParseRefuses(t *testing.T) {
 	good := func() map[string]any {
 		return map[string]any{
 			"version": 3,
+			"semver":  "1.2.0",
 			"commit":  "0123456789abcdef0123456789abcdef01234567",
 			"time":    "2026-12-08T07:29:00Z",
 			"changes": []string{"A change"},
@@ -133,15 +140,20 @@ func TestParseRefuses(t *testing.T) {
 		return m["files"].(map[string]any)["linux-amd64"].(map[string]any)
 	}
 	data, _ := json.Marshal(good())
-	if _, err := Parse(data); err != nil {
-		t.Fatalf("the good release.json is refused: %v", err)
+	if r, err := Parse(data); err != nil || r.Number != (Version{1, 2, 0}) || r.Count != 3 || r.Tag() != "v1.2.0" {
+		t.Fatalf("the good release.json is read as %+v: %v", r, err)
 	}
 	for _, c := range []struct {
 		name string
 		edit func(map[string]any)
 		want string
 	}{
-		{"no version", func(m map[string]any) { m["version"] = 0 }, "names no version"},
+		{"no count", func(m map[string]any) { m["version"] = 0 }, "does not say which release it is"},
+		{"no version, and not the first release", func(m map[string]any) { delete(m, "semver") }, "names no version"},
+		{"a version of two numbers", func(m map[string]any) { m["semver"] = "1.2" }, "is no version of the form 1.2.0"},
+		{"a version with a v", func(m map[string]any) { m["semver"] = "v1.2.0" }, "is no version of the form 1.2.0"},
+		{"a version with a zero in front", func(m map[string]any) { m["semver"] = "1.02.0" }, "is no version of the form 1.2.0"},
+		{"the version that is none", func(m map[string]any) { m["semver"] = "0.0.0" }, "0.0.0 is no release's version"},
 		{"a commit that is none", func(m map[string]any) { m["commit"] = "main" }, "no commit hash"},
 		{"no time", func(m map[string]any) { delete(m, "time") }, "when its commit was made"},
 		{"no program", func(m map[string]any) { m["files"] = map[string]any{} }, "lists no program"},
@@ -170,16 +182,19 @@ func TestParseRefuses(t *testing.T) {
 
 func TestNewer(t *testing.T) {
 	at := time.Date(2026, 12, 8, 7, 29, 0, 0, time.UTC)
-	r := &Release{Version: 2, Time: at}
+	r := &Release{Number: Version{1, 2, 0}, Time: at}
 	for _, c := range []struct {
 		name string
 		b    Build
 		want bool
 	}{
-		{"release 1", Build{Release: 1, Time: at.Add(-time.Hour)}, true},
-		{"release 2 itself", Build{Release: 2, Time: at}, false},
-		{"release 3", Build{Release: 3, Time: at.Add(time.Hour)}, false},
-		{"a release with a later clock is still judged by its number", Build{Release: 1, Time: at.Add(time.Hour)}, true},
+		{"the first release", Build{Release: Version{1, 0, 0}, Time: at.Add(-time.Hour)}, true},
+		{"the minor release before", Build{Release: Version{1, 1, 0}, Time: at.Add(-time.Hour)}, true},
+		{"a patch of the minor release before", Build{Release: Version{1, 1, 9}, Time: at.Add(-time.Hour)}, true},
+		{"the release itself", Build{Release: Version{1, 2, 0}, Time: at}, false},
+		{"a patch of the release", Build{Release: Version{1, 2, 1}, Time: at.Add(time.Hour)}, false},
+		{"the next major release", Build{Release: Version{2, 0, 0}, Time: at.Add(time.Hour)}, false},
+		{"a release with a later clock is still judged by its version", Build{Release: Version{1, 1, 0}, Time: at.Add(time.Hour)}, true},
 		{"a build of an older commit", Build{Time: at.Add(-time.Second)}, true},
 		{"a build of the release's own commit", Build{Time: at}, false},
 		{"a build of a later commit", Build{Time: at.Add(time.Second)}, false},
@@ -194,7 +209,7 @@ func TestNewer(t *testing.T) {
 func TestFetchAndInstall(t *testing.T) {
 	p := newPlace(t)
 	program := bytes.Repeat([]byte("new gnosh "), 300000) // three megabytes: progress is told
-	r := p.publish(2, "linux-amd64", program)
+	r := p.publish("1.1.0", "linux-amd64", program)
 
 	dir := t.TempDir()
 	exe := filepath.Join(dir, "gnosh")
@@ -275,7 +290,7 @@ func TestFetchAndInstall(t *testing.T) {
 
 func TestInstallBehindALink(t *testing.T) {
 	p := newPlace(t)
-	r := p.publish(2, "linux-amd64", []byte("new gnosh"))
+	r := p.publish("1.1.0", "linux-amd64", []byte("new gnosh"))
 	real := filepath.Join(t.TempDir(), "gnosh")
 	if err := os.WriteFile(real, []byte("old gnosh"), 0o700); err != nil {
 		t.Fatal(err)
@@ -317,11 +332,11 @@ func TestFetchRefuses(t *testing.T) {
 		want string
 	}{
 		{"another program under the release's name", func(p *place, r *Release) {
-			other := newPlace(t).publish(2, "linux-amd64", []byte("the program a release NAMES"))
+			other := newPlace(t).publish("1.1.0", "linux-amd64", []byte("the program a release NAMES"))
 			f := r.Files["linux-amd64"]
 			f.SHA256 = other.Files["linux-amd64"].SHA256
 			r.Files["linux-amd64"] = f
-		}, "is not the one release 2 names"},
+		}, "is not the one release 1.1.0 names"},
 		{"a longer program", func(p *place, r *Release) {
 			f := r.Files["linux-amd64"]
 			f.Size--
@@ -338,14 +353,14 @@ func TestFetchRefuses(t *testing.T) {
 			r.Files["linux-amd64"] = f
 		}, ""},
 		{"a file that is not packed", func(p *place, r *Release) {
-			p.files["/releases/download/v2/gnosh-linux-amd64.gz"] = program
+			p.files["/releases/download/v1.1.0/gnosh-linux-amd64.gz"] = program
 		}, "not packed as its name says"},
 		{"no file", func(p *place, r *Release) {
-			delete(p.files, "/releases/download/v2/gnosh-linux-amd64.gz")
+			delete(p.files, "/releases/download/v1.1.0/gnosh-linux-amd64.gz")
 		}, "is not there to fetch"},
 	} {
 		p := newPlace(t)
-		r := p.publish(2, "linux-amd64", program)
+		r := p.publish("1.1.0", "linux-amd64", program)
 		c.edit(p, r)
 		dir := t.TempDir()
 		path, err := p.source().Fetch(context.Background(), r, "linux-amd64", dir, nil)
@@ -358,7 +373,7 @@ func TestFetchRefuses(t *testing.T) {
 	}
 
 	p := newPlace(t)
-	r := p.publish(2, "linux-amd64", program)
+	r := p.publish("1.1.0", "linux-amd64", program)
 	if _, err := p.source().Fetch(context.Background(), r, "plan9-mips", t.TempDir(), nil); err == nil || !strings.Contains(err.Error(), "no gnosh for plan9-mips (it has one for: linux-amd64)") {
 		t.Errorf("a machine the release has nothing for: %v", err)
 	}
@@ -366,7 +381,7 @@ func TestFetchRefuses(t *testing.T) {
 	plain := []byte("a program that is not packed")
 	sum := sha256.Sum256(plain)
 	r.Files["linux-amd64"] = File{Name: "gnosh-linux-amd64", Size: int64(len(plain)), SHA256: hex.EncodeToString(sum[:])}
-	p.files["/releases/download/v2/gnosh-linux-amd64"] = plain
+	p.files["/releases/download/v1.1.0/gnosh-linux-amd64"] = plain
 	path, err := p.source().Fetch(context.Background(), r, "linux-amd64", t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -386,8 +401,8 @@ func TestFetchFollowsNowhereElse(t *testing.T) {
 	here := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/releases/latest/download/" + Manifest:
-			http.Redirect(w, r, "/releases/download/v2/"+Manifest, http.StatusFound)
-		case "/releases/download/v2/" + Manifest:
+			http.Redirect(w, r, "/releases/download/v1.1.0/"+Manifest, http.StatusFound)
+		case "/releases/download/v1.1.0/" + Manifest:
 			http.Redirect(w, r, elsewhere.URL+"/x", http.StatusFound)
 		}
 	}))
@@ -425,17 +440,17 @@ func TestFetchFollowsNowhereElse(t *testing.T) {
 
 func TestState(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "kept", "update.json")
-	if s := ReadState(path); !s.Checked.IsZero() || s.Latest != nil || s.Skipped != 0 {
+	if s := ReadState(path); !s.Checked.IsZero() || s.Latest != nil || s.Skipped != "" {
 		t.Errorf("with no file the state is %+v", s)
 	}
 	p := newPlace(t)
-	r := p.publish(4, "linux-amd64", []byte("x"))
+	r := p.publish("1.4.0", "linux-amd64", []byte("x"))
 	at := time.Date(2026, 12, 9, 1, 2, 3, 0, time.UTC)
-	if err := (State{Checked: at, Latest: r, Skipped: 3}).Write(path); err != nil {
+	if err := (State{Checked: at, Latest: r, Skipped: "1.3.0"}).Write(path); err != nil {
 		t.Fatal(err)
 	}
 	s := ReadState(path)
-	if !s.Checked.Equal(at) || s.Skipped != 3 || s.Latest == nil || s.Latest.Version != 4 || s.Latest.Files["linux-amd64"] != r.Files["linux-amd64"] {
+	if !s.Checked.Equal(at) || s.Skipped != "1.3.0" || s.Latest == nil || s.Latest.Number != (Version{1, 4, 0}) || s.Latest.Files["linux-amd64"] != r.Files["linux-amd64"] {
 		t.Errorf("the state read back is %+v", s)
 	}
 	if left, _ := os.ReadDir(filepath.Dir(path)); len(left) != 1 {
@@ -443,10 +458,10 @@ func TestState(t *testing.T) {
 	}
 	// A file that holds a release no release.json could hold names
 	// nothing to fetch; what the person said to pass over is kept.
-	if err := os.WriteFile(path, []byte(`{"checked":"2026-12-09T01:02:03Z","skipped":3,"latest":{"version":5,"commit":"x","files":{"linux-amd64":{"name":"../../gnosh"}}}}`), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"checked":"2026-12-09T01:02:03Z","skipped":"1.3.0","latest":{"version":5,"semver":"1.4.0","commit":"x","files":{"linux-amd64":{"name":"../../gnosh"}}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if s := ReadState(path); s.Latest != nil || s.Skipped != 3 {
+	if s := ReadState(path); s.Latest != nil || s.Skipped != "1.3.0" {
 		t.Errorf("a file that names a program outside the release is read as %+v", s)
 	}
 	if err := os.WriteFile(path, []byte("not json"), 0o600); err != nil {
@@ -459,6 +474,7 @@ func TestState(t *testing.T) {
 
 func FuzzParse(f *testing.F) {
 	f.Add([]byte(`{"version":1,"commit":"0123456789abcdef0123456789abcdef01234567","time":"2026-12-08T07:29:00Z","changes":["x"],"files":{"linux-amd64":{"name":"gnosh-linux-amd64.gz","size":1,"sha256":"` + strings.Repeat("0", 64) + `"}}}`))
+	f.Add([]byte(`{"version":2,"semver":"1.1.0","commit":"0123456789abcdef0123456789abcdef01234567","time":"2026-12-08T07:29:00Z","changes":["x"],"files":{"linux-amd64":{"name":"gnosh-linux-amd64.gz","size":1,"sha256":"` + strings.Repeat("0", 64) + `"}}}`))
 	f.Add([]byte(`{}`))
 	f.Add([]byte(`{"files":{"../x":{"name":"/etc/passwd"}}}`))
 	f.Fuzz(func(t *testing.T, data []byte) {
@@ -466,7 +482,7 @@ func FuzzParse(f *testing.F) {
 		if err != nil {
 			return
 		}
-		if r.Version < 1 || r.Time.IsZero() || len(r.Files) == 0 {
+		if r.Count < 1 || r.Number.IsZero() || r.Time.IsZero() || len(r.Files) == 0 {
 			t.Fatalf("Parse let through %+v", r)
 		}
 		for platform, file := range r.Files {

@@ -7150,3 +7150,29 @@ or kept with the reason said (27).
     has it. The line for a session that began without the Skill tool is
     reworded the same way ("Skills were added since this session began
     ..."). What the model is told is as it was.
+
+423. **Releases are numbered as semantic versioning numbers them.** Jae, 8
+    December 2026, within the hour of the first release, of a note for his
+    machines that spoke of the day he would "cut gnosh 3": "shouldn't it
+    be like... minor version numbers?", and to the answer that it should:
+    "yeah use semver". Item 416 had numbered the releases 1, 2, 3, from
+    his "version 1". A gnosh that is mended every day would have been
+    gnosh 40 within the month, with nothing in the number to tell a release
+    that mends from one that adds. So a release is X.Y.Z and its tag
+    `vX.Y.Z`: the next patch when it only mends, the next minor when gnosh
+    gained something, which is what `tools/release/release.sh` takes when
+    nothing is said, and the next major on the day he calls a release
+    that. Such tags are also what Go's modules read as versions. The first
+    release is not touched: it stays the tag `v1`, and is 1.0.0. Its gnosh
+    knows a release by a whole number alone and fetches the next one from
+    a release of that name, so three things are kept for it:
+    - every `release.json` still gives the release's place in the row of
+      releases, under "version", beside its version, under "semver";
+    - the second release is published under the name `v2` as well, with
+      the same files, for that gnosh to fetch; later ones need no second
+      name, since by then a gnosh reads versions;
+    - what a machine heard of the releases is kept in a file of another
+      name (`releases.json`) than that gnosh's, so that the two never read
+      each other's.
+    A build says its version in `--version` after the name, "(gnosh
+    1.1.0)"; the time and the commit stay the line's first two parts.

@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "commit": "b2309b76ab2c77df72b19a488bd6191cd988f4a9",
+  "time": "2026-12-08T21:57:40Z",
+  "released": "2026-12-08T22:02:21Z",
+  "go": "go1.27.1",
+  "changes": [
+    "The first release of gnosh."
+  ],
+  "files": {
+    "darwin-amd64": {
+      "name": "gnosh-darwin-amd64.gz",
+      "size": 56036240,
+      "sha256": "94cabd8c8484b2a7149528e59bec679664307234706837e5a9fc1f07903dc976",
+      "packed": 29417689
+    },
+    "darwin-arm64": {
+      "name": "gnosh-darwin-arm64.gz",
+      "size": 52436802,
+      "sha256": "cbd59d33c4f26a63eeb9242f831ef495b237be9316a5e5b2f6910448c7f86aa1",
+      "packed": 27747625
+    },
+    "linux-amd64": {
+      "name": "gnosh-linux-amd64.gz",
+      "size": 55014078,
+      "sha256": "4e7c83e469500999f53a6c2b27cfb9feee9236d1fec2fd88fcc5cfc50bddf729",
+      "packed": 28823096
+    },
+    "linux-arm64": {
+      "name": "gnosh-linux-arm64.gz",
+      "size": 50948494,
+      "sha256": "086cd9423a7b962055eb0c694b433987a818f87b1f75f417db0395af7d0fa4b3",
+      "packed": 26546517
+    }
+  }
+}

@@ -25,12 +25,12 @@ import (
 func (s Source) Fetch(ctx context.Context, r *Release, platform, dir string, progress func(got, of int64)) (path string, err error) {
 	f, ok := r.Files[platform]
 	if !ok {
-		return "", fmt.Errorf("release %d has no gnosh for %s (it has one for: %s)", r.Version, platform, strings.Join(r.Platforms(), ", "))
+		return "", fmt.Errorf("release %s has no gnosh for %s (it has one for: %s)", r.Number, platform, strings.Join(r.Platforms(), ", "))
 	}
 	address := s.base() + "/download/" + r.Tag() + "/" + f.Name
 	body, err := s.open(ctx, address)
 	if errors.Is(err, errNotThere) {
-		return "", fmt.Errorf("release %d names a program for %s that is not there to fetch (%s): nothing was installed", r.Version, platform, address)
+		return "", fmt.Errorf("release %s names a program for %s that is not there to fetch (%s): nothing was installed", r.Number, platform, address)
 	}
 	if err != nil {
 		return "", err
@@ -70,12 +70,12 @@ func (s Source) Fetch(ctx context.Context, r *Release, platform, dir string, pro
 	case err != nil:
 		return "", fmt.Errorf("the new gnosh did not arrive whole from %s: %w", address, err)
 	case f.Packed > 0 && counted.got > f.Packed:
-		return "", fmt.Errorf("%s is longer than the %d bytes release %d names: nothing was installed", address, f.Packed, r.Version)
+		return "", fmt.Errorf("%s is longer than the %d bytes release %s names: nothing was installed", address, f.Packed, r.Number)
 	case n != f.Size:
-		return "", fmt.Errorf("the program from %s is not the %d bytes release %d names (%s): nothing was installed", address, f.Size, r.Version, lengthOf(n, f.Size))
+		return "", fmt.Errorf("the program from %s is not the %d bytes release %s names (%s): nothing was installed", address, f.Size, r.Number, lengthOf(n, f.Size))
 	}
 	if got := hex.EncodeToString(sum.Sum(nil)); got != f.SHA256 {
-		return "", fmt.Errorf("the program from %s is not the one release %d names: its SHA-256 is %s, and the release says %s. Nothing was installed", address, r.Version, got, f.SHA256)
+		return "", fmt.Errorf("the program from %s is not the one release %s names: its SHA-256 is %s, and the release says %s. Nothing was installed", address, r.Number, got, f.SHA256)
 	}
 	if err = out.Sync(); err != nil {
 		return "", fmt.Errorf("the new gnosh could not be written to %s: %w", dir, err)

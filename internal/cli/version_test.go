@@ -18,12 +18,12 @@ func TestVersionLine(t *testing.T) {
 		{Build{Time: at}, "2026-11-13T09:05:22Z unknown-commit (gnosh)"},
 		{Build{}, "unknown-time unknown-commit (gnosh)"},
 		{Build{Modified: true}, "unknown-time unknown-commit+changes (gnosh)"},
-		// A release says its number after the name; the time and the
+		// A release says its version after the name; the time and the
 		// commit stay where what installs gnosh reads them.
-		{Build{Time: at, Commit: "bfdb0d9", Release: 1}, "2026-11-13T09:05:22Z bfdb0d9 (gnosh 1)"},
-		{(Build{Time: at, Commit: "bfdb0d9"}).WithRelease(12), "2026-11-13T09:05:22Z bfdb0d9 (gnosh 12)"},
-		{(Build{Time: at, Commit: "bfdb0d9"}).WithRelease(0), "2026-11-13T09:05:22Z bfdb0d9 (gnosh)"},
-		{(Build{Time: at, Commit: "bfdb0d9", Release: 3}).WithRelease(-1), "2026-11-13T09:05:22Z bfdb0d9 (gnosh 3)"},
+		{Build{Time: at, Commit: "bfdb0d9", Release: "1.1.0"}, "2026-11-13T09:05:22Z bfdb0d9 (gnosh 1.1.0)"},
+		{(Build{Time: at, Commit: "bfdb0d9"}).WithRelease("2.12.3"), "2026-11-13T09:05:22Z bfdb0d9 (gnosh 2.12.3)"},
+		{(Build{Time: at, Commit: "bfdb0d9"}).WithRelease(""), "2026-11-13T09:05:22Z bfdb0d9 (gnosh)"},
+		{(Build{Time: at, Commit: "bfdb0d9", Release: "1.3.0"}).WithRelease(""), "2026-11-13T09:05:22Z bfdb0d9 (gnosh 1.3.0)"},
 	} {
 		if got := VersionLine(c.b); got != c.want {
 			t.Errorf("VersionLine(%+v) = %q, want %q", c.b, got, c.want)

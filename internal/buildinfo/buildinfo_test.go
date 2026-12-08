@@ -138,15 +138,18 @@ func TestChanges(t *testing.T) {
 	}
 }
 
-// Only a whole number above zero, given at link time, makes a build a
-// release.
-func TestReleaseNumber(t *testing.T) {
+// A version of three numbers given at link time makes a build a release;
+// a whole number alone, as the first release had it, is that major
+// version; anything else is none.
+func TestReleaseVersion(t *testing.T) {
 	t.Parallel()
-	for linked, want := range map[string]int{
-		"": 0, "1": 1, " 12\n": 12, "0": 0, "-3": 0, "v2": 0, "1.5": 0, "two": 0,
+	for linked, want := range map[string]string{
+		"": "", "1.1.0": "1.1.0", " 2.10.3\n": "2.10.3", "0.1.0": "0.1.0",
+		"1": "1.0.0", "12": "12.0.0",
+		"0": "", "0.0.0": "", "-3": "", "v1.1.0": "", "1.5": "", "1.2.3.4": "", "01.2.3": "", "two": "",
 	} {
-		if got := releaseNumber(linked); got != want {
-			t.Errorf("releaseNumber(%q) = %d, want %d", linked, got, want)
+		if got := releaseVersion(linked); got != want {
+			t.Errorf("releaseVersion(%q) = %q, want %q", linked, got, want)
 		}
 	}
 }

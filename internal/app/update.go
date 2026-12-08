@@ -76,7 +76,7 @@ type updateWatch struct {
 	found *update.Release
 	// said is the number of the release the person was told of in this
 	// session, and asked the number of the one they were asked about.
-	said, asked int
+	said, asked update.Version
 	// busy says the question about a release is open, or one is being
 	// installed.
 	busy bool
@@ -92,15 +92,19 @@ func (p *program) releases() update.Source {
 // thisBuild is what this gnosh knows of itself, for a release to be held
 // against.
 func (p *program) thisBuild() update.Build {
-	return update.Build{Release: p.o.Build.Release, Time: p.o.Build.Time}
+	// (A build that is no release has no version, and one whose version
+	// cannot be read is held to be none: its commit's time then says how
+	// old it is.)
+	v, _ := update.ParseVersion(p.o.Build.Release)
+	return update.Build{Release: v, Time: p.o.Build.Time}
 }
 
 // thisIs names the gnosh that runs, as a person reads it beside a
 // release's number.
 func thisIs(b cli.Build) string {
 	switch {
-	case b.Release > 0:
-		return fmt.Sprintf("gnosh %d", b.Release)
+	case b.Release != "":
+		return "gnosh " + b.Release
 	case !b.Time.IsZero():
 		return "a gnosh built from the source of " + dayOf(b.Time) + ", which is no release"
 	}
@@ -136,7 +140,7 @@ func (p *program) latestRelease(ctx context.Context) (*update.Release, error) {
 // text, a line each.
 func (p *program) releaseFacts(r *update.Release) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "gnosh %d", r.Version)
+	fmt.Fprintf(&b, "gnosh %s", r.Number)
 	if !r.Released.IsZero() {
 		fmt.Fprintf(&b, " was released on %s", dayOf(r.Released))
 	} else {
@@ -182,7 +186,7 @@ func (p *program) fetching(r *update.Release) string {
 	if size == 0 {
 		size = f.Size
 	}
-	return fmt.Sprintf("Fetching gnosh %d for %s (%s) from %s …", r.Version, platform, megabytes(size), p.releases().Address())
+	return fmt.Sprintf("Fetching gnosh %s for %s (%s) from %s …", r.Number, platform, megabytes(size), p.releases().Address())
 }
 
 // starts tries a program file: nil when it runs (Options.Starts).
@@ -208,7 +212,7 @@ func (p *program) installRelease(ctx context.Context, r *update.Release, lock st
 	platform := update.Platform()
 	f, ok := r.Files[platform]
 	if !ok {
-		return "", false, fmt.Errorf("release %d has no gnosh for this kind of machine, %s (it has one for: %s)", r.Version, platform, strings.Join(r.Platforms(), ", "))
+		return "", false, fmt.Errorf("release %s has no gnosh for this kind of machine, %s (it has one for: %s)", r.Number, platform, strings.Join(r.Platforms(), ", "))
 	}
 	if lock != "" {
 		if release, lerr := filelock.File(ctx, lock); lerr == nil {
@@ -234,7 +238,7 @@ func (p *program) installRelease(ctx context.Context, r *update.Release, lock st
 	}
 	if err != nil {
 		os.Remove(fetched)
-		return "", false, fmt.Errorf("the program of release %d does not start on this machine (%v)", r.Version, err)
+		return "", false, fmt.Errorf("the program of release %s does not start on this machine (%v)", r.Number, err)
 	}
 	kept, err = update.Install(fetched, exe, p.now().UTC().Format("20060102T150405Z"))
 	if err != nil {
@@ -252,9 +256,11 @@ func (l *live) updatesOn() bool {
 }
 
 // updateFile is the file what the machine last heard of gnosh's releases
-// is kept in, and updateLock the file one install at a time holds.
+// is kept in, and updateLock the file one install at a time holds. (The
+// gnosh of the first release keeps the same in update.json, with a
+// release written down by its count alone: the two do not share a file.)
 func (l *live) updateFile() string {
-	return filepath.Join(l.cfg.Paths.StateDir, "update.json")
+	return filepath.Join(l.cfg.Paths.StateDir, "releases.json")
 }
 
 func (l *live) updateLock() string {
@@ -337,7 +343,7 @@ func (l *live) lookForRelease(ctx context.Context, ask bool) (*update.Release, e
 		}
 	}
 	u := &l.updates
-	if latest == nil || !latest.Newer(p.thisBuild()) || !ask && latest.Version == st.Skipped {
+	if latest == nil || !latest.Newer(p.thisBuild()) || !ask && latest.Number.String() == st.Skipped {
 		u.mu.Lock()
 		u.found = nil
 		u.mu.Unlock()
@@ -348,13 +354,13 @@ func (l *live) lookForRelease(ctx context.Context, ask bool) (*update.Release, e
 	// (With a gnosh installed since this one started, the session is about
 	// to start again in it, and it may be this very release: the gnosh
 	// that starts looks for itself.)
-	say := u.said != latest.Version && !ask && !p.newBuild()
+	say := u.said != latest.Number && !ask && !p.newBuild()
 	if say {
-		u.said = latest.Version
+		u.said = latest.Number
 	}
 	u.mu.Unlock()
 	if say {
-		l.notice(agent.LevelInfo, "update", fmt.Sprintf("gnosh %d is out, and this is %s. /update shows what it changes and installs it; nothing is fetched before you say yes.", latest.Version, thisIs(p.o.Build)))
+		l.notice(agent.LevelInfo, "update", fmt.Sprintf("gnosh %s is out, and this is %s. /update shows what it changes and installs it; nothing is fetched before you say yes.", latest.Number, thisIs(p.o.Build)))
 	}
 	return latest, nil
 }
@@ -364,12 +370,12 @@ func (l *live) lookForRelease(ctx context.Context, ask bool) (*update.Release, e
 func (l *live) updateQuestion(r *update.Release) agent.Question {
 	return agent.Question{
 		Kind:  updateKind,
-		Title: fmt.Sprintf("Install gnosh %d?", r.Version),
+		Title: fmt.Sprintf("Install gnosh %s?", r.Number),
 		Text:  l.p.releaseFacts(r),
 		Choices: []agent.Choice{
 			{Key: "no", Label: "Not now"},
-			{Key: "yes", Label: fmt.Sprintf("Yes: fetch gnosh %d and install it", r.Version)},
-			{Key: "skip", Label: fmt.Sprintf("Skip gnosh %d: do not offer it again", r.Version)},
+			{Key: "yes", Label: fmt.Sprintf("Yes: fetch gnosh %s and install it", r.Number)},
+			{Key: "skip", Label: fmt.Sprintf("Skip gnosh %s: do not offer it again", r.Number)},
 		},
 	}
 }
@@ -390,11 +396,11 @@ func (l *live) updateTurnEnded(person bool) {
 	u := &l.updates
 	u.mu.Lock()
 	r := u.found
-	if r == nil || u.asked == r.Version || u.busy {
+	if r == nil || u.asked == r.Number || u.busy {
 		u.mu.Unlock()
 		return
 	}
-	u.asked, u.busy = r.Version, true
+	u.asked, u.busy = r.Number, true
 	u.mu.Unlock()
 	l.background(func(ctx context.Context) {
 		defer l.updateIdle()
@@ -454,11 +460,11 @@ func (l *live) installUpdate(ctx context.Context, r *update.Release) string {
 	kept, already, err := l.p.installRelease(ctx, r, l.updateLock(), nil)
 	switch {
 	case err != nil:
-		return fmt.Sprintf("gnosh %d was not installed: %v. The gnosh that runs is as it was; /update tries again.", r.Version, err)
+		return fmt.Sprintf("gnosh %s was not installed: %v. The gnosh that runs is as it was; /update tries again.", r.Number, err)
 	case already:
-		return fmt.Sprintf("gnosh %d is installed here already.", r.Version)
+		return fmt.Sprintf("gnosh %s is installed here already.", r.Number)
 	}
-	return fmt.Sprintf("gnosh %d is installed. The gnosh it replaced is kept as %s.", r.Version, kept)
+	return fmt.Sprintf("gnosh %s is installed. The gnosh it replaced is kept as %s.", r.Number, kept)
 }
 
 // skipRelease keeps the person's word that r is to be passed over, for
@@ -466,14 +472,14 @@ func (l *live) installUpdate(ctx context.Context, r *update.Release) string {
 func (l *live) skipRelease(r *update.Release) string {
 	path := l.updateFile()
 	st := update.ReadState(path)
-	st.Skipped = r.Version
+	st.Skipped = r.Number.String()
 	l.updates.mu.Lock()
 	l.updates.found = nil
 	l.updates.mu.Unlock()
 	if err := st.Write(path); err != nil {
-		return fmt.Sprintf("gnosh %d is passed over in this session, and that could not be kept for the others (%v).", r.Version, err)
+		return fmt.Sprintf("gnosh %s is passed over in this session, and that could not be kept for the others (%v).", r.Number, err)
 	}
-	return fmt.Sprintf("gnosh %d is passed over: it is not offered again on this machine, and the release after it is. /update installs it all the same.", r.Version)
+	return fmt.Sprintf("gnosh %s is passed over: it is not offered again on this machine, and the release after it is. /update installs it all the same.", r.Number)
 }
 
 // slashUpdate is /update: look for a newer release now, show it, ask, and
@@ -500,9 +506,9 @@ func (l *live) slashUpdate(ctx context.Context, c *SlashContext) error {
 	u.mu.Lock()
 	if u.busy {
 		u.mu.Unlock()
-		return fmt.Errorf("gnosh %d is being asked about or installed in this session already", r.Version)
+		return fmt.Errorf("gnosh %s is being asked about or installed in this session already", r.Number)
 	}
-	u.asked, u.busy = r.Version, true
+	u.asked, u.busy = r.Number, true
 	u.mu.Unlock()
 	defer l.updateIdle()
 	if _, ok := r.Files[update.Platform()]; !ok {
@@ -513,9 +519,9 @@ func (l *live) slashUpdate(ctx context.Context, c *SlashContext) error {
 	if err != nil {
 		if errors.Is(err, agent.ErrNobodyToAsk) {
 			c.Say("%s", p.releaseFacts(r))
-			return fmt.Errorf("nobody is here to say yes, so gnosh %d was not installed. From a shell, gnosh update --yes installs it", r.Version)
+			return fmt.Errorf("nobody is here to say yes, so gnosh %s was not installed. From a shell, gnosh update --yes installs it", r.Number)
 		}
-		return fmt.Errorf("gnosh %d was not installed: the question was not answered", r.Version)
+		return fmt.Errorf("gnosh %s was not installed: the question was not answered", r.Number)
 	}
 	switch ans.Choice {
 	case "skip":
@@ -523,7 +529,7 @@ func (l *live) slashUpdate(ctx context.Context, c *SlashContext) error {
 		return nil
 	case "yes":
 	default:
-		c.Say("gnosh %d was not installed.", r.Version)
+		c.Say("gnosh %s was not installed.", r.Number)
 		return nil
 	}
 	// (Said at once, as a notice: what a command says is shown when it
@@ -532,11 +538,11 @@ func (l *live) slashUpdate(ctx context.Context, c *SlashContext) error {
 	kept, already, err := p.installRelease(ctx, r, l.updateLock(), nil)
 	switch {
 	case err != nil:
-		return fmt.Errorf("gnosh %d was not installed: %w. The gnosh that runs is as it was", r.Version, err)
+		return fmt.Errorf("gnosh %s was not installed: %w. The gnosh that runs is as it was", r.Number, err)
 	case already:
-		c.Say("gnosh %d is installed here already.", r.Version)
+		c.Say("gnosh %s is installed here already.", r.Number)
 	default:
-		c.Say("gnosh %d is installed. The gnosh it replaced is kept as %s.", r.Version, kept)
+		c.Say("gnosh %s is installed. The gnosh it replaced is kept as %s.", r.Number, kept)
 	}
 	if !p.newBuild() {
 		// (The program in place is the one this gnosh started from: it is

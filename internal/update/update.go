@@ -1,12 +1,19 @@
 // Package update looks for a newer release of gnosh, and puts one in the
 // place of the program that runs.
 //
-// A release is a numbered version of gnosh: 1, 2, 3. It is published at
-// github.com/gnosh-ai/gnosh as the GitHub release v1, v2, v3, which holds
-// the program for each kind of machine, packed with gzip, and one small
-// file, release.json, that says what the release is: its number, the
-// commit it was built from, what changed since the release before, and
-// for each program its size and its SHA-256.
+// A release is a numbered version of gnosh, numbered as semantic
+// versioning numbers one: 1.0.0, 1.1.0, 1.1.1 (version.go). It is
+// published at github.com/gnosh-ai/gnosh as the GitHub release v1.1.0,
+// which holds the program for each kind of machine, packed with gzip, and
+// one small file, release.json, that says what the release is: its
+// version, the commit it was built from, what changed since the release
+// before, and for each program its size and its SHA-256.
+//
+// The first release was numbered with a whole number, 1, and is the
+// release v1: it is 1.0.0. The gnosh of that release knows a release only
+// by such a number, so every release.json still holds one, its count
+// ("version": 2 for the second release), beside its version ("semver":
+// "1.1.0"); see Release.
 //
 // This package reads that file (Source.Latest), says whether the release
 // is newer than a build (Release.Newer), fetches the program for a machine
@@ -52,8 +59,16 @@ var ErrNone = errors.New("no release of gnosh has been published there yet")
 
 // Release is what a release says of itself in its release.json.
 type Release struct {
-	// Version is the release's number: 1 for the first.
-	Version int `json:"version"`
+	// Number is the release's version. Parse fills it in: from Semver,
+	// or, for the first release, which wrote none, from Count (1.0.0).
+	Number Version `json:"-"`
+	// Semver is the version as the file writes it, "1.1.0". Count is the
+	// release's place in the row of releases, 1 for the first, under the
+	// name "version": it is all the gnosh of the first release reads of a
+	// release's number, and what that gnosh takes a later release to be
+	// newer by. Nothing else here goes by it.
+	Semver string `json:"semver,omitempty"`
+	Count  int    `json:"version"`
 	// Commit is the commit the release was built from, by its full hash,
 	// and Time that commit's time. Released is when the release was made.
 	Commit   string    `json:"commit"`
@@ -84,9 +99,13 @@ type File struct {
 	Packed int64 `json:"packed,omitempty"`
 }
 
-// Tag is the release's name at the place it is published: "v2".
+// Tag is the release's name at the place it is published: "v1.1.0", and
+// "v1" for the first release.
 func (r *Release) Tag() string {
-	return "v" + strconv.Itoa(r.Version)
+	if r.Semver != "" {
+		return "v" + r.Semver
+	}
+	return "v" + strconv.Itoa(r.Count)
 }
 
 // Platform names the kind of machine this program runs on, as a release
@@ -106,22 +125,22 @@ func (r *Release) Platforms() []string {
 	return out
 }
 
-// Build is what a gnosh knows of itself: the number of the release it is,
-// or zero when it is no release, and the time of the commit it was built
-// from, or the zero time when it does not know.
+// Build is what a gnosh knows of itself: the version of the release it
+// is, or the zero Version when it is no release, and the time of the
+// commit it was built from, or the zero time when it does not know.
 type Build struct {
-	Release int
+	Release Version
 	Time    time.Time
 }
 
 // Newer reports whether the release is newer than the build b. A build
-// that is a release is older than every release with a higher number. A
+// that is a release is older than every release with a higher version. A
 // build that is none (one made from the source as it stood on some day) is
 // older than a release whose commit was made after its own; one that does
 // not say when it was made is left alone.
 func (r *Release) Newer(b Build) bool {
-	if b.Release > 0 {
-		return r.Version > b.Release
+	if !b.Release.IsZero() {
+		return r.Number.Compare(b.Release) > 0
 	}
 	if b.Time.IsZero() {
 		return false
@@ -155,8 +174,22 @@ func Parse(data []byte) (*Release, error) {
 		return nil, fmt.Errorf("the release's %s is not one gnosh can use: %s", Manifest, fmt.Sprintf(format, args...))
 	}
 	switch {
-	case r.Version < 1:
-		return bad("it names no version (version %d)", r.Version)
+	case r.Count < 1:
+		return bad("it does not say which release it is (version %d)", r.Count)
+	case r.Semver == "" && r.Count != 1:
+		// Only the first release wrote no version: it is 1.0.0.
+		return bad("it names no version (release %d of them)", r.Count)
+	case r.Semver == "":
+		r.Number = Version{Major: 1}
+	}
+	if r.Semver != "" {
+		v, err := ParseVersion(r.Semver)
+		if err != nil {
+			return bad("%v", err)
+		}
+		r.Number = v
+	}
+	switch {
 	case !commitRe.MatchString(r.Commit):
 		return bad("its commit %q is no commit hash", r.Commit)
 	case r.Time.IsZero():

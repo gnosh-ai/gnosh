@@ -3,8 +3,8 @@
 #
 #   tools/release/build.sh VERSION [REF [OUTDIR]]
 #
-# VERSION is the release's number (1, 2, 3), REF the commit it is built
-# from (default HEAD; for a release that is the tag v<VERSION>), and OUTDIR
+# VERSION is the release's version (1.1.0), REF the commit it is built from
+# (default HEAD; for a release that is the tag v<VERSION>), and OUTDIR
 # where the files go (default dist/release-v<VERSION>). It writes there
 #
 #   gnosh-<os>-<arch>.gz   the program for each kind of machine, packed
@@ -42,12 +42,10 @@ set -eu
 cd "$(dirname "$0")/../.."
 
 version=${1:-}
-case "$version" in
-'' | *[!0-9]* | 0*)
-	echo "usage: tools/release/build.sh VERSION [REF [OUTDIR]]   (VERSION is a whole number: 1 for the first release)" >&2
+if ! printf '%s\n' "$version" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
+	echo "usage: tools/release/build.sh VERSION [REF [OUTDIR]]   (VERSION is three numbers, as 1.1.0)" >&2
 	exit 2
-	;;
-esac
+fi
 ref=${2:-HEAD}
 out=${3:-dist/release-v$version}
 platforms=${GNOSH_RELEASE_PLATFORMS:-linux-amd64 linux-arm64 darwin-arm64 darwin-amd64}
@@ -63,16 +61,31 @@ out=$(cd "$out" && pwd)
 git archive "$commit" | tar -x -C "$work/src"
 
 # The list of its own changes that a build for installing carries
-# (internal/buildinfo), and what the release has that the one before it
-# had not, for release.json.
+# (internal/buildinfo).
 git log --format='%h %s' --abbrev=12 -80 "$commit" >"$work/src/internal/buildinfo/changes.txt"
-before=$((version - 1))
-if [ "$before" -ge 1 ]; then
-	if ! git rev-parse -q --verify "refs/tags/v$before^{commit}" >/dev/null; then
-		echo "build: there is no tag v$before here, so what gnosh $version changes cannot be listed (git fetch --tags)" >&2
-		exit 1
+
+# The releases before this one, the oldest first, each as its version and
+# its tag. The first was tagged v1 and is 1.0.0; every later one is tagged
+# with its three numbers. (A tag on this very commit is this release's.)
+git tag --merged "$commit" |
+	sed -n -e 's/^v1$/1.0.0 v1/p' -e 's/^v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$/\1 v\1/p' |
+	sort -t. -k1,1n -k2,2n -k3,3n |
+	while read -r number tag; do
+		if [ "$(git rev-parse "$tag^{commit}")" != "$commit" ]; then
+			echo "$number $tag"
+		fi
+	done >"$work/before"
+# The release's place in the row of releases: the one number the gnosh of
+# the first release knows a release by, which release.json still gives.
+count=$(($(wc -l <"$work/before") + 1))
+last=$(tail -n 1 "$work/before" | cut -d' ' -f2)
+
+# What the release has that the one before it had not, for release.json.
+if [ -n "$last" ]; then
+	if [ "$count" = 2 ]; then
+		echo "This is gnosh $version. The gnosh of the first release knows a release by a whole number only, and shows this one as \"gnosh 2\"." >"$work/changes"
 	fi
-	git log --format=%s "v$before..$commit" >"$work/changes"
+	git log --format=%s "$last..$commit" >>"$work/changes"
 else
 	echo "The first release of gnosh." >"$work/changes"
 fi
@@ -103,8 +116,8 @@ for p in $platforms; do
 		-o "$out/gnosh-$p" .)
 	gzip -9 -n -c "$out/gnosh-$p" >"$out/gnosh-$p.gz"
 done
-(cd "$work/src" && go run ./tools/release/manifest -version "$version" -commit "$commit" -time "$when" \
-	-go "$(go env GOVERSION)" -changes "$work/changes" -dir "$out")
+(cd "$work/src" && go run ./tools/release/manifest -version "$version" -count "$count" -commit "$commit" \
+	-time "$when" -go "$(go env GOVERSION)" -changes "$work/changes" -dir "$out")
 # The release holds the programs packed; unpacked they were there to be
 # measured.
 for p in $platforms; do

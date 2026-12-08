@@ -3,7 +3,6 @@ package cli
 import (
 	"regexp"
 	"runtime/debug"
-	"strconv"
 	"time"
 )
 
@@ -20,9 +19,9 @@ type Build struct {
 	Commit string
 	// Modified says the source had changes that were not committed.
 	Modified bool
-	// Release is the number of the release the build is, 1 for the first;
-	// zero for a build that is no release.
-	Release int
+	// Release is the version of the release the build is, "1.1.0"; empty
+	// for a build that is no release.
+	Release string
 }
 
 // VersionLine returns what `gnosh --version` prints, without a newline: the
@@ -35,9 +34,9 @@ type Build struct {
 // uncommitted changes has "+changes" after its commit. A time or commit
 // that is not known is written "unknown-time" or "unknown-commit", so the
 // line always has the same three parts. A build that is a release has the
-// release's number after the name:
+// release's version after the name:
 //
-//	2026-12-08T07:29:00Z b40e53f1a2b3 (gnosh 1)
+//	2026-12-08T07:29:00Z b40e53f1a2b3 (gnosh 1.1.0)
 //
 // The time stays first and the commit second in every build's line: what
 // installs gnosh on a machine compares two lines by them.
@@ -54,17 +53,17 @@ func VersionLine(b Build) string {
 		commit += "+changes"
 	}
 	name := "gnosh"
-	if b.Release > 0 {
-		name += " " + strconv.Itoa(b.Release)
+	if b.Release != "" {
+		name += " " + b.Release
 	}
 	return when + " " + commit + " (" + name + ")"
 }
 
-// WithRelease returns b as the release with that number; zero or less
+// WithRelease returns b as the release with that version; an empty one
 // leaves it a build that is no release.
-func (b Build) WithRelease(n int) Build {
-	if n > 0 {
-		b.Release = n
+func (b Build) WithRelease(version string) Build {
+	if version != "" {
+		b.Release = version
 	}
 	return b
 }

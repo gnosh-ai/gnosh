@@ -238,7 +238,8 @@ Built:
   newer build, by `/restart` or by itself, says what changed since the one
   it replaced.
 - **Releases, and keeping up with them**, as Claude Code's `update`: gnosh
-  is released in numbered versions (1, 2, 3) at
+  is released in versions numbered as semantic versioning numbers them
+  (1.0.0, 1.1.0, 1.1.1) at
   <https://github.com/gnosh-ai/gnosh/releases>. A session you attend looks
   there every quarter of an hour (once for all your sessions on a machine), says
   in a line when a release is newer than the gnosh that runs, and asks you
@@ -394,8 +395,8 @@ you name (the `webSearchUrl` option); without one there is no WebSearch
 tool, and a search engine's MCP server can give the model one. The
 interface is in use over ssh, in tmux. Its wording to the model has not yet been compared run
 against run. What is released is at
-<https://github.com/gnosh-ai/gnosh/releases>, as gnosh 1, 2, 3 (see
-"Releases" below); main between two releases is work in progress.
+<https://github.com/gnosh-ai/gnosh/releases>, as gnosh 1.0.0, 1.1.0 and so
+on (see "Releases" below); main between two releases is work in progress.
 
 ## Licence
 
@@ -417,18 +418,23 @@ Go 1.27 or newer. The harness uses the standard library and the Go team's
 
 ## Releases
 
-A release is a number, a tag and a set of programs. `tools/release/release.sh`
-makes the next one of main as it stands on GitHub: it pushes the tag
-`v<N>`, with what changed since the release before as its message. GitHub
+A release is a version, a tag and a set of programs. The versions are
+semantic versions, X.Y.Z: a release that only mends is the next patch
+(1.0.1), one that adds something the next minor (1.1.0), and the first
+number moves when a release is called a major one. The first release was
+tagged `v1`, and is 1.0.0. `tools/release/release.sh` makes the next
+release of main as it stands on GitHub (the next minor one, or `patch`,
+`major` or a version written out): it pushes the tag `v<X.Y.Z>`, with what
+changed since the release before as its message. GitHub
 then builds gnosh from that tag for Linux and macOS, on amd64 and arm64
 (`.github/workflows/release.yml`, which runs `tools/release/build.sh` and
 nobody else's action), and publishes the programs with `release.json`, the
-small file every gnosh reads: the number, the commit, the changes, and each
+small file every gnosh reads: the version, the commit, the changes, and each
 program's size and SHA-256. A change that is no release is pushed to main
 as ever, and no gnosh is told of it.
 
 A build is the same bytes wherever it is made, so a release can be held
-against a build of your own: `tools/release/build.sh <N> v<N> <folder>`
+against a build of your own: `tools/release/build.sh <X.Y.Z> v<X.Y.Z> <folder>`
 prints the checksums that `release.json` should give.
 
 ## A model
