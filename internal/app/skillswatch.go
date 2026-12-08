@@ -83,6 +83,11 @@ func (w *skillWatch) due(list string, names map[string]bool, info agent.RequestI
 // A session that began with no skill for the model has no Skill tool, and
 // the tools of a session are those it began with: its person is told,
 // once, that the skills that came can be loaded after a restart.
+//
+// The person reads one line of it (skillsSaid): which skills are new to
+// the session, which have a new description, which are gone. A line the
+// model is told a second time, its todo having been popped, is not said
+// to the person again.
 func (l *live) skillsChanged(ctx context.Context, info agent.RequestInfo) ([]agent.Part, error) {
 	if l.log == nil || l.skillsOff() {
 		return nil, nil
@@ -104,7 +109,7 @@ func (l *live) skillsChanged(ctx context.Context, info agent.RequestInfo) ([]age
 		w.mu.Unlock()
 		if say {
 			l.notice(agent.LevelInfo, "skills", fmt.Sprintf(
-				"Skills the model may load came since this session began (%s). It began with none, so it has no Skill tool: it is told of them, and can load them, once it has started again (/restart).",
+				"Skills were added since this session began (%s). It began with none, so it has no Skill tool: the model is told of them, and can load them, once the session has started again (/restart).",
 				strings.Join(names, ", ")))
 		}
 		return nil, nil
@@ -125,7 +130,10 @@ func (l *live) skillsChanged(ctx context.Context, info agent.RequestInfo) ([]age
 		}
 	}
 	slices.Sort(gone)
-	var added, changed []string
+	// added and changed are the lines the model is told; the names beside
+	// them are the ones the person is told of, which leaves out a line
+	// this process has told before.
+	var added, changed, addedNames, changedNames []string
 	if len(list) > 0 {
 		seen, any := l.conversationText(ctx)
 		if !any {
@@ -133,22 +141,20 @@ func (l *live) skillsChanged(ctx context.Context, info agent.RequestInfo) ([]age
 			// the list.)
 			return nil, nil
 		}
-		w.mu.Lock()
-		if w.told == nil {
-			w.told = map[string]string{}
-		}
 		for i, sk := range list {
-			switch skillHeld(seen, sk.Name, lines[i], w.told[sk.Name]) {
+			switch skillHeld(seen, sk.Name, lines[i], w.toldLine(sk.Name)) {
 			case skillNew:
 				added = append(added, lines[i])
+				if !w.tell(sk.Name, lines[i]) {
+					addedNames = append(addedNames, sk.Name)
+				}
 			case skillAnew:
 				changed = append(changed, lines[i])
-			default:
-				continue
+				if !w.tell(sk.Name, lines[i]) {
+					changedNames = append(changedNames, sk.Name)
+				}
 			}
-			w.told[sk.Name] = lines[i]
 		}
-		w.mu.Unlock()
 	}
 	text := skillNews(added, changed, gone)
 	if text == "" {
@@ -166,10 +172,73 @@ func (l *live) skillsChanged(ctx context.Context, info agent.RequestInfo) ([]age
 	if len(gone) > 0 {
 		what = append(what, "gone: "+strings.Join(gone, ", "))
 	}
-	said := strings.Join(what, "; ")
-	l.flog.logf("skills", "the list of skills is not as the conversation holds it (%s): the model is told", said)
-	l.notice(agent.LevelInfo, "skills", "The skills are not as the model was told of them ("+said+"): it is told before its next reply.")
+	l.flog.logf("skills", "the list of skills is not as the conversation holds it (%s): the model is told", strings.Join(what, "; "))
+	if said := skillsSaid(addedNames, changedNames, gone); said != "" {
+		l.notice(agent.LevelInfo, "skills", said)
+	}
 	return []agent.Part{{Source: "skills", Text: prompt.Wrap(text)}}, nil
+}
+
+// toldLine is the line a look of this process last told the model for the
+// skill name, or "".
+func (w *skillWatch) toldLine(name string) string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.told[name]
+}
+
+// tell notes that the model is told line for the skill name, and reports
+// whether this process had told it that very line before: the todo it was
+// told in has been popped since, and the line went with it. That is news
+// to the model and none to the person, who is not told it a second time.
+func (w *skillWatch) tell(name, line string) (again bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.told == nil {
+		w.told = map[string]string{}
+	}
+	again = w.told[name] == line
+	w.told[name] = line
+	return again
+}
+
+// skillsSaid is the line the person reads when the model is about to be
+// told of its skills: which are new to the session, which have a new
+// description and which are gone, by name. With none of them it is "".
+// (It read "The skills are not as the model was told of them (new: x): it
+// is told before its next reply", and the person it was written for asked
+// what that meant.)
+func skillsSaid(added, changed, gone []string) string {
+	var parts []string
+	switch n := len(added); {
+	case n == 1:
+		parts = append(parts, "the skill "+added[0]+" is new to this session")
+	case n > 1:
+		parts = append(parts, "the skills "+andList(added)+" are new to this session")
+	}
+	switch n := len(changed); {
+	case n == 1:
+		parts = append(parts, "the skill "+changed[0]+" has a new description")
+	case n > 1:
+		parts = append(parts, "the skills "+andList(changed)+" have new descriptions")
+	}
+	switch n := len(gone); {
+	case n == 1:
+		parts = append(parts, "the skill "+gone[0]+" is gone")
+	case n > 1:
+		parts = append(parts, "the skills "+andList(gone)+" are gone")
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	told := "the model is told before its next reply"
+	if len(parts) == 1 && len(added) == 1 {
+		told = "the model is told of it before its next reply"
+	} else if len(parts) == 1 && len(added) > 1 {
+		told = "the model is told of them before its next reply"
+	}
+	s := strings.Join(parts, "; ") + ": " + told + ". /skills lists every skill."
+	return strings.ToUpper(s[:1]) + s[1:]
 }
 
 // conversationText is the conversation as the model reads it, as one

@@ -660,6 +660,29 @@ one he could answer; undoing the two commits whole rather than adding a
 switch for them; and leaving the rule's code in the history rather than on
 a branch.
 
+That evening, to the session that had built item 418, of a line a session
+on one of his machines had shown him (the skill's name, which is his own
+work's, is left out here):
+
+> what does this mean? confusing... note: The skills are not as the model
+> was told of them (new: [a skill's name]): it is told before its next
+> reply.
+
+and a minute later:
+
+> also why is it a skill
+
+Set: the line a person reads when a session is told of its skills says
+what happened, in plain words (`spec/DECISIONS.md` item 422). His: that
+the line could not be read, which nobody who wrote it could have seen. The
+second message asked for a reason and got one in words (a skill is the one
+thing gnosh has that stays out of the prompt until the work calls for it,
+and a second thing of that kind under another name would be a parallel
+mechanism); what it set in the code is the line's last sentence, which
+names `/skills`. Claude's part: the new words, "new to this session" for a
+line that has to be true of an old skill too, and no longer telling the
+person a line the model is only told again.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

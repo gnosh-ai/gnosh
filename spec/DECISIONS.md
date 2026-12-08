@@ -7122,3 +7122,31 @@ or kept with the reason said (27).
     and the other machine's came out byte for byte the same, for all four
     kinds of machine. It follows from item 416: a release that is to be
     held against a build of one's own has to come out the same there.
+
+422. **The line a person reads when a session is told of its skills says
+    what happened, in plain words.** Jae, 8 December 2026, of a session on
+    one of his machines, the first evening item 418 ran there: "what does
+    this mean? confusing... note: The skills are not as the model was told
+    of them (new: [a skill's name]): it is told before its next reply."
+    The line was written from where the code stands: it compares a list
+    with a conversation, and said so. A person at the session knows
+    neither. What happened to them is that a skill is there which this
+    session had not heard of, and that the model is about to hear of it.
+    So the line now says that, by the skills' names: "The skill x is new
+    to this session: the model is told of it before its next reply.
+    /skills lists every skill." A description that changed reads "The
+    skill x has a new description", a skill that left "The skill x is
+    gone", and several things at once are joined in one line. "New to
+    this session" and not "new" or "added": the look also tells of a skill
+    that has long been on the machine when the session's conversation does
+    not hold it, and the line has to be true then too. The last sentence
+    names the command that shows what a skill is and where each came from,
+    for a person who asks, as he did in his next message, why the thing
+    is a skill at all. One more thing the first evening showed: item 418
+    tells the model a skill's line again when the todo it was told in is
+    popped, and the person read the same line again each time, though
+    nothing had happened that concerns them. A line this process has told
+    before is now told to the model only; the session's log file still
+    has it. The line for a session that began without the Skill tool is
+    reworded the same way ("Skills were added since this session began
+    ..."). What the model is told is as it was.

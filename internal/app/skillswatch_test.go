@@ -72,7 +72,7 @@ func TestNewSkillReachesARunningSession(t *testing.T) {
 			t.Errorf("%s holds the list %d times, want once", what, n)
 		}
 	}
-	has(t, "the person's line", r.err+r.out, "The skills are not as the model was told of them (new: boxes; described anew: ship; gone: tidy): it is told before its next reply.")
+	has(t, "the person's line", r.err+r.out, "The skill boxes is new to this session; the skill ship has a new description; the skill tidy is gone: the model is told before its next reply. /skills lists every skill.")
 }
 
 // A session taken up again holds the list of skills as it was given it.
@@ -86,8 +86,10 @@ func TestReopenedSessionIsToldOfNewSkills(t *testing.T) {
 	w.Write(w.ConfigDir()+"/skills/ship/SKILL.md", shipSkill)
 	run(t, w, "-p", "hello").wantCode(t, 0)
 	w.Write(w.ConfigDir()+"/skills/boxes/SKILL.md", boxesSkill)
-	run(t, w, "-y", "-c", "-p", "go on").wantCode(t, 0)
-	run(t, w, "-c", "-p", "and again").wantCode(t, 0)
+	again := run(t, w, "-y", "-c", "-p", "go on").wantCode(t, 0)
+	has(t, "the person's line", again.err+again.out, "The skill boxes is new to this session: the model is told of it before its next reply. /skills lists every skill.")
+	once := run(t, w, "-c", "-p", "and again").wantCode(t, 0)
+	hasNot(t, "the person's lines when nothing is new", once.err+once.out, "is new to this session")
 	reqs := w.Model.Requests()
 	if len(reqs) != 4 {
 		t.Fatalf("%d requests, want 4", len(reqs))
@@ -128,7 +130,7 @@ func TestUnchangedSkillsAreNotToldAgain(t *testing.T) {
 			t.Errorf("request %d names the skill %d times, want once", i+1, n)
 		}
 	}
-	hasNot(t, "the person's lines", r.err+r.out, "The skills are not as the model was told of them")
+	hasNot(t, "the person's lines", r.err+r.out, "is new to this session", "has a new description", "is gone")
 }
 
 // A session that began with no skill for the model has no Skill tool, and
@@ -160,7 +162,7 @@ func TestSkillThatComesToASessionWithoutTheTool(t *testing.T) {
 			}
 		}
 	}
-	const line = "Skills the model may load came since this session began (boxes). It began with none, so it has no Skill tool"
+	const line = "Skills were added since this session began (boxes). It began with none, so it has no Skill tool: the model is told of them, and can load them, once the session has started again (/restart)."
 	if n := strings.Count(r.err+r.out, line); n != 1 {
 		t.Errorf("the person is told %d times that a restart brings the skill, want once:\n%s", n, clip(r.err+r.out))
 	}
@@ -244,5 +246,49 @@ func TestSkillWatchReadsTheConversationWhenItMay(t *testing.T) {
 		if (i == 0) != (was == nil) {
 			t.Errorf("%s: the names of the look before are %v", c.what, was)
 		}
+	}
+}
+
+// The line a person reads when the model is about to be told of its
+// skills says in plain words what happened, by the skills' names; and a
+// line the model is told a second time, the todo it was told in having
+// been popped, is not said to the person again. (Its first wording, "The
+// skills are not as the model was told of them (new: x): it is told before
+// its next reply", drew "what does this mean? confusing...".)
+func TestSkillsSaid(t *testing.T) {
+	for _, c := range []struct {
+		added, changed, gone []string
+		want                 string
+	}{
+		{nil, nil, nil, ""},
+		{[]string{"boxes"}, nil, nil, "The skill boxes is new to this session: the model is told of it before its next reply. /skills lists every skill."},
+		{[]string{"boxes", "ship"}, nil, nil, "The skills boxes and ship are new to this session: the model is told of them before its next reply. /skills lists every skill."},
+		{[]string{"a", "b", "c"}, nil, nil, "The skills a, b and c are new to this session: the model is told of them before its next reply. /skills lists every skill."},
+		{nil, []string{"ship"}, nil, "The skill ship has a new description: the model is told before its next reply. /skills lists every skill."},
+		{nil, []string{"ship", "tidy"}, nil, "The skills ship and tidy have new descriptions: the model is told before its next reply. /skills lists every skill."},
+		{nil, nil, []string{"tidy"}, "The skill tidy is gone: the model is told before its next reply. /skills lists every skill."},
+		{nil, nil, []string{"tidy", "old"}, "The skills tidy and old are gone: the model is told before its next reply. /skills lists every skill."},
+		{[]string{"boxes"}, []string{"ship"}, []string{"tidy"}, "The skill boxes is new to this session; the skill ship has a new description; the skill tidy is gone: the model is told before its next reply. /skills lists every skill."},
+	} {
+		if got := skillsSaid(c.added, c.changed, c.gone); got != c.want {
+			t.Errorf("skillsSaid(%q, %q, %q) =\n  %q, want\n  %q", c.added, c.changed, c.gone, got, c.want)
+		}
+	}
+
+	var w skillWatch
+	if w.toldLine("boxes") != "" {
+		t.Error("a skill is held as told before any look told it")
+	}
+	if w.tell("boxes", "- `boxes`: How the machines are reached.") {
+		t.Error("the first telling of a line counts as a second")
+	}
+	if !w.tell("boxes", "- `boxes`: How the machines are reached.") {
+		t.Error("the same line told again does not count as told before")
+	}
+	if w.tell("boxes", "- `boxes`: How the machines are reached, and when.") {
+		t.Error("another line for the same skill counts as told before")
+	}
+	if got := w.toldLine("boxes"); got != "- `boxes`: How the machines are reached, and when." {
+		t.Errorf("the line last told is %q", got)
 	}
 }
