@@ -156,6 +156,8 @@
 //	  awayAfter                seconds idle with no key before the session
 //	                           works on its own while you are away (0, off;
 //	                           not from a project's file)
+//	  noLocalBuilds            true refuses builds and tests of the model's
+//	                           on this machine; another machine runs them
 //	  paceCheck                seconds into a turn before the first pace
 //	                           check, a look beside the work at whether it
 //	                           is the time-efficient way (60; 0, off)

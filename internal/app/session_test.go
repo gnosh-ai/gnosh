@@ -113,7 +113,7 @@ func TestContinueWithNothingToContinue(t *testing.T) {
 // model is sent a whole conversation and carries on.
 func TestKilledMidToolAndResumed(t *testing.T) {
 	w := apptest.NewWorld(t,
-		apptest.Reply{Text: "Starting the long job.", Calls: []apptest.Call{{ID: "c1", Name: "Bash", Args: `{"command":"echo $$ > pid.txt; sleep 300"}`}}},
+		apptest.Reply{Text: "Starting the long job.", Calls: []apptest.Call{{ID: "c1", Name: "Bash", Args: `{"command":"echo $$ > pid.txt; tail -f /dev/null"}`}}},
 		apptest.Reply{Text: "Picking up where it stopped."})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -148,7 +148,7 @@ func TestKilledMidToolAndResumed(t *testing.T) {
 		t.Fatalf("session files: %v", sessions)
 	}
 	raw, _ := os.ReadFile(sessions[0])
-	has(t, "the session's file", string(raw), "run the long job", "Starting the long job.", `"tool_use"`, "sleep 300")
+	has(t, "the session's file", string(raw), "run the long job", "Starting the long job.", `"tool_use"`, "tail -f /dev/null")
 
 	// Opened again, the conversation is whole: the call has a result that
 	// says it was cut off, and the new prompt follows.

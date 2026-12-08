@@ -32,6 +32,10 @@ type looker struct {
 }
 
 // Parallel says a call may run beside other calls that only look.
+// longSleep is how long a foreground command of the model's may sleep in
+// all, in a session that is told when a background command ends.
+const longSleep = time.Minute
+
 func (looker) Parallel(core.ToolCall) bool { return true }
 
 // Describe hands the call on to the tool's own account of what it would
@@ -103,6 +107,9 @@ func (l *live) buildTools() error {
 	if l.p.scrubbing() && runtime.GOOS == "linux" {
 		so.Isolate = l.pidIsolation()
 	}
+	// Nothing is built or tested on this machine where the person has set
+	// it so (the noLocalBuilds option): the refusal is the shell tool's.
+	so.NoLocalBuilds = l.cfg != nil && l.cfg.Options.NoLocalBuilds.V
 	if l.interactive || l.inv.Command == cli.CmdPrint {
 		// A session somebody attends is told when a background command
 		// ends, and so is a run, which waits for the background work its
@@ -111,11 +118,16 @@ func (l *live) buildTools() error {
 		// What the commands of Monitor calls print is passed on the same
 		// way, at the pace the model reads it.
 		so.OnMonitor = l.monitorLines
-		// The refusal of a foreground command that begins with a long
-		// sleep (shelltool.Options.LongSleep, for sessions like this one,
-		// which are told when a background command ends) is built and is
-		// not switched on here: a test of the interface still runs such a
-		// sleep in the foreground. It goes on together with that test.
+		// A session that is told when a background command ends has no
+		// call to sleep in the foreground: a command of the model's that
+		// sleeps for a minute or more in all is refused, with what to do
+		// instead (shelltool.Options.LongSleep). The rule was built in
+		// November 2026 and left off for a test that slept in the
+		// foreground; on the Studio a session then spent 18 of 22 hours in
+		// such sleeps, looking in on a command gnosh would have told it
+		// the end of (Jae, 8 December 2026: "it was just waiting on
+		// something and not using time wisely").
+		so.LongSleep = longSleep
 	}
 	l.shell = shelltool.New(so)
 	l.sandboxed = so.Sandbox != nil

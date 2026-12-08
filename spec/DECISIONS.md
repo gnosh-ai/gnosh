@@ -6846,6 +6846,70 @@ or kept with the reason said (27).
     request, until the next. Found and measured by another session of
     his, which read the server's slots and its log beside the screen.
 
+417. **A foreground command that sleeps is refused in a session, and a
+    machine can be set to build nothing.** Jae, 8 December 2026, of the
+    Studio's session: "it was just waiting on something and not using time
+    wisely. i thought gnosh had a thing where after some time it
+    reassessed whether it was using resources efficiently ... do it. also,
+    it was doing development locally. it should never do that. figure out
+    why it failed, and fix it so it doesn't do that." Item 414 answered
+    from the code alone. This item is from the session's own record, which
+    he fetched with a read-only script and handed over: its last 22 hours.
+
+    What the record shows. Of 305 shell commands, 126 slept in the
+    foreground, 118 of them for a minute or more, 18.1 hours in all:
+    "sleep 590; tail log; pgrep ..." over and over, each a look at a
+    command in the background whose end gnosh would have told the session.
+    The pace check he remembers (item 400) did run, over five hundred
+    times in those hours, and after the first evening not one of its looks
+    found anything to say: a session that waits for a long job looks
+    orderly to a look that asks whether the work is on pace (its words
+    were changed in item 414). The refusal of a long foreground
+    sleep had been built in November and never switched on in the app,
+    left off for a test of the interface whose stand-in for a long command
+    was such a sleep. And 81 commands built, tested or ran Go code on that
+    machine, a ten-hour measurement among them, though the session's own
+    memory held his rule that development runs on other machines, and the
+    session named the rule when he asked where it had run. Nothing in
+    gnosh held it to the rule; the machine's instruction file listed its
+    Go as a tool and told it to wait for a long process in the foreground;
+    and the hidden prompt of a session's own work forbade every purchase,
+    which the rule's own way, a rented machine, is.
+
+    Decided. The sleep refusal is on in every session a person attends
+    and in print mode, at one minute. It counts all the sleeps of a
+    command, wherever they stand: the session's commands looked first and
+    slept then, which the rule as built, reading only a sleep the command
+    began with, let pass. A sleep in a loop, behind a condition, or put in
+    the background by the command itself is not counted, since whether and
+    how often it runs is not written down. The refusal says what to do
+    instead: start the job in the background and be told when it ends,
+    take other work that does not need it, or end the turn. The tests that
+    stood a foreground sleep in for a long command use `tail -f /dev/null`.
+
+    And a new option, noLocalBuilds. Where it is true, the shell tool
+    refuses a command of the model's that builds, tests or runs a
+    project's code on this machine: the programs that do so (go, cargo,
+    make, ninja, cmake, npm and its kin, pytest, tox), with the words that
+    make them do it, read in every command of the line and inside sh -c.
+    The same command for another machine, through the host argument or
+    inside ssh, passes, and so does the person's own. A deny rule could
+    not say this: a deny rule holds for commands on other machines too,
+    inside ssh as well (tried against the permission engine), so "not
+    here" has no rule to be written as. It is a list of programs and no
+    judgement of what a command costs: a script given to an interpreter,
+    or a binary built elsewhere, passes, and stays with the person's
+    instructions. An older build does not start with an option it does not
+    know, so a machine that sets it must not be given a build from before
+    this item. The hidden prompt of a session's own work now forbids
+    "spending their standing instructions do not provide for" where it
+    forbade purchases.
+
+    Left as it is: a loop that waits in the foreground (while ...; do
+    sleep 30; done) is refused by nothing; the pace check looks at it
+    after three silent seconds, and with item 414 a look that finds a
+    session only waiting sends the command to the background.
+
 418. **A session is told when the list of its skills is not as its
     conversation holds it.** Jae, 8 December 2026, to a session on his
     laptop: "give ssh studio access to ssh ai and ai2. but we need a

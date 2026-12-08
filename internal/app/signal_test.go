@@ -79,7 +79,7 @@ func processGone(t *testing.T, pid int) {
 // exits with the signal's code. The text format prints nothing more.
 func TestRunStoppedBySignalPrintsItsResult(t *testing.T) {
 	job := func() apptest.Reply {
-		return apptest.Reply{Text: "Starting.", Calls: []apptest.Call{{ID: "c1", Name: "Bash", Args: `{"command":"echo $$ > pid.txt; sleep 300"}`}}, In: 100, Out: 7}
+		return apptest.Reply{Text: "Starting.", Calls: []apptest.Call{{ID: "c1", Name: "Bash", Args: `{"command":"echo $$ > pid.txt; tail -f /dev/null"}`}}, In: 100, Out: 7}
 	}
 	tests := []struct {
 		format string
@@ -193,7 +193,7 @@ func TestRunAtItsCapPrintsItsResultInAStream(t *testing.T) {
 func TestSecondSignalDoesNotWaitForTheResult(t *testing.T) {
 	// A command that takes no notice of being asked to stop: the turn
 	// then takes its whole grace to end, and the result waits on it.
-	w := apptest.NewWorld(t, apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Bash", Args: `{"command":"trap '' TERM INT HUP; echo $$ > pid.txt; sleep 300"}`}}})
+	w := apptest.NewWorld(t, apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Bash", Args: `{"command":"trap '' TERM INT HUP; echo $$ > pid.txt; tail -f /dev/null"}`}}})
 	o := testOptions(w, "-y", "-p", "--output-format", "json", "run the stubborn job")
 	type exit struct {
 		code int

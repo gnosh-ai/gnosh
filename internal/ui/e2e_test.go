@@ -774,14 +774,14 @@ func TestClearWhileTheModelWritesWithTheProgram(t *testing.T) {
 // turn, which is not stopped.
 func TestSendAtOnceMovesACommandAside(t *testing.T) {
 	w := apptest.NewWorld(t,
-		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Bash", Args: `{"command":"sleep 300"}`}}},
+		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Bash", Args: `{"command":"tail -f /dev/null"}`}}},
 		apptest.Reply{Text: "I read what you sent, and the command goes on."},
 	)
-	w.Allow("Bash(sleep *)")
+	w.Allow("Bash(tail *)")
 	p := runProgram(t, w)
 	p.has("manual mode", "idle")
 	p.keys(`"wait a while" <Enter>`)
-	p.has("running sleep 300")
+	p.has("running tail -f /dev/null")
 	p.keys(`"and tell me when" <Enter>`)
 	p.has("and tell me when")
 	p.keys(`<Ctrl+X> <Ctrl+S>`)
@@ -807,10 +807,10 @@ func TestSendAtOnceMovesACommandAside(t *testing.T) {
 // command aside as it starts, rather than stopping the turn.
 func TestSendAtOnceWhileAHookRuns(t *testing.T) {
 	w := apptest.NewWorld(t,
-		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Bash", Args: `{"command":"sleep 300"}`}}},
+		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Bash", Args: `{"command":"tail -f /dev/null"}`}}},
 		apptest.Reply{Text: "I read what you sent, and the command goes on."},
 	)
-	w.Allow("Bash(sleep *)")
+	w.Allow("Bash(tail *)")
 	w.Hook("PreToolUse", "Bash", "sleep 2")
 	p := runProgram(t, w)
 	p.has("manual mode", "idle")
@@ -818,7 +818,7 @@ func TestSendAtOnceWhileAHookRuns(t *testing.T) {
 	// (The call is on the screen as the model writes it; "running" says
 	// it has begun, and its hook runs: what is sent at once then moves
 	// it to the background. On a loaded machine the keys came before.)
-	p.has("running sleep 300")
+	p.has("running tail -f /dev/null")
 	p.keys(`"and tell me when" <Enter>`)
 	p.has("and tell me when")
 	p.keys(`<Ctrl+X> <Ctrl+S>`)

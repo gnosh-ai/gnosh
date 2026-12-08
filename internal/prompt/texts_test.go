@@ -182,8 +182,9 @@ var budgets = map[string]int{
 	// think, mem.Show()... should wait at least 3 minutes ... before
 	// doing anything." Grew on 8 December 2026 by what a wait is, where
 	// the work is filed and where it runs; the line on the grace window
-	// went, since the session now waits after the person's turn itself.)
-	textAway: 340,
+	// went, since the session now waits after the person's turn itself.
+	// And by the spending the person's standing instructions provide for.)
+	textAway: 360,
 	// (Only in the system prompt of a sub-agent whose kind keeps a
 	// memory.)
 	textAgentMemory: 220,

@@ -283,6 +283,18 @@ Built:
   `sideExtraBody`, such as `{"id_slot": 1}` for llama.cpp, which keeps
   every side request off the conversation's slot), so that it never
   pushes the conversation out of the server's cache.
+- **No waiting in the foreground**, gnosh's own: in a session, a command
+  of the model's that sleeps a minute or more in all (`sleep 590; tail
+  log`) is refused, with the way to wait instead: start the job in the
+  background, be told when it ends, and take other work or end the turn
+  meanwhile.
+- **A machine that builds nothing**, gnosh's own: with `"options":
+  {"noLocalBuilds": true}`, a command of the model's that builds, tests
+  or runs a project's code on this machine (go, cargo, make, npm, pytest
+  and the like) is refused, and the same command through ssh or a
+  declared host passes. For a machine that runs the model itself, or one
+  whose owner keeps development elsewhere; your own `!` commands are not
+  held to it.
 
 In a session, Claude Code's commands work as there: `/help`, `/clear`,
 `/restart` (gnosh starts again in the same session, and a command that runs

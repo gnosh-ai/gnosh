@@ -222,12 +222,19 @@ type Options struct {
 	Misread func(command string, programs []string) string
 
 	// LongSleep, when not zero, refuses a foreground command of the
-	// model's that begins by sleeping for this long or longer, and says
-	// what to do instead. It is for a session that tells the model when a
+	// model's that sleeps for this long or longer in all (sleepTotal), and
+	// says what to do instead. It is for a session that tells the model when a
 	// background command ends (OnEnd), which is what makes waiting in the
 	// foreground needless. Zero, the default, refuses no command for
 	// sleeping.
 	LongSleep time.Duration
+
+	// NoLocalBuilds refuses a command of the model's that builds, tests
+	// or runs a project's code on this machine (buildsHere says which),
+	// and says to run it on the machine the person's instructions name
+	// for such work. A command for another machine, through the host
+	// argument or inside ssh, is not held to it, nor is the person's own.
+	NoLocalBuilds bool
 }
 
 // Host is another machine commands may run on.

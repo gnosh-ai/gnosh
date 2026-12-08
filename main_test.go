@@ -431,9 +431,10 @@ func TestBinaryToolsAndPermissions(t *testing.T) {
 }
 
 // longJob is a reply that starts a command which writes its process id
-// and then sleeps.
+// and then waits for good. (Not with a sleep: a run refuses a foreground
+// command of the model's that sleeps a minute or more.)
 func longJob() apptest.Reply {
-	return apptest.Reply{Text: "Starting.", Calls: []apptest.Call{{ID: "c1", Name: "Bash", Args: `{"command":"echo $$ > pid.txt; sleep 300"}`}}}
+	return apptest.Reply{Text: "Starting.", Calls: []apptest.Call{{ID: "c1", Name: "Bash", Args: `{"command":"echo $$ > pid.txt; tail -f /dev/null"}`}}}
 }
 
 // sessionEndHook makes a SessionEnd hook that writes the reason it was
@@ -516,7 +517,7 @@ func TestBinarySIGTERM(t *testing.T) {
 // end back, and the second signal ends the program all the same.
 func TestBinarySecondSignalDoesNotWaitForTheResult(t *testing.T) {
 	w := apptest.NewWorld(t, apptest.Reply{Calls: []apptest.Call{
-		{ID: "c1", Name: "Bash", Args: `{"command":"trap '' TERM INT HUP; echo $$ > pid.txt; sleep 300"}`},
+		{ID: "c1", Name: "Bash", Args: `{"command":"trap '' TERM INT HUP; echo $$ > pid.txt; tail -f /dev/null"}`},
 	}})
 	p := start(t, w, "-y", "-p", "--output-format", "json", "run the stubborn job")
 	pid := readPid(t, w, "pid.txt")
@@ -564,7 +565,7 @@ func TestBinarySecondSignalStopsBackgroundCommands(t *testing.T) {
 		// A command that ignores the signal that asks it to stop: the
 		// first Ctrl-C then has to wait for it, and that is when the
 		// second one arrives.
-		{ID: "c2", Name: "Bash", Args: `{"command":"trap '' TERM INT HUP; echo $$ > fg.pid; sleep 300"}`},
+		{ID: "c2", Name: "Bash", Args: `{"command":"trap '' TERM INT HUP; echo $$ > fg.pid; tail -f /dev/null"}`},
 	}})
 	p := start(t, w, "-y", "-p", "start both")
 	bg := readPid(t, w, "bg.pid")

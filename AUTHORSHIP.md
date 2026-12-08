@@ -542,6 +542,28 @@ the things to fix under his words of that hour ("and whatever you think
 should be fixed"), and the cure, a watcher that keeps the slot it took for
 the request's own from look to look.
 
+Under the same words of 8 December, once he had run the read-only look
+Claude had written for him and handed over what it saved (he typed no new
+prompt; he ran two scripts):
+
+Set: a foreground command that sleeps is refused in a session, and a
+machine can be set to build nothing (`spec/DECISIONS.md` item 417). His
+part: the three complaints, "figure out why it failed", and fetching the
+session's record himself, since no Claude session reads the Studio.
+Claude's part: the reading of the record and its counts (18.1 of 22 hours
+in foreground sleeps, 81 commands that built or ran Go code there, a pace
+check that looked over five hundred times and for thirteen hours found
+nothing to say); the finding that the sleep refusal existed and was never
+switched on; switching it on, at one minute, and making it count a
+command's sleeps wherever they stand; the noLocalBuilds option, its list of
+programs, that it reads inside sh -c and lets ssh pass, and that it is an
+option and not a deny rule; the away prompt's "spending their standing
+instructions do not provide for"; and what is left as it is, a loop that
+waits in the foreground. The words in his instruction file on that machine
+that told the session to wait in the foreground and listed Go as a tool are
+his machine's and not this repository's; Claude wrote their correction into
+the installer he runs.
+
 An hour later, to a third session on his laptop, of his machines at home:
 
 > give ssh studio access to ssh ai and ai2. but we need a general way of

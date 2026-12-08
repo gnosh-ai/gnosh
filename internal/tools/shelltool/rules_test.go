@@ -174,7 +174,7 @@ func TestSSHAndSCPAreRefusedWithHosts(t *testing.T) {
 	}
 }
 
-func TestLeadingSleep(t *testing.T) {
+func TestSleepTotal(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		command string
@@ -196,10 +196,19 @@ func TestLeadingSleep(t *testing.T) {
 		{"sleep 30 2>&1", 30 * time.Second},
 		{"sleep 2 && echo ok", 2 * time.Second},
 		{"sleep 0.01", 10 * time.Millisecond},
-		// Not a sleep that holds the command up.
+		// A sleep after something else is a wait as much as one before it:
+		// the Studio's session looked at a process first and slept then.
+		{"echo first; sleep 60", 60 * time.Second},
+		{"make test; sleep 60", 60 * time.Second},
+		{"ps aux | grep '[b]ench' | awk '{print $2}'; sleep 560; tail -8 bench.out", 560 * time.Second},
+		{"sleep 20; ./check; sleep 20; ./check; sleep 20", 60 * time.Second},
+		{"x=$(sleep 60; echo done)", 60 * time.Second},
+		// Not a sleep that holds the command up, or not one whose length is
+		// written down: in the background, in a loop, behind a condition.
 		{"sleep 30 & echo started", 0},
-		{"echo first; sleep 60", 0},
-		{"make test; sleep 60", 0},
+		{"while kill -0 $pid; do sleep 60; done", 0},
+		{"for i in 1 2 3; do sleep 30; done", 0},
+		{"if ./busy; then sleep 60; fi", 0},
 		{"sleep", 0},
 		{"sleep --help", 0},
 		{"sleep $N", 0},
@@ -208,15 +217,108 @@ func TestLeadingSleep(t *testing.T) {
 		{"", 0},
 	}
 	for _, tt := range tests {
-		if got := leadingSleep(tt.command); got != tt.want {
-			t.Errorf("leadingSleep(%q) = %v, want %v", tt.command, got, tt.want)
+		if got := sleepTotal(tt.command); got != tt.want {
+			t.Errorf("sleepTotal(%q) = %v, want %v", tt.command, got, tt.want)
+		}
+	}
+}
+
+// What a command for this machine builds, tests or runs of a project's
+// code: each command of it is read, and what an ssh command hands another
+// machine is not.
+func TestBuildsHere(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		command, want string
+	}{
+		{"go test ./...", "go test"},
+		{"go build -o /tmp/x .", "go build"},
+		{"cd /src/proj/ref && go test -run=TestX -count=1 . 2>&1 | tail -3", "go test"},
+		{"gofmt -l . ; go vet ./... && go test -run TestY -v . 2>&1 | tail -4", "go vet"},
+		{"GOFLAGS=-p=4 go build ./...", "go build"},
+		{"env GOFLAGS=-p=4 nice -n 5 go test ./...", "go test"},
+		{"time go test -bench=. -timeout=6h .", "go test"},
+		{"/Users/ana/.local/bin/go test ./...", "go test"},
+		{"go -C ref test ./...", "go test"},
+		{"(cd ref && go run ./cmd/tool)", "go run"},
+		{"sh -c 'cd ref && go test ./...'", "go test"},
+		{"bash -lc \"go build ./... && echo built\"", "go build"},
+		{"go test ./... &\nwait", "go test"},
+		{"# the gates\ngo vet ./...\ngo test ./...", "go vet"},
+		{"cargo test --release", "cargo test"},
+		{"make -j8 test", "make"},
+		{"npm --prefix web run build", "npm run"},
+		{"pnpm install", "pnpm install"},
+		{"pytest -q tests/", "pytest"},
+		{"python3 -m pytest -q", "python3 -m pytest"},
+		// Not a build or a test here.
+		{"go version", ""},
+		{"go env GOPATH", ""},
+		{"go doc fmt.Println", ""},
+		{"go list ./...", ""},
+		{"go mod tidy", ""},
+		{"gofmt -l .", ""},
+		{"command -v go", ""},
+		{"grep -rn 'go test' Makefile", ""},
+		{"echo go test ./...", ""},
+		{"git log --oneline -3", ""},
+		{"python3 tools/report.py", ""},
+		{"cat <<'EOF' > run.sh\ngo test ./...\nEOF", ""},
+		// Another machine's.
+		{"ssh root@203.0.113.7 'cd /root/proj && go test ./...'", ""},
+		{"ssh -i ~/.ssh/key root@203.0.113.7 \"cd /root/proj && go build ./... && go test ./...\"", ""},
+		{"rsync -a --delete ./ root@203.0.113.7:/root/proj/ && ssh root@203.0.113.7 'cd /root/proj && make test'", ""},
+		{"", ""},
+	} {
+		if got := buildsHere(tt.command); got != tt.want {
+			t.Errorf("buildsHere(%q) = %q, want %q", tt.command, got, tt.want)
+		}
+	}
+}
+
+// With the rule asked for, a command of the model's that builds or tests on
+// this machine is refused and sent to the machine the person's instructions
+// name; the same command for another machine, and the person's own, run.
+func TestNoLocalBuilds(t *testing.T) {
+	t.Parallel()
+	_, o := newFarBox(t, plan{}, Options{NoLocalBuilds: true, OnEnd: func(Ended) {}})
+	m := newManager(t, o)
+	env := newEnv(t)
+	describe := func(m *Manager, a args) error {
+		_, err := toolNamed(t, m, BashName).(core.Describer).Describe(core.ToolCall{Input: mustJSON(t, a)}, env)
+		return err
+	}
+	for _, command := range []string{"go test ./...", "cd ref && go test -bench=. . 2>&1 | tail -6", "make test"} {
+		err := describe(m, args{argCommand: command})
+		if err == nil {
+			t.Errorf("%q was not refused", command)
+			continue
+		}
+		for _, want := range []string{"on this machine nothing is built, tested or run from source", "the noLocalBuilds option", "their instructions name the machine for such work", "through ssh or with host", "Do not look for another way to run it here"} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("%q: the refusal does not say %q:\n%s", command, want, err)
+			}
+		}
+	}
+	res := run(t, t.Context(), m, BashName, env, args{argCommand: "go test ./... && touch ran", argBackground: true})
+	if !res.IsError || !strings.Contains(core.TextOf(res.Content), "the command runs go test") {
+		t.Errorf("Run of a test in the background: %q", core.TextOf(res.Content))
+	}
+	for name, err := range map[string]error{
+		"on a host":           describe(m, args{argCommand: "cd proj && go test ./...", argHost: "render"}),
+		"no build":            describe(m, args{argCommand: "gofmt -l . && go version"}),
+		"with the rule unset": describe(newManager(t, Options{OnEnd: func(Ended) {}}), args{argCommand: "go test ./..."}),
+	} {
+		if err != nil {
+			t.Errorf("%s was refused: %v", name, err)
 		}
 	}
 }
 
 // Where the model is told when a background command ends, a foreground
-// command that begins with a long sleep is refused, with what to do
-// instead. The rule is asked for, and holds for a session's own calls only.
+// command that sleeps for long is refused, wherever in it the sleep stands,
+// with what to do instead. The rule is asked for, and holds for a session's
+// own calls only.
 func TestLongSleepIsRefused(t *testing.T) {
 	t.Parallel()
 	_, o := newFarBox(t, plan{}, Options{LongSleep: 25 * time.Second, OnEnd: func(Ended) {}})
@@ -227,20 +329,20 @@ func TestLongSleepIsRefused(t *testing.T) {
 		_, err := toolNamed(t, m, BashName).(core.Describer).Describe(core.ToolCall{Input: mustJSON(t, a)}, env)
 		return err
 	}
-	for _, command := range []string{"sleep 25", "sleep 30 && curl -s localhost:8080", "sleep 10; sleep 10; sleep 10; ./check"} {
+	for _, command := range []string{"sleep 25", "sleep 30 && curl -s localhost:8080", "sleep 10; sleep 10; sleep 10; ./check", "ps aux | grep '[b]ench'; sleep 560; tail -8 bench.out"} {
 		_, err := tool.Describe(core.ToolCall{Input: mustJSON(t, args{argCommand: command})}, env)
 		if err == nil {
 			t.Errorf("%q was not refused", command)
 			continue
 		}
-		for _, want := range []string{"the command begins by sleeping for", "run a loop that checks for it with run_in_background set to true: you are told when it ends", "run that command with run_in_background", "Several shorter sleeps one after another are not the way either"} {
+		for _, want := range []string{"the command sleeps for", "a foreground command that waits holds up the whole turn", "run a loop that checks for it with run_in_background set to true: you are told when it ends", "run that command with run_in_background", "Until then take other work that does not need it, or end your turn", "Several shorter sleeps one after another are not the way either"} {
 			if !strings.Contains(err.Error(), want) {
 				t.Errorf("%q: the refusal does not say %q:\n%s", command, want, err)
 			}
 		}
 	}
 	res := run(t, t.Context(), m, BashName, env, args{argCommand: "sleep 3600; touch ran"})
-	if !res.IsError || !strings.Contains(core.TextOf(res.Content), "begins by sleeping for 3600 s") {
+	if !res.IsError || !strings.Contains(core.TextOf(res.Content), "the command sleeps for 3600 s") {
 		t.Errorf("Run of a long sleep: %q", core.TextOf(res.Content))
 	}
 
@@ -496,8 +598,8 @@ func FuzzRules(f *testing.F) {
 		if prog := reaches(command); prog != "" && prog != "ssh" && prog != "scp" {
 			t.Errorf("reaches(%q) = %q", command, prog)
 		}
-		if d := leadingSleep(command); d < 0 {
-			t.Errorf("leadingSleep(%q) = %v", command, d)
+		if d := sleepTotal(command); d < 0 {
+			t.Errorf("sleepTotal(%q) = %v", command, d)
 		}
 		lookedUp(command)
 		onlyChangesDirectory(command)

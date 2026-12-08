@@ -344,9 +344,16 @@
 //     over in silence, a made-up argument (a working directory, say) would
 //     leave the model believing the command ran as it asked.
 //   - With Options.LongSleep set, a foreground command of a session's own
-//     that begins by sleeping that long or longer is refused, with what to
-//     do instead: run the wait in the background and be told when it ends.
-//     Several shorter sleeps one after another count together.
+//     that sleeps that long or longer in all is refused, with what to do
+//     instead: run the wait in the background and be told when it ends.
+//     Its sleeps count together wherever they stand among its commands
+//     (ps; sleep 560; tail log); one in a loop, behind a condition or put
+//     in the background by the command itself is not counted.
+//   - With Options.NoLocalBuilds set, a command of the model's that
+//     builds, tests or runs a project's code on this machine (go build,
+//     cargo test, make, npm run, pytest and the like, also inside sh -c)
+//     is refused, with where to run it instead. A command for another
+//     machine, through the host argument or inside ssh, is not held to it.
 //   - A command on this machine whose first line runs, as a program that
 //     is not installed, the name of one of the session's tools
 //     (Options.ToolNames), or a name Options.Misread says was meant for a

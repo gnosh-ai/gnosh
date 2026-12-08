@@ -259,41 +259,6 @@ func continues(line string) bool {
 	return (len(line)-len(strings.TrimRight(line, `\`)))%2 == 1
 }
 
-// leadingSleep returns how long a command only sleeps before it does
-// anything else: the sleeps it begins with, one after another, added up.
-func leadingSleep(command string) time.Duration {
-	var total time.Duration
-	for {
-		line, rest := firstCommandLine(command)
-		if line == "" {
-			return total
-		}
-		for _, p := range pieces(line) {
-			words := shellWords(p.text)
-			if len(words) == 0 && (p.sep == ";" || p.sep == "&&" || p.sep == "") {
-				continue
-			}
-			if len(words) < 2 || words[0].text != "sleep" || p.sep == "&" {
-				return total
-			}
-			times := 0
-			for _, w := range words[1:] {
-				d, ok := amount(w.text)
-				if !ok {
-					// A redirection, or something only the shell knows.
-					break
-				}
-				total += d
-				times++
-			}
-			if times == 0 || (p.sep != ";" && p.sep != "&&" && p.sep != "") {
-				return total
-			}
-		}
-		command = rest
-	}
-}
-
 // waitsOnOwnName returns the pattern of a loop that waits on pgrep -f (or
 // pkill -0 -f) and so never ends, and "" for a command with none. The
 // shell that runs a command is given the whole command as an argument,
@@ -443,14 +408,183 @@ func (m *Manager) rules(a bashArgs, env *core.ToolEnv, person bool) error {
 	if pattern := waitsOnOwnName(a.command); pattern != "" {
 		return ownNameWait(pattern)
 	}
+	if m.opt.NoLocalBuilds && a.host == nil {
+		if what := buildsHere(a.command); what != "" {
+			return fmt.Errorf("the command runs %s, and on this machine nothing is built, tested or run from source: the user has set it so (the noLocalBuilds option), and their instructions name the machine for such work. The code may be written here; run this there, the same command through ssh or with %s where that machine is declared, after sending it the code. If no instruction says where, tell the user that and stop. Do not look for another way to run it here",
+				what, argHost)
+		}
+	}
 	main := env == nil || env.ParentSessionID == ""
 	if limit := m.opt.LongSleep; limit > 0 && a.host == nil && !a.background && main {
-		if d := leadingSleep(a.command); d >= limit {
-			return fmt.Errorf("the command begins by sleeping for %s, and a foreground command that only waits holds up the whole turn. To wait for something to happen, run a loop that checks for it with %s set to true: you are told when it ends. To wait for a command, run that command with %s. Several shorter sleeps one after another are not the way either",
+		if d := sleepTotal(a.command); d >= limit {
+			return fmt.Errorf("the command sleeps for %s, and a foreground command that waits holds up the whole turn: nothing else is done meanwhile. To wait for something to happen, run a loop that checks for it with %s set to true: you are told when it ends. To wait for a command, run that command with %s: you are told when it ends, and need not look in on it. Until then take other work that does not need it, or end your turn. Several shorter sleeps one after another are not the way either",
 				seconds(d), argBackground, argBackground)
 		}
 	}
 	return nil
+}
+
+// builders are the programs that build, test or run a project's code, each
+// with the first arguments that do so; no arguments means every use of it.
+var builders = map[string][]string{
+	"go":     {"build", "test", "run", "vet", "install", "generate"},
+	"cargo":  {"build", "test", "run", "bench", "check", "install", "b", "t", "r", "c"},
+	"make":   nil,
+	"gmake":  nil,
+	"ninja":  nil,
+	"cmake":  nil,
+	"npm":    {"run", "run-script", "test", "t", "build", "start", "install", "i", "ci", "exec"},
+	"pnpm":   {"run", "test", "t", "build", "start", "install", "i", "exec", "dlx"},
+	"yarn":   {"run", "test", "build", "start", "install"},
+	"bun":    {"run", "test", "build", "install", "x"},
+	"npx":    nil,
+	"pytest": nil,
+	"tox":    nil,
+}
+
+// builderValued are the options of those programs that take the next word
+// as their value, so that it is not read as what the program is asked to do
+// (go -C dir test).
+var builderValued = map[string][]string{
+	"go":    {"-C"},
+	"cargo": {"-C", "--manifest-path", "--config", "--color", "-Z"},
+	"npm":   {"--prefix", "-C", "-w", "--workspace"},
+	"pnpm":  {"--dir", "-C", "--filter", "-F"},
+	"yarn":  {"--cwd"},
+	"bun":   {"--cwd"},
+}
+
+// buildsHere returns what a command for this machine builds, tests or runs
+// of a project's code, as "go test", and "" when it does none of that. Each
+// command of it is read, after a cd or behind && as much as alone; what
+// stands inside the quotes of an ssh command is that machine's, and is not
+// read. (The Studio, 7 and 8 December 2026: 81 go builds and tests of one
+// session on the machine its model runs on, a ten-hour benchmark among
+// them, against the user's standing rule that such work runs on rented
+// machines. Jae: "it was doing development locally. it should never do
+// that." A deny rule could not say it: deny rules hold for a command on
+// another machine as for one here.)
+func buildsHere(command string) string {
+	for _, line := range commandLines(command) {
+		for _, p := range pieces(line) {
+			if p.sep == "(" {
+				continue
+			}
+			words := commandWords(p.text)
+			if len(words) == 0 {
+				continue
+			}
+			prog := path.Base(words[0])
+			switch prog {
+			case "python", "python3":
+				if len(words) > 2 && words[1] == "-m" && (words[2] == "pytest" || words[2] == "unittest") {
+					return prog + " -m " + words[2]
+				}
+				continue
+			case "sh", "bash", "zsh", "dash":
+				// A shell handed its commands as a word (sh -c '...') runs
+				// them here like any written out.
+				for i := 1; i+1 < len(words); i++ {
+					if words[i] == "-c" || words[i] == "-lc" {
+						if what := buildsHere(words[i+1]); what != "" {
+							return what
+						}
+						break
+					}
+				}
+				continue
+			}
+			subs, ok := builders[prog]
+			if !ok {
+				continue
+			}
+			if subs == nil {
+				return prog
+			}
+			// The first argument that is no option, and no option's value,
+			// says what the program is asked to do (go -C dir test, npm
+			// --prefix web run build).
+			for i := 1; i < len(words); i++ {
+				w := words[i]
+				if strings.HasPrefix(w, "-") {
+					if slices.Contains(builderValued[prog], w) {
+						i++
+					}
+					continue
+				}
+				if slices.Contains(subs, w) {
+					return prog + " " + w
+				}
+				break
+			}
+		}
+	}
+	return ""
+}
+
+// commandWords returns the words of a command from its program on, without
+// their quotes: after the variable settings, the shell's keywords and the
+// wrappers with their options that stand before it (programOf).
+func commandWords(text string) []string {
+	words := shellWords(text)
+	for len(words) > 0 {
+		w := words[0]
+		switch {
+		case isAssignment(w):
+			words = words[1:]
+		case !w.quoted && slices.Contains(keywords, w.text):
+			words = words[1:]
+		case slices.Contains(wrappers, path.Base(w.text)):
+			words = words[1:]
+			if path.Base(w.text) == "command" && len(words) > 0 && (words[0].text == "-v" || words[0].text == "-V") {
+				return nil
+			}
+			for len(words) > 0 && (strings.HasPrefix(words[0].text, "-") || isAssignment(words[0]) || isAmount(words[0].text)) {
+				words = words[1:]
+			}
+		default:
+			out := make([]string, len(words))
+			for i, w := range words {
+				out[i] = w.text
+			}
+			return out
+		}
+	}
+	return nil
+}
+
+// sleepTotal returns how long a command sleeps in all: its sleeps, wherever
+// they stand among its commands, added up. A command that looks at
+// something first and sleeps then (ps ...; sleep 560; tail log) waits as
+// one that begins with the sleep does (the Studio, 7 and 8 December 2026:
+// 126 such commands of one session, 18 hours of its 22, each a look at a
+// command in the background that gnosh would have told it the end of). A
+// sleep the command puts in the background itself (sleep 5 &) is no wait,
+// and one inside a loop or behind a condition is not counted: whether and
+// how often it runs is not written down.
+func sleepTotal(command string) time.Duration {
+	var total time.Duration
+	for {
+		line, rest := firstCommandLine(command)
+		if line == "" {
+			return total
+		}
+		for _, p := range pieces(line) {
+			words := shellWords(p.text)
+			if len(words) < 2 || words[0].text != "sleep" || p.sep == "&" {
+				continue
+			}
+			for _, w := range words[1:] {
+				d, ok := amount(w.text)
+				if !ok {
+					// A redirection, or something only the shell knows.
+					break
+				}
+				total += d
+			}
+		}
+		command = rest
+	}
 }
 
 // misreadBefore says, before a command runs, what was meant by one that

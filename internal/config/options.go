@@ -62,6 +62,10 @@ type Options struct {
 	BashOutputMaxChars Value[int]
 	// MemReviewCloses switches the review of a closed todo.
 	MemReviewCloses Value[bool]
+	// NoLocalBuilds says a session on this machine refuses a command of
+	// the model's that builds, tests or runs a project's code here: that
+	// work has a machine of its own. False, the default, refuses none.
+	NoLocalBuilds Value[bool]
 	// RespondToBashCommands says the model answers what a command the
 	// person ran behind "!" printed, as soon as it has ended. Off, the
 	// command and its output wait for the person's next prompt.
@@ -261,6 +265,10 @@ var optionDefs = []optionDef{
 		what: "how long a question the model asks (AskUserQuestion) may go without a key before it closes by itself, with what was picked by then, and the model goes on on its own judgment: 60s, 5m or 10m; permission questions never close so; not from a project's file",
 		from: fromClaudeCode + ": the settings key", enum: []string{"60s", "5m", "10m"}, ownOnly: true,
 		text: func(o *Options) *Value[string] { return &o.AskUserQuestionTimeout }},
+	{key: "noLocalBuilds", kind: oBool, def: "false",
+		what:  "nothing is built, tested or run from source on this machine: a command of the model's that would (go build, test, run, vet, install or generate; cargo build, test, run, bench, check or install; make, ninja, cmake; npm, pnpm, yarn or bun run, test, build, start, install or ci; pytest; python -m pytest or unittest) is refused here and sent to the machine your instructions name for such work, while the same command on another machine, through ssh or a declared host, runs as ever; a command you type behind ! is yours",
+		from:  fromPlain,
+		truth: func(o *Options) *Value[bool] { return &o.NoLocalBuilds }},
 	{key: "respondToBashCommands", kind: oBool, def: "true",
 		what:  "the model answers what a command you ran behind ! printed, as soon as it ends; false puts the command and its output in front of the model with your next prompt instead",
 		from:  fromClaudeCode + ": the settings key",
