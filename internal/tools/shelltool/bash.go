@@ -56,6 +56,7 @@ func (t bashTool) Run(ctx context.Context, call core.ToolCall, env *core.ToolEnv
 	if err != nil {
 		return core.ErrorResult(err.Error()), nil
 	}
+	a.person = t.person
 	if t.person && !m.opt.PersonSandboxed {
 		// The person's own command, typed with !, runs as they typed it,
 		// outside the sandbox, as Claude Code runs it.
@@ -119,6 +120,7 @@ func (m *Manager) start(a bashArgs, env *core.ToolEnv, callID string) (*job, err
 		return nil, err
 	}
 	j := newJob(m, a, cwd)
+	j.person = a.person
 	j.roots = env.Roots
 	if cwd != env.Cwd {
 		j.gone = env.Cwd

@@ -2,6 +2,7 @@ package app
 
 import (
 	"testing"
+	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/core"
 )
@@ -80,6 +81,27 @@ func TestLoadText(t *testing.T) {
 	} {
 		if got := loadTextSeen(core.ServerLoad{Slots: c.slots}, 162800, &seen); got != c.want {
 			t.Errorf("loadTextSeen(%+v) after the looks before = %q, want %q", c.slots, got, c.want)
+		}
+	}
+	// A watcher that times its looks says how long the reading has left
+	// once it has watched it move: 12,000 tokens in 30 seconds leave the
+	// 68,000 to come about three minutes.
+	timed := loadSeen{slot: -1}
+	t0 := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		after time.Duration
+		slots []core.SlotLoad
+		want  string
+	}{
+		{0, []core.SlotLoad{idle, slot(true, 84799, 82751), idle}, "reading the prompt: 82.8k of about 162.8k tokens"},
+		{3 * time.Second, []core.SlotLoad{idle, slot(true, 85999, 83951), idle}, "reading the prompt: 84k of about 162.8k tokens"},
+		{30 * time.Second, []core.SlotLoad{idle, slot(true, 96799, 94751), idle}, "reading the prompt: 94.8k of about 162.8k tokens, about 3 min left"},
+		{150 * time.Second, []core.SlotLoad{idle, slot(true, 144799, 142751), idle}, "reading the prompt: 142.8k of about 162.8k tokens, about 1 min left"},
+		{170 * time.Second, []core.SlotLoad{slot(true, 3000, 3000), slot(true, 160799, 158751), idle}, "reading the prompt: 158.8k of about 162.8k tokens, about 10 s left, beside 1 other request"},
+	} {
+		timed.now = t0.Add(c.after)
+		if got := loadTextSeen(core.ServerLoad{Slots: c.slots}, 162800, &timed); got != c.want {
+			t.Errorf("a timed look %v in = %q, want %q", c.after, got, c.want)
 		}
 	}
 	for n, want := range map[int]string{950: "950", 8100: "8.1k", 12000: "12k", 131072: "131.1k"} {

@@ -6962,3 +6962,47 @@ or kept with the reason said (27).
     so when asked for it), and gnosh carries nothing from one machine to
     another: how a skill's file comes into a machine's folder is its
     person's business.
+
+419. **A message the person sends is not left waiting behind a command,
+    and a long reading says how long it has left.** Jae, 8 December 2026,
+    of a session on the machine that runs his local model: "i asked ssh
+    studio are you working, and it seems to take forever to respond. why
+    is that?", and then: "how can we prvent that kind of idle in the
+    future". On 26 November he had asked that the session's work on its
+    own not "affect my UX in terms of responsiveness". No session can
+    read that machine, so what held his message up was not seen; the code
+    shows two things that can, and each is mended.
+
+    First, a message sent while a turn runs goes to the model at the
+    boundary between two rounds, and a command of the model's in the
+    foreground holds that boundary off for as long as it runs: ten
+    minutes with the longest time limit. A turn the session started on
+    its own while he was away already stops for his message; any other
+    turn did not, among them one started by the end of a command in the
+    background, which is how a session works once it no longer sleeps in
+    the foreground (item 417). Now, while a message of the person's waits
+    for the turn, a command that a call of the session's own has waited
+    on for three seconds goes to the background, as Ctrl+B sends it:
+    nothing is stopped, the call ends with what was printed so far, the
+    model reads the message with its next request, and it is told when
+    the command ends. Three seconds, so that a short command ends and the
+    model has the result it asked for. Left where they are: a
+    sub-agent's command, since moving it would not give the session its
+    turn back; a command on a declared host, which runs for as long as
+    its call holds the connection; a command the person typed themselves;
+    and a message marked for after the turn. A reply the model is
+    writing when the message comes is not cut off. The other ways were
+    weighed: stopping the turn, as for the session's own work, loses
+    what the command had done; handing the message over inside a round
+    would put it between a call and its result.
+
+    Second, a model server that must read a session's whole conversation
+    anew (a build with other tools, a conversation that slid) takes
+    minutes: on that machine 161K tokens took 6.7 minutes, about 400
+    tokens a second, and the session had 208K. The line under the
+    working mark said "reading the prompt: 84k of about 210k tokens" and
+    no more, which he read as a session standing idle. The watcher of a
+    request now times the slot it follows and says what is left at the
+    speed seen: "..., about 5 min left", once it has watched the reading
+    move for five seconds. The reading itself is not made shorter here:
+    how large a conversation may grow is the person's setting.

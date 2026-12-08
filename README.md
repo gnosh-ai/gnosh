@@ -295,6 +295,13 @@ Built:
   declared host passes. For a machine that runs the model itself, or one
   whose owner keeps development elsewhere; your own `!` commands are not
   held to it.
+- **Heard while it works**, gnosh's own: a message you send while a
+  command of the model's runs is not left waiting for that command. After
+  three seconds the command goes to the background, where it runs on, and
+  the model reads you with its next request. And while a model server
+  reads a long prompt, the line under the working mark says how long that
+  has left ("reading the prompt: 84k of about 210k tokens, about 5 min
+  left").
 
 In a session, Claude Code's commands work as there: `/help`, `/clear`,
 `/restart` (gnosh starts again in the same session, and a command that runs

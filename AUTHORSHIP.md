@@ -587,6 +587,25 @@ person of a session that began without the tool. As before, Claude could
 not see the session his words are about: no Claude session reads that
 machine.
 
+Three hours later, of the same session on the Studio, in two prompts:
+
+> i asked ssh studio are you working, and it seems to take forever to respond. why is that?
+
+> see my last prompt. how can we prvent that kind of idle in the future
+
+Set: a message the person sends is not left waiting behind a command, and
+a long reading says how long it has left (`spec/DECISIONS.md` item 419).
+His part: what he saw, and that it must not happen again; and the wish of
+26 November that the session's own work not cost him its answers. Claude
+could not see what held that message up, and said so. Its part: the two
+causes found in the code (a message goes in between two rounds, behind
+whatever command runs; a model server reads a long conversation anew for
+minutes), and a cure for each: the command sent to the background after
+three seconds, with what is left where it is, and the time left on the
+line under the working mark. It also told him the one thing that would
+shorten the reading itself, a smaller conversation, and left that setting
+to him.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

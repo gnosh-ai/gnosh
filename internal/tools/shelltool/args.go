@@ -23,6 +23,7 @@ type bashArgs struct {
 	spool       int64         // how much of its output its file may hold, when that is not Options.MaxSpoolBytes; 0 for that
 	watch       bool          // a Monitor's: what it prints is passed on as it comes
 	sandboxed   bool          // it runs inside the sandbox (Options.Sandbox)
+	person      bool          // the person's own, typed into the session (Run says so)
 }
 
 // summary is the one line that says what the call would do: the model's

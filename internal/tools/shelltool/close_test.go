@@ -474,6 +474,77 @@ func TestMoveToBackgroundOnRequest(t *testing.T) {
 	allGone(t, pids)
 }
 
+// BackgroundOwn moves what a call of the session's own has waited on for
+// long enough, and leaves a younger command, a sub-agent's, one the person
+// typed, and everything where background commands are off.
+func TestBackgroundOwn(t *testing.T) {
+	t.Parallel()
+	m := newManager(t, Options{})
+	env := newEnv(t)
+	sub := newEnv(t)
+	sub.ParentSessionID = "parent"
+	start := func(id string, env *core.ToolEnv, tool core.Tool) (*collector, chan core.ToolResult) {
+		live := newCollector()
+		e := *env
+		e.Progress = live.take
+		input := mustJSON(t, args{argCommand: `echo ready; while [ ! -e finish ]; do sleep 0.02; done; echo "the rest"`, argTimeout: 600_000})
+		done := make(chan core.ToolResult, 1)
+		go func() {
+			res, err := tool.Run(t.Context(), core.ToolCall{ID: id, Name: BashName, Input: input}, &e)
+			if err != nil {
+				t.Error(err)
+			}
+			done <- res
+		}()
+		live.waitFor(t, "ready\n")
+		return live, done
+	}
+	typed := newEnv(t)
+	_, own := start("own-call", env, toolNamed(t, m, BashName))
+	_, subs := start("sub-call", sub, toolNamed(t, m, BashName))
+	_, persons := start("typed-call", typed, m.PersonsBash())
+
+	if n := m.BackgroundOwn(time.Hour); n != 0 {
+		t.Errorf("BackgroundOwn moved %d commands no call had waited an hour on", n)
+	}
+	if n := m.BackgroundOwn(0); n != 1 {
+		t.Fatalf("BackgroundOwn moved %d commands, want the session's own one", n)
+	}
+	res := <-own
+	headline, _, _ := parts(res)
+	id, _ := res.Meta[metaTaskID].(string)
+	if res.IsError || id == "" || !strings.HasPrefix(headline, "moved to the background as "+id) {
+		t.Fatalf("headline = %q, Meta %v", headline, res.Meta)
+	}
+	select {
+	case res := <-subs:
+		t.Fatalf("the sub-agent's command was moved too: %q", core.TextOf(res.Content))
+	case res := <-persons:
+		t.Fatalf("the person's own command was moved too: %q", core.TextOf(res.Content))
+	case <-time.After(300 * time.Millisecond):
+	}
+	if n := m.BackgroundOwn(0); n != 0 {
+		t.Errorf("BackgroundOwn found %d more commands after the move", n)
+	}
+	touch(t, env.Cwd, "finish")
+	touch(t, sub.Cwd, "finish")
+	touch(t, typed.Cwd, "finish")
+	if res := <-persons; res.IsError || !strings.Contains(core.TextOf(res.Content), "the rest") {
+		t.Errorf("the person's own command did not end in the foreground: %q", core.TextOf(res.Content))
+	}
+	if res := <-subs; res.IsError || !strings.Contains(core.TextOf(res.Content), "the rest") {
+		t.Errorf("the sub-agent's command did not end in the foreground: %q", core.TextOf(res.Content))
+	}
+	if got := readUntil(t, m, env, id, "the rest\n"); got != "the rest\n" {
+		t.Errorf("read after the move = %q", got)
+	}
+
+	off := newManager(t, Options{NoBackground: true})
+	if n := off.BackgroundOwn(0); n != 0 {
+		t.Errorf("BackgroundOwn moved %d commands with background commands off", n)
+	}
+}
+
 func TestMoveToBackgroundWhenThereIsNoRoom(t *testing.T) {
 	t.Parallel()
 	m := newManager(t, Options{TimeoutToBackground: true, MaxBackground: 1})

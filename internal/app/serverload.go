@@ -104,6 +104,7 @@ func (l *live) watchLoad(ev *agent.RequestEvent) {
 			if err != nil {
 				return // a server that keeps its slots to itself
 			}
+			seen.now = time.Now()
 			text := loadTextSeen(load, estimate, &seen)
 			select {
 			case <-stop:
@@ -146,7 +147,17 @@ func loadText(load core.ServerLoad, estimate int) string {
 // had read.
 type loadSeen struct {
 	slot, read int
+	// now is when the look at hand is taken (the watcher sets it; zero for
+	// a look that is not timed), since when the slot was first seen
+	// reading this request's prompt, and from how far it had read then:
+	// the reading's speed, and so the time it has left, is told from them.
+	now, since time.Time
+	from       int
 }
+
+// readWatched is how long a reading is watched before its time left is
+// said: the first looks tell no speed.
+const readWatched = 5 * time.Second
 
 // loadTextSeen is loadText for a watcher that looks again and again. A
 // slot taken for this request's own at an earlier look is still its own
@@ -183,9 +194,16 @@ func loadTextSeen(load core.ServerLoad, estimate int, seen *loadSeen) string {
 				mine = seen.slot
 			}
 		}
+		if mine != seen.slot {
+			// Another slot, or none: the reading is timed anew.
+			seen.since = time.Time{}
+		}
 		seen.slot = mine
 		if mine >= 0 {
 			seen.read = load.Slots[mine].Read
+			if seen.since.IsZero() && !seen.now.IsZero() {
+				seen.since, seen.from = seen.now, seen.read
+			}
 		}
 	}
 	switch {
@@ -198,6 +216,16 @@ func loadTextSeen(load core.ServerLoad, estimate int, seen *loadSeen) string {
 			of = "about " + kTokens(estimate)
 		}
 		text := "reading the prompt: " + kTokens(s.Read) + " of " + of + " tokens"
+		if seen != nil && !seen.since.IsZero() {
+			// How long the rest takes at the speed watched so far: a
+			// reading of minutes is no session standing idle, and the
+			// person is told when it ends (Jae, 8 December 2026, of a
+			// session that read 200K tokens anew: "it seems to take
+			// forever to respond").
+			if left := timeLeft(seen.now.Sub(seen.since), s.Read-seen.from, max(s.Prompt, estimate)-s.Read); left != "" {
+				text += ", about " + left + " left"
+			}
+		}
 		if others := busy - 1; others > 0 {
 			text += ", beside " + countWords(others, "other request", "other requests")
 		}
@@ -210,6 +238,23 @@ func loadTextSeen(load core.ServerLoad, estimate int, seen *loadSeen) string {
 		return fmt.Sprintf("the server's %d slots are all busy with other requests; yours waits", busy)
 	}
 	return "the server is also answering " + countWords(busy, "other request", "other requests")
+}
+
+// timeLeft says how long a reading has left, shortly ("40 s", "6 min"),
+// from how much of it was read in the time it was watched and how much is
+// left; "" until it has been watched for readWatched and has moved.
+func timeLeft(watched time.Duration, read, rest int) string {
+	if watched < readWatched || read <= 0 || rest <= 0 {
+		return ""
+	}
+	left := time.Duration(float64(watched) * float64(rest) / float64(read))
+	switch {
+	case left < 45*time.Second:
+		return strconv.Itoa(max(10, int(left.Round(10*time.Second)/time.Second))) + " s"
+	case left < 90*time.Second:
+		return "1 min"
+	}
+	return strconv.Itoa(int(left.Round(time.Minute)/time.Minute)) + " min"
 }
 
 // near reports whether a server's count of a prompt's tokens is the

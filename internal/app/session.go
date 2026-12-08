@@ -1666,7 +1666,13 @@ func (c *controls) Submit(p agent.Prompt) (string, error) {
 		l.restartedByModel.Store(false)
 	}
 	if p.Hidden || !l.awayYield(l.agent) {
-		return l.agent.Submit(p)
+		id, err := l.agent.Submit(p)
+		if err == nil && !p.Hidden && !p.Later {
+			// Sent while a turn runs, it is not left waiting behind a
+			// command in the foreground (heard.go).
+			l.hearSoon(id)
+		}
+		return id, err
 	}
 	// The person is back while the session works on its own: the turn
 	// stops, as Ctrl+X Ctrl+S stops one, so that their prompt starts the

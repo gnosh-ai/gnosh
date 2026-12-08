@@ -117,11 +117,16 @@ type job struct {
 	// owner is the sub-agent that started it, by its session id, or ""
 	// for the session's own command.
 	owner string
-	dir   string // the directory it started in, on this machine
+	// person says the person typed it into the session themselves.
+	person bool
+	dir    string // the directory it started in, on this machine
 	// gone is the session's working directory when it was not there any
 	// more and the command started in dir in its place (nearestStanding).
 	gone    string
 	started time.Time
+	// listed is when a tool call began to wait for it (admit); it is the
+	// manager's, under its lock.
+	listed time.Time
 
 	host *Host        // the machine the command is for; nil for this one
 	ssh  string       // the ssh program that carries it there

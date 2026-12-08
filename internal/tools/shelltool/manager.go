@@ -342,6 +342,37 @@ func (m *Manager) BackgroundSoon(callID string) bool {
 	return m.Background(callID)
 }
 
+// BackgroundOwn moves to the background every command of the session's own
+// that a tool call has waited on for atLeast or longer, on this machine, as
+// Background moves one, and reports how many it asked. It is for a message
+// of the person's that waits behind them: a turn takes a message in at the
+// boundary between two rounds, and a command in the foreground holds that
+// boundary off for as long as it runs. A sub-agent's command is left where
+// it is, since moving it would not give the session its turn back; so is a
+// command on another machine, which runs for as long as its call holds the
+// connection, and one the person typed themselves, which no turn waits on.
+func (m *Manager) BackgroundOwn(atLeast time.Duration) int {
+	if m.opt.NoBackground {
+		return 0
+	}
+	now := m.opt.Now()
+	var move []*job
+	m.mu.Lock()
+	for _, j := range m.calls {
+		if j.owner == "" && !j.person && j.host == nil && now.Sub(j.listed) >= atLeast {
+			move = append(move, j)
+		}
+	}
+	m.mu.Unlock()
+	for _, j := range move {
+		select {
+		case j.move <- struct{}{}:
+		default:
+		}
+	}
+	return len(move)
+}
+
 // remoteCall notes, as a call is described, whether it names another
 // machine, for BackgroundSoon.
 func (m *Manager) remoteCall(callID string, remote bool) {
@@ -612,6 +643,7 @@ func (m *Manager) admit(j *job, background bool, callID string) (name string, er
 		name = m.nextTaskID(j)
 	} else if callID != "" {
 		j.callID = callID
+		j.listed = m.opt.Now()
 		m.calls[callID] = j
 		if m.pending[callID] && j.host == nil {
 			// Asked to go to the background before it started.
