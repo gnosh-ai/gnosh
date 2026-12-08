@@ -137,3 +137,16 @@ func TestChanges(t *testing.T) {
 		t.Errorf("an empty list holds changes")
 	}
 }
+
+// Only a whole number above zero, given at link time, makes a build a
+// release.
+func TestReleaseNumber(t *testing.T) {
+	t.Parallel()
+	for linked, want := range map[string]int{
+		"": 0, "1": 1, " 12\n": 12, "0": 0, "-3": 0, "v2": 0, "1.5": 0, "two": 0,
+	} {
+		if got := releaseNumber(linked); got != want {
+			t.Errorf("releaseNumber(%q) = %d, want %d", linked, got, want)
+		}
+	}
+}

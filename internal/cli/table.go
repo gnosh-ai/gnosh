@@ -305,6 +305,12 @@ func Default() *Table {
 	trustForget := t.add(&flag{names: "--forget", id: "trust --forget", pri: 1,
 		help: "Forget the folder instead of trusting it.",
 		set:  func(i *Invocation, _ flagValue) { i.Forget = true }})
+	updateYes := t.add(&flag{names: "--yes", id: "update --yes", pri: 2,
+		help: "Install a newer release without asking first. It is what a script says, which nobody could answer.",
+		set:  func(i *Invocation, _ flagValue) { i.Yes = true }})
+	updateCheck := t.add(&flag{names: "--check", id: "update --check", pri: 2,
+		help: "Only say whether there is a newer release, and what it changes. Nothing is fetched.",
+		set:  func(i *Invocation, _ flagValue) { i.Check = true }})
 	sessionJSON := t.add(&flag{names: "--json", id: "session --json", pri: 1,
 		help: "Print JSON instead of text.",
 		set:  func(i *Invocation, _ flagValue) { i.JSON = true }})
@@ -442,6 +448,13 @@ func Default() *Table {
 	t.command(root, &command{name: "dirs", cmd: CmdDirs, pri: 1,
 		flags:   []*flag{cwd, help},
 		summary: "Say which config and data folders are in use."})
+
+	t.command(root, &command{name: "update", aliases: []string{"upgrade"}, cmd: CmdUpdate, pri: 2,
+		flags:   []*flag{updateYes, updateCheck, help},
+		summary: "Look for a newer release of gnosh, and install it.",
+		about: "Asks github.com/gnosh-ai/gnosh for its newest release. When that is newer than this gnosh, it says what changed and asks; after a yes it fetches the program for this machine, " +
+			"holds it against the SHA-256 the release names, and puts it in the place of this one by rename. The gnosh it replaces is kept beside it, and a session that runs goes over to the new one by itself. " +
+			"Without a terminal it installs nothing unless --yes is given."})
 
 	t.command(root, &command{name: "ssh", cmd: CmdSSH, pri: 1, maxArgs: -1,
 		argsUsage: "[ssh arguments...]", argsShort: "[ssh args]",

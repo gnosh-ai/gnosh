@@ -1,0 +1,26 @@
+gnosh update
+
+  Look for a newer release of gnosh, and install it. Asks
+  github.com/gnosh-ai/gnosh for its newest release. When that is newer than
+  this gnosh, it says what changed and asks; after a yes it fetches the
+  program for this machine, holds it against the SHA-256 the release names,
+  and puts it in the place of this one by rename. The gnosh it replaces is
+  kept beside it, and a session that runs goes over to the new one by itself.
+  Without a terminal it installs nothing unless --yes is given.
+  Also typed: gnosh upgrade.
+
+  Not built yet in this build of gnosh: typing it stops with a message that
+  says so.
+
+Usage
+  gnosh update [flags]
+
+Flags
+  --yes
+      Install a newer release without asking first. It is what a script says,
+      which nobody could answer. (Not built yet.)
+  --check
+      Only say whether there is a newer release, and what it changes. Nothing
+      is fetched. (Not built yet.)
+  -h, --help
+      Show help: gnosh's, or after a command's name that command's.

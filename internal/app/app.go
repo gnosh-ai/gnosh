@@ -90,6 +90,17 @@ type Options struct {
 	// is to start again: whether a newer gnosh was installed, or what a
 	// restart waits for has ended. Zero means every five seconds.
 	RestartLook time.Duration
+	// Releases is the address gnosh's releases are published at
+	// (update.Home, which main gives). A session a person attends looks
+	// there for a release newer than this gnosh, and gnosh update and
+	// /update ask it (update.go). Empty means this program looks for none.
+	Releases string
+	// UpdateLook is how often a session looks whether a release is newer
+	// than this gnosh; zero means every five minutes. UpdateAskFor is how
+	// long the question about a release stays open when nobody answers
+	// it; zero means two minutes.
+	UpdateLook   time.Duration
+	UpdateAskFor time.Duration
 	// HandsOver, when not nil, says whether the program file at program
 	// takes the session's background commands over when gnosh starts again
 	// from it (handover.go): nil when it does. A session asks before a
@@ -464,7 +475,7 @@ func (p *program) warnf(format string, args ...any) {
 // not built has no row (spec/DECISIONS.md, 26).
 var built = []string{
 	"doctor", "doctor --hosts", "trust", "trust --list", "trust --forget",
-	"dirs", "agents", "agents --json", "agents --all", "logs", "logs --tail", "logs --follow", "stop", "attach", "--bg", "models", "ssh", "--worktree",
+	"dirs", "update", "update --yes", "update --check", "agents", "agents --json", "agents --all", "logs", "logs --tail", "logs --follow", "stop", "attach", "--bg", "models", "ssh", "--worktree",
 	"session list", "session show", "session last", "session rename",
 	"session --json",
 	"prompt show", "prompt path", "prompt export", "prompt export --force",
@@ -570,6 +581,8 @@ func (p *program) run(ctx context.Context) int {
 		return p.sessionCommand(ctx, inv)
 	case cli.CmdDirs:
 		return p.dirsCommand(ctx, inv)
+	case cli.CmdUpdate:
+		return p.updateCommand(ctx, inv)
 	case cli.CmdPromptShow, cli.CmdPromptPath, cli.CmdPromptExport:
 		return p.promptCommand(ctx, inv)
 	case cli.CmdAgents:

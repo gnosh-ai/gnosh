@@ -326,6 +326,9 @@ type live struct {
 	// restartWait is the restart that waits for what would be stopped by
 	// it to end, and what guards it (restartwait.go).
 	restartWait restartWaits
+	// updates is what the session knows of a release newer than the gnosh
+	// that runs (update.go).
+	updates updateWatch
 	// sandboxed says the session's commands run in the sandbox, whose
 	// proxy and folders are the session's own: a restart then carries none
 	// of them over (handover.go). handoverTaken says the session took the
@@ -726,6 +729,7 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 	l.handoverTold()
 	l.restartedAtCall()
 	l.watchRestart()
+	l.watchUpdates()
 	return l, nil
 }
 
@@ -1577,6 +1581,7 @@ func (l *live) close(reason string) {
 	l.closeOnce.Do(func() {
 		l.closing.Store(true)
 		l.unwatchRestart()
+		l.unwatchUpdates()
 		// No FileChanged hook runs after SessionEnd: the watcher ends
 		// first.
 		l.stopWatching()

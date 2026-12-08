@@ -1,0 +1,63 @@
+# A release of gnosh is built here, from the tag that names it, and
+# published as the GitHub release every gnosh looks for (internal/update).
+#
+# Pushing the tag v<N> is what makes release N (tools/release/release.sh).
+# This builds the programs from the tag's commit with
+# tools/release/build.sh, the same script anybody can run to hold the
+# release against a build of their own, and publishes them with what the
+# release says of itself. Nothing is fetched to build it but the source,
+# the Go toolchain named in tools/release/GOVERSION and the modules go.sum
+# pins: no action of anybody else's runs here.
+#
+# Run by hand (Actions, "release", Run workflow) it builds the same files
+# from any commit and publishes nothing: the checksums are in the log.
+name: release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The number to build as (nothing is published)
+        required: true
+        default: '1'
+      ref:
+        description: The commit, branch or tag to build
+        required: true
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      WHAT: ${{ github.event_name == 'push' && github.ref_name || inputs.ref }}
+      VERSION: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: The source, with its history and its tags
+        run: |
+          git init -q .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git fetch -q --tags origin '+refs/heads/*:refs/remotes/origin/*'
+          git checkout -q --detach "$(git rev-parse -q --verify "refs/tags/$WHAT^{commit}" || git rev-parse -q --verify "refs/remotes/origin/$WHAT^{commit}" || git rev-parse "$WHAT^{commit}")"
+          git log -1 --format='%H %cI %s'
+      - name: Build the programs
+        run: tools/release/build.sh "${VERSION#v}" HEAD "$RUNNER_TEMP/release"
+      - name: Publish the release
+        if: github.event_name == 'push'
+        run: |
+          cd "$RUNNER_TEMP/release"
+          # As a draft until every file is there: a gnosh that looks
+          # meanwhile finds the release before, whole.
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "gnosh ${GITHUB_REF_NAME#v}" --notes-file notes.md \
+            gnosh-*.gz release.json SHA256SUMS
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest

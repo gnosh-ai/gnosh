@@ -6846,6 +6846,79 @@ or kept with the reason said (27).
     request, until the next. Found and measured by another session of
     his, which read the server's slots and its log beside the screen.
 
+416. **gnosh is released in numbered versions, looks for the next one by
+    itself, and installs it after the person's yes.** Jae, 8 December
+    2026: "can you make gnosh auto update with confirmation, showing some
+    details? whenever there is a new release. and i want to tell ssh
+    studio/ai/ai2 or claude when new releases happen. whatever we have
+    now, is the first release, version 1. i want all my ssh ai/ai2/studio
+    to be the latest, and going forward, it should look for releases on
+    github and prompt when new releases happen. for non-release changes,
+    should still go to github." Until now a newer gnosh reached a machine
+    when somebody built it and copied it there, one machine at a time;
+    what a session does by itself began after that (items 410 and 411).
+    The rulings, each from his words or a rule of his:
+    - *A release is a whole number, a tag and a GitHub release.* "version
+      1": the releases are 1, 2, 3, and the tag is `v<N>`. Go's module
+      versions want three numbers and pass such a tag over, so `go
+      install` works as it did. A build says its number only when it was
+      built as that release (`buildinfo.Release`), in `--version` after
+      the name, "(gnosh 1)"; the time and the commit stay the line's first
+      two parts, which the scripts that install gnosh compare.
+    - *Who makes one.* He says when, to whichever of his agents is at
+      hand, so making one may need nothing that a machine of his lacks.
+      `tools/release/release.sh` pushes a tag, which every machine that
+      can push a commit can do, and GitHub builds the programs from the
+      tag (`.github/workflows/release.yml`): with no action of anybody
+      else's (his rule of 1 November 2026 on dependencies, and an action
+      is one), with the toolchain named in the repository, and so that a
+      build is the same bytes wherever it is made, which lets what GitHub
+      built be held against a build on a machine of his. The other way,
+      the agent builds and uploads, wants a token with the right to
+      publish on every machine he might tell, and builds from whatever
+      tree that machine holds.
+    - *What a gnosh trusts.* HTTPS to the releases' address, and the
+      SHA-256 that `release.json` gives for the program; a request is
+      followed from github.com to GitHub's own file servers and nowhere
+      else. Nothing is signed. A key to sign with would have to lie on
+      every machine that may make a release, beside the right to push the
+      tag, and would then prove no more than the push does. Who can push a
+      tag can ship a program: that is why nothing is fetched before a yes,
+      and the README says so.
+    - *When it looks.* A session a person attends looks; a run does not,
+      having nobody to ask. What the address said is kept for the machine
+      (`update.json` in the state folder), so five sessions ask it once in
+      a quarter of an hour and not five times, and a release reaches a
+      session within twenty minutes.
+    - *How it asks.* "prompt when new releases happen": a line when the
+      release is found, and the question when the person is there, which
+      is when a turn their own prompt started has ended. Put to somebody
+      who is away it would hold up the session's own work (item 414: the
+      interface starts none while a question is open), so it closes by
+      itself after two minutes as "not now", and is put once in a session
+      for each release. "showing some details": what changed (the subjects
+      of the commits since the release before, which this repository
+      writes as sentences for a person), the day, the commit, how much
+      there is to fetch, the checksum, where it comes from, and what
+      becomes of the gnosh that runs.
+    - *After the yes.* The program is fetched into the folder of the one
+      that runs, counted and hashed as it arrives, tried (its `--version`
+      must run), and swapped in by rename; the old one is kept as
+      `gnosh.before-<time>`, as the scripts that installed gnosh kept it.
+      From there items 410 and 411 do the rest: every session on the
+      machine starts again in it by itself, its background commands with
+      it.
+    - *The rest.* "Skip" passes a release over on the whole machine until
+      the one after it. `/update` and `gnosh update` (Claude Code's
+      `update`, P2 in `spec/cc/cli.md`) ask whenever the person says;
+      `/update`, which was another word for `/restart`, is still that
+      when no release is newer. `autoUpdates` (Claude Code's key) set
+      false stops the looking and never the asking for it by hand; it is
+      not taken from a project's file. A build that is no release (main
+      between two releases: "non-release changes ... still go to github")
+      is offered a release whose commit was made after its own, and
+      never an older one.
+
 417. **A foreground command that sleeps is refused in a session, and a
     machine can be set to build nothing.** Jae, 8 December 2026, of the
     Studio's session: "it was just waiting on something and not using time

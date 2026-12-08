@@ -29,6 +29,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/sandbox"
 	"github.com/gnosh-ai/gnosh/internal/tools/shelltool"
 	"github.com/gnosh-ai/gnosh/internal/ui"
+	"github.com/gnosh-ai/gnosh/internal/update"
 )
 
 func main() {
@@ -105,9 +106,10 @@ func main() {
 		OpenTerminal: func() (io.ReadCloser, error) { return os.Open("/dev/tty") },
 		Signals:      signals,
 		Exit:         os.Exit,
-		Build:        cli.BuildFromInfo(info).WithLinkedTime(buildinfo.BuildTime),
+		Build:        cli.BuildFromInfo(info).WithLinkedTime(buildinfo.BuildTime).WithRelease(buildinfo.ReleaseNumber()),
 		BuildID:      buildinfo.BuildID,
 		Executable:   self,
+		Releases:     update.Home,
 		Relaunch: func(args, env []string) error {
 			return syscall.Exec(self, append([]string{os.Args[0]}, args...), env)
 		},

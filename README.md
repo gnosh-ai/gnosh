@@ -237,6 +237,25 @@ Built:
   `/release-notes` lists them, and a session that has started again in a
   newer build, by `/restart` or by itself, says what changed since the one
   it replaced.
+- **Releases, and keeping up with them**, as Claude Code's `update`: gnosh
+  is released in numbered versions (1, 2, 3) at
+  <https://github.com/gnosh-ai/gnosh/releases>. A session you attend looks
+  there every quarter of an hour (once for all your sessions on a machine), says
+  in a line when a release is newer than the gnosh that runs, and asks you
+  the next time you are at it, with what the release changes, where it
+  comes from, how much there is to fetch and the SHA-256 it is held
+  against. Nothing is fetched before your yes. The question closes by
+  itself after two minutes, as "not now", so a session that works while
+  you are away is never held up by it; "skip" passes a release over on the
+  whole machine. After a yes the program for your machine is fetched over
+  HTTPS, checked against the SHA-256 the release names, tried, and put in
+  the place of the one that runs by rename; that one is kept beside it
+  (`gnosh.before-<time>`), and every session starts again in the new gnosh
+  by itself. `/update` and, from a shell, `gnosh update` (`--check` only
+  says, `--yes` does not ask) look whenever you say. `"options":
+  {"autoUpdates": false}` stops a session from looking by itself. A release
+  is trusted on HTTPS to GitHub and its checksum; nothing is signed, which
+  is one reason it waits for your yes.
 - **Themes**, as Claude Code's `/theme`: `auto` (for the background the
   terminal says it has), `dark`, `light`, or `ansi` (the terminal's own
   sixteen colours). Bare `/theme` opens a picker; `/theme light` or
@@ -304,6 +323,8 @@ Built:
   left").
 
 In a session, Claude Code's commands work as there: `/help`, `/clear`,
+`/update` (look for a newer release, show what it changes and, after your
+yes, install it and start again in it),
 `/restart` (gnosh starts again in the same session, and a command that runs
 in the background runs on through it, with its output and its id; asked for
 while a turn, a sub-agent or a Monitor runs, it waits and happens by itself
@@ -372,7 +393,9 @@ in the server's entry, as Claude Code's). WebSearch asks a SearXNG server
 you name (the `webSearchUrl` option); without one there is no WebSearch
 tool, and a search engine's MCP server can give the model one. The
 interface is in use over ssh, in tmux. Its wording to the model has not yet been compared run
-against run. Nothing here is released.
+against run. What is released is at
+<https://github.com/gnosh-ai/gnosh/releases>, as gnosh 1, 2, 3 (see
+"Releases" below); main between two releases is work in progress.
 
 ## Licence
 
@@ -391,6 +414,22 @@ legal notices. The libraries gnosh is built with keep their own licences
 
 Go 1.27 or newer. The harness uses the standard library and the Go team's
 `x/term` and `x/sys`; the GnoVM part uses gno and a pure-Go SQLite.
+
+## Releases
+
+A release is a number, a tag and a set of programs. `tools/release/release.sh`
+makes the next one of main as it stands on GitHub: it pushes the tag
+`v<N>`, with what changed since the release before as its message. GitHub
+then builds gnosh from that tag for Linux and macOS, on amd64 and arm64
+(`.github/workflows/release.yml`, which runs `tools/release/build.sh` and
+nobody else's action), and publishes the programs with `release.json`, the
+small file every gnosh reads: the number, the commit, the changes, and each
+program's size and SHA-256. A change that is no release is pushed to main
+as ever, and no gnosh is told of it.
+
+A build is the same bytes wherever it is made, so a release can be held
+against a build of your own: `tools/release/build.sh <N> v<N> <folder>`
+prints the checksums that `release.json` should give.
 
 ## A model
 

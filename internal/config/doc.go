@@ -158,6 +158,9 @@
 //	                           not from a project's file)
 //	  noLocalBuilds            true refuses builds and tests of the model's
 //	                           on this machine; another machine runs them
+//	  autoUpdates              look for a newer release of gnosh and ask
+//	                           whether to install it (true; not from a
+//	                           project's file)
 //	  paceCheck                seconds into a turn before the first pace
 //	                           check, a look beside the work at whether it
 //	                           is the time-efficient way (60; 0, off)

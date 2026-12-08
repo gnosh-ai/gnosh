@@ -564,6 +564,33 @@ that told the session to wait in the foreground and listed Go as a tool are
 his machine's and not this repository's; Claude wrote their correction into
 the installer he runs.
 
+Half an hour after "ssh ai seems stuck", to the session he had said it to:
+
+> can you make gnosh auto update with confirmation, showing some details? whenever there is a new release. and i want to tell ssh studio/ai/ai2 or claude when new releases happen. whatever we have now, is the first release, version 1. i want all my ssh ai/ai2/studio to be the latest, and going forward, it should look for releases on github and prompt when new releases happen. for non-release changes, should still go to github.
+
+Set: gnosh has releases, numbered from 1; a gnosh looks for the next one on
+GitHub, shows what it is and asks before it installs it; he says when a
+release is made, to any of his agents; and a change that is no release is
+pushed as before (`spec/DECISIONS.md` item 416). His: that there are
+releases at all, their numbering from 1 with the gnosh of that day as the
+first, the confirmation and the details, GitHub as the place, that he names
+the moment, and that the machines he named run the newest. Claude's own:
+that the question waits until he is at the session (a turn of his own
+prompt has just ended) and closes by itself, so that a session working
+while he is away is never held up; the one line when a release is found;
+asking the address once in a quarter of an hour for all the sessions of a
+machine; "skip";
+`gnosh update` with `--check` and `--yes`, and `/update` keeping what it
+meant before; the `autoUpdates` switch; that pushing a tag is what makes a
+release and that GitHub builds it, with no action of anybody else's, so that
+any agent he tells can make one with what it already has; that a build is
+the same bytes wherever it is made, and the toolchain named for it; that
+nothing is signed, and saying so; that the fetched program is tried before
+it takes the place of one that works, and the old one kept; the release's
+number in `--version` behind the name, with the time and the commit left
+where the install scripts read them; and that release 1 is the gnosh of
+that day with this change in it, since a release that cannot find the next
+one would be the last a machine got by itself.
 An hour later, to a third session on his laptop, of his machines at home:
 
 > give ssh studio access to ssh ai and ai2. but we need a general way of

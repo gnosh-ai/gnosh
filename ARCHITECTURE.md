@@ -59,6 +59,7 @@ on disk. It is written in Go, from scratch (see PROVENANCE.md).
 | `internal/deliver` | A feature: deliverables. The `Deliver` tool by which the model names the thing a person asked for, the list of them (built from the session's file), and the small server that hands a delivered file over as an address, on this machine only. |
 | `internal/gnovm`, `internal/gnovm/tools`, `internal/gnochain`, `internal/swarm`, `gno/` | Carried from the earlier gnosh (see `CARRIED.md`): the GnoVM machines, `mem`, the four tools a model calls, the chain client, the swarm demo, the shared realm. |
 | `internal/filelock`, `internal/buildinfo` | Small helpers the carried code needs, written fresh. |
+| `internal/update` | gnosh's releases: reading what a release says of itself, telling whether it is newer than a build, fetching the program for a machine and holding it against the release's SHA-256, and the swap by rename. It asks nobody: `internal/app` (update.go) decides when to look and puts the question. `tools/release/` makes a release. |
 
 ## Rules for every package
 

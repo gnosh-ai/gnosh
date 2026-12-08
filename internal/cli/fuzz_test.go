@@ -50,6 +50,7 @@ var seedLines = [][]string{
 	{"mem", "--cwd", "/w", "log", "20"},
 	{"logs", "-ft", "50"},
 	{"dirs"},
+	{"update", "--check"},
 	{"help", "session", "list"},
 	{"version"},
 	{"--alowedTools", "x"},

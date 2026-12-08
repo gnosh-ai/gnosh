@@ -64,6 +64,9 @@ const (
 	CmdAttach Command = "attach"
 	// CmdDirs says which config and data folders are in use.
 	CmdDirs Command = "dirs"
+	// CmdUpdate looks for a newer release of gnosh and, when the person
+	// agrees, puts it in the place of the program that runs.
+	CmdUpdate Command = "update"
 	// CmdSSH is `gnosh ssh`: ssh, with what the far side copies put on
 	// this machine's clipboard (internal/relay). main runs it before
 	// anything else is read, so that every word after ssh is ssh's; the
@@ -296,6 +299,10 @@ type Invocation struct {
 	// one instead of trusting it.
 	List   bool
 	Forget bool
+	// Yes and Check belong to `update`: install a newer release without
+	// asking first, and only say whether there is one.
+	Yes   bool
+	Check bool
 	// Follow and Tail belong to `logs`: keep printing as the log grows, and
 	// how many lines to print (zero means the command line did not say).
 	Follow bool

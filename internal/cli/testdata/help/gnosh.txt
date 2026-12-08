@@ -32,6 +32,8 @@ Commands
                           built yet.)
   dirs                    Say which config and data folders are in use. (Not
                           built yet.)
+  update                  Look for a newer release of gnosh, and install it.
+                          (Not built yet.)
   ssh [ssh args]          Run ssh, putting what the far side copies on this
                           machine's clipboard. (Not built yet.)
   mcp <command>           Add, list, show and remove MCP servers. (Not built

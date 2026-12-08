@@ -55,6 +55,7 @@ func TestDefaultStatuses(t *testing.T) {
 		{line: `gnosh mem show`, kind: ErrNotBuilt, say: []string{"gnosh mem is not built yet"}},
 		{line: `gnosh logs -f`, kind: ErrNotBuilt},
 		{line: `gnosh dirs`, kind: ErrNotBuilt},
+		{line: `gnosh update --yes`, kind: ErrNotBuilt, say: []string{"gnosh update is not built yet"}},
 
 		// Help for something not built still works: it is how to find out.
 		{line: `gnosh doctor --help`, want: helpFor("doctor")},

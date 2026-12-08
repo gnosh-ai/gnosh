@@ -120,6 +120,14 @@ func TestCommands(t *testing.T) {
 		{line: `gnosh dirs --cwd /w`, want: Invocation{Command: CmdDirs, Cwd: "/w"}},
 		{line: `gnosh dirs --json`, kind: ErrUnknownFlag, say: []string{"--json does not go with gnosh dirs"}},
 
+		// update
+		{line: `gnosh update`, want: Invocation{Command: CmdUpdate}},
+		{line: `gnosh upgrade`, want: Invocation{Command: CmdUpdate}},
+		{line: `gnosh update --check`, want: Invocation{Command: CmdUpdate, Check: true}},
+		{line: `gnosh update --yes`, want: Invocation{Command: CmdUpdate, Yes: true}},
+		{line: `gnosh update -y`, kind: ErrUnknownFlag},
+		{line: `gnosh update now`, kind: ErrUsage, say: []string{"now was typed after gnosh update, which takes nothing after it but flags"}},
+
 		// mcp
 		{line: `gnosh mcp add greeter -- npx -y greeter --port 8080`, want: Invocation{Command: CmdMCPAdd, Args: []string{"greeter", "npx", "-y", "greeter", "--port", "8080"}}},
 		{line: `gnosh mcp add -e A=1 B=2 -s user greeter /bin/greeter`, want: Invocation{Command: CmdMCPAdd, Args: []string{"greeter", "/bin/greeter"}, MCPEnv: []string{"A=1", "B=2"}, MCPScope: "user"}},

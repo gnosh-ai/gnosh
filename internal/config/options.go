@@ -49,6 +49,10 @@ type Options struct {
 	// started, and five times as long after a turn of its own that found
 	// nothing worth doing. Zero, the default, is off.
 	AwayAfter Value[int]
+	// AutoUpdates says an interactive session looks for a newer release
+	// of gnosh and asks the person whether to install it. Nothing is
+	// fetched before their yes either way.
+	AutoUpdates Value[bool]
 	// PaceCheck is how many seconds a turn runs before the first pace
 	// check: a look beside the work, by a short side request, at whether
 	// it goes about its task the time-efficient way. Each look says when
@@ -165,6 +169,7 @@ const DefaultDeliverablesServer = "127.0.0.1:7777"
 func defaultOptions() Options {
 	var o Options
 	o.AutoCompactEnabled.V = true
+	o.AutoUpdates.V = true
 	o.MaxBackgroundTasks.V = 50
 	o.PaceCheck.V = 60
 	o.BashOutputMaxChars.V = 30000
@@ -248,6 +253,10 @@ var optionDefs = []optionDef{
 		from: fromPlain, ownOnly: true,
 		bounded: true, min: 0, max: 86400,
 		num: func(o *Options) *Value[int] { return &o.AwayAfter }},
+	{key: "autoUpdates", kind: oBool, def: "true",
+		what: "an interactive session looks for a newer release of gnosh at github.com/gnosh-ai/gnosh, once in a quarter of an hour for all your sessions on the machine, says in a line when there is one, and asks you whether to install it the next time you are at the session; nothing is fetched before your yes, and gnosh update and /update look whenever you ask, whatever this says; not from a project's file",
+		from: fromClaudeCode + ": the settings key", ownOnly: true,
+		truth: func(o *Options) *Value[bool] { return &o.AutoUpdates }},
 	{key: "paceCheck", kind: oInt, def: "60",
 		what: "seconds a turn runs before the first pace check: a short side request, beside the work, asks whether it goes about its task the time-efficient way, and each look says when the next one comes (1 second to 10 minutes); a Bash command that prints nothing for 3 seconds is looked at at once; a faster way, or work found stuck, is shown and told to the model, and the silent command such a look was taken for goes to the background; 0 is off; it runs only where side requests have a place of their own (sideExtraBody, a small model on another server, or a model server that is not local), so that it never pushes the conversation out of the server's cache",
 		from: fromPlain, bounded: true, min: 0, max: 3600,

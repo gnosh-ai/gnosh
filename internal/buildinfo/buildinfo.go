@@ -3,6 +3,7 @@ package buildinfo
 
 import (
 	"runtime/debug"
+	"strconv"
 	"strings"
 )
 
@@ -33,6 +34,28 @@ var BuildID string
 //
 //	go build -ldflags "-X github.com/gnosh-ai/gnosh/internal/buildinfo.BuildTime=2026-11-15T09:30:00Z" .
 var BuildTime string
+
+// Release is the number of the release this build is, in digits: "1" for
+// the first. Only a build made to be published as a release has one
+// (tools/release/build.sh gives it at link time); every other build of the
+// source, on whatever day, is no release and leaves it empty.
+//
+//	go build -ldflags "-X github.com/gnosh-ai/gnosh/internal/buildinfo.Release=2" .
+var Release string
+
+// ReleaseNumber is Release as a number: zero for a build that is no
+// release, and for one whose Release is no whole number above zero.
+func ReleaseNumber() int {
+	return releaseNumber(Release)
+}
+
+func releaseNumber(linked string) int {
+	n, err := strconv.Atoi(strings.TrimSpace(linked))
+	if err != nil || n < 1 {
+		return 0
+	}
+	return n
+}
 
 func init() {
 	BuildID = resolve(BuildID, debug.ReadBuildInfo)

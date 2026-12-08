@@ -1004,7 +1004,9 @@ func (l *live) turnEnded(ctx context.Context, res agent.TurnResult) {
 	}
 	l.offerRestart()
 	l.loopTurnEnded()
+	person := l.personSpoke()
 	l.awayTurnEnded(res)
+	l.updateTurnEnded(person)
 	l.suggestNext(res)
 }
 

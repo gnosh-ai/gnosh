@@ -273,6 +273,7 @@ func TestOptions(t *testing.T) {
     "autoCompactWindow": 200000,
     "loopMaxTurns": 25,
     "awayAfter": 90,
+    "autoUpdates": false,
     "paceCheck": 30,
     "maxBackgroundTasks": 7,
     "bashOutputMaxChars": 12000,
@@ -329,6 +330,7 @@ func TestOptions(t *testing.T) {
 	check("autoCompactWindow", o.AutoCompactWindow.V, 200000)
 	check("loopMaxTurns", o.LoopMaxTurns.V, 25)
 	check("awayAfter", o.AwayAfter.V, 90)
+	check("autoUpdates", o.AutoUpdates.V, false)
 	check("paceCheck", o.PaceCheck.V, 30)
 	check("maxBackgroundTasks", o.MaxBackgroundTasks.V, 7)
 	check("bashOutputMaxChars", o.BashOutputMaxChars.V, 12000)

@@ -189,7 +189,7 @@ func (s *slashSet) run(ctx context.Context, line string) (res CommandResult, err
 	// session is, or that it is there already, ends nothing.)
 	// (And /restart only when it starts gnosh again now: one that waits
 	// for a turn or for work in the background ends nothing yet.)
-	res.Quit = err == nil && (cmd.Name == "exit" || cmd.Name == "background" || (cmd.Name == "cd" || cmd.Name == "restart") && s.l.p.restartArgs() != nil)
+	res.Quit = err == nil && (cmd.Name == "exit" || cmd.Name == "background" || (cmd.Name == "cd" || cmd.Name == "restart" || cmd.Name == "update") && s.l.p.restartArgs() != nil)
 	s.l.flog.logf("turn", "slash command /%s (%d bytes of arguments)%s", cmd.Name, len(args), failedWith(err))
 	// A command may have changed what the status line is told: the
 	// session's name (/rename), the model, its thinking, the style.
@@ -206,8 +206,10 @@ func (s *slashSet) own() []SlashCommand {
 			Run: func(context.Context, *SlashContext) error { return nil }},
 		{Name: "background", Aliases: []string{"bg"}, Args: "<prompt>", Summary: "Let the session go on without this terminal: it ends here and works on the prompt as a run of its own (gnosh -p), and gnosh -r opens it again once that is done.",
 			Run: l.slashBackground},
-		{Name: "restart", Aliases: []string{"update"}, Summary: "Start gnosh again in this session, with the same flags: a newer gnosh installed since this one started is the one that runs.",
+		{Name: "restart", Summary: "Start gnosh again in this session, with the same flags: a newer gnosh installed since this one started is the one that runs.",
 			Run: l.slashRestart},
+		{Name: "update", Aliases: []string{"upgrade"}, Summary: "Look for a newer release of gnosh, show what it changes and, after your yes, install it and start again in it. With a gnosh installed since this one started, it is /restart.",
+			Run: l.slashUpdate},
 		{Name: "clear", Aliases: []string{"new", "reset"}, Args: "[name]", Summary: "Start a fresh session. The one before is kept, under the name given, if one is.",
 			Run: l.slashClear},
 		{Name: "compact", Args: "[instructions]", Summary: "Summarize the conversation now, to make room.", InRun: true, Run: l.slashCompact},
