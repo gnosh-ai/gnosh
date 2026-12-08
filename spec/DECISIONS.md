@@ -7105,3 +7105,20 @@ or kept with the reason said (27).
     What is put to a person in every mode is what was before: a removal
     that cannot be undone, and what an ask rule or a hook wants asked. The
     rule itself is in the history, at f8599e6, for the day he wants one.
+
+421. **A release's programs are built with the modules at one path, into
+    a build cache of their own.** Held against each other on 8 December
+    2026, GitHub's trial build of a release and one on another machine, of
+    one commit and with every input the same, were not the same bytes.
+    One module gnosh is built with (gnark-crypto, by way of gno) includes
+    an assembly file from another folder of itself, and Go writes that
+    file's whole path into the program, `-trimpath` or not: the path of
+    the module cache, which lies under the home folder of whoever builds.
+    And a build cache that was used before may hold that file compiled
+    under another path, which Go takes as the same. So
+    `tools/release/build.sh` keeps the modules at `/tmp/gnosh-release-mod`
+    on every machine, compiles into a build cache of its own, new each
+    time, and says first what goes into a build. With that, GitHub's build
+    and the other machine's came out byte for byte the same, for all four
+    kinds of machine. It follows from item 416: a release that is to be
+    held against a build of one's own has to come out the same there.

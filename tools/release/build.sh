@@ -19,7 +19,19 @@
 # nothing of the machine or the hour. So the release GitHub builds when a
 # tag is pushed (.github/workflows/release.yml) can be held against a
 # build of one's own: the SHA-256 that release.json gives for a program is
-# the one this script prints for it.
+# the one this script prints for it. (Held so on 8 December 2026: GitHub's
+# build and one on another machine, of one commit, byte for byte.)
+#
+# One thing of the machine does get into a program unless it is kept out.
+# A module gnosh is built with (gnark-crypto, by way of gno) includes an
+# assembly file from another folder of itself, and Go writes that file's
+# whole path into the program, -trimpath or not: the path of the module
+# cache, which is under the home folder of whoever builds. So this script
+# keeps the modules at one path on every machine (/tmp/gnosh-release-mod,
+# fetched there once and checked against go.sum as ever), and compiles
+# into a build cache of its own, new each time: a cache that was used
+# before may hold that file compiled under another path, and Go would
+# take it as the same.
 #
 # It compiles gnosh once for each kind of machine. Where Go builds are not
 # to run (ARCHITECTURE.md), run it on the machine that builds.
@@ -68,6 +80,21 @@ fi
 GOTOOLCHAIN=${GNOSH_RELEASE_GO:-$(cat "$work/src/tools/release/GOVERSION")}
 export GOTOOLCHAIN
 export CGO_ENABLED=0
+export GOMODCACHE=/tmp/gnosh-release-mod
+export GOCACHE="$work/cache"
+# What goes into the build, said first: of two builds that came out as
+# other bytes, one of these lines differs.
+sum() {
+	if command -v sha256sum >/dev/null 2>&1; then
+		sha256sum | cut -c1-16
+	else
+		shasum -a 256 | cut -c1-16
+	fi
+}
+{
+	echo "build: source $(git archive "$commit" | sum), its list of changes $(sum <"$work/src/internal/buildinfo/changes.txt"), commit time $when"
+	echo "build: $(go version), modules at $(go env GOMODCACHE): $(cd "$work/src" && go list -m all | sum)"
+} >&2
 stamp=github.com/gnosh-ai/gnosh/internal/buildinfo
 for p in $platforms; do
 	echo "build: gnosh $version for $p, from $short, with $GOTOOLCHAIN" >&2
