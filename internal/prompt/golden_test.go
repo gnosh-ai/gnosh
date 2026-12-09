@@ -250,7 +250,7 @@ func goldenFiles() []goldenFile {
 		},
 		{
 			file:  "notices",
-			texts: []string{textInterrupted, textBackgroundEnded, textMonitorLines, textAgentEnded, textSubtaskEnded, textBtw, textRecap, textNextPrompt, textThinkingBudget, textMention, textAgentMention, textPasted, textStructured, textPrintWait, textPrintLeftovers, textStatusLine},
+			texts: []string{textInterrupted, textBackgroundEnded, textMonitorLines, textAgentEnded, textSubtaskEnded, textBtw, textRecap, textNextPrompt, textReread, textThinkingBudget, textMention, textAgentMention, textPasted, textStructured, textPrintWait, textPrintLeftovers, textStatusLine},
 			cases: func(s *Set) []goldenCase {
 				return []goldenCase{
 					{"the person stopped the turn", s.Interrupted(UserStopped)},
@@ -273,6 +273,7 @@ func goldenFiles() []goldenFile {
 					{"before a side question (/btw)", s.Btw()},
 					{"the question of /recap", s.Recap()},
 					{"the question of a prompt suggestion", s.NextPrompt()},
+					{"the question of a reading the session does by itself", s.Reread()},
 					{"the end of thinking whose budget ran out", s.ThinkingBudget()},
 					{"a run that has waited long for its background work", s.PrintWait("10m0s", "bg1 (npm run dev), bg2 (watch the logs)")},
 					{"a run about to end with processes its commands left running", s.PrintLeftovers("process group 4242 (python3)")},

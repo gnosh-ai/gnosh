@@ -63,6 +63,9 @@ The page says:
 === the question of a prompt suggestion ===
 <gnosh>Write the prompt the user would most likely send next, as they would type it: a few words, at most fifteen, on one line, and nothing else. If no next step is clear, write nothing. Call no tool and start on nothing: the line is shown to the user to take or leave, and it is not kept in the conversation.</gnosh>
 
+=== the question of a reading the session does by itself ===
+<gnosh>Write the one word ok and nothing else. Call no tool and start on nothing: this request only has a model server that had lost the conversation read it again, and its answer is kept nowhere.</gnosh>
+
 === the end of thinking whose budget ran out ===
 <gnosh>Thinking time is up. Go on with what is worked out so far.</gnosh>
 

@@ -7176,3 +7176,89 @@ or kept with the reason said (27).
       each other's.
     A build says its version in `--version` after the name, "(gnosh
     1.1.0)"; the time and the commit stay the line's first two parts.
+
+424. **A session that sits idle reads its conversation to its model server
+    when the server has lost it, and the waiting line says when a server
+    reads a whole conversation.** Jae, 9 December 2026, with the screen of
+    a session on one of his machines, whose prompt of four words had
+    waited four minutes under "reading the prompt: 56.6k of about 97.6k
+    tokens, about 3 min left": "it takes a long while to answer a simple
+    question. what is wrong with gnosh". Nothing was wrong with the
+    question. Thirteen hours before, that machine's nightly system update
+    had restarted the model server, four times in three minutes. A model
+    server on one's own machine keeps what it has read of a conversation in
+    memory, so the first prompt after that waited eight minutes and
+    forty-four seconds while 97,396 tokens were read anew. The update's part was mended on the
+    machine. gnosh's part was twofold: the session sat idle all those hours
+    and began to read only when he asked, and its line told him nothing of
+    why four words took 97.6k tokens of reading.
+    - *The line.* When the server had less than half of a prompt in memory
+      and has 20,000 tokens or more of it to read, the line reads "reading
+      the conversation, which the model server did not have in memory:
+      56.6k of about 97.6k tokens, about 3 min left". It says what is
+      seen and names no cause: a server that was started again, one that
+      gave the slot away, and a long conversation sent for the first time
+      all read so. What the first look finds is said of the whole reading.
+    - *The reading.* A session a person attends, when it sits idle, looks
+      at its model server every two minutes (and twenty seconds after it
+      starts), and reads its conversation to the server by itself when the
+      server does not hold it: the session's own next request with a
+      question of one word after it, one token asked for, nothing kept.
+    - *Only where it costs nothing and nobody.* A model server on the
+      person's own machine that shows its slots (llama.cpp); a
+      conversation of 20,000 tokens or more; nothing being read or
+      answered on the server; and a slot standing empty, so that no other
+      conversation is put out for it. A server that holds several models
+      is not asked for its slots while it does not hold the session's
+      model: the asking would load it, and put another out.
+    - *It gives way at once, and the prompt it gives way to loses
+      nothing.* To a prompt the person sends, and to any other request
+      that turns up on the server, since a long reading in one slot holds
+      the others up (the same server, 8 December: a test in one slot kept
+      his prompt in another waiting ten minutes). A server works on for a
+      moment at a request whose asker has gone, and a request that comes
+      in that moment is not given the slot still at work: it gets another,
+      and is read from its first token. So a reading that was stopped
+      keeps its turn at the model until the server has let go of it
+      (`SideRequest.Settle`, thirty seconds at most), and the prompt goes
+      out after, into the slot that holds what was read so far. That a
+      slot keeps what it has read when its request is stopped was seen on
+      a running server (26 November: a reading stopped with Esc was gone
+      on with by the prompt sent after). The rest is from the server's
+      source at the build those machines run (llama.cpp 11714), read and
+      not tried: a slot at work is passed over when a request is placed,
+      the server looks every second whether an asker has gone, and it
+      acts on that between two chunks of 2,048 tokens.
+    - *Which slot is its own.* A server says how many tokens a slot
+      holds, not whose. At the first look after a request of its own, the
+      session takes the slot whose count is closest to its conversation's
+      for its own, and remembers the number and the count; a slot that
+      reads otherwise later was given away, or the server was started
+      again. Two conversations as long as each other on one server are
+      told apart that way. A request the session asked beside its own (a
+      prompt suggestion) has the place learned again.
+    - *The server has the last word.* Its answer to a reading counts what
+      it read anew. A reading of less than 10,000 tokens was no lost
+      conversation: nothing is said, and the place is learned by the
+      server's own count. The line the person reads gives what the server
+      read and how long it took, once: "The model server did not have
+      this conversation in memory (as after a restart), so this session
+      read it in while the server was free: 97.4k tokens in 8m 44s. Your
+      next prompt will not wait for that." A reading that gave way says
+      nothing.
+    - *It cannot run on.* After a reading of a conversation's worth the
+      session rests an hour before the next, unless a turn of its own
+      came between: the server gives a request the slot of a conversation
+      that begins as it does before it gives it an empty one, and two
+      sessions could then read turn and turn about. A reading after which
+      the server still shows no slot that could hold the conversation is
+      the last until the session's next turn: such a server's counts
+      cannot be gone by.
+    - *A session that was opened again* has made no request, and so has
+      no count of its conversation. It counts it itself (`Agent.Size`):
+      after a machine was started again, the session that goes on there
+      is one that was opened again.
+    The `rereadWhenIdle` option, on unless set off, is the switch for the
+    reading; the line has none. Not done: on a server with no slot free
+    the conversation waits for the person's prompt, as before, and a
+    session tells a slot of its own from another's by its count alone.

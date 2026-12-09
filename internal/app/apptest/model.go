@@ -53,7 +53,9 @@ type Reply struct {
 	Arrived func()
 	// Hold, when not nil, makes the server stop after the first piece of
 	// the reply and wait until Hold is closed or the client goes away.
+	// Gone is called when the client went away while the reply was held.
 	Hold <-chan struct{}
+	Gone func()
 	// Cut makes the server drop the connection after the first piece.
 	Cut bool
 	// Finish is the finish reason: "stop" by default, or "tool_calls"
@@ -118,6 +120,17 @@ type Model struct {
 	overrun int
 	window  int
 	models  []string
+	slots   func() []Slot
+	states  map[string]string
+}
+
+// Slot is one slot of the model server, as its /slots answers: whether a
+// request is in it, how many tokens its prompt is, how many of them were
+// read (Processed) or taken from what it had kept (Cached), and how many
+// tokens of a reply it has written.
+type Slot struct {
+	Busy                               bool
+	Prompt, Processed, Cached, Decoded int
 }
 
 // NewModel starts a model server that answers the chat requests it is
@@ -174,6 +187,23 @@ func (m *Model) SetModels(ids ...string) {
 	m.models = ids
 }
 
+// SetSlots makes the server answer /slots, as a llama.cpp server does, with
+// what f returns at that moment. Until it is set, the server has no such
+// thing to say (404).
+func (m *Model) SetSlots(f func() []Slot) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.slots = f
+}
+
+// SetStates makes the server list its models as one that holds several
+// does: each with whether it is loaded ("loaded", "unloaded"), by id.
+func (m *Model) SetStates(states map[string]string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.states = states
+}
+
 // Requests returns the chat requests received so far, in order.
 func (m *Model) Requests() []Request {
 	m.mu.Lock()
@@ -207,14 +237,29 @@ func (m *Model) serve(w http.ResponseWriter, r *http.Request) {
 	m.mu.Lock()
 	m.paths = append(m.paths, r.Method+" "+r.URL.Path)
 	window, models := m.window, append([]string(nil), m.models...)
+	slots, states := m.slots, m.states
 	m.mu.Unlock()
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/models":
 		var data []map[string]any
 		for _, id := range models {
-			data = append(data, map[string]any{"id": id, "object": "model"})
+			entry := map[string]any{"id": id, "object": "model"}
+			if state, ok := states[id]; ok {
+				entry["status"] = map[string]any{"value": state}
+			}
+			data = append(data, entry)
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"object": "list", "data": data})
+	case r.Method == http.MethodGet && r.URL.Path == "/slots" && slots != nil:
+		list := []map[string]any{}
+		for i, s := range slots() {
+			list = append(list, map[string]any{
+				"id": i, "is_processing": s.Busy, "n_prompt_tokens": s.Prompt,
+				"n_prompt_tokens_processed": s.Processed, "n_prompt_tokens_cache": s.Cached,
+				"next_token": []any{map[string]any{"n_decoded": s.Decoded}},
+			})
+		}
+		writeJSON(w, http.StatusOK, list)
 	case r.Method == http.MethodGet && r.URL.Path == "/props":
 		if window == 0 {
 			writeJSON(w, http.StatusNotFound, map[string]any{"error": map[string]any{"message": "not found", "code": 404}})
@@ -309,6 +354,9 @@ func (m *Model) chat(w http.ResponseWriter, r *http.Request) {
 		case <-rep.Hold:
 			return true
 		case <-r.Context().Done():
+			if rep.Gone != nil {
+				rep.Gone()
+			}
 			return false
 		}
 	}

@@ -291,6 +291,23 @@ func (a *Agent) measure() (used, point int, err error) {
 	return a.predict(a.estimate(req, su.model), su.model), a.limits(su).point, nil
 }
 
+// Size is about how many tokens the conversation is as the next request
+// would send it. Context().Used says so once a request has been made. A
+// session that was opened again has made none: for it Size is the loop's
+// own estimate, which no provider's count has corrected yet, and nothing
+// for a session without a conversation.
+func (a *Agent) Size() int {
+	if used := a.Context().Used; used > 0 {
+		return used
+	}
+	su := a.setup()
+	v, err := a.view()
+	if err != nil || len(v.Messages) == 0 {
+		return 0
+	}
+	return a.estimate(a.assemble(su, v.Messages), su.model)
+}
+
 // fit builds the next request and makes sure the model can hold it. Above
 // the compaction point it first asks the log to take the oldest part out
 // of the view, and only when nothing can go does it write a summary. A

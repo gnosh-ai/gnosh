@@ -329,6 +329,10 @@ type live struct {
 	// updates is what the session knows of a release newer than the gnosh
 	// that runs (update.go).
 	updates updateWatch
+	// reread is the session's looking at its model server while it sits
+	// idle, and the reading it does by itself when the server has lost
+	// the conversation (reread.go).
+	reread rereader
 	// sandboxed says the session's commands run in the sandbox, whose
 	// proxy and folders are the session's own: a restart then carries none
 	// of them over (handover.go). handoverTaken says the session took the
@@ -730,6 +734,7 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 	l.restartedAtCall()
 	l.watchRestart()
 	l.watchUpdates()
+	l.watchReread()
 	return l, nil
 }
 
@@ -1462,6 +1467,7 @@ func (l *live) deliver(ev any) {
 		}
 	}
 	l.loadMoment(ev)
+	l.rereadMoment(ev)
 	l.statusPoke(ev)
 	l.relayEvent(ev)
 	// A command may have moved to the background, or one there may have
@@ -1582,6 +1588,7 @@ func (l *live) close(reason string) {
 		l.closing.Store(true)
 		l.unwatchRestart()
 		l.unwatchUpdates()
+		l.unwatchReread()
 		// No FileChanged hook runs after SessionEnd: the watcher ends
 		// first.
 		l.stopWatching()

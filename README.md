@@ -257,6 +257,23 @@ Built:
   {"autoUpdates": false}` stops a session from looking by itself. A release
   is trusted on HTTPS to GitHub and its checksum; nothing is signed, which
   is one reason it waits for your yes.
+- **A model server that was started again**: a model server on your own
+  machine keeps what it has read of a conversation in memory, and a prompt
+  is answered soon because only its own words are new. After the server is
+  started again (a reboot, an update of the machine, a server that holds
+  one model at a time and was asked for another) the next prompt would
+  wait while the whole conversation is read anew: minutes, for a long one.
+  So a session that sits idle looks at its server every two minutes, and
+  reads its conversation to it by itself when the server does not hold it;
+  it says so in one line when that is done, with what the server read and
+  how long it took. It does this only for a llama.cpp server on your
+  machine, only while nothing else is read or answered there and a slot
+  stands empty, and it stops at once for a prompt you send or for anybody
+  else's request: your prompt then goes on from what was read so far.
+  `"options": {"rereadWhenIdle": false}` turns it off. And when you do wait
+  for such a reading, the line under your prompt says what it is: "reading
+  the conversation, which the model server did not have in memory: 56.6k
+  of about 97.6k tokens, about 3 min left".
 - **Themes**, as Claude Code's `/theme`: `auto` (for the background the
   terminal says it has), `dark`, `light`, or `ansi` (the terminal's own
   sixteen colours). Bare `/theme` opens a picker; `/theme light` or

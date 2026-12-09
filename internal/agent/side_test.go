@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -420,6 +421,111 @@ func TestYieldingSideRequestGivesWay(t *testing.T) {
 	evs := eventsOf[*SideEvent](r.rec)
 	if len(evs) != 1 || !errors.Is(evs[0].Err, ErrYielded) {
 		t.Errorf("side events = %+v", evs)
+	}
+}
+
+// A side request that was stopped after it was sent keeps its turn at the
+// model until its Settle returns: a model server works on for a moment at
+// a request whose asker has gone, and the session's own request, sent in
+// that moment, would be given another slot and read from its first token.
+// A request that ends with its answer has nothing to settle.
+//
+// The rounds are many, and in the second lot the stop comes from the
+// provider's own goroutine, which fails right after it: the request
+// settles however the stop and the provider's failure fall.
+func TestStoppedSideRequestSettlesBeforeTheNextRequest(t *testing.T) {
+	r, _ := sideRig(t)
+	var settles atomic.Int32
+	for round := 1; round <= 25; round++ {
+		reached := make(chan struct{})
+		r.model.push(step{at: once(reached), stall: true})
+		var settled atomic.Bool
+		after := make(chan bool, 1)
+		answer := say("the answer")
+		answer.at = func() { after <- settled.Load() }
+		r.model.push(answer)
+		side := make(chan error, 1)
+		go func() {
+			_, err := r.a.Side(context.Background(), SideRequest{
+				Purpose: "reread", Session: true, Yield: true, Prompt: "ok?", Timeout: time.Minute,
+				Settle: func(ctx context.Context) {
+					settles.Add(1)
+					if ctx.Err() != nil {
+						t.Errorf("Settle was given a context that had ended: %v", ctx.Err())
+					}
+					time.Sleep(20 * time.Millisecond)
+					settled.Store(true)
+				},
+			})
+			side <- err
+		}()
+		<-reached
+		if res := r.run("a prompt"); res.Reason != EndCompleted {
+			t.Fatalf("round %d: the turn ended %v", round, res.Reason)
+		}
+		if !<-after {
+			t.Fatalf("round %d: the session's own request was sent before the stopped one had settled", round)
+		}
+		if err := <-side; !errors.Is(err, ErrYielded) {
+			t.Fatalf("round %d: the side request ended with %v, want ErrYielded", round, err)
+		}
+		if n := int(settles.Load()); n != round {
+			t.Fatalf("round %d: Settle was called %d times in all, want once a round", round, n)
+		}
+	}
+
+	// Here the stop comes from the provider's own goroutine, which fails
+	// right after it.
+	for round := 1; round <= 25; round++ {
+		r.model.push(step{mid: func() { r.a.makeWay() }, stall: true})
+		before := settles.Load()
+		_, err := r.a.Side(context.Background(), SideRequest{
+			Purpose: "reread", Session: true, Yield: true, Prompt: "ok?", Timeout: time.Minute,
+			Settle: func(context.Context) { settles.Add(1) },
+		})
+		if !errors.Is(err, ErrYielded) {
+			t.Fatalf("round %d: the side request that was stopped as its provider failed ended with %v, want ErrYielded", round, err)
+		}
+		if n := settles.Load() - before; n != 1 {
+			t.Fatalf("round %d: Settle was called %d times for a request that was stopped as its provider failed, want once", round, n)
+		}
+	}
+
+	r.model.push(say("fine"))
+	before := settles.Load()
+	if _, err := r.a.Side(context.Background(), SideRequest{
+		Purpose: "reread", Session: true, Prompt: "ok?",
+		Settle: func(context.Context) { settles.Add(1) },
+	}); err != nil {
+		t.Fatalf("a side request that was answered: %v", err)
+	}
+	if n := settles.Load() - before; n != 0 {
+		t.Errorf("a side request that ended with its answer was settled %d times", n)
+	}
+}
+
+// Size is the conversation's size for one who asks before a request was
+// made: a session that was opened again counts its conversation itself,
+// and one without a conversation has none.
+func TestSizeBeforeTheFirstRequest(t *testing.T) {
+	r := newRig(t, nil)
+	if n := r.a.Size(); n != 0 {
+		t.Errorf("a session without a conversation has size %d, want none", n)
+	}
+	r.model.push(say("hello there"))
+	if res := r.run("say hello"); res.Reason != EndCompleted {
+		t.Fatalf("the turn ended %v", res.Reason)
+	}
+	used := r.a.Context().Used
+	if n := r.a.Size(); used <= 0 || n != used {
+		t.Errorf("after a request Size is %d, want what the request was counted as (%d)", n, used)
+	}
+	again := newRig(t, func(o *Options) { o.Log = r.log })
+	if n := again.a.Context().Used; n != 0 {
+		t.Fatalf("a session opened again has made no request, and counts %d", n)
+	}
+	if n := again.a.Size(); n <= 0 {
+		t.Errorf("a session opened again counts its conversation as %d", n)
 	}
 }
 

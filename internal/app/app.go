@@ -101,6 +101,12 @@ type Options struct {
 	// it; zero means two minutes.
 	UpdateLook   time.Duration
 	UpdateAskFor time.Duration
+	// RereadLook is how often a session that sits idle looks whether its
+	// model server still holds its conversation (reread.go); zero means
+	// every two minutes. RereadLeast is the shortest conversation, in
+	// tokens, it reads to the server again by itself; zero means 20000.
+	RereadLook  time.Duration
+	RereadLeast int
 	// HandsOver, when not nil, says whether the program file at program
 	// takes the session's background commands over when gnosh starts again
 	// from it (handover.go): nil when it does. A session asks before a

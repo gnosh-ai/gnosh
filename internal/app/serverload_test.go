@@ -47,9 +47,10 @@ func TestLoadText(t *testing.T) {
 		}
 	}
 	// The Mac Studio's slots minutes into reading a long prompt, which
-	// were shown as another request.
+	// were shown as another request. (The server had none of that
+	// conversation in memory, and the line says so: readsAnew.)
 	studio := []core.SlotLoad{idle, idle, slot(true, 77932, 75884), idle}
-	if got, want := loadText(core.ServerLoad{Slots: studio}, 215000), "reading the prompt: 75.9k of about 215k tokens"; got != want {
+	if got, want := loadText(core.ServerLoad{Slots: studio}, 215000), "reading the conversation, which the model server did not have in memory: 75.9k of about 215k tokens"; got != want {
 		t.Errorf("loadText(%+v) = %q, want %q", studio, got, want)
 	}
 	// A server that reads a prompt chunk by chunk shows a slot that has
@@ -62,21 +63,24 @@ func TestLoadText(t *testing.T) {
 	if got, want := loadText(core.ServerLoad{Slots: between}, 162800), "the server is also answering 1 other request"; got != want {
 		t.Errorf("one look at %+v = %q, want %q: it cannot tell whose the slot is", between, got, want)
 	}
+	// (The server had under half of that prompt in memory when the watcher
+	// first saw the slot, and the line says so at every look after.)
+	const anew = "reading the conversation, which the model server did not have in memory"
 	seen := loadSeen{slot: -1}
 	for _, c := range []struct {
 		slots []core.SlotLoad
 		want  string
 	}{
-		{[]core.SlotLoad{idle, slot(true, 82751, 80703), idle}, "reading the prompt: 80.7k of about 162.8k tokens"},
-		{between, "reading the prompt: 88.9k of about 162.8k tokens"},
-		{[]core.SlotLoad{idle, slot(true, 90943, 88900), idle}, "reading the prompt: 88.9k of about 162.8k tokens"},
-		{[]core.SlotLoad{slot(true, 3000, 3000), slot(true, 90943, 90943), idle}, "reading the prompt: 90.9k of about 162.8k tokens, beside 1 other request"},
+		{[]core.SlotLoad{idle, slot(true, 82751, 80703), idle}, anew + ": 80.7k of about 162.8k tokens"},
+		{between, anew + ": 88.9k of about 162.8k tokens"},
+		{[]core.SlotLoad{idle, slot(true, 90943, 88900), idle}, anew + ": 88.9k of about 162.8k tokens"},
+		{[]core.SlotLoad{slot(true, 3000, 3000), slot(true, 90943, 90943), idle}, anew + ": 90.9k of about 162.8k tokens, beside 1 other request"},
 		// The slot went on to something that had read less: it is no
 		// longer known for this request's, and is not taken for it again.
 		{[]core.SlotLoad{idle, slot(true, 4000, 4000), idle}, "the server is also answering 1 other request"},
 		{[]core.SlotLoad{idle, slot(true, 6000, 6000), idle}, "the server is also answering 1 other request"},
 		// A slot that begins its reply is no reader.
-		{[]core.SlotLoad{idle, slot(true, 82751, 80703), idle}, "reading the prompt: 80.7k of about 162.8k tokens"},
+		{[]core.SlotLoad{idle, slot(true, 82751, 80703), idle}, anew + ": 80.7k of about 162.8k tokens"},
 		{[]core.SlotLoad{idle, replying(88895, 88895), idle}, "the server is also answering 1 other request"},
 	} {
 		if got := loadTextSeen(core.ServerLoad{Slots: c.slots}, 162800, &seen); got != c.want {
@@ -102,6 +106,42 @@ func TestLoadText(t *testing.T) {
 		timed.now = t0.Add(c.after)
 		if got := loadTextSeen(core.ServerLoad{Slots: c.slots}, 162800, &timed); got != c.want {
 			t.Errorf("a timed look %v in = %q, want %q", c.after, got, c.want)
+		}
+	}
+	// A prompt is its conversation and the few words that are new. The
+	// line says which of the two the server reads: the screen of 9 December
+	// 2026 ("reading the prompt: 56.6k of about 97.6k tokens, about 3 min
+	// left", under a prompt of four words, thirteen hours after the server
+	// had been started again) as it reads now. What the first look finds is
+	// said of the whole reading.
+	lost := loadSeen{slot: -1}
+	for _, c := range []struct {
+		after time.Duration
+		slots []core.SlotLoad
+		want  string
+	}{
+		{0, []core.SlotLoad{slot(false, 53, 0), slot(true, 4100, 2052), idle}, anew + ": 2.1k of about 97.6k tokens"},
+		{244 * time.Second, []core.SlotLoad{slot(false, 53, 0), slot(true, 58648, 56600), idle}, anew + ": 56.6k of about 97.6k tokens, about 3 min left"},
+		{420 * time.Second, []core.SlotLoad{slot(false, 53, 0), slot(true, 97700, 95652), idle}, anew + ": 95.7k of 97.7k tokens, about 10 s left"},
+	} {
+		lost.now = t0.Add(c.after)
+		if got := loadTextSeen(core.ServerLoad{Slots: c.slots}, 97600, &lost); got != c.want {
+			t.Errorf("a server that had lost the conversation, %v in: %q, want %q", c.after, got, c.want)
+		}
+	}
+	for _, c := range []struct {
+		name     string
+		estimate int
+		slots    []core.SlotLoad
+		want     string
+	}{
+		{"a server that kept the conversation reads the new words", 97600, []core.SlotLoad{idle, slot(true, 97700, 97300)}, "reading the prompt: 97.3k of 97.7k tokens"},
+		{"a turn that brought a long file", 97600, []core.SlotLoad{idle, slot(true, 97700, 70000)}, "reading the prompt: 70k of 97.7k tokens"},
+		{"a reading that goes on from where one before it was stopped", 97600, []core.SlotLoad{idle, slot(true, 62048, 60000)}, "reading the prompt: 60k of about 97.6k tokens"},
+		{"a short conversation, lost or not", 19000, []core.SlotLoad{idle, slot(true, 4100, 2052)}, "reading the prompt: 2.1k of about 19k tokens"},
+	} {
+		if got := loadText(core.ServerLoad{Slots: c.slots}, c.estimate); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}
 	for n, want := range map[int]string{950: "950", 8100: "8.1k", 12000: "12k", 131072: "131.1k"} {

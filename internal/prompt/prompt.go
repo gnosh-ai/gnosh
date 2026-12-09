@@ -78,6 +78,7 @@ const (
 	textBtw              = "btw"
 	textRecap            = "recap"
 	textNextPrompt       = "next-prompt"
+	textReread           = "reread"
 	textThinkingBudget   = "thinking-budget"
 	textPrintWait        = "print-wait"
 	textPrintLeftovers   = "print-leftovers"
@@ -240,6 +241,8 @@ func specs() []spec {
 			when: "At the end of the model's thinking when its thinking budget runs out, where the server can put it (llama.cpp's reasoning_budget_message)."},
 		{name: textNextPrompt, kind: KindLine,
 			when: "After a turn, with promptSuggestionEnabled on, in a request beside the session's that is not kept: the person's likely next prompt, which the box shows."},
+		{name: textReread, kind: KindLine,
+			when: "By a session that sits idle, when its own model server has nothing of the conversation left (rereadWhenIdle): as the question of a request beside the session's that is not kept, sent so that the server reads the conversation again before the person's next prompt. One word is asked for."},
 		{name: textStatusLine, kind: KindLine, need: []string{"wish", "script", "settings", "sample"},
 			when: "As the prompt of /statusline: write a status line script from the user's words, try it on the session's own JSON, and add it to their gnosh.json."},
 		{name: textPrintWait, kind: KindLine, need: []string{"waited", "work"},

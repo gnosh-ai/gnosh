@@ -274,6 +274,7 @@ func TestOptions(t *testing.T) {
     "loopMaxTurns": 25,
     "awayAfter": 90,
     "autoUpdates": false,
+    "rereadWhenIdle": false,
     "paceCheck": 30,
     "maxBackgroundTasks": 7,
     "bashOutputMaxChars": 12000,
@@ -331,6 +332,7 @@ func TestOptions(t *testing.T) {
 	check("loopMaxTurns", o.LoopMaxTurns.V, 25)
 	check("awayAfter", o.AwayAfter.V, 90)
 	check("autoUpdates", o.AutoUpdates.V, false)
+	check("rereadWhenIdle", o.RereadWhenIdle.V, false)
 	check("paceCheck", o.PaceCheck.V, 30)
 	check("maxBackgroundTasks", o.MaxBackgroundTasks.V, 7)
 	check("bashOutputMaxChars", o.BashOutputMaxChars.V, 12000)

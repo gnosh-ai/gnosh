@@ -309,6 +309,9 @@
 //   - next-prompt (NextPrompt) is asked the same way after a turn, when
 //     promptSuggestionEnabled is on: the prompt the person would most
 //     likely send next, a few words on one line, which their box shows.
+//   - reread (Reread) is asked the same way by a session that sits idle,
+//     when its own model server has nothing of the conversation left: one
+//     word, since the server reading the conversation again is the point.
 //   - statusline (StatusLine) is the prompt of /statusline: write a script
 //     from the user's words, try it on this session's JSON, and add the
 //     statusLine setting to their gnosh.json with the Edit tool.

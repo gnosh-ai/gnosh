@@ -1007,6 +1007,7 @@ func (l *live) turnEnded(ctx context.Context, res agent.TurnResult) {
 	person := l.personSpoke()
 	l.awayTurnEnded(res)
 	l.updateTurnEnded(person)
+	l.rereadTurnEnded()
 	l.suggestNext(res)
 }
 

@@ -706,6 +706,13 @@ func (s *Set) NextPrompt() string {
 	return s.fill(textNextPrompt, nil)
 }
 
+// Reread returns the question of the request a session sends by itself
+// when its model server has lost the conversation: one word is asked for,
+// since having the conversation read again is all the request is for.
+func (s *Set) Reread() string {
+	return s.fill(textReread, nil)
+}
+
 // StatusLine returns the prompt of /statusline: what the user wants the
 // status line to show, where the script and the settings file are, and the
 // session's own JSON as a status line command is handed it.

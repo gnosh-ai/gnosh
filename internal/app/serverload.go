@@ -147,6 +147,11 @@ func loadText(load core.ServerLoad, estimate int) string {
 // had read.
 type loadSeen struct {
 	slot, read int
+	// judged says the slot was looked at since it was taken, and anew what
+	// that look found: a server that had the conversation in memory no
+	// more (readsAnew). It is said of the whole reading, as it was found
+	// at the first look, since every look after finds less left to read.
+	judged, anew bool
 	// now is when the look at hand is taken (the watcher sets it; zero for
 	// a look that is not timed), since when the slot was first seen
 	// reading this request's prompt, and from how far it had read then:
@@ -196,7 +201,7 @@ func loadTextSeen(load core.ServerLoad, estimate int, seen *loadSeen) string {
 		}
 		if mine != seen.slot {
 			// Another slot, or none: the reading is timed anew.
-			seen.since = time.Time{}
+			seen.since, seen.judged = time.Time{}, false
 		}
 		seen.slot = mine
 		if mine >= 0 {
@@ -215,7 +220,25 @@ func loadTextSeen(load core.ServerLoad, estimate int, seen *loadSeen) string {
 		if estimate > s.Prompt {
 			of = "about " + kTokens(estimate)
 		}
-		text := "reading the prompt: " + kTokens(s.Read) + " of " + of + " tokens"
+		anew := readsAnew(s, estimate)
+		if seen != nil {
+			if !seen.judged {
+				seen.judged, seen.anew = true, anew
+			}
+			anew = seen.anew
+		}
+		// A prompt is its conversation and the few words that are new,
+		// and a server that kept the conversation reads the few words.
+		// One that reads the conversation is said to: "reading the
+		// prompt: 56.6k of about 97.6k tokens, about 3 min left" told the
+		// person who had typed four words nothing of why (Jae, 9 December
+		// 2026: "it takes a long while to answer a simple question. what
+		// is wrong with gnosh").
+		what := "reading the prompt"
+		if anew {
+			what = "reading the conversation, which the model server did not have in memory"
+		}
+		text := what + ": " + kTokens(s.Read) + " of " + of + " tokens"
 		if seen != nil && !seen.since.IsZero() {
 			// How long the rest takes at the speed watched so far: a
 			// reading of minutes is no session standing idle, and the
@@ -238,6 +261,17 @@ func loadTextSeen(load core.ServerLoad, estimate int, seen *loadSeen) string {
 		return fmt.Sprintf("the server's %d slots are all busy with other requests; yours waits", busy)
 	}
 	return "the server is also answering " + countWords(busy, "other request", "other requests")
+}
+
+// readsAnew reports whether a slot that reads a prompt of about estimate
+// tokens reads the conversation itself, and not only what is new in it:
+// the server had less than half of the prompt in memory, and has a
+// conversation's worth (rereadLeast) still to read. It is so after the
+// server was started again or gave the conversation's slot to another, and
+// for a long conversation it is asked for the first time.
+func readsAnew(s core.SlotLoad, estimate int) bool {
+	whole := max(s.Prompt, estimate)
+	return s.Read < whole/2 && whole-s.Read >= rereadLeast
 }
 
 // timeLeft says how long a reading has left, shortly ("40 s", "6 min"),

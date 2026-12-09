@@ -698,6 +698,30 @@ names `/skills`. Claude's part: the new words, "new to this session" for a
 line that has to be true of an old skill too, and no longer telling the
 person a line the model is only told again.
 
+The next day, 9 December 2026, with the screen of a session on one of his
+machines, which had waited four minutes to begin its answer to four words:
+
+> it takes a long while to answer a simple question. what is wrong with gnosh
+
+Set: a session that sits idle reads its conversation to its model server
+when the server has lost it, and the waiting line says when a server reads
+a whole conversation (`spec/DECISIONS.md` item 424). His: the complaint,
+and that it is gnosh that is to be looked at. Claude's own: the finding
+that nothing was wrong with the question (the machine's nightly update had
+restarted the model server thirteen hours before, and the first prompt
+after it paid for the whole conversation to be read anew), from the
+server's log beside his screen; that gnosh's own faults in it were sitting
+idle those hours and a line that did not say why; the line's new words;
+the reading by itself, as the session's next request with one word asked
+for; that it gives way to his prompt and to anybody else's request, and
+waits for the server to let go before his prompt goes out; that it takes
+only a free slot, and asks nothing of a server that would have to load the
+model; how a session knows its own slot from another conversation's of the
+same length; that the server's own count of what it read decides what is
+said; the hour's rest, and the rule for a server whose counts cannot be
+gone by; that a session opened again reads too; the one line it says; and
+the switch.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude
