@@ -416,6 +416,10 @@ func TestSettings(t *testing.T) {
 		}
 		return false
 	}, "the configuration answered from the settings")
+	// (The answer leaves the client from the goroutine that reads the
+	// server, the settings from the one that started it: either may be
+	// read first.)
+	waitFor(t, func() bool { return len(f.received("workspace/didChangeConfiguration")) > 0 }, "settings sent once the server had started")
 	sent := f.received("workspace/didChangeConfiguration")
 	if len(sent) != 1 || !strings.Contains(string(sent[0].Params), `"buildFlags":["-tags=x"]`) {
 		t.Errorf("didChangeConfiguration: %+v", sent)
