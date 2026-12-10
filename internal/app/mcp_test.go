@@ -36,8 +36,12 @@ done`
 // lists one tool, wave, and waves back. It notes the Authorization header
 // of each request.
 func fakeMCPHTTP(t *testing.T, auth *[]string) *httptest.Server {
+	// (Two requests may come side by side: each is noted in its turn.)
+	var mu sync.Mutex
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
 		*auth = append(*auth, r.Header.Get("Authorization"))
+		mu.Unlock()
 		var m struct {
 			ID     json.RawMessage `json:"id"`
 			Method string          `json:"method"`
