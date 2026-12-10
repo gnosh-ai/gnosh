@@ -557,6 +557,7 @@ func (l *live) outgoing(provider string, req *core.Request) {
 			addExtra(req, "chat_template_kwargs", kw)
 		}
 	}
+	l.nameSlot(provider, req)
 }
 
 // addExtra sets a field of a request's body, leaving a value the config

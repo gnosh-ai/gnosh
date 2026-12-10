@@ -7393,3 +7393,44 @@ or kept with the reason said (27).
     rest read; nothing is written for a conversation under 20,000 tokens;
     and a file is written again after a session is opened again, since
     what the file holds is not kept from one run of gnosh to the next.
+
+428. **The request that follows a stopped one names the slot the stopped
+    one was in.** From the trials of item 426, and from a path another
+    session pointed at: a person who types while the session works on its
+    own has that turn stopped and their own request sent within
+    milliseconds, and so has one who stops a turn and types again. A
+    llama.cpp server works on for a moment at a request whose asker has
+    gone, and a request of the same conversation that comes in that
+    moment is given another slot and read there from its first token
+    (five trials of five, build 11714). Item 426 had the session wait for
+    the server before it sent the next request, in the one case of its
+    own reading. A request that names its slot (`id_slot`) needs no
+    waiting: the server holds it until that slot is free, and goes on in
+    it from what was read. Tried on 10 December 2026 on the same server:
+    sent at once after the reading in its slot was dropped, such a
+    request went on from what was read in three trials of three
+    ("selected slot by id"); and with the server asked for its slots four
+    times a second, so that it never saw the asker gone and read the
+    dropped request to its end, the request that waited had one token
+    read anew. The rulings:
+    - *Which requests.* The one request that follows a turn the person
+      stopped (Esc, or typing while the session works on its own), within
+      two minutes; and a request that comes while the session reads its
+      conversation to the server (item 424), which that request stops.
+      Every other request is placed by the server, as before.
+    - *Which slot.* The one the looks at the server took for the stopped
+      request while it waited for its reply; else the place the
+      conversation was last seen in. For the session's own reading, the
+      slot it was seen in, and before that the empty slot it was started
+      for. When the session knows none, the request names none.
+    - *Only requests that carry the conversation.* A request that brings
+      no tools (a title, a judge) would take the conversation's place in
+      the slot it named, and names none. A session whose requests name a
+      slot of their own (`extraBody`) is left as it is.
+    - *The wait of item 426 is gone*, and `SideRequest.Settle` with it:
+      nothing in gnosh asks a server how it is getting on with a request
+      that was dropped, which is what kept the server from dropping it.
+    Not done: a request that is stopped before any look at the server has
+    seen it, in a conversation whose place is not known (the first seconds
+    of a session's first request), is followed as before; so is a prompt
+    suggestion that gave way, whose slot the server lets go at once.

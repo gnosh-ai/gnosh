@@ -273,7 +273,10 @@ Built:
   server. It says so in one line when that is done. It does this only
   while nothing else is read or answered on the server and a slot stands
   empty, and a reading stops for a prompt you send or for anybody else's
-  request: your prompt then goes on from what was read so far. The file is
+  request: your prompt then goes on from what was read so far. So does a
+  prompt you send after you stopped a turn while the server was reading:
+  it names the slot the server was reading in, and is held for it. The
+  file is
   as large as the model's memory of the conversation (gigabytes, for a
   long one and a large model); it is written again only when the
   conversation has grown by 2,000 tokens, and it stays in the server's

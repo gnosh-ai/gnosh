@@ -333,6 +333,9 @@ type live struct {
 	// idle, and the reading it does by itself when the server has lost
 	// the conversation (reread.go).
 	reread rereader
+	// stopped is the last request of the session's own that was stopped,
+	// whose slot the next request names (slotname.go).
+	stopped stopNote
 	// sandboxed says the session's commands run in the sandbox, whose
 	// proxy and folders are the session's own: a restart then carries none
 	// of them over (handover.go). handoverTaken says the session took the
@@ -411,6 +414,8 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 		types:       map[string]string{},
 		maxTurns:    st.inv.MaxTurns,
 	}
+	// (No slot of a model server is known yet: slotname.go.)
+	l.load.slot, l.reread.at, l.stopped.slot = -1, -1, -1
 	l.ctx, l.cancel = context.WithCancel(context.Background())
 	defer func() {
 		if err != nil {
@@ -1482,6 +1487,7 @@ func (l *live) deliver(ev any) {
 	}
 	l.loadMoment(ev)
 	l.rereadMoment(ev)
+	l.stopMoment(ev)
 	l.statusPoke(ev)
 	l.relayEvent(ev)
 	// A command may have moved to the background, or one there may have

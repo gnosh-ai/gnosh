@@ -107,9 +107,6 @@ type Options struct {
 	// tokens, it reads to the server again by itself; zero means 20000.
 	RereadLook  time.Duration
 	RereadLeast int
-	// RereadPause is how long a reading that was stopped says nothing to
-	// the server before each look at it; zero means a second and a half.
-	RereadPause time.Duration
 	// SlotSaveAfter is how long a session rests before its model server
 	// is asked to write the conversation's slot to its disk (slotfile.go);
 	// zero means five minutes.

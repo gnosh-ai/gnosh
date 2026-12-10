@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -185,7 +186,6 @@ func lastCount(m *apptest.Model) int {
 func rereading(o *Options) {
 	o.RereadLook = 20 * time.Millisecond
 	o.RereadLeast = 1
-	o.RereadPause = 20 * time.Millisecond
 }
 
 // What the session says when it has read its conversation to the server.
@@ -328,47 +328,42 @@ func TestRereadAfterTheSessionIsOpenedAgain(t *testing.T) {
 
 // A reading the session does by itself gives way at once: to a request of
 // somebody else's that turns up on the server, and to a prompt the person
-// sends. Neither is said. A server works on for a moment at a request
-// whose asker has gone, and the person's prompt is sent when the server
-// has let go of the reading: it then finds what was read so far, where
-// one sent at once is given another slot and read from its first token.
-//
-// The wait for the server is a quiet one: a server that is asked for its
-// slots several times a second does not come to see that an asker has
-// gone, and reads on to the end (rereadLetGoPause).
+// sends. Neither is said. The person's prompt names the slot the reading
+// is in, so that the server holds it until that slot is free and goes on
+// there from what was read: a server works on for a moment at a request
+// whose asker has gone, and a request it placed in that moment would be
+// read from its first token in another slot (slotname.go).
 func TestRereadGivesWay(t *testing.T) {
 	w := apptest.NewWorld(t, apptest.Reply{Text: "Hi."})
 	hold := make(chan struct{})
 	t.Cleanup(func() { close(hold) })
 	var mu sync.Mutex
 	var (
-		others   bool          // a request of another session's is at work
-		inflight int           // readings whose asker is still there
-		gone     time.Time     // when the asker of the last reading went away
-		lag      time.Duration // how long the server works on at a reading after that
-		turnAt   time.Time     // when the request of the person's prompt came
-		asked    int           // how often the server was asked for its slots between the two
+		others   bool             // a request of another session's is at work
+		inflight int              // readings whose asker is still there
+		gone     bool             // a reading was dropped, and left what it had read in its slot
+		looks    int              // how often the server was asked for its slots
+		prompts  []map[string]any // the requests of the person's prompts after the first
 	)
 	arrived := make(chan int, 16)
 	left := make(chan struct{}, 16)
+	// The conversation's readings are in slot 1, another session's request
+	// in slot 2.
 	w.Model.SetSlots(func() []apptest.Slot {
 		mu.Lock()
 		defer mu.Unlock()
-		if lag > 0 && inflight == 0 && turnAt.IsZero() {
-			asked++
-		}
-		mine := apptest.Slot{Prompt: 53}
+		looks++
+		mine, other := apptest.Slot{}, apptest.Slot{}
 		switch {
-		case inflight > 0 || !gone.IsZero() && time.Now().Before(gone.Add(lag)):
+		case inflight > 0:
 			mine = apptest.Slot{Busy: true, Prompt: 2048, Processed: 1000}
-		case !gone.IsZero():
-			// What a reading that was stopped left in its slot.
+		case gone:
 			mine = apptest.Slot{Prompt: 1000}
 		}
 		if others {
-			return []apptest.Slot{mine, {Busy: true, Prompt: 900, Processed: 100}, {}}
+			other = apptest.Slot{Busy: true, Prompt: 900, Processed: 100}
 		}
-		return []apptest.Slot{mine, {}, {}}
+		return []apptest.Slot{{Prompt: 53}, mine, other}
 	})
 	w.Model.Respond(func(n int, r apptest.Request) *apptest.Reply {
 		switch {
@@ -376,7 +371,7 @@ func TestRereadGivesWay(t *testing.T) {
 			return nil
 		case !isReading(r):
 			mu.Lock()
-			turnAt = time.Now()
+			prompts = append(prompts, r.JSON)
 			mu.Unlock()
 			return &apptest.Reply{Text: "Sure."}
 		}
@@ -391,17 +386,13 @@ func TestRereadGivesWay(t *testing.T) {
 			Gone: func() {
 				mu.Lock()
 				inflight--
-				gone = time.Now()
+				gone = true
 				mu.Unlock()
 				left <- struct{}{}
 			},
 		}
 	})
-	const pause = 300 * time.Millisecond
-	s := sitWith(t, w, func(o *Options) {
-		rereading(o)
-		o.RereadPause = pause
-	})
+	s := sitWith(t, w, rereading)
 	s.typeLine("say hi")
 	s.see("Hi.")
 	wait := func(ch <-chan struct{}, what string) {
@@ -433,34 +424,126 @@ func TestRereadGivesWay(t *testing.T) {
 	mu.Unlock()
 	began("after the other request had gone")
 
-	// The person's prompt. The server works on at the reading for 400ms
-	// after the session has dropped it; the session says nothing to it for
-	// 300ms, and then asks every 300ms.
+	// The session has seen which slot the reading is in when the server
+	// has answered two looks since the reading came.
 	mu.Lock()
-	lag = 400 * time.Millisecond
-	reading := inflight
+	seen := looks
 	mu.Unlock()
-	if reading != 1 || len(left) != 0 {
-		t.Fatalf("before the prompt %d readings are under way and %d more were dropped, want the one reading and none dropped", reading, len(left))
+	deadline := time.Now().Add(patience)
+	for {
+		mu.Lock()
+		n, reading := looks, inflight
+		mu.Unlock()
+		if n >= seen+2 {
+			if reading != 1 || len(left) != 0 {
+				t.Fatalf("before the prompt %d readings are under way and %d more were dropped, want the one reading and none dropped", reading, len(left))
+			}
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the session stopped looking at its server while it read to it")
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
+
+	// The person's prompt: the reading is dropped, and the prompt names
+	// the reading's slot.
 	s.typeLine("and again")
 	s.see("Sure.")
+	wait(left, "the reading went on beside the person's prompt")
 	mu.Lock()
-	free := gone.Add(lag)
-	early, lead := gone.IsZero() || turnAt.Before(free), free.Sub(turnAt)
-	asks := asked
+	sent := append([]map[string]any(nil), prompts...)
 	mu.Unlock()
-	if early {
-		t.Errorf("the prompt was sent %s before the server had let go of the reading", lead.Round(time.Millisecond))
+	if len(sent) != 1 {
+		t.Fatalf("the person's prompt was sent as %d requests, want one", len(sent))
 	}
-	// Two looks, 300ms and 600ms after the reading was dropped, and at
-	// most one that was under way when it was: a session that went on
-	// asking as it does while it reads would have asked twenty times.
-	if asks < 1 || asks > 4 {
-		t.Errorf("the server was asked for its slots %d times while it let go of the reading, want two or three", asks)
+	if slot, ok := sent[0]["id_slot"].(float64); !ok || slot != 1 {
+		t.Errorf("the prompt that stopped the reading names slot %v, want slot 1, where the reading was", sent[0]["id_slot"])
 	}
 	if out := s.out.String(); strings.Contains(out, rereadSaid) {
 		t.Errorf("a reading that gave way was said to be done:\n%s", out)
+	}
+}
+
+// The request that follows one the person stopped names the slot the
+// stopped one was in, the conversation's own: the server holds it until
+// that slot is free, where it would else give it another and read the
+// conversation there from its first token. It is the one request: the
+// next is placed by the server again.
+func TestRequestAfterAStoppedOneNamesItsSlot(t *testing.T) {
+	w := apptest.NewWorld(t, apptest.Reply{Text: "Hi."})
+	hold := make(chan struct{})
+	t.Cleanup(func() { close(hold) })
+	var mu sync.Mutex
+	var bodies []map[string]any
+	looks := 0
+	// The conversation is in slot 1.
+	w.Model.SetSlots(func() []apptest.Slot {
+		mu.Lock()
+		looks++
+		mu.Unlock()
+		return []apptest.Slot{{Prompt: 53}, {Prompt: lastCount(w.Model)}, {}}
+	})
+	came := make(chan struct{}, 4)
+	w.Model.Respond(func(n int, r apptest.Request) *apptest.Reply {
+		mu.Lock()
+		bodies = append(bodies, r.JSON)
+		mu.Unlock()
+		switch n {
+		case 0:
+			return nil
+		case 1:
+			// The request the person stops.
+			return &apptest.Reply{Text: "This answer never ends.", Hold: hold, Arrived: func() { came <- struct{}{} }}
+		}
+		return &apptest.Reply{Text: "Sure."}
+	})
+	s := sitWith(t, w, rereading)
+	s.typeLine("say hi")
+	s.see("Hi.")
+	s.see("-- done in ")
+	// The session learns where its conversation is at its first look after
+	// the turn: the server has then answered a look or two.
+	deadline := time.Now().Add(patience)
+	for {
+		mu.Lock()
+		n := looks
+		mu.Unlock()
+		if n >= 2 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the session never looked at its server after the turn")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	time.Sleep(50 * time.Millisecond)
+
+	s.typeLine("tell me a long story")
+	select {
+	case <-came:
+	case <-time.After(patience):
+		t.Fatal("the second turn's request never came")
+	}
+	s.signals <- os.Interrupt
+	s.see("-- stopped in ")
+	s.typeLine("a short one then")
+	s.see("Sure.")
+	s.see("-- done in ")
+	s.typeLine("and another")
+	s.see("Sure.")
+	s.see("-- done in ")
+
+	mu.Lock()
+	sent := append([]map[string]any(nil), bodies...)
+	mu.Unlock()
+	if len(sent) != 4 {
+		t.Fatalf("the server was sent %d requests, want four", len(sent))
+	}
+	for i, want := range []any{nil, nil, float64(1), nil} {
+		if got := sent[i]["id_slot"]; got != want {
+			t.Errorf("request %d names slot %v, want %v", i, got, want)
+		}
 	}
 }
 

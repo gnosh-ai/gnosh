@@ -59,15 +59,6 @@ type SideRequest struct {
 	// elsewhere the request waits its turn as any other. It does not give
 	// way, and cannot be a Session request.
 	Beside bool
-	// Settle, when not nil, is called when the request was stopped after
-	// it had been sent and before its answer had ended (it gave way, or
-	// its context ended), while it still has its turn at the model. A
-	// model server works on for a moment at a request whose asker has
-	// gone, and its slot is not free until then: the session's own
-	// request, sent in that moment, is given another slot and read from
-	// its first token. So a request that may be long in the reading waits
-	// here until the server has let go of it. ctx ends with the session.
-	Settle func(ctx context.Context)
 }
 
 // SideResult is the answer to a SideRequest.
@@ -364,14 +355,6 @@ func (a *Agent) sideOnce(ctx context.Context, sr SideRequest, purpose string, m 
 			ans.err = tctx.Err()
 		}
 		t.Stop()
-	}
-	if sr.Settle != nil && ans.err != nil && tctx.Err() != nil {
-		// The request was stopped before its answer had ended. (It is
-		// asked after the wait and not inside it, so that a request
-		// which failed by itself in the moment it was stopped settles
-		// too.) It settles before the turn at the model is given up: the
-		// request this one gave way to goes out after.
-		sr.Settle(a.root)
 	}
 	res.Usage, res.Duration = ans.usage, a.clock.Now().Sub(began)
 	a.mu.Lock()

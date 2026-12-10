@@ -765,6 +765,12 @@ stopped unawares is covered too; when the file is written and when it is
 loaded; the five minutes and the 2,000 tokens; that a server with several
 models is never made to load one; the lines said; and the switch.
 
+Set the same day without a new word of his, from those trials and from
+another session's pointing at the turn that is stopped when he types while
+the session works on its own: the request that follows a stopped one names
+the slot the stopped one was in (`spec/DECISIONS.md` item 428). Claude's
+own: all of it.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

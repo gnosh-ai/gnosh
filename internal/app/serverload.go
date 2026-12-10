@@ -40,6 +40,9 @@ type ServerLoadEvent struct {
 type loadWatch struct {
 	mu   sync.Mutex
 	stop chan struct{}
+	// slot is the slot the looks took for the request that is out, or
+	// that was out last: -1 for none (slotname.go).
+	slot int
 }
 
 // How long a request waits before the server is first asked, and how
@@ -82,7 +85,7 @@ func (l *live) watchLoad(ev *agent.RequestEvent) {
 	}
 	stop := make(chan struct{})
 	l.load.mu.Lock()
-	l.load.stop = stop
+	l.load.stop, l.load.slot = stop, -1
 	l.load.mu.Unlock()
 	model, estimate := ev.Model, ev.Estimate
 	go func() {
@@ -111,6 +114,11 @@ func (l *live) watchLoad(ev *agent.RequestEvent) {
 				return
 			default:
 			}
+			l.load.mu.Lock()
+			if l.load.stop == stop {
+				l.load.slot = seen.slot
+			}
+			l.load.mu.Unlock()
 			if text != shown {
 				shown = text
 				l.deliver(&ServerLoadEvent{Text: text})

@@ -48,21 +48,17 @@ import (
 // other request that turns up on the server, another session's say, since
 // a long reading in one slot holds up the others. A server works on for a
 // moment at a request whose asker has gone, so a reading that was stopped
-// waits until the server has let go of it, and the prompt it gave way to
-// goes out after: that prompt then finds what was read so far, where one
-// sent at once is given another slot and read from its first token.
+// leaves its slot at work for that moment, and the prompt it gave way to
+// must not be given another: it would be read there from its first token.
 //
-// The wait is a quiet one. A llama.cpp server looks whether an asker has
-// gone only when it has had nothing to say to anybody for a second, and an
-// answer to "what do your slots hold?" is something said: a server asked
-// that four times a second read a prompt to its end, three minutes after
-// its asker had gone, and one asked every second and a half stopped within
-// three seconds (llama.cpp build 11714, 10 December 2026). So the session
-// says nothing for a second and a half, and then asks as seldom. And the
-// wait is as long as the server takes: where it cannot be made to stop, it
-// reads on to the end, which is no loss, since the prompt that waits would
-// have had the same tokens read for itself; the person is shown how far the
-// server has come.
+// That prompt does not wait in the session. It names the slot the reading
+// is in, and the server holds it until the slot is free (slotname.go): a
+// server looks whether an asker has gone only when it has had nothing to
+// say to anybody for a second, so a session that asked it how it was
+// getting on would keep it from ever seeing that the reading was dropped
+// (llama.cpp build 11714, 10 December 2026: asked for its slots four times
+// a second, a server read a prompt to its end, three minutes after its
+// asker had gone).
 //
 // The reading never takes a slot that holds a conversation, and never
 // names a model to a server that would have to load it, and put another
@@ -98,16 +94,6 @@ const (
 	// conversation takes many seconds.
 	rereadWatch   = 3 * time.Second
 	rereadAskBusy = 30 * time.Second
-	// rereadLetGoPause is how long a reading that was stopped says nothing
-	// to the server before it looks whether the server has let go of it,
-	// and between two such looks (Options.RereadPause): more than the
-	// second of silence after which a server looks for an asker that has
-	// gone. rereadLetGoMost is how long it waits in all when it knows the
-	// reading's slot, in which the server may have to read to the end, and
-	// rereadLetGoBlind when it does not know the slot.
-	rereadLetGoPause = 1500 * time.Millisecond
-	rereadLetGoMost  = 10 * time.Minute
-	rereadLetGoBlind = 15 * time.Second
 )
 
 // rereader is the session's looking at its model server, and the reading
@@ -116,8 +102,10 @@ type rereader struct {
 	mu sync.Mutex
 	// timer looks again while the session lives.
 	timer *time.Timer
-	// running says a reading is under way.
+	// running says a reading is under way, and at which slot it is in, as
+	// far as the session knows: -1 when it does not (slotname.go).
 	running bool
+	at      int
 	// place is where the server holds the conversation, as far as the
 	// session knows.
 	place serverPlace
@@ -286,14 +274,6 @@ func (l *live) rereadFrom() int {
 	return rereadLeast
 }
 
-// rereadPause is rereadLetGoPause, or what the program was given.
-func (l *live) rereadPause() time.Duration {
-	if d := l.p.o.RereadPause; d > 0 {
-		return d
-	}
-	return rereadLetGoPause
-}
-
 // watchReread has the session look at its model server from time to time
 // while it lives.
 func (l *live) watchReread() {
@@ -454,19 +434,23 @@ func (l *live) rereadNow(ctx context.Context, a *agent.Agent, lr core.LoadReport
 	}
 	rctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
-	// The slot the reading is in: the one at work, once the server has
-	// shown one alone at work. settling is closed when the reading was
-	// stopped: the server is then asked by the wait alone (rereadLetGo).
-	var mu sync.Mutex
-	mine := -1
-	settling := make(chan struct{})
+	// The slot the reading is in: the empty one a server gives a request
+	// that is like nothing it holds (or the one the file was loaded into),
+	// and then the one at work, once the server has shown one alone at
+	// work. A request that stops the reading names it (slotname.go).
+	r.mu.Lock()
+	r.at = free
+	r.mu.Unlock()
+	defer func() {
+		r.mu.Lock()
+		r.at = -1
+		r.mu.Unlock()
+	}()
 	go func() {
 		pause := min(rereadWatch, l.rereadEvery())
 		for {
 			select {
 			case <-rctx.Done():
-				return
-			case <-settling:
 				return
 			case <-time.After(pause):
 			}
@@ -487,9 +471,9 @@ func (l *live) rereadNow(ctx context.Context, a *agent.Agent, lr core.LoadReport
 				stop(errOthersAtWork)
 				return
 			case busy == 1:
-				mu.Lock()
-				mine = at
-				mu.Unlock()
+				r.mu.Lock()
+				r.at = at
+				r.mu.Unlock()
 			}
 		}
 	}()
@@ -497,13 +481,6 @@ func (l *live) rereadNow(ctx context.Context, a *agent.Agent, lr core.LoadReport
 	l.flog.logf("reread", "the model server does not hold this conversation: reading it to the server (about %s tokens)", kTokens(used))
 	res, err := a.Side(rctx, agent.SideRequest{
 		Purpose: "reread", Session: true, Yield: true, Prompt: l.texts.Reread(), MaxTokens: 1, Timeout: rereadMost,
-		Settle: func(sctx context.Context) {
-			close(settling)
-			mu.Lock()
-			at := mine
-			mu.Unlock()
-			l.rereadLetGo(sctx, a, lr, model, at, used)
-		},
 	})
 	if err != nil && !errors.Is(err, agent.ErrCutOff) {
 		l.flog.logf("reread", "the reading ended early: %v", firstErr(context.Cause(rctx), err))
@@ -530,67 +507,6 @@ func (l *live) rereadNow(ctx context.Context, a *agent.Agent, lr core.LoadReport
 		// The server had the conversation after all, in a slot the
 		// session did not take for its own.
 		l.flog.logf("reread", "the model server had the conversation: it read %s tokens of %s anew", kTokens(anew), kTokens(whole))
-	}
-}
-
-// rereadLetGo waits, for a reading that was stopped, until the model
-// server has let go of it: the slot at, which the reading was seen in, is
-// at work no more. It says nothing to the server for rereadLetGoPause
-// first, and between its looks, so that the server comes to see that the
-// asker has gone (see the top of this file). A server that does not stop
-// reads to the end, and is waited for: while a turn of the session's waits
-// behind it, the person is shown how far the server has come.
-//
-// When the reading was stopped before it was seen in a slot (at is -1),
-// the wait is for fewer slots at work than at its first look, and a short
-// one. A server that does not answer is not waited for.
-func (l *live) rereadLetGo(ctx context.Context, a *agent.Agent, lr core.LoadReporter, model string, at, used int) {
-	most := rereadLetGoMost
-	if at < 0 {
-		most = rereadLetGoBlind
-	}
-	ctx, cancel := context.WithTimeout(ctx, most)
-	defer cancel()
-	pause := l.rereadPause()
-	first, shown := -1, false
-	defer func() {
-		if shown {
-			l.deliver(&ServerLoadEvent{})
-		}
-	}()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(pause):
-		}
-		load, err := lr.Load(ctx, model)
-		if err != nil {
-			return
-		}
-		busy := 0
-		for _, s := range load.Slots {
-			if s.Busy {
-				busy++
-			}
-		}
-		switch {
-		case busy == 0:
-			return
-		case at >= 0:
-			if at >= len(load.Slots) || !load.Slots[at].Busy {
-				return
-			}
-			if a.State().Busy {
-				s := load.Slots[at]
-				l.deliver(&ServerLoadEvent{Text: "the server is still at the reading this session had begun: " + kTokens(s.Read) + " of about " + kTokens(max(used, s.Prompt)) + " tokens"})
-				shown = true
-			}
-		case first < 0:
-			first = busy
-		case busy < first:
-			return
-		}
 	}
 }
 
