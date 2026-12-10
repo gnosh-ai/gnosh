@@ -7262,3 +7262,33 @@ or kept with the reason said (27).
     reading; the line has none. Not done: on a server with no slot free
     the conversation waits for the person's prompt, as before, and a
     session tells a slot of its own from another's by its count alone.
+
+425. **A session that is taken up again says its name at once, so its
+    terminal's title comes back.** Jae, 10 December 2026: "the gnosh
+    session name should be nameable with rename, and should appear in the
+    title for the terminal tab like claude code does." Both were built:
+    /rename names a session, a session is named after its first prompt,
+    and the interface sets the terminal's title to "gnosh: " and the name
+    whenever the name changes. What he saw was a list of his running
+    sessions that could not tell them apart: the tmux panes they ran in
+    carried the machine's name, not the session's.
+
+    Tried with release 1 inside tmux: the title is set after the first
+    prompt and after /rename, and it is gone after /restart, after a
+    start in a newer gnosh, and when the session is opened again with -c.
+    The name was told to the interface when it changed and, at a start,
+    only when --name gave one. A session that starts again has its name
+    already, so nothing changed, nothing was told, and the interface that
+    closed had put back the title the terminal had before it. A session
+    that runs for days starts again with every build, so its title was
+    the machine's name most of the time.
+
+    Now the start tells the interface the name a session has from before
+    when the command line gives none, and the same code path sets the
+    status line's part and the title. A session made new by /clear has
+    no name and says none.
+
+    Not gnosh's to mend, and said to him: a terminal multiplexer shows a
+    pane's title in the terminal's own tab only when it is set to (tmux:
+    set-titles on, with the pane's title as its string), which is his
+    machines' setting.

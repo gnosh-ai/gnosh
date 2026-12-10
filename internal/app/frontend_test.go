@@ -380,6 +380,55 @@ func TestShowPastOnResume(t *testing.T) {
 	has(t, "a command run in a session opened with -c", toolResult(t, w, len(w.Model.Requests())-1, "c1"), "restarted=unset")
 }
 
+// A session that is taken up again says its name at once: the one it was
+// given, or else the one gnosh gave it after its first prompt. The interface
+// writes it on the status line and sets the terminal's title by it. Only a
+// name given on the command line was said at the start, so a session that
+// had started again (/restart, a newer gnosh, -c) showed no name, and its
+// terminal went back to the title it had before gnosh (Jae, 10 December
+// 2026: the name "should appear in the title for the terminal tab like
+// claude code does").
+func TestSessionTakenUpAgainSaysItsName(t *testing.T) {
+	w := apptest.NewWorld(t, apptest.Reply{Text: "Swept."})
+	_, r := attach(t, w, nil, func(ctx context.Context, c SessionControls, f *scripted) int {
+		if _, err := c.Submit(agent.Prompt{Text: "sweep the hallway"}); err != nil {
+			t.Errorf("Submit: %v", err)
+		}
+		_ = c.Wait(ctx)
+		c.Quit("prompt_input_exit")
+		return 0
+	})
+	r.wantCode(t, 0)
+	named := func(args ...string) string {
+		t.Helper()
+		var got string
+		front, r := attach(t, w, nil, func(ctx context.Context, c SessionControls, f *scripted) int {
+			got = c.Status()["session"]
+			c.Quit("prompt_input_exit")
+			return 0
+		}, args...)
+		r.wantCode(t, 0)
+		if got != "" {
+			// The interface hears it as an event, which is what it sets the
+			// terminal's title by.
+			find(front, "the session's name as a status event", func(e *StatusEvent) bool { return e.StatusFacts()["session"] == got })
+		}
+		return got
+	}
+	if got := named("-c"); got != "sweep the hallway" {
+		t.Errorf("a session opened again says its name is %q, want the one it got after its first prompt", got)
+	}
+	if got := named("-c", "-n", "Hallway"); got != "Hallway" {
+		t.Errorf("a session opened again with a name given says its name is %q, want the one given", got)
+	}
+	if got := named("-c"); got != "Hallway" {
+		t.Errorf("after it was given a name, the session says its name is %q", got)
+	}
+	if got := named(); got != "" {
+		t.Errorf("a new session says its name is %q before it has one", got)
+	}
+}
+
 // A command of several lines is asked about as it is written: the prompt
 // mark on each line where a command starts, the text of a here-document
 // set under its first line, tabs as tabs, and every other control

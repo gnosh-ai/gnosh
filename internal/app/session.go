@@ -704,8 +704,22 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 	if l.cfg.Switches.DebugPage.V {
 		l.debugPage = startDebugPage(l)
 	}
-	if name := strings.TrimSpace(l.inv.Name); name != "" && l.source != "clear" {
-		l.setStatus("session", name)
+	// The session's name, for the status line and the terminal's title: the
+	// one given with --name, or else the one a session that is taken up
+	// again has from before, by /rename or after its first prompt. (Only
+	// --name was said here, so a session that had started again, after
+	// /restart, in a newer gnosh or with -c, showed no name, and its
+	// terminal went back to the title it had before gnosh. Jae, 10
+	// December 2026: the name "should appear in the title for the terminal
+	// tab like claude code does".)
+	if l.source != "clear" {
+		name := strings.TrimSpace(l.inv.Name)
+		if name == "" && l.ts != nil {
+			name, _ = l.title()
+		}
+		if name != "" {
+			l.setStatus("session", name)
+		}
 	}
 	for _, c := range l.contribs {
 		if c.c.Ready != nil {

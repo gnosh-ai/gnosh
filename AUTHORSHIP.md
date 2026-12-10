@@ -722,6 +722,20 @@ said; the hour's rest, and the rule for a server whose counts cannot be
 gone by; that a session opened again reads too; the one line it says; and
 the switch.
 
+The next day, 10 December 2026, after a list of his running sessions had
+shown both under his machine's name:
+
+> the gnosh session name should be nameable with rename, and should appear in the title for the terminal tab like claude code does.
+
+Set: a session that is taken up again says its name at once, so its
+terminal's title comes back (`spec/DECISIONS.md` item 425). His part: what
+it should do, and Claude Code as the measure. Both things he asked for
+existed; Claude's part was finding why he did not see them, by running the
+release inside tmux on another machine: the title is lost at every start
+of a session that already has its name. And the cure, one place at the
+start. The other half, that tmux passes a pane's title on to the tab only
+when set to, is a setting of his machines and went to him as a script.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude
