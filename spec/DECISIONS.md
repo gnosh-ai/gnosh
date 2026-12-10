@@ -7292,3 +7292,42 @@ or kept with the reason said (27).
     pane's title in the terminal's own tab only when it is set to (tmux:
     set-titles on, with the pane's title as its string), which is his
     machines' setting.
+
+426. **A reading that was stopped is waited for quietly, and for as long as
+    the server is at it.** Item 424 had a stopped reading keep its turn at
+    the model until the server had let go of it, asked the server for its
+    slots four times a second meanwhile, and gave up after thirty seconds.
+    On 10 December 2026 this was tried against a llama.cpp server of the
+    build Jae's machines run (11714), on a test machine. (The server was
+    there for another trial: asked whether the keeping of a conversation
+    on a server's disk should be built, and tried on a small server
+    there, he had said "yes".) The premise held, and both halves of the
+    wait were wrong:
+    - *The premise.* A prompt sent at once after its conversation's
+      reading was stopped was read from its first token in five trials of
+      five, in another slot, whose conversation it put out ("selected slot
+      by LRU, n_tokens = 5363"). Sent when the slot was idle again, it
+      went on from what was read, in two of two.
+    - *Asking keeps the server from stopping.* The server looks whether an
+      asker has gone only when it has had nothing to say to anybody for a
+      second, and an answer about its slots is something said. Asked four
+      times a second it read the prompt to its end, 199 seconds after the
+      asker had gone. Asked every second and a half, or after two seconds
+      of silence, it stopped within three seconds. So the wait now says
+      nothing for a second and a half before each look, and the looks the
+      session takes while it reads end when the reading is stopped.
+    - *Thirty seconds was the wrong end.* A server that cannot be made to
+      stop (another request's answer is being written, so there is always
+      something said) reads to the end. Giving up on it sent the prompt
+      into another slot, to be read anew beside it. Waiting for it costs
+      nothing: the prompt that waits would have had the same tokens read
+      for itself. The wait is now as long as the server is at the reading
+      (ten minutes at most; fifteen seconds when the session does not know
+      which slot the reading was in), and the person is shown how far the
+      server has come: "the server is still at the reading this session
+      had begun: 80k of about 97.6k tokens".
+    What was pushed as item 424 on 9 December was in no release. Not done:
+    the same holds for any request that is stopped and followed at once by
+    another of the same conversation (a turn stopped with Esc and typed
+    again within seconds, a prompt suggestion that gave way); those are
+    sent as before.

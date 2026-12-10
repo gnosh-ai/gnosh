@@ -107,6 +107,9 @@ type Options struct {
 	// tokens, it reads to the server again by itself; zero means 20000.
 	RereadLook  time.Duration
 	RereadLeast int
+	// RereadPause is how long a reading that was stopped says nothing to
+	// the server before each look at it; zero means a second and a half.
+	RereadPause time.Duration
 	// HandsOver, when not nil, says whether the program file at program
 	// takes the session's background commands over when gnosh starts again
 	// from it (handover.go): nil when it does. A session asks before a

@@ -185,6 +185,7 @@ func lastCount(m *apptest.Model) int {
 func rereading(o *Options) {
 	o.RereadLook = 20 * time.Millisecond
 	o.RereadLeast = 1
+	o.RereadPause = 20 * time.Millisecond
 }
 
 // What the session says when it has read its conversation to the server.
@@ -331,6 +332,10 @@ func TestRereadAfterTheSessionIsOpenedAgain(t *testing.T) {
 // whose asker has gone, and the person's prompt is sent when the server
 // has let go of the reading: it then finds what was read so far, where
 // one sent at once is given another slot and read from its first token.
+//
+// The wait for the server is a quiet one: a server that is asked for its
+// slots several times a second does not come to see that an asker has
+// gone, and reads on to the end (rereadLetGoPause).
 func TestRereadGivesWay(t *testing.T) {
 	w := apptest.NewWorld(t, apptest.Reply{Text: "Hi."})
 	hold := make(chan struct{})
@@ -342,12 +347,16 @@ func TestRereadGivesWay(t *testing.T) {
 		gone     time.Time     // when the asker of the last reading went away
 		lag      time.Duration // how long the server works on at a reading after that
 		turnAt   time.Time     // when the request of the person's prompt came
+		asked    int           // how often the server was asked for its slots between the two
 	)
 	arrived := make(chan int, 16)
 	left := make(chan struct{}, 16)
 	w.Model.SetSlots(func() []apptest.Slot {
 		mu.Lock()
 		defer mu.Unlock()
+		if lag > 0 && inflight == 0 && turnAt.IsZero() {
+			asked++
+		}
 		mine := apptest.Slot{Prompt: 53}
 		switch {
 		case inflight > 0 || !gone.IsZero() && time.Now().Before(gone.Add(lag)):
@@ -388,7 +397,11 @@ func TestRereadGivesWay(t *testing.T) {
 			},
 		}
 	})
-	s := sitWith(t, w, rereading)
+	const pause = 300 * time.Millisecond
+	s := sitWith(t, w, func(o *Options) {
+		rereading(o)
+		o.RereadPause = pause
+	})
 	s.typeLine("say hi")
 	s.see("Hi.")
 	wait := func(ch <-chan struct{}, what string) {
@@ -421,7 +434,8 @@ func TestRereadGivesWay(t *testing.T) {
 	began("after the other request had gone")
 
 	// The person's prompt. The server works on at the reading for 400ms
-	// after the session has dropped it.
+	// after the session has dropped it; the session says nothing to it for
+	// 300ms, and then asks every 300ms.
 	mu.Lock()
 	lag = 400 * time.Millisecond
 	reading := inflight
@@ -434,9 +448,16 @@ func TestRereadGivesWay(t *testing.T) {
 	mu.Lock()
 	free := gone.Add(lag)
 	early, lead := gone.IsZero() || turnAt.Before(free), free.Sub(turnAt)
+	asks := asked
 	mu.Unlock()
 	if early {
 		t.Errorf("the prompt was sent %s before the server had let go of the reading", lead.Round(time.Millisecond))
+	}
+	// Two looks, 300ms and 600ms after the reading was dropped, and at
+	// most one that was under way when it was: a session that went on
+	// asking as it does while it reads would have asked twenty times.
+	if asks < 1 || asks > 4 {
+		t.Errorf("the server was asked for its slots %d times while it let go of the reading, want two or three", asks)
 	}
 	if out := s.out.String(); strings.Contains(out, rereadSaid) {
 		t.Errorf("a reading that gave way was said to be done:\n%s", out)

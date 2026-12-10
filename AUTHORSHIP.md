@@ -736,6 +736,20 @@ of a session that already has its name. And the cure, one place at the
 start. The other half, that tmux passes a pane's title on to the tab only
 when set to, is a setting of his machines and went to him as a script.
 
+On 10 December 2026, asked whether the keeping of a conversation on a
+model server's disk should be built into gnosh, and whether a small
+llama.cpp server might be run on a test machine to try it, he said:
+
+> yes
+
+Set first, from what that server showed of item 424: a reading that was
+stopped is waited for quietly, and for as long as the server is at it
+(`spec/DECISIONS.md` item 426). His: the leave to run the server. Claude's
+own: trying on it what item 424 had taken for granted, what the trials
+showed (a server that is asked for its slots several times a second does
+not come to see that an asker has gone; a prompt sent before the slot is
+idle is read from its first token), and the wait as it now is.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

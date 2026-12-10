@@ -52,6 +52,18 @@ import (
 // goes out after: that prompt then finds what was read so far, where one
 // sent at once is given another slot and read from its first token.
 //
+// The wait is a quiet one. A llama.cpp server looks whether an asker has
+// gone only when it has had nothing to say to anybody for a second, and an
+// answer to "what do your slots hold?" is something said: a server asked
+// that four times a second read a prompt to its end, three minutes after
+// its asker had gone, and one asked every second and a half stopped within
+// three seconds (llama.cpp build 11714, 10 December 2026). So the session
+// says nothing for a second and a half, and then asks as seldom. And the
+// wait is as long as the server takes: where it cannot be made to stop, it
+// reads on to the end, which is no loss, since the prompt that waits would
+// have had the same tokens read for itself; the person is shown how far the
+// server has come.
+//
 // The reading never takes a slot that holds a conversation, and never
 // names a model to a server that would have to load it, and put another
 // out, to answer. After a reading of a conversation's worth the session
@@ -86,11 +98,16 @@ const (
 	// conversation takes many seconds.
 	rereadWatch   = 3 * time.Second
 	rereadAskBusy = 30 * time.Second
-	// rereadLetGo is how long a reading that was stopped waits for the
-	// server to let go of it, and rereadLetGoLook the pause between its
-	// looks.
-	rereadLetGo     = 30 * time.Second
-	rereadLetGoLook = 250 * time.Millisecond
+	// rereadLetGoPause is how long a reading that was stopped says nothing
+	// to the server before it looks whether the server has let go of it,
+	// and between two such looks (Options.RereadPause): more than the
+	// second of silence after which a server looks for an asker that has
+	// gone. rereadLetGoMost is how long it waits in all when it knows the
+	// reading's slot, in which the server may have to read to the end, and
+	// rereadLetGoBlind when it does not know the slot.
+	rereadLetGoPause = 1500 * time.Millisecond
+	rereadLetGoMost  = 10 * time.Minute
+	rereadLetGoBlind = 15 * time.Second
 )
 
 // rereader is the session's looking at its model server, and the reading
@@ -261,6 +278,14 @@ func (l *live) rereadFrom() int {
 	return rereadLeast
 }
 
+// rereadPause is rereadLetGoPause, or what the program was given.
+func (l *live) rereadPause() time.Duration {
+	if d := l.p.o.RereadPause; d > 0 {
+		return d
+	}
+	return rereadLetGoPause
+}
+
 // watchReread has the session look at its model server from time to time
 // while it lives.
 func (l *live) watchReread() {
@@ -376,14 +401,18 @@ func (l *live) rereadNow(ctx context.Context, a *agent.Agent, lr core.LoadReport
 	rctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
 	// The slot the reading is in: the one at work, once the server has
-	// shown one alone at work.
+	// shown one alone at work. settling is closed when the reading was
+	// stopped: the server is then asked by the wait alone (rereadLetGo).
 	var mu sync.Mutex
 	mine := -1
+	settling := make(chan struct{})
 	go func() {
 		pause := min(rereadWatch, l.rereadEvery())
 		for {
 			select {
 			case <-rctx.Done():
+				return
+			case <-settling:
 				return
 			case <-time.After(pause):
 			}
@@ -415,10 +444,11 @@ func (l *live) rereadNow(ctx context.Context, a *agent.Agent, lr core.LoadReport
 	res, err := a.Side(rctx, agent.SideRequest{
 		Purpose: "reread", Session: true, Yield: true, Prompt: l.texts.Reread(), MaxTokens: 1, Timeout: rereadMost,
 		Settle: func(sctx context.Context) {
+			close(settling)
 			mu.Lock()
 			at := mine
 			mu.Unlock()
-			rereadLetGoOf(sctx, lr, model, at)
+			l.rereadLetGo(sctx, a, lr, model, at, used)
 		},
 	})
 	if err != nil && !errors.Is(err, agent.ErrCutOff) {
@@ -444,17 +474,37 @@ func (l *live) rereadNow(ctx context.Context, a *agent.Agent, lr core.LoadReport
 		kTokens(anew), rereadSpan(l.p.now().Sub(began))))
 }
 
-// rereadLetGoOf waits, for a reading that was stopped, until the model
+// rereadLetGo waits, for a reading that was stopped, until the model
 // server has let go of it: the slot at, which the reading was seen in, is
-// at work no more. When the reading was stopped before it was seen in a
-// slot (at is -1), it waits until fewer slots are at work than at its
-// first look. It waits rereadLetGo at most, and not at all for a server
-// that does not answer.
-func rereadLetGoOf(ctx context.Context, lr core.LoadReporter, model string, at int) {
-	ctx, cancel := context.WithTimeout(ctx, rereadLetGo)
+// at work no more. It says nothing to the server for rereadLetGoPause
+// first, and between its looks, so that the server comes to see that the
+// asker has gone (see the top of this file). A server that does not stop
+// reads to the end, and is waited for: while a turn of the session's waits
+// behind it, the person is shown how far the server has come.
+//
+// When the reading was stopped before it was seen in a slot (at is -1),
+// the wait is for fewer slots at work than at its first look, and a short
+// one. A server that does not answer is not waited for.
+func (l *live) rereadLetGo(ctx context.Context, a *agent.Agent, lr core.LoadReporter, model string, at, used int) {
+	most := rereadLetGoMost
+	if at < 0 {
+		most = rereadLetGoBlind
+	}
+	ctx, cancel := context.WithTimeout(ctx, most)
 	defer cancel()
-	first := -1
+	pause := l.rereadPause()
+	first, shown := -1, false
+	defer func() {
+		if shown {
+			l.deliver(&ServerLoadEvent{})
+		}
+	}()
 	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(pause):
+		}
 		load, err := lr.Load(ctx, model)
 		if err != nil {
 			return
@@ -472,15 +522,15 @@ func rereadLetGoOf(ctx context.Context, lr core.LoadReporter, model string, at i
 			if at >= len(load.Slots) || !load.Slots[at].Busy {
 				return
 			}
+			if a.State().Busy {
+				s := load.Slots[at]
+				l.deliver(&ServerLoadEvent{Text: "the server is still at the reading this session had begun: " + kTokens(s.Read) + " of about " + kTokens(max(used, s.Prompt)) + " tokens"})
+				shown = true
+			}
 		case first < 0:
 			first = busy
 		case busy < first:
 			return
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(rereadLetGoLook):
 		}
 	}
 }
