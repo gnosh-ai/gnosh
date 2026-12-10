@@ -3,6 +3,7 @@ package llm
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -518,6 +519,66 @@ func TestLlamaCppLoad(t *testing.T) {
 		t.Errorf("a server without /slots gave no error")
 	}
 	off.waitClosed()
+}
+
+// SaveSlot and LoadSlot ask the server to write a slot to its disk and to
+// read it back, by the file's name, for the model named and without making
+// a server that holds several models load it. The answers are those of
+// llama.cpp build 11714, and the file is as large as one of a long
+// conversation is. A server that was not started to keep slots says so,
+// which is core.ErrNoSlotFiles; a server that does not hold the model, or
+// has no such file, gives its own error.
+func TestLlamaCppSlotFiles(t *testing.T) {
+	f := newFake(t, func(f *fake, w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Query().Get("action") {
+		case "save":
+			io.WriteString(w, `{"id_slot":1,"filename":"gnosh-abc.slot","n_saved":97396,"n_written":9442687180,"timings":{"save_ms":6012.5}}`)
+		case "restore":
+			io.WriteString(w, `{"id_slot":2,"filename":"gnosh-abc.slot","n_restored":97396,"n_read":9442687180,"timings":{"restore_ms":4100.1}}`)
+		}
+	})
+	k := f.provider(TypeLlamaCpp, nil).(core.SlotKeeper)
+	want := core.SlotFile{Tokens: 97396, Bytes: 9442687180}
+	if got, err := k.SaveSlot(context.Background(), "qwen3.8-27b", 1, "gnosh-abc.slot"); err != nil || got != want {
+		t.Errorf("SaveSlot = %+v, %v; want %+v", got, err, want)
+	}
+	if got, err := k.LoadSlot(context.Background(), "qwen3.8-27b", 2, "gnosh-abc.slot"); err != nil || got != want {
+		t.Errorf("LoadSlot = %+v, %v; want %+v", got, err, want)
+	}
+	reqs := f.requests()
+	if len(reqs) != 2 {
+		t.Fatalf("the server was sent %d requests, want two", len(reqs))
+	}
+	for i, w := range []struct{ path, query string }{{"/slots/1", "action=save&autoload=false"}, {"/slots/2", "action=restore&autoload=false"}} {
+		r := reqs[i]
+		if r.Method != http.MethodPost || r.Path != w.path || r.Query != w.query || string(r.Body) != `{"filename":"gnosh-abc.slot","model":"qwen3.8-27b"}` {
+			t.Errorf("request %d: %s %s?%s %s", i, r.Method, r.Path, r.Query, r.Body)
+		}
+	}
+	f.waitClosed()
+
+	off := newFake(t, func(f *fake, w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "{\"error\":{\"code\":501,\"message\":\"This server does not support slots action. Start it with `--slot-save-path`\",\"type\":\"not_supported_error\"}}", http.StatusNotImplemented)
+	})
+	if _, err := off.provider(TypeLlamaCpp, nil).(core.SlotKeeper).SaveSlot(context.Background(), "", 0, "x.slot"); !errors.Is(err, core.ErrNoSlotFiles) {
+		t.Errorf("a server that keeps no slots on its disk gave %v, want core.ErrNoSlotFiles", err)
+	}
+	if got := string(off.last().Body); got != `{"filename":"x.slot"}` {
+		t.Errorf("with no model named the body is %s", got)
+	}
+	off.waitClosed()
+
+	for _, msg := range []string{"model is not loaded", "Unable to restore slot: No available space in KV cache or invalid slot save file"} {
+		none := newFake(t, func(f *fake, w http.ResponseWriter, r *http.Request) {
+			http.Error(w, `{"error":{"code":400,"message":"`+msg+`","type":"invalid_request_error"}}`, http.StatusBadRequest)
+		})
+		_, err := none.provider(TypeLlamaCpp, nil).(core.SlotKeeper).LoadSlot(context.Background(), "qwen3.8-27b", 0, "x.slot")
+		if err == nil || errors.Is(err, core.ErrNoSlotFiles) || !strings.Contains(err.Error(), msg) {
+			t.Errorf("a server that answered %q gave %v", msg, err)
+		}
+		none.waitClosed()
+	}
 }
 
 // A thinking budget goes to the server as reasoning_budget_tokens, with

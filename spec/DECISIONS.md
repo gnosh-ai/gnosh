@@ -7331,3 +7331,65 @@ or kept with the reason said (27).
     another of the same conversation (a turn stopped with Esc and typed
     again within seconds, a prompt suggestion that gave way); those are
     sent as before.
+
+427. **A session keeps its conversation on its model server's disk, and a
+    server that was started again loads it.** Jae, 9 December 2026, told
+    that a session now reads its conversation to a server that was started
+    again (item 424): "can't restarts not require rereading everything? and
+    by reread you mean, with todo answer/results if relevant, distilled,
+    functional ai style right?" To the second: yes, what is read is the
+    session's next request, the view as it stands, with every todo that
+    was closed folded into its answer; never the history. To the first:
+    they need not; and asked on the 10th whether it should be built, and
+    tried on a small server on a test machine, he said "yes".
+    A llama.cpp server that was started with a folder for it
+    (`--slot-save-path`) writes what a slot holds to a file, and reads a
+    file into a slot. Tried with the build his machines run (11714) and a
+    small model: 13,505 tokens that had taken 146 seconds to read were
+    written in 170 milliseconds (158 MB) and, after the server was started
+    again, loaded in 71; the same prompt with a line more then had 14
+    tokens read. gnosh itself against that server (`TestLiveSlotFiles`): a
+    first turn of 29 seconds, and one of 5 after the server was started
+    again and the session opened again. The rulings:
+    - *gnosh does it, not the machine.* A machine could have its server
+      write its slots as it is stopped and load them as it starts, and no
+      session would need to know. But a server is also stopped unawares
+      (it crashes, the power goes, another model takes its place), and
+      the session is the one that knows which slot is its conversation's.
+    - *When it is written.* When the session has rested for five minutes,
+      knows its slot (item 424), nothing is at work on the server, and the
+      slot holds 2,000 tokens more or fewer than the file: a file of
+      gigabytes (about 92 KB a token for his model, by the size its
+      server's log gives for its state: nine for a conversation of 97,000
+      tokens) is not written after every turn. A save is asked once for
+      what a slot holds, answered or not: a server that was asked writes
+      the slot when it is idle, whether or not its asker is still there
+      (tried).
+    - *When it is loaded.* When the session finds the server without the
+      conversation, before anything is read, and into an empty slot: a
+      server that cannot use a file empties the slot it was to load it
+      into (tried). What is read after is what the file does not hold, and
+      the one line says both: "The model server did not have this
+      conversation in memory (as after a restart), so this session had the
+      server load it back from its disk (2.8k tokens in 0s) and read the
+      57 tokens the file did not hold. Your next prompt will not wait for
+      that." A session that was opened again finds its file by its own
+      name. When a turn begins while the server loads the file (seconds,
+      for a long conversation), the session reads nothing: the turn's own
+      request reads what the file lacks, and the line says the loading
+      alone.
+    - *A server that holds several models is never made to load one.* The
+      model goes in the request's body, and `autoload=false` has such a
+      server answer "model is not loaded" (tried).
+    - *The person is told of the first file of a session*, since it is
+      theirs to know that gigabytes are written, and of the switch:
+      `saveWhenIdle`, on unless set off. A server that was not started for
+      it says so once, and is not asked again.
+    - *The file is the server's.* It lies in the server's folder under the
+      session's name ("gnosh-", the session's id, ".slot"). gnosh cannot
+      take it away again, and the folder is its owner's to prune.
+    Not done: a server that is stopped before the session has rested five
+    minutes after a turn loads a file that lacks that turn, and has the
+    rest read; nothing is written for a conversation under 20,000 tokens;
+    and a file is written again after a session is opened again, since
+    what the file holds is not kept from one run of gnosh to the next.

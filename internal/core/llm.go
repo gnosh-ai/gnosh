@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"iter"
 )
 
@@ -216,6 +217,34 @@ type SlotLoad struct {
 type LoadReporter interface {
 	Load(ctx context.Context, model string) (ServerLoad, error)
 }
+
+// SlotKeeper is a Provider whose server can write what one of its slots
+// holds to its own disk, and read it back into a slot: a model server on a
+// machine of one's own that was started for it (llama.cpp's
+// --slot-save-path). What the server has read of a conversation then
+// outlives the server: one that is started again reads the file in
+// seconds, where reading the conversation anew takes minutes.
+//
+// name is a plain file name, which the server puts in its own folder. A
+// server that holds several models is asked for the one named, and is not
+// made to load it: one that does not hold it answers with an error. A
+// server writes a slot only when the slot is idle, and one that reads a
+// file it cannot use empties the slot it was to read it into.
+type SlotKeeper interface {
+	SaveSlot(ctx context.Context, model string, slot int, name string) (SlotFile, error)
+	LoadSlot(ctx context.Context, model string, slot int, name string) (SlotFile, error)
+}
+
+// SlotFile is what a server says of a slot it wrote to its disk or read
+// from it: how many tokens the slot holds, and how many bytes the file is.
+type SlotFile struct {
+	Tokens int
+	Bytes  int64
+}
+
+// ErrNoSlotFiles is what a SlotKeeper returns for a server that was not
+// started to keep slots on its disk.
+var ErrNoSlotFiles = errors.New("the model server was not started to keep its slots on disk")
 
 // ImageDropper is a Provider that may leave a request's images out,
 // because its server said it cannot take them: it then sends each as a

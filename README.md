@@ -263,17 +263,25 @@ Built:
   started again (a reboot, an update of the machine, a server that holds
   one model at a time and was asked for another) the next prompt would
   wait while the whole conversation is read anew: minutes, for a long one.
-  So a session that sits idle looks at its server every two minutes, and
-  reads its conversation to it by itself when the server does not hold it;
-  it says so in one line when that is done, with what the server read and
-  how long it took. It does this only for a llama.cpp server on your
-  machine, only while nothing else is read or answered there and a slot
-  stands empty, and it stops at once for a prompt you send or for anybody
-  else's request: your prompt then goes on from what was read so far.
-  `"options": {"rereadWhenIdle": false}` turns it off. And when you do wait
-  for such a reading, the line under your prompt says what it is: "reading
-  the conversation, which the model server did not have in memory: 56.6k
-  of about 97.6k tokens, about 3 min left".
+  gnosh does two things about it, for a llama.cpp server on your machine.
+  A session that has rested for five minutes has the server write what it
+  has read of the conversation to the server's own disk, where the server
+  was started with a folder for that (`--slot-save-path`). And a session
+  that sits idle looks at its server every two minutes: when the server
+  does not hold the conversation, it has the server load that file, in
+  seconds, and where there is none it reads the conversation to the
+  server. It says so in one line when that is done. It does this only
+  while nothing else is read or answered on the server and a slot stands
+  empty, and a reading stops for a prompt you send or for anybody else's
+  request: your prompt then goes on from what was read so far. The file is
+  as large as the model's memory of the conversation (gigabytes, for a
+  long one and a large model); it is written again only when the
+  conversation has grown by 2,000 tokens, and it stays in the server's
+  folder, which is yours to prune. `"options": {"saveWhenIdle": false}`
+  stops the files, and `{"rereadWhenIdle": false}` the looking. And when
+  you do wait for a reading, the line under your prompt says what it is:
+  "reading the conversation, which the model server did not have in
+  memory: 56.6k of about 97.6k tokens, about 3 min left".
 - **Themes**, as Claude Code's `/theme`: `auto` (for the background the
   terminal says it has), `dark`, `light`, or `ansi` (the terminal's own
   sixteen colours). Bare `/theme` opens a picker; `/theme light` or

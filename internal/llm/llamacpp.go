@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"strconv"
 
 	"github.com/gnosh-ai/gnosh/internal/core"
 	"github.com/gnosh-ai/gnosh/internal/prompt"
@@ -140,6 +141,69 @@ func (l *llamaCpp) Load(ctx context.Context, model string) (core.ServerLoad, err
 		load.Slots = append(load.Slots, core.SlotLoad{Busy: s.Busy, Prompt: prompt, Read: min(countOf(s.Processed)+countOf(s.Cached), prompt), Replying: decoded(s.Next) > 0})
 	}
 	return load, nil
+}
+
+// SaveSlot has the server write what the slot holds to the file name in
+// its folder for slots (POST /slots/{slot}?action=save, with the name in
+// the body), and LoadSlot has it read that file into the slot
+// (action=restore). A server that was not started with --slot-save-path
+// has no such folder (core.ErrNoSlotFiles).
+//
+// A server that holds several models takes the model from the body, and
+// would load it to answer: autoload=false has it answer "model is not
+// loaded" instead, so that asking never puts the model in use out
+// (llama.cpp build 11714, tried on 10 December 2026; a server with one
+// model takes no notice of either).
+func (l *llamaCpp) SaveSlot(ctx context.Context, model string, slot int, name string) (core.SlotFile, error) {
+	return l.slotFile(ctx, "save", model, slot, name)
+}
+
+// LoadSlot is SaveSlot's other half.
+func (l *llamaCpp) LoadSlot(ctx context.Context, model string, slot int, name string) (core.SlotFile, error) {
+	return l.slotFile(ctx, "restore", model, slot, name)
+}
+
+// slotFile asks the server to save a slot or to restore one.
+func (l *llamaCpp) slotFile(ctx context.Context, action, model string, slot int, name string) (core.SlotFile, error) {
+	in := map[string]any{"filename": name}
+	if model != "" {
+		in["model"] = model
+	}
+	body, err := json.Marshal(in)
+	if err != nil {
+		return core.SlotFile{}, err
+	}
+	query := url.Values{"action": {action}, "autoload": {"false"}}
+	out, err := l.call(ctx, http.MethodPost, l.rootEndpoint("/slots/"+strconv.Itoa(slot), query), body)
+	if err != nil {
+		var pe *core.ProviderError
+		if errors.As(err, &pe) && pe.Status == http.StatusNotImplemented {
+			return core.SlotFile{}, core.ErrNoSlotFiles
+		}
+		return core.SlotFile{}, err
+	}
+	var res struct {
+		Saved    *num `json:"n_saved"`
+		Written  *num `json:"n_written"`
+		Restored *num `json:"n_restored"`
+		Read     *num `json:"n_read"`
+	}
+	if err := json.Unmarshal(out, &res); err != nil {
+		return core.SlotFile{}, l.fail(core.ErrBadResponse, "the server's answer about the slot cannot be read: %v", err)
+	}
+	if action == "save" {
+		return core.SlotFile{Tokens: countOf(res.Saved), Bytes: bytesOf(res.Written)}, nil
+	}
+	return core.SlotFile{Tokens: countOf(res.Restored), Bytes: bytesOf(res.Read)}, nil
+}
+
+// bytesOf is a count of bytes, which may be more than a count of tokens
+// can be (num.count stops at two billion).
+func bytesOf(n *num) int64 {
+	if n == nil || *n <= 0 {
+		return 0
+	}
+	return int64(*n)
 }
 
 // decoded is how many tokens of its reply a slot has written, from its

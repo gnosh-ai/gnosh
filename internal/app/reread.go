@@ -121,6 +121,9 @@ type rereader struct {
 	// place is where the server holds the conversation, as far as the
 	// session knows.
 	place serverPlace
+	// kept is what the session knows of the file the server keeps of the
+	// conversation on its disk (slotfile.go).
+	kept keptSlot
 }
 
 // serverPlace is what a session knows of where its model server holds its
@@ -148,6 +151,10 @@ type serverPlace struct {
 	// last is when the last reading of a conversation's worth ended, for
 	// rereadRest; zero when a turn of the session's has ended since.
 	last time.Time
+	// since is when the session's last request of its own ended (or when
+	// the place was first looked for): how long the session has rested,
+	// for what it keeps on the server's disk (slotfile.go).
+	since time.Time
 }
 
 // wanted reports whether a model server whose slots stand as load says is
@@ -222,9 +229,9 @@ func (p *serverPlace) wanted(load core.ServerLoad, used int, now time.Time) bool
 // turnEnded is told that a turn of the session's has ended: the server
 // holds the conversation now, the next look learns in which slot, and what
 // kept the session from reading by itself is over.
-func (p *serverPlace) turnEnded() {
+func (p *serverPlace) turnEnded(now time.Time) {
 	p.learn, p.read, p.size = true, false, 0
-	p.quiet, p.last = false, time.Time{}
+	p.quiet, p.last, p.since = false, time.Time{}, now
 }
 
 // readingEnded is told that a reading the session did by itself was
@@ -233,7 +240,7 @@ func (p *serverPlace) turnEnded() {
 // worth says the server read a conversation's worth anew, which the
 // session rests after.
 func (p *serverPlace) readingEnded(size int, worth bool, now time.Time) {
-	p.learn, p.read, p.size = true, true, size
+	p.learn, p.read, p.size, p.since = true, true, size, now
 	if worth {
 		p.last = now
 	}
@@ -245,7 +252,8 @@ func (p *serverPlace) readingEnded(size int, worth bool, now time.Time) {
 // again, where the changed count would else be taken for a conversation
 // that was lost. A session that does not know its place learns nothing
 // from it: the request need not have held the conversation.
-func (p *serverPlace) sideEnded() {
+func (p *serverPlace) sideEnded(now time.Time) {
+	p.since = now
 	if p.known {
 		p.learn = true
 	}
@@ -371,14 +379,31 @@ func (l *live) rereadLook(ctx context.Context) {
 		return
 	}
 	server := m.Address + " " + m.Info.ID
+	now := l.p.now()
+	// A server that keeps slots on its disk, when the session has it do so
+	// (slotfile.go).
+	k, _ := m.Provider.(core.SlotKeeper)
 	r.mu.Lock()
 	if r.place.server != server {
 		// Another model than the place was learned for, or the first
 		// look of a session, which may go on with a conversation the
 		// server still holds (as after /restart): the place is learned.
-		r.place = serverPlace{server: server, learn: true}
+		r.place = serverPlace{server: server, learn: true, since: now}
+		r.kept = keptSlot{}
 	}
-	if r.running || !r.place.wanted(load, used, l.p.now()) {
+	if r.running {
+		r.mu.Unlock()
+		return
+	}
+	if !l.slotsOn() || r.kept.off {
+		k = nil
+	}
+	read := r.place.wanted(load, used, now)
+	slot, count, save := 0, 0, false
+	if !read && k != nil {
+		slot, count, save = r.place.saveDue(load, r.kept.tried, l.rereadFrom(), now, l.saveAfter())
+	}
+	if !read && !save {
 		r.mu.Unlock()
 		return
 	}
@@ -389,15 +414,44 @@ func (l *live) rereadLook(ctx context.Context) {
 		r.running = false
 		r.mu.Unlock()
 	}()
-	l.rereadNow(ctx, a, lr, m.Info.ID, used)
+	if save {
+		l.keepSlot(ctx, k, m.Info.ID, slot, count)
+		return
+	}
+	// (wanted has seen to it that a slot stands empty.)
+	free := -1
+	for i, s := range load.Slots {
+		if !s.Busy && s.Prompt == 0 {
+			free = i
+			break
+		}
+	}
+	l.rereadNow(ctx, a, lr, k, m.Info.ID, used, free)
 }
 
 // rereadNow reads the conversation to the model server, and says so when
 // it is done. A reading that gave way, to the person's prompt or to
 // another request on the server, says nothing: the next request, or the
 // next look, goes on from what the server kept of it.
-func (l *live) rereadNow(ctx context.Context, a *agent.Agent, lr core.LoadReporter, model string, used int) {
+//
+// A server that keeps the conversation on its disk loads it into its empty
+// slot free first (slotfile.go): what is read after is what the file does
+// not hold.
+func (l *live) rereadNow(ctx context.Context, a *agent.Agent, lr core.LoadReporter, k core.SlotKeeper, model string, used, free int) {
 	r := &l.reread
+	loaded, loadTook := l.loadSlot(ctx, k, model, free)
+	fromDisk := loaded.Tokens >= max(l.rereadFrom()/2, 1)
+	if st := a.State(); st.Busy || st.Queued > 0 || st.Loop {
+		// A turn began while the server loaded the file, which takes
+		// seconds for a long conversation: the turn's own request reads
+		// what the file does not hold, and the session reads nothing.
+		if fromDisk {
+			l.notice(agent.LevelInfo, "reread", fmt.Sprintf(
+				"The model server did not have this conversation in memory (as after a restart), so this session had the server load it back from its disk: %s tokens in %s.",
+				kTokens(loaded.Tokens), rereadSpan(loadTook)))
+		}
+		return
+	}
 	rctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
 	// The slot the reading is in: the one at work, once the server has
@@ -463,15 +517,20 @@ func (l *live) rereadNow(ctx context.Context, a *agent.Agent, lr core.LoadReport
 	r.mu.Lock()
 	r.place.readingEnded(whole, worth, l.p.now())
 	r.mu.Unlock()
-	if !worth {
+	switch {
+	case fromDisk:
+		l.notice(agent.LevelInfo, "reread", fmt.Sprintf(
+			"The model server did not have this conversation in memory (as after a restart), so this session had the server load it back from its disk (%s tokens in %s) and read the %s tokens the file did not hold. Your next prompt will not wait for that.",
+			kTokens(loaded.Tokens), rereadSpan(loadTook), kTokens(anew)))
+	case worth:
+		l.notice(agent.LevelInfo, "reread", fmt.Sprintf(
+			"The model server did not have this conversation in memory (as after a restart), so this session read it in while the server was free: %s tokens in %s. Your next prompt will not wait for that.",
+			kTokens(anew), rereadSpan(l.p.now().Sub(began))))
+	default:
 		// The server had the conversation after all, in a slot the
 		// session did not take for its own.
 		l.flog.logf("reread", "the model server had the conversation: it read %s tokens of %s anew", kTokens(anew), kTokens(whole))
-		return
 	}
-	l.notice(agent.LevelInfo, "reread", fmt.Sprintf(
-		"The model server did not have this conversation in memory (as after a restart), so this session read it in while the server was free: %s tokens in %s. Your next prompt will not wait for that.",
-		kTokens(anew), rereadSpan(l.p.now().Sub(began))))
 }
 
 // rereadLetGo waits, for a reading that was stopped, until the model
@@ -538,7 +597,7 @@ func (l *live) rereadLetGo(ctx context.Context, a *agent.Agent, lr core.LoadRepo
 // rereadTurnEnded tells the place that a turn of the session's has ended.
 func (l *live) rereadTurnEnded() {
 	l.reread.mu.Lock()
-	l.reread.place.turnEnded()
+	l.reread.place.turnEnded(l.p.now())
 	l.reread.mu.Unlock()
 }
 
@@ -553,7 +612,7 @@ func (l *live) rereadMoment(ev any) {
 		return // a sub-agent's
 	}
 	l.reread.mu.Lock()
-	l.reread.place.sideEnded()
+	l.reread.place.sideEnded(l.p.now())
 	l.reread.mu.Unlock()
 }
 

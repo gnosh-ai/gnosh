@@ -14,6 +14,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -122,6 +123,8 @@ type Model struct {
 	models  []string
 	slots   func() []Slot
 	states  map[string]string
+	files   func(SlotCall) (int, map[string]any)
+	fileOps []SlotCall
 }
 
 // Slot is one slot of the model server, as its /slots answers: whether a
@@ -196,6 +199,36 @@ func (m *Model) SetSlots(f func() []Slot) {
 	m.slots = f
 }
 
+// SlotCall is one writing of a slot to the server's disk, or one loading
+// of a slot from it, that the server was asked for.
+type SlotCall struct {
+	// Action is "save" or "restore", and Slot the slot's number.
+	Action string
+	Slot   int
+	// Name is the file's name and Model the model named, both from the
+	// request's body; Autoload is the request's autoload parameter.
+	Name, Model, Autoload string
+}
+
+// SetSlotFiles makes the server answer the writing and loading of slots
+// (POST /slots/N?action=save or restore) with the HTTP status and the
+// body f returns, as a llama.cpp server started with a folder for slots
+// does. Until it is set, the server answers as one that was not started
+// so (501). Every such request is kept for SlotCalls either way.
+func (m *Model) SetSlotFiles(f func(SlotCall) (int, map[string]any)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.files = f
+}
+
+// SlotCalls returns the writings and loadings of slots asked for so far,
+// in order.
+func (m *Model) SlotCalls() []SlotCall {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]SlotCall(nil), m.fileOps...)
+}
+
 // SetStates makes the server list its models as one that holds several
 // does: each with whether it is loaded ("loaded", "unloaded"), by id.
 func (m *Model) SetStates(states map[string]string) {
@@ -260,6 +293,26 @@ func (m *Model) serve(w http.ResponseWriter, r *http.Request) {
 			})
 		}
 		writeJSON(w, http.StatusOK, list)
+	case r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/slots/"):
+		var in struct {
+			Filename string `json:"filename"`
+			Model    string `json:"model"`
+		}
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &in)
+		n, _ := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/slots/"))
+		call := SlotCall{Action: r.URL.Query().Get("action"), Slot: n, Name: in.Filename, Model: in.Model, Autoload: r.URL.Query().Get("autoload")}
+		m.mu.Lock()
+		m.fileOps = append(m.fileOps, call)
+		files := m.files
+		m.mu.Unlock()
+		if files == nil {
+			writeJSON(w, http.StatusNotImplemented, map[string]any{"error": map[string]any{
+				"code": 501, "message": "This server does not support slots action. Start it with `--slot-save-path`", "type": "not_supported_error"}})
+			return
+		}
+		status, body := files(call)
+		writeJSON(w, status, body)
 	case r.Method == http.MethodGet && r.URL.Path == "/props":
 		if window == 0 {
 			writeJSON(w, http.StatusNotFound, map[string]any{"error": map[string]any{"message": "not found", "code": 404}})

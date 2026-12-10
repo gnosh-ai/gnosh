@@ -57,6 +57,10 @@ type Options struct {
 	// to its own model server again, by itself, when the server has
 	// nothing of it left.
 	RereadWhenIdle Value[bool]
+	// SaveWhenIdle says a session that rests has its model server write
+	// what it has read of the conversation to the server's own disk, and
+	// load it from there when the server has lost it.
+	SaveWhenIdle Value[bool]
 	// PaceCheck is how many seconds a turn runs before the first pace
 	// check: a look beside the work, by a short side request, at whether
 	// it goes about its task the time-efficient way. Each look says when
@@ -175,6 +179,7 @@ func defaultOptions() Options {
 	o.AutoCompactEnabled.V = true
 	o.AutoUpdates.V = true
 	o.RereadWhenIdle.V = true
+	o.SaveWhenIdle.V = true
 	o.MaxBackgroundTasks.V = 50
 	o.PaceCheck.V = 60
 	o.BashOutputMaxChars.V = 30000
@@ -266,6 +271,10 @@ var optionDefs = []optionDef{
 		what:  "a session that sits idle reads its conversation to its model server again, by itself, when the server has nothing of it left (it was started again, say), so that your next prompt does not wait minutes while the whole conversation is read anew; only for a model server on your own machine that shows its slots (llama.cpp), only while nothing else is read or answered there and a slot stands empty, and a prompt you send, or another request on the server, stops it at once",
 		from:  fromPlain,
 		truth: func(o *Options) *Value[bool] { return &o.RereadWhenIdle }},
+	{key: "saveWhenIdle", kind: oBool, def: "true",
+		what:  "a session that has rested for five minutes has its model server write what it has read of the conversation to the server's own disk, and a session that finds the server without the conversation (it was started again, say) has it load that file, in seconds, in place of reading the conversation anew; only for a llama.cpp server on your own machine that was started with a folder for it (--slot-save-path), and it writes about as many gigabytes as the model takes to hold the conversation in memory",
+		from:  fromPlain,
+		truth: func(o *Options) *Value[bool] { return &o.SaveWhenIdle }},
 	{key: "paceCheck", kind: oInt, def: "60",
 		what: "seconds a turn runs before the first pace check: a short side request, beside the work, asks whether it goes about its task the time-efficient way, and each look says when the next one comes (1 second to 10 minutes); a Bash command that prints nothing for 3 seconds is looked at at once; a faster way, or work found stuck, is shown and told to the model, and the silent command such a look was taken for goes to the background; 0 is off; it runs only where side requests have a place of their own (sideExtraBody, a small model on another server, or a model server that is not local), so that it never pushes the conversation out of the server's cache",
 		from: fromPlain, bounded: true, min: 0, max: 3600,

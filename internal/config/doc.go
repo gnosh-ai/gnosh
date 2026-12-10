@@ -164,6 +164,11 @@
 //	  rereadWhenIdle           an idle session reads its conversation to
 //	                           its own model server again when the server
 //	                           has lost it (true)
+//	  saveWhenIdle             a session that rests has its model server
+//	                           keep the conversation on the server's disk,
+//	                           and load it from there after a restart
+//	                           (true; a server started with
+//	                           --slot-save-path)
 //	  paceCheck                seconds into a turn before the first pace
 //	                           check, a look beside the work at whether it
 //	                           is the time-efficient way (60; 0, off)

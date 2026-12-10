@@ -154,13 +154,13 @@ func TestServerPlace(t *testing.T) {
 			now = now.Add(lk.after)
 			switch lk.ended {
 			case "turn":
-				p.turnEnded()
+				p.turnEnded(now)
 			case "read":
 				p.readingEnded(lk.size, true, now.Add(-time.Minute))
 			case "had":
 				p.readingEnded(lk.size, false, now.Add(-time.Minute))
 			case "side":
-				p.sideEnded()
+				p.sideEnded(now)
 			}
 			if got := p.wanted(core.ServerLoad{Slots: lk.slots}, used, now); got != lk.want {
 				t.Errorf("%s, %s: wanted is %v, want %v (place %+v)", c.name, lk.name, got, lk.want, p)

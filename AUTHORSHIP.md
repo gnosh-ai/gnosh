@@ -750,6 +750,21 @@ showed (a server that is asked for its slots several times a second does
 not come to see that an asker has gone; a prompt sent before the slot is
 idle is read from its first token), and the wait as it now is.
 
+The day before, 9 December 2026, told that a session now reads its
+conversation to a model server that was started again:
+
+> can't restarts not require rereading everything? and by reread you mean, with todo answer/results if relevant, distilled, functional ai style right?
+
+Set, on the "yes" above: a session keeps its conversation on its model
+server's disk, and a server that was started again loads it
+(`spec/DECISIONS.md` item 427). His: that a restart should not cost a
+reading of everything, and the word to build it. Claude's own: that
+llama.cpp can write a slot to its disk and load it, and how; that gnosh
+does it and not the machine's own starting and stopping, so that a server
+stopped unawares is covered too; when the file is written and when it is
+loaded; the five minutes and the 2,000 tokens; that a server with several
+models is never made to load one; the lines said; and the switch.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

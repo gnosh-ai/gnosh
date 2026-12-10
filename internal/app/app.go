@@ -110,6 +110,10 @@ type Options struct {
 	// RereadPause is how long a reading that was stopped says nothing to
 	// the server before each look at it; zero means a second and a half.
 	RereadPause time.Duration
+	// SlotSaveAfter is how long a session rests before its model server
+	// is asked to write the conversation's slot to its disk (slotfile.go);
+	// zero means five minutes.
+	SlotSaveAfter time.Duration
 	// HandsOver, when not nil, says whether the program file at program
 	// takes the session's background commands over when gnosh starts again
 	// from it (handover.go): nil when it does. A session asks before a
