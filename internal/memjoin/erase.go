@@ -190,6 +190,14 @@ type scrubber struct {
 	// one of gnosh's own copies holds something that was erased.
 	shown bool
 	held  bool
+	// scrubVisibleBlocks says the visible messages are scrubbed too, not
+	// only noted: /forget takes a text out of the conversation itself,
+	// the person's prompts, the model's replies and the tool results
+	// included. /mem redact leaves them as they are and notes only.
+	scrubVisibleBlocks bool
+	// scrubs counts the scrubs visible() has made, so that edit can tell
+	// whether a visible message changed under it.
+	scrubs int
 	// title is the session's name and prompt the first thing the person
 	// typed in it.
 	title  string
@@ -249,11 +257,20 @@ func (sc *scrubber) secret(text string) bool {
 }
 
 // visible looks at a message the person saw: it is left as it is, and a
-// redacted secret in it is noted.
+// redacted secret in it is noted — unless scrubVisibleBlocks is set, as
+// /forget sets it, and then the text is taken out too.
 func (sc *scrubber) visible(blocks []core.Block) {
 	for i := range blocks {
 		b := &blocks[i]
-		if sc.secret(b.Text) || sc.secret(string(b.Input)) {
+		if sc.scrubVisibleBlocks {
+			if sc.text(&b.Text) {
+				sc.shown = true
+				sc.scrubs++
+			}
+			if raw, ok := sc.raw(b.Input); ok {
+				b.Input, sc.shown, sc.scrubs = raw, true, sc.scrubs+1
+			}
+		} else if sc.secret(b.Text) || sc.secret(string(b.Input)) {
 			sc.shown = true
 		}
 		sc.visible(b.Content)
@@ -270,15 +287,19 @@ func (sc *scrubber) edit(en *transcript.Entry) bool {
 		}
 		return false
 	case transcript.TypeAssistant:
+		// With scrubVisibleBlocks (/forget) a change here is a change of
+		// the entry; without it visible is a look that changes nothing.
+		scrubs := sc.scrubs
 		sc.visible(en.Message.Blocks)
-		return false
+		return sc.scrubs != scrubs
 	case transcript.TypeUser:
 		if en.Source == transcript.SourcePrompt || en.Source == transcript.SourceToolResults {
 			if en.Source == transcript.SourcePrompt && sc.prompt == "" {
 				sc.prompt = en.Message.Text()
 			}
+			scrubs := sc.scrubs
 			sc.visible(en.Message.Blocks)
-			return false
+			return sc.scrubs != scrubs
 		}
 		// A hidden part: the digest, what was recalled, a line, a
 		// reminder, a goal's directive, what a hook added.
