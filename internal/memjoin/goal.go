@@ -132,6 +132,15 @@ func (j *join) slash() []app.SlashCommand {
 			Summary: "Keep working until a condition holds; a separate check confirms it. /goal alone shows the goal, /goal clear ends it.",
 			Run:     j.goalSlash,
 		},
+		{
+			Name:    "forget",
+			Args:    "<text>",
+			Summary: "Take a text out of this session's conversation entirely — the prompts, the replies, the tool calls and results included — without starting a new session.",
+			// What follows may be a word the person wants gone: shown and
+			// remembered only as far as the word, as /mem redact's is.
+			Sensitive: []string{"forget"},
+			Run:       j.forgetSlash,
+		},
 	}
 }
 
