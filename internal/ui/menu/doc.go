@@ -89,7 +89,7 @@
 //	Shift+Tab                      move up (brief)
 //	Home, End                      first and last option (own)
 //	Enter, Ctrl+M, Ctrl+J          choose the option the cursor is on (brief)
-//	1 to 9                         choose that option (brief)
+//	1 to 9                         choose that option (brief); not with NoNumbers, which shows no numbers (own)
 //	the option's own key           choose it; a letter in either case (brief)
 //	Esc, Ctrl+C                    cancel (brief; Esc is "no" on a permission question: cc 4)
 //	PgUp, PgDn                     scroll the body by a page (own)

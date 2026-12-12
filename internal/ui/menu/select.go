@@ -70,6 +70,10 @@ type SelectOptions struct {
 	// not taken.
 	NoWrap    bool
 	RefuseRow int
+	// NoNumbers leaves the numbers off the options and out of the line of
+	// keys, and the digits choose nothing: whoever shows the question takes
+	// them as typing (a question that gives way to it).
+	NoNumbers bool
 	// Theme is the look. The zero Theme means DefaultTheme(text.NoColor).
 	Theme Theme
 	// MaxHeight is the most rows the question takes. Zero means 20.
@@ -94,6 +98,7 @@ type Select struct {
 	cancelHint string
 	noWrap     bool // the cursor keys stop at the ends (SelectOptions.NoWrap)
 	refuseRow  int  // where a number past the last moves the cursor, from one
+	noNumbers  bool // the options have no numbers (SelectOptions.NoNumbers)
 
 	sel     int              // the option the cursor keys are on
 	fields  []*editor.Editor // the text field of each option that takes text, once it has been opened
@@ -116,6 +121,7 @@ func NewSelect(o SelectOptions) *Select {
 		cancelHint: oneLine(o.CancelHint),
 		noWrap:     o.NoWrap,
 		refuseRow:  o.RefuseRow,
+		noNumbers:  o.NoNumbers,
 		sel:        min(max(o.Selected, 0), max(len(o.Options)-1, 0)),
 		fields:     make([]*editor.Editor, len(o.Options)),
 	}
@@ -261,14 +267,15 @@ func (s *Select) Handle(ev term.Event) Result {
 				return s.choose(i)
 			}
 		}
+		number := r[0] >= '1' && r[0] <= '9' && !s.noNumbers
 		switch {
-		case r[0] >= '1' && r[0] <= '9' && int(r[0]-'1') < n:
+		case number && int(r[0]-'1') < n:
 			if k.Repeat {
 				return handled()
 			}
 			s.sel = int(r[0] - '1')
 			return s.choose(s.sel)
-		case r[0] >= '1' && r[0] <= '9' && s.refuseRow > 0:
+		case number && s.refuseRow > 0:
 			// A number past the last: the cursor goes to no, and
 			// nothing is chosen.
 			s.sel = min(s.refuseRow-1, n-1)
@@ -427,13 +434,19 @@ func (s *Select) Render(width int) View {
 // optionRows lays the options out in rows width cells wide, and says
 // which rows belong to the option the cursor keys are on.
 func (s *Select) optionRows(width int) (b block, first, last int) {
+	// The column of the numbers, which a label stands right of and the
+	// rows under it line up with: none where the options have no numbers.
+	indent := "   "
+	if s.noNumbers {
+		indent = ""
+	}
 	for i, o := range s.opts {
 		if i == s.sel {
 			first = len(b.rows)
 		}
 		// The number that picks the option, for the first nine.
-		num := "   "
-		if i < 9 {
+		num := indent
+		if i < 9 && !s.noNumbers {
 			num = s.th.Description.Render(strconv.Itoa(i+1)+".") + " "
 		}
 		st := s.th.Label
@@ -450,13 +463,12 @@ func (s *Select) optionRows(width int) (b block, first, last int) {
 		}
 		// The description goes beside the label when both fit on one
 		// row, and under it otherwise.
-		const indent = "   "
 		oneRow := label
 		if desc != "" {
 			oneRow += "  " + desc
 		}
 		var rows []string
-		if s.m.VisibleWidth(oneRow) <= width-3 && !strings.Contains(oneRow, "\n") {
+		if s.m.VisibleWidth(oneRow) <= width-len(indent) && !strings.Contains(oneRow, "\n") {
 			rows = []string{num + oneRow}
 		} else {
 			rows = s.wrap(label, width, num, indent)
@@ -469,11 +481,11 @@ func (s *Select) optionRows(width int) (b block, first, last int) {
 		}
 		// The text field, while it is open or holds something.
 		if f := s.fields[i]; f != nil && (s.typing && i == s.sel || !f.IsEmpty()) {
-			fv := f.Render(max(width-3, 1))
+			fv := f.Render(max(width-len(indent), 1))
 			for j, l := range fv.Lines {
 				row := brow{text: indent + l, cursor: -1}
 				if j == fv.CursorRow {
-					row.cursor = 3 + fv.CursorCol
+					row.cursor = len(indent) + fv.CursorCol
 				}
 				b.rows = append(b.rows, row)
 			}
@@ -499,7 +511,7 @@ func (s *Select) keysLine(width int) string {
 		if s.opts[s.sel].Text == TextOptional {
 			parts = append(parts, "Tab add a note")
 		}
-		if n := min(len(s.opts), 9); n > 1 {
+		if n := min(len(s.opts), 9); n > 1 && !s.noNumbers {
 			parts = append(parts, "1-"+strconv.Itoa(n)+" pick")
 		}
 		if s.bodyRows > s.bodyPage {

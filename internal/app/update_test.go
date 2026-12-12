@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -10,12 +11,14 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
 	"github.com/gnosh-ai/gnosh/internal/update"
 )
@@ -276,6 +279,94 @@ func TestUpdateQuestionClosesAndSkips(t *testing.T) {
 	if data, _ := os.ReadFile(exe); string(data) != "gnosh one" {
 		t.Errorf("a no changed the program: %q", data)
 	}
+}
+
+// The question about a release is gnosh's own, and gives way to the
+// person's writing (QuestionData.ByItself; the interface's side is in
+// internal/ui, giveway_test.go). One that a front end did not put, for
+// words of the person's in its prompt box (NotPut), is put as their next
+// turn ends; one they typed over (GaveWay) is "not now": nothing is
+// fetched, and it is not put again in the session. gnosh.log says which.
+func TestUpdateQuestionGivesWay(t *testing.T) {
+	w := apptest.NewWorld(t, apptest.Reply{Text: "One."}, apptest.Reply{Text: "Two."}, apptest.Reply{Text: "Three."})
+	exe := programFile(t)
+	place := newReleasePlace(t)
+	place.publish("1.1.0", "gnosh two", "A change")
+	// asked waits until the session has put the question n times, and
+	// returns the nth; nil when it never does.
+	asked := func(f *scripted, n int) *agent.QuestionEvent {
+		for deadline := time.Now().Add(patience); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+			if qs := updateAsks(f); len(qs) >= n {
+				return qs[n-1]
+			}
+		}
+		t.Errorf("the question about the release was put %d times, never a time %d", len(updateAsks(f)), n)
+		return nil
+	}
+	turn := func(f *scripted, c SessionControls, words string) {
+		id, err := c.Submit(agent.Prompt{Text: words})
+		if err != nil {
+			t.Errorf("Submit: %v", err)
+			return
+		}
+		find(f, "the end of the turn of "+words, func(e *agent.TurnEndEvent) bool { return slices.Contains(e.Result.Prompts, id) })
+	}
+	answer := func(f *scripted, c SessionControls, q *agent.QuestionEvent, choice string) {
+		if err := c.Answer(q.Question.ID, agent.Answer{Choice: choice}); err != nil {
+			t.Errorf("Answer %q: %v", choice, err)
+		}
+		find(f, "the end of the question", func(e *agent.AnswerEvent) bool { return e.ID == q.Question.ID })
+		time.Sleep(50 * time.Millisecond) // (the session takes the answer in)
+	}
+	_, r := attach(t, w, updating(exe, place), func(ctx context.Context, c SessionControls, f *scripted) int {
+		defer c.Quit("prompt_input_exit")
+		find(f, "the line that the release is out", func(e *agent.NoticeEvent) bool { return strings.Contains(e.Text, "gnosh 1.1.0 is out") })
+		turn(f, c, "one")
+		q := asked(f, 1)
+		if q == nil {
+			return 1
+		}
+		if d, ok := q.Question.Data.(QuestionData); !ok || !d.GivesWay() || !d.PersonOnly || d.Until.IsZero() {
+			t.Errorf("the question about the release carries %#v; want it to give way to the person's writing", q.Question.Data)
+		}
+		answer(f, c, q, NotPut)
+		turn(f, c, "two")
+		if q = asked(f, 2); q == nil {
+			return 1
+		}
+		answer(f, c, q, GaveWay)
+		turn(f, c, "three")
+		time.Sleep(200 * time.Millisecond)
+		if n := len(updateAsks(f)); n != 2 {
+			t.Errorf("the question was put %d times; want twice, and not again once the person typed over it", n)
+		}
+		return 0
+	})
+	r.wantCode(t, 0)
+	if data, _ := os.ReadFile(exe); string(data) != "gnosh one" || place.fetched() != 0 {
+		t.Errorf("a question that gave way changed the program (%q, fetched %d times)", data, place.fetched())
+	}
+	logs, _ := filepath.Glob(filepath.Join(w.DataDir(), "projects", "*", "gnosh.log"))
+	if len(logs) != 1 {
+		t.Fatalf("gnosh.log: %q", logs)
+	}
+	data, _ := os.ReadFile(logs[0])
+	has(t, "the log", string(data), "asked (update): Install gnosh 1.1.0?",
+		"not put: words of the person's were in the prompt box, and it is put again later",
+		"gave way: the person typed while it was open, and it closed unanswered")
+}
+
+// updateAsks is the questions about a release a front end was put.
+func updateAsks(f *scripted) []*agent.QuestionEvent {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []*agent.QuestionEvent
+	for _, ev := range f.events {
+		if q, ok := ev.(*agent.QuestionEvent); ok && q.Question.Kind == updateKind {
+			out = append(out, q)
+		}
+	}
+	return out
 }
 
 // /update installs a newer release after a yes and starts gnosh again in

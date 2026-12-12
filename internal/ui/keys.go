@@ -258,12 +258,27 @@ func (s *session) typed(ev term.Event, k *term.Key) {
 		s.box(ev, k)
 		return
 	}
+	if q.givesWay && (k == nil || typesText(*k)) {
+		// gnosh put this question by itself, and the person is writing to
+		// the model: the question gives way, and the key, or the paste,
+		// is the first of their prompt. Their Enter sends it.
+		s.giveWay(q)
+		s.ed.SetLocked(false)
+		s.box(ev, k)
+		s.lock()
+		return
+	}
 	if q.guarded && now.Before(q.quiet) {
 		// Typed before the question could have been read: the key was
 		// meant for the prompt box, and goes there. The question waits
 		// for a pause.
 		q.quiet = now.Add(guardPause)
 		s.box(ev, k)
+		if s.q == q && q.givesWay && !s.ed.IsEmpty() {
+			// (A prompt brought back with Up: words to send, which the
+			// question gives way to as it does to typing.)
+			s.giveWay(q)
+		}
 		return
 	}
 	q.guarded = false
@@ -1154,8 +1169,16 @@ func (s *session) ask(q agent.Question, sub string) {
 }
 
 // open makes qs the question on the screen. It takes no key until the
-// person has had time to see it and has stopped typing.
+// person has had time to see it and has stopped typing. A question that
+// gives way to the person's writing is not put while the prompt box holds
+// words of theirs: its asker is told, and puts it again later.
 func (s *session) open(qs *question) {
+	if qs.givesWay && !s.ed.IsEmpty() {
+		// (Answered a moment before from elsewhere when this fails: there
+		// is nothing to put.)
+		_ = s.c.Answer(qs.q.ID, agent.Answer{Choice: app.NotPut})
+		return
+	}
 	// A question is for the person: the transcript view gives the screen
 	// back, so that it is seen.
 	s.closeView()
@@ -1227,13 +1250,39 @@ func (s *session) questionAway(q *question) {
 func (s *session) closeQuestion() {
 	s.q = nil
 	s.closedText, s.closedAt = s.ed.Text(), s.now()
-	if len(s.qwait) > 0 {
+	for s.q == nil && len(s.qwait) > 0 {
+		// (One that is not put, open says why, makes way for the next.)
 		next := s.qwait[0]
 		s.qwait = s.qwait[1:]
 		s.open(next)
 	}
 	s.lock()
 	s.dirty = true
+}
+
+// giveWay closes a question that gives way to the person's writing, as
+// they write: unanswered, as had its time run out (app.GaveWay). What they
+// type after it is a prompt, which a password question that follows does
+// not take back out of the box (secretGap).
+func (s *session) giveWay(q *question) {
+	if s.q != q {
+		return
+	}
+	if err := s.c.Answer(q.q.ID, agent.Answer{Choice: app.GaveWay}); err != nil {
+		// Answered a moment before from elsewhere: the question's end, on
+		// its way, says what did.
+		return
+	}
+	s.record(q, "closed unanswered: you were typing")
+	q.answered = true
+	s.closeQuestion()
+	s.closedAt = time.Time{}
+}
+
+// typesText reports whether a key types a character: one with no modifier
+// but Shift, digits and the space among them.
+func typesText(k term.Key) bool {
+	return k.Code == term.KeyRune && k.Text != "" && k.Mod&^(term.ModShift|term.ModCapsLock|term.ModNumLock) == 0
 }
 
 // answered takes in the session's word that a question is over.

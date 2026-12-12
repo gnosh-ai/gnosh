@@ -203,6 +203,22 @@
 // keyboard has been quiet for 0.6 s: keys typed before it could be read
 // were meant for the box, and go there.
 //
+// A question that gnosh puts by itself, which neither the person nor the
+// model asked for (whether to install a newer release, put as a turn of
+// theirs ends), gives way to the person's writing. A key that types a
+// character, a digit too, or a paste, closes it unanswered, as had its
+// time run out, and goes into the box as the first of their prompt; the
+// rest and the Enter go there too, and the prompt is sent. While the box
+// holds words it is not put at all, and its asker puts it again later.
+// The cursor keys and Enter answer it, and its options have no numbers.
+// The cursor keys stop at its ends: an Up pressed for the history out of
+// habit stays on its first answer ("Not now", for a release), where it
+// went round to the last ("Skip").
+// Before, the letters of a prompt typed after a pause were lost on it, a
+// "k" moved its cursor and the Enter answered it (Jae, 12 December 2026,
+// of his chat on a machine at home: "i told it to speed something up,
+// it's not doing it").
+//
 // # Keys
 //
 // Where each binding comes from: "cc" is spec/cc/interactive.md with its
@@ -266,6 +282,8 @@
 //
 //	A question has the keys
 //	Enter, 1 to 9, arrows  choose, as in the menu: see its table
+//	a character, a paste   on a question gnosh put by itself (a newer release): it closes
+//	                       unanswered, and the key or the paste goes into the box (own)
 //	Tab                    on "No": open a note for the model (cc 4)
 //	Esc, Ctrl+C            on a permission question: no, which stops the turn (cc 4; perm 12).
 //	                       On any other question: stop the turn; the session takes the question
@@ -411,6 +429,9 @@
 //     (events.go names the facts).
 //   - the countdown on a question the session takes back by itself: a
 //     question whose Data has a method Deadline() time.Time.
+//   - a question that gives way to the person's writing: one whose Data
+//     has a method GivesWay() bool that says so. It is closed with the
+//     Choice app.GaveWay, and one that was not put with app.NotPut.
 //   - the model's own questions: Question.Kind "question" with an
 //     app.QuestionForm in Data, shown as a form with a tab for each
 //     question; and Kind "secret", a masked line (question.go).

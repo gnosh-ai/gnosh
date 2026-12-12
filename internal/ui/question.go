@@ -35,6 +35,16 @@ import (
 // A question whose Data has a method Deadline() time.Time is taken back by
 // its asker at that time, and the screen counts down to it; such a
 // question is about something dangerous, so the cursor starts on no.
+//
+// A question whose Data has a method GivesWay() bool that says so was put
+// by gnosh itself, and neither the person nor the model asked for it (the
+// question about a newer release, app.QuestionData.ByItself). It gives way
+// to the person's writing (keys.go): a key that types a character, or a
+// paste, closes it unanswered (app.GaveWay) and goes into the prompt box,
+// and it is not put while the box holds words (app.NotPut). Its options
+// have no numbers, since a digit is typing; the cursor keys and Enter
+// answer it, and the cursor keys stop at its ends, so that an Up meant
+// for the history leaves it on its first answer.
 
 // The guard that keeps keys typed before a question was seen from
 // answering it. A question takes no key until guardShown has passed since
@@ -91,6 +101,9 @@ type question struct {
 	// answered says an answer was given and its AnswerEvent is on its
 	// way.
 	answered bool
+	// givesWay says the question gives way to the person's writing: gnosh
+	// put it by itself (wayGiver).
+	givesWay bool
 	// local, when not nil, makes this a menu of the interface's own, such
 	// as the list of prompts to go back to: the session did not ask, and
 	// what was chosen goes to this function and not to the session.
@@ -121,6 +134,12 @@ type noStopper interface {
 	NoStops() string
 }
 
+// wayGiver is what the Data of a question has that gives way to the
+// person's writing, when GivesWay says so: one gnosh put by itself.
+type wayGiver interface {
+	GivesWay() bool
+}
+
 // menuGutter is how many cells a question keeps at the left of the rows of
 // its body, which the body must be laid out for.
 func menuGutter(th *Theme, m text.Metrics) int {
@@ -137,6 +156,9 @@ func newQuestion(th *Theme, m text.Metrics, width int, q agent.Question, at int)
 		qs.deadline = d.Deadline()
 	case time.Time:
 		qs.deadline = d
+	}
+	if d, ok := q.Data.(wayGiver); ok {
+		qs.givesWay = d.GivesWay()
 	}
 	title := strings.TrimSpace(q.Title)
 	if title == "" {
@@ -226,12 +248,16 @@ func newQuestion(th *Theme, m text.Metrics, width int, q agent.Question, at int)
 		}
 		// On a question about letting something happen, the cursor keys
 		// stop at the ends rather than going round from no to yes, and a
-		// number past the last answer goes to no, as in Claude Code.
+		// number past the last answer goes to no, as in Claude Code. They
+		// stop on one that gives way as well, whose first answer is not
+		// now: an Up pressed for the history out of habit, as the person
+		// turns to their next prompt, stays on it, where it went round to
+		// "Skip", and the Enter after it is not now.
 		safety := q.Kind == "permission" || q.Kind == "trust"
 		qs.ui = menu.NewSelect(menu.SelectOptions{
 			Title: title, Body: body(), Options: opts, Selected: selected, CancelHint: hint,
-			NoWrap: safety, RefuseRow: map[bool]int{true: no + 1}[safety && no >= 0],
-			Theme: th.Menu, Metrics: m,
+			NoWrap: safety || qs.givesWay, RefuseRow: map[bool]int{true: no + 1}[safety && no >= 0],
+			NoNumbers: qs.givesWay, Theme: th.Menu, Metrics: m,
 		})
 	}
 	return qs

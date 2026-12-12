@@ -247,7 +247,10 @@ Built:
   comes from, how much there is to fetch and the SHA-256 it is held
   against. Nothing is fetched before your yes. The question closes by
   itself after two minutes, as "not now", so a session that works while
-  you are away is never held up by it; "skip" passes a release over on the
+  you are away is never held up by it. It closes the same way as soon as
+  you type, and what you type goes into the box as your next prompt, so it
+  never takes your keys; while your box holds words it is not put, and
+  waits for a later turn of yours. "skip" passes a release over on the
   whole machine. After a yes the program for your machine is fetched over
   HTTPS, checked against the SHA-256 the release names, tried, and put in
   the place of the one that runs by rename; that one is kept beside it

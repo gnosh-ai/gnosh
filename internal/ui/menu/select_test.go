@@ -136,6 +136,38 @@ func TestSelectNoWrap(t *testing.T) {
 	}
 }
 
+// Options with no numbers, for a question whose digits are typing (one
+// that gives way to it): no number before an option or in the line of
+// keys, and a digit chooses nothing, but is handed back. What stands
+// under an option lines up with its label.
+func TestSelectNoNumbers(t *testing.T) {
+	s := NewSelect(SelectOptions{Title: "Install gnosh 1.2.0?", NoNumbers: true, Options: []Option{
+		{Label: "Not now"}, {Label: "Yes: fetch gnosh 1.2.0 and install it"}, {Label: "Skip gnosh 1.2.0", Description: "do not offer it again"},
+	}})
+	g := newRig(t, 60, s)
+	g.screen(-1, 0,
+		"Install gnosh 1.2.0?",
+		"> Not now",
+		"  Yes: fetch gnosh 1.2.0 and install it",
+		"  Skip gnosh 1.2.0  do not offer it again",
+		"Enter choose · ↑↓ move · Esc cancel")
+	for _, k := range []string{`"1"`, `"2"`, `"3"`, `"9"`} {
+		if res := g.do(k).last; res.Handled || res.Done || s.Selected() != 0 {
+			t.Fatalf("%s on options with no numbers: %+v, cursor on option %d", k, res, s.Selected())
+		}
+	}
+	g = newRig(t, 30, s)
+	g.screen(-1, 0,
+		"Install gnosh 1.2.0?",
+		"> Not now",
+		"  Yes: fetch gnosh 1.2.0 and",
+		"  install it",
+		"  Skip gnosh 1.2.0",
+		"  do not offer it again",
+		"Enter choose · ↑↓ move")
+	g.do(`<Down> <Enter>`).chose(1, "")
+}
+
 // Enter, the number and the option's own key all choose.
 func TestSelectChooses(t *testing.T) {
 	for _, k := range []string{`<Down> <Down> <Enter>`, `"3"`, `<End> <Up> <Ctrl+M>`, `<Down>*2 <Ctrl+J>`} {

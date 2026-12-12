@@ -559,6 +559,17 @@ type QuestionData struct {
 	// Stops is what a bare "no" stops, when it is not the turn: "that
 	// sub-agent", for a question of a sub-agent in the background.
 	Stops string
+	// ByItself says gnosh put the question by itself: neither the person
+	// nor the model asked for it. It is the question about a newer
+	// release, put as a turn of the person's own ends, which is when they
+	// start to write their next prompt. Such a question gives way to their
+	// writing (GivesWay): a front end closes it unanswered as soon as they
+	// type, as had its time run out, with the Choice GaveWay, and what they
+	// typed goes into the prompt box; and it does not put it at all while
+	// the box holds words of theirs, but answers NotPut, for the asker to
+	// put it again at a later moment. It is answered by choosing, with the
+	// cursor keys and Enter.
+	ByItself bool
 }
 
 // Deadline is when the question is taken back unanswered, or the zero
@@ -567,6 +578,21 @@ func (d QuestionData) Deadline() time.Time { return d.Until }
 
 // NoStops is what a bare "no" stops, or "" for the turn.
 func (d QuestionData) NoStops() string { return d.Stops }
+
+// GivesWay says the question gives way to the person's writing
+// (ByItself).
+func (d QuestionData) GivesWay() bool { return d.ByItself }
+
+// GaveWay is the Choice of the answer a front end gives for a question
+// that gives way to the person's writing (QuestionData.ByItself), when
+// they typed while it was on the screen: it closed unanswered, and what
+// they typed went into the prompt box.
+const GaveWay = "gave way"
+
+// NotPut is the Choice of the answer a front end gives for such a
+// question that came while words of the person's were in the prompt box:
+// it was not put to them, and its asker puts it again at a later moment.
+const NotPut = "not put"
 
 // TasksEvent says the session's task list has changed, and carries all of
 // it: the list a front end shows under the prompt, in order. An empty list

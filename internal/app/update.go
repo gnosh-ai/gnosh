@@ -38,6 +38,19 @@ import (
 // own (the awayAfter option) is not held up by it. /update asks again
 // whenever the person wants, and gnosh update does the same from a shell.
 //
+// Nor does it take the keys of a person who is writing their next prompt,
+// which is what a person at the session does as their turn ends. Neither
+// they nor the model asked for it, so it gives way to their writing
+// (QuestionData.ByItself): the first key they type closes it unanswered,
+// as had its time run out, and is the first key of their prompt, which
+// goes out whole with their Enter. With words of theirs in the prompt box
+// as it comes it is not put, and it is put as a later turn of theirs ends.
+// It took their keys before (Jae, 12 December 2026, of his chat on a
+// machine at home: "i told it to speed something up, it's not doing it",
+// which led to it): the letters of a prompt were lost, a "k" in it moved
+// the question's cursor, and the Enter that was to send it answered the
+// question.
+//
 // After a yes the program for this machine is fetched, held against the
 // SHA-256 the release names, tried (it must start), and put in the place
 // of the program file by rename; the gnosh it replaces is kept beside it.
@@ -427,7 +440,9 @@ func (l *live) updateIdle() {
 // askUpdate puts the question about r to the person and does what they
 // say. Unanswered, it is taken back after a while and nothing happens:
 // the line that said the release is out still stands, and /update asks
-// again.
+// again. It is the same when the person types while it is open, which
+// closes it (GaveWay). One that was not put, because words of theirs were
+// in the prompt box (NotPut), is put as a later turn of theirs ends.
 func (l *live) askUpdate(ctx context.Context, r *update.Release) {
 	a := l.agentReady.Load()
 	if a == nil {
@@ -440,7 +455,7 @@ func (l *live) askUpdate(ctx context.Context, r *update.Release) {
 	actx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	q := l.updateQuestion(r)
-	q.Data = QuestionData{Until: l.p.now().Add(wait), PersonOnly: true}
+	q.Data = QuestionData{Until: l.p.now().Add(wait), PersonOnly: true, ByItself: true}
 	ans, err := a.Ask(actx, q)
 	if err != nil {
 		return
@@ -451,6 +466,11 @@ func (l *live) askUpdate(ctx context.Context, r *update.Release) {
 		l.notice(agent.LevelInfo, "update", l.installUpdate(ctx, r))
 	case "skip":
 		l.notice(agent.LevelInfo, "update", l.skipRelease(r))
+	case NotPut:
+		u := &l.updates
+		u.mu.Lock()
+		u.asked = update.Version{}
+		u.mu.Unlock()
 	}
 }
 

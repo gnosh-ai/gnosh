@@ -203,7 +203,14 @@ func (g *fileLog) event(ev any) {
 	case *agent.AnswerEvent:
 		// Which choice was taken, and never the words that were typed:
 		// they may be a secret gnosh asked for.
-		g.logf("question", "answered: %s (taken back: %v)", firstOf(ev.Answer.Choice, "(typed)"), ev.Withdrawn)
+		switch ev.Answer.Choice {
+		case GaveWay:
+			g.logf("question", "gave way: the person typed while it was open, and it closed unanswered")
+		case NotPut:
+			g.logf("question", "not put: words of the person's were in the prompt box, and it is put again later")
+		default:
+			g.logf("question", "answered: %s (taken back: %v)", firstOf(ev.Answer.Choice, "(typed)"), ev.Withdrawn)
+		}
 	case *TasksEvent:
 		done := 0
 		for _, t := range ev.Tasks {
