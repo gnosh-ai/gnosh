@@ -56,9 +56,12 @@ carried with larger changes" below is their record.
 
 Thirty-three more staged files came after those: `bench/`, the harness
 bench (a metering proxy, runners, four tasks, scoring scripts and the earlier
-results). Twenty are here byte for byte, twelve with changes that make them
-drive this repository's gnosh, and one was left behind. They are not in the
-table above either; "The bench" below is their record.
+results). Twenty were brought byte for byte, twelve with changes that make
+them drive this repository's gnosh, and one was left behind. On 12 December
+2026 the twelve of them that were Python scripts were written again in Go,
+as commands of one program, `bench/benchtool`; sixteen are here byte for
+byte and four with changes. They are not in the table above either; "The
+bench" below is their record.
 
 Nothing else that was staged was brought. In particular:
 
@@ -722,29 +725,35 @@ and `BENCH-HF.md` in his notes: prose and tables, read for what was measured,
 how, and the numbers). It read nothing else of the earlier tree, and not the
 run data those write-ups point at.
 
-Every file keeps the path it had.
+Every file keeps the path it had. On 12 December 2026, on Jae's word that
+gnosh have no Python, the twelve brought files that were Python scripts were
+written again in Go, each as the command of `bench/benchtool` that bears its
+name (`proxy.py` is `benchtool proxy`, and so on), with the same arguments
+and the files they read and write alike; `run.sh`, `RESULTS.md` and
+`.gitignore` were changed to match. The table says of each how it stands
+now, and what follows says what was changed when they were brought.
 
 <!-- carried-bench:begin (written by tools/audit/carried; do not edit by hand) -->
 
 | path, as it was and as it is | how it came | bytes | line share | longest run | SHA-256 of the staged original | lines kept | what was changed, or why it was left |
 |---|---|---:|---:|---:|---|---:|---|
-| `bench/.gitignore` | carried | 13 | 0.0% | 0 | `32dae3052f331ee34d628ef535709b301259a45df7c7522c4d35dcf49873f00b` | all | nothing |
-| `bench/README.md` | carried with changes | 4,309 | 0.0% | 0 | `8b17df23c8a106cf14c0cd83c96134b9e8c6b8c5ec2421eb341d658404f4c5f6` | 41 of 74 | written again for this repository; the staged file's account of the pieces, of the swarm and of the other harnesses stands where it still holds |
-| `bench/RESULTS.md` | carried with changes | 7,672 | 0.0% | 0 | `c8f967bc21632d5511dd0ee749b1c9b4d93f2bcae97a193bddf76b5271f78413` | 128 of 128 | a label added under the title: whose numbers these are, and when and how each part was measured. Every line of the original stands |
-| `bench/analyze.py` | carried with changes | 4,909 | 0.0% | 0 | `f82af2ca999faa93a245ec1bd8e5690b911ce7721e4e2f4e65ebc88c5b8e35eb` | 87 of 123 | gnosh's session files are read where the earlier gnosh's session database and its log were; the readers of crush's database and of Codex's files stand as they were |
-| `bench/cachetest.py` | carried with changes | 2,962 | 0.0% | 0 | `8533768aee01a354c691b2c13b67a2a697ef13dad751f235ee0197a12a396bdd` | 41 of 42 | 1 line: the reminder it appends is this gnosh's, in this gnosh's tag, where it was the earlier one's |
-| `bench/compare.py` | carried with changes | 3,282 | 2.7% | 0 | `cdb47a1d5a5fecc768a7be140bafdfb62f2927a162f92204ccc0f93327bacf22` | 82 of 84 | runs that a cap stopped are counted apart from runs that failed |
+| `bench/.gitignore` | carried with changes | 13 | 0.0% | 0 | `32dae3052f331ee34d628ef535709b301259a45df7c7522c4d35dcf49873f00b` | 0 of 1 | its one line, which kept Python's cache out of git, is gone; it keeps out what a plain build of benchtool leaves, and keeps in the session files of benchtool's test data |
+| `bench/README.md` | carried with changes | 4,309 | 0.0% | 0 | `8b17df23c8a106cf14c0cd83c96134b9e8c6b8c5ec2421eb341d658404f4c5f6` | 31 of 74 | written again for this repository; the staged file's account of the pieces, of the swarm and of the other harnesses stands where it still holds |
+| `bench/RESULTS.md` | carried with changes | 7,672 | 0.0% | 0 | `c8f967bc21632d5511dd0ee749b1c9b4d93f2bcae97a193bddf76b5271f78413` | 124 of 128 | a label added under the title: whose numbers these are, and when and how each part was measured; and the two places that named the bench's Python scripts (streams.py, cachetest.py) name its Go commands now |
+| `bench/analyze.py` | brought, then rewritten in Go | 4,909 | 0.0% | 0 | `f82af2ca999faa93a245ec1bd8e5690b911ce7721e4e2f4e65ebc88c5b8e35eb` | none | carried with changes (gnosh's session files are read where the earlier gnosh's session database and its log were; the readers of crush's database and of Codex's files stand as they were); since 12 December 2026 the command `benchtool analyze` of bench/benchtool, in Go |
+| `bench/cachetest.py` | brought, then rewritten in Go | 2,962 | 0.0% | 0 | `8533768aee01a354c691b2c13b67a2a697ef13dad751f235ee0197a12a396bdd` | none | carried with changes (1 line: the reminder it appends is this gnosh's, in this gnosh's tag, where it was the earlier one's); since 12 December 2026 the command `benchtool cachetest` of bench/benchtool, in Go |
+| `bench/compare.py` | brought, then rewritten in Go | 3,282 | 2.7% | 0 | `cdb47a1d5a5fecc768a7be140bafdfb62f2927a162f92204ccc0f93327bacf22` | none | carried with changes (runs that a cap stopped are counted apart from runs that failed); since 12 December 2026 the command `benchtool compare` of bench/benchtool, in Go |
 | `bench/matrix.sh` | carried | 1,129 | 0.0% | 0 | `5f9bca7dce23aef69ee1b616c7a1a65a4111dff80502bcf4a9488d3f757b47a9` | all | nothing |
-| `bench/memerrors.py` | carried with changes | 2,680 | 0.0% | 0 | `271d7b56b88838df33ed24b1f02e6a48e9475f14e62710e926c8e299befa645c` | 40 of 63 | gnosh's session files are read where the earlier gnosh's session database was |
-| `bench/prefixdiff.py` | carried | 1,526 | 0.0% | 0 | `1e02bd9f1877b865965e9e3440ec7da3920cfb7e7bb5b62f9c7b63835da01a97` | all | nothing |
-| `bench/proxy.py` | carried with changes | 21,803 | 0.0% | 0 | `f37d66139c6198dd6f5953dde2c5e0e7e92e813000da320f49dc991f054deb37` | 465 of 477 | how a summary request is told: by the first words of this gnosh's own, or by a pattern given from outside, where the staged file held words of the earlier gnosh's, crush's and Codex's prompts; and the comment that went with it. Nothing else |
-| `bench/reads.py` | carried with changes | 1,449 | 0.0% | 0 | `f31fc0ce573be9c96427c10863a173f333d5a531d4164d25ea87dddc0e22dbad` | 30 of 31 | 1 line: a summary request is told by the proxy's own mark alone, and no longer by two words of the earlier prompts as well |
-| `bench/rescore.py` | carried with changes | 1,485 | 0.0% | 0 | `65732919f8813d229869972bf5ff01e2e0929d826faba76fda3a08ebd93d596c` | 31 of 34 | the fields it copies are the ones analyze.py now gives, and what gnosh printed of each session is added |
+| `bench/memerrors.py` | brought, then rewritten in Go | 2,680 | 0.0% | 0 | `271d7b56b88838df33ed24b1f02e6a48e9475f14e62710e926c8e299befa645c` | none | carried with changes (gnosh's session files are read where the earlier gnosh's session database was); since 12 December 2026 the command `benchtool memerrors` of bench/benchtool, in Go |
+| `bench/prefixdiff.py` | brought, then rewritten in Go | 1,526 | 0.0% | 0 | `1e02bd9f1877b865965e9e3440ec7da3920cfb7e7bb5b62f9c7b63835da01a97` | none | carried byte for byte; since 12 December 2026 the command `benchtool prefixdiff` of bench/benchtool, in Go |
+| `bench/proxy.py` | brought, then rewritten in Go | 21,803 | 0.0% | 0 | `f37d66139c6198dd6f5953dde2c5e0e7e92e813000da320f49dc991f054deb37` | none | carried with changes (how a summary request is told: by the first words of this gnosh's own, or by a pattern given from outside, where the staged file held words of the earlier gnosh's, crush's and Codex's prompts; and the comment that went with it. Nothing else); since 12 December 2026 the command `benchtool proxy` of bench/benchtool, in Go |
+| `bench/reads.py` | brought, then rewritten in Go | 1,449 | 0.0% | 0 | `f31fc0ce573be9c96427c10863a173f333d5a531d4164d25ea87dddc0e22dbad` | none | carried with changes (1 line: a summary request is told by the proxy's own mark alone, and no longer by two words of the earlier prompts as well); since 12 December 2026 the command `benchtool reads` of bench/benchtool, in Go |
+| `bench/rescore.py` | brought, then rewritten in Go | 1,485 | 0.0% | 0 | `65732919f8813d229869972bf5ff01e2e0929d826faba76fda3a08ebd93d596c` | none | carried with changes (the fields it copies are the ones analyze.py now gives, and what gnosh printed of each session is added); since 12 December 2026 the command `benchtool rescore` of bench/benchtool, in Go |
 | `bench/reviewab.py` | not brought | 6,526 | 0.0% | 0 | `0c69311446d3ed6b281e3ad39de884e0ea3f5f2a04508e8f822934ba70d27ec8` | none | it replayed the earlier gnosh's close reviews by rebuilding their request by hand from its session database; this gnosh words that request differently, and nothing in the scoring of the four tasks uses it |
-| `bench/rounds.py` | carried | 1,006 | 0.0% | 0 | `1c202ccd1bea0ef3afa1c6ed007929ede224e6f72cee285d3b29ff3fb9b33d46` | all | nothing |
-| `bench/run.sh` | carried with changes | 11,927 | 0.0% | 0 | `766ff2f8eb534b70a838d2e650e706436828db536fdd903c8089848e00c32467` | 178 of 213 | the gnosh branch drives this gnosh: its command line, its config, its home; the switches a run can be given; what the server says of its window; the row's new fields. crush's and Codex's branches stand but for the cap |
-| `bench/streams.py` | carried | 1,365 | 0.0% | 0 | `4e2d00502cdacd62981c43d4a84dc80856d8c7c2b1c79002545e678c28587692` | all | nothing |
-| `bench/table.py` | carried with changes | 3,060 | 2.9% | 0 | `2e47280b1681b57d5957f70330234d0745d06933b774974f11bee56b4088aaf2` | 59 of 68 | every harness in the rows gets a line, gnosh's ways of running first, where three names were listed; runs that a cap stopped are counted and listed apart |
+| `bench/rounds.py` | brought, then rewritten in Go | 1,006 | 0.0% | 0 | `1c202ccd1bea0ef3afa1c6ed007929ede224e6f72cee285d3b29ff3fb9b33d46` | none | carried byte for byte; since 12 December 2026 the command `benchtool rounds` of bench/benchtool, in Go |
+| `bench/run.sh` | carried with changes | 11,927 | 0.0% | 0 | `766ff2f8eb534b70a838d2e650e706436828db536fdd903c8089848e00c32467` | 159 of 213 | the gnosh branch drives this gnosh: its command line, its config, its home; the switches a run can be given; what the server says of its window; the row's new fields. crush's and Codex's branches stand but for the cap; and it builds the bench's Go program, benchtool, and runs it where it ran the bench's Python scripts |
+| `bench/streams.py` | brought, then rewritten in Go | 1,365 | 0.0% | 0 | `4e2d00502cdacd62981c43d4a84dc80856d8c7c2b1c79002545e678c28587692` | none | carried byte for byte; since 12 December 2026 the command `benchtool streams` of bench/benchtool, in Go |
+| `bench/table.py` | brought, then rewritten in Go | 3,060 | 2.9% | 0 | `2e47280b1681b57d5957f70330234d0745d06933b774974f11bee56b4088aaf2` | none | carried with changes (every harness in the rows gets a line, gnosh's ways of running first, where three names were listed; runs that a cap stopped are counted and listed apart); since 12 December 2026 the command `benchtool table` of bench/benchtool, in Go |
 | `bench/tasks/README.md` | carried | 1,955 | 0.0% | 0 | `0a45b21385f2b487c501e64e6686b16ac4d15462aec61bd4d462f8527f6b1e8d` | all | nothing |
 | `bench/tasks/algos/check.sh` | carried | 1,137 | 0.0% | 0 | `ba46db79b6d30503838ac622a86dd432081c9445b099f6b4cf0e73346162fb15` | all | nothing |
 | `bench/tasks/algos/make.sh` | carried | 26,646 | 0.0% | 0 | `b2ae63e5a12b7114b17999f65d0e2d22e9b907577afffb935dc02d36c1702cc0` | all | nothing |
@@ -760,8 +769,8 @@ Every file keeps the path it had.
 | `bench/tasks/rename/make.sh` | carried | 9,877 | 1.4% | 0 | `9c7b95202853a4b881af7ecf6f4315fe8d7decf1e5b26ac949ea3f99eb31d354` | all | nothing |
 | `bench/tasks/rename/prompt.txt` | carried | 532 | 0.0% | 0 | `30dc4b6d4e149b6250931905827ceeb2ef3951d4d4677f95638a5e5be60de646` | all | nothing |
 | `bench/tasks/selftest.sh` | carried | 802 | 0.0% | 0 | `8bb0a17377940391a3cf2dfcb905199f99b3c876d3e193dfe201a3401308dcc5` | all | nothing |
-| `bench/waitplan.py` | carried with changes | 2,100 | 0.0% | 0 | `18c1b727544b009785ebae7e3a6f72332c3bab207b0e232cfd21a3a8710fdcf7` | 29 of 60 | gnosh's session files are read where the earlier gnosh's session database was |
-| **all** | 20 carried (73,211 bytes), 12 carried with changes (67,638 bytes), 1 not brought (6,526 bytes) | **147,375** | | | | 1211 of 1397 in the changed files | |
+| `bench/waitplan.py` | brought, then rewritten in Go | 2,100 | 0.0% | 0 | `18c1b727544b009785ebae7e3a6f72332c3bab207b0e232cfd21a3a8710fdcf7` | none | carried with changes (gnosh's session files are read where the earlier gnosh's session database was); since 12 December 2026 the command `benchtool waitplan` of bench/benchtool, in Go |
+| **all** | 16 carried (69,301 bytes), 4 carried with changes (23,921 bytes), 1 not brought (6,526 bytes), 12 brought, then rewritten in Go (47,627 bytes) | **147,375** | | | | 314 of 416 in the changed files | |
 
 <!-- carried-bench:end -->
 
@@ -792,7 +801,9 @@ the words by which the proxy knew a request for a summary. The rest of what
 changed is what the brief for this port asked the bench to be able to do:
 run gnosh without mem, with either of its two texts about mem, with thinking
 on or off, pinned to a slot, under a cap, and say which window the server
-really has.
+really has. This is what was changed when the files were brought; each
+Python script named here has been, since 12 December 2026, the command of
+`bench/benchtool` of the same name, which does what is said of it here.
 
 **`run.sh`**, the runner. Kept as they were: how a task's repository is
 built, how the proxy is started, the clean environment of a run, the swarm's
@@ -816,35 +827,38 @@ Added: the switches `MEM`, `MEMORY_TEXT`, `THINKING`, `SLOT` and `SIDE_SLOT`,
 `MAX_TURNS`, `RUN_TIMEOUT`, `PROVIDER_TYPE` and `SERVER_WINDOW`; the harness
 names `gnosh-full` and `gnosh-nomem`, which are gnosh run with two of those
 switches set, so that `matrix.sh` can run the three side by side; a question
-to the server before the proxy starts (`serverfacts.py`); `gnosh mem show`
-after the last session; and the row's new fields: how the run was made, what
-gnosh printed of itself, the three windows (told, believed, the server's)
-and the outcome. `bench/README.md` lists them.
+to the server before the proxy starts (`serverfacts.py`, now `benchtool
+serverfacts`); `gnosh mem show` after the last session; and the row's new
+fields: how the run was made, what gnosh printed of itself, the three
+windows (told, believed, the server's) and the outcome. `bench/README.md`
+lists them.
 
-**`proxy.py`**, the metering proxy. Nothing of the metering was changed:
-what it forwards, what it pins, what it answers itself, what it counts and
-how are the staged file's, line for line. One thing was: how it knows a
-request for a summary. The staged file knew it by a regular expression made
-of words from three programs' prompts (the earlier gnosh's and crush's
-request for a summary, and two phrases of Codex's compaction prompt), under a
-comment that quoted the three, a sentence of crush's among them. The scan
-compared lines, and no line of the file is a line of Charm's; but words
-quoted from another program's prompt are what PROVENANCE.md keeps out of this
-repository, however few. Those eight lines were replaced and are kept
-nowhere, the audit script's record included. The proxy now knows a summary
-request by the first words of this gnosh's own text for one
+**`proxy.py`** (now `benchtool proxy`), the metering proxy. Nothing of the
+metering was changed: what it forwards, what it pins, what it answers
+itself, what it counts and how are the staged file's, line for line. One
+thing was: how it knows a request for a summary. The staged file knew it by
+a regular expression made of words from three programs' prompts (the
+earlier gnosh's and crush's request for a summary, and two phrases of
+Codex's compaction prompt), under a comment that quoted the three, a
+sentence of crush's among them. The scan compared lines, and no line of the
+file is a line of Charm's; but words quoted from another program's prompt
+are what PROVENANCE.md keeps out of this repository, however few. Those
+eight lines were replaced and are kept nowhere, the record of
+`tools/audit/carried` included. The proxy now knows a summary request by the
+first words of this gnosh's own text for one
 (`internal/prompt/texts/summary.md`), and is given another harness's words
 from outside, in `BENCH_SUMMARY_RE`. A second comment, which described how
 the earlier gnosh and crush sent that request, was reworded for this gnosh.
 
-**`analyze.py`** counts the tools a model called. For gnosh it read the
-earlier session database and the earlier log; it reads this gnosh's session
-files through `sessions.py`. Its readers of crush's database and of Codex's
-session files stand as they were. Two of the numbers it gave for gnosh are
-not the same numbers any more: `popped` was the count of messages a pop had
-cut from the model's context, and the new session file records the pops
-themselves, so the count is `pops`, the todos popped; and `slid_tokens` is
-gone, since a slide is recorded and its size is not.
+**`analyze.py`** (now `benchtool analyze`) counts the tools a model called.
+For gnosh it read the earlier session database and the earlier log; it
+reads this gnosh's session files through `sessions.py` (now `benchtool
+sessions`). Its readers of crush's database and of Codex's session files
+stand as they were. Two of the numbers it gave for gnosh are not the same
+numbers any more: `popped` was the count of messages a pop had cut from the
+model's context, and the new session file records the pops themselves, so
+the count is `pops`, the todos popped; and `slid_tokens` is gone, since a
+slide is recorded and its size is not.
 
 **`waitplan.py`** and **`memerrors.py`** read the same calls and results as
 before, from the session files. The texts `memerrors.py` sorts mem's
@@ -866,7 +880,9 @@ is kept.
 them. A label was added under the title, because the file says "gnosh" and
 "the harness in this folder" and means the earlier ones: whose numbers these
 are, that none is this repository's gnosh's, and when and on what each part
-was measured.
+was measured. On 12 December 2026 the two places that named the bench's
+Python scripts (`streams.py`, `cachetest.py`) came to name its Go commands,
+so four of the original's lines no longer stand.
 
 **`README.md`** was written again for this repository: what the bench
 measures, the tasks, the scoring, the switches, the earlier results in one
@@ -924,9 +940,11 @@ for byte and in order. So a change to any line that was kept is seen. A line
 added between two runs is not, and need not be: the new lines are this
 repository's and are there to be read.
 
-It also checks that `bench/` holds exactly the 32 files brought and the four
-listed under "Files written fresh", that `reviewab.py` is not among them, and
-that the table above is the one the program writes from its own record.
+It also checks that `bench/` holds exactly the 20 brought files that are
+still here and what "Files written fresh" lists for it (`dryrun.sh`, and the
+folder `benchtool/`, every file in it), that `reviewab.py` and the twelve
+scripts written again in Go are not among them, and that the table above is
+the one the program writes from its own record.
 
 `go run ./tools/audit/carried bench --staged DIR --scan FILE`, run with the
 staging folder at hand, checks that record against the staged files
@@ -985,9 +1003,8 @@ race-detector tag files.
 | `internal/gnovm/tools/params.go` | The JSON schema of a tool's arguments, read off the argument struct and its tags, and the reading of a call's arguments into the struct. The earlier harness's tool library did both; this is written from what the structs' tags say and from JSON Schema's and `encoding/json`'s documentation. |
 | `internal/gnovm/tools/check_test.go` | The checks the tools' tests make (`require` and `assert`, on the standard library alone, with the few methods those tests use), and the helpers that call a tool as a session. |
 | `internal/gnovm/tools/run_test.go` | Tests written for this harness: every result form of `machines.md` section 9 against the real host, the request of `integration-contract.md` section 5.2, the order in which a kept call's frames, goals, erasure and rules are handed on, the close-check loop and a worker's death against a scripted client, `Describe`, what a call shows, the cut at 30,000, cancellation, and the parsers under fuzzing. |
-| `bench/sessions.py` | Reads what this gnosh leaves in a bench run's directory: its session files (a reply's tool calls, the results that answer them, the frame and summary entries) and what each session printed (the first line and the result object of its stream). It stands where the staged scripts read the earlier gnosh's session database, and is written from `internal/transcript/doc.go`, which gives the session file's format, and `spec/cc/output-formats.md`, which gives what a run prints. |
-| `bench/serverfacts.py` | Asks a model server which models it lists, whether the run's model is the one loaded, and how large a context it gives, without asking anything that could make a server load or unload a model; and is the gate that says a run may start. Written from `spec/gnosh/harness-local-models.md` (LM-16, LM-20) and the public documentation of llama.cpp's and vLLM's servers. The earlier bench's gate was a script on the AI box and was not staged. |
-| `bench/dryrun.sh`, `bench/dryrun.py` | The dry run: every task and every way of running gnosh, through `run.sh`, against the scripted model server of `tools/dev/scriptmodel`, with each number held to what that server is known to have served. See "The bench's dry run" under Tests. |
+| `bench/benchtool/` | The bench's own program, in Go and the standard library alone, written on 12 December 2026 in place of the bench's Python. Its commands are the twelve carried scripts, each under its own name (the table of the bench says which), and what the three Python files written fresh here did: `benchtool sessions` reads what this gnosh leaves in a bench run's directory, its session files (a reply's tool calls, the results that answer them, the frame and summary entries) and what each session printed (the first line and the result object of its stream), written from `internal/transcript/doc.go`, which gives the session file's format, and `spec/cc/output-formats.md`, which gives what a run prints; `benchtool serverfacts` asks a model server which models it lists, whether the run's model is the one loaded, and how large a context it gives, without asking anything that could make a server load or unload a model, and is the gate that says a run may start, written from `spec/gnosh/harness-local-models.md` (LM-16, LM-20) and the public documentation of llama.cpp's and vLLM's servers (the earlier bench's gate was a script on the AI box and was not staged); and `benchtool dryrun` is the dry run's own parts. Its test data are runs made up for its tests. |
+| `bench/dryrun.sh` | The dry run: every task and every way of running gnosh, through `run.sh`, against the scripted model server of `tools/dev/scriptmodel`, with each number held to what that server is known to have served. See "The bench's dry run" under Tests. |
 | `tools/audit/carried/` | Writes and checks the tables in this file. It was a Python script, `tools/audit/carried.py`, until 12 December 2026, when it was written again in Go on Jae's word, with the same record, commands and tables; its comparison of a changed bench file with its original is Python's `difflib.SequenceMatcher`, step for step, in `tools/audit/internal/difflib`, so that it finds the same runs. |
 | `tools/audit/gnovm-tools-strings.json` | The strings of the staged `tools.go` and `memtodos.go` that the files here keep, written by `carried tools` and read by `carried check`. |
 | `tools/audit/bench-kept.json` | The runs of lines of the bench's staged originals that stand in its changed files, written by `carried bench` and read by `carried check`. It holds checksums and line numbers, and no line of any file. |
@@ -1056,11 +1073,13 @@ the race detector.
 
 ### The bench's dry run
 
-The bench has no Go in it, and its tests are a script: `bench/dryrun.sh`
-builds gnosh from the tree, stands the scripted model server of
-`tools/dev/scriptmodel` where a model server would be, and runs every task
-and every way of running gnosh through `run.sh` as a real run would be made.
-No model is asked anything. What it holds:
+When the bench was brought it had no Go in it, and its tests were a script:
+`bench/dryrun.sh` builds gnosh from the tree, stands the scripted model
+server of `tools/dev/scriptmodel` where a model server would be, and runs
+every task and every way of running gnosh through `run.sh` as a real run
+would be made. No model is asked anything. Since 12 December 2026 the
+bench's own program is Go, `bench/benchtool`, with tests of its own, and the
+dry run uses it where it used the bench's Python. What the dry run holds:
 
 - **The tasks' own checks.** `tasks/selftest.sh`, carried unchanged: each
   check fails on its task as built and passes on the solved copy.
@@ -1078,7 +1097,8 @@ No model is asked anything. What it holds:
 - **mem, through the runner.** A plan made in mem, its todos named by a side
   request, a todo entered, a close the review lets through and one it
   refuses, the turn that gnosh then holds open; and that `analyze.py`,
-  `waitplan.py`, `memerrors.py` and `gnosh mem show` each say so.
+  `waitplan.py` and `memerrors.py` (now `benchtool analyze`, `waitplan` and
+  `memerrors`) and `gnosh mem show` each say so.
 - **Every switch.** Without mem: the model is offered no machine tool, the
   system prompt holds neither text about mem, and no mem is made. The fuller
   text: the system prompt holds it. Thinking off, the plain wire format, a
@@ -1101,8 +1121,9 @@ No model is asked anything. What it holds:
 | `GO=/usr/local/go/bin/go bench/dryrun.sh` on the devbox, 14 November 2026 at 00:01 UTC, on the committed tree `d71521b` with this `bench/` over it, file for file | ok: 685 checks passed, 17 runs through `run.sh`, 181 s (3 min 1 s by the clock), while other builders' tests kept the machine's load average near 17; three runs before it, as the script was finished, took 173 to 178 s. Its work folder under `/tmp` was removed, nothing was written into the tree, and no proxy, scripted server, gnosh or GnoVM worker was left running |
 
 What it does not show: anything about a model, or about a real model
-server. `serverfacts.py` was held to stand-ins for a llama.cpp server with
-one model, one that holds several, and vLLM; its questions to a real one are
+server. `serverfacts.py` (now `benchtool serverfacts`) was held to
+stand-ins for a llama.cpp server with one model, one that holds several, and
+vLLM; its questions to a real one are
 written from the servers' documentation and have not been asked. The branches
 of `run.sh` for crush and for Codex were not run: neither program is on the
 machine, and neither is to be.

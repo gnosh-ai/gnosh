@@ -1,4 +1,15 @@
 {
+"bench/.gitignore": {
+"blocks": [
+[
+2,
+1,
+"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+]
+],
+"kept": 0,
+"lines": 1
+},
 "bench/README.md": {
 "blocks": [
 [
@@ -18,8 +29,13 @@
 ],
 [
 14,
-11,
-"2ad89c0a662b7ddceeba8f398fb6fa6ecb01420bd3e0cd94c35017ba8813916b"
+3,
+"85b24e2f1d8ee3168a3c26104bb3a260e9d3f4cf4406d83327bc49365bcdf1ce"
+],
+[
+20,
+5,
+"c1039d190acdc2adcbf6fae2193759c975fd7c1e05b32ccd9ad175779a497a06"
 ],
 [
 28,
@@ -27,9 +43,9 @@
 "eecf590fa244395c2f382ae54f5d16b4fa2bd9d251ae3033243d75234c5ca5db"
 ],
 [
-33,
-8,
-"338f2e2844172fdd27d5a0a657604638aea24347edb5fcca02c6a3b7a4e7e291"
+36,
+1,
+"e6ee7e01d8e0389fe77e0ec23175c9252ff8641402e9fa3b65027b0bbea4be30"
 ],
 [
 45,
@@ -87,7 +103,7 @@
 "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 ]
 ],
-"kept": 41,
+"kept": 31,
 "lines": 74
 },
 "bench/RESULTS.md": {
@@ -99,209 +115,22 @@
 ],
 [
 2,
-150,
-"f87c89b18b16c2731f439445a16bc2a56952cd87f5b2dfb2b0fa158fe49e378d"
-]
-],
-"kept": 128,
-"lines": 128
-},
-"bench/analyze.py": {
-"blocks": [
-[
-1,
-2,
-"5c94038bfea014dd471d4dd8931f2c453d4beddea8cf925b80d41b93cf17d8f1"
-],
-[
-4,
-4,
-"fc0bb426f8fc7afcc154c01146dc39406adbd3e3b4510f21ee43b54f27ace9fc"
-],
-[
-9,
-10,
-"3e33e7f4eef3cfb3e104310f2b32481087b3afa07ef228c1ebea8e7127e932cd"
-],
-[
-19,
-40,
-"dc70c0da468bcaf607a674f5f83a6cc0f3a157a485e57366f99b848681051495"
-],
-[
-59,
-20,
-"1a3016fb72fdb7b00295d64df5a639acd059f9696faa07ddbfdbd222c35f5b1e"
-],
-[
-106,
-1,
-"a11f78d728d4a9f2755652db171176fae8025b668363dcb581341d50175c708e"
-],
-[
-108,
-11,
-"a9feecaba9cd47b3772c8a79236cc5e2035086d8bddcd04e3029c33e09d73570"
-],
-[
-120,
-1,
-"fbfea85c0ceb49f19c8fd67b4c2abf9c92418827fd20c5e688d49717fa45acaf"
-],
-[
-130,
 12,
-"c9183e0fab1c22ff13e4e2241083da510b731c829f67ee3f57fc14dea23da743"
-]
-],
-"kept": 87,
-"lines": 123
-},
-"bench/cachetest.py": {
-"blocks": [
-[
-1,
-32,
-"1811e92ea3b8f5f237aaced85b9009800220828d40d012946f76f8cedfa922d9"
+"59bc868cbe29118858525bb48a0ca36bd382fa1cda2f67d07ad487d5d105c497"
 ],
 [
-34,
-10,
-"62bbf3c8ec3cc6ad90010c9e4a40d308c4b165be433c70cfa2d81c66da2ff4dd"
-]
-],
-"kept": 41,
-"lines": 42
-},
-"bench/compare.py": {
-"blocks": [
-[
-1,
-2,
-"3e89ef147c1fc4a2c075b020aa91780014be9bc0d8b9ce6a0e6762dd69e96840"
-],
-[
-4,
-67,
-"d2003c69d71aa31e89aa2491749e8d40a0604b375d287a5f7bd3fda638cdb807"
-],
-[
-71,
-1,
-"a7c84e5619311f90c1cfbbb96660334f35ae6cc36bb6b395763d5c6d28fc0592"
-],
-[
-73,
-23,
-"e0db67741d9cb7f7a1f83c4a4813a06fa0af04ebadf76544b76a95c8e2b3516f"
-]
-],
-"kept": 82,
-"lines": 84
-},
-"bench/memerrors.py": {
-"blocks": [
-[
-1,
-2,
-"b44ec86343e277a04fbea66c40bf16a848410e0523fd7e1d760a286cf74f0d80"
-],
-[
-4,
-4,
-"2015ff59738f50010fa5144ec38bab221472acc1782d25ab7aaa9de18e4d8ebd"
-],
-[
-10,
-1,
-"de2abade832c8e350a1bdc98cfcdb1e202ac4749c5fc51a4a970d41736b6df5c"
-],
-[
-12,
-1,
-"9e77b3746ea081eb4c557e71cc84ca29dc66a89d18a07e85dba66a336e7310ae"
-],
-[
-13,
-29,
-"27f884a3855f6e97ccfa433e16aa2739642b663549937fbd3c6e150571307508"
-],
-[
-61,
-12,
-"331e6ecd67c91eabaeb72b7a9048bbefa07e383b988afafe8962d090c8f222e2"
-]
-],
-"kept": 40,
-"lines": 63
-},
-"bench/proxy.py": {
-"blocks": [
-[
-1,
-51,
-"54c60ebc12a9b2cd76c45515f2d29e8dfc93599ec9a6742f23957321088a865b"
-],
-[
-60,
-59,
-"5cfcf66ed6855caa3374f9c632abdd69e3083bcab1ee1f79c4616ddfdd50c0a8"
-],
-[
-123,
-400,
-"f7176da2dd813f93e8c83ea384a2b0fd1344b8ea700da54fbe170542f6c7d945"
-]
-],
-"kept": 465,
-"lines": 477
-},
-"bench/reads.py": {
-"blocks": [
-[
-1,
-17,
-"ede3414de253a272f2e02fab461f96f1d66d25c8c52e5832ef2372367e62958b"
-],
-[
-19,
-14,
-"9dbd8d7ed03dc38c7ebd3911a5d7e69c41f0e2d9abb709113dfae2612c386419"
-]
-],
-"kept": 30,
-"lines": 31
-},
-"bench/rescore.py": {
-"blocks": [
-[
-1,
-5,
-"c6f53e6b318f5b7889169e813e51288130b5eb25af8d06339b2c41aa23924901"
-],
-[
-8,
-9,
-"401218c1d679e9908dab9895235df3966a3276282ba3c1468330c543725f9320"
-],
-[
-17,
 15,
-"b949d9b50d2633c796c87f0684e8fbf0fe3a55181af8f5852eb9fbeb3f5c8a52"
+115,
+"41d3b9865d0c619319dfbd356495e076f6ad29941ba3148dc50b269fc7837d36"
 ],
 [
-33,
-2,
-"ec7c9d91bb91b047445b8b1e028d1c8cb306c122a45e06a51e95a43cd0ae4094"
-],
-[
-35,
-4,
-"ff730d0f15251fb7ddcd31b27bca1a25a2e7b956fa43d7f975f4a8b7e653ff62"
+133,
+19,
+"1a5bb37c9ef18213d06d6e5ac72156a3bec778ec61b6de9183a53f75ec77ba95"
 ]
 ],
-"kept": 31,
-"lines": 34
+"kept": 124,
+"lines": 128
 },
 "bench/run.sh": {
 "blocks": [
@@ -312,8 +141,13 @@
 ],
 [
 6,
-13,
-"edac5a26c73fd34ebbd86aed9d19334f3b11753186bee2fce6aebac3bfc6e8d4"
+9,
+"7c499cc2c5b67f3e8ca0645c0806f635d55d5173b99b12d5e4ad33fb4fb50255"
+],
+[
+15,
+4,
+"cadaa39397d83d80e04b8e6b9786fc15560b8aa22d39eca61150b54ffccf856a"
 ],
 [
 20,
@@ -332,13 +166,13 @@
 ],
 [
 36,
-3,
-"3fb7bf30f67d49e0ec3a0c95c5a0ad731288f4c13c0c4dbe29246bdf81c06b27"
+2,
+"a52a73836556e313abbbbf73580da221d90928ff63e1edb65b556f772c0b3add"
 ],
 [
-42,
-1,
-"334359b90efed75da5f0ada1d5e6b256f4a6bd0aee7eb39c0f90182a021ffc8b"
+41,
+2,
+"f993f18bf0b9976cf0f46ccad2a17977e93a6c30f3311f066355dfdc07e60e69"
 ],
 [
 46,
@@ -352,13 +186,18 @@
 ],
 [
 70,
-7,
-"3f504f63b9151bacf9a1fbdc89f055f02585fccd2fb1bd6951f5efe8420495bf"
+1,
+"d709bf810ecd1bcffc1ddfac5c2996b3e6bc55e92cae8ca000349949f23d4fe6"
 ],
 [
-77,
-11,
-"fc124f8b83b3aca2d1bf743f44657133d86cb6697184a87064f23da1ff598fcf"
+72,
+5,
+"22fc651e1f4d16a27fd2e6c9783afd1b01ca16dfae08d823f6603d3d4b832185"
+],
+[
+78,
+10,
+"8aad63d62a36c93167540c6f39c4959e650ea8a2e63432a17a43defff7502f98"
 ],
 [
 91,
@@ -427,123 +266,21 @@
 ],
 [
 202,
-6,
-"ed80082808a534a7625e6716d0a79edfd3290ed9b0071c2cfaf8bb7781a2bbdc"
-],
-[
-210,
-1,
-"62dbf22d49f67ba75ac51abc2aded2b99d277c4e7f6476ce6e0b65c0fb28da46"
-],
-[
-211,
-11,
-"428aba8e311e6a1115a32b803759652b7f12fa9f1dba5f739e55dc6c0d5b4e62"
-],
-[
-222,
-4,
-"0f05dca53f1e145da93d279f23c2e6144f2e2309d858eeac12ed1cd13086407f"
-]
-],
-"kept": 178,
-"lines": 213
-},
-"bench/table.py": {
-"blocks": [
-[
-1,
-9,
-"58edafa007f08f8e6eeba6c45388845b0734753e51d6f14a2d9bdd6f47a7c4f4"
-],
-[
-10,
-20,
-"6f6c77ce8bf92e51745e59b34a9323294ca8c5744bb320fb713bff137b15d5d8"
-],
-[
-30,
-7,
-"c05f2ff65b4dc6b3b40a7c700fdc7c5898e1fac5e552e643c76a3e9ecf453a46"
-],
-[
-41,
-1,
-"82d8bf89ec9161906bbc9fea0d40aa4f079552342982d84b82d8b4d3f0d8bb4c"
-],
-[
-45,
-27,
-"00f7c72b549f988ee7ecd186268631c07f74a3e4956dffe4d34818efc88759c2"
-],
-[
-73,
-1,
-"5707081693fa85dc43d914ed1e3b3d37463d6ba41670743a44e069b1b05b54ac"
-],
-[
-75,
-2,
-"84dacd76f56aa208c436c68543be82ba577cbc0282c084ea5e6960cdfe79c379"
-],
-[
-77,
-7,
-"7c279db0be2c80fa2cce09f5f4532728fc81fe073d7d13cf341a2081a2aec43d"
-]
-],
-"kept": 59,
-"lines": 68
-},
-"bench/waitplan.py": {
-"blocks": [
-[
-1,
-4,
-"5ff5f58193d9a770fe382060c0f47def8e87e32c7272459318ea2af651554484"
-],
-[
-6,
-2,
-"388eb71d2d7629a2b4db115f48b4cd8d831a9c7c43f2565047ace379aafc77bb"
-],
-[
-10,
-1,
-"b6d267efe80a3dbcf2f2d67e21d8c15783a2f031427f827d43b6222fe9c4bf02"
-],
-[
-12,
-1,
-"de2abade832c8e350a1bdc98cfcdb1e202ac4749c5fc51a4a970d41736b6df5c"
-],
-[
-14,
 3,
-"25ba394c4211e428ac30b430e27a193338ccb4e965bb4d11deeef1fab5a457a2"
+"f301b2d24309c5d686da1c941f8065fbfbe6ecd4ad9cd6f1f10ba27418e3b7f4"
 ],
 [
-17,
+206,
 1,
 "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 ],
 [
-42,
-15,
-"7fec951a9bd69f051a1532af1634dc0402ffd6e78b8ce9762dff3bf149fcc6c4"
-],
-[
-58,
-3,
-"60252b6d52663a1c064b51bfdb8b007f806c7ea4b5192cb323c779fcda08126f"
-],
-[
-62,
-10,
-"8edf48d20d9fa78f1bda6ad997a8d25a9a0b5ff03db70d1ac44c421ad1091f80"
+225,
+1,
+"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 ]
 ],
-"kept": 29,
-"lines": 60
+"kept": 159,
+"lines": 213
 }
 }

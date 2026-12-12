@@ -257,7 +257,7 @@ const (
 	howLeft    = "not brought"
 	// howPorted is for a file that was brought and has since been written
 	// again in Go: it is held, as one not brought is, to be absent, and the
-	// Go that does its work is listed in benchFresh.
+	// Go that does its work is listed in benchFresh or benchFreshDirs.
 	howPorted = "brought, then rewritten in Go"
 )
 
@@ -271,34 +271,39 @@ type benchRec struct {
 const sessionFiles = "gnosh's session files are read where the earlier gnosh's session database was"
 
 var bench = map[string]benchRec{
-	"bench/.gitignore": {13, "32dae3052f331ee34d628ef535709b301259a45df7c7522c4d35dcf49873f00b", "CARRY", "0.0", "0", howCarried, "nothing"},
+	"bench/.gitignore": {13, "32dae3052f331ee34d628ef535709b301259a45df7c7522c4d35dcf49873f00b", "CARRY", "0.0", "0", howChanged,
+		"its one line, which kept Python's cache out of git, is gone; it keeps out what a plain build of benchtool leaves, and keeps in the session files of benchtool's test data"},
 	"bench/README.md": {4309, "8b17df23c8a106cf14c0cd83c96134b9e8c6b8c5ec2421eb341d658404f4c5f6", "CARRY", "0.0", "0", howChanged,
 		"written again for this repository; the staged file's account of the pieces, of the swarm and of the other harnesses stands where it still holds"},
 	"bench/RESULTS.md": {7672, "c8f967bc21632d5511dd0ee749b1c9b4d93f2bcae97a193bddf76b5271f78413", "CARRY", "0.0", "0", howChanged,
-		"a label added under the title: whose numbers these are, and when and how each part was measured. Every line of the original stands"},
-	"bench/analyze.py": {4909, "f82af2ca999faa93a245ec1bd8e5690b911ce7721e4e2f4e65ebc88c5b8e35eb", "CARRY", "0.0", "0", howChanged,
-		"gnosh's session files are read where the earlier gnosh's session database and its log were; the readers of crush's database and of Codex's files stand as they were"},
-	"bench/cachetest.py": {2962, "8533768aee01a354c691b2c13b67a2a697ef13dad751f235ee0197a12a396bdd", "CARRY", "0.0", "0", howChanged,
-		"1 line: the reminder it appends is this gnosh's, in this gnosh's tag, where it was the earlier one's"},
-	"bench/compare.py": {3282, "cdb47a1d5a5fecc768a7be140bafdfb62f2927a162f92204ccc0f93327bacf22", "CARRY", "2.7", "0", howChanged,
-		"runs that a cap stopped are counted apart from runs that failed"},
-	"bench/matrix.sh":     {1129, "5f9bca7dce23aef69ee1b616c7a1a65a4111dff80502bcf4a9488d3f757b47a9", "CARRY", "0.0", "0", howCarried, "nothing"},
-	"bench/memerrors.py":  {2680, "271d7b56b88838df33ed24b1f02e6a48e9475f14e62710e926c8e299befa645c", "CARRY", "0.0", "0", howChanged, sessionFiles},
-	"bench/prefixdiff.py": {1526, "1e02bd9f1877b865965e9e3440ec7da3920cfb7e7bb5b62f9c7b63835da01a97", "CARRY", "0.0", "0", howCarried, "nothing"},
-	"bench/proxy.py": {21803, "f37d66139c6198dd6f5953dde2c5e0e7e92e813000da320f49dc991f054deb37", "CARRY", "0.0", "0", howChanged,
-		"how a summary request is told: by the first words of this gnosh's own, or by a pattern given from outside, where the staged file held words of the earlier gnosh's, crush's and Codex's prompts; and the comment that went with it. Nothing else"},
-	"bench/reads.py": {1449, "f31fc0ce573be9c96427c10863a173f333d5a531d4164d25ea87dddc0e22dbad", "CARRY", "0.0", "0", howChanged,
-		"1 line: a summary request is told by the proxy's own mark alone, and no longer by two words of the earlier prompts as well"},
-	"bench/rescore.py": {1485, "65732919f8813d229869972bf5ff01e2e0929d826faba76fda3a08ebd93d596c", "CARRY", "0.0", "0", howChanged,
-		"the fields it copies are the ones analyze.py now gives, and what gnosh printed of each session is added"},
+		"a label added under the title: whose numbers these are, and when and how each part was measured; and the two places that named the bench's Python scripts (streams.py, cachetest.py) name its Go commands now"},
+	"bench/analyze.py": {4909, "f82af2ca999faa93a245ec1bd8e5690b911ce7721e4e2f4e65ebc88c5b8e35eb", "CARRY", "0.0", "0", howPorted,
+		"carried with changes (gnosh's session files are read where the earlier gnosh's session database and its log were; the readers of crush's database and of Codex's files stand as they were); since 12 December 2026 the command `benchtool analyze` of bench/benchtool, in Go"},
+	"bench/cachetest.py": {2962, "8533768aee01a354c691b2c13b67a2a697ef13dad751f235ee0197a12a396bdd", "CARRY", "0.0", "0", howPorted,
+		"carried with changes (1 line: the reminder it appends is this gnosh's, in this gnosh's tag, where it was the earlier one's); since 12 December 2026 the command `benchtool cachetest` of bench/benchtool, in Go"},
+	"bench/compare.py": {3282, "cdb47a1d5a5fecc768a7be140bafdfb62f2927a162f92204ccc0f93327bacf22", "CARRY", "2.7", "0", howPorted,
+		"carried with changes (runs that a cap stopped are counted apart from runs that failed); since 12 December 2026 the command `benchtool compare` of bench/benchtool, in Go"},
+	"bench/matrix.sh": {1129, "5f9bca7dce23aef69ee1b616c7a1a65a4111dff80502bcf4a9488d3f757b47a9", "CARRY", "0.0", "0", howCarried, "nothing"},
+	"bench/memerrors.py": {2680, "271d7b56b88838df33ed24b1f02e6a48e9475f14e62710e926c8e299befa645c", "CARRY", "0.0", "0", howPorted,
+		"carried with changes (" + sessionFiles + "); since 12 December 2026 the command `benchtool memerrors` of bench/benchtool, in Go"},
+	"bench/prefixdiff.py": {1526, "1e02bd9f1877b865965e9e3440ec7da3920cfb7e7bb5b62f9c7b63835da01a97", "CARRY", "0.0", "0", howPorted,
+		"carried byte for byte; since 12 December 2026 the command `benchtool prefixdiff` of bench/benchtool, in Go"},
+	"bench/proxy.py": {21803, "f37d66139c6198dd6f5953dde2c5e0e7e92e813000da320f49dc991f054deb37", "CARRY", "0.0", "0", howPorted,
+		"carried with changes (how a summary request is told: by the first words of this gnosh's own, or by a pattern given from outside, where the staged file held words of the earlier gnosh's, crush's and Codex's prompts; and the comment that went with it. Nothing else); since 12 December 2026 the command `benchtool proxy` of bench/benchtool, in Go"},
+	"bench/reads.py": {1449, "f31fc0ce573be9c96427c10863a173f333d5a531d4164d25ea87dddc0e22dbad", "CARRY", "0.0", "0", howPorted,
+		"carried with changes (1 line: a summary request is told by the proxy's own mark alone, and no longer by two words of the earlier prompts as well); since 12 December 2026 the command `benchtool reads` of bench/benchtool, in Go"},
+	"bench/rescore.py": {1485, "65732919f8813d229869972bf5ff01e2e0929d826faba76fda3a08ebd93d596c", "CARRY", "0.0", "0", howPorted,
+		"carried with changes (the fields it copies are the ones analyze.py now gives, and what gnosh printed of each session is added); since 12 December 2026 the command `benchtool rescore` of bench/benchtool, in Go"},
 	"bench/reviewab.py": {6526, "0c69311446d3ed6b281e3ad39de884e0ea3f5f2a04508e8f822934ba70d27ec8", "CARRY", "0.0", "0", howLeft,
 		"it replayed the earlier gnosh's close reviews by rebuilding their request by hand from its session database; this gnosh words that request differently, and nothing in the scoring of the four tasks uses it"},
-	"bench/rounds.py": {1006, "1c202ccd1bea0ef3afa1c6ed007929ede224e6f72cee285d3b29ff3fb9b33d46", "CARRY", "0.0", "0", howCarried, "nothing"},
+	"bench/rounds.py": {1006, "1c202ccd1bea0ef3afa1c6ed007929ede224e6f72cee285d3b29ff3fb9b33d46", "CARRY", "0.0", "0", howPorted,
+		"carried byte for byte; since 12 December 2026 the command `benchtool rounds` of bench/benchtool, in Go"},
 	"bench/run.sh": {11927, "766ff2f8eb534b70a838d2e650e706436828db536fdd903c8089848e00c32467", "CARRY", "0.0", "0", howChanged,
-		"the gnosh branch drives this gnosh: its command line, its config, its home; the switches a run can be given; what the server says of its window; the row's new fields. crush's and Codex's branches stand but for the cap"},
-	"bench/streams.py": {1365, "4e2d00502cdacd62981c43d4a84dc80856d8c7c2b1c79002545e678c28587692", "CARRY", "0.0", "0", howCarried, "nothing"},
-	"bench/table.py": {3060, "2e47280b1681b57d5957f70330234d0745d06933b774974f11bee56b4088aaf2", "CARRY", "2.9", "0", howChanged,
-		"every harness in the rows gets a line, gnosh's ways of running first, where three names were listed; runs that a cap stopped are counted and listed apart"},
+		"the gnosh branch drives this gnosh: its command line, its config, its home; the switches a run can be given; what the server says of its window; the row's new fields. crush's and Codex's branches stand but for the cap; and it builds the bench's Go program, benchtool, and runs it where it ran the bench's Python scripts"},
+	"bench/streams.py": {1365, "4e2d00502cdacd62981c43d4a84dc80856d8c7c2b1c79002545e678c28587692", "CARRY", "0.0", "0", howPorted,
+		"carried byte for byte; since 12 December 2026 the command `benchtool streams` of bench/benchtool, in Go"},
+	"bench/table.py": {3060, "2e47280b1681b57d5957f70330234d0745d06933b774974f11bee56b4088aaf2", "CARRY", "2.9", "0", howPorted,
+		"carried with changes (every harness in the rows gets a line, gnosh's ways of running first, where three names were listed; runs that a cap stopped are counted and listed apart); since 12 December 2026 the command `benchtool table` of bench/benchtool, in Go"},
 	"bench/tasks/README.md":            {1955, "0a45b21385f2b487c501e64e6686b16ac4d15462aec61bd4d462f8527f6b1e8d", "CARRY", "0.0", "0", howCarried, "nothing"},
 	"bench/tasks/algos/check.sh":       {1137, "ba46db79b6d30503838ac622a86dd432081c9445b099f6b4cf0e73346162fb15", "CARRY", "0.0", "0", howCarried, "nothing"},
 	"bench/tasks/algos/make.sh":        {26646, "b2ae63e5a12b7114b17999f65d0e2d22e9b907577afffb935dc02d36c1702cc0", "CARRY", "0.0", "0", howCarried, "nothing"},
@@ -314,19 +319,21 @@ var bench = map[string]benchRec{
 	"bench/tasks/rename/make.sh":       {9877, "9c7b95202853a4b881af7ecf6f4315fe8d7decf1e5b26ac949ea3f99eb31d354", "CARRY", "1.4", "0", howCarried, "nothing"},
 	"bench/tasks/rename/prompt.txt":    {532, "30dc4b6d4e149b6250931905827ceeb2ef3951d4d4677f95638a5e5be60de646", "CARRY", "0.0", "0", howCarried, "nothing"},
 	"bench/tasks/selftest.sh":          {802, "8bb0a17377940391a3cf2dfcb905199f99b3c876d3e193dfe201a3401308dcc5", "CARRY", "0.0", "0", howCarried, "nothing"},
-	"bench/waitplan.py":                {2100, "18c1b727544b009785ebae7e3a6f72332c3bab207b0e232cfd21a3a8710fdcf7", "CARRY", "0.0", "0", howChanged, sessionFiles},
+	"bench/waitplan.py": {2100, "18c1b727544b009785ebae7e3a6f72332c3bab207b0e232cfd21a3a8710fdcf7", "CARRY", "0.0", "0", howPorted,
+		"carried with changes (" + sessionFiles + "); since 12 December 2026 the command `benchtool waitplan` of bench/benchtool, in Go"},
 }
 
 // benchFresh are files of bench written for this repository. CARRIED.md
 // says why each exists.
 var benchFresh = []string{
-	"bench/dryrun.py",
 	"bench/dryrun.sh",
-	"bench/serverfacts.py",
-	"bench/sessions.py",
 }
 
 // benchFreshDirs are folders of bench whose every file was written for this
 // repository, each ending in /. CARRIED.md names each, as it names a fresh
-// file; a file in one is not listed on its own.
-var benchFreshDirs = []string{}
+// file; a file in one is not listed on its own. bench/benchtool/ is the
+// bench's own program, in Go: what the bench's three fresh Python files
+// did, and the commands the twelve carried scripts became.
+var benchFreshDirs = []string{
+	"bench/benchtool/",
+}
