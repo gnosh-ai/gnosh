@@ -28,13 +28,21 @@ import (
 // another session of the project stays there; /mem redact with the same
 // text reaches those.
 
-// forgetSlash is /forget <text>: erase the text from this session's
-// conversation, visible messages included.
+// forgetSlash is /forget <text> [literal]: erase the text from this
+// session's conversation, visible messages included. By default the
+// conversation AROUND the text goes too: the turns that spoke of it, and
+// the turns beside them the model judges to belong to the same thread
+// (deepForget). "literal" takes the word alone, as this command first did.
 func (j *join) forgetSlash(ctx context.Context, c *app.SlashContext) error {
 	rest := strings.TrimSpace(c.Args)
 	if rest == "" {
-		c.Say("/forget <text> takes a text out of this session entirely — your words, the replies, the tool calls and results included. /mem redact <text> is the one for a secret in mem's own copies.")
+		c.Say("/forget <text> takes a text and the conversation around it out of this session entirely — your words, the replies, the tool calls and results included. /forget <text> literal takes the text alone. /mem redact <text> is the one for a secret in mem's own copies.")
 		return nil
+	}
+	literal := false
+	if strings.HasSuffix(strings.ToLower(rest), " literal") {
+		literal = true
+		rest = strings.TrimSpace(rest[:len(rest)-len("literal")])
 	}
 	if len(rest) < minErased {
 		return fmt.Errorf("/forget takes a text of at least %d characters (a shorter one would mangle text that never held it)", minErased)
@@ -44,10 +52,18 @@ func (j *join) forgetSlash(ctx context.Context, c *app.SlashContext) error {
 			return errors.New("a turn is running. Stop it first, then forget")
 		}
 	}
+	var told string
+	if !literal {
+		told = j.deepForget(ctx, rest)
+	}
 	e := gnovm.MemErasure{Texts: map[string]string{rest: redactedMark}}
 	done := j.scrubVisible(ctx, e)
-	if done.files == 0 {
+	if done.files == 0 && told == "" {
 		c.Say("Nothing changed: the text is not in this session's conversation.")
+		return nil
+	}
+	if told != "" {
+		c.Say("%s", told)
 		return nil
 	}
 	c.Say("Forgotten: the text was taken out of this session's conversation (%d entr%s rewritten). It is not in the session's file, and no later request of this session holds it.", done.files, plural(done.files, "y", "ies"))
