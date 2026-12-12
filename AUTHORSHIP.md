@@ -805,6 +805,24 @@ keeping a /loop's line in the history as it was typed; holding the
 release until this fix was in it, since the one he said yes to would not
 have mended his Up; and the tests.
 
+On 12 December 2026, of the same chat, after a /restart there had answered
+"gnosh starts again in this session by itself once this has ended: bg42
+(Inbox messages from other boxes (new only)). Nothing is stopped for it;
+/tasks stop <id> ends a command sooner." (he pasted it):
+
+> can't it restart immediately? ssh ai2
+
+Set: a Monitor's command runs on through a restart, as a command in the
+background does since item 411 (`spec/DECISIONS.md` item 431). His: that
+the restart does not wait. Claude's own: carrying the Monitor over rather
+than stopping it, after his "nor to kill tasks" of 7 December; keeping its
+lines with its watcher from the moment a restart is set and handing them
+to the gnosh that starts, so that none is lost or passed on twice; the
+last lines of one that ends meanwhile going before the news of its end;
+form 2 of the handover, with form 1 still taken over so that his machines'
+releases hand over to it; the message for a command on another machine;
+and the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

@@ -219,6 +219,68 @@ func TestCommandInTheBackgroundRunsOnThroughARestart(t *testing.T) {
 	}
 }
 
+// A Monitor's command runs on through a restart as well (Jae, 12 December
+// 2026, of a /restart that waited for a Monitor watching for messages from
+// other machines: "can't it restart immediately?"): /restart happens at
+// once and says so, and what the command prints after the restart reaches
+// the model in the gnosh that took it over.
+func TestMonitorRunsOnThroughARestart(t *testing.T) {
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
+		t.Skip("no handover on this system")
+	}
+	const watches = `until [ -e go ]; do sleep 0.05; done; echo a-message-came; until [ -e end ]; do sleep 0.05; done`
+	w := apptest.NewWorld(t,
+		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Monitor", Args: `{"command":"` + watches + `","description":"messages"}`}}},
+		apptest.Reply{Text: "Watching."},
+		apptest.Reply{Text: "A message came."},
+	)
+	exe := filepath.Join(t.TempDir(), "gnosh")
+	if err := os.WriteFile(exe, []byte("the build that runs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	set := func(o *Options) {
+		o.Executable = exe
+		o.RestartLook = 20 * time.Millisecond
+		o.HandsOver = func(string) error { return nil }
+	}
+	r := newRestarts(t)
+	s := sitWith(t, w, func(o *Options) {
+		set(o)
+		o.Relaunch = r.relaunch
+	}, "-y", "watch for messages")
+	t.Cleanup(r.release)
+	s.see("Watching.")
+	s.see("-- done in ")
+
+	s.typeLine("/restart")
+	s.see("gnosh starts again, in this session. In the background bg1 (messages) runs on through it.")
+	args, env := r.next()
+	if strings.Contains(s.out.String(), "once this has ended") {
+		t.Errorf("the restart waited for the Monitor:\n%s", s.out.String())
+	}
+
+	// The gnosh that starts.
+	s2 := sitWith(t, w, func(o *Options) {
+		set(o)
+		o.Environ = env
+		o.Relaunch = func(args, env []string) error { return os.ErrPermission }
+	}, args...)
+	s2.seeAnywhere("Through the restart bg1 (messages) went on running in the background.")
+	if err := os.WriteFile(filepath.Join(w.Dir, "go"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s2.see("A message came.")
+	reqs := w.Model.Requests()
+	has(t, "what the model was passed after the restart", string(reqs[len(reqs)-1].Body), "bg1", "a-message-came")
+	s2.typeLine("/exit")
+	s2.exit()
+	r.release()
+	s.exit()
+	if screen := s.out.String() + s.errs.String(); strings.Contains(screen, "was stopped") || strings.Contains(screen, "were stopped") {
+		t.Errorf("something was stopped for the restart:\n%s", screen)
+	}
+}
+
 // A session goes over to a newer gnosh by itself with a command running in
 // the background, and says beforehand that the command runs on; and the
 // model's Restart is not put off by one either: it happens as its turn

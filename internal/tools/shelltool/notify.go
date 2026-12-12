@@ -21,6 +21,9 @@ type notifier struct {
 	// held says the news is kept and not passed on (hold), until release:
 	// what is queued meanwhile stays queued.
 	held bool
+	// lent counts the Monitors' watchers that are passing lines on now
+	// (lend): hold waits for them as for the news.
+	lent int
 }
 
 // newNotifier makes a notifier that calls fn, which may be nil.
@@ -48,8 +51,9 @@ func (n *notifier) send(j *job) {
 }
 
 // hold keeps the news from being passed on from now: what ends meanwhile
-// is queued, and stays unannounced. It returns once no call of the
-// callback is under way, or after wait at the most.
+// is queued, and stays unannounced; and the Monitors' lines stay with
+// their watchers (lend). It returns once no call of the callback, and no
+// watcher's, is under way, or after wait at the most.
 func (n *notifier) hold(wait time.Duration) {
 	n.mu.Lock()
 	n.held = true
@@ -57,13 +61,34 @@ func (n *notifier) hold(wait time.Duration) {
 	deadline := time.Now().Add(wait)
 	for {
 		n.mu.Lock()
-		busy := n.busy
+		busy := n.busy || n.lent > 0
 		n.mu.Unlock()
 		if !busy || time.Now().After(deadline) {
 			return
 		}
 		time.Sleep(time.Millisecond)
 	}
+}
+
+// lend reports whether a Monitor's watcher may pass lines on now: not
+// while the news is held, when they stay with it and go over a handover
+// with the command (watcher.hand). A true is paid back with unlend once
+// they have been passed on.
+func (n *notifier) lend() bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.held {
+		return false
+	}
+	n.lent++
+	return true
+}
+
+// unlend ends what lend allowed.
+func (n *notifier) unlend() {
+	n.mu.Lock()
+	n.lent--
+	n.mu.Unlock()
 }
 
 // release ends hold: the news that waits is passed on.
@@ -91,6 +116,11 @@ func (n *notifier) work() {
 		j := n.queue[0]
 		n.queue = n.queue[1:]
 		n.mu.Unlock()
+		// A Monitor's last lines go before the news of its end: those
+		// its watcher kept while the news was held go now.
+		if j.mon != nil {
+			j.mon.pass(true)
+		}
 		// Each end is announced once: if a TaskOutput or a TaskStop has
 		// already shown it to the model, there is nothing to add.
 		if j.claim() {

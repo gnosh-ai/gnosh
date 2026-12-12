@@ -32,9 +32,17 @@ import (
 // and what it prints meanwhile waits in its pipe.
 //
 // What cannot be handed over is said by Task.HandsOver, so that the caller
-// can wait for it instead: a Monitor's command, whose lines go to a
-// session that is closing, and a command in the sandbox, which the
-// session's own proxy and folders serve.
+// can wait for it instead: a command in the sandbox, which the session's
+// own proxy and folders serve.
+//
+// A Monitor's command is handed over as any other (Jae, 12 December 2026,
+// of a /restart that waited for a Monitor watching for messages: "can't
+// it restart immediately?"). Its lines are what the watcher passes on to
+// the session: while the news is held (HoldNews, from the moment a restart
+// is set) the watcher passes nothing on and keeps them, with what comes
+// after, and the handover carries what it kept (handJob.Mon) to the
+// watcher of the gnosh that takes over, which passes them on once that
+// session's news is let go. The time the call gave the command runs on.
 //
 // The file is the handover: whoever removes it has what it names. The gnosh
 // that takes over removes it as it reads it; the one that wrote it, when
@@ -42,9 +50,16 @@ import (
 // (Abandon), as a session's end stops them. So nothing is taken twice, and
 // nothing is left running that no gnosh follows.
 
-// HandoffVersion is the form of the handover's file. A gnosh asked with
-// HandoverCheckFlag says whether it takes over that form.
-const HandoffVersion = 1
+// HandoffVersion is the form of the handover's file that this gnosh
+// writes. A gnosh asked with HandoverCheckFlag says whether it takes over
+// that form. Form 2 carries a Monitor's command that runs (handJob.Mon);
+// form 1 had none, and a gnosh of form 2 takes it over as it is
+// (readsForm), so a gnosh of form 1 still hands over to this one.
+const HandoffVersion = 2
+
+// readsForm reports whether this gnosh takes over a handover of form v:
+// each form holds the ones before it.
+func readsForm(v int) bool { return v >= 1 && v <= HandoffVersion }
 
 // Handoff is what one manager hands to the next.
 type Handoff struct {
@@ -100,6 +115,7 @@ type handJob struct {
 	Offset    int64         `json:"offset,omitempty"`
 	Announced bool          `json:"announced,omitempty"`
 	Watched   bool          `json:"watched,omitempty"`
+	Mon       *handWatch    `json:"mon,omitempty"` // what a Monitor's watcher had not passed on yet (form 2)
 	LetGo     bool          `json:"letGo,omitempty"`
 	Limit     time.Duration `json:"limit,omitempty"`
 	Until     time.Time     `json:"until,omitzero"`
@@ -236,7 +252,7 @@ var handedHere sync.Map
 // handsOver reports whether the command, when it runs in the background,
 // runs on through a handover.
 func (j *job) handsOver() bool {
-	return canHandOver && j.host == nil && !j.sandboxed && j.mon == nil && j.taskID() != ""
+	return canHandOver && j.host == nil && !j.sandboxed && j.taskID() != ""
 }
 
 // Carries reports whether a handover now would carry something a Close
@@ -318,8 +334,8 @@ func (m *Manager) HandOver(tag string) (*Handoff, error) {
 		j.ask(endClosed)
 		if id := j.taskID(); id != "" {
 			why := "it runs in the sandbox"
-			if j.mon != nil {
-				why = "it is a Monitor's command"
+			if j.host != nil {
+				why = "it runs on another machine"
 			}
 			h.Lost = append(h.Lost, fmt.Sprintf("%s was stopped: it could not be carried over the restart (%s)", j.label(), why))
 		}
@@ -394,6 +410,17 @@ func (m *Manager) HandOver(tag string) (*Handoff, error) {
 		}
 		r := j.handJob(m)
 		r.Lingering, r.Left = lingers && open, handProcs(left)
+		if j.mon != nil {
+			// A Monitor's: what its watcher had not passed on goes with it.
+			// Its output is still by now; what its sink held yet is given
+			// to the watcher first.
+			if s := j.sink.Swap(nil); s != nil {
+				s.closeWithin(5 * time.Second)
+			}
+			if w := j.mon.hand(); len(w.Lines) > 0 || w.Left > 0 || w.Part != "" {
+				r.Mon = &w
+			}
+		}
 		h.Jobs = append(h.Jobs, r)
 		h.jobs = append(h.jobs, j)
 		h.open = append(h.open, open)
@@ -629,8 +656,8 @@ func ReadHandoff(path string) (*Handoff, error) {
 	if err := json.Unmarshal(data, &h); err != nil {
 		return nil, fmt.Errorf("shelltool: reading the handover %s: %w", path, err)
 	}
-	if h.Version != HandoffVersion {
-		return nil, fmt.Errorf("shelltool: the handover %s is of form %d, and this gnosh reads form %d", path, h.Version, HandoffVersion)
+	if !readsForm(h.Version) {
+		return nil, fmt.Errorf("shelltool: the handover %s is of form %d, and this gnosh reads forms 1 to %d", path, h.Version, HandoffVersion)
 	}
 	if h.Pid != os.Getpid() {
 		return nil, fmt.Errorf("shelltool: the handover %s was written by process %d, and this is process %d", path, h.Pid, os.Getpid())
@@ -805,7 +832,9 @@ func (m *Manager) Adopt(h *Handoff) (lost []string) {
 	for _, id := range h.Ended {
 		if j := byID[id]; j != nil && j.ending() != nil {
 			m.ended = append(m.ended, id)
-			if !j.isAnnounced() {
+			// (A Monitor's last lines that were kept go out as the news
+			// is passed on, even when its end was shown already.)
+			if !j.isAnnounced() || j.mon.pending() {
 				untold = append(untold, j)
 			}
 		}
@@ -890,6 +919,11 @@ func (m *Manager) take(r *handJob) (j *job, start func(), lost string) {
 		}
 		close(j.exited)
 		close(j.done)
+		if r.Mon != nil && m.opt.OnMonitor != nil {
+			// A Monitor's that ended while the news was held: its last
+			// lines go before the news of its end.
+			j.mon = takeWatcher(j, m.opt.OnMonitor, *r.Mon, false)
+		}
 		if pipe == nil {
 			close(j.pumped)
 			if r.Lingering && pipeErr != nil {
@@ -959,6 +993,18 @@ func (m *Manager) take(r *handJob) (j *job, start func(), lost string) {
 	if pipe == nil {
 		// Its output has ended already (or cannot be read on).
 		close(j.pumped)
+	}
+	if r.Watched && m.opt.OnMonitor != nil {
+		// A Monitor's: its lines are passed on from here, the ones the
+		// other gnosh's watcher had not passed on first. (A manager with
+		// nowhere to pass lines to follows it as any background command:
+		// what it prints is in its output file.)
+		var kept handWatch
+		if r.Mon != nil {
+			kept = *r.Mon
+		}
+		j.mon = takeWatcher(j, m.opt.OnMonitor, kept, true)
+		j.sink.Store(newProgressSink(j.mon.take, ""))
 	}
 	m.mu.Lock()
 	m.running[j] = struct{}{}

@@ -7489,3 +7489,44 @@ or kept with the reason said (27).
       `/loop 5m check the build` line itself. A prompt sent for the person
       is shown and kept in the session as before, and not offered.
     Not checked on his machine: which prompt it was that Up showed.
+
+431. **A Monitor's command runs on through a restart, with the lines the
+    model has not been passed yet.** Jae, 12 December 2026, of his chat on
+    a machine at home, after /restart answered "gnosh starts again in this
+    session by itself once this has ended: bg42 (Inbox messages from other
+    boxes (new only)). Nothing is stopped for it; /tasks stop <id> ends a
+    command sooner.": "can't it restart immediately?". Item 411 carried a
+    command in the background over a restart, and left a Monitor's command
+    among what holds one back: its lines go to a session that is closing,
+    and it runs half an hour at most. A Monitor that watches for something
+    that may not come for a long time, such as messages from other
+    machines, held a restart back for up to half an hour, and for good in
+    a session that starts such a watcher again when its time runs out. A
+    test of /restart with a Monitor running gave his words on the old
+    code. The rulings:
+    - *A Monitor's command* is handed over as any command in the
+      background is (shelltool `job.handsOver`), and the time its call
+      gave it runs on.
+    - *Its lines.* From the moment a restart is set the news is held
+      (item 411), and the watcher passes nothing on while it is: the lines
+      stay with it, with what comes after (`notifier.lend`). A note told
+      to a session that closes before the model reads it would be lost,
+      and a session that is closing drops what it is offered (app
+      `monitorLines`). The handover carries what the watcher kept
+      (`handJob.Mon`), and the watcher of the gnosh that takes over passes
+      it on once that session lets its news go, then what comes after.
+    - *A Monitor that ends while the news is held* keeps its last lines
+      with its watcher as well; they go out before the news of its end, as
+      that news is passed on (`notifier.work`), here or in the gnosh that
+      takes over.
+    - *The handover's form is 2.* A gnosh of form 2 takes form 1 over
+      (`readsForm`) and says yes to `--handover-check=1`, so a gnosh of
+      release 1.0.0 or 1.1.0 still hands its commands over to this one on
+      its restart into it. A gnosh of form 1 asked about form 2 says no,
+      and a restart into it waits for the commands, as before item 411.
+    What still holds a restart back: a turn, a sub-agent, a command in the
+    sandbox or on another machine, and what the person sent that the
+    model has not read.
+    Not done: the restart that brings a session onto this build is made by
+    the build it runs, so a session of release 1.0.0 or 1.1.0 waits for a
+    Monitor that one last time, or for /tasks stop.

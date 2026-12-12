@@ -60,8 +60,8 @@ type Task struct {
 	// session's own model did.
 	Owner string
 	// HandsOver says a command that runs would run on through a handover
-	// (Manager.HandOver): it is this machine's, outside the sandbox, and
-	// not a Monitor's.
+	// (Manager.HandOver): it is this machine's, and outside the sandbox. A
+	// Monitor's is, its lines with it.
 	HandsOver bool
 }
 

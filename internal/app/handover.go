@@ -28,8 +28,11 @@ import (
 // its own process, so the command's shell is its child still, and the
 // shell tool hands the command, its output and the news of its end to the
 // gnosh that starts (shelltool's handover.go). A restart then waits only
-// for what cannot be carried: a turn, a sub-agent, a Monitor, a command in
-// the sandbox.
+// for what cannot be carried: a turn, a sub-agent, a command in the
+// sandbox. A Monitor's command is carried as well, with the lines it
+// printed that the model has not been passed yet (Jae, 12 December 2026,
+// of a /restart that waited for a Monitor watching for messages from other
+// machines: "can't it restart immediately?").
 //
 // It is done only where it is known to work: the program file gnosh would
 // start from is asked first (shelltool.HandoverCheckFlag), and answers by

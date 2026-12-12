@@ -67,8 +67,8 @@ func HandoverCheckMain(args []string) int {
 // handoverCheck is the check. again is the command line that brings the
 // program back here once it has become itself again.
 func handoverCheck(form string, again []string, stdout, stderr io.Writer) int {
-	if v, err := strconv.Atoi(form); err != nil || v != HandoffVersion {
-		fmt.Fprintf(stderr, "this gnosh takes over a handover of form %d, not of form %q\n", HandoffVersion, form)
+	if v, err := strconv.Atoi(form); err != nil || !readsForm(v) {
+		fmt.Fprintf(stderr, "this gnosh takes over a handover of forms 1 to %d, not of form %q\n", HandoffVersion, form)
 		return 2
 	}
 	if !canHandOver {

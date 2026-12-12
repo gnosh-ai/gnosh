@@ -6,6 +6,8 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -116,32 +118,40 @@ func TestHandoverCheck(t *testing.T) {
 	if !canHandOver {
 		t.Skip("no handover on this system")
 	}
-	cmd := exec.Command(os.Args[0], "-test.run=^TestHandoverCheckHelper$")
-	cmd.Env = append(os.Environ(), checkHelperEnv+"=1")
-	out, err := cmd.CombinedOutput()
-	if err != nil || !strings.Contains(string(out), "ok "+strconv.Itoa(HandoffVersion)+"\n") {
-		t.Fatalf("the check failed (%v):\n%s", err, out)
+	// The form this gnosh writes, and form 1, which a gnosh of the form
+	// before asks about as it is about to start again in this one.
+	for _, form := range []string{strconv.Itoa(HandoffVersion), "1"} {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestHandoverCheckHelper$")
+		cmd.Env = append(os.Environ(), checkHelperEnv+"="+form)
+		out, err := cmd.CombinedOutput()
+		if err != nil || !strings.Contains(string(out), "ok "+strconv.Itoa(HandoffVersion)+"\n") {
+			t.Fatalf("the check of form %s failed (%v):\n%s", form, err, out)
+		}
 	}
 	// A form this gnosh does not take over is said, and nothing is tried.
-	var said strings.Builder
-	if code := handoverCheck("99", nil, &said, &said); code != 2 || !strings.Contains(said.String(), "takes over a handover of form 1, not of form \"99\"") {
-		t.Errorf("another form: exit status %d, said %q", code, said.String())
+	for _, form := range []string{"0", strconv.Itoa(HandoffVersion + 1), "99"} {
+		var said strings.Builder
+		if code := handoverCheck(form, nil, &said, &said); code != 2 || !strings.Contains(said.String(), "takes over a handover of forms 1 to "+strconv.Itoa(HandoffVersion)+", not of form \""+form+"\"") {
+			t.Errorf("form %s: exit status %d, said %q", form, code, said.String())
+		}
 	}
 	if !IsHandoverCheck([]string{HandoverCheckFlag + "=1"}) || IsHandoverCheck([]string{HandoverCheckFlag}) || IsHandoverCheck([]string{HandoverCheckFlag + "=1", "x"}) {
 		t.Errorf("IsHandoverCheck takes the wrong command lines")
 	}
 }
 
-// checkHelperEnv marks the process TestHandoverCheck starts.
+// checkHelperEnv marks the process TestHandoverCheck starts, and holds the
+// form it asks about.
 const checkHelperEnv = "GNOSH_SHELLTOOL_CHECK_HELPER"
 
 // TestHandoverCheckHelper is the program of TestHandoverCheck: it runs the
 // check, which becomes this test binary again half way.
 func TestHandoverCheckHelper(t *testing.T) {
-	if os.Getenv(checkHelperEnv) == "" {
+	form := os.Getenv(checkHelperEnv)
+	if form == "" {
 		t.Skip("the helper of TestHandoverCheck")
 	}
-	os.Exit(handoverCheck(strconv.Itoa(HandoffVersion), []string{os.Args[0], "-test.run=^TestHandoverCheckHelper$"}, os.Stdout, os.Stderr))
+	os.Exit(handoverCheck(form, []string{os.Args[0], "-test.run=^TestHandoverCheckHelper$"}, os.Stdout, os.Stderr))
 }
 
 // What had ended is listed after the handover as it was before, and an end
@@ -418,35 +428,188 @@ func TestHandoverIsOnlyItsOwnProcesss(t *testing.T) {
 	}
 }
 
-// A Monitor's command is not handed over, and says so beforehand
-// (Task.HandsOver), so that a session waits for it instead: its lines go
-// to a session that is closing. One still there at a handover is stopped,
-// and the handover says so.
-func TestMonitorIsNotHandedOver(t *testing.T) {
+// A Monitor's command runs on through a handover as well (Jae, 12
+// December 2026, of a /restart that waited for one: "can't it restart
+// immediately?"), and says so beforehand (Task.HandsOver). Its lines reach
+// the session once each and in order: what it prints while the news is
+// held, as it is from the moment a restart is set, stays with the watcher
+// and crosses the handover; the manager that took it over passes that on
+// once it lets its own news go, then what comes after, then the news of
+// the end.
+func TestMonitorRunsOnThroughAHandover(t *testing.T) {
+	if !canHandOver {
+		t.Skip("no handover on this system")
+	}
+	wa := newWatches()
+	a := newManager(t, Options{OnMonitor: wa.offer, OnEnd: wa.end})
+	env := newEnv(t)
+	id, _ := watch(t, a, env, args{argDescription: "messages", argCommand: "echo line-one; until [ -e go1 ]; do sleep 0.05; done; echo line-two; until [ -e go2 ]; do sleep 0.05; done; echo line-three"})
+	wa.until(t, func(ev []string) bool { return len(ev) > 0 })
+	task := a.Tasks()[0]
+	if !task.HandsOver || !a.Carries() || !task.Monitor {
+		t.Fatalf("a Monitor's command is not said to run on through a handover: HandsOver %v, Carries %v, Monitor %v", task.HandsOver, a.Carries(), task.Monitor)
+	}
+
+	// The news is held, as a session about to close for a restart holds
+	// it: what the command prints now stays with the watcher.
+	a.HoldNews()
+	touch(t, env.Cwd, "go1")
+	eventually(t, "the second line", func() bool { return a.Tasks()[0].OutputBytes >= int64(len("line-one\nline-two\n")) })
+	time.Sleep(monitorEvery + 500*time.Millisecond) // (it would have been offered by now)
+	if got := wa.all(); len(got) != 1 {
+		t.Fatalf("lines were passed on while the news was held: %q", got)
+	}
+
+	wb := newWatches()
+	b := newManager(t, Options{OnMonitor: wb.offer, OnEnd: wb.end})
+	b.HoldNews()
+	if lost := handOver(t, a, b, "s"); len(lost) > 0 {
+		t.Fatalf("lost in the handover: %q", lost)
+	}
+	ts := b.Tasks()
+	if len(ts) != 1 || ts[0].ID != id || !ts[0].Running || !ts[0].Monitor || ts[0].PID != task.PID || ts[0].OutputFile != task.OutputFile || ts[0].Description != "messages" {
+		t.Fatalf("the manager that took over lists %+v, want the Monitor's command running as it was: %+v", ts, task)
+	}
+	time.Sleep(monitorEvery + 500*time.Millisecond)
+	if got := wb.all(); len(got) != 0 {
+		t.Fatalf("the manager that took over passed lines on while its news was held: %q", got)
+	}
+	b.ReleaseNews()
+	wb.until(t, func(ev []string) bool { return len(ev) > 0 })
+	touch(t, env.Cwd, "go2")
+	got := wb.until(t, ended)
+
+	if before := wa.all(); len(before) != 1 || !strings.Contains(before[0], "line-one") {
+		t.Errorf("the manager that handed over passed on %q, want the first line alone", before)
+	}
+	all := strings.Join(append(wa.all(), got...), "\n")
+	last := -1
+	for _, want := range []string{"line-one", "line-two", "line-three", "end " + id + " " + ReasonExited} {
+		at := strings.Index(all, want)
+		if at <= last || strings.Count(all, want) != 1 {
+			t.Errorf("%q came out of order, twice, or not at all:\n%s", want, all)
+		}
+		last = at
+	}
+	if out, err := os.ReadFile(task.OutputFile); err != nil || string(out) != "line-one\nline-two\nline-three\n" {
+		t.Errorf("the output file holds %q (%v), want all three lines", out, err)
+	}
+}
+
+// A Monitor's command that ends while the news is held keeps its last
+// lines with its watcher, and the manager that took it over passes them
+// on before the news of its end.
+func TestMonitorThatEndedWhileTheNewsWasHeldTellsItsLastLinesFirst(t *testing.T) {
+	if !canHandOver {
+		t.Skip("no handover on this system")
+	}
+	wa := newWatches()
+	a := newManager(t, Options{OnMonitor: wa.offer, OnEnd: wa.end})
+	env := newEnv(t)
+	id, _ := watch(t, a, env, args{argDescription: "the last word", argCommand: "echo line-one; until [ -e go ]; do sleep 0.05; done; printf line-last; exit 2"})
+	wa.until(t, func(ev []string) bool { return len(ev) > 0 })
+	a.HoldNews()
+	touch(t, env.Cwd, "go")
+	eventually(t, "the command to end", func() bool { ts := a.Tasks(); return len(ts) == 1 && !ts[0].Running })
+	time.Sleep(100 * time.Millisecond)
+	if got := wa.all(); len(got) != 1 {
+		t.Fatalf("the manager that held its news passed on %q", got)
+	}
+
+	wb := newWatches()
+	b := newManager(t, Options{OnMonitor: wb.offer, OnEnd: wb.end})
+	b.HoldNews()
+	if lost := handOver(t, a, b, "s"); len(lost) > 0 {
+		t.Fatalf("lost in the handover: %q", lost)
+	}
+	b.ReleaseNews()
+	got := wb.until(t, ended)
+	want := []string{"lines " + id + ": line-last (left 0, last true)", "end " + id + " " + ReasonExited}
+	if !slices.Equal(got, want) {
+		t.Errorf("the manager that took over passed on %q, want %q", got, want)
+	}
+}
+
+// The time a Monitor call gave its command runs on over a handover.
+func TestMonitorKeepsItsTimeOverAHandover(t *testing.T) {
 	if !canHandOver {
 		t.Skip("no handover on this system")
 	}
 	a := newManager(t, Options{OnMonitor: func(Watched) bool { return true }, OnEnd: func(Ended) {}})
 	env := newEnv(t)
-	res := run(t, t.Context(), a, MonitorName, env, args{argCommand: "echo shell=$$; sleep 300", argDescription: "watch nothing"})
-	if res.IsError {
-		t.Fatalf("Monitor did not start: %v", res.Content)
-	}
+	start := time.Now()
+	id, _ := watch(t, a, env, args{argDescription: "nothing", argCommand: "echo shell=$$; sleep 30", argTimeoutMs: 1500})
 	eventually(t, "its first line", func() bool { ts := a.Tasks(); return len(ts) == 1 && ts[0].OutputBytes > 0 })
-	task := a.Tasks()[0]
-	if task.HandsOver || a.Carries() {
-		t.Errorf("a Monitor's command is said to run on through a handover: HandsOver %v, Carries %v", task.HandsOver, a.Carries())
+	pid := a.Tasks()[0].PID
+	w := newWatches()
+	b := newManager(t, Options{OnMonitor: w.offer, OnEnd: w.end})
+	if lost := handOver(t, a, b, "s"); len(lost) > 0 {
+		t.Fatalf("lost in the handover: %q", lost)
 	}
+	got := w.until(t, ended)
+	took := time.Since(start)
+	if end := got[len(got)-1]; end != "end "+id+" "+ReasonTimeout {
+		t.Errorf("the end told of is %q, want its time to have run out", end)
+	}
+	if took < 1400*time.Millisecond || took > 6*time.Second {
+		t.Errorf("it was stopped after %s, want its 1.5 s from when it started", took)
+	}
+	allGone(t, map[string]int{"the shell": pid})
+}
+
+// A handover of form 1, which a gnosh of the form before writes, is taken
+// over as it is: such a gnosh hands over to this one on its restart into
+// it. A form after this gnosh's is refused, and left where it is.
+func TestHandoverOfTheFormBeforeIsTakenOver(t *testing.T) {
+	if !canHandOver {
+		t.Skip("no handover on this system")
+	}
+	a := newManager(t, Options{})
+	env := newEnv(t)
+	run(t, t.Context(), a, BashName, env, args{argCommand: "printf one; until [ -e go ]; do sleep 0.05; done; printf two", argBackground: true})
+	eventually(t, "the first of the output", func() bool { ts := a.Tasks(); return len(ts) == 1 && ts[0].OutputBytes == 3 })
 	h, err := a.HandOver("s")
 	if err != nil {
 		t.Fatalf("HandOver: %v", err)
 	}
-	if len(h.Lost) != 1 || !strings.Contains(h.Lost[0], "bg1 (echo shell=$$; sleep 300) was stopped: it could not be carried over the restart (it is a Monitor's command)") {
-		t.Errorf("lost: %q", h.Lost)
+	path, err := h.Commit()
+	if err != nil {
+		t.Fatalf("Commit: %v", err)
 	}
-	allGone(t, map[string]int{"the shell": task.PID})
-	if len(h.Running()) != 0 {
-		t.Errorf("the handover names as running: %q", h.Running())
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrote := `{"version":` + strconv.Itoa(HandoffVersion) + `,`
+	if !strings.HasPrefix(string(data), wrote) {
+		t.Fatalf("the handover's file starts %.40q, want %q", data, wrote)
+	}
+	if err := os.WriteFile(path, []byte(`{"version":1,`+strings.TrimPrefix(string(data), wrote)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ReadHandoff(path)
+	if err != nil {
+		t.Fatalf("a handover of form 1 is refused: %v", err)
+	}
+	ended := make(chan Ended, 1)
+	b := newManager(t, Options{OnEnd: func(e Ended) { ended <- e }})
+	if lost := b.Adopt(got); len(lost) > 0 {
+		t.Fatalf("lost in the handover: %q", lost)
+	}
+	touch(t, env.Cwd, "go")
+	if e := endOf(t, ended); e.ID != "bg1" || e.Reason != ReasonExited || e.Tail != "onetwo" {
+		t.Errorf("the end told of is %+v, want bg1 exited with the tail \"onetwo\"", e)
+	}
+
+	later := filepath.Join(t.TempDir(), "handover-later.json")
+	if err := os.WriteFile(later, []byte(`{"version":`+strconv.Itoa(HandoffVersion+1)+`,"pid":`+strconv.Itoa(os.Getpid())+`}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadHandoff(later); err == nil || !strings.Contains(err.Error(), "this gnosh reads forms 1 to "+strconv.Itoa(HandoffVersion)) {
+		t.Errorf("a handover of a later form: %v", err)
+	}
+	if _, err := os.Stat(later); err != nil {
+		t.Errorf("a handover that was refused is not left where it is: %v", err)
 	}
 }
 

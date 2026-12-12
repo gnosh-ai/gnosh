@@ -211,11 +211,15 @@ type watcher struct {
 	once sync.Once
 	stop chan struct{}
 	done chan struct{}
+	// handing asks the goroutine to stop without offering anything more,
+	// for a handover (hand).
+	handOnce sync.Once
+	handing  chan struct{}
 }
 
 // newWatcher starts the watcher of j, which offers its lines to fn.
 func newWatcher(j *job, fn func(Watched) bool) *watcher {
-	w := &watcher{j: j, fn: fn, stop: make(chan struct{}), done: make(chan struct{})}
+	w := &watcher{j: j, fn: fn, stop: make(chan struct{}), done: make(chan struct{}), handing: make(chan struct{})}
 	j.m.wg.Go(w.run)
 	return w
 }
@@ -268,7 +272,8 @@ func (w *watcher) keep(line string) {
 	w.size += len(line) + 1
 }
 
-// run offers the lines that wait every monitorEvery, until close.
+// run offers the lines that wait every monitorEvery, until close, or
+// until hand, which offers nothing more.
 func (w *watcher) run() {
 	defer close(w.done)
 	tick := time.NewTicker(monitorEvery)
@@ -277,6 +282,8 @@ func (w *watcher) run() {
 		select {
 		case <-tick.C:
 			w.offer(false)
+		case <-w.handing:
+			return
 		case <-w.stop:
 			w.offer(true)
 			return
@@ -284,10 +291,24 @@ func (w *watcher) run() {
 	}
 }
 
-// offer hands the lines that wait to fn. What fn does not take stays,
-// and what comes after joins it. The last offer has the start of a line
-// whose end never came as well.
+// offer hands the lines that wait to fn (pass), unless the news is held,
+// as it is in a session about to close for a restart: the lines then stay
+// here, with what comes after, and go over the handover with the command
+// (hand); the last ones go before the news of the end, as that news is
+// passed on (notifier.work).
 func (w *watcher) offer(last bool) {
+	n := w.j.m.notes
+	if !n.lend() {
+		return
+	}
+	defer n.unlend()
+	w.pass(last)
+}
+
+// pass hands the lines that wait to fn. What fn does not take stays, and
+// what comes after joins it. The last offer has the start of a line whose
+// end never came as well.
+func (w *watcher) pass(last bool) {
 	w.mu.Lock()
 	if last && w.part != "" {
 		w.keep(w.part)
@@ -314,8 +335,60 @@ func (w *watcher) offer(last bool) {
 }
 
 // close offers the last lines and stops the goroutine. It returns once
-// they have been passed on.
+// they have been passed on, or kept while the news is held (offer).
 func (w *watcher) close() {
 	w.once.Do(func() { close(w.stop) })
 	<-w.done
+}
+
+// handWatch is what a Monitor's watcher had not passed on yet, as a
+// handover carries it to the watcher of the gnosh that takes over: the
+// lines it kept, how many more did not fit, and the start of a line whose
+// end had not come.
+type handWatch struct {
+	Lines []string `json:"lines,omitempty"`
+	Left  int      `json:"left,omitempty"`
+	Part  string   `json:"part,omitempty"`
+}
+
+// hand stops the watcher for a handover, without offering anything more,
+// and returns what it had not passed on. The command's output must be
+// still by then (its sink closed): nothing more comes to the watcher.
+func (w *watcher) hand() handWatch {
+	w.handOnce.Do(func() { close(w.handing) })
+	<-w.done
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	h := handWatch{Lines: w.lines, Left: w.left, Part: w.part}
+	w.lines, w.size, w.left, w.part = nil, 0, 0, ""
+	return h
+}
+
+// takeWatcher is the watcher of a Monitor's command taken over from
+// another gnosh, holding what that gnosh's watcher had not passed on. For
+// a command that runs it offers its lines as newWatcher's does; for one
+// that has ended it has no goroutine, and its last lines go before the
+// news of the end (notifier.work).
+func takeWatcher(j *job, fn func(Watched) bool, h handWatch, runs bool) *watcher {
+	w := &watcher{j: j, fn: fn, part: h.Part, left: h.Left, stop: make(chan struct{}), done: make(chan struct{}), handing: make(chan struct{})}
+	for _, line := range h.Lines {
+		w.lines = append(w.lines, line)
+		w.size += len(line) + 1
+	}
+	if runs {
+		j.m.wg.Go(w.run)
+	} else {
+		close(w.done)
+	}
+	return w
+}
+
+// pending reports whether the watcher has lines it has not passed on.
+func (w *watcher) pending() bool {
+	if w == nil {
+		return false
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return len(w.lines) > 0 || w.left > 0 || w.part != ""
 }

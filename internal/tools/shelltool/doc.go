@@ -385,9 +385,10 @@
 // that comes, and the manager made there takes them up with ReadHandoff
 // and Adopt: the same ids, the same output files, the time limits running
 // on, the news of the ends. What had ended goes with them, and what
-// finished commands left running. A Monitor's command and a command in
-// the sandbox are not handed over (Task.HandsOver says which are), and a
-// handover nobody takes is stopped by Abandon. handover.go says how, and
+// finished commands left running. A Monitor's command goes too, with the
+// lines its watcher had not passed on. A command in the sandbox is not
+// handed over (Task.HandsOver says which are), and a handover nobody
+// takes is stopped by Abandon. handover.go says how, and
 // handovercheck.go is the check a program runs to say that a handover to
 // it works on this system (HandoverCheckFlag).
 package shelltool

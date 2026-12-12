@@ -141,7 +141,7 @@ type job struct {
 	// read).
 	taken   bool
 	exit    *exitStatus
-	watched bool     // taken over as a Monitor's command that had ended
+	watched bool     // taken over as a Monitor's command
 	pid     int      // the shell's process id, which is also its process group and its session
 	pipe    *os.File // our end of the pipe the command's output comes through
 	out     *output
