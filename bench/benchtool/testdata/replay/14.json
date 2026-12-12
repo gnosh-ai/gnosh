@@ -1,0 +1,1 @@
+{"model": "m", "messages": [{"role": "user", "content": "big"}], "stream": true, "bench_reply": {"status": 200, "type": "text/event-stream", "events": [{"choices": [{"index": 0, "delta": {"content": "ok"}, "finish_reason": "length"}]}, {"choices": [], "usage": {"prompt_tokens": 70000, "completion_tokens": 10}}, "data: [DONE]\n\n"]}}

@@ -1,0 +1,1 @@
+{"model": "m", "messages": [{"role": "user", "content": "x"}], "bench_reply": {"status": 400, "type": "application/json", "json": {"error": {"message": "context too long — ééé", "code": 400, "type": "invalid_request_error"}}}}

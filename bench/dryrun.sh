@@ -7,11 +7,11 @@
 # the scripted "model" makes a few tool calls and stops, the metering proxy
 # counts what passed through it, and the task's own check scores what was
 # left. The dry run holds every number it can to what the scripted server is
-# known to have served (dryrun.py says how), runs the same short task the
-# other ways a run can be made (without mem, with the fuller text about mem,
-# thinking off, a pinned slot, a wall cap, a turn cap, a swarm), puts the
-# rows through the scoring scripts, and checks at the end that every run
-# kept to its own directory and that nothing is left running.
+# known to have served (benchtool dryrun says how), runs the same short task
+# the other ways a run can be made (without mem, with the fuller text about
+# mem, thinking off, a pinned slot, a wall cap, a turn cap, a swarm), puts
+# the rows through the scoring commands, and checks at the end that every
+# run kept to its own directory and that nothing is left running.
 #
 # No model is asked anything, and nothing outside this machine is reached.
 # A failing score is the expected one: the scripted model solves no task,
@@ -21,19 +21,19 @@
 # Usage: bench/dryrun.sh
 # Environment:
 #   GO     the go binary (default: go on PATH). Go 1.27 or newer: it builds
-#          gnosh, from the module cache alone
+#          gnosh and the bench's own program, from the module cache alone
 #   DRY    where to work (default: a new folder under ${TMPDIR:-/tmp}); it is
 #          removed at the end, unless KEEP is set
 #   KEEP   set to keep the folder, to look at what the runs left
 #   ONLY   run only the parts named, of: selftest server tasks ways scoring
 #
-# Exit 0 when every check passed, 1 otherwise. Linux, bash, python3, git.
+# Exit 0 when every check passed, 1 otherwise. Linux, bash, git.
 set -u
 BENCH=$(cd "$(dirname "$0")" && pwd)
 TREE=$(dirname "$BENCH")
 GO=${GO:-$(command -v go)}
 [ -x "$GO" ] || { echo "dryrun.sh: no go binary (set GO)" >&2; exit 2; }
-for tool in python3 git timeout; do command -v "$tool" >/dev/null || { echo "dryrun.sh: $tool is needed" >&2; exit 2; }; done
+for tool in git timeout; do command -v "$tool" >/dev/null || { echo "dryrun.sh: $tool is needed" >&2; exit 2; }; done
 [ -d /proc/self ] || { echo "dryrun.sh: this needs /proc, to see what is left running" >&2; exit 2; }
 export GO PATH="$(dirname "$GO"):$PATH"
 # The go command's caches stay where they are when HOME is moved, below.
@@ -42,9 +42,8 @@ export GOCACHE GOMODCACHE GOPATH
 
 DRY=${DRY:-$(mktemp -d "${TMPDIR:-/tmp}/gnosh-bench-dryrun.XXXXXX")}
 mkdir -p "$DRY/bin" "$DRY/runs" "$DRY/scripts" "$DRY/solved" "$DRY/home"
-# Nothing is to be written into the tree, python's own files beside the
-# scripts it runs included. What is newer than this file at the end was.
-export PYTHONDONTWRITEBYTECODE=1
+# Nothing is to be written into the tree: what is newer than this file at
+# the end was.
 touch "$DRY/started"
 started=$(date +%s)
 bad=0; checks=0
@@ -62,15 +61,21 @@ cleanup() {
 }
 trap cleanup EXIT
 
-say "building gnosh and the scripted model server from $TREE"
+say "building gnosh, the scripted model server and the bench's own program from $TREE"
 id=dryrun-tree  # a tree that is no checkout (a copy, an archive) has no commit to name the build by
 [ -e "$TREE/.git" ] && id=dryrun-$(git -C "$TREE" rev-parse --short=12 HEAD)
 # The build may fetch nothing: neither a module nor a toolchain.
 (cd "$TREE" && export GOPROXY=off GOTOOLCHAIN=local \
   && "$GO" build -ldflags "-X github.com/gnosh-ai/gnosh/internal/buildinfo.BuildID=$id" -o "$DRY/bin/gnosh" . \
-  && "$GO" build -o "$DRY/bin/scriptmodel" ./tools/dev/scriptmodel) \
+  && "$GO" build -o "$DRY/bin/scriptmodel" ./tools/dev/scriptmodel \
+  && "$GO" build -o "$DRY/bin/benchtool" ./bench/benchtool) \
   || { echo "dryrun.sh: the build failed. It is made with GOPROXY=off, so that nothing is fetched: the module cache must already hold what gnosh is built from" >&2; exit 1; }
 echo "  $("$DRY/bin/gnosh" --version)"
+# The bench's own program, for the dry run's questions and for run.sh, which
+# is given it (BENCHTOOL) but for the four tasks: there run.sh builds its
+# own, as a real run does.
+bt=$DRY/bin/benchtool
+export BENCHTOOL=$bt
 
 # The dry run's own home: nothing gnosh does may land in it, since every run
 # has a home of its own. It is looked at again at the end.
@@ -85,12 +90,12 @@ if want selftest; then
 fi
 
 if want server; then
-  say "serverfacts.py against stand-ins for the three kinds of server"
-  python3 "$BENCH/dryrun.py" standin "$DRY/standin.port" & standin=$!
+  say "benchtool serverfacts against stand-ins for the three kinds of server"
+  "$bt" dryrun standin "$DRY/standin.port" & standin=$!
   for _ in $(seq 100); do [ -s "$DRY/standin.port" ] && break; sleep 0.1; done
   S=http://127.0.0.1:$(cat "$DRY/standin.port")
-  facts() { python3 "$BENCH/serverfacts.py" "$@" 2>&1; }
-  field() { python3 -c 'import json, sys; print(json.dumps(json.loads(sys.argv[1]).get(sys.argv[2])))' "$1" "$2"; }
+  facts() { "$bt" serverfacts "$@" 2>&1; }
+  field() { "$bt" get "$2" <<< "$1"; }
   is() { if [ "$2" = "$3" ]; then ok "$1: $2"; else fail "$1: $2, want $3"; fi; }
   f=$(facts "$S/plain" qwen)
   is "one llama.cpp model: the window is the slot's, from /props" "$(field "$f" window_server) $(field "$f" window_source)" '32768 "props.n_ctx"'
@@ -103,7 +108,7 @@ if want server; then
   f=$(facts --gate --idle-slots 1 "$S/router" other); is "its gate for a model that is not loaded" "$? $(field "$f" idle_slots)" "1 null"
   f=$(facts "$S/vllm" qwen); is "vLLM: the window from the list" "$(field "$f" window_server) $(field "$f" window_source)" '131072 "models.max_model_len"'
   f=$(facts http://127.0.0.1:9 qwen); is "no server: said, not thrown" "$? $(field "$f" model_listed)" "0 false"
-  asked=$(python3 -c 'import json, sys, urllib.request; print(" ".join(json.load(urllib.request.urlopen(sys.argv[1] + "/asked"))))' "$S")
+  asked=$("$bt" dryrun asked "$S")
   # The router was asked for its list, and for the slots of the model it
   # calls loaded, with autoload off: never for /props, and never about the
   # model that is not loaded.
@@ -119,13 +124,13 @@ one() {
   local name=$1 harness=$2; shift 2
   runs=$((runs + 1))
   local s=$DRY/scripts/$runs-$name
-  python3 "$BENCH/dryrun.py" script "$name" "$DRY/solved" "$s.json" "$s.expect" || { fail "$name: its script could not be written"; return; }
+  "$bt" dryrun script "$name" "$DRY/solved" "$s.json" "$s.expect" || { fail "$name: its script could not be written"; return; }
   rm -f "$s.url"
   "$DRY/bin/scriptmodel" "$s.json" > "$s.url" 2> "$s.err" &
   local model=$!; models+=("$model")
   for _ in $(seq 100); do [ -s "$s.url" ] && break; sleep 0.1; done
   local task before after dir
-  task=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["task"])' "$s.expect")
+  task=$("$bt" get -raw task < "$s.expect")
   before=$(ls "$RUNS")
   UPSTREAM=$(cat "$s.url") bash "$BENCH/run.sh" "$harness" "$task" "$runs" > "$s.row" 2> "$s.runerr"
   local rc=$?
@@ -137,7 +142,7 @@ one() {
     fail "$name: run.sh exited $rc and left no row: $(head -3 "$s.runerr" | tr '\n' ' ')"; return
   fi
   local n
-  python3 "$BENCH/dryrun.py" check "$RUNS/$dir" "$s.expect" "$@" > "$s.check" 2>&1; rc=$?
+  "$bt" dryrun check "$RUNS/$dir" "$s.expect" "$@" > "$s.check" 2>&1; rc=$?
   cat "$s.check"
   n=$(grep -c '^  ok  ' "$s.check"); checks=$((checks + n))
   n=$(grep -c '^  FAIL' "$s.check"); bad=$((bad + n))
@@ -160,7 +165,7 @@ if want tasks; then
   say "the four tasks, each run once as a real run would be"
   export LANE=dryrun
   for t in rename algos bugs continue; do
-    one "$t" gnosh harness=gnosh memory="$LEAN" thinking=on
+    BENCHTOOL= one "$t" gnosh harness=gnosh memory="$LEAN" thinking=on
   done
 fi
 
@@ -202,7 +207,7 @@ if want ways; then
   # own cap is far off, and the second session is not started.
   RUN_TIMEOUT=3 one sleeper2 gnosh outcome=stopped stopped_by="wall cap" exit_codes=124 started=1
   SWARM=2 one swarm gnosh-swarm harness=gnosh-swarm
-  if [ -n "$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("planned_s") or "")' "$last/row.json")" ]; then
+  if [ -n "$("$bt" get -raw planned_s < "$last/row.json")" ]; then
     ok "the swarm's helper started once the plan was in mem"
   else
     fail "the swarm's plan was never seen: $(cat "$last/row.json")"
@@ -217,12 +222,12 @@ if want ways; then
   for _ in $(seq 100); do [ -s "$s.url" ] && break; sleep 0.1; done
   {
     echo "export LANE=dryrun-matrix UPSTREAM=$(cat "$s.url") HARNESSES=\"gnosh gnosh-nomem\" MATRIX_LOG=$s.log"
-    echo "export MATRIX_GATE=\"python3 $BENCH/serverfacts.py --gate $(cat "$s.url") test-model\""
+    echo "export MATRIX_GATE=\"$bt serverfacts --gate $(cat "$s.url") test-model\""
   } > "$s.env"
   bash "$BENCH/matrix.sh" "$s.env" 1 rename
   kill "$model" 2>/dev/null; wait "$model" 2>/dev/null
-  got=$(python3 -c 'import json, sys; rows = [r for r in map(json.loads, open(sys.argv[1])) if r["lane"] == "dryrun-matrix"]; print(sorted((r["harness"], r["requests"], r["outcome"]) for r in rows))' "$RESULTS")
-  if [ "$got" = "[('gnosh', 1, 'failed'), ('gnosh-nomem', 1, 'failed')]" ] && grep -q "MATRIX DONE dryrun-matrix" "$s.log"; then
+  got=$("$bt" get -raw -where lane=dryrun-matrix harness requests outcome < "$RESULTS" | LC_ALL=C sort | tr '\n' ';')
+  if [ "$got" = "gnosh 1 failed;gnosh-nomem 1 failed;" ] && grep -q "MATRIX DONE dryrun-matrix" "$s.log"; then
     ok "matrix.sh ran gnosh and gnosh-nomem on the task, one row and one request each"
   else
     fail "matrix.sh: rows $got; its log: $(tail -3 "$s.log" 2>/dev/null | tr '\n' ' ')"
@@ -237,7 +242,7 @@ if want ways; then
   printf '[{"text": "A first answer."}, {"text": "The user asked for a first answer and got one."}]\n' > "$s.json"
   "$DRY/bin/scriptmodel" "$s.json" > "$s.url" 2> "$s.err" & model=$!; models+=("$model")
   for _ in $(seq 100); do [ -s "$s.url" ] && break; sleep 0.1; done
-  python3 "$BENCH/proxy.py" serve --listen 127.0.0.1:0 --port-file "$d/port" --upstream "$(cat "$s.url")" \
+  "$bt" proxy serve --listen 127.0.0.1:0 --port-file "$d/port" --upstream "$(cat "$s.url")" \
     --model test-model --window 65536 --log "$d/proxy.jsonl" > "$d/proxy.err" 2>&1 & proxy=$!
   echo "$proxy" > "$d/proxy.pid"
   for _ in $(seq 100); do [ -s "$d/port" ] && break; sleep 0.1; done
@@ -247,51 +252,47 @@ if want ways; then
   "${g[@]}" -- "Say something." < /dev/null > "$d/session-1.out" 2> "$d/session-1.err"
   "${g[@]}" --continue -- "/compact" < /dev/null > "$d/session-2.out" 2> "$d/session-2.err"
   kill "$proxy" "$model" 2>/dev/null; wait "$proxy" "$model" 2>/dev/null
-  sum=$(python3 "$BENCH/proxy.py" summarize "$d/proxy.jsonl")
-  got="$(python3 -c 'import json, sys; s = json.loads(sys.argv[1]); print(s["requests"], s["summaries"])' "$sum") $(python3 "$BENCH/analyze.py" "$d" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("summary_messages"))')"
+  sum=$("$bt" proxy summarize "$d/proxy.jsonl")
+  got="$("$bt" get requests summaries <<< "$sum") $("$bt" analyze "$d" | "$bt" get summary_messages)"
   if [ "$got" = "2 1 1" ]; then ok "two requests, one of them a summary; one summary in the session file"; else fail "requests, summaries by the proxy, summaries in the session file: $got, want 2 1 1 ($(head -2 "$d/session-2.err" | tr '\n' ' '))"; fi
   # The words the proxy tells a summary request by are the first words of
   # gnosh's own text for it: if that text changes, this says so.
-  if grep -q "about to be replaced by a summary" "$TREE/internal/prompt/texts/summary.md"; then ok "gnosh's text for a summary still begins as the proxy expects"; else fail "internal/prompt/texts/summary.md no longer says what proxy.py's SUMMARY_RE looks for"; fi
+  if grep -q "about to be replaced by a summary" "$TREE/internal/prompt/texts/summary.md"; then ok "gnosh's text for a summary still begins as the proxy expects"; else fail "internal/prompt/texts/summary.md no longer says what the proxy's summaryRE (bench/benchtool/proxy.go) looks for"; fi
 fi
 
 if want scoring; then
-  say "the rows, through the scoring scripts"
+  say "the rows, through the scoring commands"
   rows=$(wc -l < "$RESULTS" 2>/dev/null | tr -d ' ')
   if [ "${rows:-0}" -gt 0 ]; then
-    dirs=$(python3 -c 'import json, sys; print(" ".join(json.loads(l)["dir"] for l in open(sys.argv[1])))' "$RESULTS")
+    dirs=$("$bt" get -raw dir < "$RESULTS" | tr '\n' ' ')
     step() { local what=$1; shift; if "$@" > "$DRY/step.out" 2> "$DRY/step.err"; then ok "$what"; else fail "$what: $(head -3 "$DRY/step.err" | tr '\n' ' ')"; fi; }
-    step "rescore.py recounts $rows rows" python3 "$BENCH/rescore.py" "$RESULTS"; cp "$DRY/step.out" "$DRY/rows.jsonl"
-    [ "$(wc -l < "$DRY/rows.jsonl" | tr -d ' ')" = "$rows" ] || fail "rescore.py wrote $(wc -l < "$DRY/rows.jsonl") rows of $rows"
-    grep -q analyze_error "$DRY/rows.jsonl" && fail "rescore.py could not read a run's sessions: $(grep -o 'analyze_error[^,]*' "$DRY/rows.jsonl" | head -1)"
+    step "rescore recounts $rows rows" "$bt" rescore "$RESULTS"; cp "$DRY/step.out" "$DRY/rows.jsonl"
+    [ "$(wc -l < "$DRY/rows.jsonl" | tr -d ' ')" = "$rows" ] || fail "rescore wrote $(wc -l < "$DRY/rows.jsonl") rows of $rows"
+    grep -q analyze_error "$DRY/rows.jsonl" && fail "rescore could not read a run's sessions: $(grep -o 'analyze_error[^,]*' "$DRY/rows.jsonl" | head -1)"
     # A recounted row keeps how the run was made, and gains what the model
     # did: its tool calls by name, mem's calls by name, the todos popped.
-    if python3 -c 'import json, sys
-rows = [json.loads(line) for line in open(sys.argv[1])]
-kept = all(isinstance(r["mem_on"], bool) and r["outcome"] in ("passed", "failed", "stopped") for r in rows)
-gained = all(isinstance(r.get("tools"), dict) and isinstance(r.get("mem", {}), dict) and "pops" in r and "gnovm_runs" in r for r in rows)
-sys.exit(0 if kept and gained else 1)' "$DRY/rows.jsonl"; then
+    if "$bt" dryrun rows "$DRY/rows.jsonl"; then
       ok "a recounted row keeps how the run was made and gains what the model did"
     else
       fail "a recounted row lacks a field: $(head -c 600 "$DRY/rows.jsonl")"
     fi
-    step "table.py" python3 "$BENCH/table.py" "$DRY/rows.jsonl"; cp "$DRY/step.out" "$DRY/table.md"
-    step "compare.py" python3 "$BENCH/compare.py" "$DRY/rows.jsonl"; cp "$DRY/step.out" "$DRY/compare.md"
-    step "rounds.py" python3 "$BENCH/rounds.py" "$DRY/rows.jsonl"
+    step "table" "$bt" table "$DRY/rows.jsonl"; cp "$DRY/step.out" "$DRY/table.md"
+    step "compare" "$bt" compare "$DRY/rows.jsonl"; cp "$DRY/step.out" "$DRY/compare.md"
+    step "rounds" "$bt" rounds "$DRY/rows.jsonl"
     # shellcheck disable=SC2086
-    step "reads.py" python3 "$BENCH/reads.py" $dirs
+    step "reads" "$bt" reads $dirs
     # shellcheck disable=SC2086
-    step "memerrors.py" python3 "$BENCH/memerrors.py" $dirs; cp "$DRY/step.out" "$DRY/memerrors.txt"
+    step "memerrors" "$bt" memerrors $dirs; cp "$DRY/step.out" "$DRY/memerrors.txt"
     # shellcheck disable=SC2086
-    step "analyze.py" python3 "$BENCH/analyze.py" $dirs
-    step "prefixdiff.py" python3 "$BENCH/prefixdiff.py" "${dirs%% *}"
+    step "analyze" "$bt" analyze $dirs
+    step "prefixdiff" "$bt" prefixdiff "${dirs%% *}"
     if want tasks; then
-      grep -q "close refused by the close review" "$DRY/memerrors.txt" && ok "memerrors.py names the refused close" || fail "memerrors.py did not name the refused close: $(cat "$DRY/memerrors.txt")"
-      grep -q '^| gnosh | 1/4 ' "$DRY/table.md" && ok "table.py: gnosh passed 1 of the 4 tasks (the one it was handed)" || fail "table.py's line for gnosh: $(grep '^| gnosh ' "$DRY/table.md" | head -1)"
+      grep -q "close refused by the close review" "$DRY/memerrors.txt" && ok "memerrors names the refused close" || fail "memerrors did not name the refused close: $(cat "$DRY/memerrors.txt")"
+      grep -q '^| gnosh | 1/4 ' "$DRY/table.md" && ok "table: gnosh passed 1 of the 4 tasks (the one it was handed)" || fail "table's line for gnosh: $(grep '^| gnosh ' "$DRY/table.md" | head -1)"
     fi
     if want ways; then
-      grep -q -- "- STOPPED gnosh r[0-9]* (wall cap)" "$DRY/table.md" && ok "table.py lists the capped run as stopped, not failed" || fail "table.py does not list the capped run as stopped"
-      grep -q "| gnosh-nomem |" "$DRY/table.md" && grep -q "| gnosh-full |" "$DRY/table.md" && ok "table.py tells the three ways of running gnosh apart" || fail "table.py lacks a line for gnosh-nomem or gnosh-full"
+      grep -q -- "- STOPPED gnosh r[0-9]* (wall cap)" "$DRY/table.md" && ok "table lists the capped run as stopped, not failed" || fail "table does not list the capped run as stopped"
+      grep -q "| gnosh-nomem |" "$DRY/table.md" && grep -q "| gnosh-full |" "$DRY/table.md" && ok "table tells the three ways of running gnosh apart" || fail "table lacks a line for gnosh-nomem or gnosh-full"
     fi
     echo; sed 's/^/       /' "$DRY/table.md" | sed -n '1,14p'
   else

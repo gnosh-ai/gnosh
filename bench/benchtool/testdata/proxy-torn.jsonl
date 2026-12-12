@@ -1,0 +1,5 @@
+
+{"t0": 1765500001.0, "path": "/v1/chat/completions", "sys_sha": "aaaa1111", "sys_head": "s", "user_head": "u", "prompt_tokens": 10, "cached": 5, "generated": 3, "read": 5, "n_tool_calls": 1, "prompt_ms": 0.5, "predicted_ms": 0.25, "timing": "proxy", "context": 13}
+   
+{"t0": 1765500002.0, "path": "/v1/chat/completions", "sys_sha": "aaaa1111", "sys_head": "s", "user_head": "u", "prompt_tokens": 10, "cached": 5, "generated": 3, "read": 5, "n_tool_calls": 1, "prompt_ms": 1.5, "predicted_ms": 0.25, "timing": "proxy", "context": 13}
+{"t0": 1765500003.0, "path": "/v1/chat/completions", "sys_sha": "aaaa1111", "sys_he

@@ -1,0 +1,1 @@
+{"model": "m", "messages": [{"role": "user", "content": "x"}], "stream": true, "stream_options": {"include_usage": false}, "bench_reply": {"status": 200, "type": "text/event-stream", "events": [{"error": {"message": "slot unavailable", "code": 503}}, "data: [DONE]\n\n"]}}

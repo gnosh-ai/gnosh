@@ -1,0 +1,4 @@
+{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "s1", "name": "gnovm_run", "input": {"name": "mem", "code": "mem.Next()"}}, {"type": "tool_use", "id": "s2", "name": "Grep", "input": {"pattern": "x"}}]}}
+{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "s1", "content": "ERROR: no such todo: zzz"}]}}
+{"type": "frame", "op": "pop"}
+{"type": "summary"}

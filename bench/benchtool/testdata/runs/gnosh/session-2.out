@@ -1,0 +1,2 @@
+{"type": "system", "subtype": "init", "session_id": "01a1eea5-0000-4000-8000-000000000001", "tools": ["Bash", "Read"], "permissionMode": "bypassPermissions", "gnosh_version": "gnosh dryrun-tree"}
+not json at all

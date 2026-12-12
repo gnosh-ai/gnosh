@@ -1,0 +1,2391 @@
+-- analyze.jsonl 449 --
+{"dir": "testdata/runs/gnosh", "pops": 2, "slides": 2, "summary_messages": 2, "sessions": 1, "subagents": 2, "tools": {"gnovm_run": 8, "Bash": 2, "Read": 1, "?": 1, "Grep": 1}, "mem": {"Next": 3, "Pop": 3, "Todo": 1, "Fact": 1, "Show": 1}}
+{"dir": "testdata/runs/codex", "compactions": 3, "sessions": 2, "tools": {"shell": 4, "local_shell_call": 3, "update_plan": 2, "apply_patch": 1}}
+{"dir": "testdata/runs/none"}
+{"dir": "testdata/runs/nothere"}
+
+-- cachetest.txt 296 --
+model test-model: base prompt 19335 (cached 0)
+  (a) one more step appended:          prompt  19481 cached  19283 -> read    198
+  (b) + reminder as a new user message: prompt  19515 cached  19429 -> read     86
+  (c) + reminder inside the tool result: prompt  19508 cached  19428 -> read     80
+
+-- compare.md 2767 --
+### aibox-qwen-64k
+
+| task | harness | passed | wall | requests | prompt K | read K | gen K | GPU s | peak K | summaries |
+|---|---|---|---|---|---|---|---|---|---|---|
+| algos | gnosh | 0/3, 3 stopped | 60:00 | 23 | 35.0 | 35.0 | 48.8 | 3500 | 33.0 | 0.0 |
+| algos | gnosh-nomem | 1/1 | 15:46 | 9 | 17.0 | 17.0 | 15.5 | 900 | 26.0 | 0.0 |
+| bugs | gnosh | 3/3 | 11:08 | 9 | 11.0 | 11.0 | 6.7 | 640 | 20.0 | 0.0 |
+| continue | gnosh | 0/1 | 14:43 | 71 | 78.0 | 78.0 | 8.6 | 850 | 39.0 | 0.0 |
+| other | gnosh | 1/1 | 0:12 | 2 | 0.1 | 0.1 | 0.0 | 1 | 0.1 | 0.0 |
+| rename | gnosh | 1/2 | 30:23 | 32 | 74.0 | 42.4 | 19.4 | 1650 | 47.5 | 0.0 |
+| rename | crush | 1/1 | 6:32 | 10 | 17.0 | 17.0 | 4.2 | 380 | 21.0 | 1.0 |
+| rename | gnosh-full | 1/1 | 23:26 | 39 | 49.0 | 49.0 | 13.1 | 1350 | 40.0 | 0.0 |
+| rename | gnosh-nomem | 1/1 | 17:57 | 10 | 25.0 | 25.0 | 16.4 | 1000 | 30.0 | 0.0 |
+
+- algos, gnosh/gnosh-nomem: wall 3.81, requests 2.56, prompt K 2.06, read K 2.06, gen K 3.15, GPU s 3.89, peak K 1.27
+- rename, gnosh/crush: wall 4.65, requests 3.15, prompt K 4.35, read K 2.49, gen K 4.63, GPU s 4.34, peak K 2.26, summaries 0.00
+- rename, gnosh/gnosh-full: wall 1.30, requests 0.81, prompt K 1.51, read K 0.86, gen K 1.48, GPU s 1.22, peak K 1.19
+- rename, gnosh/gnosh-nomem: wall 1.69, requests 3.15, prompt K 2.96, read K 1.69, gen K 1.19, GPU s 1.65, peak K 1.58
+
+### h100-gpt-oss-120b
+
+| task | harness | passed | wall | requests | prompt K | read K | gen K | GPU s | peak K | summaries |
+|---|---|---|---|---|---|---|---|---|---|---|
+| algos | gnosh | 1/1 | 3:01 | 23 | 40.0 | 40.0 | 22.4 | 180 | 28.0 | 2.0 |
+| algos | gnosh-swarm | 2/2 | 2:13 | 124 | 92.5 | 92.5 | 35.4 | 131 | 30.5 | 0.0 |
+| bugs | gnosh | 1/1 | 5:14 | 30 | 20.0 | 20.0 | 7.0 | 310 | 21.0 | 2.0 |
+| bugs | crush | 1/1 | 2:09 | 12 | 15.0 | 15.0 | 5.0 | 129 | 18.0 | 0.0 |
+| rename | gnosh | 2/2 | 1:24 | 40 | 23.2 | 23.2 | 9.9 | 84 | 25.2 | 0.0 |
+| rename | codex | 1/2 | 1:10 | 20 | 18.5 | 18.5 | 7.8 | 68 | 20.5 | 0.0 |
+| rename | crush | 2/2 | 1:29 | 12 | 26.5 | 26.5 | 9.1 | 88 | 30.2 | 0.0 |
+
+- algos, gnosh/gnosh-swarm: wall 1.36, requests 0.18, prompt K 0.43, read K 0.43, gen K 0.63, GPU s 1.37, peak K 0.92
+- bugs, gnosh/crush: wall 2.43, requests 2.50, prompt K 1.33, read K 1.33, gen K 1.40, GPU s 2.40, peak K 1.17
+- rename, gnosh/codex: wall 1.20, requests 2.08, prompt K 1.26, read K 1.26, gen K 1.27, GPU s 1.24, peak K 1.23
+- rename, gnosh/crush: wall 0.95, requests 3.52, prompt K 0.88, read K 0.88, gen K 1.10, GPU s 0.95, peak K 0.83
+
+### lane-x
+
+| task | harness | passed | wall | requests | prompt K | read K | gen K | GPU s | peak K | summaries |
+|---|---|---|---|---|---|---|---|---|---|---|
+| rename | gnosh | 1/1 | 0:30 | 3 | 3.0 | 3.0 | 0.3 | 30 | 3.3 | 0.0 |
+
+
+
+-- memerrors.txt 499 --
+gnovm_run calls: 8, errors: 6 (75%)
+   1  close refused by the close review
+   1  pop of a todo whose own todos are still open
+   1  Gno syntax error
+   1  other: time after thirty seconds of work — é second line of the error, and more words to go past 
+   1  other: usy elsewhere
+   1  unknown todo name
+  e.g. ERROR: the machine ran out of time after thirty seconds of work — é | second line of the error, and more words to go past the cut
+  e.g. ERROR: the plan's machine is busy elsewhere
+
+-- prefixdiff.txt 611 --
+req-004.json: msgs 5 -> 6, first change at message 1 (user)
+    before: {"role": "user", "content": "Rename the project."}
+    after:  {"role": "user", "content": "Rename the project. <gnosh>You have not used mem for a while \u2014 this reminder is only a reminder, \u00e9, and it runs on well ", "weight": 1.0}
+    keys that differ: ['content', 'weight']
+req-006.json: msgs 5 -> 4, first change at message 2 (assistant)
+    before: {"role": "assistant", "content": "y"}
+    after:  {"role": "assistant", "content": "y", "reasoning_content": "because"}
+    keys that differ: ['reasoning_content', 'tool_calls']
+
+-- reads.txt 526 --
+== gnosh total read 74460.0
+     67500  main: big re-reads (>3K, cache lost)
+      5200  main: first request
+      1000  summary requests
+       450  side requests (titles, naming, close checks, goal checks)
+       310  main: ordinary new tokens
+      big re-read  60000 of  66000  user: Go on.
+      big re-read   4000 of  30000  user: line one of a reminder line two of the reminder, w
+      big re-read   3500 of  31000  user: 
+== codex total read 8500
+      8000  main: first request
+       500  main: ordinary new tokens
+
+-- replay-opts/proxy.jsonl 8016 --
+{"t0": 1797084839.501964, "method": "GET", "path": "/v1/models", "status": 200}
+{"t0": 1797084839.5130403, "method": "GET", "path": "/models", "status": 200}
+{"t0": 1797084839.5249913, "method": "GET", "path": "/props", "status": 404}
+{"t0": 1797084839.535579, "path": "/v1/chat/completions", "asked_model": "box/test-model", "reasoning_effort": "medium", "clamped_max_tokens": 99999, "clamped_max_completion_tokens": 8192, "n_messages": 6, "chars": 630, "tools": 2, "tools_chars": 438, "sys_sha": "3edb5cc5", "sys_head": "You are gnosh, a coding agent. Use the tools.\nA second system part.\na bare string part", "user_head": "Go on, then: café.", "summary": false, "kind": "", "stream": true, "max_tokens": 4096, "t1": 1797084839.5413826, "status": 200, "prompt_tokens": 1234, "cached": 1000, "generated": 56, "read": 234, "finish_reason": "tool_calls", "n_tool_calls": 2, "prompt_ms": 123.456, "predicted_ms": 789.5, "timing": "server", "context": 1290}
+{"t0": 1797084839.552158, "path": "/chat/completions", "asked_model": "whatever", "reasoning_effort": "medium", "n_messages": 2, "chars": 87, "tools": 0, "tools_chars": 0, "sys_sha": "6ce9f0b8", "sys_head": "Dev prompt.", "user_head": "Hello", "summary": false, "kind": "", "stream": true, "max_tokens": 100, "t1": 1797084839.554069, "status": 200, "prompt_tokens": 20, "cached": 16, "generated": 2, "read": 4, "finish_reason": "stop", "n_tool_calls": 0, "prompt_ms": 1.6, "predicted_ms": 0.3, "timing": "proxy", "context": 22}
+{"t0": 1797084839.5642335, "path": "/v1/chat/completions", "asked_model": "m", "reasoning_effort": "medium", "n_messages": 1, "chars": 43, "tools": 1, "tools_chars": 17, "sys_sha": "da39a3ee", "sys_head": "", "user_head": "List files", "summary": false, "kind": "", "stream": false, "max_tokens": true, "t1": 1797084839.5660362, "status": 200, "prompt_tokens": 300, "cached": null, "generated": 40, "read": 300, "finish_reason": "tool_calls", "n_tool_calls": 2, "prompt_ms": 1.8, "predicted_ms": 0.0, "timing": "proxy", "context": 340}
+{"t0": 1797084839.5770578, "path": "/v1/chat/completions", "asked_model": "m", "reasoning_effort": "medium", "n_messages": 1, "chars": 34, "tools": 0, "tools_chars": 0, "sys_sha": "da39a3ee", "sys_head": "", "user_head": "x", "summary": false, "kind": "", "stream": false, "max_tokens": null, "t1": 1797084839.5785055, "status": 400, "prompt_tokens": null, "cached": null, "generated": null, "finish_reason": null, "n_tool_calls": 0, "error": "{'message': 'context too long — ééé', 'code': 400, 'type': 'invalid_request_error'}", "prompt_ms": 1.4, "predicted_ms": 0.0, "timing": "proxy", "context": 0}
+{"t0": 1797084839.588512, "path": "/v1/chat/completions", "asked_model": "m", "reasoning_effort": "medium", "n_messages": 1, "chars": 34, "tools": 0, "tools_chars": 0, "sys_sha": "da39a3ee", "sys_head": "", "user_head": "x", "summary": false, "kind": "", "stream": false, "max_tokens": null, "t1": 1797084839.5897017, "status": 500, "prompt_tokens": null, "cached": null, "generated": null, "finish_reason": null, "n_tool_calls": 0, "error": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx�", "prompt_ms": 1.2, "predicted_ms": 0.0, "timing": "proxy", "context": 0}
+{"t0": 1797084839.5997362, "path": "/v1/responses", "asked_model": "m", "reasoning_effort": "medium", "clamped_max_output_tokens": 5000, "n_messages": 4, "chars": 288, "tools": 1, "tools_chars": 73, "sys_sha": "c55cf0a6", "sys_head": "You are helpful.Dev text.\nSys part.", "user_head": "Do the thing.", "summary": false, "kind": "", "stream": true, "max_tokens": 4096, "t1": 1797084839.6016407, "status": 200, "prompt_tokens": 500, "cached": 400, "generated": 50, "read": 100, "finish_reason": "completed", "n_tool_calls": 2, "prompt_ms": 1.5, "predicted_ms": 0.4, "timing": "proxy", "context": 550}
+{"t0": 1797084839.612875, "path": "/responses", "asked_model": "m", "reasoning_effort": "medium", "n_messages": 1, "chars": 78, "tools": 0, "tools_chars": 0, "sys_sha": "3a7cf12b", "sys_head": "Be brief.\nplain part\nout", "user_head": "Just a string prompt.", "summary": false, "kind": "", "stream": false, "max_tokens": null, "t1": 1797084839.6139448, "status": 200, "prompt_tokens": 30, "cached": null, "generated": 7, "read": 30, "finish_reason": "max_output_tokens", "n_tool_calls": 2, "prompt_ms": 1.0, "predicted_ms": 0.0, "timing": "proxy", "context": 37}
+{"t0": 1797084839.6246157, "path": "/v1/chat/completions", "asked_model": "m", "reasoning_effort": "medium", "n_messages": 4, "chars": 244, "tools": 0, "tools_chars": 0, "sys_sha": "0a4ddcc2", "sys_head": "You are gnosh.", "user_head": "This conversation is about to be replaced by a summary. Write the summary now.", "summary": true, "kind": "summary", "stream": true, "max_tokens": null, "t1": 1797084839.6279376, "status": 200, "prompt_tokens": 80, "cached": null, "generated": 3, "read": 80, "finish_reason": "stop", "n_tool_calls": 0, "prompt_ms": 10.0, "predicted_ms": 30.25, "timing": "server", "context": 83}
+{"t0": 1797084839.6394668, "path": "/v1/chat/completions", "asked_model": "y", "reasoning_effort": "medium", "n_messages": 2, "chars": 121, "tools": 0, "tools_chars": 0, "sys_sha": "a210f01b", "sys_head": "Write a short Title for this chat.", "user_head": "Rename the project.", "summary": false, "kind": "title", "stream": false, "max_tokens": 5000.0, "t1": 1797084839.6406646, "status": 200, "prompt_tokens": 25, "cached": null, "generated": 2, "read": 25, "finish_reason": "stop", "n_tool_calls": 0, "prompt_ms": 1.2, "predicted_ms": 0.0, "timing": "proxy", "context": 27}
+{"t0": 1797084839.6536543, "path": "/v1/chat/completions", "asked_model": "m", "reasoning_effort": "medium", "n_messages": 1, "chars": 34, "tools": 0, "tools_chars": 0, "sys_sha": "da39a3ee", "sys_head": "", "user_head": "x", "summary": false, "kind": "", "stream": true, "max_tokens": null, "t1": 1797084839.655074, "status": 200, "prompt_tokens": null, "cached": null, "generated": null, "finish_reason": null, "n_tool_calls": 0, "error": "{'message': 'slot unavailable', 'code': 503}", "prompt_ms": 1.4, "predicted_ms": 0.0, "timing": "proxy", "context": 0}
+{"t0": 1797084839.6660614, "path": "/v1/chat/completions", "asked_model": "m", "reasoning_effort": "medium", "n_messages": 1, "chars": 36, "tools": 0, "tools_chars": 0, "sys_sha": "da39a3ee", "sys_head": "", "user_head": "big", "summary": false, "kind": "", "stream": true, "max_tokens": null, "t1": 1797084839.6681008, "status": 200, "prompt_tokens": 70000, "cached": null, "generated": 10, "read": 70000, "finish_reason": "length", "n_tool_calls": 0, "prompt_ms": 1.8, "predicted_ms": 0.3, "timing": "proxy", "context": 70010, "over_window": true}
+{"t0": 1797084839.7104578, "path": "/v1/chat/completions", "asked_model": "m", "reasoning_effort": "medium", "n_messages": 10, "chars": 12, "tools": 0, "tools_chars": 0, "sys_sha": "da39a3ee", "sys_head": "", "user_head": "", "summary": false, "kind": "", "stream": false, "max_tokens": null, "t1": 1797084839.7114964, "status": 200, "prompt_tokens": null, "cached": null, "generated": null, "finish_reason": null, "n_tool_calls": 0, "prompt_ms": 1.0, "predicted_ms": 0.0, "timing": "proxy", "context": 0}
+{"t0": 1797084839.7248058, "path": "/v1/chat/completions", "asked_model": null, "reasoning_effort": "medium", "n_messages": 0, "chars": 2, "tools": 0, "tools_chars": 0, "sys_sha": "da39a3ee", "sys_head": "", "user_head": "", "summary": false, "kind": "", "stream": false, "max_tokens": null, "t1": 1797084839.7259774, "status": 200, "prompt_tokens": 27, "cached": 6, "generated": 1, "read": 21, "finish_reason": "stop", "n_tool_calls": 0, "prompt_ms": 1.1, "predicted_ms": 0.0, "timing": "proxy", "context": 28}
+{"t0": 1797084839.736205, "method": "GET", "path": "/v1/models", "status": 200}
+
+-- replay-opts/requests/req-001.json 3907 --
+{
+ "model": "test-model",
+ "messages": [
+  {
+   "role": "system",
+   "content": "You are gnosh, a coding agent. Use the tools."
+  },
+  {
+   "role": "system",
+   "content": [
+    {
+     "type": "text",
+     "text": "A second system part."
+    },
+    "a bare string part",
+    {
+     "type": "image_url",
+     "image_url": {
+      "url": "data:x"
+     }
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "text",
+     "text": "Fix the bug in main.go — é 😀   \u0007 done."
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": null,
+   "tool_calls": [
+    {
+     "id": "c1",
+     "type": "function",
+     "function": {
+      "name": "Read",
+      "arguments": "{\"file_path\": \"main.go\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "c1",
+   "content": "package main\n"
+  },
+  {
+   "role": "user",
+   "content": "Go on, then: café."
+  }
+ ],
+ "tools": [
+  {
+   "type": "function",
+   "function": {
+    "name": "Read",
+    "description": "Read a file — any file.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "file_path": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "file_path"
+     ]
+    }
+   }
+  },
+  {
+   "type": "function",
+   "function": {
+    "name": "Bash",
+    "description": "Run a command.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "command": {
+       "type": "string"
+      },
+      "timeout": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 600000.0
+      }
+     }
+    }
+   }
+  }
+ ],
+ "stream": true,
+ "stream_options": {
+  "foo": 1,
+  "include_usage": true
+ },
+ "max_tokens": 4096,
+ "max_completion_tokens": 4096,
+ "temperature": 0.7,
+ "top_p": 1.0,
+ "frequency_penalty": 1e-07,
+ "presence_penalty": -0.0,
+ "seed": 12345678901234567890,
+ "cache_prompt": true,
+ "chat_template_kwargs": {
+  "enable_thinking": true,
+  "reasoning_effort": "medium"
+ },
+ "bench_reply": {
+  "status": 200,
+  "type": "text/event-stream",
+  "events": [
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": ""
+      }
+     }
+    ]
+   },
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "reasoning_content": "Thinking about it."
+      }
+     }
+    ]
+   },
+   ": a comment line\n",
+   "event: ping\n\n",
+   "data: {not json\n\n",
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "content": "Here "
+      }
+     }
+    ]
+   },
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "content": "it is."
+      }
+     }
+    ]
+   },
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "tool_calls": [
+        {
+         "index": 0,
+         "id": "call_0",
+         "type": "function",
+         "function": {
+          "name": "Read",
+          "arguments": "{\"file_path\":"
+         }
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "tool_calls": [
+        {
+         "index": 0,
+         "function": {
+          "arguments": " \"a.go\"}"
+         }
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "tool_calls": [
+        {
+         "index": 1,
+         "id": "call_1",
+         "type": "function",
+         "function": {
+          "name": "Bash",
+          "arguments": "{}"
+         }
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {},
+      "finish_reason": "tool_calls"
+     }
+    ]
+   },
+   {
+    "choices": [],
+    "usage": {
+     "prompt_tokens": 1234,
+     "completion_tokens": 56,
+     "total_tokens": 1290
+    },
+    "timings": {
+     "cache_n": 1000,
+     "prompt_n": 234,
+     "prompt_ms": 123.456,
+     "predicted_n": 56,
+     "predicted_ms": 789.5
+    }
+   },
+   "data: [DONE]\n\n"
+  ]
+ },
+ "reasoning_effort": "medium"
+}
+-- replay-opts/requests/req-002.json 1006 --
+{
+ "model": "test-model",
+ "messages": [
+  {
+   "role": "developer",
+   "content": "Dev prompt."
+  },
+  {
+   "role": "user",
+   "content": "Hello"
+  }
+ ],
+ "stream": true,
+ "max_tokens": 100,
+ "bench_reply": {
+  "status": 200,
+  "type": "text/event-stream; charset=utf-8",
+  "events": [
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant"
+      }
+     }
+    ]
+   },
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "content": "Hi"
+      },
+      "finish_reason": null
+     }
+    ]
+   },
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {},
+      "finish_reason": "stop"
+     }
+    ]
+   },
+   {
+    "choices": [],
+    "usage": {
+     "prompt_tokens": 20,
+     "completion_tokens": 2,
+     "prompt_tokens_details": {
+      "cached_tokens": 16
+     }
+    }
+   },
+   "data: [DONE]\n\n"
+  ]
+ },
+ "stream_options": {
+  "include_usage": true
+ },
+ "reasoning_effort": "medium",
+ "chat_template_kwargs": {
+  "reasoning_effort": "medium"
+ }
+}
+-- replay-opts/requests/req-003.json 936 --
+{
+ "model": "test-model",
+ "messages": [
+  {
+   "role": "user",
+   "content": "List files"
+  }
+ ],
+ "stream": false,
+ "max_tokens": true,
+ "tools": {
+  "not": "a list"
+ },
+ "bench_reply": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "id": "x",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "Two calls.",
+      "tool_calls": [
+       {
+        "id": "a",
+        "type": "function",
+        "function": {
+         "name": "Bash",
+         "arguments": "{}"
+        }
+       },
+       {
+        "id": "b",
+        "type": "function",
+        "function": {
+         "name": "Read",
+         "arguments": "{}"
+        }
+       }
+      ]
+     },
+     "finish_reason": "tool_calls"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 300,
+    "completion_tokens": 40
+   }
+  }
+ },
+ "reasoning_effort": "medium",
+ "chat_template_kwargs": {
+  "reasoning_effort": "medium"
+ }
+}
+-- replay-opts/requests/req-004.json 386 --
+{
+ "model": "test-model",
+ "messages": [
+  {
+   "role": "user",
+   "content": "x"
+  }
+ ],
+ "bench_reply": {
+  "status": 400,
+  "type": "application/json",
+  "json": {
+   "error": {
+    "message": "context too long — ééé",
+    "code": 400,
+    "type": "invalid_request_error"
+   }
+  }
+ },
+ "reasoning_effort": "medium",
+ "chat_template_kwargs": {
+  "reasoning_effort": "medium"
+ }
+}
+-- replay-opts/requests/req-005.json 589 --
+{
+ "model": "test-model",
+ "messages": [
+  {
+   "role": "user",
+   "content": "x"
+  }
+ ],
+ "bench_reply": {
+  "status": 500,
+  "type": "text/plain",
+  "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxéü and the rest, which is cut"
+ },
+ "reasoning_effort": "medium",
+ "chat_template_kwargs": {
+  "reasoning_effort": "medium"
+ }
+}
+-- replay-opts/requests/req-006.json 1618 --
+{
+ "model": "test-model",
+ "instructions": "You are helpful.",
+ "input": [
+  {
+   "role": "developer",
+   "content": "Dev text."
+  },
+  {
+   "role": "system",
+   "content": [
+    {
+     "type": "input_text",
+     "text": "Sys part."
+    }
+   ]
+  },
+  {
+   "type": "function_call_output",
+   "call_id": "c0",
+   "output": "ok"
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "input_text",
+     "text": "Do the thing."
+    }
+   ]
+  }
+ ],
+ "tools": [
+  {
+   "type": "function",
+   "name": "shell",
+   "parameters": {
+    "type": "object"
+   }
+  }
+ ],
+ "stream": true,
+ "max_output_tokens": 4096,
+ "reasoning": {
+  "summary": "auto",
+  "effort": "medium"
+ },
+ "bench_reply": {
+  "status": 200,
+  "type": "text/event-stream",
+  "events": [
+   {
+    "type": "response.created",
+    "response": {
+     "status": "in_progress"
+    }
+   },
+   {
+    "type": "response.output_text.delta",
+    "delta": "Hel"
+   },
+   {
+    "type": "response.output_item.done",
+    "item": {
+     "type": "function_call",
+     "call_id": "fc_1",
+     "name": "shell"
+    }
+   },
+   {
+    "type": "response.output_item.done",
+    "item": {
+     "type": "message"
+    }
+   },
+   {
+    "type": "response.completed",
+    "response": {
+     "status": "completed",
+     "usage": {
+      "input_tokens": 500,
+      "output_tokens": 50,
+      "input_tokens_details": {
+       "cached_tokens": 400
+      }
+     },
+     "output": [
+      {
+       "type": "function_call",
+       "call_id": "fc_1"
+      },
+      {
+       "type": "function_call",
+       "id": "fc_2"
+      },
+      {
+       "type": "message"
+      }
+     ]
+    }
+   }
+  ]
+ }
+}
+-- replay-opts/requests/req-007.json 633 --
+{
+ "model": "test-model",
+ "input": "Just a string prompt.",
+ "instructions": [
+  {
+   "type": "input_text",
+   "text": "Be brief."
+  },
+  "plain part",
+  {
+   "output_text": "out"
+  }
+ ],
+ "bench_reply": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "status": "incomplete",
+   "incomplete_details": {
+    "reason": "max_output_tokens"
+   },
+   "usage": {
+    "input_tokens": 30,
+    "output_tokens": 7
+   },
+   "output": [
+    {
+     "type": "function_call",
+     "id": "fc1"
+    },
+    {
+     "type": "function_call"
+    },
+    {
+     "type": "message"
+    }
+   ]
+  }
+ },
+ "reasoning": {
+  "effort": "medium"
+ }
+}
+-- replay-opts/requests/req-008.json 951 --
+{
+ "model": "test-model",
+ "messages": [
+  {
+   "role": "system",
+   "content": "You are gnosh."
+  },
+  {
+   "role": "user",
+   "content": "Earlier."
+  },
+  {
+   "role": "assistant",
+   "content": "Done."
+  },
+  {
+   "role": "user",
+   "content": "This conversation is about to be replaced by a summary. Write the summary now."
+  }
+ ],
+ "stream": true,
+ "bench_reply": {
+  "status": 200,
+  "type": "text/event-stream",
+  "events": [
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "content": "Summary."
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 80,
+     "completion_tokens": 3
+    },
+    "timings": {
+     "prompt_n": 80,
+     "prompt_ms": 10.0,
+     "predicted_n": 3,
+     "predicted_ms": 30.25
+    }
+   },
+   "data: [DONE]\n\n"
+  ]
+ },
+ "stream_options": {
+  "include_usage": true
+ },
+ "reasoning_effort": "medium",
+ "chat_template_kwargs": {
+  "reasoning_effort": "medium"
+ }
+}
+-- replay-opts/requests/req-009.json 658 --
+{
+ "model": "test-model",
+ "messages": [
+  {
+   "role": "system",
+   "content": "Write a short Title for this chat."
+  },
+  {
+   "role": "user",
+   "content": "Rename the project."
+  }
+ ],
+ "max_tokens": 5000.0,
+ "bench_reply": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "content": "Renaming"
+     },
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 25,
+    "completion_tokens": 2
+   },
+   "timings": {
+    "prompt_n": 25,
+    "predicted_n": 2
+   }
+  }
+ },
+ "reasoning_effort": "medium",
+ "chat_template_kwargs": {
+  "reasoning_effort": "medium"
+ }
+}
+-- replay-opts/requests/req-010.json 444 --
+{
+ "model": "test-model",
+ "messages": [
+  {
+   "role": "user",
+   "content": "x"
+  }
+ ],
+ "stream": true,
+ "stream_options": {
+  "include_usage": true
+ },
+ "bench_reply": {
+  "status": 200,
+  "type": "text/event-stream",
+  "events": [
+   {
+    "error": {
+     "message": "slot unavailable",
+     "code": 503
+    }
+   },
+   "data: [DONE]\n\n"
+  ]
+ },
+ "reasoning_effort": "medium",
+ "chat_template_kwargs": {
+  "reasoning_effort": "medium"
+ }
+}
+-- replay-opts/requests/req-011.json 617 --
+{
+ "model": "test-model",
+ "messages": [
+  {
+   "role": "user",
+   "content": "big"
+  }
+ ],
+ "stream": true,
+ "bench_reply": {
+  "status": 200,
+  "type": "text/event-stream",
+  "events": [
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "content": "ok"
+      },
+      "finish_reason": "length"
+     }
+    ]
+   },
+   {
+    "choices": [],
+    "usage": {
+     "prompt_tokens": 70000,
+     "completion_tokens": 10
+    }
+   },
+   "data: [DONE]\n\n"
+  ]
+ },
+ "stream_options": {
+  "include_usage": true
+ },
+ "reasoning_effort": "medium",
+ "chat_template_kwargs": {
+  "reasoning_effort": "medium"
+ }
+}
+-- replay-opts/requests/req-012.json 321 --
+{
+ "model": "test-model",
+ "messages": "not a list",
+ "max_completion_tokens": 0,
+ "max_output_tokens": null,
+ "bench_reply": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "choices": [],
+   "usage": {}
+  }
+ },
+ "reasoning_effort": "medium",
+ "chat_template_kwargs": {
+  "reasoning_effort": "medium"
+ }
+}
+-- replay-opts/requests/req-013.json 119 --
+{
+ "model": "test-model",
+ "reasoning_effort": "medium",
+ "chat_template_kwargs": {
+  "reasoning_effort": "medium"
+ }
+}
+-- replay-opts/responses/01.body 201 --
+{"object": "list", "data": [{"id": "test-model", "object": "model", "owned_by": "bench", "created": 0, "meta": {"n_ctx": 65536, "n_ctx_train": 65536}, "context_length": 65536, "max_model_len": 65536}]}
+-- replay-opts/responses/01.status 3 --
+200
+-- replay-opts/responses/02.body 201 --
+{"object": "list", "data": [{"id": "test-model", "object": "model", "owned_by": "bench", "created": 0, "meta": {"n_ctx": 65536, "n_ctx_train": 65536}, "context_length": 65536, "max_model_len": 65536}]}
+-- replay-opts/responses/02.status 3 --
+200
+-- replay-opts/responses/03.body 73 --
+{"error": {"message": "bench proxy: not forwarded", "type": "not_found"}}
+-- replay-opts/responses/03.status 3 --
+404
+-- replay-opts/responses/04.body 1111 --
+data: {"choices": [{"index": 0, "delta": {"role": "assistant", "content": ""}}]}
+
+data: {"choices": [{"index": 0, "delta": {"reasoning_content": "Thinking about it."}}]}
+
+: a comment line
+event: ping
+
+data: {not json
+
+data: {"choices": [{"index": 0, "delta": {"content": "Here "}}]}
+
+data: {"choices": [{"index": 0, "delta": {"content": "it is."}}]}
+
+data: {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": "call_0", "type": "function", "function": {"name": "Read", "arguments": "{\"file_path\":"}}]}}]}
+
+data: {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": " \"a.go\"}"}}]}}]}
+
+data: {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 1, "id": "call_1", "type": "function", "function": {"name": "Bash", "arguments": "{}"}}]}}]}
+
+data: {"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]}
+
+data: {"choices": [], "usage": {"prompt_tokens": 1234, "completion_tokens": 56, "total_tokens": 1290}, "timings": {"cache_n": 1000, "prompt_n": 234, "prompt_ms": 123.456, "predicted_n": 56, "predicted_ms": 789.5}}
+
+data: [DONE]
+
+
+-- replay-opts/responses/04.status 3 --
+200
+-- replay-opts/responses/05.body 367 --
+data: {"choices": [{"index": 0, "delta": {"role": "assistant"}}]}
+
+data: {"choices": [{"index": 0, "delta": {"content": "Hi"}, "finish_reason": null}]}
+
+data: {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+
+data: {"choices": [], "usage": {"prompt_tokens": 20, "completion_tokens": 2, "prompt_tokens_details": {"cached_tokens": 16}}}
+
+data: [DONE]
+
+
+-- replay-opts/responses/05.status 3 --
+200
+-- replay-opts/responses/06.body 366 --
+{"id": "x", "choices": [{"index": 0, "message": {"role": "assistant", "content": "Two calls.", "tool_calls": [{"id": "a", "type": "function", "function": {"name": "Bash", "arguments": "{}"}}, {"id": "b", "type": "function", "function": {"name": "Read", "arguments": "{}"}}]}, "finish_reason": "tool_calls"}], "usage": {"prompt_tokens": 300, "completion_tokens": 40}}
+-- replay-opts/responses/06.status 3 --
+200
+-- replay-opts/responses/07.body 114 --
+{"error": {"message": "context too long \u2014 \u00e9\u00e9\u00e9", "code": 400, "type": "invalid_request_error"}}
+-- replay-opts/responses/07.status 3 --
+400
+-- replay-opts/responses/08.body 330 --
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxéü and the rest, which is cut
+-- replay-opts/responses/08.status 3 --
+500
+-- replay-opts/responses/09.body 623 --
+data: {"type": "response.created", "response": {"status": "in_progress"}}
+
+data: {"type": "response.output_text.delta", "delta": "Hel"}
+
+data: {"type": "response.output_item.done", "item": {"type": "function_call", "call_id": "fc_1", "name": "shell"}}
+
+data: {"type": "response.output_item.done", "item": {"type": "message"}}
+
+data: {"type": "response.completed", "response": {"status": "completed", "usage": {"input_tokens": 500, "output_tokens": 50, "input_tokens_details": {"cached_tokens": 400}}, "output": [{"type": "function_call", "call_id": "fc_1"}, {"type": "function_call", "id": "fc_2"}, {"type": "message"}]}}
+
+
+-- replay-opts/responses/09.status 3 --
+200
+-- replay-opts/responses/10.body 230 --
+{"status": "incomplete", "incomplete_details": {"reason": "max_output_tokens"}, "usage": {"input_tokens": 30, "output_tokens": 7}, "output": [{"type": "function_call", "id": "fc1"}, {"type": "function_call"}, {"type": "message"}]}
+-- replay-opts/responses/10.status 3 --
+200
+-- replay-opts/responses/11.body 253 --
+data: {"choices": [{"index": 0, "delta": {"content": "Summary."}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 80, "completion_tokens": 3}, "timings": {"prompt_n": 80, "prompt_ms": 10.0, "predicted_n": 3, "predicted_ms": 30.25}}
+
+data: [DONE]
+
+
+-- replay-opts/responses/11.status 3 --
+200
+-- replay-opts/responses/12.body 191 --
+{"choices": [{"index": 0, "message": {"content": "Renaming"}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 25, "completion_tokens": 2}, "timings": {"prompt_n": 25, "predicted_n": 2}}
+-- replay-opts/responses/12.status 3 --
+200
+-- replay-opts/responses/13.body 77 --
+data: {"error": {"message": "slot unavailable", "code": 503}}
+
+data: [DONE]
+
+
+-- replay-opts/responses/13.status 3 --
+200
+-- replay-opts/responses/14.body 187 --
+data: {"choices": [{"index": 0, "delta": {"content": "ok"}, "finish_reason": "length"}]}
+
+data: {"choices": [], "usage": {"prompt_tokens": 70000, "completion_tokens": 10}}
+
+data: [DONE]
+
+
+-- replay-opts/responses/14.status 3 --
+200
+-- replay-opts/responses/15.body 55 --
+{"error": {"message": "bench proxy: body is not JSON"}}
+-- replay-opts/responses/15.status 3 --
+400
+-- replay-opts/responses/16.body 73 --
+{"error": {"message": "bench proxy: not forwarded", "type": "not_found"}}
+-- replay-opts/responses/16.status 3 --
+404
+-- replay-opts/responses/17.body 73 --
+{"error": {"message": "bench proxy: not forwarded", "type": "not_found"}}
+-- replay-opts/responses/17.status 3 --
+404
+-- replay-opts/responses/18.body 28 --
+{"choices": [], "usage": {}}
+-- replay-opts/responses/18.status 3 --
+200
+-- replay-opts/responses/19.body 206 --
+{"choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 27, "completion_tokens": 1, "prompt_tokens_details": {"cached_tokens": 6}}}
+-- replay-opts/responses/19.status 3 --
+200
+-- replay-opts/responses/20.body 201 --
+{"object": "list", "data": [{"id": "test-model", "object": "model", "owned_by": "bench", "created": 0, "meta": {"n_ctx": 65536, "n_ctx_train": 65536}, "context_length": 65536, "max_model_len": 65536}]}
+-- replay-opts/responses/20.status 3 --
+200
+-- replay-opts/summary.json 946 --
+{"requests": 13, "prompt_tokens": 72216, "cached_tokens": 1422, "read_tokens": 70794, "generated": 171, "gpu_ms": 969, "prompt_ms": 148, "predicted_ms": 821, "timing": ["proxy", "server"], "peak_context": 70010, "summaries": 1, "titles": 1, "summary_tokens": 3, "over_window": 1, "tool_calls": 8, "systems": ["0a4ddcc2", "3a7cf12b", "3edb5cc5", "6ce9f0b8", "a210f01b", "c55cf0a6", "da39a3ee"], "errors": 3, "first_errors": ["{'message': 'context too long \u2014 \u00e9\u00e9\u00e9', 'code': 400, 'type': 'invalid_request_error'}", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ufffd", "{'message': 'slot unavailable', 'code': 503}"], "gets": ["/models 200", "/props 404", "/v1/models 200"]}
+
+-- replay-opts/upstream/001.headers 138 --
+POST /v1/chat/completions
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 2676
+Content-Type: application/json
+
+-- replay-opts/upstream/001.json 2676 --
+{"model": "test-model", "messages": [{"role": "system", "content": "You are gnosh, a coding agent. Use the tools."}, {"role": "system", "content": [{"type": "text", "text": "A second system part."}, "a bare string part", {"type": "image_url", "image_url": {"url": "data:x"}}]}, {"role": "user", "content": [{"type": "text", "text": "Fix the bug in main.go \u2014 \u00e9 \ud83d\ude00 \u2028 \u0007 done."}]}, {"role": "assistant", "content": null, "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "Read", "arguments": "{\"file_path\": \"main.go\"}"}}]}, {"role": "tool", "tool_call_id": "c1", "content": "package main\n"}, {"role": "user", "content": "Go on, then: caf\u00e9."}], "tools": [{"type": "function", "function": {"name": "Read", "description": "Read a file \u2014 any file.", "parameters": {"type": "object", "properties": {"file_path": {"type": "string"}}, "required": ["file_path"]}}}, {"type": "function", "function": {"name": "Bash", "description": "Run a command.", "parameters": {"type": "object", "properties": {"command": {"type": "string"}, "timeout": {"type": "number", "minimum": 0.5, "maximum": 600000.0}}}}}], "stream": true, "stream_options": {"foo": 1, "include_usage": true}, "max_tokens": 4096, "max_completion_tokens": 4096, "temperature": 0.7, "top_p": 1.0, "frequency_penalty": 1e-07, "presence_penalty": -0.0, "seed": 12345678901234567890, "cache_prompt": true, "chat_template_kwargs": {"enable_thinking": true, "reasoning_effort": "medium"}, "bench_reply": {"status": 200, "type": "text/event-stream", "events": [{"choices": [{"index": 0, "delta": {"role": "assistant", "content": ""}}]}, {"choices": [{"index": 0, "delta": {"reasoning_content": "Thinking about it."}}]}, ": a comment line\n", "event: ping\n\n", "data: {not json\n\n", {"choices": [{"index": 0, "delta": {"content": "Here "}}]}, {"choices": [{"index": 0, "delta": {"content": "it is."}}]}, {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": "call_0", "type": "function", "function": {"name": "Read", "arguments": "{\"file_path\":"}}]}}]}, {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": " \"a.go\"}"}}]}}]}, {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 1, "id": "call_1", "type": "function", "function": {"name": "Bash", "arguments": "{}"}}]}}]}, {"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]}, {"choices": [], "usage": {"prompt_tokens": 1234, "completion_tokens": 56, "total_tokens": 1290}, "timings": {"cache_n": 1000, "prompt_n": 234, "prompt_ms": 123.456, "predicted_n": 56, "predicted_ms": 789.5}}, "data: [DONE]\n\n"]}, "reasoning_effort": "medium"}
+-- replay-opts/upstream/002.headers 137 --
+POST /v1/chat/completions
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 725
+Content-Type: application/json
+
+-- replay-opts/upstream/002.json 725 --
+{"model": "test-model", "messages": [{"role": "developer", "content": "Dev prompt."}, {"role": "user", "content": "Hello"}], "stream": true, "max_tokens": 100, "bench_reply": {"status": 200, "type": "text/event-stream; charset=utf-8", "events": [{"choices": [{"index": 0, "delta": {"role": "assistant"}}]}, {"choices": [{"index": 0, "delta": {"content": "Hi"}, "finish_reason": null}]}, {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}, {"choices": [], "usage": {"prompt_tokens": 20, "completion_tokens": 2, "prompt_tokens_details": {"cached_tokens": 16}}}, "data: [DONE]\n\n"]}, "stream_options": {"include_usage": true}, "reasoning_effort": "medium", "chat_template_kwargs": {"reasoning_effort": "medium"}}
+-- replay-opts/upstream/003.headers 137 --
+POST /v1/chat/completions
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 667
+Content-Type: application/json
+
+-- replay-opts/upstream/003.json 667 --
+{"model": "test-model", "messages": [{"role": "user", "content": "List files"}], "stream": false, "max_tokens": true, "tools": {"not": "a list"}, "bench_reply": {"status": 200, "type": "application/json", "json": {"id": "x", "choices": [{"index": 0, "message": {"role": "assistant", "content": "Two calls.", "tool_calls": [{"id": "a", "type": "function", "function": {"name": "Bash", "arguments": "{}"}}, {"id": "b", "type": "function", "function": {"name": "Read", "arguments": "{}"}}]}, "finish_reason": "tool_calls"}], "usage": {"prompt_tokens": 300, "completion_tokens": 40}}}, "reasoning_effort": "medium", "chat_template_kwargs": {"reasoning_effort": "medium"}}
+-- replay-opts/upstream/004.headers 137 --
+POST /v1/chat/completions
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 341
+Content-Type: application/json
+
+-- replay-opts/upstream/004.json 341 --
+{"model": "test-model", "messages": [{"role": "user", "content": "x"}], "bench_reply": {"status": 400, "type": "application/json", "json": {"error": {"message": "context too long \u2014 \u00e9\u00e9\u00e9", "code": 400, "type": "invalid_request_error"}}}, "reasoning_effort": "medium", "chat_template_kwargs": {"reasoning_effort": "medium"}}
+-- replay-opts/upstream/005.headers 137 --
+POST /v1/chat/completions
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 561
+Content-Type: application/json
+
+-- replay-opts/upstream/005.json 561 --
+{"model": "test-model", "messages": [{"role": "user", "content": "x"}], "bench_reply": {"status": 500, "type": "text/plain", "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u00e9\u00fc and the rest, which is cut"}, "reasoning_effort": "medium", "chat_template_kwargs": {"reasoning_effort": "medium"}}
+-- replay-opts/upstream/006.headers 131 --
+POST /v1/responses
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 1189
+Content-Type: application/json
+
+-- replay-opts/upstream/006.json 1189 --
+{"model": "test-model", "instructions": "You are helpful.", "input": [{"role": "developer", "content": "Dev text."}, {"role": "system", "content": [{"type": "input_text", "text": "Sys part."}]}, {"type": "function_call_output", "call_id": "c0", "output": "ok"}, {"role": "user", "content": [{"type": "input_text", "text": "Do the thing."}]}], "tools": [{"type": "function", "name": "shell", "parameters": {"type": "object"}}], "stream": true, "max_output_tokens": 4096, "reasoning": {"summary": "auto", "effort": "medium"}, "bench_reply": {"status": 200, "type": "text/event-stream", "events": [{"type": "response.created", "response": {"status": "in_progress"}}, {"type": "response.output_text.delta", "delta": "Hel"}, {"type": "response.output_item.done", "item": {"type": "function_call", "call_id": "fc_1", "name": "shell"}}, {"type": "response.output_item.done", "item": {"type": "message"}}, {"type": "response.completed", "response": {"status": "completed", "usage": {"input_tokens": 500, "output_tokens": 50, "input_tokens_details": {"cached_tokens": 400}}, "output": [{"type": "function_call", "call_id": "fc_1"}, {"type": "function_call", "id": "fc_2"}, {"type": "message"}]}}]}}
+-- replay-opts/upstream/007.headers 130 --
+POST /v1/responses
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 493
+Content-Type: application/json
+
+-- replay-opts/upstream/007.json 493 --
+{"model": "test-model", "input": "Just a string prompt.", "instructions": [{"type": "input_text", "text": "Be brief."}, "plain part", {"output_text": "out"}], "bench_reply": {"status": 200, "type": "application/json", "json": {"status": "incomplete", "incomplete_details": {"reason": "max_output_tokens"}, "usage": {"input_tokens": 30, "output_tokens": 7}, "output": [{"type": "function_call", "id": "fc1"}, {"type": "function_call"}, {"type": "message"}]}}, "reasoning": {"effort": "medium"}}
+-- replay-opts/upstream/008.headers 137 --
+POST /v1/chat/completions
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 752
+Content-Type: application/json
+
+-- replay-opts/upstream/008.json 752 --
+{"model": "test-model", "messages": [{"role": "system", "content": "You are gnosh."}, {"role": "user", "content": "Earlier."}, {"role": "assistant", "content": "Done."}, {"role": "user", "content": "This conversation is about to be replaced by a summary. Write the summary now."}], "stream": true, "bench_reply": {"status": 200, "type": "text/event-stream", "events": [{"choices": [{"index": 0, "delta": {"content": "Summary."}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 80, "completion_tokens": 3}, "timings": {"prompt_n": 80, "prompt_ms": 10.0, "predicted_n": 3, "predicted_ms": 30.25}}, "data: [DONE]\n\n"]}, "stream_options": {"include_usage": true}, "reasoning_effort": "medium", "chat_template_kwargs": {"reasoning_effort": "medium"}}
+-- replay-opts/upstream/009.headers 137 --
+POST /v1/chat/completions
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 527
+Content-Type: application/json
+
+-- replay-opts/upstream/009.json 527 --
+{"model": "test-model", "messages": [{"role": "system", "content": "Write a short Title for this chat."}, {"role": "user", "content": "Rename the project."}], "max_tokens": 5000.0, "bench_reply": {"status": 200, "type": "application/json", "json": {"choices": [{"index": 0, "message": {"content": "Renaming"}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 25, "completion_tokens": 2}, "timings": {"prompt_n": 25, "predicted_n": 2}}}, "reasoning_effort": "medium", "chat_template_kwargs": {"reasoning_effort": "medium"}}
+-- replay-opts/upstream/010.headers 137 --
+POST /v1/chat/completions
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 366
+Content-Type: application/json
+
+-- replay-opts/upstream/010.json 366 --
+{"model": "test-model", "messages": [{"role": "user", "content": "x"}], "stream": true, "stream_options": {"include_usage": true}, "bench_reply": {"status": 200, "type": "text/event-stream", "events": [{"error": {"message": "slot unavailable", "code": 503}}, "data: [DONE]\n\n"]}, "reasoning_effort": "medium", "chat_template_kwargs": {"reasoning_effort": "medium"}}
+-- replay-opts/upstream/011.headers 137 --
+POST /v1/chat/completions
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 472
+Content-Type: application/json
+
+-- replay-opts/upstream/011.json 472 --
+{"model": "test-model", "messages": [{"role": "user", "content": "big"}], "stream": true, "bench_reply": {"status": 200, "type": "text/event-stream", "events": [{"choices": [{"index": 0, "delta": {"content": "ok"}, "finish_reason": "length"}]}, {"choices": [], "usage": {"prompt_tokens": 70000, "completion_tokens": 10}}, "data: [DONE]\n\n"]}, "stream_options": {"include_usage": true}, "reasoning_effort": "medium", "chat_template_kwargs": {"reasoning_effort": "medium"}}
+-- replay-opts/upstream/012.headers 137 --
+POST /v1/chat/completions
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 288
+Content-Type: application/json
+
+-- replay-opts/upstream/012.json 288 --
+{"model": "test-model", "messages": "not a list", "max_completion_tokens": 0, "max_output_tokens": null, "bench_reply": {"status": 200, "type": "application/json", "json": {"choices": [], "usage": {}}}, "reasoning_effort": "medium", "chat_template_kwargs": {"reasoning_effort": "medium"}}
+-- replay-opts/upstream/013.headers 137 --
+POST /v1/chat/completions
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 109
+Content-Type: application/json
+
+-- replay-opts/upstream/013.json 109 --
+{"model": "test-model", "reasoning_effort": "medium", "chat_template_kwargs": {"reasoning_effort": "medium"}}
+-- replay-plain/proxy.jsonl 7521 --
+{"t0": 1797084840.0855358, "method": "GET", "path": "/v1/models", "status": 200}
+{"t0": 1797084840.0967028, "method": "GET", "path": "/models", "status": 200}
+{"t0": 1797084840.1069198, "method": "GET", "path": "/props", "status": 404}
+{"t0": 1797084840.1180296, "path": "/v1/chat/completions", "asked_model": "box/test-model", "n_messages": 6, "chars": 630, "tools": 2, "tools_chars": 438, "sys_sha": "3edb5cc5", "sys_head": "You are gnosh, a coding agent. Use the tools.\nA second system part.\na bare string part", "user_head": "Go on, then: café.", "summary": false, "kind": "", "stream": true, "max_tokens": 99999, "t1": 1797084840.1214702, "status": 200, "prompt_tokens": 1234, "cached": 1000, "generated": 56, "read": 234, "finish_reason": "tool_calls", "n_tool_calls": 2, "prompt_ms": 123.456, "predicted_ms": 789.5, "timing": "server", "context": 1290}
+{"t0": 1797084840.1324513, "path": "/chat/completions", "asked_model": "whatever", "n_messages": 2, "chars": 87, "tools": 0, "tools_chars": 0, "sys_sha": "6ce9f0b8", "sys_head": "Dev prompt.", "user_head": "Hello", "summary": false, "kind": "", "stream": true, "max_tokens": 100, "t1": 1797084840.1343503, "status": 200, "prompt_tokens": 20, "cached": 16, "generated": 2, "read": 4, "finish_reason": "stop", "n_tool_calls": 0, "prompt_ms": 1.6, "predicted_ms": 0.3, "timing": "proxy", "context": 22}
+{"t0": 1797084840.1451776, "path": "/v1/chat/completions", "asked_model": "m", "n_messages": 1, "chars": 43, "tools": 1, "tools_chars": 17, "sys_sha": "da39a3ee", "sys_head": "", "user_head": "List files", "summary": false, "kind": "", "stream": false, "max_tokens": true, "t1": 1797084840.147312, "status": 200, "prompt_tokens": 300, "cached": null, "generated": 40, "read": 300, "finish_reason": "tool_calls", "n_tool_calls": 2, "prompt_ms": 2.1, "predicted_ms": 0.0, "timing": "proxy", "context": 340}
+{"t0": 1797084840.1576333, "path": "/v1/chat/completions", "asked_model": "m", "n_messages": 1, "chars": 34, "tools": 0, "tools_chars": 0, "sys_sha": "da39a3ee", "sys_head": "", "user_head": "x", "summary": false, "kind": "", "stream": false, "max_tokens": null, "t1": 1797084840.1593776, "status": 400, "prompt_tokens": null, "cached": null, "generated": null, "finish_reason": null, "n_tool_calls": 0, "error": "{'message': 'context too long — ééé', 'code': 400, 'type': 'invalid_request_error'}", "prompt_ms": 1.7, "predicted_ms": 0.0, "timing": "proxy", "context": 0}
+{"t0": 1797084840.1699286, "path": "/v1/chat/completions", "asked_model": "m", "n_messages": 1, "chars": 34, "tools": 0, "tools_chars": 0, "sys_sha": "da39a3ee", "sys_head": "", "user_head": "x", "summary": false, "kind": "", "stream": false, "max_tokens": null, "t1": 1797084840.1713147, "status": 500, "prompt_tokens": null, "cached": null, "generated": null, "finish_reason": null, "n_tool_calls": 0, "error": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx�", "prompt_ms": 1.4, "predicted_ms": 0.0, "timing": "proxy", "context": 0}
+{"t0": 1797084840.183167, "path": "/v1/responses", "asked_model": "m", "n_messages": 4, "chars": 288, "tools": 1, "tools_chars": 73, "sys_sha": "c55cf0a6", "sys_head": "You are helpful.Dev text.\nSys part.", "user_head": "Do the thing.", "summary": false, "kind": "", "stream": true, "max_tokens": 5000, "t1": 1797084840.1854508, "status": 200, "prompt_tokens": 500, "cached": 400, "generated": 50, "read": 100, "finish_reason": "completed", "n_tool_calls": 2, "prompt_ms": 2.0, "predicted_ms": 0.3, "timing": "proxy", "context": 550}
+{"t0": 1797084840.197598, "path": "/responses", "asked_model": "m", "n_messages": 1, "chars": 78, "tools": 0, "tools_chars": 0, "sys_sha": "3a7cf12b", "sys_head": "Be brief.\nplain part\nout", "user_head": "Just a string prompt.", "summary": false, "kind": "", "stream": false, "max_tokens": null, "t1": 1797084840.199399, "status": 200, "prompt_tokens": 30, "cached": null, "generated": 7, "read": 30, "finish_reason": "max_output_tokens", "n_tool_calls": 2, "prompt_ms": 1.8, "predicted_ms": 0.0, "timing": "proxy", "context": 37}
+{"t0": 1797084840.2092943, "path": "/v1/chat/completions", "asked_model": "m", "n_messages": 4, "chars": 244, "tools": 0, "tools_chars": 0, "sys_sha": "0a4ddcc2", "sys_head": "You are gnosh.", "user_head": "This conversation is about to be replaced by a summary. Write the summary now.", "summary": true, "kind": "summary", "stream": true, "max_tokens": null, "t1": 1797084840.2105093, "status": 200, "prompt_tokens": 80, "cached": null, "generated": 3, "read": 80, "finish_reason": "stop", "n_tool_calls": 0, "prompt_ms": 10.0, "predicted_ms": 30.25, "timing": "server", "context": 83}
+{"t0": 1797084840.220428, "path": "/v1/chat/completions", "asked_model": "y", "n_messages": 2, "chars": 121, "tools": 0, "tools_chars": 0, "sys_sha": "a210f01b", "sys_head": "Write a short Title for this chat.", "user_head": "Rename the project.", "summary": false, "kind": "title", "stream": false, "max_tokens": 5000.0, "t1": 1797084840.221614, "status": 200, "prompt_tokens": 25, "cached": null, "generated": 2, "read": 25, "finish_reason": "stop", "n_tool_calls": 0, "prompt_ms": 1.2, "predicted_ms": 0.0, "timing": "proxy", "context": 27}
+{"t0": 1797084840.2322683, "path": "/v1/chat/completions", "asked_model": "m", "n_messages": 1, "chars": 34, "tools": 0, "tools_chars": 0, "sys_sha": "da39a3ee", "sys_head": "", "user_head": "x", "summary": false, "kind": "", "stream": true, "max_tokens": null, "t1": 1797084840.2336535, "status": 200, "prompt_tokens": null, "cached": null, "generated": null, "finish_reason": null, "n_tool_calls": 0, "error": "{'message': 'slot unavailable', 'code': 503}", "prompt_ms": 1.4, "predicted_ms": 0.0, "timing": "proxy", "context": 0}
+{"t0": 1797084840.243883, "path": "/v1/chat/completions", "asked_model": "m", "n_messages": 1, "chars": 36, "tools": 0, "tools_chars": 0, "sys_sha": "da39a3ee", "sys_head": "", "user_head": "big", "summary": false, "kind": "", "stream": true, "max_tokens": null, "t1": 1797084840.2451575, "status": 200, "prompt_tokens": 70000, "cached": null, "generated": 10, "read": 70000, "finish_reason": "length", "n_tool_calls": 0, "prompt_ms": 1.1, "predicted_ms": 0.2, "timing": "proxy", "context": 70010, "over_window": true}
+{"t0": 1797084840.2867117, "path": "/v1/chat/completions", "asked_model": "m", "n_messages": 10, "chars": 12, "tools": 0, "tools_chars": 0, "sys_sha": "da39a3ee", "sys_head": "", "user_head": "", "summary": false, "kind": "", "stream": false, "max_tokens": null, "t1": 1797084840.287952, "status": 200, "prompt_tokens": null, "cached": null, "generated": null, "finish_reason": null, "n_tool_calls": 0, "prompt_ms": 1.2, "predicted_ms": 0.0, "timing": "proxy", "context": 0}
+{"t0": 1797084840.2978153, "path": "/v1/chat/completions", "asked_model": null, "n_messages": 0, "chars": 2, "tools": 0, "tools_chars": 0, "sys_sha": "da39a3ee", "sys_head": "", "user_head": "", "summary": false, "kind": "", "stream": false, "max_tokens": null, "t1": 1797084840.2988303, "status": 200, "prompt_tokens": 5, "cached": 5, "generated": 1, "read": 0, "finish_reason": "stop", "n_tool_calls": 0, "prompt_ms": 1.0, "predicted_ms": 0.0, "timing": "proxy", "context": 6}
+{"t0": 1797084840.3105364, "method": "GET", "path": "/v1/models", "status": 200}
+
+-- replay-plain/requests/req-001.json 3845 --
+{
+ "model": "test-model",
+ "messages": [
+  {
+   "role": "system",
+   "content": "You are gnosh, a coding agent. Use the tools."
+  },
+  {
+   "role": "system",
+   "content": [
+    {
+     "type": "text",
+     "text": "A second system part."
+    },
+    "a bare string part",
+    {
+     "type": "image_url",
+     "image_url": {
+      "url": "data:x"
+     }
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "text",
+     "text": "Fix the bug in main.go — é 😀   \u0007 done."
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": null,
+   "tool_calls": [
+    {
+     "id": "c1",
+     "type": "function",
+     "function": {
+      "name": "Read",
+      "arguments": "{\"file_path\": \"main.go\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "c1",
+   "content": "package main\n"
+  },
+  {
+   "role": "user",
+   "content": "Go on, then: café."
+  }
+ ],
+ "tools": [
+  {
+   "type": "function",
+   "function": {
+    "name": "Read",
+    "description": "Read a file — any file.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "file_path": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "file_path"
+     ]
+    }
+   }
+  },
+  {
+   "type": "function",
+   "function": {
+    "name": "Bash",
+    "description": "Run a command.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "command": {
+       "type": "string"
+      },
+      "timeout": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 600000.0
+      }
+     }
+    }
+   }
+  }
+ ],
+ "stream": true,
+ "stream_options": {
+  "foo": 1,
+  "include_usage": true
+ },
+ "max_tokens": 99999,
+ "max_completion_tokens": 8192,
+ "temperature": 0.7,
+ "top_p": 1.0,
+ "frequency_penalty": 1e-07,
+ "presence_penalty": -0.0,
+ "seed": 12345678901234567890,
+ "cache_prompt": true,
+ "chat_template_kwargs": {
+  "enable_thinking": true
+ },
+ "bench_reply": {
+  "status": 200,
+  "type": "text/event-stream",
+  "events": [
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": ""
+      }
+     }
+    ]
+   },
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "reasoning_content": "Thinking about it."
+      }
+     }
+    ]
+   },
+   ": a comment line\n",
+   "event: ping\n\n",
+   "data: {not json\n\n",
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "content": "Here "
+      }
+     }
+    ]
+   },
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "content": "it is."
+      }
+     }
+    ]
+   },
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "tool_calls": [
+        {
+         "index": 0,
+         "id": "call_0",
+         "type": "function",
+         "function": {
+          "name": "Read",
+          "arguments": "{\"file_path\":"
+         }
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "tool_calls": [
+        {
+         "index": 0,
+         "function": {
+          "arguments": " \"a.go\"}"
+         }
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "tool_calls": [
+        {
+         "index": 1,
+         "id": "call_1",
+         "type": "function",
+         "function": {
+          "name": "Bash",
+          "arguments": "{}"
+         }
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {},
+      "finish_reason": "tool_calls"
+     }
+    ]
+   },
+   {
+    "choices": [],
+    "usage": {
+     "prompt_tokens": 1234,
+     "completion_tokens": 56,
+     "total_tokens": 1290
+    },
+    "timings": {
+     "cache_n": 1000,
+     "prompt_n": 234,
+     "prompt_ms": 123.456,
+     "predicted_n": 56,
+     "predicted_ms": 789.5
+    }
+   },
+   "data: [DONE]\n\n"
+  ]
+ }
+}
+-- replay-plain/requests/req-002.json 913 --
+{
+ "model": "test-model",
+ "messages": [
+  {
+   "role": "developer",
+   "content": "Dev prompt."
+  },
+  {
+   "role": "user",
+   "content": "Hello"
+  }
+ ],
+ "stream": true,
+ "max_tokens": 100,
+ "bench_reply": {
+  "status": 200,
+  "type": "text/event-stream; charset=utf-8",
+  "events": [
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant"
+      }
+     }
+    ]
+   },
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "content": "Hi"
+      },
+      "finish_reason": null
+     }
+    ]
+   },
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {},
+      "finish_reason": "stop"
+     }
+    ]
+   },
+   {
+    "choices": [],
+    "usage": {
+     "prompt_tokens": 20,
+     "completion_tokens": 2,
+     "prompt_tokens_details": {
+      "cached_tokens": 16
+     }
+    }
+   },
+   "data: [DONE]\n\n"
+  ]
+ },
+ "stream_options": {
+  "include_usage": true
+ }
+}
+-- replay-plain/requests/req-003.json 843 --
+{
+ "model": "test-model",
+ "messages": [
+  {
+   "role": "user",
+   "content": "List files"
+  }
+ ],
+ "stream": false,
+ "max_tokens": true,
+ "tools": {
+  "not": "a list"
+ },
+ "bench_reply": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "id": "x",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "Two calls.",
+      "tool_calls": [
+       {
+        "id": "a",
+        "type": "function",
+        "function": {
+         "name": "Bash",
+         "arguments": "{}"
+        }
+       },
+       {
+        "id": "b",
+        "type": "function",
+        "function": {
+         "name": "Read",
+         "arguments": "{}"
+        }
+       }
+      ]
+     },
+     "finish_reason": "tool_calls"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 300,
+    "completion_tokens": 40
+   }
+  }
+ }
+}
+-- replay-plain/requests/req-004.json 293 --
+{
+ "model": "test-model",
+ "messages": [
+  {
+   "role": "user",
+   "content": "x"
+  }
+ ],
+ "bench_reply": {
+  "status": 400,
+  "type": "application/json",
+  "json": {
+   "error": {
+    "message": "context too long — ééé",
+    "code": 400,
+    "type": "invalid_request_error"
+   }
+  }
+ }
+}
+-- replay-plain/requests/req-005.json 496 --
+{
+ "model": "test-model",
+ "messages": [
+  {
+   "role": "user",
+   "content": "x"
+  }
+ ],
+ "bench_reply": {
+  "status": 500,
+  "type": "text/plain",
+  "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxéü and the rest, which is cut"
+ }
+}
+-- replay-plain/requests/req-006.json 1596 --
+{
+ "model": "test-model",
+ "instructions": "You are helpful.",
+ "input": [
+  {
+   "role": "developer",
+   "content": "Dev text."
+  },
+  {
+   "role": "system",
+   "content": [
+    {
+     "type": "input_text",
+     "text": "Sys part."
+    }
+   ]
+  },
+  {
+   "type": "function_call_output",
+   "call_id": "c0",
+   "output": "ok"
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "input_text",
+     "text": "Do the thing."
+    }
+   ]
+  }
+ ],
+ "tools": [
+  {
+   "type": "function",
+   "name": "shell",
+   "parameters": {
+    "type": "object"
+   }
+  }
+ ],
+ "stream": true,
+ "max_output_tokens": 5000,
+ "reasoning": {
+  "summary": "auto"
+ },
+ "bench_reply": {
+  "status": 200,
+  "type": "text/event-stream",
+  "events": [
+   {
+    "type": "response.created",
+    "response": {
+     "status": "in_progress"
+    }
+   },
+   {
+    "type": "response.output_text.delta",
+    "delta": "Hel"
+   },
+   {
+    "type": "response.output_item.done",
+    "item": {
+     "type": "function_call",
+     "call_id": "fc_1",
+     "name": "shell"
+    }
+   },
+   {
+    "type": "response.output_item.done",
+    "item": {
+     "type": "message"
+    }
+   },
+   {
+    "type": "response.completed",
+    "response": {
+     "status": "completed",
+     "usage": {
+      "input_tokens": 500,
+      "output_tokens": 50,
+      "input_tokens_details": {
+       "cached_tokens": 400
+      }
+     },
+     "output": [
+      {
+       "type": "function_call",
+       "call_id": "fc_1"
+      },
+      {
+       "type": "function_call",
+       "id": "fc_2"
+      },
+      {
+       "type": "message"
+      }
+     ]
+    }
+   }
+  ]
+ }
+}
+-- replay-plain/requests/req-007.json 592 --
+{
+ "model": "test-model",
+ "input": "Just a string prompt.",
+ "instructions": [
+  {
+   "type": "input_text",
+   "text": "Be brief."
+  },
+  "plain part",
+  {
+   "output_text": "out"
+  }
+ ],
+ "bench_reply": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "status": "incomplete",
+   "incomplete_details": {
+    "reason": "max_output_tokens"
+   },
+   "usage": {
+    "input_tokens": 30,
+    "output_tokens": 7
+   },
+   "output": [
+    {
+     "type": "function_call",
+     "id": "fc1"
+    },
+    {
+     "type": "function_call"
+    },
+    {
+     "type": "message"
+    }
+   ]
+  }
+ }
+}
+-- replay-plain/requests/req-008.json 858 --
+{
+ "model": "test-model",
+ "messages": [
+  {
+   "role": "system",
+   "content": "You are gnosh."
+  },
+  {
+   "role": "user",
+   "content": "Earlier."
+  },
+  {
+   "role": "assistant",
+   "content": "Done."
+  },
+  {
+   "role": "user",
+   "content": "This conversation is about to be replaced by a summary. Write the summary now."
+  }
+ ],
+ "stream": true,
+ "bench_reply": {
+  "status": 200,
+  "type": "text/event-stream",
+  "events": [
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "content": "Summary."
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 80,
+     "completion_tokens": 3
+    },
+    "timings": {
+     "prompt_n": 80,
+     "prompt_ms": 10.0,
+     "predicted_n": 3,
+     "predicted_ms": 30.25
+    }
+   },
+   "data: [DONE]\n\n"
+  ]
+ },
+ "stream_options": {
+  "include_usage": true
+ }
+}
+-- replay-plain/requests/req-009.json 565 --
+{
+ "model": "test-model",
+ "messages": [
+  {
+   "role": "system",
+   "content": "Write a short Title for this chat."
+  },
+  {
+   "role": "user",
+   "content": "Rename the project."
+  }
+ ],
+ "max_tokens": 5000.0,
+ "bench_reply": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "content": "Renaming"
+     },
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 25,
+    "completion_tokens": 2
+   },
+   "timings": {
+    "prompt_n": 25,
+    "predicted_n": 2
+   }
+  }
+ }
+}
+-- replay-plain/requests/req-010.json 351 --
+{
+ "model": "test-model",
+ "messages": [
+  {
+   "role": "user",
+   "content": "x"
+  }
+ ],
+ "stream": true,
+ "stream_options": {
+  "include_usage": true
+ },
+ "bench_reply": {
+  "status": 200,
+  "type": "text/event-stream",
+  "events": [
+   {
+    "error": {
+     "message": "slot unavailable",
+     "code": 503
+    }
+   },
+   "data: [DONE]\n\n"
+  ]
+ }
+}
+-- replay-plain/requests/req-011.json 524 --
+{
+ "model": "test-model",
+ "messages": [
+  {
+   "role": "user",
+   "content": "big"
+  }
+ ],
+ "stream": true,
+ "bench_reply": {
+  "status": 200,
+  "type": "text/event-stream",
+  "events": [
+   {
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "content": "ok"
+      },
+      "finish_reason": "length"
+     }
+    ]
+   },
+   {
+    "choices": [],
+    "usage": {
+     "prompt_tokens": 70000,
+     "completion_tokens": 10
+    }
+   },
+   "data: [DONE]\n\n"
+  ]
+ },
+ "stream_options": {
+  "include_usage": true
+ }
+}
+-- replay-plain/requests/req-012.json 228 --
+{
+ "model": "test-model",
+ "messages": "not a list",
+ "max_completion_tokens": 0,
+ "max_output_tokens": null,
+ "bench_reply": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "choices": [],
+   "usage": {}
+  }
+ }
+}
+-- replay-plain/requests/req-013.json 26 --
+{
+ "model": "test-model"
+}
+-- replay-plain/responses/01.body 201 --
+{"object": "list", "data": [{"id": "test-model", "object": "model", "owned_by": "bench", "created": 0, "meta": {"n_ctx": 65536, "n_ctx_train": 65536}, "context_length": 65536, "max_model_len": 65536}]}
+-- replay-plain/responses/01.status 3 --
+200
+-- replay-plain/responses/02.body 201 --
+{"object": "list", "data": [{"id": "test-model", "object": "model", "owned_by": "bench", "created": 0, "meta": {"n_ctx": 65536, "n_ctx_train": 65536}, "context_length": 65536, "max_model_len": 65536}]}
+-- replay-plain/responses/02.status 3 --
+200
+-- replay-plain/responses/03.body 73 --
+{"error": {"message": "bench proxy: not forwarded", "type": "not_found"}}
+-- replay-plain/responses/03.status 3 --
+404
+-- replay-plain/responses/04.body 1111 --
+data: {"choices": [{"index": 0, "delta": {"role": "assistant", "content": ""}}]}
+
+data: {"choices": [{"index": 0, "delta": {"reasoning_content": "Thinking about it."}}]}
+
+: a comment line
+event: ping
+
+data: {not json
+
+data: {"choices": [{"index": 0, "delta": {"content": "Here "}}]}
+
+data: {"choices": [{"index": 0, "delta": {"content": "it is."}}]}
+
+data: {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": "call_0", "type": "function", "function": {"name": "Read", "arguments": "{\"file_path\":"}}]}}]}
+
+data: {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": " \"a.go\"}"}}]}}]}
+
+data: {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 1, "id": "call_1", "type": "function", "function": {"name": "Bash", "arguments": "{}"}}]}}]}
+
+data: {"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]}
+
+data: {"choices": [], "usage": {"prompt_tokens": 1234, "completion_tokens": 56, "total_tokens": 1290}, "timings": {"cache_n": 1000, "prompt_n": 234, "prompt_ms": 123.456, "predicted_n": 56, "predicted_ms": 789.5}}
+
+data: [DONE]
+
+
+-- replay-plain/responses/04.status 3 --
+200
+-- replay-plain/responses/05.body 367 --
+data: {"choices": [{"index": 0, "delta": {"role": "assistant"}}]}
+
+data: {"choices": [{"index": 0, "delta": {"content": "Hi"}, "finish_reason": null}]}
+
+data: {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+
+data: {"choices": [], "usage": {"prompt_tokens": 20, "completion_tokens": 2, "prompt_tokens_details": {"cached_tokens": 16}}}
+
+data: [DONE]
+
+
+-- replay-plain/responses/05.status 3 --
+200
+-- replay-plain/responses/06.body 366 --
+{"id": "x", "choices": [{"index": 0, "message": {"role": "assistant", "content": "Two calls.", "tool_calls": [{"id": "a", "type": "function", "function": {"name": "Bash", "arguments": "{}"}}, {"id": "b", "type": "function", "function": {"name": "Read", "arguments": "{}"}}]}, "finish_reason": "tool_calls"}], "usage": {"prompt_tokens": 300, "completion_tokens": 40}}
+-- replay-plain/responses/06.status 3 --
+200
+-- replay-plain/responses/07.body 114 --
+{"error": {"message": "context too long \u2014 \u00e9\u00e9\u00e9", "code": 400, "type": "invalid_request_error"}}
+-- replay-plain/responses/07.status 3 --
+400
+-- replay-plain/responses/08.body 330 --
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxéü and the rest, which is cut
+-- replay-plain/responses/08.status 3 --
+500
+-- replay-plain/responses/09.body 623 --
+data: {"type": "response.created", "response": {"status": "in_progress"}}
+
+data: {"type": "response.output_text.delta", "delta": "Hel"}
+
+data: {"type": "response.output_item.done", "item": {"type": "function_call", "call_id": "fc_1", "name": "shell"}}
+
+data: {"type": "response.output_item.done", "item": {"type": "message"}}
+
+data: {"type": "response.completed", "response": {"status": "completed", "usage": {"input_tokens": 500, "output_tokens": 50, "input_tokens_details": {"cached_tokens": 400}}, "output": [{"type": "function_call", "call_id": "fc_1"}, {"type": "function_call", "id": "fc_2"}, {"type": "message"}]}}
+
+
+-- replay-plain/responses/09.status 3 --
+200
+-- replay-plain/responses/10.body 230 --
+{"status": "incomplete", "incomplete_details": {"reason": "max_output_tokens"}, "usage": {"input_tokens": 30, "output_tokens": 7}, "output": [{"type": "function_call", "id": "fc1"}, {"type": "function_call"}, {"type": "message"}]}
+-- replay-plain/responses/10.status 3 --
+200
+-- replay-plain/responses/11.body 253 --
+data: {"choices": [{"index": 0, "delta": {"content": "Summary."}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 80, "completion_tokens": 3}, "timings": {"prompt_n": 80, "prompt_ms": 10.0, "predicted_n": 3, "predicted_ms": 30.25}}
+
+data: [DONE]
+
+
+-- replay-plain/responses/11.status 3 --
+200
+-- replay-plain/responses/12.body 191 --
+{"choices": [{"index": 0, "message": {"content": "Renaming"}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 25, "completion_tokens": 2}, "timings": {"prompt_n": 25, "predicted_n": 2}}
+-- replay-plain/responses/12.status 3 --
+200
+-- replay-plain/responses/13.body 77 --
+data: {"error": {"message": "slot unavailable", "code": 503}}
+
+data: [DONE]
+
+
+-- replay-plain/responses/13.status 3 --
+200
+-- replay-plain/responses/14.body 187 --
+data: {"choices": [{"index": 0, "delta": {"content": "ok"}, "finish_reason": "length"}]}
+
+data: {"choices": [], "usage": {"prompt_tokens": 70000, "completion_tokens": 10}}
+
+data: [DONE]
+
+
+-- replay-plain/responses/14.status 3 --
+200
+-- replay-plain/responses/15.body 55 --
+{"error": {"message": "bench proxy: body is not JSON"}}
+-- replay-plain/responses/15.status 3 --
+400
+-- replay-plain/responses/16.body 73 --
+{"error": {"message": "bench proxy: not forwarded", "type": "not_found"}}
+-- replay-plain/responses/16.status 3 --
+404
+-- replay-plain/responses/17.body 73 --
+{"error": {"message": "bench proxy: not forwarded", "type": "not_found"}}
+-- replay-plain/responses/17.status 3 --
+404
+-- replay-plain/responses/18.body 28 --
+{"choices": [], "usage": {}}
+-- replay-plain/responses/18.status 3 --
+200
+-- replay-plain/responses/19.body 205 --
+{"choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 5, "completion_tokens": 1, "prompt_tokens_details": {"cached_tokens": 5}}}
+-- replay-plain/responses/19.status 3 --
+200
+-- replay-plain/responses/20.body 201 --
+{"object": "list", "data": [{"id": "test-model", "object": "model", "owned_by": "bench", "created": 0, "meta": {"n_ctx": 65536, "n_ctx_train": 65536}, "context_length": 65536, "max_model_len": 65536}]}
+-- replay-plain/responses/20.status 3 --
+200
+-- replay-plain/summary.json 946 --
+{"requests": 13, "prompt_tokens": 72194, "cached_tokens": 1421, "read_tokens": 70773, "generated": 171, "gpu_ms": 971, "prompt_ms": 150, "predicted_ms": 821, "timing": ["proxy", "server"], "peak_context": 70010, "summaries": 1, "titles": 1, "summary_tokens": 3, "over_window": 1, "tool_calls": 8, "systems": ["0a4ddcc2", "3a7cf12b", "3edb5cc5", "6ce9f0b8", "a210f01b", "c55cf0a6", "da39a3ee"], "errors": 3, "first_errors": ["{'message': 'context too long \u2014 \u00e9\u00e9\u00e9', 'code': 400, 'type': 'invalid_request_error'}", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ufffd", "{'message': 'slot unavailable', 'code': 503}"], "gets": ["/models 200", "/props 404", "/v1/models 200"]}
+
+-- replay-plain/upstream/001.headers 138 --
+POST /v1/chat/completions
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 2617
+Content-Type: application/json
+
+-- replay-plain/upstream/001.json 2617 --
+{"model": "test-model", "messages": [{"role": "system", "content": "You are gnosh, a coding agent. Use the tools."}, {"role": "system", "content": [{"type": "text", "text": "A second system part."}, "a bare string part", {"type": "image_url", "image_url": {"url": "data:x"}}]}, {"role": "user", "content": [{"type": "text", "text": "Fix the bug in main.go \u2014 \u00e9 \ud83d\ude00 \u2028 \u0007 done."}]}, {"role": "assistant", "content": null, "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "Read", "arguments": "{\"file_path\": \"main.go\"}"}}]}, {"role": "tool", "tool_call_id": "c1", "content": "package main\n"}, {"role": "user", "content": "Go on, then: caf\u00e9."}], "tools": [{"type": "function", "function": {"name": "Read", "description": "Read a file \u2014 any file.", "parameters": {"type": "object", "properties": {"file_path": {"type": "string"}}, "required": ["file_path"]}}}, {"type": "function", "function": {"name": "Bash", "description": "Run a command.", "parameters": {"type": "object", "properties": {"command": {"type": "string"}, "timeout": {"type": "number", "minimum": 0.5, "maximum": 600000.0}}}}}], "stream": true, "stream_options": {"foo": 1, "include_usage": true}, "max_tokens": 99999, "max_completion_tokens": 8192, "temperature": 0.7, "top_p": 1.0, "frequency_penalty": 1e-07, "presence_penalty": -0.0, "seed": 12345678901234567890, "cache_prompt": true, "chat_template_kwargs": {"enable_thinking": true}, "bench_reply": {"status": 200, "type": "text/event-stream", "events": [{"choices": [{"index": 0, "delta": {"role": "assistant", "content": ""}}]}, {"choices": [{"index": 0, "delta": {"reasoning_content": "Thinking about it."}}]}, ": a comment line\n", "event: ping\n\n", "data: {not json\n\n", {"choices": [{"index": 0, "delta": {"content": "Here "}}]}, {"choices": [{"index": 0, "delta": {"content": "it is."}}]}, {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": "call_0", "type": "function", "function": {"name": "Read", "arguments": "{\"file_path\":"}}]}}]}, {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": " \"a.go\"}"}}]}}]}, {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 1, "id": "call_1", "type": "function", "function": {"name": "Bash", "arguments": "{}"}}]}}]}, {"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]}, {"choices": [], "usage": {"prompt_tokens": 1234, "completion_tokens": 56, "total_tokens": 1290}, "timings": {"cache_n": 1000, "prompt_n": 234, "prompt_ms": 123.456, "predicted_n": 56, "predicted_ms": 789.5}}, "data: [DONE]\n\n"]}}
+-- replay-plain/upstream/002.headers 137 --
+POST /v1/chat/completions
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 639
+Content-Type: application/json
+
+-- replay-plain/upstream/002.json 639 --
+{"model": "test-model", "messages": [{"role": "developer", "content": "Dev prompt."}, {"role": "user", "content": "Hello"}], "stream": true, "max_tokens": 100, "bench_reply": {"status": 200, "type": "text/event-stream; charset=utf-8", "events": [{"choices": [{"index": 0, "delta": {"role": "assistant"}}]}, {"choices": [{"index": 0, "delta": {"content": "Hi"}, "finish_reason": null}]}, {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}, {"choices": [], "usage": {"prompt_tokens": 20, "completion_tokens": 2, "prompt_tokens_details": {"cached_tokens": 16}}}, "data: [DONE]\n\n"]}, "stream_options": {"include_usage": true}}
+-- replay-plain/upstream/003.headers 137 --
+POST /v1/chat/completions
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 581
+Content-Type: application/json
+
+-- replay-plain/upstream/003.json 581 --
+{"model": "test-model", "messages": [{"role": "user", "content": "List files"}], "stream": false, "max_tokens": true, "tools": {"not": "a list"}, "bench_reply": {"status": 200, "type": "application/json", "json": {"id": "x", "choices": [{"index": 0, "message": {"role": "assistant", "content": "Two calls.", "tool_calls": [{"id": "a", "type": "function", "function": {"name": "Bash", "arguments": "{}"}}, {"id": "b", "type": "function", "function": {"name": "Read", "arguments": "{}"}}]}, "finish_reason": "tool_calls"}], "usage": {"prompt_tokens": 300, "completion_tokens": 40}}}}
+-- replay-plain/upstream/004.headers 137 --
+POST /v1/chat/completions
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 255
+Content-Type: application/json
+
+-- replay-plain/upstream/004.json 255 --
+{"model": "test-model", "messages": [{"role": "user", "content": "x"}], "bench_reply": {"status": 400, "type": "application/json", "json": {"error": {"message": "context too long \u2014 \u00e9\u00e9\u00e9", "code": 400, "type": "invalid_request_error"}}}}
+-- replay-plain/upstream/005.headers 137 --
+POST /v1/chat/completions
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 475
+Content-Type: application/json
+
+-- replay-plain/upstream/005.json 475 --
+{"model": "test-model", "messages": [{"role": "user", "content": "x"}], "bench_reply": {"status": 500, "type": "text/plain", "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u00e9\u00fc and the rest, which is cut"}}
+-- replay-plain/upstream/006.headers 131 --
+POST /v1/responses
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 1169
+Content-Type: application/json
+
+-- replay-plain/upstream/006.json 1169 --
+{"model": "test-model", "instructions": "You are helpful.", "input": [{"role": "developer", "content": "Dev text."}, {"role": "system", "content": [{"type": "input_text", "text": "Sys part."}]}, {"type": "function_call_output", "call_id": "c0", "output": "ok"}, {"role": "user", "content": [{"type": "input_text", "text": "Do the thing."}]}], "tools": [{"type": "function", "name": "shell", "parameters": {"type": "object"}}], "stream": true, "max_output_tokens": 5000, "reasoning": {"summary": "auto"}, "bench_reply": {"status": 200, "type": "text/event-stream", "events": [{"type": "response.created", "response": {"status": "in_progress"}}, {"type": "response.output_text.delta", "delta": "Hel"}, {"type": "response.output_item.done", "item": {"type": "function_call", "call_id": "fc_1", "name": "shell"}}, {"type": "response.output_item.done", "item": {"type": "message"}}, {"type": "response.completed", "response": {"status": "completed", "usage": {"input_tokens": 500, "output_tokens": 50, "input_tokens_details": {"cached_tokens": 400}}, "output": [{"type": "function_call", "call_id": "fc_1"}, {"type": "function_call", "id": "fc_2"}, {"type": "message"}]}}]}}
+-- replay-plain/upstream/007.headers 130 --
+POST /v1/responses
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 458
+Content-Type: application/json
+
+-- replay-plain/upstream/007.json 458 --
+{"model": "test-model", "input": "Just a string prompt.", "instructions": [{"type": "input_text", "text": "Be brief."}, "plain part", {"output_text": "out"}], "bench_reply": {"status": 200, "type": "application/json", "json": {"status": "incomplete", "incomplete_details": {"reason": "max_output_tokens"}, "usage": {"input_tokens": 30, "output_tokens": 7}, "output": [{"type": "function_call", "id": "fc1"}, {"type": "function_call"}, {"type": "message"}]}}}
+-- replay-plain/upstream/008.headers 137 --
+POST /v1/chat/completions
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 666
+Content-Type: application/json
+
+-- replay-plain/upstream/008.json 666 --
+{"model": "test-model", "messages": [{"role": "system", "content": "You are gnosh."}, {"role": "user", "content": "Earlier."}, {"role": "assistant", "content": "Done."}, {"role": "user", "content": "This conversation is about to be replaced by a summary. Write the summary now."}], "stream": true, "bench_reply": {"status": 200, "type": "text/event-stream", "events": [{"choices": [{"index": 0, "delta": {"content": "Summary."}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 80, "completion_tokens": 3}, "timings": {"prompt_n": 80, "prompt_ms": 10.0, "predicted_n": 3, "predicted_ms": 30.25}}, "data: [DONE]\n\n"]}, "stream_options": {"include_usage": true}}
+-- replay-plain/upstream/009.headers 137 --
+POST /v1/chat/completions
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 441
+Content-Type: application/json
+
+-- replay-plain/upstream/009.json 441 --
+{"model": "test-model", "messages": [{"role": "system", "content": "Write a short Title for this chat."}, {"role": "user", "content": "Rename the project."}], "max_tokens": 5000.0, "bench_reply": {"status": 200, "type": "application/json", "json": {"choices": [{"index": 0, "message": {"content": "Renaming"}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 25, "completion_tokens": 2}, "timings": {"prompt_n": 25, "predicted_n": 2}}}}
+-- replay-plain/upstream/010.headers 137 --
+POST /v1/chat/completions
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 280
+Content-Type: application/json
+
+-- replay-plain/upstream/010.json 280 --
+{"model": "test-model", "messages": [{"role": "user", "content": "x"}], "stream": true, "stream_options": {"include_usage": true}, "bench_reply": {"status": 200, "type": "text/event-stream", "events": [{"error": {"message": "slot unavailable", "code": 503}}, "data: [DONE]\n\n"]}}
+-- replay-plain/upstream/011.headers 137 --
+POST /v1/chat/completions
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 386
+Content-Type: application/json
+
+-- replay-plain/upstream/011.json 386 --
+{"model": "test-model", "messages": [{"role": "user", "content": "big"}], "stream": true, "bench_reply": {"status": 200, "type": "text/event-stream", "events": [{"choices": [{"index": 0, "delta": {"content": "ok"}, "finish_reason": "length"}]}, {"choices": [], "usage": {"prompt_tokens": 70000, "completion_tokens": 10}}, "data: [DONE]\n\n"]}, "stream_options": {"include_usage": true}}
+-- replay-plain/upstream/012.headers 137 --
+POST /v1/chat/completions
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 202
+Content-Type: application/json
+
+-- replay-plain/upstream/012.json 202 --
+{"model": "test-model", "messages": "not a list", "max_completion_tokens": 0, "max_output_tokens": null, "bench_reply": {"status": 200, "type": "application/json", "json": {"choices": [], "usage": {}}}}
+-- replay-plain/upstream/013.headers 136 --
+POST /v1/chat/completions
+Accept-Encoding: identity
+Authorization: Bearer example-key
+Content-Length: 23
+Content-Type: application/json
+
+-- replay-plain/upstream/013.json 23 --
+{"model": "test-model"}
+-- rescore.jsonl 13746 --
+{"lane": "aibox-qwen-64k", "model": "qwen3.8-27b", "window": 65536, "harness": "gnosh", "version": "gnosh 2fa512c", "task": "rename", "rep": 1, "passed": true, "check_msg": "PASS: renamed across 15 files", "wall_s": 2212.4, "timed_out": false, "exit_codes": [0], "dir": "testdata/runs/gnosh", "requests": 11, "prompt_tokens": 170260.0, "cached_tokens": 95800, "read_tokens": 74460.0, "generated": 2401, "gpu_ms": 102637, "peak_context": 66100, "summaries": 2, "over_window": 1, "tool_calls": 6, "errors": 2, "outcome": "passed", "mem_on": true, "slides": 2, "gnovm_runs": 8, "prompt_ms": 58141, "predicted_ms": 44496, "timing": ["proxy", "server"], "titles": 1, "summary_tokens": 901, "systems": ["aaaa1111", "bbbb2222", "cccc3333"], "first_errors": ["upstream: le serveur a r\u00e9pondu: slot occup\u00e9", "{'message': 'bad', 'code': 400}"], "gets": ["/props 404", "/v1/models 200"], "tools": {"gnovm_run": 8, "Bash": 2, "Read": 1, "?": 1, "Grep": 1}, "mem": {"Next": 3, "Pop": 3, "Todo": 1, "Fact": 1, "Show": 1}, "pops": 2, "subagents": 2, "summary_messages": 2, "session_ids": ["01a1eea5-0000-4000-8000-000000000001", "01a1eea5-0000-4000-8000-000000000002"], "results": ["success", null, "error_max_turns"], "num_turns": [7, null, 3], "tools_offered": ["Bash", "Read", "gnovm_run"], "window_believed": 32768, "gnosh_prompt_tokens": 12310.5, "gnosh_generated": 824, "permission_mode": "default", "gnosh_build": "gnosh dryrun-tree"}
+{"lane": "aibox-qwen-64k", "model": "qwen3.8-27b", "window": 65536, "harness": "gnosh", "version": "gnosh 2fa512c", "task": "rename", "rep": 2, "passed": false, "check_msg": "FAIL: the old name is still in go.mod", "wall_s": 1433.0, "timed_out": false, "exit_codes": [0], "requests": 32, "prompt_tokens": 78000, "read_tokens": 14600, "generated": 14600, "gpu_ms": 1300000, "peak_context": 47000, "summaries": 0, "errors": 1, "outcome": "failed", "mem_on": true, "slides": 0, "gnovm_runs": 0}
+{"lane": "aibox-qwen-64k", "model": "qwen3.8-27b", "window": 65536, "harness": "gnosh-full", "version": "gnosh 2fa512c", "task": "rename", "rep": 1, "passed": true, "check_msg": "PASS", "wall_s": 1406.5, "timed_out": false, "exit_codes": [0], "requests": 39, "prompt_tokens": 49000, "read_tokens": 49000, "generated": 13100, "gpu_ms": 1350000, "peak_context": 40000, "summaries": 0, "errors": 0, "outcome": "passed", "mem_on": true, "slides": 2, "gnovm_runs": 7}
+{"lane": "aibox-qwen-64k", "model": "qwen3.8-27b", "window": 65536, "harness": "gnosh-nomem", "version": "gnosh 2fa512c", "task": "rename", "rep": 1, "passed": true, "check_msg": "PASS", "wall_s": 1077.0, "timed_out": false, "exit_codes": [0], "dir": "testdata/runs/none", "requests": 0, "prompt_tokens": 0, "read_tokens": 0, "generated": 0, "gpu_ms": 0, "peak_context": 0, "summaries": 0, "errors": 0, "outcome": "passed", "mem_on": false, "cached_tokens": 0, "prompt_ms": 0, "predicted_ms": 0, "timing": [], "titles": 0, "summary_tokens": 0, "over_window": 0, "tool_calls": 0, "systems": [], "first_errors": [], "gets": ["/models 200"], "tools": null, "gnovm_runs": 0, "session_ids": [], "results": [], "num_turns": [], "tools_offered": null, "window_believed": null, "gnosh_prompt_tokens": 0, "gnosh_generated": 0}
+{"lane": "aibox-qwen-64k", "model": "qwen3.8-27b", "window": 65536, "harness": "crush", "version": "crush v0.100.0", "task": "rename", "rep": 1, "passed": true, "check_msg": "PASS", "wall_s": 392.0, "timed_out": false, "exit_codes": [0], "dir": "testdata/runs/missing", "requests": 10, "prompt_tokens": 17000, "read_tokens": 17000, "generated": 4200, "gpu_ms": 380000, "peak_context": 21000, "summaries": 1, "errors": 0}
+{"lane": "aibox-qwen-64k", "model": "qwen3.8-27b", "window": 65536, "harness": "gnosh", "version": "gnosh 2fa512c", "task": "algos", "rep": 1, "passed": false, "check_msg": "FAIL: 0/9 packages pass; none was written", "wall_s": 3600.2, "timed_out": true, "exit_codes": [124], "requests": 23, "prompt_tokens": 35000, "read_tokens": 35000, "generated": 48800, "gpu_ms": 3500000, "peak_context": 33000, "summaries": 0, "errors": 0, "outcome": "stopped", "stopped_by": "wall cap", "mem_on": true, "slides": 0, "gnovm_runs": 19}
+{"lane": "aibox-qwen-64k", "model": "qwen3.8-27b", "window": 65536, "harness": "gnosh", "version": "gnosh 2fa512c", "task": "algos", "rep": 2, "passed": false, "check_msg": "FAIL: 6/9 packages pass", "wall_s": 2000.0, "timed_out": false, "exit_codes": [1], "requests": 20, "prompt_tokens": 30000, "read_tokens": 30000, "generated": 30000, "gpu_ms": 1900000, "peak_context": 31000, "summaries": 0, "errors": 0, "outcome": "stopped", "stopped_by": "turn cap", "mem_on": true, "slides": 1, "gnovm_runs": 3}
+{"lane": "aibox-qwen-64k", "model": "qwen3.8-27b", "window": 65536, "harness": "gnosh", "version": "gnosh 34ef33a", "task": "algos", "rep": 3, "passed": false, "check_msg": "FAIL: 7/9 packages pass", "wall_s": 3601.0, "timed_out": true, "exit_codes": [124], "requests": 25, "prompt_tokens": 36000, "read_tokens": 36000, "generated": 50000, "gpu_ms": 3550000, "peak_context": 34000, "summaries": 0, "errors": 0}
+{"lane": "aibox-qwen-64k", "model": "qwen3.8-27b", "window": 65536, "harness": "gnosh-nomem", "version": "gnosh 2fa512c", "task": "algos", "rep": 1, "passed": true, "check_msg": "PASS: 9/9 packages pass, test files untouched", "wall_s": 946.0, "timed_out": false, "exit_codes": [0], "requests": 9, "prompt_tokens": 17000, "read_tokens": 17000, "generated": 15500, "gpu_ms": 900000, "peak_context": 26000, "summaries": 0, "errors": 0, "outcome": "passed", "mem_on": false}
+{"lane": "aibox-qwen-64k", "model": "qwen3.8-27b", "window": 65536, "harness": "gnosh", "version": "gnosh 2fa512c", "task": "bugs", "rep": 1, "passed": true, "check_msg": "PASS: 6/6 bugs fixed", "wall_s": 668.0, "timed_out": false, "exit_codes": [0], "requests": 7, "prompt_tokens": 11000, "read_tokens": 11000, "generated": 8000, "gpu_ms": 640000, "peak_context": 20000, "summaries": 0, "errors": 0, "outcome": "passed", "mem_on": true, "slides": 0, "gnovm_runs": 2}
+{"lane": "aibox-qwen-64k", "model": "qwen3.8-27b", "window": 65536, "harness": "gnosh", "version": "gnosh 2fa512c", "task": "bugs", "rep": 2, "passed": true, "check_msg": "PASS: 6/6 bugs fixed", "wall_s": 527.0, "timed_out": false, "exit_codes": [0], "requests": 9, "prompt_tokens": 13000, "read_tokens": 13000, "generated": 6700, "gpu_ms": 500000, "peak_context": 25000, "summaries": 0, "errors": 0, "outcome": "passed", "mem_on": true, "slides": 0, "gnovm_runs": 0}
+{"lane": "aibox-qwen-64k", "model": "qwen3.8-27b", "window": 65536, "harness": "gnosh", "version": "gnosh 2fa512c", "task": "bugs", "rep": 3, "passed": true, "check_msg": "PASS: 6/6 bugs fixed", "wall_s": 900.5, "timed_out": false, "exit_codes": [0], "requests": 11, "prompt_tokens": 9999, "read_tokens": 9999, "generated": 3000, "gpu_ms": 880000, "peak_context": 9999, "summaries": 0, "errors": 0, "outcome": "passed", "mem_on": true, "slides": null, "gnovm_runs": null}
+{"lane": "aibox-qwen-64k", "model": "qwen3.8-27b", "window": 65536, "harness": "gnosh", "version": "gnosh 2fa512c", "task": "continue", "rep": 1, "passed": false, "check_msg": "FAIL: 5/6 changes done \u2014 still failing: WithTag (the hidden test calls WithTag, and the session built With(tag)) \u00e9, and more", "wall_s": 883.0, "timed_out": false, "exit_codes": [0, 0], "check1": "FAIL: 2/6 changes done", "requests": 71, "prompt_tokens": 78000, "read_tokens": 78000, "generated": 8600, "gpu_ms": 850000, "peak_context": 39000, "summaries": 0, "errors": 0, "outcome": "failed", "mem_on": true, "slides": 0, "gnovm_runs": 30}
+{"lane": "aibox-qwen-64k", "model": "qwen3.8-27b", "window": 65536, "harness": "gnosh", "version": "gnosh 2fa512c", "task": "other", "passed": true, "check_msg": "PASS", "wall_s": 12.25, "timed_out": false, "exit_codes": [0], "requests": 2, "prompt_tokens": 100, "read_tokens": 100, "generated": 10, "gpu_ms": 1000, "peak_context": 110, "summaries": 0, "errors": 0, "outcome": "passed", "mem_on": true}
+{"lane": "h100-gpt-oss-120b", "model": "gpt-oss-120b", "window": 131072, "harness": "codex", "version": "codex-cli 0.167.0", "task": "rename", "rep": 1, "passed": true, "check_msg": "PASS", "wall_s": 76.5, "timed_out": false, "exit_codes": [0], "dir": "testdata/runs/codex", "requests": 2, "prompt_tokens": 18500, "read_tokens": 8500, "generated": 500, "gpu_ms": 11000, "peak_context": 9600, "summaries": 0, "errors": 0, "cached_tokens": 10000, "prompt_ms": 400, "predicted_ms": 10600, "timing": ["proxy"], "titles": 0, "summary_tokens": 0, "over_window": 0, "tool_calls": 1, "systems": ["dddd4444"], "first_errors": [], "gets": [], "tools": {"shell": 4, "local_shell_call": 3, "update_plan": 2, "apply_patch": 1}, "gnovm_runs": 0, "compactions": 3}
+{"lane": "h100-gpt-oss-120b", "model": "gpt-oss-120b", "window": 131072, "harness": "codex", "version": "codex-cli 0.167.0", "task": "rename", "rep": 2, "passed": false, "check_msg": "FAIL: apply_patch is not a tool here", "wall_s": 64.0, "timed_out": false, "exit_codes": [1], "requests": 13, "prompt_tokens": 19000, "read_tokens": 19000, "generated": 7100, "gpu_ms": 60000, "peak_context": 21000, "summaries": 0, "errors": 2}
+{"lane": "h100-gpt-oss-120b", "model": "gpt-oss-120b", "window": 131072, "harness": "crush", "version": "crush v0.100.0", "task": "rename", "rep": 1, "passed": true, "check_msg": "PASS", "wall_s": 88.0, "timed_out": false, "exit_codes": [0], "requests": 10, "prompt_tokens": 27000, "read_tokens": 27000, "generated": 9000, "gpu_ms": 88000, "peak_context": 30000, "summaries": 0, "errors": 0}
+{"lane": "h100-gpt-oss-120b", "model": "gpt-oss-120b", "window": 131072, "harness": "crush", "version": "crush v0.100.0", "task": "rename", "rep": 2, "passed": true, "check_msg": "PASS", "wall_s": 89.5, "timed_out": false, "exit_codes": [0], "requests": 13, "prompt_tokens": 26000, "read_tokens": 26000, "generated": 9100, "gpu_ms": 89000, "peak_context": 30500, "summaries": 0, "errors": 0}
+{"lane": "h100-gpt-oss-120b", "model": "gpt-oss-120b", "window": 131072, "harness": "gnosh", "version": "gnosh 7d508804", "task": "rename", "rep": 1, "passed": true, "check_msg": "PASS", "wall_s": 84.0, "timed_out": false, "exit_codes": [0], "requests": 40, "prompt_tokens": 23000, "read_tokens": 23000, "generated": 9900, "gpu_ms": null, "peak_context": 25000, "summaries": 0, "errors": 0, "outcome": "passed", "mem_on": true, "slides": 0, "gnovm_runs": 1}
+{"lane": "h100-gpt-oss-120b", "model": "gpt-oss-120b", "window": 131072, "harness": "gnosh", "version": "gnosh 7d508804", "task": "rename", "rep": 2, "passed": true, "check_msg": "PASS", "wall_s": 85.0, "timed_out": false, "exit_codes": [0], "requests": 41, "prompt_tokens": 23500, "read_tokens": 23500, "generated": 9950, "gpu_ms": 84000, "peak_context": 25500, "summaries": 0, "errors": 0, "outcome": "passed", "mem_on": true, "slides": 0, "gnovm_runs": 0}
+{"lane": "h100-gpt-oss-120b", "model": "gpt-oss-120b", "window": 131072, "harness": "gnosh-swarm", "version": "gnosh f256e4c +swarm 6", "task": "algos", "rep": 1, "passed": true, "check_msg": "PASS: 9/9 packages pass, test files untouched", "wall_s": 112.5, "timed_out": false, "exit_codes": [0, 0, 0, 0, 0, 0], "swarm": 6, "planned_s": 12.3, "requests": 120, "prompt_tokens": 90000, "read_tokens": 90000, "generated": 34800, "gpu_ms": 112000, "peak_context": 30000, "summaries": 0, "errors": 0, "outcome": "passed", "mem_on": true, "slides": 0, "gnovm_runs": 60}
+{"lane": "h100-gpt-oss-120b", "model": "gpt-oss-120b", "window": 131072, "harness": "gnosh-swarm", "version": "gnosh f256e4c +swarm 6", "task": "algos", "rep": 2, "passed": true, "check_msg": "PASS: 9/9 packages pass, test files untouched", "wall_s": 153.0, "timed_out": false, "exit_codes": [0, 0, 0, 0, 0, 0], "swarm": 6, "planned_s": null, "requests": 129, "prompt_tokens": 95000, "read_tokens": 95000, "generated": 36000, "gpu_ms": 150000, "peak_context": 31000, "summaries": 0, "errors": 0, "outcome": "passed", "mem_on": true, "slides": 0, "gnovm_runs": 61}
+{"lane": "h100-gpt-oss-120b", "model": "gpt-oss-120b", "window": 131072, "harness": "gnosh", "version": "gnosh f256e4c", "task": "algos", "rep": 1, "passed": true, "check_msg": "PASS: 9/9 packages pass, test files untouched", "wall_s": 181.0, "timed_out": false, "exit_codes": [0], "requests": 23, "prompt_tokens": 40000, "read_tokens": 40000, "generated": 22400, "gpu_ms": 180000, "peak_context": 28000, "summaries": 2, "errors": 0, "outcome": "passed", "mem_on": true, "slides": 0, "gnovm_runs": 20}
+{"lane": "h100-gpt-oss-120b", "model": "gpt-oss-120b", "window": 131072, "harness": "crush", "version": "crush v0.100.0", "task": "bugs", "rep": 1, "passed": true, "check_msg": "PASS", "wall_s": 129.0, "timed_out": false, "exit_codes": [0], "requests": 12, "prompt_tokens": 15000, "read_tokens": 15000, "generated": 5000, "gpu_ms": 129000, "peak_context": 18000, "summaries": 0, "errors": 0}
+{"lane": "h100-gpt-oss-120b", "model": "gpt-oss-120b", "window": 131072, "harness": "gnosh", "version": "gnosh d06172a", "task": "bugs", "rep": 1, "passed": true, "check_msg": "PASS", "wall_s": 314.0, "timed_out": false, "exit_codes": [0], "requests": 30, "prompt_tokens": 20000, "read_tokens": 20000, "generated": 7000, "gpu_ms": 310000, "peak_context": 21000, "summaries": 2, "errors": 0, "outcome": "passed", "mem_on": true, "slides": 0, "gnovm_runs": 4}
+{"lane": "lane-x", "model": "m", "harness": "gnosh", "version": "gnosh x", "task": "rename", "rep": 1, "passed": true, "check_msg": "PASS", "wall_s": 30.0, "timed_out": false, "exit_codes": [0], "requests": 3, "prompt_tokens": 3000, "read_tokens": 3000, "generated": 300, "gpu_ms": 30000, "peak_context": 3300, "summaries": 0, "errors": 0, "outcome": "passed", "mem_on": true, "slides": 0, "gnovm_runs": 0}
+
+-- rounds.txt 1913 --
+algos  aibox-qwen-64k         gnosh        x1  rounds r1=3600 r2=2000 r3=3601  median 3600  passed 0/3  requests 23/20/25  plan -/-/-
+algos  aibox-qwen-64k         gnosh-nomem  x1  rounds r1=946  median 946  passed 1/1  requests 9  plan -
+algos  h100-gpt-oss-120b      gnosh        x1  rounds r1=181  median 181  passed 1/1  requests 23  plan -
+algos  h100-gpt-oss-120b      gnosh-swarm  x6  rounds r1=112 r2=153  median 133  passed 2/2  requests 120/129  plan 12.3/-
+bugs   aibox-qwen-64k         gnosh        x1  rounds r1=668 r2=527 r3=900  median 668  passed 3/3  requests 7/9/11  plan -/-/-
+bugs   h100-gpt-oss-120b      crush        x1  rounds r1=129  median 129  passed 1/1  requests 12  plan -
+bugs   h100-gpt-oss-120b      gnosh        x1  rounds r1=314  median 314  passed 1/1  requests 30  plan -
+continue aibox-qwen-64k         gnosh        x1  rounds r1=883  median 883  passed 0/1  requests 71  plan -
+other  aibox-qwen-64k         gnosh        x1  rounds rNone=12  median 12  passed 1/1  requests 2  plan -
+rename aibox-qwen-64k         crush        x1  rounds r1=392  median 392  passed 1/1  requests 10  plan -
+rename aibox-qwen-64k         gnosh        x1  rounds r1=2212 r2=1433  median 1823  passed 1/2  requests 31/32  plan -/-
+rename aibox-qwen-64k         gnosh-full   x1  rounds r1=1406  median 1406  passed 1/1  requests 39  plan -
+rename aibox-qwen-64k         gnosh-nomem  x1  rounds r1=1077  median 1077  passed 1/1  requests 10  plan -
+rename h100-gpt-oss-120b      codex        x1  rounds r1=76 r2=64  median 70  passed 1/2  requests 26/13  plan -/-
+rename h100-gpt-oss-120b      crush        x1  rounds r1=88 r2=90  median 89  passed 2/2  requests 10/13  plan -/-
+rename h100-gpt-oss-120b      gnosh        x1  rounds r1=84 r2=85  median 84  passed 2/2  requests 40/41  plan -/-
+rename lane-x                 gnosh        x1  rounds r1=30  median 30  passed 1/1  requests 3  plan -
+
+-- row-codex.json 737 --
+{"lane": "lane-c", "model": "qwen", "window": 65536, "harness": "codex", "version": "codex-cli 0.167.0", "task": "bugs", "rep": 3, "passed": false, "check_msg": "FAIL: 1/6 bugs fixed", "wall_s": 1.0, "timed_out": false, "exit_codes": [1], "dir": "testdata/runs/codex", "timeout": 3600, "window_server": null, "window_server_from": null, "window_true": null, "outcome": "failed", "requests": 2, "prompt_tokens": 18500, "cached_tokens": 10000, "read_tokens": 8500, "generated": 500, "gpu_ms": 11000, "prompt_ms": 400, "predicted_ms": 10600, "timing": ["proxy"], "peak_context": 9600, "summaries": 0, "titles": 0, "summary_tokens": 0, "over_window": 0, "tool_calls": 1, "systems": ["dddd4444"], "errors": 0, "first_errors": [], "gets": []}
+
+-- row-gnosh.json 1531 --
+{"lane": "lane-a", "model": "test-model", "window": 65536, "harness": "gnosh", "version": "gnosh dryrun-tree +variant v", "task": "rename", "rep": 1, "passed": false, "check_msg": "FAIL: the old name is still in", "wall_s": 123.9, "timed_out": false, "exit_codes": [0, 0], "dir": "testdata/runs/gnosh", "check1": "FAIL: 0/6 changes done", "variant": "v", "timeout": 3600, "window_server": 100000, "window_server_from": "props.n_ctx", "window_server_stated": 262144, "window_true": false, "mem_on": true, "memory_text": "lean", "thinking": "on", "slot": null, "provider_type": "llamacpp", "session_ids": ["01a1eea5-0000-4000-8000-000000000001", "01a1eea5-0000-4000-8000-000000000002"], "results": ["success", null, "error_max_turns"], "num_turns": [7, null, 3], "tools_offered": ["Bash", "Read", "gnovm_run"], "window_believed": 32768, "gnosh_prompt_tokens": 12310.5, "gnosh_generated": 824, "permission_mode": "default", "gnosh_build": "gnosh dryrun-tree", "outcome": "stopped", "stopped_by": "turn cap", "requests": 11, "prompt_tokens": 170260.0, "cached_tokens": 95800, "read_tokens": 74460.0, "generated": 2401, "gpu_ms": 102637, "prompt_ms": 58141, "predicted_ms": 44496, "timing": ["proxy", "server"], "peak_context": 66100, "summaries": 2, "titles": 1, "summary_tokens": 901, "over_window": 1, "tool_calls": 6, "systems": ["aaaa1111", "bbbb2222", "cccc3333"], "errors": 2, "first_errors": ["upstream: le serveur a r\u00e9pondu: slot occup\u00e9", "{'message': 'bad', 'code': 400}"], "gets": ["/props 404", "/v1/models 200"]}
+
+-- row-swarm.json 1563 --
+{"lane": "lane-b", "model": "test-model", "window": 32768, "harness": "gnosh-swarm", "version": "gnosh x +swarm 3", "task": "algos", "rep": 2, "passed": true, "check_msg": "PASS: 9/9", "wall_s": 100.0, "timed_out": true, "exit_codes": [124, 0, 137], "dir": "testdata/runs/gnosh", "swarm": 3, "planned_s": 12.3, "timeout": 600, "run_timeout": 7200, "reasoning": "low", "server_reasoning": "medium", "window_server": 100000, "window_server_from": "props.n_ctx", "window_true": false, "mem_on": true, "memory_text": "full", "thinking": "off", "slot": 2, "provider_type": "openai-compatible", "side_slot": 1, "max_turns": 5, "session_ids": ["01a1eea5-0000-4000-8000-000000000001", "01a1eea5-0000-4000-8000-000000000002"], "results": ["success", null, "error_max_turns"], "num_turns": [7, null, 3], "tools_offered": ["Bash", "Read", "gnovm_run"], "window_believed": 32768, "gnosh_prompt_tokens": 12310.5, "gnosh_generated": 824, "permission_mode": "default", "gnosh_build": "gnosh dryrun-tree", "outcome": "passed", "stopped_by": "wall cap", "requests": 11, "prompt_tokens": 170260.0, "cached_tokens": 95800, "read_tokens": 74460.0, "generated": 2401, "gpu_ms": 102637, "prompt_ms": 58141, "predicted_ms": 44496, "timing": ["proxy", "server"], "peak_context": 66100, "summaries": 2, "titles": 1, "summary_tokens": 901, "over_window": 1, "tool_calls": 6, "systems": ["aaaa1111", "bbbb2222", "cccc3333"], "errors": 2, "first_errors": ["upstream: le serveur a r\u00e9pondu: slot occup\u00e9", "{'message': 'bad', 'code': 400}"], "gets": ["/props 404", "/v1/models 200"]}
+
+-- serverfacts-asked.json 423 --
+["/plain/v1/models", "/plain/props", "/plain/v1/models", "/plain/props", "/plain/slots", "/plain/v1/models", "/plain/props", "/plain/slots", "/plain/v1/models", "/router/v1/models", "/router/v1/models", "/router/slots?model=qwen&autoload=false", "/router/v1/models", "/vllm/v1/models", "/plain/v1/models", "/plain/props", "/plain/slots", "/router/v1/models", "/router/slots?model=qwen&autoload=false", "/nothing/v1/models"]
+-- serverfacts.txt 4249 --
+## 1 rc=0 args: http://STANDIN/plain qwen
+{"upstream": "http://STANDIN/plain", "model": "qwen", "listed": ["qwen"], "model_listed": true, "router": false, "status": null, "loaded": [], "window_server": 32768, "window_source": "props.n_ctx", "slots": 3}
+## 2 rc=0 args: --gate --idle-slots 2 http://STANDIN/plain qwen
+{"upstream": "http://STANDIN/plain", "model": "qwen", "listed": ["qwen"], "model_listed": true, "router": false, "status": null, "loaded": [], "window_server": 32768, "window_source": "props.n_ctx", "slots": 3, "idle_slots": 2, "ready": true}
+## 3 rc=1 args: --gate --idle-slots 3 http://STANDIN/plain qwen
+{"upstream": "http://STANDIN/plain", "model": "qwen", "listed": ["qwen"], "model_listed": true, "router": false, "status": null, "loaded": [], "window_server": 32768, "window_source": "props.n_ctx", "slots": 3, "idle_slots": 2, "ready": false, "not_ready": "2 slots are idle, and 3 are wanted"}
+## 4 rc=1 args: --gate http://STANDIN/plain other
+{"upstream": "http://STANDIN/plain", "model": "other", "listed": ["qwen"], "model_listed": false, "router": false, "status": null, "loaded": [], "window_server": null, "window_source": null, "ready": false, "not_ready": "the server does not list other; it lists: qwen"}
+## 5 rc=0 args: http://STANDIN/router qwen
+{"upstream": "http://STANDIN/router", "model": "qwen", "listed": ["qwen", "other"], "model_listed": true, "router": true, "status": "loaded", "loaded": ["qwen"], "window_server": null, "window_source": null}
+## 6 rc=0 args: --gate --idle-slots 1 http://STANDIN/router qwen
+{"upstream": "http://STANDIN/router", "model": "qwen", "listed": ["qwen", "other"], "model_listed": true, "router": true, "status": "loaded", "loaded": ["qwen"], "window_server": null, "window_source": null, "idle_slots": 1, "ready": true}
+## 7 rc=1 args: --gate --idle-slots 1 http://STANDIN/router other
+{"upstream": "http://STANDIN/router", "model": "other", "listed": ["qwen", "other"], "model_listed": true, "router": true, "status": "unloaded", "loaded": ["qwen"], "window_server": null, "window_source": null, "idle_slots": null, "ready": false, "not_ready": "other is unloaded on the server, not loaded; loaded: qwen"}
+## 8 rc=0 args: http://STANDIN/vllm qwen
+{"upstream": "http://STANDIN/vllm", "model": "qwen", "listed": ["qwen"], "model_listed": true, "router": false, "status": null, "loaded": [], "window_server": 131072, "window_source": "models.max_model_len"}
+## 9 rc=0 args: http://127.0.0.1:9 qwen
+{"upstream": "http://127.0.0.1:9", "model": "qwen", "listed": [], "model_listed": false, "router": false, "status": null, "loaded": [], "window_server": null, "window_source": null, "error": "the list of models could not be read: URLError(ConnectionRefusedError(111, 'Connection refused'))"}
+## 10 rc=1 args: --gate http://127.0.0.1:9 qwen
+{"upstream": "http://127.0.0.1:9", "model": "qwen", "listed": [], "model_listed": false, "router": false, "status": null, "loaded": [], "window_server": null, "window_source": null, "error": "the list of models could not be read: URLError(ConnectionRefusedError(111, 'Connection refused'))", "ready": false, "not_ready": "the list of models could not be read: URLError(ConnectionRefusedError(111, 'Connection refused'))"}
+## 11 rc=0 args: --idle-slots 2 http://STANDIN/plain/v1/ qwen
+{"upstream": "http://STANDIN/plain/v1/", "model": "qwen", "listed": ["qwen"], "model_listed": true, "router": false, "status": null, "loaded": [], "window_server": 32768, "window_source": "props.n_ctx", "slots": 3, "idle_slots": 2}
+## 12 rc=0 args: http://STANDIN/router qwen --gate --idle-slots=1
+{"upstream": "http://STANDIN/router", "model": "qwen", "listed": ["qwen", "other"], "model_listed": true, "router": true, "status": "loaded", "loaded": ["qwen"], "window_server": null, "window_source": null, "idle_slots": 1, "ready": true}
+## 13 rc=1 args: --gate http://STANDIN/nothing qwen
+{"upstream": "http://STANDIN/nothing", "model": "qwen", "listed": [], "model_listed": false, "router": false, "status": null, "loaded": [], "window_server": null, "window_source": null, "error": "the list of models could not be read: <HTTPError 404: 'Not Found'>", "ready": false, "not_ready": "the list of models could not be read: <HTTPError 404: 'Not Found'>"}
+
+-- sessions.jsonl 756 --
+{"session_ids": ["01a1eea5-0000-4000-8000-000000000001", "01a1eea5-0000-4000-8000-000000000002"], "results": ["success", null, "error_max_turns"], "num_turns": [7, null, 3], "tools_offered": ["Bash", "Read", "gnovm_run"], "window_believed": 32768, "gnosh_prompt_tokens": 12310.5, "gnosh_generated": 824, "permission_mode": "default", "gnosh_build": "gnosh dryrun-tree", "dir": "testdata/runs/gnosh"}
+{"session_ids": [], "results": [], "num_turns": [], "tools_offered": null, "window_believed": null, "gnosh_prompt_tokens": 0, "gnosh_generated": 0, "dir": "testdata/runs/codex/"}
+{"session_ids": [], "results": [], "num_turns": [], "tools_offered": null, "window_believed": null, "gnosh_prompt_tokens": 0, "gnosh_generated": 0, "dir": "testdata/runs/none"}
+
+-- summarize-codex.json 359 --
+{"requests": 2, "prompt_tokens": 18500, "cached_tokens": 10000, "read_tokens": 8500, "generated": 500, "gpu_ms": 11000, "prompt_ms": 400, "predicted_ms": 10600, "timing": ["proxy"], "peak_context": 9600, "summaries": 0, "titles": 0, "summary_tokens": 0, "over_window": 0, "tool_calls": 1, "systems": ["dddd4444"], "errors": 0, "first_errors": [], "gets": []}
+
+-- summarize-gnosh.json 527 --
+{"requests": 11, "prompt_tokens": 170260.0, "cached_tokens": 95800, "read_tokens": 74460.0, "generated": 2401, "gpu_ms": 102637, "prompt_ms": 58141, "predicted_ms": 44496, "timing": ["proxy", "server"], "peak_context": 66100, "summaries": 2, "titles": 1, "summary_tokens": 901, "over_window": 1, "tool_calls": 6, "systems": ["aaaa1111", "bbbb2222", "cccc3333"], "errors": 2, "first_errors": ["upstream: le serveur a r\u00e9pondu: slot occup\u00e9", "{'message': 'bad', 'code': 400}"], "gets": ["/props 404", "/v1/models 200"]}
+
+-- summarize-torn.json 337 --
+{"requests": 2, "prompt_tokens": 20, "cached_tokens": 10, "read_tokens": 10, "generated": 6, "gpu_ms": 2, "prompt_ms": 2, "predicted_ms": 0, "timing": ["proxy"], "peak_context": 13, "summaries": 0, "titles": 0, "summary_tokens": 0, "over_window": 0, "tool_calls": 2, "systems": ["aaaa1111"], "errors": 0, "first_errors": [], "gets": []}
+
+-- table-lanes.md 2385 --
+### h100-gpt-oss-120b (window 131072)
+
+**All tasks (medians per run)**
+
+| harness | passed | wall | requests | prompt sent | read (uncached) | generated | peak context | summaries | slides | mem calls | errors |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| gnosh | 4/4 | 133 s | 35.0 | 23K | 23K | 9.9K | 25K | 4 | 0 | 25 in 3 runs | 0 |
+| gnosh-swarm | 2/2 | 133 s | 124.5 | 92K | 92K | 35K | 30K | 0 | 0 | 121 in 2 runs | 0 |
+| codex | 1/2 | 70 s | 19.5 | 18K | 18K | 7.8K | 20K | 0 |  |  | 2 |
+| crush | 3/3 | 90 s | 12 | 26K | 26K | 9.0K | 30K | 0 |  |  | 0 |
+
+**rename**
+
+| harness | passed | wall | requests | prompt sent | read (uncached) | generated | peak context | summaries | slides | mem calls | errors |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| gnosh | 2/2 | 84 s | 40.5 | 23K | 23K | 9.9K | 25K | 0 | 0 | 1 in 1 runs | 0 |
+| codex | 1/2 | 70 s | 19.5 | 18K | 18K | 7.8K | 20K | 0 |  |  | 2 |
+| crush | 2/2 | 89 s | 11.5 | 26K | 26K | 9.1K | 30K | 0 |  |  | 0 |
+
+- FAIL codex r2: FAIL: apply_patch is not a tool here
+
+**algos**
+
+| harness | passed | wall | requests | prompt sent | read (uncached) | generated | peak context | summaries | slides | mem calls | errors |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| gnosh | 1/1 | 181 s | 23 | 40K | 40K | 22K | 28K | 2 | 0 | 20 in 1 runs | 0 |
+| gnosh-swarm | 2/2 | 133 s | 124.5 | 92K | 92K | 35K | 30K | 0 | 0 | 121 in 2 runs | 0 |
+
+**bugs**
+
+| harness | passed | wall | requests | prompt sent | read (uncached) | generated | peak context | summaries | slides | mem calls | errors |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| gnosh | 1/1 | 314 s | 30 | 20K | 20K | 7.0K | 21K | 2 | 0 | 4 in 1 runs | 0 |
+| crush | 1/1 | 129 s | 12 | 15K | 15K | 5.0K | 18K | 0 |  |  | 0 |
+
+### lane-x (window None)
+
+**All tasks (medians per run)**
+
+| harness | passed | wall | requests | prompt sent | read (uncached) | generated | peak context | summaries | slides | mem calls | errors |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| gnosh | 1/1 | 30 s | 3 | 3.0K | 3.0K | 0.3K | 3.3K | 0 | 0 | 0 in 0 runs | 0 |
+
+**rename**
+
+| harness | passed | wall | requests | prompt sent | read (uncached) | generated | peak context | summaries | slides | mem calls | errors |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| gnosh | 1/1 | 30 s | 3 | 3.0K | 3.0K | 0.3K | 3.3K | 0 | 0 | 0 in 0 runs | 0 |
+
+
+-- table.md 4799 --
+### aibox-qwen-64k (window 65536)
+
+**All tasks (medians per run)**
+
+| harness | passed | wall | requests | prompt sent | read (uncached) | generated | peak context | summaries | slides | mem calls | errors |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| gnosh | 5/10, 3 stopped | 1167 s | 21.5 | 32K | 22K | 12K | 32K | 0 | 2 | 66 in 5 runs | 1 |
+| gnosh-full | 1/1 | 1406 s | 39 | 49K | 49K | 13K | 40K | 0 | 2 | 7 in 1 runs | 0 |
+| gnosh-nomem | 2/2 | 1012 s | 9.5 | 21K | 21K | 16K | 28K | 0 | 0 | 0 in 0 runs | 0 |
+| crush | 1/1 | 392 s | 10 | 17K | 17K | 4.2K | 21K | 1 |  |  | 0 |
+
+**rename**
+
+| harness | passed | wall | requests | prompt sent | read (uncached) | generated | peak context | summaries | slides | mem calls | errors |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| gnosh | 1/2 | 1823 s | 31.5 | 74K | 42K | 19K | 48K | 0 | 1 | 12 in 1 runs | 1 |
+| gnosh-full | 1/1 | 1406 s | 39 | 49K | 49K | 13K | 40K | 0 | 2 | 7 in 1 runs | 0 |
+| gnosh-nomem | 1/1 | 1077 s | 10 | 25K | 25K | 16K | 30K | 0 | 0 | 0 in 0 runs | 0 |
+| crush | 1/1 | 392 s | 10 | 17K | 17K | 4.2K | 21K | 1 |  |  | 0 |
+
+- FAIL gnosh r2: FAIL: the old name is still in go.mod
+
+**algos**
+
+| harness | passed | wall | requests | prompt sent | read (uncached) | generated | peak context | summaries | slides | mem calls | errors |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| gnosh | 0/3, 3 stopped | 3600 s | 23 | 35K | 35K | 49K | 33K | 0 | 1 | 22 in 2 runs | 0 |
+| gnosh-nomem | 1/1 | 946 s | 9 | 17K | 17K | 16K | 26K | 0 | 0 | 0 in 0 runs | 0 |
+
+- STOPPED gnosh r1 (wall cap): FAIL: 0/9 packages pass; none was written
+- STOPPED gnosh r2 (turn cap): FAIL: 6/9 packages pass
+- STOPPED gnosh r3 (wall cap): FAIL: 7/9 packages pass
+
+**bugs**
+
+| harness | passed | wall | requests | prompt sent | read (uncached) | generated | peak context | summaries | slides | mem calls | errors |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| gnosh | 3/3 | 668 s | 9 | 11K | 11K | 6.7K | 20K | 0 | 0 | 2 in 1 runs | 0 |
+
+**continue**
+
+| harness | passed | wall | requests | prompt sent | read (uncached) | generated | peak context | summaries | slides | mem calls | errors |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| gnosh | 0/1 | 883 s | 71 | 78K | 78K | 8.6K | 39K | 0 | 0 | 30 in 1 runs | 0 |
+
+- FAIL gnosh r1: FAIL: 5/6 changes done — still failing: WithTag (the hidden test calls WithTag, and the se
+
+### h100-gpt-oss-120b (window 131072)
+
+**All tasks (medians per run)**
+
+| harness | passed | wall | requests | prompt sent | read (uncached) | generated | peak context | summaries | slides | mem calls | errors |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| gnosh | 4/4 | 133 s | 35.0 | 23K | 23K | 9.9K | 25K | 4 | 0 | 25 in 3 runs | 0 |
+| gnosh-swarm | 2/2 | 133 s | 124.5 | 92K | 92K | 35K | 30K | 0 | 0 | 121 in 2 runs | 0 |
+| codex | 1/2 | 70 s | 19.5 | 18K | 18K | 7.8K | 20K | 0 |  |  | 2 |
+| crush | 3/3 | 90 s | 12 | 26K | 26K | 9.0K | 30K | 0 |  |  | 0 |
+
+**rename**
+
+| harness | passed | wall | requests | prompt sent | read (uncached) | generated | peak context | summaries | slides | mem calls | errors |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| gnosh | 2/2 | 84 s | 40.5 | 23K | 23K | 9.9K | 25K | 0 | 0 | 1 in 1 runs | 0 |
+| codex | 1/2 | 70 s | 19.5 | 18K | 18K | 7.8K | 20K | 0 |  |  | 2 |
+| crush | 2/2 | 89 s | 11.5 | 26K | 26K | 9.1K | 30K | 0 |  |  | 0 |
+
+- FAIL codex r2: FAIL: apply_patch is not a tool here
+
+**algos**
+
+| harness | passed | wall | requests | prompt sent | read (uncached) | generated | peak context | summaries | slides | mem calls | errors |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| gnosh | 1/1 | 181 s | 23 | 40K | 40K | 22K | 28K | 2 | 0 | 20 in 1 runs | 0 |
+| gnosh-swarm | 2/2 | 133 s | 124.5 | 92K | 92K | 35K | 30K | 0 | 0 | 121 in 2 runs | 0 |
+
+**bugs**
+
+| harness | passed | wall | requests | prompt sent | read (uncached) | generated | peak context | summaries | slides | mem calls | errors |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| gnosh | 1/1 | 314 s | 30 | 20K | 20K | 7.0K | 21K | 2 | 0 | 4 in 1 runs | 0 |
+| crush | 1/1 | 129 s | 12 | 15K | 15K | 5.0K | 18K | 0 |  |  | 0 |
+
+### lane-x (window None)
+
+**All tasks (medians per run)**
+
+| harness | passed | wall | requests | prompt sent | read (uncached) | generated | peak context | summaries | slides | mem calls | errors |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| gnosh | 1/1 | 30 s | 3 | 3.0K | 3.0K | 0.3K | 3.3K | 0 | 0 | 0 in 0 runs | 0 |
+
+**rename**
+
+| harness | passed | wall | requests | prompt sent | read (uncached) | generated | peak context | summaries | slides | mem calls | errors |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| gnosh | 1/1 | 30 s | 3 | 3.0K | 3.0K | 0.3K | 3.3K | 0 | 0 | 0 in 0 runs | 0 |
+
+

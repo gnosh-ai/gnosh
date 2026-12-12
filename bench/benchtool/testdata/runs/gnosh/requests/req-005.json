@@ -1,0 +1,1 @@
+{"model": "test-model", "messages": [{"role": "system", "content": "Another system prompt."}, {"role": "user", "content": "x"}, {"role": "assistant", "content": "y"}, {"role": "tool", "content": "z"}, {"role": "user", "content": "w"}]}

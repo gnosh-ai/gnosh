@@ -17,6 +17,10 @@
 #   GATE       optional command, polled every 30 s until it exits 0, before the run
 #   GNOSH_BIN, CRUSH_BIN, CODEX_BIN   harness binaries
 #   GO         go binary; its directory goes first on PATH
+#   BENCHTOOL  the bench's own program (bench/benchtool: the proxy, the
+#              question put to the server, the row), already built; without
+#              it the run builds one from the tree this script is in, and
+#              removes it at the end
 #   TASKS      tasks directory (default: tasks/ next to this script)
 #   RUNS       where run directories go (default: ~/runs)
 #   RESULTS    JSONL file the row is appended to (default: ~/results.jsonl)
@@ -52,8 +56,8 @@
 #              default: llama.cpp's own additions to the format) or
 #              openai-compatible (the plain format, for vLLM and the like)
 #   SERVER_WINDOW  the context per slot the server was started with, for a
-#              server that cannot be asked (serverfacts.py); the row keeps it
-#              apart from what the server itself said
+#              server that cannot be asked (benchtool serverfacts); the row
+#              keeps it apart from what the server itself said
 #   GNOSH_APPEND_FILE, PROMPT_SUFFIX_FILE, VARIANT   gnosh prompt experiments: text
 #              added to the end of the system prompt, text added to the end of
 #              each user prompt, and the experiment's name for the row
@@ -66,10 +70,10 @@
 #              experiments
 #   SWARM      gnosh-swarm only: how many gnosh sessions work the task at once
 #              (default 3). The first gets the task and a line saying the others
-#              will help; once its plan is in mem (waitplan.py), the others start
-#              with SWARM_HELPER_PROMPT. All share the run's HOME, so one mem and
-#              one session store. Wall time runs from the first session's start
-#              until the last one ends.
+#              will help; once its plan is in mem (benchtool waitplan), the
+#              others start with SWARM_HELPER_PROMPT. All share the run's HOME,
+#              so one mem and one session store. Wall time runs from the first
+#              session's start until the last one ends.
 #
 # A run directory holds: home/ (the harness's HOME: its config, and for gnosh
 # its sessions and mem, under home/.local/share/gnosh), work/ (the task's
@@ -114,6 +118,17 @@ case $harness in gnosh|gnosh-full|gnosh-nomem|gnosh-swarm)
   fi ;;
 esac
 
+# The bench's own program: built for this run from the tree this script is
+# in, unless BENCHTOOL names one, and removed when the run is over.
+btdir=""
+if [ -z "${BENCHTOOL:-}" ]; then
+  btdir=$(mktemp -d "${TMPDIR:-/tmp}/benchtool.XXXXXX")
+  (cd "$BENCH/.." && "${GO:-go}" build -buildvcs=false -o "$btdir/benchtool" ./bench/benchtool) \
+    || { rm -rf "$btdir"; echo "run.sh: bench/benchtool did not build" >&2; exit 2; }
+fi
+bt=${BENCHTOOL:-$btdir/benchtool}
+trap 'rm -rf "$btdir"' EXIT
+
 if [ -n "${GATE:-}" ]; then
   until bash -c "$GATE" >/dev/null 2>&1; do sleep 30; done
 fi
@@ -125,19 +140,19 @@ work=$dir/work
 "$tdir/make.sh" "$work" > "$dir/make.log" 2>&1 || { echo "run.sh: make.sh failed, see $dir/make.log" >&2; exit 2; }
 
 # What the model server says of itself, asked in the way that cannot make it
-# load or unload anything (serverfacts.py), so that the row can say which
-# window the server really has beside the one the harness is told.
-python3 "$BENCH/serverfacts.py" "$UPSTREAM" "$MODEL" > "$dir/server.json" 2> "$dir/server.err"
+# load or unload anything (benchtool serverfacts), so that the row can say
+# which window the server really has beside the one the harness is told.
+"$bt" serverfacts "$UPSTREAM" "$MODEL" > "$dir/server.json" 2> "$dir/server.err"
 
 # The proxy: one per run, its own port, its own log.
-python3 "$BENCH/proxy.py" serve --listen 127.0.0.1:0 --port-file "$dir/port" \
+"$bt" proxy serve --listen 127.0.0.1:0 --port-file "$dir/port" \
   --upstream "$UPSTREAM" --model "$MODEL" --window "$WINDOW" \
   --max-tokens-cap "${MAX_TOKENS_CAP:-0}" ${DUMP:+--dump "$dir/requests"} \
   ${SERVER_REASONING:+--reasoning-effort "$SERVER_REASONING"} \
   --log "$dir/proxy.jsonl" > "$dir/proxy.err" 2>&1 &
 proxy=$!
 echo "$proxy" > "$dir/proxy.pid"
-trap 'kill $proxy 2>/dev/null' EXIT
+trap 'kill $proxy 2>/dev/null; rm -rf "$btdir"' EXIT
 for _ in $(seq 100); do [ -s "$dir/port" ] && break; sleep 0.1; done
 port=$(cat "$dir/port")
 
@@ -152,9 +167,8 @@ runenv=(env -i PATH="$PATH" HOME="$H" USER="$(id -un)" LANG=C.UTF-8 TERM=dumb
 reason=()
 # cap: the seconds the next session may take: TIMEOUT, or what is left of
 # RUN_TIMEOUT when that is less. left: whether RUN_TIMEOUT leaves any.
-cap() { [ -n "${RUN_TIMEOUT:-}" ] || { echo "$TIMEOUT"; return; }
-  python3 -c 'import sys, time; t0, run, one = map(float, sys.argv[1:4]); print(max(1, int(min(one, run - (time.time() - t0)))))' "$t0" "$RUN_TIMEOUT" "$TIMEOUT"; }
-left() { [ -z "${RUN_TIMEOUT:-}" ] || python3 -c 'import sys, time; t0, run = map(float, sys.argv[1:3]); sys.exit(0 if time.time() - t0 < run else 1)' "$t0" "$RUN_TIMEOUT"; }
+cap() { [ -n "${RUN_TIMEOUT:-}" ] || { echo "$TIMEOUT"; return; }; "$bt" cap "$t0" "$RUN_TIMEOUT" "$TIMEOUT"; }
+left() { [ -z "${RUN_TIMEOUT:-}" ] || "$bt" left "$t0" "$RUN_TIMEOUT"; }
 case $harness in
   gnosh|gnosh-full|gnosh-nomem|gnosh-swarm)
     # The run's own config. It names one model and gives its window, and
@@ -263,7 +277,7 @@ if [ "$harness" = gnosh-swarm ]; then
 
 $note" > "$dir/session-1.out" 2> "$dir/session-1.err"; echo $? > "$dir/exit-1"; } &
   pids+=($!)
-  python3 "$BENCH/waitplan.py" "$H/.local/share/gnosh/projects" "$TIMEOUT" "${pids[0]}" && planned_s=$(python3 -c "import time; print(round(time.time()-$t0,1))")
+  "$bt" waitplan "$H/.local/share/gnosh/projects" "$TIMEOUT" "${pids[0]}" && planned_s=$("$bt" since "$t0")
   for i in $(seq 2 "$N"); do
     { swarm_session "$helper" > "$dir/session-$i.out" 2> "$dir/session-$i.err"; echo $? > "$dir/exit-$i"; } &
     pids+=($!)
@@ -295,71 +309,12 @@ esac
 "${runenv[@]}" "$tdir/check.sh" "$work" > "$dir/check.txt" 2>&1; passed_rc=$?
 check_msg=$(tail -1 "$dir/check.txt")
 kill $proxy 2>/dev/null; wait $proxy 2>/dev/null
-summary=$(python3 "$BENCH/proxy.py" summarize "$dir/proxy.jsonl")
+summary=$("$bt" proxy summarize "$dir/proxy.jsonl")
 
-python3 - "$dir" "$LANE" "$MODEL" "$WINDOW" "$harness" "$version" "$task" "$rep" "$passed_rc" "$check_msg" \
+# The row: how the run was made and how it ended, what gnosh printed of
+# itself (its session ids, how each session ended, its turns, the window it
+# believed) and the proxy's counts (benchtool row).
+"$bt" row "$dir" "$LANE" "$MODEL" "$WINDOW" "$harness" "$version" "$task" "$rep" "$passed_rc" "$check_msg" \
   "$t0" "$t1" "$timed_out" "$summary" "${exits[*]}" "$check1" "${VARIANT:-}" "${N:-}" "$planned_s" \
-  "$BENCH" "$mem" "$memtext" "$thinking" "${SLOT:-}" "${SIDE_SLOT:-}" "${MAX_TURNS:-}" "$TIMEOUT" "${RUN_TIMEOUT:-}" \
-  "${SERVER_WINDOW:-}" "${REASONING:-}" "${SERVER_REASONING:-}" "$ptype" <<'PY' | tee "$dir/row.json" >> "$RESULTS"
-import json, os, sys
-(d, lane, model, window, harness, version, task, rep, rc, msg, t0, t1, to, summ, exits, check1, variant, swarm, planned) = sys.argv[1:20]
-(bench, mem, memtext, thinking, slot, side_slot, max_turns, timeout, run_timeout, server_window, reasoning, server_reasoning, ptype) = sys.argv[20:33]
-row = {"lane": lane, "model": model, "window": int(window), "harness": harness, "version": version,
-       "task": task, "rep": int(rep), "passed": rc == "0", "check_msg": msg,
-       "wall_s": round(float(t1) - float(t0), 1), "timed_out": to == "true",
-       "exit_codes": [int(x) for x in exits.split()], "dir": d}
-if check1:
-    row["check1"] = check1
-if variant:
-    row["variant"] = variant
-if harness == "gnosh-swarm":
-    row["swarm"] = int(swarm)
-    row["planned_s"] = float(planned) if planned else None
-row["timeout"] = int(timeout)
-if run_timeout:
-    row["run_timeout"] = int(run_timeout)
-if reasoning:
-    row["reasoning"] = reasoning
-if server_reasoning:
-    row["server_reasoning"] = server_reasoning
-
-# The window the server really has, beside the one the harness was told:
-# what the server itself said (serverfacts.py), and what the person running
-# the bench said of it (SERVER_WINDOW), kept apart.
-try:
-    server = json.load(open(os.path.join(d, "server.json")))
-except (OSError, ValueError):
-    server = {}
-row["window_server"] = server.get("window_server")
-row["window_server_from"] = server.get("window_source")
-if server_window:
-    row["window_server_stated"] = int(server_window)
-true = row["window_server"] or row.get("window_server_stated")
-row["window_true"] = None if not true else true == int(window)
-
-stopped = ""
-if harness.startswith("gnosh"):
-    # How gnosh was run, and what it printed of itself (sessions.py).
-    sys.path.insert(0, bench)
-    import sessions
-    # (mem_on and not mem: rescore.py gives a row "mem", mem's calls by name.)
-    row.update({"mem_on": mem == "on", "memory_text": memtext, "thinking": thinking,
-                "slot": int(slot) if slot else None, "provider_type": ptype})
-    if side_slot:
-        row["side_slot"] = int(side_slot)
-    if max_turns:
-        row["max_turns"] = int(max_turns)
-    facts = sessions.facts(d)
-    row.update(facts)
-    if "error_max_turns" in facts["results"]:
-        stopped = "turn cap"
-if row["timed_out"]:
-    stopped = "wall cap"
-# A run that a cap ended was stopped: its check says how far it had come,
-# not that the model failed.
-row["outcome"] = "passed" if row["passed"] else ("stopped" if stopped else "failed")
-if stopped:
-    row["stopped_by"] = stopped
-row.update(json.loads(summ))
-print(json.dumps(row))
-PY
+  "$mem" "$memtext" "$thinking" "${SLOT:-}" "${SIDE_SLOT:-}" "${MAX_TURNS:-}" "$TIMEOUT" "${RUN_TIMEOUT:-}" \
+  "${SERVER_WINDOW:-}" "${REASONING:-}" "${SERVER_REASONING:-}" "$ptype" | tee "$dir/row.json" >> "$RESULTS"

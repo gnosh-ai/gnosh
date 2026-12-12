@@ -1,1 +1,4 @@
-__pycache__/
+# The program a plain "go build" leaves in benchtool/.
+/benchtool/benchtool
+# What gnosh printed in the runs of the test data (the repository ignores *.out).
+!/benchtool/testdata/runs/*/session-*.out

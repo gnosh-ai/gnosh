@@ -1,0 +1,11 @@
+{"type": "session_meta", "payload": {"id": "a"}}
+{"type": "response_item", "payload": {"type": "function_call", "name": "shell", "arguments": "{}"}}
+{"type": "response_item", "payload": {"type": "function_call", "name": "shell", "arguments": "{}"}}
+{"type": "response_item", "payload": {"type": "function_call", "name": "shell", "arguments": "{}"}}
+{"type": "response_item", "payload": {"type": "function_call", "name": "shell", "arguments": "{}"}}
+{"type": "response_item", "payload": {"type": "custom_tool_call", "name": "apply_patch"}}
+{"type": "response_item", "payload": {"type": "local_shell_call"}}
+{"type": "response_item", "payload": {"type": "message", "role": "assistant"}}
+{"type": "compacted", "payload": {}}
+{"type": "event_msg", "payload": {"type": "context_compacted"}}
+not json

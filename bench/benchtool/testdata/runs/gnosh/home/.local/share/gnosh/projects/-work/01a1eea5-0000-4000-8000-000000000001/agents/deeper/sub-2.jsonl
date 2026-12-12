@@ -1,0 +1,2 @@
+{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "d1", "name": "Bash", "input": {"command": "go test ./..."}}]}}
+{"type": "frame", "op": "slide"}

@@ -71,9 +71,15 @@ object), and from gnosh's session files.
 
 ## The pieces
 
-- `proxy.py` sits between a harness and the model server, one per run. It
-  pins every request to the server's model, answers `/models` itself so
-  every harness is told the same context window, forwards only chat
+- `benchtool` (`bench/benchtool`) is the bench's own program, a command for
+  each of the parts named `benchtool` below. It is Go of the standard
+  library alone and no part of gnosh. `run.sh` builds it from this tree for
+  each run, unless `BENCHTOOL` names one already built; for use by hand,
+  `go build -o ~/bin/benchtool ./bench/benchtool`, and `benchtool` alone
+  lists its commands.
+- `benchtool proxy` sits between a harness and the model server, one per
+  run. It pins every request to the server's model, answers `/models` itself
+  so every harness is told the same context window, forwards only chat
   completions and responses, and logs one line per request: what was sent,
   what was cached, what was read and generated, and whether it was a
   summary. With `--reasoning-effort` it puts the same effort on every
@@ -88,22 +94,24 @@ object), and from gnosh's session files.
   load on the server falls on all of them alike.
 - `tasks/` holds the tasks (`tasks/selftest.sh` checks that each check fails
   on the task and passes on a solved copy).
-- `serverfacts.py` asks a model server what it holds and how large a context
-  it gives, in the way that cannot make it load or unload a model, and is
-  the gate that says a run may start.
-- `sessions.py` reads what gnosh leaves in a run directory: its session
-  files and what each session printed.
-- `rescore.py`, `table.py`, `compare.py` recount rows from each run's own
-  logs and make the tables; `analyze.py` counts the tools each model
-  called, from each harness's own session store; `memerrors.py` sorts
+- `benchtool serverfacts` asks a model server what it holds and how large a
+  context it gives, in the way that cannot make it load or unload a model,
+  and is the gate that says a run may start.
+- `benchtool sessions` reads what gnosh leaves in a run directory: its
+  session files and what each session printed.
+- `benchtool rescore`, `table` and `compare` recount rows from each run's
+  own logs and make the tables; `benchtool analyze` counts the tools each
+  model called, from each harness's own session store (a crush run's
+  database is read with the `sqlite3` command); `benchtool memerrors` sorts
   gnosh's mem calls that failed.
-- `cachetest.py` asks whether a user message in the middle of a turn makes
-  the server re-read the turn, for a given model's chat template;
-  `reads.py` and `prefixdiff.py` show where a run's uncached reads come from.
-- `streams.py` measures the server's total speed with 1 to 8 requests at
-  once, which is what a swarm runs on. `rounds.py` lists each run's time by
-  round and the median.
-- `dryrun.sh`, with `dryrun.py`, is the dry run.
+- `benchtool cachetest` asks whether a user message in the middle of a turn
+  makes the server re-read the turn, for a given model's chat template;
+  `benchtool reads` and `prefixdiff` show where a run's uncached reads come
+  from.
+- `benchtool streams` measures the server's total speed with 1 to 8
+  requests at once, which is what a swarm runs on. `benchtool rounds` lists
+  each run's time by round and the median.
+- `dryrun.sh`, with `benchtool dryrun`, is the dry run.
 - `RESULTS.md` is the earlier gnosh's results, as they were written.
 
 ## What a run can be told
@@ -179,8 +187,8 @@ sessions), and the proxy's counts: `requests`, `prompt_tokens`,
   the proxy's), `tools_offered`. A session that was stopped prints no
   result, so for it these are empty and the proxy's counts are all there
   is.
-- From `rescore.py`: `tools` (calls by name), `gnovm_runs`, `mem` (mem's
-  calls by name), `pops`, `slides`, `summary_messages`, `subagents`.
+- From `benchtool rescore`: `tools` (calls by name), `gnovm_runs`, `mem`
+  (mem's calls by name), `pops`, `slides`, `summary_messages`, `subagents`.
 
 ## The earlier results
 
@@ -264,15 +272,17 @@ the earlier runs could not be reached). They are the dry run's own, with a
 real server's address where the scripted one's was.
 
 A run needs: this tree; a gnosh binary built from the commit to be measured;
-Go (the tasks are Go, the checks run `go test`, and so will the model);
-python3, git and GNU `timeout`; and a model server that speaks chat
-completions. Build gnosh from a checkout of the commit, so that the build
-names it and every row says which build it was (or build it elsewhere for
-the machine and copy it over; the machine needs Go all the same):
+Go (the tasks are Go, the checks run `go test`, and so will the model, and
+each run builds the bench's own program from the tree); git and GNU
+`timeout`; and a model server that speaks chat completions. Build gnosh from
+a checkout of the commit, so that the build names it and every row says
+which build it was (or build it elsewhere for the machine and copy it over;
+the machine needs Go all the same):
 
 ```bash
 cd ~/gnosh        # this repository, at the commit to be measured
 go build -o ~/bin/gnosh . && ~/bin/gnosh --version
+go build -o ~/bin/benchtool ./bench/benchtool   # the gate and the tables, by hand
 bench/dryrun.sh   # three minutes, no model: the plumbing works on this machine
 ```
 
@@ -307,7 +317,7 @@ export WINDOW=65536 SERVER_WINDOW=262144 THINKING=on
 export GNOSH_BIN=$HOME/bin/gnosh GO=/usr/local/go/bin/go
 export TIMEOUT=3600 RUNS=$HOME/runs RESULTS=$HOME/results-aibox.jsonl
 export HARNESSES="${HARNESSES:-gnosh gnosh-full}"
-export MATRIX_GATE="python3 $HOME/gnosh/bench/serverfacts.py --gate --idle-slots 2 $UPSTREAM $MODEL"
+export MATRIX_GATE="$HOME/bin/benchtool serverfacts --gate --idle-slots 2 $UPSTREAM $MODEL"
 EOF
 ```
 
@@ -319,7 +329,7 @@ figure here is the one the box's own config gave its Qwen; check it).
 **3. Is the server idle, and does it hold the right model?**
 
 ```bash
-python3 bench/serverfacts.py --gate --idle-slots 2 http://127.0.0.1:8080 qwen3.8-27b; echo $?
+~/bin/benchtool serverfacts --gate --idle-slots 2 http://127.0.0.1:8080 qwen3.8-27b; echo $?
 ```
 
 It asks for the list of models, which loads nothing. It answers 0 only when
@@ -361,10 +371,10 @@ HARNESSES=gnosh-nomem bench/matrix.sh ~/aibox-64k.env 3 rename algos bugs contin
 **7. The tables**:
 
 ```bash
-bench/rescore.py ~/results-aibox.jsonl > ~/rows.jsonl
-bench/table.py ~/rows.jsonl
-bench/compare.py ~/rows.jsonl
-bench/memerrors.py ~/runs/*aibox-qwen-64k-gnosh-*
+~/bin/benchtool rescore ~/results-aibox.jsonl > ~/rows.jsonl
+~/bin/benchtool table ~/rows.jsonl
+~/bin/benchtool compare ~/rows.jsonl
+~/bin/benchtool memerrors ~/runs/*aibox-qwen-64k-gnosh-*
 ```
 
 **How long.** On that box, at 64K with thinking on, one pass of the four
@@ -404,12 +414,12 @@ What differs from the box:
   in ssh only.
 - **The window can be true.** Start the server with the context the lane
   tells: vLLM's `--max-model-len 65536`, then again with `32768` for the
-  32K lane. `serverfacts.py` reads it from the server's list and the row's
-  `window_true` says so.
+  32K lane. `benchtool serverfacts` reads it from the server's list and the
+  row's `window_true` says so.
 - **Several runs at once cost little.** On the Ada, six requests at once
   ran at 28 tokens a second each, against 30 for one alone. So all three
   ways of running gnosh, and the three repetitions too, can run side by
-  side; `streams.py` measures what the server gives first.
+  side; `benchtool streams` measures what the server gives first.
 - **The format.** The earlier gnosh spoke to vLLM as it spoke to llama.cpp.
   The new gnosh's `llamacpp` type adds a field of llama.cpp's own
   (`cache_prompt`) that vLLM does not know; whether vLLM passes it over or
@@ -422,8 +432,9 @@ on (the earlier night's own start-up scripts are with its run data, which
 was not carried):
 
 ```bash
-python3 bench/serverfacts.py --gate http://127.0.0.1:8000 qwen3.8-27b     # lists the model; says its window
-URL=http://127.0.0.1:8000/v1/chat/completions MODEL=qwen3.8-27b python3 bench/streams.py
+go build -o ~/bin/benchtool ./bench/benchtool
+~/bin/benchtool serverfacts --gate http://127.0.0.1:8000 qwen3.8-27b     # lists the model; says its window
+URL=http://127.0.0.1:8000/v1/chat/completions MODEL=qwen3.8-27b ~/bin/benchtool streams
 
 cat > ~/gpu-64k.env <<'EOF'
 export LANE=gpu-qwen-64k UPSTREAM=http://127.0.0.1:8000 MODEL=qwen3.8-27b WINDOW=65536
@@ -434,7 +445,7 @@ export HARNESSES="${HARNESSES:-gnosh gnosh-full gnosh-nomem}"
 EOF
 source ~/gpu-64k.env && LANE=smoke bench/run.sh gnosh bugs 1              # one row first
 bench/matrix.sh ~/gpu-64k.env 3 rename algos bugs continue
-bench/rescore.py ~/results-gpu.jsonl > ~/rows.jsonl && bench/table.py ~/rows.jsonl
+~/bin/benchtool rescore ~/results-gpu.jsonl > ~/rows.jsonl && ~/bin/benchtool table ~/rows.jsonl
 ```
 
 Then copy `~/runs`, the results and the env files off the machine, and
@@ -617,10 +628,12 @@ gnosh had been on vLLM. The runs' logs are kept outside this repository.
 
 ## The dry run
 
-`bench/dryrun.sh` proves the plumbing without a model. It builds gnosh from
-this tree and stands the scripted model server of `tools/dev/scriptmodel`
-where a model server would be. Each of the four tasks goes through `run.sh`
-as a real run would; the scripted "model" makes a few tool calls and stops.
+`bench/dryrun.sh` proves the plumbing without a model. It builds gnosh and
+`benchtool` from this tree and stands the scripted model server of
+`tools/dev/scriptmodel` where a model server would be. Each of the four
+tasks goes through `run.sh` as a real run would (and builds its own
+`benchtool`, as a real run does); the scripted "model" makes a few tool
+calls and stops.
 The dry run then holds what the proxy counted to what the scripted server
 is known to have served (so many replies; a quarter of each request's bytes
 as prompt tokens; a quarter of each reply's as generated) and to gnosh's
@@ -631,16 +644,16 @@ every other way a run can be made (without mem, the fuller text, thinking
 off, the plain format, a pinned slot, a prompt experiment, a second session
 that is new, a turn cap, a wall cap on a session and on the run, a swarm of
 two, two ways side by side through `matrix.sh`, a summary); puts the rows
-through the scoring scripts; and checks that
+through the scoring commands; and checks that
 every run kept to its own directory, that the directories are removed, and
 that nothing is left running.
 
     GO=/usr/local/go/bin/go bench/dryrun.sh
 
 It takes about three minutes on the devbox (16 cores) and prints one line a
-check. It needs Linux, Go 1.27, python3 and git, and reaches nothing outside
-the machine: even its build is made with `GOPROXY=off`, so the Go module
-cache must already hold what gnosh is built from.
+check. It needs Linux, Go 1.27 and git, and reaches nothing outside the
+machine: even its build is made with `GOPROXY=off`, so the Go module cache
+must already hold what gnosh is built from.
 
 ## What changed since the earlier bench
 
@@ -678,16 +691,27 @@ proxy's test for a summary. What differs:
   tables. It is a stopped one now, counted apart.
 - **Wall time** is as it was: from the first session's start to the last
   one's end, which for continue includes the check between the two.
-- **`reviewab.py`**, which replayed a session's close reviews under two
-  versions of the review's instructions, was not brought: it rebuilt the
-  earlier gnosh's review request by hand from its session database.
+- **The bench's own programs.** The proxy, the gate, the readers of a run
+  and the tables were Python scripts, one for each, until 12 December 2026;
+  they are now the commands of one Go program, `benchtool`, under the same
+  names, and `run.sh` and `dryrun.sh` run no Python of their own either.
+  They read and write the same files, written alike, and count alike: the
+  proxy's `chars` are still the length of the messages as Python's JSON
+  wrote them, and what the proxy sends the server is byte for byte what the
+  script sent (`bench/benchtool/pyjson.go` says how; its tests hold every
+  command to what the scripts printed for the same input). What differs is
+  the wording of an error, Go's where it was Python's.
+- **The replay of close reviews** (`reviewab`), which replayed a session's
+  close reviews under two versions of the review's instructions, was not
+  brought: it rebuilt the earlier gnosh's review request by hand from its
+  session database.
 
 ## The swarm
 
 `gnosh-swarm` starts one gnosh session with the task and a line saying
 that N−1 more sessions will help, and asking it to plan the work in mem
 with the todos that don't depend on each other under `.Parallel()`. Once
-its plan is in mem (`waitplan.py` watches its session file), the other
+its plan is in mem (`benchtool waitplan` watches its session file), the other
 sessions start, each told to take free todos with `mem.Next()` until none
 are left. All of them share one mem, so each todo is taken once, by one
 session, under mem's lock, and a session with nothing free waits on mem

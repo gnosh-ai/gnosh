@@ -1,0 +1,2 @@
+{"type": "system", "subtype": "init", "session_id": "01a1eea5-0000-4000-8000-000000000002", "tools": ["Bash", "Read", "gnovm_run"], "permissionMode": "default", "gnosh_version": "gnosh dryrun-tree"}
+{"type": "result", "subtype": "error_max_turns", "num_turns": 3, "modelUsage": {"box/test-model": {"inputTokens": 10.5, "outputTokens": 4, "contextWindow": 32768}}}

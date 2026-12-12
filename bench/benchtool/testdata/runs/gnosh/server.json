@@ -1,0 +1,1 @@
+{"upstream": "http://127.0.0.1:8080", "model": "test-model", "listed": ["test-model"], "model_listed": true, "router": false, "status": null, "loaded": [], "window_server": 100000, "window_source": "props.n_ctx"}

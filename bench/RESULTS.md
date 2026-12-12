@@ -42,7 +42,8 @@ split over two sessions (continue).
 
 A model server with memory to spare runs several requests at once for
 little more than the cost of one. On a rented RTX 6000 Ada (48 GB) serving
-Qwen 3.8 27B (FP8) with vLLM, `streams.py` measured:
+Qwen 3.8 27B (FP8) with vLLM, the bench's measure of streams at once
+(`benchtool streams` now) gave:
 
 | requests at once | tokens/s, all together | tokens/s, each |
 |---|---|---|
@@ -158,9 +159,10 @@ What these showed, besides the refused closes:
   it in nearly every run.
 - On GLM and Gemma, a reminder gnosh put into the conversation as a user
   message made the server read the whole turn again: their chat templates
-  drop earlier reasoning once a user message arrives (`cachetest.py`: one
-  more step cost 121 and 227 tokens of re-reading, the reminder 16,746 and
-  19,727). gpt-oss and Qwen 3.8 were not affected (32 tokens).
+  drop earlier reasoning once a user message arrives (the bench's cache
+  test, `benchtool cachetest` now: one more step cost 121 and 227 tokens of
+  re-reading, the reminder 16,746 and 19,727). gpt-oss and Qwen 3.8 were not
+  affected (32 tokens).
 - Codex offers no patch tool for a model outside its own catalog, and vLLM
   rejects its patch tool anyway, so on these servers it edited through its
   shell; most of its failures come from that.
