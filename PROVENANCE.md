@@ -84,8 +84,9 @@ did not open its Crush-derived source.
   from the scan that compared it with Crush's code.
 - `AUTHORSHIP.md`: who asked for what, in their own words.
 - The git history, which starts empty.
-- `tools/audit/carried.py check`, which re-derives every carried file's
-  staged original from the tree and compares checksums.
+- `tools/audit/carried` (`go run ./tools/audit/carried check`), which
+  re-derives every carried file's staged original from the tree and compares
+  checksums.
 - `tools/audit/similarity/`: a comparison of this tree against every
   published version of Crush and against the Charm libraries the earlier
   gnosh used, by shared lines, shared runs of lines, shared runs of tokens,
@@ -122,6 +123,6 @@ selected.
 |---|---|---|---|
 | Unicode Character Database 17.0.0: the tables generated from it, and two of its test files | `internal/text/tables.go`, `internal/text/testdata/` | Unicode, Inc. | Unicode License V3 (`internal/text/LICENSE-UNICODE.txt`) |
 | The numbered examples of the CommonMark Spec 0.31.2 and the GitHub Flavored Markdown Spec 0.29, used by tests only | `internal/markdown/testdata/spec/` | John MacFarlane; GitHub | CC BY-SA 4.0 (`internal/markdown/testdata/spec/NOTICE.md`) |
-| The HTML 4 named character references (names and code points), from Python's `html.entities` table | `internal/markdown/entity.go` | facts from the HTML standard | none needed; the generator is beside it |
+| The HTML 4 named character references (names and code points), from the three entity sets of HTML 4.01 (`HTMLlat1.ent`, `HTMLsymbol.ent` and `HTMLspecial.ent`, at www.w3.org/TR/html401/), checked by SHA-256 | `internal/markdown/entity.go` | facts from the HTML standard | none needed; the generator is beside it |
 | The BIP-0039 English word list, 2048 words (SHA-256 2f5eed53a4727b4bf8880d8f3f199efc90e58503646d9ff8eff3a2ed3b24dbda, the one BIP-0039 gives), as trezor/python-mnemonic carries it, unchanged: what mem's secret filter knows a wallet's recovery phrase by | `internal/gnovm/bip39english.txt` | Pavol Rusnak | MIT (`internal/gnovm/LICENSE-BIP39.txt`) |
 | Two of the Gno project's guides, `gno-interrealm-v2.md` and `gno-security-guide.md`, from gnolang/gno's `docs/resources` at bc88c1aec59eebe2da6ce8027dc5e96c2ebcf273, unchanged: what the model of a Gno project audits new Gno code against | `internal/gnodocs/` | NewTendermint, LLC (gnolang/gno) | the GNO Network General Public License, version 6, as gnosh's own |

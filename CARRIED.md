@@ -24,7 +24,7 @@ Every carried file keeps the path it had.
 
 ## What was brought
 
-<!-- carried-summary:begin (written by tools/audit/carried.py; do not edit by hand) -->
+<!-- carried-summary:begin (written by tools/audit/carried; do not edit by hand) -->
 
 | what | files | bytes | of which |
 |---|---:|---:|---|
@@ -88,9 +88,11 @@ One row per carried file.
 - The one run in the table, 23 lines in `internal/gnovm/stdlibs/LICENSE-GO`,
   is the text of Go's BSD licence, which Crush's history also holds.
 
-The table is written and checked by `tools/audit/carried.py`:
+The table is written and checked by `tools/audit/carried`, a Go program
+(standard library only, and no part of gnosh's binary), run from the
+repository's root:
 
-    tools/audit/carried.py check
+    go run ./tools/audit/carried check
 
 hashes every file below as it stands in the tree, with the listed edits
 undone, and compares it with the checksum in its row; it also fails if the
@@ -99,7 +101,7 @@ under "Files written fresh". The files of `internal/gnovm/tools/` and of
 `bench/` are held to their own sections instead, in the ways those sections
 give.
 
-<!-- carried-table:begin (written by tools/audit/carried.py; do not edit by hand) -->
+<!-- carried-table:begin (written by tools/audit/carried; do not edit by hand) -->
 
 | new path | old path | kind | bytes | line share | longest run | SHA-256 of the staged original | what was changed |
 |---|---|---|---:|---:|---:|---|---|
@@ -501,7 +503,7 @@ The table says which; this is why.
   names, gave the licence of the whole rewritten program ("GNO Network GPL
   latest with strong attribution"), and those notes were rewritten to say
   what is so now. The licence terms before and after them are byte for byte
-  the staged original's; `tools/audit/carried.py` holds both versions of the
+  the staged original's; `tools/audit/carried` holds both versions of the
   notes and checks it.
 - **The file-lock helper.** Six files of `internal/gnovm` imported the
   earlier harness's `internal/lock`, which was not staged. They now import
@@ -549,7 +551,7 @@ person reads of the tools was kept word for word: the tools' names, their
 descriptions and their arguments' names, types and descriptions, every
 result and every error.
 
-<!-- carried-tools:begin (written by tools/audit/carried.py; do not edit by hand) -->
+<!-- carried-tools:begin (written by tools/audit/carried; do not edit by hand) -->
 
 | file | made from the staged | the scan's verdict | symbols of the earlier harness it used | bytes | line share | longest run | SHA-256 of the staged original | what it is now |
 |---|---|---|---:|---:|---:|---:|---|---|
@@ -670,28 +672,28 @@ machine's note to the note; it now holds the note to its words as
 
 ### What the check can and cannot hold these files to
 
-`tools/audit/carried.py check` cannot undo these changes to get the staged
+`tools/audit/carried check` cannot undo these changes to get the staged
 originals back, as it does for the table of files. For this directory it
 checks instead that:
 
 - the directory holds exactly the seven files above and the four listed
   under "Files written fresh", and each of the seven staged files is the
   source of one;
-- the table above is the one the script writes from its own record of the
+- the table above is the one the program writes from its own record of the
   staged originals, so that a size, a checksum or a number cannot be changed
   in one place alone;
 - every string the staged `tools.go` and `memtodos.go` held is still, byte
   for byte, a string of the files here that are not tests. That is 109
   strings: the descriptions, the argument structs' tags, every format and
   every fixed text of a result or an error. Three more are gone, and are
-  listed in the script with the reason: `memtodos.go`'s log line and the
+  listed in the program with the reason: `memtodos.go`'s log line and the
   key of its attribute, and the tag of the one-field struct that held a
   result's frames, which are kept under the same key, `frames`, in the
   result's `Meta`. The strings are in
   `tools/audit/gnovm-tools-strings.json`.
 
-`tools/audit/carried.py tools --staged DIR --scan FILE`, run with the
-staging folder at hand, checks the script's record against the staged files
+`go run ./tools/audit/carried tools --staged DIR --scan FILE`, run with the
+staging folder at hand, checks the program's record against the staged files
 themselves (size, SHA-256, the scan's verdict and numbers) and that every
 string of the staged `tools.go` and `memtodos.go` is either kept or listed
 as dropped, and writes the table and the list of strings.
@@ -722,7 +724,7 @@ run data those write-ups point at.
 
 Every file keeps the path it had.
 
-<!-- carried-bench:begin (written by tools/audit/carried.py; do not edit by hand) -->
+<!-- carried-bench:begin (written by tools/audit/carried; do not edit by hand) -->
 
 | path, as it was and as it is | how it came | bytes | line share | longest run | SHA-256 of the staged original | lines kept | what was changed, or why it was left |
 |---|---|---:|---:|---:|---|---:|---|
@@ -909,7 +911,7 @@ That is not written.
 
 ### What the check holds these files to
 
-For a carried file, `tools/audit/carried.py check` does what it does for the
+For a carried file, `tools/audit/carried check` does what it does for the
 table of files: it hashes the file and compares it with the row's checksum.
 
 For a file carried with changes it cannot undo the changes: the lines that
@@ -924,14 +926,14 @@ repository's and are there to be read.
 
 It also checks that `bench/` holds exactly the 32 files brought and the four
 listed under "Files written fresh", that `reviewab.py` is not among them, and
-that the table above is the one the script writes from its own record.
+that the table above is the one the program writes from its own record.
 
-`tools/audit/carried.py bench --staged DIR --scan FILE`, run with the staging
-folder at hand, checks that record against the staged files themselves (size,
-SHA-256, the scan's verdict and numbers), that each carried file is its
-original, and makes the list of kept runs by comparing each changed file
-with its original, line by line. Of the staging folder it reads `bench`
-alone.
+`go run ./tools/audit/carried bench --staged DIR --scan FILE`, run with the
+staging folder at hand, checks that record against the staged files
+themselves (size, SHA-256, the scan's verdict and numbers), that each
+carried file is its original, and makes the list of kept runs by comparing
+each changed file with its original, line by line. Of the staging folder it
+reads `bench` alone.
 
 What no script checks: that the new lines do what the old ones did. The dry
 run is for that ("The bench's dry run", under Tests).
@@ -986,9 +988,9 @@ race-detector tag files.
 | `bench/sessions.py` | Reads what this gnosh leaves in a bench run's directory: its session files (a reply's tool calls, the results that answer them, the frame and summary entries) and what each session printed (the first line and the result object of its stream). It stands where the staged scripts read the earlier gnosh's session database, and is written from `internal/transcript/doc.go`, which gives the session file's format, and `spec/cc/output-formats.md`, which gives what a run prints. |
 | `bench/serverfacts.py` | Asks a model server which models it lists, whether the run's model is the one loaded, and how large a context it gives, without asking anything that could make a server load or unload a model; and is the gate that says a run may start. Written from `spec/gnosh/harness-local-models.md` (LM-16, LM-20) and the public documentation of llama.cpp's and vLLM's servers. The earlier bench's gate was a script on the AI box and was not staged. |
 | `bench/dryrun.sh`, `bench/dryrun.py` | The dry run: every task and every way of running gnosh, through `run.sh`, against the scripted model server of `tools/dev/scriptmodel`, with each number held to what that server is known to have served. See "The bench's dry run" under Tests. |
-| `tools/audit/carried.py` | Writes and checks the tables in this file. |
-| `tools/audit/gnovm-tools-strings.json` | The strings of the staged `tools.go` and `memtodos.go` that the files here keep, written by `carried.py tools` and read by `carried.py check`. |
-| `tools/audit/bench-kept.json` | The runs of lines of the bench's staged originals that stand in its changed files, written by `carried.py bench` and read by `carried.py check`. It holds checksums and line numbers, and no line of any file. |
+| `tools/audit/carried/` | Writes and checks the tables in this file. It was a Python script, `tools/audit/carried.py`, until 12 December 2026, when it was written again in Go on Jae's word, with the same record, commands and tables; its comparison of a changed bench file with its original is Python's `difflib.SequenceMatcher`, step for step, in `tools/audit/internal/difflib`, so that it finds the same runs. |
+| `tools/audit/gnovm-tools-strings.json` | The strings of the staged `tools.go` and `memtodos.go` that the files here keep, written by `carried tools` and read by `carried check`. |
+| `tools/audit/bench-kept.json` | The runs of lines of the bench's staged originals that stand in its changed files, written by `carried bench` and read by `carried check`. It holds checksums and line numbers, and no line of any file. |
 
 ## Licences and notices
 

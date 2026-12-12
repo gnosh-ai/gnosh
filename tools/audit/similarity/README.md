@@ -121,13 +121,16 @@ code.
 
 ## The measures
 
-All of them are made by the scripts beside this file; `run.sh` runs them in
-order. The four measures of code and the measure of words are the first
+All of them are made by the programs beside this file; `run.sh` runs them in
+order. This run was made with Python scripts of the same names; since 12
+December 2026 they are Go programs that give the same results ("The scripts
+in Go", below). The four measures of code and the measure of words are the first
 audit's, unchanged.
 
 **1. Line share** and **2. line runs** are the earlier inventory's, computed
-by its own script (`taintscan.py`, copied here byte for byte), so its
-thresholds carry over. Lines are trimmed, inner whitespace is made one space,
+by its own script (`taintscan.py`, copied here byte for byte for this run,
+and now the same scan in Go, `internal/sim/taint.go`), so its thresholds
+carry over. Lines are trimmed, inner whitespace is made one space,
 and the names crush, crash, klash and gnosh in any case become one token. A
 line is *significant* when it has 25 characters or more and 12 letters or
 digits, is not an import path, and does not also stand in a reference of
@@ -183,7 +186,7 @@ At every setting the new code stays inside the control set's range. 12 / 9 is
 the highest at which the exact measure still sees every short-block file it
 saw at 10.
 
-**Words** (`textscan.py`), for text a model or a person reads. Text is
+**Words** (`textscan`), for text a model or a person reads. Text is
 case-folded and split into words; a sentence ends at a full stop, question or
 exclamation mark, a blank line, or the start of a list item. Per text: how
 many of its sentences of 5 words or more stand word for word in the corpus,
@@ -192,11 +195,11 @@ corpus is every non-Go text file of Crush (its prompt templates and tool
 descriptions among them) and every string literal of its Go code. A Go file
 of the new tree is measured by its string literals.
 
-**Names and whole files** (`names.py`, `idents.go`): git's own copy
+**Names and whole files** (`names`, `idents.go`): git's own copy
 detection, file names, declared names, the exported names of each package,
 brand words, environment variables, struct-tag keys, `go.mod`.
 
-**The names of an interface** (`configsurface.py`, new in this run). A
+**The names of an interface** (`configsurface`, new in this run). A
 config file, an environment and a command line are names, not code, and the
 measures above say little about them. This one lists every name of gnosh's
 configuration, of the environment it reads and sets, and of its command
@@ -436,7 +439,7 @@ in licences that Crush's history and Charm's libraries carry.
 
 ### The carried files
 
-`carried_check.py`, for all 413 rows of CARRIED.md's three tables:
+`carried_check`, for all 413 rows of CARRIED.md's three tables:
 
 - **Bytes.** The 193 *carried* files, the 168 *third-party* files and the 20
   bench files called *carried* are byte for byte the earlier gnosh's files at
@@ -470,7 +473,7 @@ in licences that Crush's history and Charm's libraries carry.
 
 ### The third-party files
 
-`thirdparty.py`:
+`thirdparty`:
 
 - gno's standard library: all 160 `.gno` files under `internal/gnovm/stdlibs`
   are byte for byte the files of `gnovm/stdlibs` in
@@ -571,7 +574,7 @@ in licences that Crush's history and Charm's libraries carry.
 ### The names of the configuration, the environment and the command line
 
 This is the part of the tree that was rewritten to take another program's
-interface out, so it was compared name by name (`configsurface.py`;
+interface out, so it was compared name by name (`configsurface`;
 `config-surface.tsv`, `config-flags.tsv`, `config-idents.tsv`,
 `config-brand.tsv`). The code is not in question: the 25 files of
 `internal/config` that are not tests have no line run and no varied window
@@ -850,9 +853,66 @@ Also seen, and not findings:
   common modules also have, as the inventory's did; the unfiltered columns are
   beside the filtered ones.
 - **The hand review** was one reader's. Its sorting of matches is by simple
-  rules on the new tree's own lines (`review.py`). Of the 413 matches, 104
+  rules on the new tree's own lines (`review`). Of the 413 matches, 104
   were read in this run and 309 keep the first audit's reading because
   nothing about them changed; none was read twice by two readers.
+
+## The scripts in Go
+
+Jae, 12 December 2026: "why are you using python. remove python from gnosh
+completely. i never want to use python remember that."
+
+This run was made with Python scripts: `build_corpus.py`, `linescan.py`,
+`textscan.py`, `names.py`, `configsurface.py`, `thirdparty.py`,
+`carried_check.py`, `report.py`, `review.py` and `peek.py`, on `common.py`
+and the inventory's `taintscan.py`, as this folder held them until then. On
+12 December 2026 each was written again in Go, as a program of the same
+name in a folder of its own beside this file, with the same arguments, the
+same files written, the same columns and order, and the same lines printed;
+`run.sh` builds them into `$WORK/bin` and runs them in the same order. What
+the numbers depend on of Python is done as Python does it, in
+`tools/audit/internal/py` and `tools/audit/internal/difflib`: how bytes that
+are not UTF-8 are read, what counts as whitespace, a letter or a digit, case
+folding, rounding and printing a number, the order of a sort with ties,
+`difflib.SequenceMatcher`, and the two hashes the inventory's corpus holds
+(BLAKE2b of a line, and Python's hash of a tuple of four), so that the
+corpus the inventory pickled is read as it is. The corpora are kept between
+the steps as `corpus.gob` and `corpus-NAME.gob`, where the scripts kept
+`.pkl` files. Everything is the standard library, and none of it is part of
+gnosh's binary.
+
+The programs were checked by running `run.sh` with them on the devbox, from
+an empty folder, on the inputs of this run (the same clones, the same copy
+of commit `1a1e947`, the same module caches and inventory, `CALIBRATE=1`),
+and comparing every file with this run's working folder:
+
+- Byte for byte the same: `results.tsv`, `summary.md` (`tables.md` here),
+  `review.tsv`, `review.md`, the five `config-*.tsv`, `calibration.md`,
+  `lines.tsv`, `text.tsv`, `carried.tsv`, `basenames.tsv`, `idents.tsv`,
+  `api.tsv`, `rc.tsv`, `terms.tsv`, `gomod.txt`, the two `gitsim` files,
+  `corpus-stats.json`, every list of files and every file the corpora were
+  written out to. Each corpus is, entry by entry, the one the scripts
+  pickled. What the programs print is what the scripts printed, the seconds
+  aside.
+- The line scan itself was also held to the inventory's own numbers: its
+  command `taintscan added`, run with the corpus the inventory pickled,
+  gives every column of the scan in the inventory's `scan.tsv` again, for
+  all 903 files.
+- `text-matches.tsv` has the same rows. Within one text's shared sentences
+  their order is the order they stand in the text; the scripts' was the
+  order of a Python set, which changes from run to run.
+- `carried.txt` differs in its last line. The audited tree's own check of
+  its carried files is a Python script in that tree, and it was not run; in
+  a tree that has the check in Go (`tools/audit/carried`), it is run as
+  before.
+- `thirdparty.txt` differs in two lines, in the same way: the audited tree's
+  generator of `internal/markdown/entity.go` and its extractor of the GFM
+  examples are Python scripts there. With the Go generators that replaced
+  them, both lines read True again (checked by putting them into a copy of
+  the same tree). The entity generator reads HTML 4.01's three entity sets
+  where the script read Python's table, so this check now fetches them from
+  www.w3.org, or uses copies in `$WORK/html401` when it is run with
+  `--offline`.
 
 ## What is in this directory
 
@@ -867,23 +927,28 @@ Also seen, and not findings:
 | `config-idents.tsv` | the names `internal/config` declares that Crush's config packages also declare, with whether unrelated Go declares them |
 | `config-brand.tsv` | names in the tree's Go strings, and file names, that stand in Crush with its own name in place of gnosh's |
 | `run.sh` | runs the whole audit; its head says what it needs |
-| `common.py` | settings; reads CARRIED.md's three tables to group the files |
-| `taintscan.py` | the earlier inventory's line scan, unchanged (SHA-256 `37a5364f764c3d068b5b28687916a36f8b5d2e8db2d98bef7848695b1590a3cd`) |
-| `build_corpus.py` | gathers the corpora and the lists of files |
-| `linescan.py` | measures 1 and 2 |
+| `internal/sim/` | what the programs share: their settings, the lists they pass on, the grouping of the tree's files by CARRIED.md's tables, and the earlier inventory's line scan, `taint.go`: its `taintscan.py` (SHA-256 `37a5364f764c3d068b5b28687916a36f8b5d2e8db2d98bef7848695b1590a3cd`), which stood here unchanged until 12 December 2026, ported step for step, with the same hashes |
+| `build_corpus/` | gathers the corpora and the lists of files |
+| `linescan/` | measures 1 and 2 |
 | `tokscan.go` | measures 3 and 4; also lists string literals |
-| `textscan.py` | the word measures |
-| `idents.go`, `names.py` | names and whole files |
-| `configsurface.py`, `tabledump.go` | the names of the configuration, the environment and the command line; `tabledump.go` prints `config.Table()` from a scratch copy of the package, so that the reading of the source text can be checked against it |
-| `thirdparty.py`, `carried_check.py` | the third-party and carried files |
-| `report.py`, `review.py`, `peek.py` | the tables (and, with `calibrate`, the table of settings above); the review list and its verdicts; a viewer that prints both sides of a match on the terminal |
+| `textscan/` | the word measures |
+| `idents.go`, `names/` | names and whole files |
+| `configsurface/`, `tabledump.go` | the names of the configuration, the environment and the command line; `tabledump.go` prints `config.Table()` from a scratch copy of the package, so that the reading of the source text can be checked against it |
+| `thirdparty/`, `carried_check/` | the third-party and carried files |
+| `report/`, `review/`, `peek/` | the tables (and, with `calibrate`, the table of settings above); the review list and its verdicts; a viewer that prints both sides of a match on the terminal |
+| `taintscan/` | the inventory's own commands for its line scan (`build`, `added`, `tree`, `fs`, `show`), kept beside the scan |
 
 To run it again, on a machine that may hold Crush's source and never inside
-this working tree:
+this working tree, from a checkout of the repository (`run.sh` builds the
+programs beside it):
 
     CRUSH_REPO=/path/to/clone NEW_TREE=/path/to/copy WORK=/path/to/work tools/audit/similarity/run.sh
 
 with `SINCE_REPO=/path/to/later/fetch UPSTREAM_NOW=commit` for the corpus
 `since` (the head of `run.sh` says how to make that fetch without touching
-the first clone), and `CALIBRATE=1` for the table of settings. The three Go
-files carry `//go:build ignore`, so they are not part of the module's build.
+the first clone), and `CALIBRATE=1` for the table of settings. `tokscan.go`,
+`idents.go` and `tabledump.go` carry `//go:build ignore`, so they are not
+part of the module's build; the programs in the folders are, and none of
+them is part of gnosh's binary. A program run by hand reads the same
+settings as `run.sh` gives it, from the environment (`internal/sim/env.go`
+lists them).

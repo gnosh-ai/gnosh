@@ -4,7 +4,7 @@
 // environment variable of gnosh's configuration, as the program itself lists
 // them, one per line with where the builder says the name comes from. The
 // similarity audit reads the same tables from the source text
-// (configsurface.py) and uses this to check that it read them all.
+// (configsurface) and uses this to check that it read them all.
 //
 // It imports an internal package, so it runs only from inside the module:
 // run.sh copies go.mod and internal/config into a scratch folder, puts this

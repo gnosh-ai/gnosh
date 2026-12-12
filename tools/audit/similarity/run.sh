@@ -38,17 +38,22 @@
 #                  git init --bare X && echo CRUSH_REPO/.git/objects >X/objects/info/alternates
 #                  git -C X fetch https://github.com/charmbracelet/crush '+refs/heads/*:refs/remotes/upstream/*' --tags
 #
-# and python3, git, and Go 1.27 on the PATH. The line measures also read the
-# generic-Go reference whose folders are named at the top of taintscan.py
-# (Go's own source and a dozen modules of the module cache); a folder that is
-# missing is reported and left out, which makes a few more lines count as
-# significant.
+# and git and Go 1.27 on the PATH: the audit is Go programs, one per step
+# (build_corpus, linescan, textscan, names, configsurface, thirdparty,
+# carried_check, report, review), built from the folders beside this file
+# into $WORK/bin, and run.sh must therefore stand in a checkout of the
+# repository (the programs share tools/audit/internal and internal/sim).
+# The line measures also read the generic-Go reference whose folders are
+# named in GenericDirs of internal/sim/taint.go (Go's own source and a
+# dozen modules of the module cache); a folder that is missing is reported
+# and left out, which makes a few more lines count as significant.
 #
 # Set CALIBRATE=1 to also run the token scan against Crush at the three other
 # settings of "varied" that README.md's calibration table shows.
 #
-# It takes about forty minutes on a busy machine, most of it the token scan,
-# which runs on one core.
+# It takes about twenty minutes on a busy machine (seventeen, with
+# CALIBRATE=1, at a load of 20 on 16 cores), most of it the token scan, which
+# runs on one core.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 
@@ -71,8 +76,11 @@ mkdir -p "$WORK" "$CTLCACHE"
 cd "$WORK"
 L=lists
 
-echo "== 0. the modules that are not at hand"
-need=$(python3 "$HERE/build_corpus.py" need)
+echo "== 0. the programs, and the modules that are not at hand"
+B="$WORK/bin"
+mkdir -p "$B"
+(cd "$HERE" && go build -o "$B/" ./build_corpus ./linescan ./textscan ./names ./configsurface ./thirdparty ./carried_check ./report ./review ./peek ./taintscan)
+need=$("$B/build_corpus" need)
 if [ -n "$need" ]; then
 	mkdir -p "$WORK/mod"
 	(cd "$WORK/mod" && { [ -f go.mod ] || go mod init audit/mod >/dev/null 2>&1; } &&
@@ -83,7 +91,7 @@ if [ -n "$need" ]; then
 fi
 
 echo "== 1. the corpora and the lists of files"
-python3 "$HERE/build_corpus.py" all
+"$B/build_corpus" all
 
 echo "== 2. the two Go tools"
 go build -o "$WORK/tokscan" "$HERE/tokscan.go"
@@ -101,7 +109,7 @@ if [ -n "$OLD_MAIN" ]; then
 fi
 
 echo "== 3. lines"
-python3 "$HERE/linescan.py" scan
+"$B/linescan" scan
 
 echo "== 4. tokens"
 # shellcheck disable=SC2086
@@ -115,7 +123,7 @@ echo "== 5. words"
 [ -z "$SINCE_REPO" ] || ./tokscan -strings $L/since.tsv -uniq -out strings-since.tsv
 [ -z "$OLD_MAIN" ] || ./tokscan -strings $L/old.tsv -uniq -out strings-old.tsv
 # shellcheck disable=SC2086
-python3 "$HERE/textscan.py" $texts
+"$B/textscan" $texts
 
 echo "== 6. names and whole files"
 ./idents -decl $L/crush-core.tsv -out decl-core.tsv
@@ -127,12 +135,12 @@ echo "== 6. names and whole files"
 ./tokscan -strings $L/crush-ext.tsv -uniq -minstr 3 -out strings-ext-all.tsv
 [ -z "$SINCE_REPO" ] || ./tokscan -strings $L/since.tsv -uniq -minstr 3 -out strings-since-all.tsv
 ./tokscan -strings $L/ref.tsv -uniq -minstr 3 -out strings-ref-all.tsv
-python3 "$HERE/names.py" gitsim basenames idents api rc terms gomod
+"$B/names" gitsim basenames idents api rc terms gomod
 
 echo "== 6b. the names of the configuration and of the command line"
 # config.Table() as the program itself prints it, from a scratch copy of the
 # config package (tabledump.go imports an internal package, so it has to
-# stand inside the module). configsurface.py reads the same tables from the
+# stand inside the module). configsurface reads the same tables from the
 # source text and says whether the two agree.
 rm -rf "$WORK/tablecheck"
 mkdir -p "$WORK/tablecheck/internal" "$WORK/tablecheck/auditdump"
@@ -142,15 +150,15 @@ cp -R "$NEW_TREE/internal/config" "$WORK/tablecheck/internal/"
 cp "$HERE/tabledump.go" "$WORK/tablecheck/auditdump/main.go"
 (cd "$WORK/tablecheck" && GOFLAGS=-mod=readonly GOPROXY=off GOTOOLCHAIN=local go run auditdump/main.go) >"$WORK/table.tsv" 2>"$WORK/table.err" ||
 	{ echo "   config.Table() could not be printed (table.err); the tables are read from the source text alone"; : >"$WORK/table.tsv"; }
-python3 "$HERE/configsurface.py" names flags idents brand
+"$B/configsurface" names flags idents brand
 
 echo "== 7. the third-party files and the carried files"
-python3 "$HERE/thirdparty.py" ${OFFLINE:+--offline}
-[ -z "$OLD_MAIN" ] || python3 "$HERE/carried_check.py"
+"$B/thirdparty" ${OFFLINE:+--offline}
+[ -z "$OLD_MAIN" ] || "$B/carried_check"
 
 echo "== 8. the tables"
-python3 "$HERE/report.py"
-python3 "$HERE/review.py"
+"$B/report"
+"$B/review"
 
 if [ -n "${CALIBRATE:-}" ]; then
 	echo "== 9. the setting for a varied window, on the sets whose answer is known"
@@ -159,7 +167,7 @@ if [ -n "${CALIBRATE:-}" ]; then
 		set -- $s
 		./tokscan -targets $L/targets.tsv -corpus core=$L/crush-core.tsv -div "$1" -diva "$2" -out "tok-div-$1-$2.tsv" -matches /dev/null
 	done
-	python3 "$HERE/report.py" calibrate
+	"$B/report" calibrate
 fi
 
 echo "done: $WORK/results.tsv, summary.md, review.md, config-surface.tsv, and the working files beside them"
