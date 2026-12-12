@@ -7546,3 +7546,121 @@ or kept with the reason said (27).
     files and not marked newest, and every `release.json` after the first
     says in its first change that the gnosh of the first release shows it
     as "gnosh <place>".
+
+433. **gnosh holds no Python: its bench, its audit, its test servers and
+    its generators are Go.** Jae, 12 December 2026, on seeing a Python
+    script written to read a chat's file on a machine of his: "why are you
+    using python. remove python from gnosh completely. i never want to use
+    python remember that.", and later: "when ur done porting everything
+    away from python (i don't want to see python again unless it's
+    absolutely necessary), print out what happened." The repository held
+    34 Python files of about 7,300 lines, all from 13 to 17 November: the
+    bench's proxy and the scripts that score its runs (15), the provenance
+    audit's scripts (14), three servers the box check starts, and the
+    generators of the Markdown package's entity table and spec examples.
+    Shell scripts called python3 for small reads of JSON, and two sandbox
+    tests ran python3 as a program that opens files and sockets of its
+    own. Each is now Go, the standard library only, and none of it is part
+    of gnosh's own program:
+    - *The bench:* one program, `bench/benchtool`, with a command for each
+      script, built once per run by run.sh (`BENCHTOOL` names one built
+      before). Its output is the scripts' byte for byte (goldens in
+      bench/benchtool/testdata), down to the JSON the proxy sends
+      upstream. The bench's dry run passes its 685 checks; it had failed
+      13 since item 417, whose refusal of a foreground sleep of a minute
+      or more stopped its stand-in commands, which now sleep 50 seconds.
+    - *The audit* (`tools/audit`): carried.py, unseen.py and the similarity
+      audit's scripts are Go programs of the same names, commands, files
+      and columns; what of Python a number rests on (reading bytes that
+      are not UTF-8, whitespace and case, rounding, the order of ties,
+      difflib's matcher, the hashes the inventory stored) is done Python's
+      way. run.sh, run on the devbox from an empty folder on the second
+      audit's inputs (commit 1a1e947), wrote every recorded file byte for
+      byte, but for the order of text-matches.tsv's sentence rows (a
+      Python set's) and three lines that ran the audited tree's own
+      Python. The carried check passes on 0a3076d, the last tree its record
+      describes; on main its bench passes, and its table of files and
+      tools' section fail as they have since 15 November. CARRIED.md says
+      how the bench stands now: twelve of the scripts it brought are
+      commands of benchtool, and bench/benchtool/ is written fresh.
+    - *The box check's servers:* tools/dev/channel-webhook, elicit-server
+      and greet-server, which the one who runs the check builds and copies.
+    - *The generators:* internal/markdown/entity_gen.go reads HTML 4.01's
+      three entity sets, which are what Python's table held (the WHATWG
+      list differs for lang and rang), and writes entity.go as it was;
+      testdata/spec/gfm_extract.go writes the spec's examples as they
+      were.
+    - *The tests:* the sandbox tests run the test binary itself as the
+      program that opens a file or makes a socket.
+    How the ports were held to the scripts: the outputs recorded in the
+    repository and, where none was recorded, one run of the old scripts on
+    the development machine to make references; nowhere else.
+    What stays: gnosh's knowledge of Python as a language a model may run
+    in someone's project (the permission engine's reading of `python -c`,
+    noLocalBuilds' pytest, file types, language servers, doctor's list of
+    interpreters), which keeps Python in check rather than using it; and
+    the attribution of what came from Python projects (memsecret.go's
+    word list).
+    Found on the way, not done: gnosh's note that a command ran in the
+    sandbox looks for C's wording of a refusal ("Read-only file system",
+    case and all), so a Go program the model runs there gets no such note.
+
+434. **A question gnosh puts by itself gives way to the person's typing:
+    the prompt goes out whole.** Jae, 12 December 2026, of his chat on a
+    machine at home: "i told it to speed something up, it's not doing
+    it". Found in the code after his words; whether it is what happened
+    in his chat is not known. The question whether to install a newer
+    release is put as a turn that the person's own prompt started ends,
+    which is when they start to write their next prompt, and stays open
+    two minutes. Once the questions' guard had passed (0.4 s on the
+    screen, 0.6 s since the last key) it had every key: the letters of
+    the prompt were dropped, j and k moved its cursor, a digit chose,
+    and the Enter that was to send the prompt answered it. An Up pressed
+    for the history out of habit sent its cursor round from "Not now" to
+    "Skip", and a second Up on to "Yes", so that the Enter after it passed
+    the release over on the whole machine, or installed it. A test that
+    types "make it quicker" and Enter after a pause had it answer "Yes:
+    fetch gnosh 1.2.0 and install it" on the old code (its two k's moved
+    the cursor there), and the prompt never went out. The rulings:
+    - *Which questions give way:* one that neither the person nor the
+      model asked for (`app.QuestionData.ByItself`, read by a front end
+      through its method `GivesWay`): today the question about a release
+      that a turn's end puts. The one /update puts is the person's and
+      keeps the keys. So do the questions asked for the model's work,
+      which may also open while the person types (permission questions,
+      a sub-agent's in the background among them; the model's own; the
+      password question; an MCP server's form; the sandbox's question
+      about a host), and those that follow the person's own start or
+      command (trust, which model, which session, files from outside the
+      project; /cd, /model).
+    - *Giving way:* a key that types a character (no modifier but Shift;
+      digits and the space too), or a paste, closes such a question
+      unanswered, as had its time run out, and goes into the prompt box
+      as the first of the prompt; the rest and the Enter go there too.
+      Words brought into the box while the guard holds (a prompt brought
+      back with Up) close it as well. The front end answers
+      `app.GaveWay`, which for a release is "not now": the line that it
+      is out stands, and /update asks again. The scrollback says "closed
+      unanswered: you were typing". What is typed after such a close is
+      not taken back out of the box by a password question that follows
+      (`secretGap`).
+    - *Not put while the box holds text:* such a question that comes, or
+      whose turn comes behind another question, while the prompt box
+      holds text is not put, and is answered `app.NotPut`; the question
+      about a release is then put as a later turn of the person's own
+      ends.
+    - *What still answers it:* with nothing typed, the cursor keys and
+      Enter, as before, and Esc, which is not now. The cursor keys stop at
+      its ends (`menu.SelectOptions.NoWrap`, as on a permission
+      question), so an Up pressed for the history leaves it on "Not now"
+      and the Enter after it is not now. Its options carry no numbers,
+      and the line of its keys offers none
+      (`menu.SelectOptions.NoNumbers`): a digit there is typing.
+    - *The log:* gnosh.log says "gave way: …" or "not put: …" where it
+      says "answered: …" of any other question.
+    Not done: a gnosh of release 1.2.0 or before still puts the question
+    the old way, also the question about the release that brings this.
+    The plain front end, which reads lines, is as it was: a line that
+    begins with an answer's number or a yes or no answers the question
+    ("2 jobs fail" is the second answer, which for a release installs
+    it), and any other line is said to be no answer and is not sent.

@@ -834,6 +834,41 @@ which only the second release had a name like; publishing every release
 after the first under its place in the row; and the first line of the
 changes that says which version "gnosh 3" is.
 
+On 12 December 2026, on seeing a Python script that Claude had written to
+read a chat's file on one of his machines:
+
+> why are you using python. remove python from gnosh completely. i never want to use python remember that.
+
+and, while it was being done:
+
+> when ur done porting everything away from python (i don't want to see python again unless it's absolutely necessary), print out what happened. […]
+
+Set: gnosh holds no Python (`spec/DECISIONS.md` item 433). Claude's own:
+porting each tool to Go rather than dropping it; one program for the bench
+with a command for each script; holding every port to the scripts' output
+byte for byte, against the outputs the repository recorded and, where none
+was, against one run of the old scripts on the development machine; the
+HTML 4.01 entity sets as the entity table's source; the test binary as the
+program the sandbox tests run; the dry run's shorter sleeps; keeping the
+code that recognizes Python a model runs, and the attribution of what came
+from Python projects; and the tests.
+
+On 12 December 2026, of his chat on a machine at home:
+
+> i told it to speed something up, it's not doing it.
+
+Set: a question gnosh puts by itself gives way to his typing, and his
+prompt goes out whole (`spec/DECISIONS.md` item 434). Claude's own:
+reading the release question in the code as a way his words could have
+come about, without knowing that it did; that only a question nobody
+asked for gives way, while /update's and the model's keep the keys; that
+a paste and a prompt brought back with Up give way as typing does; that
+one that comes while his box holds words is put again at his next turn's
+end rather than dropped; the release question without numbers, since a
+digit there is typing; that its cursor keys stop at the ends, so an Up
+meant for the history stays on "Not now"; the words "closed unanswered:
+you were typing"; and the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude
