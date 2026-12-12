@@ -3,6 +3,7 @@ package sandbox
 import (
 	"bufio"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -272,18 +273,15 @@ func TestBubblewrapThroughLinks(t *testing.T) {
 
 // Under real bubblewrap, behind gnosh's filter (here the test binary), a
 // command may make no Unix socket, but a pair of its own, and an internet
-// one; every Unix socket let, it may. Skipped where bubblewrap or python3
-// cannot run.
+// one; every Unix socket let, it may. The command is the test binary too
+// (makeSockets), a program that makes its sockets itself. Skipped where
+// bubblewrap cannot run.
 func TestBubblewrapRefusesUnixSockets(t *testing.T) {
 	if st := Check(); !st.OK {
 		t.Skip(st.Why)
 	}
 	if !canFilter() {
 		t.Skip("no filter for this machine")
-	}
-	python, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("no python3")
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -294,25 +292,20 @@ func TestBubblewrapRefusesUnixSockets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	script := `import socket
-try:
-    socket.socket(socket.AF_UNIX); print("unix")
-except OSError as e:
-    print("no unix:", e.strerror)
-a, b = socket.socketpair(); print("pair")
-socket.socket(socket.AF_INET); print("inet")`
 	run := func(p Policy) string {
 		t.Helper()
-		argv, err := Wrap(p, work, []string{python, "-c", script})
+		argv, err := Wrap(p, work, []string{exe, makeSocketsWord})
 		if err != nil {
 			t.Fatal(err)
 		}
 		out, _ := exec.Command(argv[0], argv[1:]...).CombinedOutput()
 		return strings.TrimSpace(string(out))
 	}
-	p := Policy{Write: []string{work}, Temp: temp, Filter: exe}
-	if got := run(p); got != "no unix: Address family not supported by protocol\npair\ninet" {
-		t.Errorf("behind the filter: %q", got)
+	// (The test binary in sight in the sandbox, as the command: the
+	// sandbox shows it as the filter only while there is one.)
+	p := Policy{Write: []string{work}, Temp: temp, Filter: exe, Expose: []Exposed{{Path: exe}}}
+	if got, want := run(p), "no unix: "+syscall.EAFNOSUPPORT.Error()+"\npair\ninet"; got != want {
+		t.Errorf("behind the filter: %q, not %q", got, want)
 	}
 	p.AllUnixSockets = true
 	if got := run(p); !strings.HasPrefix(got, "unix\npair") {
@@ -445,8 +438,9 @@ func TestFilterThatCannotBePutOn(t *testing.T) {
 	}
 }
 
-// TestMain runs the test binary as the relay when bubblewrap starts it so,
-// as gnosh's own main does.
+// TestMain runs the test binary as the relay or the filter when bubblewrap
+// starts it so, as gnosh's own main does, and as the command that makes
+// sockets when a test starts it so.
 func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && os.Args[1] == RelayWord {
 		os.Exit(RelayMain(os.Args[2:]))
@@ -454,7 +448,37 @@ func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && os.Args[1] == FilterWord {
 		os.Exit(FilterMain(os.Args[2:]))
 	}
+	if len(os.Args) > 1 && os.Args[1] == makeSocketsWord {
+		os.Exit(makeSockets())
+	}
 	os.Exit(m.Run())
+}
+
+// makeSocketsWord is the first word that makes the test binary
+// makeSockets.
+const makeSocketsWord = "sandbox-test-make-sockets"
+
+// makeSockets makes a Unix socket, a pair of them and an internet socket,
+// and says which it could make: "unix" or "no unix: " and why, then "pair"
+// and "inet".
+func makeSockets() int {
+	if fd, err := syscall.Socket(syscall.AF_UNIX, syscall.SOCK_STREAM|syscall.SOCK_CLOEXEC, 0); err != nil {
+		fmt.Println("no unix:", err)
+	} else {
+		syscall.Close(fd)
+		fmt.Println("unix")
+	}
+	if _, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM|syscall.SOCK_CLOEXEC, 0); err != nil {
+		fmt.Println("no pair:", err)
+		return 1
+	}
+	fmt.Println("pair")
+	if _, err := syscall.Socket(syscall.AF_INET, syscall.SOCK_STREAM|syscall.SOCK_CLOEXEC, 0); err != nil {
+		fmt.Println("no inet:", err)
+		return 1
+	}
+	fmt.Println("inet")
+	return 0
 }
 
 // With a proxy, a sandboxed command reaches an allowed host through it

@@ -1,10 +1,12 @@
 package markdown
 
+//go:generate go run entity_gen.go -fetch
+
 // entities maps the name of a character reference, as in "&amp;", to the
 // text it stands for. These are the 252 named references of HTML 4.01
 // (section 24 of the W3C recommendation) and "apos". The table was written
-// out by entity_gen.py from the list in Python's html.entities module. A
-// name that is not here is shown as it was written.
+// out by entity_gen.go from the recommendation's three entity sets. A name
+// that is not here is shown as it was written.
 var entities = map[string]string{
 	"AElig":    "\u00c6",
 	"Aacute":   "\u00c1",

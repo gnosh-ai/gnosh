@@ -17,11 +17,15 @@ import (
 )
 
 // TestMain lets the test binary play a language server (fakeLSP) when a
-// test starts it as one.
+// test starts it as one, and a program that a sandboxed command runs
+// (sandboxJobs).
 func TestMain(m *testing.M) {
 	if os.Getenv("APPTEST_FAKE_LSP") == "1" {
 		fakeLSP(os.Stdin, os.Stdout)
 		os.Exit(0)
+	}
+	if len(os.Args) > 2 && os.Args[1] == sandboxJobWord {
+		os.Exit(runSandboxJob(os.Args[2]))
 	}
 	if len(os.Args) > 1 && os.Args[1] == sandbox.RelayWord {
 		// (The sandbox's relay is the program itself, as gnosh's main has

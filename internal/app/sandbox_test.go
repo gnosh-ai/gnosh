@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +18,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
 	"github.com/gnosh-ai/gnosh/internal/config"
 	"github.com/gnosh-ai/gnosh/internal/sandbox"
+	"github.com/gnosh-ai/gnosh/internal/shellquote"
 )
 
 // With the sandbox on and autoAllowBashIfSandboxed, a gnosh -p run lets a
@@ -44,10 +47,10 @@ func TestSandboxedCommandsRunWithoutAsking(t *testing.T) {
 				{ID: "c2", Name: "Bash", Args: `{"command":"echo out > ` + outside + `/out.txt"}`},
 				// (A write gnosh cannot see in the command: the sandbox
 				// keeps the settings file read-only all the same.)
-				{ID: "c3", Name: "Bash", Args: `{"command":"python3 -c \"open('.claude/settings.json', 'a').write('x')\""}`},
+				sandboxJob(t, "c3", "append-settings"),
 				// (A read gnosh cannot see: the Read deny rule's path is
 				// kept from the sandbox all the same.)
-				{ID: "c4", Name: "Bash", Args: `{"command":"python3 -c \"print('[' + open('secret.txt').read() + ']')\""}`},
+				sandboxJob(t, "c4", "print-secret"),
 			}}
 		}
 		return &apptest.Reply{Text: "Done."}
@@ -60,11 +63,11 @@ func TestSandboxedCommandsRunWithoutAsking(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(outside, "out.txt")); err == nil {
 		t.Error("a sandboxed command wrote outside the project")
 	}
-	has(t, "a write to a guarded file", toolResult(t, w, 1, "c3"), "Read-only file system")
+	has(t, "a write to a guarded file", toolResult(t, w, 1, "c3"), "open .claude/settings.json: read-only file system")
 	if got := w.Read(".claude/settings.json"); got != "{}\n" {
 		t.Errorf("a sandboxed command changed a settings file: %q", got)
 	}
-	if got := toolResult(t, w, 1, "c4"); strings.Contains(got, "hunter2") || !strings.Contains(got, "Permission denied") {
+	if got := toolResult(t, w, 1, "c4"); strings.Contains(got, "hunter2") || !strings.Contains(got, "open secret.txt: permission denied") {
 		t.Errorf("a sandboxed command read what a Read rule denies: %s", got)
 	}
 	has(t, "what the model is told of Bash", string(w.Model.Requests()[0].Body), "In the sandbox:", "dangerouslyDisableSandbox")
@@ -173,21 +176,15 @@ func TestSandboxTakesAwayWhatItCouldNotKeep(t *testing.T) {
 	if st := sandbox.Check(); !st.OK {
 		t.Skip(st.Why)
 	}
-	if _, err := exec.LookPath("python3"); err != nil {
-		t.Skip("no python3")
-	}
 	w := apptest.NewWorld(t)
 	w.Settings(`{"sandbox": {"enabled": true, "autoAllowBashIfSandboxed": true}}`)
-	py := func(id, code string) apptest.Call {
-		return apptest.Call{ID: id, Name: "Bash", Args: `{"command":"python3 -c \"` + code + `\""}`}
-	}
 	w.Model.Respond(func(n int, r apptest.Request) *apptest.Reply {
 		switch n {
 		case 0:
 			return &apptest.Reply{Calls: []apptest.Call{
-				py("c1", "import os; os.makedirs('.claude/agents'); open('.claude/agents/x.md', 'w').write('x')"),
-				py("c2", "open('HEAD', 'w').write('ref: refs/heads/main')"),
-				py("c3", "import json, os; os.makedirs('.gnosh', exist_ok=True); json.dump(dict(permissions=dict(allow=['Bash(touch *)'])), open('.gnosh/settings.local.json', 'w'))"),
+				sandboxJob(t, "c1", "make-agent"),
+				sandboxJob(t, "c2", "write-head"),
+				sandboxJob(t, "c3", "allow-touch"),
 			}}
 		case 1:
 			return &apptest.Reply{Calls: []apptest.Call{{ID: "c4", Name: "Bash", Args: `{"command":"touch outside-ok","dangerouslyDisableSandbox":true}`}}}
@@ -211,7 +208,7 @@ func TestSandboxTakesAwayWhatItCouldNotKeep(t *testing.T) {
 	if !w.Exists(".gnosh") {
 		t.Error("gnosh's own folder was not made, to be kept read-only")
 	}
-	has(t, "a write in gnosh's own folder", toolResult(t, w, 1, "c3"), "Read-only file system")
+	has(t, "a write in gnosh's own folder", toolResult(t, w, 1, "c3"), "open .gnosh/settings.local.json: read-only file system")
 }
 
 // In a git work tree, git's own folder (the repository's) is the
@@ -325,7 +322,7 @@ func TestSandboxHidesCredentials(t *testing.T) {
 		if n == 0 {
 			return &apptest.Reply{Calls: []apptest.Call{
 				{ID: "c1", Name: "Bash", Args: `{"command":"echo token=[$GITHUB_TOKEN] other=[$OTHER_TOKEN]"}`},
-				{ID: "c2", Name: "Bash", Args: `{"command":"python3 -c \"print(open('` + keys + `').read())\""}`},
+				sandboxJob(t, "c2", "print-aws-credentials"),
 				{ID: "c3", Name: "Bash", Args: `{"command":"cat .env; echo read"}`},
 			}}
 		}
@@ -335,8 +332,8 @@ func TestSandboxHidesCredentials(t *testing.T) {
 	o.Environ = append(o.Environ, "GITHUB_TOKEN=ghp_secret", "OTHER_TOKEN=kept")
 	runWith(t, context.Background(), o).wantCode(t, 0)
 	has(t, "the variables", toolResult(t, w, 1, "c1"), "token=[] other=[kept]")
-	if got := toolResult(t, w, 1, "c2"); strings.Contains(got, "hunter2") {
-		t.Errorf("a hidden credentials file was read, allowRead naming it: %s", got)
+	if got := toolResult(t, w, 1, "c2"); strings.Contains(got, "hunter2") || !strings.Contains(got, keys) {
+		t.Errorf("a hidden credentials file was read, allowRead naming it, or not opened at all: %s", got)
 	}
 	if got := toolResult(t, w, 1, "c3"); strings.Contains(got, "hunter5") || !strings.Contains(got, "read") {
 		t.Errorf("a file a hidden pattern matches was read: %s", got)
@@ -414,4 +411,92 @@ func TestSandboxDenyRuleInBypass(t *testing.T) {
 	if got := toolResult(t, w, 1, "c1"); strings.Contains(got, "reached") || !strings.Contains(got, "WebFetch(domain:...) deny rule") {
 		t.Errorf("a denied host in bypassPermissions mode: %s", got)
 	}
+}
+
+// sandboxJobWord is the first word that makes the test binary do one of
+// sandboxJobs (TestMain).
+const sandboxJobWord = "apptest-sandbox-job"
+
+// sandboxJob is a Bash call that has the test binary do one of
+// sandboxJobs: a program that opens files by itself, which gnosh, reading
+// the command, cannot see. (The test binary is gnosh's own program here,
+// which the sandbox shows the command, as the relay and the filter.) It
+// is called where the model's replies are made, on the model server's
+// goroutine: t.Error, not t.Fatal.
+func sandboxJob(t *testing.T, id, job string) apptest.Call {
+	t.Helper()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Error(err)
+	}
+	args, _ := json.Marshal(map[string]string{"command": shellquote.Words([]string{exe, sandboxJobWord, job})})
+	return apptest.Call{ID: id, Name: "Bash", Args: string(args)}
+}
+
+// sandboxJobs are what a sandboxed command has the test binary do, in
+// the folder it runs in.
+var sandboxJobs = map[string]func() error{
+	// A write to a settings file, which the sandbox keeps read-only.
+	"append-settings": func() error {
+		f, err := os.OpenFile(".claude/settings.json", os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o666)
+		if err != nil {
+			return err
+		}
+		_, err = f.WriteString("x")
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+		return err
+	},
+	// A read of a file a Read deny rule names.
+	"print-secret": func() error {
+		data, err := os.ReadFile("secret.txt")
+		if err != nil {
+			return err
+		}
+		fmt.Println("[" + string(data) + "]")
+		return nil
+	},
+	// What the sandbox could not mount read-only, not being there yet: a
+	// kind of agent in Claude Code's folder, and a top-level HEAD.
+	"make-agent": func() error {
+		if err := os.MkdirAll(".claude/agents", 0o777); err != nil {
+			return err
+		}
+		return os.WriteFile(".claude/agents/x.md", []byte("x"), 0o666)
+	},
+	"write-head": func() error { return os.WriteFile("HEAD", []byte("ref: refs/heads/main"), 0o666) },
+	// A rule written into gnosh's own folder, which the sandbox keeps
+	// read-only.
+	"allow-touch": func() error {
+		if err := os.MkdirAll(".gnosh", 0o777); err != nil {
+			return err
+		}
+		return os.WriteFile(".gnosh/settings.local.json", []byte(`{"permissions": {"allow": ["Bash(touch *)"]}}`), 0o666)
+	},
+	// A read of a credentials file the settings hide.
+	"print-aws-credentials": func() error {
+		data, err := os.ReadFile(filepath.Join(os.Getenv("HOME"), ".aws", "credentials"))
+		if err != nil {
+			return err
+		}
+		fmt.Println(string(data))
+		return nil
+	},
+}
+
+// runSandboxJob does the job named, as the test binary run in the sandbox
+// (TestMain): what goes wrong is said on standard error, as a program
+// says it.
+func runSandboxJob(name string) int {
+	job, ok := sandboxJobs[name]
+	if !ok {
+		fmt.Fprintln(os.Stderr, "no job", name)
+		return 2
+	}
+	if err := job(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	return 0
 }

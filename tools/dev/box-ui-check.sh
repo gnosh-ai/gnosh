@@ -102,26 +102,26 @@
 #   leftover    the model starts a process that lets go of its output
 #               (sleep 321 >/dev/null 2>&1 &); the result says it was left
 #               running, and /exit stops it (permissions skipped)
-#   relay       a channel that relays permission questions (python3
-#               tools/dev/channel-webhook.py, copied to ~/newgnosh-test):
-#               the question about a Write goes to it, and "yes <id>"
-#               posted to it answers the question at the terminal
+#   relay       a channel that relays permission questions
+#               (tools/dev/channel-webhook, in ~/newgnosh-test): the
+#               question about a Write goes to it, and "yes <id>" posted
+#               to it answers the question at the terminal
 #   focus       focus view (viewMode "focus"): the model reads notes.txt and
 #               counts its lines with a command, and the two calls are one
 #               line, "Read 1 file, ran 1 command"; /focus turns it off
-#   elicit      an MCP server (python3 tools/dev/elicit-server.py, copied to
-#               ~/newgnosh-test) asks where to deploy in the middle of its
-#               tool's call: the form stands under its message, and EU West
-#               and Yes are picked (permissions skipped)
+#   elicit      an MCP server (tools/dev/elicit-server, in ~/newgnosh-test)
+#               asks where to deploy in the middle of its tool's call: the
+#               form stands under its message, and EU West and Yes are
+#               picked (permissions skipped)
 #   agenthook   a Stop hook of type agent: its sub-agent looks for done.txt,
 #               which is not there, so the model is sent back to write it;
 #               then the hook finds it, and the turn ends (permissions
 #               skipped)
 #   agentmcp    a kind of sub-agent, greeter, whose definition writes an MCP
-#               server of its own (python3 tools/dev/greet-server.py, copied
-#               to ~/newgnosh-test): the model hands it the greeting, it
-#               calls the server's greet, and the session's model never has
-#               that tool (permissions skipped)
+#               server of its own (tools/dev/greet-server, in
+#               ~/newgnosh-test): the model hands it the greeting, it calls
+#               the server's greet, and the session's model never has that
+#               tool (permissions skipped)
 #   cd          a turn, then /cd to a folder of its own whose settings wait
 #               for trust (said yes to) and whose GNOSH.md holds a codeword:
 #               gnosh starts again there, and the model is asked where it
@@ -193,6 +193,13 @@
 #   notebook    (acceptEdits) the model reads sums.ipynb (cells, ids,
 #               outputs) and changes its code cell with NotebookEdit
 #
+# The channel, relay, elicit and agentmcp scenarios start a small program of
+# tools/dev, built for the box and copied to ~/newgnosh-test on it first
+# (GOARCH the box's own):
+#
+#	GOOS=linux GOARCH=amd64 go build -o newgnosh-test/ ./tools/dev/channel-webhook ./tools/dev/elicit-server ./tools/dev/greet-server
+#	ssh ai-remote mkdir -p newgnosh-test && scp newgnosh-test/* ai-remote:newgnosh-test/
+#
 # The full interface is tested in CI with a scripted model; this is the
 # look at it with a real one, which is how a model writing gnosh's tags
 # into its own reply was found.
@@ -206,8 +213,19 @@ opts=""
 cols=110
 rows=40
 base=http://127.0.0.1:8080
+modelid=qwen/qwen3.8-27b
+gone=""
+gonemodel=""
 case "$scenario" in
-basic | mention | config | fork | forkgrant | model | transcript | restart | keys | bgsession | invisible | cache | cron | selfloop | shelltab | agents | fallback | subask | trustmcp | trusttype | rewindsum | rewindsumb | imports) ;;
+basic | mention | config | fork | forkgrant | model | transcript | restart | keys | bgsession | invisible | cache | cron | selfloop | shelltab | agents | subask | trustmcp | trusttype | rewindsum | rewindsumb | imports) ;;
+fallback)
+	# The session's model is on a server that is not there; the fallback
+	# is the box's own Qwen.
+	modelid=gone/qwen3.8-27b
+	gone=', "gone": { "type": "llamacpp", "baseUrl": "http://127.0.0.1:9", "listModels": false }'
+	gonemodel=', "gone/qwen3.8-27b": { "name": "Qwen on a box that is down", "contextWindow": 262144 }'
+	hooks='"fallbackModel": "qwen/qwen3.8-27b",'
+	;;
 bgfail) flags="agents" ;;
 short) cols=70 rows=12 ;;
 notebook) flags="--permission-mode acceptEdits" ;;
@@ -268,9 +286,9 @@ EOF
 chmod 755 "$T/config/gnosh/wake.sh"
 cat > "$T/config/gnosh/gnosh.json" <<EOF
 {
-  "providers": { "qwen": { "type": "llamacpp", "baseUrl": "$base", "listModels": false } },
-  "models": { "qwen/qwen3.8-27b": { "name": "Qwen 3.8 27B", "contextWindow": 262144 } },
-  "model": { "id": "qwen/qwen3.8-27b", "thinking": false },
+  "providers": { "qwen": { "type": "llamacpp", "baseUrl": "$base", "listModels": false }$gone },
+  "models": { "qwen/qwen3.8-27b": { "name": "Qwen 3.8 27B", "contextWindow": 262144 }$gonemodel },
+  "model": { "id": "$modelid", "thinking": false },
   "options": { $opts"requestTimeout": 900 },
   $hooks
   "statusLine": { "type": "command", "command": "$T/config/gnosh/statusline.sh", "padding": 1 }
@@ -319,34 +337,20 @@ SH
 	chmod 755 "$T/config/gnosh/files.sh"
 fi
 if [ "$scenario" = channel ] || [ "$scenario" = relay ]; then
-	# The webhook channel (tools/dev/channel-webhook.py), copied to
-	# ~/newgnosh-test before this runs; for relay it takes the permission
-	# questions too, and writes them to questions.log.
-	[ -f "$HOME/newgnosh-test/channel-webhook.py" ] || { echo "box-ui-check: copy tools/dev/channel-webhook.py to ~/newgnosh-test first" >&2; exit 2; }
+	# The webhook channel (tools/dev/channel-webhook), in ~/newgnosh-test
+	# before this runs; for relay it takes the permission questions too,
+	# and writes them to questions.log.
+	[ -x "$HOME/newgnosh-test/channel-webhook" ] || { echo "box-ui-check: build tools/dev/channel-webhook into ~/newgnosh-test first (see the top of this script)" >&2; exit 2; }
 	asked=""
 	[ "$scenario" = relay ] && asked=", \"$T/questions.log\""
-	printf '{"mcpServers": {"hook": {"command": "python3", "args": ["%s", "18788", "%s"%s]}}}\n' "$HOME/newgnosh-test/channel-webhook.py" "$T/replies.log" "$asked" > "$T/config/gnosh/mcp.json"
-fi
-if [ "$scenario" = fallback ]; then
-	# The session's model is on a server that is not there; the fallback
-	# is the box's own Qwen.
-	python3 - "$T/config/gnosh/gnosh.json" <<'PY'
-import json, sys
-p = sys.argv[1]
-c = json.load(open(p))
-c["providers"]["gone"] = {"type": "llamacpp", "baseUrl": "http://127.0.0.1:9", "listModels": False}
-c["models"]["gone/qwen3.8-27b"] = {"name": "Qwen on a box that is down", "contextWindow": 262144}
-c["model"]["id"] = "gone/qwen3.8-27b"
-c["fallbackModel"] = "qwen/qwen3.8-27b"
-json.dump(c, open(p, "w"), indent=2)
-PY
+	printf '{"mcpServers": {"hook": {"command": "%s", "args": ["18788", "%s"%s]}}}\n' "$HOME/newgnosh-test/channel-webhook" "$T/replies.log" "$asked" > "$T/config/gnosh/mcp.json"
 fi
 if [ "$scenario" = elicit ]; then
-	[ -f "$HOME/newgnosh-test/elicit-server.py" ] || { echo "box-ui-check: copy tools/dev/elicit-server.py to ~/newgnosh-test first" >&2; exit 2; }
-	printf '{"mcpServers": {"elicit": {"command": "python3", "args": ["%s", "%s"]}}}\n' "$HOME/newgnosh-test/elicit-server.py" "$T/elicit.log" > "$T/config/gnosh/mcp.json"
+	[ -x "$HOME/newgnosh-test/elicit-server" ] || { echo "box-ui-check: build tools/dev/elicit-server into ~/newgnosh-test first (see the top of this script)" >&2; exit 2; }
+	printf '{"mcpServers": {"elicit": {"command": "%s", "args": ["%s"]}}}\n' "$HOME/newgnosh-test/elicit-server" "$T/elicit.log" > "$T/config/gnosh/mcp.json"
 fi
 if [ "$scenario" = agentmcp ]; then
-	[ -f "$HOME/newgnosh-test/greet-server.py" ] || { echo "box-ui-check: copy tools/dev/greet-server.py to ~/newgnosh-test first" >&2; exit 2; }
+	[ -x "$HOME/newgnosh-test/greet-server" ] || { echo "box-ui-check: build tools/dev/greet-server into ~/newgnosh-test first (see the top of this script)" >&2; exit 2; }
 	mkdir -p "$T/config/gnosh/agents"
 	cat > "$T/config/gnosh/agents/greeter.md" <<EOF
 ---
@@ -354,8 +358,8 @@ name: greeter
 description: Greets people by name with its greet tool. Hand it any greeting to make.
 mcpServers:
   - greet:
-      command: python3
-      args: ["$HOME/newgnosh-test/greet-server.py", "$T/greet.log"]
+      command: "$HOME/newgnosh-test/greet-server"
+      args: ["$T/greet.log"]
 ---
 You greet people. Call your greet tool with the person's name, and report exactly what it answered.
 EOF
@@ -497,7 +501,14 @@ case "$scenario" in
 bgfail)
 	# (The view is on: it finds the runs as they start.)
 	bg() { $envs TERM=dumb "$bin" --bg -y --name "$1" "$2" < /dev/null 2>&1 | sed -n 's/^gnosh: backgrounded · \([^ ]*\) .*/\1/p'; }
-	pidof_run() { $envs TERM=dumb "$bin" agents --json < /dev/null 2>/dev/null | python3 -c "import sys,json; print(next((r.get('pid',0) for r in json.load(sys.stdin) if r['id']=='$1'), 0))"; }
+	# (A run's pid from gnosh agents --json, 0 for none: a list of objects
+	# indented two spaces, each key on a line of its own, "id" first.)
+	pidof_run() {
+		$envs TERM=dumb "$bin" agents --json < /dev/null 2>/dev/null | awk -v id="$1" '
+			/^    "id": / { this = ($0 == "    \"id\": \"" id "\",") }
+			this && /^    "pid": / { sub(/^    "pid": /, ""); sub(/,$/, ""); print; found = 1; exit }
+			END { if (!found) print 0 }'
+	}
 	bg fine "Say only the word ok." > /dev/null
 	killed=$(bg killed "Run exactly this with the Bash tool, in the foreground: sleep 37. Then say done.")
 	termed=$(bg termed "Run exactly this with the Bash tool, in the foreground: sleep 37. Then say done.")
