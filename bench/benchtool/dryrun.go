@@ -170,15 +170,18 @@ func scripts(solved string) (map[string]dryScript, error) {
 		// A plan and its names: two requests, one of them a side request.
 		"planned": {task: "rename", check: notDone, replies: [][]scriptReply{planned},
 			mem: kv("Todo", 1), memShow: []string{"rename the module"}},
-		// A command that outlasts the wall cap.
+		// A command that outlasts the wall cap. It sleeps for less than a
+		// minute: gnosh refuses a command that sleeps a minute or more in
+		// the foreground (longSleep, internal/app/tools.go), and the model
+		// would be asked again at once.
 		"sleeper": {task: "rename", check: notDone,
-			replies: [][]scriptReply{{calling(call("Bash", "command", "sleep 300")), text("This reply is never asked for.")}},
+			replies: [][]scriptReply{{calling(call("Bash", "command", "sleep 50")), text("This reply is never asked for.")}},
 			stopped: true, mem: none},
 		// The two-session task with a command in its first session that
 		// outlasts the cap on the whole run: the second is never started.
 		"sleeper2": {task: "continue", check: "FAIL: 0/6 changes done", check1: "FAIL: 0/6 changes done",
 			replies: [][]scriptReply{
-				{calling(call("Bash", "command", "sleep 300")), text("This reply is never asked for.")},
+				{calling(call("Bash", "command", "sleep 50")), text("This reply is never asked for.")},
 				{text("Nor is this one.")}},
 			stopped: true, mem: none},
 		// The two-session task with its second prompt given to a new session.
