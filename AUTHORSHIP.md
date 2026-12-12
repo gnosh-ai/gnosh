@@ -823,6 +823,17 @@ form 2 of the handover, with form 1 still taken over so that his machines'
 releases hand over to it; the message for a command on another machine;
 and the tests.
 
+Asked whether to make release 1.2.0 with it, so that his machines offer it:
+
+> sure.
+
+Set: the release, and before it a fix of how releases are published
+(`spec/DECISIONS.md` item 432). Claude's own: seeing that his machines,
+still on the first release, would look for 1.2.0 under the name `v3`,
+which only the second release had a name like; publishing every release
+after the first under its place in the row; and the first line of the
+changes that says which version "gnosh 3" is.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

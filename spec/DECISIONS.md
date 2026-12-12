@@ -7530,3 +7530,19 @@ or kept with the reason said (27).
     Not done: the restart that brings a session onto this build is made by
     the build it runs, so a session of release 1.0.0 or 1.1.0 waits for a
     Monitor that one last time, or for /tasks stop.
+
+432. **Every release after the first is published under its place in the
+    row as well: v2, v3 and on.** Jae, 12 December 2026, asked whether to
+    make release 1.2.0 for item 431 minutes after 1.1.0 came out: "sure.".
+    Item 423 published the second release under the name `v2` too,
+    because the gnosh of the first release fetches a release from a
+    release named for its place in the row, and held that later ones need
+    no second name, since by then a gnosh reads versions. That holds only
+    for a machine that took the second release before the third was out:
+    his three machines ran the first release when 1.2.0 was to follow
+    1.1.0, and each would have seen "gnosh 3" as the newest, asked for it
+    and found no `v3` to fetch it from. So the release workflow publishes
+    every release after the first under `v<place>` as well, with the same
+    files and not marked newest, and every `release.json` after the first
+    says in its first change that the gnosh of the first release shows it
+    as "gnosh <place>".

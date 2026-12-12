@@ -82,9 +82,7 @@ last=$(tail -n 1 "$work/before" | cut -d' ' -f2)
 
 # What the release has that the one before it had not, for release.json.
 if [ -n "$last" ]; then
-	if [ "$count" = 2 ]; then
-		echo "This is gnosh $version. The gnosh of the first release knows a release by a whole number only, and shows this one as \"gnosh 2\"." >"$work/changes"
-	fi
+	echo "This is gnosh $version. The gnosh of the first release knows a release by a whole number only, and shows this one as \"gnosh $count\"." >"$work/changes"
 	git log --format=%s "$last..$commit" >>"$work/changes"
 else
 	echo "The first release of gnosh." >"$work/changes"
