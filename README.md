@@ -392,7 +392,8 @@ the project's files whose paths hold the word, as Claude Code's `@` does),
 and a line that
 begins with `!` is a command of your own: the model answers what it printed
 (with `"options": {"respondToBashCommands": false}` it waits for your next
-prompt instead), Up brings it back in the folder's later sessions, and Tab
+prompt instead), Up brings it back in its session and Ctrl+R in the folder's
+other sessions too (Up walks the session's own prompts only), and Tab
 offers the commands you ran before that begin with what you typed, the
 programs on the PATH where a command goes (also after `&&`, `;` or `|`), and
 files anywhere else. With nothing after them, `/model`,

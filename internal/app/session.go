@@ -2037,8 +2037,12 @@ func (c *controls) Background(callID, tool string) bool {
 // Withdraw takes one of the person's queued prompts off the queue.
 func (c *controls) Withdraw(id string) (agent.Prompt, bool) { return c.cur().agent.Withdraw(id) }
 
-// History returns the prompts the person sent from this folder.
+// History returns the prompts the person sent in this session.
 func (c *controls) History() []string { return c.cur().promptHistory() }
+
+// OtherHistory returns the prompts the person sent in the folder's other
+// sessions.
+func (c *controls) OtherHistory() []string { return c.cur().otherHistory() }
 
 // Shell runs a command line of the person's own.
 func (c *controls) Shell(command string) error { return c.cur().shellLine(command) }

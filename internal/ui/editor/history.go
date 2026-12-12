@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 
@@ -97,18 +98,16 @@ func (e *Editor) Sent() []string {
 	return out
 }
 
-// SetSearchHistory gives the editor a wider list for Ctrl+R to search
-// than the one Up and Down walk (Claude Code searches the prompts of
-// every project), oldest first. Nil means search the same list.
+// SetSearchHistory gives the editor prompts from elsewhere (the other
+// sessions of the folder, say), oldest first, for Ctrl+R to search as well
+// as the ones Up and Down walk, and as older than all of those: a search
+// finds the box's own history first, the prompts sent since included, and
+// then these. Up and Down never reach them. Nil means none.
 func (e *Editor) SetSearchHistory(prompts []Draft) {
 	if e.srch != nil {
 		e.cancelSearch()
 	}
-	if prompts == nil {
-		e.found = nil
-		return
-	}
-	e.found = make([]entry, 0, len(prompts))
+	e.found = nil
 	for _, d := range prompts {
 		if t := internalOf(d); strings.TrimSpace(plain(t)) != "" {
 			e.found = append(e.found, entry{text: t})
@@ -236,11 +235,14 @@ func (e *Editor) stash() Result {
 // the entry found, and goes back to what it held if the search is given
 // up.
 type search struct {
-	query  string
-	list   []entry // what is searched, oldest first
-	own    bool    // list is the editor's own history, the one Up walks
-	idx    int     // the entry shown, or -1 when the box shows what it held
-	failed bool    // the last look found nothing
+	query string
+	list  []entry // what is searched, oldest first
+	// base is where the editor's own history, the one Up walks, begins
+	// in list: entry i of list is entry i-base of it from there on, and
+	// before it come the prompts from elsewhere (SetSearchHistory).
+	base   int
+	idx    int  // the entry shown, or -1 when the box shows what it held
+	failed bool // the last look found nothing
 	lower  map[int]string
 
 	// What the box held when the search opened.
@@ -252,9 +254,13 @@ type search struct {
 // openSearch opens the history search.
 func (e *Editor) openSearch() {
 	e.comp = nil
-	s := &search{list: e.hist, own: true, idx: -1, lines: e.lines, cur: e.cur, top: e.top}
-	if e.found != nil {
-		s.list, s.own = e.found, false
+	s := &search{list: e.hist, idx: -1, lines: e.lines, cur: e.cur, top: e.top}
+	if len(e.found) > 0 {
+		// A copy: the own history may grow while the search is open (a
+		// queued prompt goes out), and entries are never taken out of
+		// it, so the places in the copy stay right.
+		s.list = append(slices.Clip(e.found), e.hist...)
+		s.base = len(e.found)
 	}
 	e.srch = s
 }
@@ -278,11 +284,11 @@ func (e *Editor) acceptSearch() {
 	}
 	found := s.list[s.idx].text
 	e.cancelSearch()
-	if s.own {
+	if own := s.idx - s.base; own >= 0 {
 		// Up and Down go on from the entry found, which is shown as it
 		// is in the history, whatever was made of it earlier.
-		delete(e.kept, s.idx)
-		e.show(s.idx)
+		delete(e.kept, own)
+		e.show(own)
 		return
 	}
 	e.replaceAll(found, -1)

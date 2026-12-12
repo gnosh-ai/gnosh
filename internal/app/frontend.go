@@ -231,11 +231,16 @@ type SessionControls interface {
 	// whose command has not started yet (its permission is checked, its
 	// PreToolUse hooks run) goes to the background as it starts.
 	Background(callID, tool string) bool
-	// History returns the prompts the person sent from this folder, in
-	// earlier sessions and in this one, the oldest first: what Up and a
-	// search of the history reach. It reads the folder's most recent
-	// sessions and may take a moment, so it is asked once.
+	// History returns the prompts the person sent in this session, the
+	// oldest first: what Up walks, and what a search of the history
+	// finds first. It is asked once, as the session is opened.
 	History() []string
+	// OtherHistory returns the prompts the person sent in the folder's
+	// other sessions (its most recent ones), the oldest first: what a
+	// search of the history (Ctrl+R) reaches beyond this session's own.
+	// Up does not walk them. It reads those sessions and may take a
+	// moment, so it is asked once, as the session is opened.
+	OtherHistory() []string
 	// Withdraw takes one prompt of the person's that waits for its turn
 	// off the queue, by the id Submit returned, and returns it for
 	// editing. It reports false when the prompt no longer waits.

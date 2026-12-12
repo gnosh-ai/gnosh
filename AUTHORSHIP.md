@@ -771,6 +771,25 @@ the session works on its own: the request that follows a stopped one names
 the slot the stopped one was in (`spec/DECISIONS.md` item 428). Claude's
 own: all of it.
 
+On 11 December 2026, of his chat on a machine at home:
+
+> ssh ai2... when i type 'up' it doesn't show my last prompt, it shows something else.
+
+and, of Claude Code's Up, on 29 November 2026:
+
+> when i press up on a session, it shows me lines from other sessions. can you fix it?
+
+> why would claude do that tho? can you patch it?
+
+Set: Up walks the session's own prompts only, and a search of the history
+(Ctrl+R) finds them first and the folder's other sessions' after them
+(`spec/DECISIONS.md` item 429). His: that Up stays in its session. Claude's
+own: the cause (a session taken up again, as a /restart takes it, while
+another session of its folder had been written to since); keeping the
+other sessions within reach of the search rather than dropping them; that
+the search finds the session's own first, those sent since included; and
+the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

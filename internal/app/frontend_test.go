@@ -191,9 +191,10 @@ func textOf(e *agent.ToolEndEvent) string {
 }
 
 // What else an interface asks of the session's controls: the prompts of
-// earlier sessions of the folder, one queued prompt taken back, what the
-// commands are, the facts a feature and the session have for a status
-// line, and what a permission question says of itself.
+// the session (for Up) and of the folder's earlier sessions (for the
+// search alone), one queued prompt taken back, what the commands are, the
+// facts a feature and the session have for a status line, and what a
+// permission question says of itself.
 func TestControlsForAnInterface(t *testing.T) {
 	w := apptest.NewWorld(t, apptest.Reply{Text: "one"}, apptest.Reply{Text: "two"})
 	run(t, w, "-p", "an earlier prompt").wantCode(t, 0)
@@ -215,7 +216,7 @@ func TestControlsForAnInterface(t *testing.T) {
 			}, nil
 		},
 	}
-	var history, later []string
+	var history, later, others, othersLater []string
 	var taken agent.Prompt
 	var took, again bool
 	var queued []agent.QueuedPrompt
@@ -223,6 +224,7 @@ func TestControlsForAnInterface(t *testing.T) {
 	var facts map[string]string
 	front, r := attach(t, w, func(o *Options) { o.Features = []Feature{feature} }, func(ctx context.Context, c SessionControls, f *scripted) int {
 		history = c.History()
+		others = c.OtherHistory()
 		info = c.Info()
 		facts = c.Status()
 		if _, err := c.Submit(agent.Prompt{Text: "now this"}); err != nil {
@@ -238,6 +240,7 @@ func TestControlsForAnInterface(t *testing.T) {
 		close(hold)
 		_ = c.Wait(ctx)
 		later = c.History()
+		othersLater = c.OtherHistory()
 
 		// A question, answered yes with a word for the model.
 		c.Submit(agent.Prompt{Text: "make the file"})
@@ -251,11 +254,18 @@ func TestControlsForAnInterface(t *testing.T) {
 	}, "-n", "Nightly")
 	r.wantCode(t, 0)
 
-	if got := strings.Join(history, " | "); got != "an earlier prompt | another one" {
-		t.Errorf("the history at the start: %q", got)
+	// Up stays in the session: a new one has nothing to walk yet, and the
+	// folder's earlier sessions are for the search.
+	if len(history) != 0 {
+		t.Errorf("the history at the start: %q", history)
 	}
-	if got := strings.Join(later, " | "); got != "an earlier prompt | another one | now this | queued two" {
+	if got := strings.Join(later, " | "); got != "now this | queued two" {
 		t.Errorf("the history later: %q", got)
+	}
+	for _, o := range [][]string{others, othersLater} {
+		if got := strings.Join(o, " | "); got != "an earlier prompt | another one" {
+			t.Errorf("the other sessions' prompts: %q", got)
+		}
 	}
 	if !took || taken.Text != "queued one" || again {
 		t.Errorf("Withdraw gave %+v, %v, and again %v", taken, took, again)

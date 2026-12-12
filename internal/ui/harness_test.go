@@ -571,6 +571,23 @@ type controls struct {
 	// agentsRunning is what each says it stopped.
 	agentsStopped int
 	agentsRunning int
+	// history answers History (the session's prompts from before it was
+	// opened here) and others OtherHistory (the folder's other sessions').
+	history, others []string
+}
+
+// History is the session's earlier prompts as a test set them.
+func (c *controls) History() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.history)
+}
+
+// OtherHistory is the folder's other sessions' prompts as a test set them.
+func (c *controls) OtherHistory() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.others)
 }
 
 // StopBackgroundAgents counts its calls.

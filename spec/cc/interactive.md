@@ -116,6 +116,10 @@ Vim editing (`editorMode: "vim"`: NORMAL / INSERT / VISUAL modes) is P2.
 - `!` history expansion is off.
 - Stored in `history.jsonl` in the config directory (`sessions.md`).
 
+gnosh differs here on Jae's word: Up walks the session's own prompts only,
+and Ctrl+R reaches the folder's other sessions after them
+(`spec/DECISIONS.md` 429).
+
 ### 2.5 `@` mentions
 
 - Typing `@` opens path completion; Tab or Enter accepts.

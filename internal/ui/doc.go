@@ -363,9 +363,13 @@
 //   - shell lines ("!"): a method Shell(command string) error.
 //   - Ctrl+B, and the part of Ctrl+Enter that moves commands aside: a
 //     method Background(callID, tool string) bool.
-//   - the prompts of earlier sessions in the history: a method
-//     History() []string (oldest first). Without it, Up and Ctrl+R reach
-//     this session's prompts only.
+//   - the session's prompts from before the interface opened it (a
+//     session taken up again) in the history: a method History() []string
+//     (oldest first). Without it, Up and Ctrl+R reach the prompts sent
+//     since.
+//   - the folder's other sessions in the history search: a method
+//     OtherHistory() []string (oldest first), which Ctrl+R searches after
+//     the session's own prompts. Up never walks them.
 //   - Alt+Up: a method Withdraw(id string) (agent.Prompt, bool).
 //   - Esc Esc in an empty box and /rewind: a method RewindPoints()
 //     []app.RewindPoint for the list; going back is the command

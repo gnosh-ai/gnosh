@@ -7434,3 +7434,34 @@ or kept with the reason said (27).
     seen it, in a conversation whose place is not known (the first seconds
     of a session's first request), is followed as before; so is a prompt
     suggestion that gave way, whose slot the server lets go at once.
+
+429. **Up walks the session's own prompts; the search reaches the folder's
+    other sessions after them.** Jae, 11 December 2026, of his chat on a
+    machine at home: "when i type 'up' it doesn't show my last prompt, it
+    shows something else"; and on 29 November, of Claude Code's Up, which
+    goes on into the folder's other sessions once a session's own lines
+    are done: "it shows me lines from other sessions. can you fix it?",
+    then "why would claude do that tho? can you patch it?". Up walked the
+    prompts of the folder's twenty most recent sessions, read once as a
+    session is opened, the session written to last nearest. A session
+    taken up again by its id, as a /restart takes it, after another
+    session of its folder had been written to (a run of `gnosh -p` there,
+    a /fork, another chat) showed that session's last prompt on the first
+    Up, not the person's own. A test that takes a session up again after
+    another one was written to had the other's prompt last on the old
+    code. The rulings:
+    - *Up* walks the prompts this session holds, its "!" lines among them,
+      and those sent since; nothing of another session. A new session has
+      nothing on Up until its first prompt.
+    - *Ctrl+R* searches the session's own first, the ones sent since
+      included, and then the prompts of the folder's other sessions (the
+      twenty most recent, read as the session is opened:
+      `SessionControls.OtherHistory`). A line of another session taken
+      from the search is a draft; Up goes on into the session's own
+      from it.
+    - Claude Code's Up goes on into the folder's other sessions after the
+      session's own (`spec/cc/interactive.md` 2.4). It is not followed:
+      his words above are the ruling.
+    Not done: after /clear, which opens a new session, Up has nothing
+    until the next prompt, where Claude Code's brings the cleared
+    session's lines; the search has them.

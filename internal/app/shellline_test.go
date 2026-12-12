@@ -11,8 +11,9 @@ import (
 )
 
 // The person's command lines behind "!" are in the prompt history, with
-// the "!", in the session that ran them and in the folder's later ones; a
-// prompt sent with a blank before its "!" stays a prompt there. With
+// the "!": the one Up walks in the session that ran them, and the one the
+// search reaches in the folder's later sessions; a prompt sent with a
+// blank before its "!" stays a prompt there. With
 // respondToBashCommands off, the model does not answer a command when it
 // ends: the command and what it printed are put in the conversation at
 // once, before the next prompt, which the model then answers.
@@ -59,15 +60,19 @@ func TestShellLinesInTheHistoryAndUnanswered(t *testing.T) {
 	}
 
 	// A later session of the folder.
-	var later []string
+	var later, others []string
 	_, r = attach(t, w, nil, func(ctx context.Context, c SessionControls, f *scripted) int {
 		later = c.History()
+		others = c.OtherHistory()
 		c.Quit("prompt_input_exit")
 		return 0
 	})
 	r.wantCode(t, 0)
-	if got := strings.Join(later, " | "); got != "!echo hello from the person | what did it say? |  !not a command" {
-		t.Errorf("the history of a later session: %q", got)
+	if len(later) != 0 {
+		t.Errorf("Up in a later session walks another session's lines: %q", later)
+	}
+	if got := strings.Join(others, " | "); got != "!echo hello from the person | what did it say? |  !not a command" {
+		t.Errorf("what the search reaches in a later session: %q", got)
 	}
 }
 
@@ -126,5 +131,34 @@ func TestPersonsGnokeyPasswordIsNotKept(t *testing.T) {
 	}
 	if n := len(w.Model.Requests()); n != 0 {
 		t.Errorf("the model was sent %d requests", n)
+	}
+}
+
+// Up walks the session's own prompts, also in a session taken up again by
+// its id (as a /restart does) after another session of the folder was
+// written to: Jae's chat on a machine at home showed the other session's
+// last prompt on the first Up, not his own (11 December 2026). The other
+// session's prompts are for the search alone.
+func TestUpStaysInItsSessionWhenTakenUpAgain(t *testing.T) {
+	w := apptest.NewWorld(t, apptest.Reply{Text: "one"}, apptest.Reply{Text: "two"}, apptest.Reply{Text: "three"})
+	r := run(t, w, "-p", "--output-format", "json", "my first prompt").wantCode(t, 0)
+	id := jsonLines(t, r.out)[0]["session_id"].(string)
+	run(t, w, "-r", id, "-p", "my last prompt").wantCode(t, 0)
+	// Another session of the folder, written to after the first.
+	run(t, w, "-p", "a prompt of another session").wantCode(t, 0)
+
+	var history, others []string
+	_, r = attach(t, w, nil, func(ctx context.Context, c SessionControls, f *scripted) int {
+		history = c.History()
+		others = c.OtherHistory()
+		c.Quit("prompt_input_exit")
+		return 0
+	}, "-r", id)
+	r.wantCode(t, 0)
+	if got := strings.Join(history, " | "); got != "my first prompt | my last prompt" {
+		t.Errorf("what Up walks in the session taken up again: %q", got)
+	}
+	if got := strings.Join(others, " | "); got != "a prompt of another session" {
+		t.Errorf("what the search reaches beyond it: %q", got)
 	}
 }

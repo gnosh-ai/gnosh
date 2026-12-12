@@ -149,84 +149,104 @@ func runPersonsCommand(ctx context.Context, bash core.Tool, call core.ToolCall, 
 	return bash.Run(ctx, call, env)
 }
 
-// The most the prompt history reads: so many of the folder's sessions,
-// the most recent ones, and so many prompts.
+// The most the prompt history reads: so many of the folder's other
+// sessions, the most recent ones, and so many prompts of each list.
 const (
 	historySessions = 20
 	historyPrompts  = 500
 )
 
-// promptHistory is SessionControls.History: the prompts the person sent from
-// this folder, in its most recent sessions and in this one, the oldest
-// first, and among them the command lines they ran behind "!", with the
-// "!". A prompt that a session's file no longer holds (one that was
-// erased from it) is not in it.
+// promptHistory is SessionControls.History: the prompts the person sent in
+// this session, the oldest first, and among them the command lines they
+// ran behind "!", with the "!": what Up walks. A prompt that the session's
+// file no longer holds (one that was erased from it) is not in it.
+//
+// The folder's other sessions are not in it (otherHistory has them, for
+// the search). Up used to walk them too, the most recent session last, so
+// that a session that was opened again (a /restart) while another one in
+// its folder had been written to since showed that one's last prompt on
+// the first Up, and not the person's own (Jae, of his chat on a machine
+// at home, 11 December 2026: "when i type 'up' it doesn't show my last
+// prompt, it shows something else"; of Claude Code's Up, which goes on
+// into other sessions once this one's lines are done, 29 November: "it
+// shows me lines from other sessions. can you fix it?").
 func (l *live) promptHistory() []string {
+	return historyOf(personsLines(l.ts.Entries()))
+}
+
+// otherHistory is SessionControls.OtherHistory: the prompts the person sent
+// in the folder's other sessions, the most recent historySessions of them,
+// the oldest first, with the command lines behind "!" as in promptHistory.
+// A search of the history (Ctrl+R) reaches them as well as this session's
+// own; Up does not.
+func (l *live) otherHistory() []string {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	list, err := l.store.List(ctx, l.cfg.Paths.Cwd)
 	if err != nil {
-		list = nil
+		return nil
 	}
-	prompts := func(entries []transcript.Entry) []string {
-		var out []string
-		for i := range entries {
-			if te := &entries[i]; te.Type == transcript.TypeMeta {
-				if te.Key == metaShell && strings.TrimSpace(te.Value) != "" {
-					out = append(out, "!"+te.Value)
-				}
-				continue
-			}
-			for _, e := range decode(&entries[i]) {
-				if e.Kind != agent.EntryPrompt || e.Hidden {
-					continue
-				}
-				// (A blank at the start stays: " !x" and " /x" were sent
-				// as prompts, and must not come back as a shell line or a
-				// command.)
-				if text := strings.TrimRight(core.TextOf(e.Blocks), " \t\r\n"); strings.TrimSpace(text) != "" {
-					out = append(out, text)
-				}
-			}
-		}
-		return out
-	}
-	// The folder's sessions come the most recent first; this one may not
-	// be among them yet, when nothing has been written to it.
+	// The folder's sessions come the most recent first.
 	var perSession [][]string
-	own := false
 	for _, info := range list {
 		if len(perSession) == historySessions {
 			break
 		}
 		if info.ID == l.ts.ID() {
-			own = true
-			perSession = append(perSession, prompts(l.ts.Entries()))
 			continue
 		}
 		s, err := l.store.OpenReadOnly(ctx, info.ID)
 		if err != nil {
 			continue
 		}
-		perSession = append(perSession, prompts(s.Entries()))
+		perSession = append(perSession, personsLines(s.Entries()))
 		_ = s.Close()
 	}
 	var out []string
 	for i := len(perSession) - 1; i >= 0; i-- {
 		out = append(out, perSession[i]...)
 	}
-	if !own {
-		out = append(out, prompts(l.ts.Entries())...)
-	}
-	// The same line sent twice in a row is one line of history.
-	dedup := out[:0]
-	for _, p := range out {
-		if len(dedup) == 0 || dedup[len(dedup)-1] != p {
-			dedup = append(dedup, p)
+	return historyOf(out)
+}
+
+// personsLines picks out of a session's entries what the person sent, the
+// oldest first: the prompts they typed (none of gnosh's own, which are
+// hidden), and the command lines they ran behind "!", with the "!".
+func personsLines(entries []transcript.Entry) []string {
+	var out []string
+	for i := range entries {
+		if te := &entries[i]; te.Type == transcript.TypeMeta {
+			if te.Key == metaShell && strings.TrimSpace(te.Value) != "" {
+				out = append(out, "!"+te.Value)
+			}
+			continue
+		}
+		for _, e := range decode(&entries[i]) {
+			if e.Kind != agent.EntryPrompt || e.Hidden {
+				continue
+			}
+			// (A blank at the start stays: " !x" and " /x" were sent as
+			// prompts, and must not come back as a shell line or a
+			// command.)
+			if text := strings.TrimRight(core.TextOf(e.Blocks), " \t\r\n"); strings.TrimSpace(text) != "" {
+				out = append(out, text)
+			}
 		}
 	}
-	if len(dedup) > historyPrompts {
-		dedup = dedup[len(dedup)-historyPrompts:]
+	return out
+}
+
+// historyOf makes lines a history: the same line sent twice in a row is
+// one line of it, and only the newest historyPrompts are kept.
+func historyOf(lines []string) []string {
+	out := lines[:0]
+	for _, p := range lines {
+		if len(out) == 0 || out[len(out)-1] != p {
+			out = append(out, p)
+		}
 	}
-	return dedup
+	if len(out) > historyPrompts {
+		out = out[len(out)-historyPrompts:]
+	}
+	return out
 }

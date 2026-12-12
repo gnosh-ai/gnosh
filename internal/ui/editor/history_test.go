@@ -291,7 +291,7 @@ func TestHistorySearchEndings(t *testing.T) {
 	g.do(`<Ctrl+_>`).text("draft")
 }
 
-// Ctrl+R can search a wider list than Up walks.
+// Ctrl+R can search prompts from elsewhere as well as the ones Up walks.
 func TestSearchHistory(t *testing.T) {
 	g := newRig(t, 40, Options{})
 	g.e.SetHistory(drafts("here one"))
@@ -305,6 +305,34 @@ func TestSearchHistory(t *testing.T) {
 	g.e.SetSearchHistory(nil)
 	g.do(`<Ctrl+C> <Ctrl+R> "else"`).text("elsewhere one")
 	g.do(`<Ctrl+R>`).text("elsewhere one")
+}
+
+// The prompts from elsewhere are searched as older than the box's own
+// history, the prompts added to it since included, and Up never walks
+// them.
+func TestSearchHistoryOwnFirst(t *testing.T) {
+	g := newRig(t, 40, Options{})
+	g.e.SetHistory(drafts("ours one"))
+	g.e.SetSearchHistory(drafts("theirs one", "theirs two"))
+	g.e.AddHistory(Draft{Text: "ours two"})
+	g.do(`<Up>`).text("ours two")
+	g.do(`<Up>`).text("ours one")
+	g.do(`<Up>`).text("ours one")
+	g.do(`<Down> <Down>`).text("")
+	g.do(`<Ctrl+R> "two"`).text("ours two")
+	g.do(`<Ctrl+R>`).text("theirs two")
+	// Nothing older matches: the match stays.
+	g.do(`<Ctrl+R>`).text("theirs two")
+	g.do(`<Ctrl+C>`).text("")
+	// One of the box's own, taken from the search: Up and Down go on
+	// from it.
+	g.do(`<Ctrl+R> "ours one" <Tab>`).text("ours one")
+	g.do(`<Down>`).text("ours two")
+	g.do(`<Down>`).text("")
+	// Set again (another session opened here), the old ones are gone.
+	g.e.SetSearchHistory(drafts("someone else"))
+	g.do(`<Ctrl+R> "theirs"`).text("")
+	g.do(`<Ctrl+C> <Ctrl+R> "else"`).text("someone else")
 }
 
 // The match is marked in the entry found, and the search line follows a

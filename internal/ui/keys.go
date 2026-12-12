@@ -72,10 +72,19 @@ var resumeWords = map[string]bool{"/resume": true, "/continue": true}
 var rewindWords = map[string]bool{"/rewind": true, "/checkpoint": true, "/undo": true}
 
 // historian is what a session's controls may also be: able to give the
-// prompts sent from this folder in earlier sessions, oldest first, for Up
-// and Ctrl+R to reach.
+// prompts the person sent in this session before the interface opened it
+// (a session that is taken up again, or started again), oldest first, for
+// Up and Ctrl+R to reach.
 type historian interface {
 	History() []string
+}
+
+// otherHistorian is what a session's controls may also be: able to give the
+// prompts the person sent in the folder's other sessions, oldest first,
+// for Ctrl+R to reach as well. Up does not walk them: it stays in its
+// session.
+type otherHistorian interface {
+	OtherHistory() []string
 }
 
 // resizeTeller is what a session's controls may also be: told that the
@@ -1367,7 +1376,10 @@ func (s *session) help() {
 		missing = append(missing, "moving a running command to the background")
 	}
 	if _, ok := s.c.(historian); !ok {
-		missing = append(missing, "the prompts of earlier sessions in the history")
+		missing = append(missing, "the session's earlier prompts in the history")
+	}
+	if _, ok := s.c.(otherHistorian); !ok {
+		missing = append(missing, "the folder's other sessions in the history search (Ctrl+R)")
 	}
 	if _, ok := s.c.(rewinder); !ok {
 		missing = append(missing, "going back to an earlier prompt (Esc Esc in an empty box)")

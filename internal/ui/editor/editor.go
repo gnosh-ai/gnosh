@@ -319,7 +319,7 @@ type Editor struct {
 	yankIdx int      // which entry of the ring it is
 
 	hist    []entry       // the prompts Up and Down walk, oldest first
-	found   []entry       // the prompts Ctrl+R searches, when not hist
+	found   []entry       // prompts from elsewhere that Ctrl+R also searches, as older than hist
 	walk    int           // the entry of hist in the box, or -1 for the draft
 	kept    map[int]saved // what each entry visited, and the draft, was left as
 	stashed []saved       // texts put aside with Ctrl+S

@@ -447,6 +447,15 @@ func (s *session) start() {
 		}
 		s.ed.SetHistory(drafts)
 	}
+	// (Asked again for every session opened here: what the search reaches
+	// beyond a session is the other sessions of its folder.)
+	var others []editor.Draft
+	if h, ok := s.c.(otherHistorian); ok {
+		for _, p := range h.OtherHistory() {
+			others = append(others, editor.Draft{Text: p})
+		}
+	}
+	s.ed.SetSearchHistory(others)
 	s.dirty = true
 }
 
