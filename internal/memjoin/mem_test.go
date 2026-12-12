@@ -161,11 +161,10 @@ func TestReminderEndToEnd(t *testing.T) {
 		t.Errorf("the hidden part before the eleventh reply:\n%s\nwant:\n%s", got, reminder)
 	}
 
-	// The session never used a machine or mem, so nothing was started for
-	// it: no client of the GnoVM was made, at the turn's end either.
-	if _, err := os.Stat(filepath.Join(w.gnoDir(), ".clients")); err == nil {
-		t.Errorf("a client of the GnoVM was started for a session that never used it")
-	}
+	// The model never used a machine or mem: no call of its went there.
+	// (gnosh files the person's message in mem itself, spec/DECISIONS.md
+	// item 435, so mem is opened for every session a person types in;
+	// until then a session whose model never called it started nothing.)
 	if n := len(w.memRequests()); n != 0 {
 		t.Errorf("%d requests went to mem in a session whose model never called it", n)
 	}

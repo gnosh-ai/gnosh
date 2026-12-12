@@ -869,6 +869,41 @@ digit there is typing; that its cursor keys stop at the ends, so an Up
 meant for the history stays on "Not now"; the words "closed unanswered:
 you were typing"; and the tests.
 
+On 12 December 2026, of his chat on a machine at home:
+
+> why did [his chat] not do what i asked it to do, until i just recently nudged it, and what is your fix?
+
+Offered the fix that follows (every message he types filed in mem as an
+ask of his and checked as each turn ends; an order answered with words
+alone sends the agent back; the session's own work while he is away takes
+his open asks first), he answered:
+
+> yes
+
+Set: every message the person types is an ask of theirs in mem, open until
+a check finds it answered or done, and the session's own work takes the
+open ones first (`spec/DECISIONS.md` item 435). His: that gnosh files every
+message he types, with no model asked, and a scheduled task's or a /loop's
+prompt is not his; the four outcomes of the check, one request for all the
+asks a turn touched; at most two send-backs in a row for one ask, then a
+line for him; his open asks first in the session's own work, with its rest
+not doubling while one is open; the frame line's sentence about questions
+going, its wish kept by the check; and his asks riding on every prompt he
+types. Claude's own: filing through `Mem.Bind`, so that mem's layout stays
+as it is, with the session's file keeping which todos are asks; the title
+"asked: " and the words, so that the agent's own plan for the same words is
+not refused; `mem.Next()` from the root passing over a message of his that
+nothing is planned under, a change to mem's library and not its layout;
+the words in full as a thought when a title cuts them, and a stand-in for a
+message that looks as if it holds a secret; what "touched" takes in (filed
+in the turn, changed by a call on mem in it, every open ask in the
+session's own work, and an ask in progress when something run beside the
+work has ended); that a prompt he typed which waits comes first, before the
+check and any send-back; that a turn he stops leaves its asks to his next
+word; the open asks on the mem line in a text of their own beside its
+words; his open asks in the task list once the check has looked at them;
+the lines he is told; and the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

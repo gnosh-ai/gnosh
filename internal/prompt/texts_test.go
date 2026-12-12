@@ -152,8 +152,10 @@ var budgets = map[string]int{
 	textMissingResult: 200,
 	textMemLine:       75,
 	// (Grew by the sentence that a prompt which only asks something is
-	// answered and is not the word to go on: 8 December 2026.)
-	textFrameLine:   145,
+	// answered and is not the word to go on, 8 December 2026, and lost it
+	// again on 12 December, when the check of the person's messages took
+	// its place: spec/DECISIONS.md item 435.)
+	textFrameLine:   110,
 	textSummary:     220,
 	textSummaryPart: 220,
 	textSummaryFrom: 220,
@@ -161,6 +163,10 @@ var budgets = map[string]int{
 	// user's word: the side-request review of 2026-11-19.)
 	textCloseReview: 820,
 	textGoalJudge:   560,
+	// (The check of the person's open messages, one request for all that a
+	// turn touched, on the side requests' own slot: four verdicts where the
+	// goal judge has two. 12 December 2026.)
+	textAskCheck: 440,
 	// (Sent with every look, on the side requests' own slot, where a
 	// server that keeps it reads it once. Grew by the session that only
 	// waits: 8 December 2026.)

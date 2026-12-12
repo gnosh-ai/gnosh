@@ -222,10 +222,19 @@
 //     model that answers without thinking still reads it right before its
 //     reply. The words are Jae's. With it a tested question was worked out
 //     in Gno six times in six.
+//   - open-asks (inside MemLine) follows its words while messages the
+//     person typed earlier are still open in mem: each by its todo, in
+//     their words, oldest first, with what the check last found of it;
+//     their newest message comes first. A pop removes what they said from
+//     the model's view, and a message gnosh filed in mem is not lost with
+//     it (spec/DECISIONS.md item 435).
 //   - frame-line (FrameLine) follows it while the session stands in a
 //     todo: where it stands, that a pop removes everything since, and that
 //     other work goes in a todo of its own. Its first sentence also ends
-//     the mem reminder.
+//     the mem reminder. It no longer says that a message which only asks
+//     something is answered and no more: the check of the person's
+//     messages closes such a message as answered, and sends nothing on
+//     from it.
 //   - slide (inside FrameLine, or SlideLine by itself) says that the
 //     oldest rounds left the context to make room, where the plan still
 //     is, and that the reads made there are forgotten.
@@ -265,10 +274,11 @@
 //     wrote the word that ends the loop to get out of a hard step; and the
 //     check-in every 25 turns.
 //   - away (Away) is the prompt a session sends itself when the person has
-//     been away for the awayAfter option's time: the next step of the
-//     recent work, or the most pressing todo in mem, in a todo of its own;
-//     only what stays on the machine and can be undone; and the word that
-//     says nothing is worth doing, which rests the work a while.
+//     been away for the awayAfter option's time: their open messages first,
+//     oldest first, then the next step of the recent work, or the most
+//     pressing todo in mem, in a todo of its own; only what stays on the
+//     machine and can be undone; and the word that says nothing is worth
+//     doing, which rests the work a while.
 //   - pace-note (PaceNote) is told to the model with its next request when
 //     a pace check found the work stuck or saw a faster way, and moved a
 //     stuck command to the background: gnosh's own look, to weigh for a
@@ -279,6 +289,11 @@
 //   - goal-not-met (GoalNotMet) gives the judge's finding and says to ask
 //     the user when what is missing is theirs to do. Told only to do what
 //     is missing, an agent edited the user's files unasked.
+//   - ask-not-done (AskNotDone) sends the model back to messages of the
+//     person's that asked for something the check found not done, each by
+//     its todo and their words with what is missing, at most twice in a
+//     row for one message; and says to tell them and stop when what is
+//     missing is theirs to give or waits on something.
 //
 // Notices:
 //
@@ -424,6 +439,12 @@
 //   - goal-judge and goal-judge-request (GoalJudge) judge a goal or a
 //     closed task. The answer's "basis" is a field the code reads, not a
 //     phrase the judge writes.
+//   - ask-check and ask-check-request (AskCheck) check, as a turn would
+//     end, the person's open messages the turn touched, all in one
+//     request: each answered, done, in progress or not done, a word the
+//     code reads, with a reason in a sentence. Answered is a message that
+//     asked for nothing to be done; done is shown by what the tools
+//     returned, as the goal judge holds it.
 //   - namer (Namer) names new todos, thoughts and facts: by their own
 //     subject, the thing first and then the action, no two alike. An
 //     earlier instruction, to leave out what all the names share, made a

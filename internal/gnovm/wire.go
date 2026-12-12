@@ -236,7 +236,8 @@ type (
 		Erased *MemErasure `json:"erased,omitempty"`
 	}
 	// goalReq is one of the goal calls: Op is "bind", "turn", "reopen",
-	// "closed" or "clear".
+	// "closed" or "clear"; or one of the user's asks' (memasks.go):
+	// "ask-file", "ask-states" or "ask-close".
 	goalReq struct {
 		Op        string       `json:"op"`
 		Project   string       `json:"project"`
@@ -248,12 +249,20 @@ type (
 		Marker    string       `json:"marker,omitempty"`
 		Since     int64        `json:"since,omitempty"`
 		Except    string       `json:"except,omitempty"`
+		// Words is a message the user typed, and At when (Unix seconds);
+		// Names are asks, and Show asks for what mem shows of each.
+		Words string   `json:"words,omitempty"`
+		At    int64    `json:"at,omitempty"`
+		Names []string `json:"names,omitempty"`
+		Show  bool     `json:"show,omitempty"`
 	}
 	goalResp struct {
 		Binding GoalBinding  `json:"binding"`
 		Turn    GoalTurn     `json:"turn"`
 		Text    string       `json:"text,omitempty"`
 		Closed  []ClosedGoal `json:"closed,omitempty"`
+		Ask     AskFiled     `json:"ask"`
+		Asks    []AskState   `json:"asks,omitempty"`
 	}
 	newResp struct {
 		Info    VMInfo `json:"info"`

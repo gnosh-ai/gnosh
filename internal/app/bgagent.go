@@ -149,7 +149,7 @@ func (l *live) backgroundAgentEnded(b *bgAgent, rep core.ToolResult, caution str
 	}
 	_ = l.agent.Tell(agent.Note{
 		Text:   l.texts.AgentEnded(end),
-		Source: "task-notification",
+		Source: SourceTaskNotification,
 		Notice: fmt.Sprintf("A background sub-agent %s: %s", verb, b.desc),
 		Wake:   true,
 	})

@@ -7664,3 +7664,109 @@ or kept with the reason said (27).
     begins with an answer's number or a yes or no answers the question
     ("2 jobs fail" is the second answer, which for a release installs
     it), and any other line is said to be no answer and is not sent.
+
+435. **Every message the person types is an ask of theirs in mem, open
+    until a check finds it answered or done, and the session's own work
+    takes the open ones first.** Jae, 12 December 2026, of his chat on a
+    machine at home: "why did [his chat] not do what i asked it to do,
+    until i just recently nudged it, and what is your fix?" A timeline of
+    that chat, without its words (times Pacific): from 01:59 to 02:10 he
+    sent seven messages, each while the session stood in a todo, so each
+    carried the frame line's sentence of item 414, "If the user's message
+    only asks you something, answer it and stop there: they say when to
+    go on with this todo." Four of the seven turns ended in words alone,
+    with no tool called. A turn of the session's own work at 02:19 did
+    real work; from 02:29 to 05:11 each such turn ran one command and
+    ended as nothing worth doing, and the rest between them doubled (gaps
+    of 18, 33 and 63 minutes). His nudge at 05:11 started a turn of 13
+    minutes and 32 tool calls. gnosh held what he asked only as text of
+    the conversation, which a pop takes out of the model's view, and
+    nothing looked at an order answered with words. Offered the fix
+    below, he answered "yes". On the old code a test of his case, a
+    message typed inside a todo and answered with words alone, ended the
+    turn there, with the order never done; and in a test of the session's
+    own work with an order open, the third turn that found nothing worth
+    doing did not come five minutes after the second, the rest having
+    doubled to ten. The rulings:
+    - *Filing.* Every prompt the person types (`agent.Prompt.Typed`),
+      whether it starts a turn or is folded into one at work, is filed by
+      gnosh as it goes out, with no model asked: one input of the user's,
+      the open top-level todo titled "asked: " and their words, or else a
+      new one made by the user (`Mem.Bind`, as /goal binds one), with the
+      words in full as a thought when the title (200 bytes) cuts them. The
+      title's first word keeps it apart from the plan the agent makes for
+      the same words: titled with the words alone, the message took the
+      title mem gives one open top-level todo, and the agent's plan of it
+      was refused (four tests of the close check and of other sessions
+      failed so). A message that looks as if it holds a secret is filed
+      under a stand-in that says when it was typed: mem keeps no secrets.
+      Which todos are the session's asks, in the person's words and with
+      what the check last found, the session's file keeps (`mem.asks`), so
+      a session opened again takes them up. A prompt a scheduled task, a
+      /loop or an agent's start sent is shown and is not typed: it is not
+      filed, and it no longer carries the mem line and the frame line,
+      which speak of the user's message (every prompt that was not hidden
+      counted as typed). In plan mode nothing is filed.
+    - *Next.* `mem.Next()` from the root passes over a top-level todo the
+      user made (`Bind`) with nothing planned under it, and when nothing
+      else is open says it is theirs, to take up by its name. Filed as the message goes out, before the
+      agent plans, the message was the oldest open todo, and Next entered
+      it in place of the plan the agent had just made, in its own session
+      and in every other session on the same mem (a test of two sessions
+      sharing a plan waited for good). This is mem's library, not its
+      layout: no store is built again.
+    - *The check.* As a turn would end, after the close check and the
+      goal, one side request, on the side requests' own slot
+      (`sideExtraBody`), judges every open ask the turn touched: filed in
+      it, changed by a call of the session's on mem in it, or, in a turn
+      of the session's own work while the person is away, every open one.
+      A turn that touched none asks nothing. *Answered* (it asked for
+      nothing to be done, and the reply answers it): closed, with no line.
+      *Done* (the conversation shows it, by what the tools returned, as
+      the goal judge holds it): closed with what shows it, and one line.
+      *In progress* (it waits on a command in the background, on something
+      outside, or on an answer the agent asked for): open, and checked
+      again when something the session ran beside its work has ended, and
+      in its own work. *Not done*: the agent is sent back to it in the
+      same turn with the person's words and what is missing, at most twice
+      in a row for one ask, counted and put to the checkpoint as the goal's
+      send-backs are; after that it stays open, and the person is told in
+      one line. An ask the agent closed itself is judged the same way,
+      against the person's words and not the todo's title, and opened
+      again when it does not hold. A prompt the person typed that waits for
+      its turn comes first: the check, and any send-back, wait for the end
+      of that turn. A turn the person stopped, the model stopped at a
+      checkpoint, or a refusal or a hook ended, leaves its asks open and to
+      the person's next word.
+    - *Away.* The prompt of the session's own work while the person is
+      away names their open asks, oldest first, to take before anything
+      else. While one is open, a turn of that work that found nothing
+      worth doing rests it for the base wait, five of the option's waits,
+      and the rest no longer doubles.
+    - *What rides on a prompt.* The mem line of every prompt the person
+      types names their earlier messages that are still open, oldest
+      first, in their words, with when they were typed and what the check
+      last found: a pop that takes a message out of the model's view no
+      longer takes it out of what the model knows. The task list shows,
+      after mem's own lines, each ask the check found still open, in their
+      words.
+    - *His wish of 8 December* ("i asked it a question or something and
+      instead of waiting for me to prompt again it started doing work. it
+      shouldn't do that as much") holds through the check, and the frame
+      line's sentence goes (its budget is 110 tokens again): a question is
+      closed as answered and starts no work, the check never sends the
+      agent back to one, and nothing sends it on to an ask closed as
+      answered. A turn the person's own prompt started still leaves the
+      next word to them for five minutes at the least (item 414).
+    Not done: a turn that a Monitor, a timer or a background command
+    started is not kept to its own ask; nothing probes the world, so the
+    check, as the goal judge does, reads the conversation alone, and an ask
+    whose evidence lies before the end of the conversation it is shown may
+    be found not done; the task list is otherwise as it was. A new session,
+    after /clear, does not take up the asks of the one before: they stay
+    open in mem, which shows them, and nothing checks them. Each typed
+    prompt now makes one input to mem before it goes out, which starts the
+    machines' worker if nothing had, and each turn that touched an ask
+    costs one side request more; while an order stays open and the person
+    is away, the session's own work comes back every base wait with a
+    check, and with up to two send-backs when the check finds it not done.

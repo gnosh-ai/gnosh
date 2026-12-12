@@ -140,6 +140,7 @@ func TestBinaryInteractiveSession(t *testing.T) {
 		apptest.Reply{Calls: []apptest.Call{{ID: "c2", Name: "Edit", Args: `{"file_path":"a.txt","old_string":"two plus","new_string":"three plus"}`}}},
 		apptest.Reply{Text: "The file is changed."},
 		apptest.Reply{Text: "Once upon a time there was a model that never stopped.", Hold: hold})
+	asksAnswered(w)
 	w.Write("a.txt", "one\ntwo plus two\nthree\n")
 	term := openTerminal(t)
 	p := term.run(w, "")
@@ -184,6 +185,7 @@ func TestBinaryPipedPromptThenTyping(t *testing.T) {
 	w := apptest.NewWorld(t,
 		apptest.Reply{Text: "The piped report says the build is broken."},
 		apptest.Reply{Text: "You are welcome."})
+	asksAnswered(w)
 	term := openTerminal(t)
 	term.kind = "xterm-256color"
 	p := term.run(w, "the build is broken\nsee the log\n")
@@ -215,6 +217,7 @@ func TestBinaryRestartKeepsItsPid(t *testing.T) {
 		apptest.Reply{Calls: []apptest.Call{{ID: "c3", Name: "Bash", Args: `{"command":"echo $PPID > after.pid"}`}}},
 		apptest.Reply{Text: "Back after the restart."},
 	)
+	asksAnswered(w)
 	term := openTerminal(t)
 	p := term.run(w, "", "-y")
 	term.see("Type a prompt and Enter.")

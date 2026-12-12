@@ -416,11 +416,19 @@ func (m *Mem) Next() {
 // and has no open todo; "" when there is none. Models made a plan's steps
 // as top-level todos, in order, and the newest was taken first, Median
 // before Max (QA, 2026-11-04).
+//
+// A todo the user made (Bind: a message of theirs that gnosh filed, or a
+// /goal's) with nothing planned under it is passed over too: it is filed
+// as the message goes out, before the agent plans, and Next from the root
+// entered it in place of the plan the agent had just made, in its own
+// session and in every other session working the same mem. The agent takes
+// such a todo up by its name, or plans under it (spec/DECISIONS.md item
+// 435).
 func (m *Mem) nextAtRoot() string {
 	me := caller()
 	found := ""
 	m.eachTask(func(task string, g *Todo) bool {
-		if g.For != "" || m.waiting(g) {
+		if g.For != "" || m.waiting(g) || userMade(g) {
 			return false
 		}
 		if found = m.next(task, me); found == "" && g.OpenSteps == 0 && m.free(task, g, me) {
@@ -429,6 +437,12 @@ func (m *Mem) nextAtRoot() string {
 		return found != ""
 	})
 	return found
+}
+
+// userMade reports whether top-level todo g is the user's own (Bind) with
+// nothing planned under it, which Next from the root passes over.
+func userMade(g *Todo) bool {
+	return g.By == "user" && len(g.Steps) == 0
 }
 
 // eachTask calls fn on each open top-level todo, in the order they were
@@ -747,15 +761,26 @@ func (m *Mem) pushText(id string, it *Todo, thought string) string {
 func (m *Mem) nothingNext() string {
 	p := m.present()
 	if p == "" {
-		var parts []string
+		var parts, mine []string
 		n := 0
 		m.eachTask(func(task string, g *Todo) bool {
+			if userMade(g) {
+				// Not Next's: it holds nothing up.
+				mine = append(mine, task)
+				return false
+			}
 			if n++; n <= maxList {
 				parts = append(parts, m.notNow(task, g))
 			}
 			return false
 		})
 		switch {
+		case n == 0 && len(mine) > 0:
+			if len(mine) > maxList {
+				mine = mine[:maxList]
+			}
+			return "no next todo: what is open is the user's own, with nothing planned under it, which Next does not take: " +
+				m.refs(mine) + ": take it up by its name, mem.Frame(" + quote(mine[0]) + ").Push(), or make a todo, mem.Todo(\"…\").Push()."
 		case n == 0:
 			return "no next todo: nothing is open: make a todo, mem.Todo(\"…\").Push()."
 		case n > maxList:

@@ -479,6 +479,12 @@ func (h *Host) goal(ctx context.Context, req goalReq) (goalResp, error) {
 		resp.Closed, err = h.ClosedGoals(ctx, req.Project, req.Session, time.Unix(req.Since, 0), req.Except)
 	case "clear":
 		resp.Text, err = h.GoalClear(ctx, req.Project, req.Session, req.Binding)
+	case "ask-file":
+		resp.Ask, resp.Asks, err = h.FileAsk(ctx, req.Project, req.Session, req.Words, time.Unix(req.At, 0), req.Names)
+	case "ask-states":
+		resp.Asks, err = h.AskStates(ctx, req.Project, req.Session, req.Names, req.Show)
+	case "ask-close":
+		err = h.AskClose(ctx, req.Project, req.Binding.Name, req.Reason)
 	default:
 		err = fmt.Errorf("unknown goal call %q", req.Op)
 	}

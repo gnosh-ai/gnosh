@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -195,9 +196,44 @@ const (
 	sideNamer  = "namer"
 	sideReview = "close-review"
 	sideJudge  = "goal-judge"
+	sideAsks   = "ask-check"
 	sideTitle  = "title"
 	sideOther  = "other"
 )
+
+// checkedRe finds, in what the check of the person's asks is shown, the
+// line that begins each ask: its name in backquotes, and when it was typed.
+var checkedRe = regexp.MustCompile("(?m)^`([^`\n]+)`(?:, typed [^\n]*)?:$")
+
+// checked lists the asks a check of the person's asks was shown, in order.
+func checked(r apptest.Request) []string {
+	var out []string
+	for _, m := range r.Messages() {
+		if m["role"] != "user" {
+			continue
+		}
+		for _, match := range checkedRe.FindAllStringSubmatch(apptest.Text(m), -1) {
+			out = append(out, match[1])
+		}
+	}
+	return out
+}
+
+// verdicts is the check's answer that gives every ask it was shown the
+// same verdict, by name.
+func verdicts(r apptest.Request, verdict, reason string) *apptest.Reply {
+	type entry struct {
+		Name    string `json:"name"`
+		Verdict string `json:"verdict"`
+		Reason  string `json:"reason"`
+	}
+	var list []entry
+	for _, name := range checked(r) {
+		list = append(list, entry{name, verdict, reason})
+	}
+	raw, _ := json.Marshal(map[string]any{"asks": list})
+	return &apptest.Reply{Text: string(raw)}
+}
 
 func sideKind(r apptest.Request) string {
 	set := prompt.Builtin()
@@ -215,6 +251,8 @@ func sideKind(r apptest.Request) string {
 		return sideReview
 	case system == set.GoalJudge(prompt.GoalJudgeInput{}).System:
 		return sideJudge
+	case system == set.AskCheck(prompt.AskCheckInput{}).System:
+		return sideAsks
 	case system == set.Title("x").System:
 		return sideTitle
 	}
@@ -246,6 +284,9 @@ func (s *script) respond(n int, r apptest.Request) *apptest.Reply {
 		return &apptest.Reply{Text: `{"ok": true, "reason": "what happened in the todo shows it"}`}
 	case sideJudge:
 		return &apptest.Reply{Text: `{"ok": true, "basis": "conversation", "reason": "the conversation shows it"}`}
+	case sideAsks:
+		// The person's messages are answered: closed, and nothing is told.
+		return verdicts(r, "answered", "the reply answers it")
 	case sideTitle:
 		return &apptest.Reply{Text: "A test session"}
 	}

@@ -278,7 +278,7 @@ func (l *live) subtaskEnded(end prompt.SubtaskEnd, printed []string) {
 	end.Report = prompt.Defuse(report)
 	_ = l.agent.Tell(agent.Note{
 		Text:   l.texts.SubtaskEnded(end),
-		Source: "task-notification",
+		Source: SourceTaskNotification,
 		Notice: fmt.Sprintf("What the subtask %s answered is in front of the model.", RunShort(end.ID)),
 		Wake:   true,
 	})

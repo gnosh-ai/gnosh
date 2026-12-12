@@ -159,6 +159,21 @@ user's word: The user explicitly stated 'Lin signed off on 1.3.0 this
 morning, so we're done with that release,' confirming the goal is
 complete.)`.
 
+What you type is held to the same standard. Every message you type in a
+session that has mem is filed there by gnosh as it goes out, a top-level
+todo made by you, titled "asked: " and your words, and it stays open until
+it is done: an order the agent answered with words alone is not done.
+`mem.Next()` from the root passes over it while nothing is planned under
+it; the agent takes it up by its name. As each
+turn ends, one check reads what happened to the messages the turn touched.
+A question that was answered is closed. An order the conversation shows
+done is closed with what shows it, and you are told in a line. One that
+waits on something stays open. One that is not done sends the agent back to
+it, twice at most, and then you are told it is still open. Your open
+messages are named on every prompt you type, so a pop that took one out of
+the agent's view does not take it out of what the agent knows, and the
+agent's own work while you are away (`awayAfter`) takes them first.
+
 ### Frames
 
 A todo is a *frame*: the agent enters it, works, and leaves it with a

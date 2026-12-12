@@ -24,7 +24,9 @@ func TestMemCodeSentElsewhereRunsInMem(t *testing.T) {
 	)
 	r := w.run("-y", "-p", "plan the release")
 	r.wantCode(t, 0)
-	reqs := w.Model.Requests()
+	// (The session's own requests: the check of the person's message goes
+	// beside them, spec/DECISIONS.md item 435.)
+	reqs := w.script.requests()
 	if len(reqs) != 4 {
 		t.Fatalf("the model was asked %d times, want 4", len(reqs))
 	}

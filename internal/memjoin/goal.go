@@ -431,6 +431,11 @@ func (j *join) judgeClosed(ctx context.Context, client *gnovm.Client, except str
 		if (done && seq == g.Seq) || j.reviewed(g.Name, g.Show) {
 			continue
 		}
+		if j.isAsk(g.Name) {
+			// A message of the person's that the agent closed is judged
+			// by the check of the asks, against their words.
+			continue
+		}
 		v, err := j.judge(ctx, g.Title, g.Show)
 		if ctx.Err() != nil {
 			return agent.Verdict{}, false
@@ -554,11 +559,13 @@ func (j *join) judge(ctx context.Context, condition, show string) (goalVerdict, 
 }
 
 // turnEnded is Contribution.TurnEnded: the turn is over. What was
-// remembered for it alone is let go.
-func (j *join) turnEnded(context.Context, agent.TurnResult) {
+// remembered for it alone is let go, and a turn ended on purpose leaves
+// the person's asks to their next word (asksTurnEnded).
+func (j *join) turnEnded(_ context.Context, res agent.TurnResult) {
 	j.mu.Lock()
 	j.review.passed = nil
 	j.mu.Unlock()
+	j.asksTurnEnded(res)
 }
 
 // firstOf returns the first of its arguments that is not blank.

@@ -9,6 +9,13 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/tools/shelltool"
 )
 
+// SourceTaskNotification is the source of the note that something the
+// session started to run beside it has ended: a command in the background,
+// a sub-agent, a subtask (agent.Note.Source). A note that wakes an idle
+// session goes out as a hidden prompt with it, by which a feature tells
+// such a turn from the others.
+const SourceTaskNotification = "task-notification"
+
 // backgroundEnded is told by the shell manager that a background command
 // has ended, and passes the news to the model through the loop's one way
 // in for such things: a note. A running turn gets it before its next
@@ -42,7 +49,7 @@ func (l *live) backgroundEnded(e shelltool.Ended) {
 	if e.Owner != "" {
 		// A sub-agent started it. While the sub-agent works, the news is
 		// its own, as it was told it would be.
-		if sub := l.runningSub(e.Owner); sub != nil && sub.Tell(agent.Note{Text: l.texts.BackgroundEnded(end), Source: "task-notification"}) == nil {
+		if sub := l.runningSub(e.Owner); sub != nil && sub.Tell(agent.Note{Text: l.texts.BackgroundEnded(end), Source: SourceTaskNotification}) == nil {
 			return
 		}
 		// It has ended: the session's model is told, and what the
@@ -53,7 +60,7 @@ func (l *live) backgroundEnded(e shelltool.Ended) {
 	}
 	_ = a.Tell(agent.Note{
 		Text:   l.texts.BackgroundEnded(end),
-		Source: "task-notification",
+		Source: SourceTaskNotification,
 		Notice: "A background command ended: " + e.Summary,
 		Wake:   true,
 	})

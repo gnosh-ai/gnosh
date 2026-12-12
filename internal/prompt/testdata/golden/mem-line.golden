@@ -1,3 +1,9 @@
 === the line ===
 <gnosh>Use mem and Gno whenever reasonable: work things out in Gno rather than in your head, and answer from what it returns. Keep todos, thoughts, facts and reminders in mem, and look there before answering from memory. Call nothing done until you've checked it and mem shows it done.</gnosh>
 
+=== with the person's earlier messages still open ===
+<gnosh>Use mem and Gno whenever reasonable: work things out in Gno rather than in your head, and answer from what it returns. Keep todos, thoughts, facts and reminders in mem, and look there before answering from memory. Call nothing done until you've checked it and mem shows it done. Still open in mem from the user's earlier messages, oldest first: `fix-typo-readme` "fix the typo in the README" (12-12 01:59; the check found: not done: no edit of README.md was made), `rename-port-flag` "and rename the --port flag to --listen in the docs too" (12-12 02:03). Their newest message comes first.</gnosh>
+
+=== with more open than it names ===
+<gnosh>Use mem and Gno whenever reasonable: work things out in Gno rather than in your head, and answer from what it returns. Keep todos, thoughts, facts and reminders in mem, and look there before answering from memory. Call nothing done until you've checked it and mem shows it done. Still open in mem from the user's earlier messages, oldest first: `ask-1` "message 1" (12-12 01:00), `ask-2` "message 2" (12-12 02:00), `ask-3` "message 3" (12-12 03:00), `ask-4` "message 4" (12-12 04:00), `ask-5` "message 5" (12-12 05:00), and 2 more (mem.Show() lists them). Their newest message comes first.</gnosh>
+

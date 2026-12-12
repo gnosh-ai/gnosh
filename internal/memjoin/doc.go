@@ -96,15 +96,22 @@
 // typed prompt when mem was changed elsewhere since the session last
 // spoke; what mem recalls for the prompt, when an embedding server is
 // set; the mem line, last on every prompt a person types in a session
-// that has gnovm_run; and after it the frame line, while the session
-// stands in a todo, written from the stack as it stands at that moment
-// and carrying the line of every slide that concerns a todo still on the
-// stack. In plan mode the mem line and the frame line are left out. The
+// that has gnovm_run, which names their earlier messages that are still
+// open in mem; and after it the frame line, while the session stands in a
+// todo, written from the stack as it stands at that moment and carrying
+// the line of every slide that concerns a todo still on the stack. In
+// plan mode the mem line and the frame line are left out. The
 // loop stores them in that order, so a conversation rebuilt
 // from the file is the bytes that went out. Nothing is added to the
 // system prompt: the part about mem is there whenever gnovm_run is among
 // the tools (IC 4.1), and it is the same bytes in every session (IC 4.2).
 // A sub-agent gets none of these lines.
+//
+// The person's asks (asks.go). A prompt the person typed is filed in mem
+// as it goes out, by gnosh and with no model asked, as a top-level todo
+// made by the user and titled with their words: an ask of theirs, which
+// stays open until the check finds it answered or done. A prompt a
+// scheduled task or a /loop sent is not the person's, and is not filed.
 //
 // The tool call (IC 3.7, 5.3, 6.2). A gnovm_run call runs alone, with
 // everything before it stored. When mem has kept a call that pushed or
@@ -163,7 +170,14 @@
 // about the bound goal: go on, ask whether there is a real reason to stop
 // (every tenth time in a row, and when the goal waits for something
 // said), end the turn, judge, bind again, or clear. No count ends the
-// work. In plan mode neither sends anything.
+// work. Then the check of the person's asks: one side request for every
+// ask the turn touched (filed in it, worked on in it through mem, all of
+// them in a turn of the session's own work while the person is away),
+// none when it touched none. Answered and done are closed; in progress
+// stays open; not done sends the agent back to it, at most twice in a row,
+// and then the person is told in a line. A prompt the person typed that
+// waits for its turn comes first. In plan mode none of them sends
+// anything.
 //
 // RepeatKey and RepeatNudge (IC 8.6). The loop's guard against a model
 // repeating itself compares mem's answers with their numbers blanked, and
@@ -220,7 +234,10 @@
 // binding is changed only by compare-and-set, and only the one written
 // under the session's own id counts, so a copy of a session is bound to
 // nothing; the task list is copied with the session. Two more notes
-// (mem.said) record what the model was told once.
+// (mem.said) record what the model was told once. Which todos are the
+// person's asks that are open, in their words and with what the check last
+// found, is kept as mem.asks, and is copied with the session too: mem
+// holds the todos, and a session opened again takes them up.
 //
 // # Erasures
 //

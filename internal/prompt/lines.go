@@ -1,6 +1,7 @@
 package prompt
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -143,9 +144,62 @@ func (s *Set) Environment(e Environment) string {
 }
 
 // MemLine returns the line that goes last on every prompt a person types
-// in a session that has mem. The words are Jae's.
-func (s *Set) MemLine() string {
-	return s.fill(textMemLine, nil)
+// in a session that has mem. The words are Jae's. asks are the person's
+// earlier messages that are still open in mem, oldest first, which the
+// line names after its words (spec/DECISIONS.md item 435): a pop that
+// removed one of them from the model's view leaves it in mem, and so in
+// front of the model, on every prompt they type until it is done.
+func (s *Set) MemLine(asks ...Ask) string {
+	if len(asks) == 0 {
+		return s.fill(textMemLine, nil)
+	}
+	return Wrap(s.bare(textMemLine, nil) + " " + s.bare(textOpenAsks, values{"asks": askList(asks)}))
+}
+
+// Ask is one of the person's messages that is open in mem: every message
+// they type is filed there as a todo of its own, and stays open until the
+// check finds it answered or done.
+type Ask struct {
+	// Name is its todo in mem, and Words what they typed.
+	Name  string
+	Words string
+	// When is when they typed it, as the line says it: "12-12 01:59".
+	When string
+	// Found is what the check last found of it, when it found it open:
+	// "not done: the README was never edited".
+	Found string
+}
+
+// maxAsksListed is the most of the person's open messages a line names;
+// it says how many more there are.
+const maxAsksListed = 5
+
+// maxAskWords is how much of a message's words a line quotes.
+const maxAskWords = 200
+
+// askList names asks in a sentence, oldest first: each by its todo, its
+// words, when it was typed and what the check last found of it.
+func askList(asks []Ask) string {
+	var out []string
+	for i, a := range asks {
+		if i == maxAsksListed {
+			out = append(out, fmt.Sprintf("and %d more (mem.Show() lists them)", len(asks)-i))
+			break
+		}
+		item := "`" + oneLine(a.Name, maxName) + "` " + strconv.Quote(oneLine(a.Words, maxAskWords))
+		var aside []string
+		if when := oneLine(a.When, maxName); when != "" {
+			aside = append(aside, when)
+		}
+		if found := oneLine(a.Found, maxQuote); found != "" {
+			aside = append(aside, "the check found: "+found)
+		}
+		if len(aside) > 0 {
+			item += " (" + strings.Join(aside, "; ") + ")"
+		}
+		out = append(out, item)
+	}
+	return strings.Join(out, ", ")
 }
 
 // Frame is a todo a session stands in.
@@ -175,23 +229,26 @@ type Slide struct {
 // stands in a todo. stack is the todos it has entered and not left, from
 // the first entered to the one it is in now; with an empty stack there is
 // no line. slides are the slides the model has not been told of, or that
-// concern a todo still on the stack. starts says the prompt starts a turn:
-// the session sat idle, so a prompt that only asks something is answered
-// and is not the word to go on with the todo (Jae, 8 December 2026: "i
-// asked it a question or something and instead of waiting for me to prompt
-// again it started doing work"). A prompt that joins a turn already at
-// work carries no such sentence: the work it found going goes on.
-func (s *Set) FrameLine(stack []Frame, slides []Slide, starts bool) string {
+// concern a todo still on the stack.
+//
+// Until 12 December 2026 a prompt that started a turn was also told that a
+// message which only asks something is answered and is not the word to go
+// on with the todo (Jae, 8 December 2026: "i asked it a question or
+// something and instead of waiting for me to prompt again it started doing
+// work"). His chat on a machine at home then answered four orders of his
+// with words alone. The check of his messages keeps that wish instead
+// (spec/DECISIONS.md item 435): a question is closed as answered, and
+// nothing sends the agent on from it.
+func (s *Set) FrameLine(stack []Frame, slides []Slide) string {
 	if len(stack) == 0 {
 		return ""
 	}
-	return Wrap(s.frameLine(stack, slides, true, starts))
+	return Wrap(s.frameLine(stack, slides, true))
 }
 
 // frameLine is the frame line's text, not yet wrapped. Without more it is
-// the first sentence alone; asked adds what a prompt that starts a turn is
-// told of a question.
-func (s *Set) frameLine(stack []Frame, slides []Slide, more, asked bool) string {
+// the first sentence alone.
+func (s *Set) frameLine(stack []Frame, slides []Slide, more bool) string {
 	top := stack[len(stack)-1]
 	vals := values{
 		"id":      oneLine(top.ID, maxName),
@@ -206,7 +263,6 @@ func (s *Set) frameLine(stack []Frame, slides []Slide, more, asked bool) string 
 		vals["stack"] = strings.Join(ids, ", ")
 	}
 	vals.flag("more", more)
-	vals.flag("asked", more && asked)
 	return s.bare(textFrameLine, vals)
 }
 
@@ -271,7 +327,7 @@ type Todo struct {
 func (s *Set) MemReminder(stack []Frame, todos []Todo) string {
 	vals := values{}
 	if len(stack) > 0 {
-		vals["frame"] = s.frameLine(stack, nil, false, false)
+		vals["frame"] = s.frameLine(stack, nil, false)
 	}
 	var list []string
 	for i, t := range todos {
@@ -390,11 +446,38 @@ func (s *Set) LoopCheckIn(turns int) string {
 }
 
 // Away returns the prompt a session sends itself when the person seems to
-// be away (the awayAfter option): work the recent work or the most
-// pressing todo in mem in a long stretch, in a todo of its own, and write
-// AwayIdle alone on a line when nothing is worth doing.
-func (s *Set) Away() string {
-	return s.fill(textAway, values{"marker": AwayIdle})
+// be away (the awayAfter option): their open messages first, oldest first
+// (asks), then the recent work or the most pressing todo in mem, in a long
+// stretch, in a todo of its own; and write AwayIdle alone on a line when
+// nothing is worth doing.
+func (s *Set) Away(asks ...Ask) string {
+	vals := values{"marker": AwayIdle}
+	if len(asks) > 0 {
+		vals["asks"] = askList(asks)
+	}
+	return s.fill(textAway, vals)
+}
+
+// AskMissing is a message of the person's that the check found not done.
+type AskMissing struct {
+	// Name is its todo in mem, Words what they typed, and Reason what the
+	// check found missing.
+	Name   string
+	Words  string
+	Reason string
+}
+
+// AskNotDone returns what the model reads when the check of the person's
+// messages, as its turn would end, found these asked for something that is
+// not done yet. It says to ask the person when what is missing is theirs to
+// give, as the goal's send-back does: told only to do what is missing, an
+// agent edits what is not its to touch.
+func (s *Set) AskNotDone(missing []AskMissing) string {
+	var list []string
+	for _, m := range missing {
+		list = append(list, "- `"+oneLine(m.Name, maxName)+"` "+strconv.Quote(oneLine(m.Words, maxQuote))+": "+oneLine(m.Reason, maxQuote))
+	}
+	return s.fill(textAskNotDone, values{"asks": strings.Join(list, "\n")})
 }
 
 // CloseSendBack returns what the model reads when its turn would end in

@@ -52,3 +52,14 @@ If none is so, do not write that line: carry on with the work.</gnosh>
 The goal: release v2: the tag is pushed and CI is green
 Do what is missing, then close it again: `mem.Done("release-v2", "<command> → <result>")`. If what is missing is the user's to do or decide, do not do it for them: ask with `mem.Ask("release-v2", "…")`. Either way, tell the user what the check found.</gnosh>
 
+=== a message of the person's the check found not done ===
+<gnosh>Not done yet, the check of the user's messages found:
+- `fix-typo-readme` "fix the typo in the README": the agent said it would fix it, and no edit of README.md was made
+Do what is missing now, and show it with what your tools return. If it is theirs to do or decide, or it waits on something, tell them so and stop.</gnosh>
+
+=== two of them ===
+<gnosh>Not done yet, the check of the user's messages found:
+- `fix-typo-readme` "fix the typo in the README": no edit of README.md was made
+- `rename-port-flag` "and rename the --port flag to --listen in the docs too": the docs still say --port
+Do what is missing now, and show it with what your tools return. If it is theirs to do or decide, or it waits on something, tell them so and stop.</gnosh>
+

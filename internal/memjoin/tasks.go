@@ -300,21 +300,33 @@ func sameTasks(a, b []gnovmtools.TaskLine) bool {
 // frame stood on three lines at once, "why is there repetition"; 7
 // December: "the frames are nested unnecessarily it should be flatter, not
 // all stringed together", then "Why don't i see todo frame stack/tree").
+//
+// After mem's lines come the person's own messages that the check found
+// still open, in their words (spec/DECISIONS.md item 435): an order of
+// theirs that was answered with words alone stands in the list until it is
+// done. Their message of the turn at work is not one of them until the
+// check has looked at it.
 func (j *join) showTasks(stack []transcript.Frame) {
 	if !j.main || j.s.Tasks == nil {
 		return
 	}
 	j.mu.Lock()
 	list := slices.Clone(j.tasks.list)
+	asks := slices.Clone(j.asks.open)
 	j.mu.Unlock()
 	hand := lineInHand(list, stack)
 	tasks := make([]app.Task, 0, len(list))
+	listed := make([]string, 0, len(list))
 	for i, l := range list {
 		task := app.Task{Content: lineWords(l), ActiveForm: l.AtWork, Status: taskStatus(l.State), Depth: l.Depth, InHand: i == hand}
 		if l.Kind != gnovmtools.LineStep {
 			task.ActiveForm = task.Content
 		}
 		tasks = append(tasks, task)
+		listed = append(listed, l.Name)
+	}
+	for _, words := range shownAsks(asks, listed) {
+		tasks = append(tasks, app.Task{Content: words, ActiveForm: words, Status: app.TaskPending})
 	}
 	j.s.Tasks(tasks)
 }

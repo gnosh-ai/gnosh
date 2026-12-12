@@ -38,6 +38,10 @@ const (
 	// metaTasks holds the session's task list as JSON: the lines mem last
 	// handed back for it (taskState).
 	metaTasks = "mem.tasks"
+	// metaAsks holds the person's messages that are open in mem as JSON,
+	// with what the check last found of each (askBook). The newest one
+	// stands.
+	metaAsks = "mem.asks"
 )
 
 // remindAfter is how many replies of the model may go by with no call on
@@ -68,19 +72,30 @@ type reminderState struct {
 //     when mem was changed elsewhere since the session last spoke;
 //   - what mem recalls for the prompt, when an embedding server is set;
 //   - the mem line, last on every prompt a person types in a session that
-//     has gnovm_run;
+//     has gnovm_run, naming after its words the person's earlier messages
+//     that are still open in mem;
 //   - the frame line after it, while the session stands in a todo.
 //
-// In plan mode the last two are left out: the model may look and not
-// change, and is given the digest and what is recalled alone. The mode is
-// asked as each prompt goes out, since the person may switch it between
-// two prompts.
+// A prompt the person typed is also filed in mem as an ask of theirs
+// (asks.go), whether it starts a turn or is folded into one: after the
+// digest, which so does not show it, and before the mem line. A prompt a
+// scheduled task, a /loop or an agent's start sent is shown, and is not
+// the person's line: it is not filed, and carries neither line
+// (agent.Prompt.Typed; until 12 December 2026 every prompt that was not
+// hidden counted as typed). A hidden prompt of the session's own work
+// while the person is away, or of the news that something run beside the
+// work has ended, makes the asks it may concern due for the check.
+//
+// In plan mode the last two are left out, and nothing is filed: the model
+// may look and not change, and is given the digest and what is recalled
+// alone. The mode is asked as each prompt goes out, since the person may
+// switch it between two prompts.
 //
 // Nothing of this is in the system prompt, which is the same bytes in
 // every session.
 func (j *join) promptLines(ctx context.Context, info agent.LineInfo) ([]agent.Part, error) {
 	var parts []agent.Part
-	typed := !info.Prompt.Hidden
+	typed := info.Prompt.Typed()
 	if typed {
 		if text := j.takeDirective(); text != "" {
 			parts = append(parts, agent.Part{Source: srcGoal, Text: prompt.Wrap(text)})
@@ -93,6 +108,13 @@ func (j *join) promptLines(ctx context.Context, info agent.LineInfo) ([]agent.Pa
 		block = j.vms.MemBlock(j.project, j.id)
 	case typed:
 		if since, ok := j.newestMessage(); ok {
+			// What the check of the asks closed after the session last
+			// spoke is a change of the session's own, not news of mem's.
+			j.mu.Lock()
+			if j.asks.wrote.After(since) {
+				since = j.asks.wrote
+			}
+			j.mu.Unlock()
 			block = j.vms.MemChanged(j.project, j.id, since)
 		}
 	}
@@ -100,6 +122,9 @@ func (j *join) promptLines(ctx context.Context, info agent.LineInfo) ([]agent.Pa
 		parts = append(parts, agent.Part{Source: srcDigest, Text: block})
 	}
 	if !typed {
+		if j.run && !j.planMode() {
+			j.asksOfTurn(info.Prompt.Source)
+		}
 		return parts, nil
 	}
 
@@ -117,8 +142,9 @@ func (j *join) promptLines(ctx context.Context, info agent.LineInfo) ([]agent.Pa
 		// is recalled still go with the prompt, the lines do not.
 		return parts, nil
 	}
-	parts = append(parts, agent.Part{Source: srcMemLine, Text: j.texts.MemLine()})
-	if line := j.frameLine(!info.Folded); line != "" {
+	others := j.fileAsk(ctx, info.Prompt.Text)
+	parts = append(parts, agent.Part{Source: srcMemLine, Text: j.texts.MemLine(others...)})
+	if line := j.frameLine(); line != "" {
 		parts = append(parts, agent.Part{Source: srcFrameLine, Text: line})
 	}
 	return parts, nil
@@ -169,14 +195,13 @@ func (j *join) frames() []prompt.Frame {
 // frameLine is the line that follows the mem line while the session
 // stands in a todo: where it stands, and what a pop does. It is written
 // from the stack as it stands at this moment, and it carries the line of
-// every slide that concerns a todo still on the stack. starts says the
-// prompt starts a turn and does not join one at work.
-func (j *join) frameLine(starts bool) string {
+// every slide that concerns a todo still on the stack.
+func (j *join) frameLine() string {
 	frames := j.frames()
 	if len(frames) == 0 {
 		return ""
 	}
-	return j.texts.FrameLine(frames, j.liveSlides(), starts)
+	return j.texts.FrameLine(frames, j.liveSlides())
 }
 
 // liveSlides lists the slides the model is still to be told of: those
@@ -430,7 +455,8 @@ func (j *join) marks(e agent.Entry) []transcript.Entry {
 // load reads from the session's log what the join keeps in memory while
 // the session runs: the count of replies since mem was last used, the
 // todos the large-step line was said of, the goal the session is bound
-// to, and its task list. A new session has none of it.
+// to, its task list, and the person's asks that are open. A new session
+// has none of it.
 func (j *join) load() {
 	if j.ts == nil {
 		return
@@ -466,4 +492,5 @@ func (j *join) load() {
 	}
 	j.goal.load(j.id, entries)
 	j.tasks.load(entries)
+	j.asks.load(entries)
 }

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -167,9 +168,9 @@ func startCwd(path string) string {
 	return first.Cwd
 }
 
-// reload reads the goal's binding and the task list from the session's
-// log again, after a redaction changed them there, and hands the front
-// end what they now are.
+// reload reads the goal's binding, the task list and the person's asks
+// from the session's log again, after a redaction changed them there, and
+// hands the front end what they now are.
 func (j *join) reload() {
 	entries := transcript.Conversation(j.ts.Entries())
 	j.mu.Lock()
@@ -177,6 +178,8 @@ func (j *join) reload() {
 	j.goal.load(j.id, entries)
 	j.tasks.list = nil
 	j.tasks.load(entries)
+	j.asks.open, j.asks.kept = nil, ""
+	j.asks.load(entries)
 	j.mu.Unlock()
 	j.show()
 }
@@ -312,6 +315,8 @@ func (sc *scrubber) edit(en *transcript.Entry) bool {
 			changed = sc.binding(&en.Value)
 		case metaTasks:
 			changed = sc.tasks(&en.Value)
+		case metaAsks:
+			changed = sc.asks(&en.Value)
 		default:
 			return false
 		}
@@ -420,6 +425,51 @@ func (sc *scrubber) binding(value *string) bool {
 		*value = encodeGoal(b)
 	}
 	return changed
+}
+
+// asks takes what was erased out of the person's asks as they are kept: an
+// ask whose todo was forgotten goes whole, since its words are what was
+// forgotten, even where a message of several lines does not hold its title
+// as such; the others lose the erased text from their words and from what
+// the check found. A book kept in a shape this build does not read loses
+// the erased text string by string.
+func (sc *scrubber) asks(value *string) bool {
+	var b askBook
+	if *value == "" || json.Unmarshal([]byte(*value), &b) != nil {
+		out, changed := sc.raw(json.RawMessage(*value))
+		if changed {
+			*value = string(out)
+		}
+		return changed
+	}
+	changed := false
+	open := b.Open[:0:0]
+	for _, r := range b.Open {
+		name := renamed(sc.e, r.Name)
+		if slices.Contains(sc.e.Names, r.Name) || strings.HasPrefix(name, "forgotten-") {
+			changed = true
+			continue
+		}
+		if name != r.Name {
+			r.Name, changed = name, true
+		}
+		for _, s := range []*string{&r.Words, &r.Found} {
+			if sc.text(s) {
+				changed = true
+			}
+		}
+		open = append(open, r)
+	}
+	if !changed {
+		return false
+	}
+	b.Open = open
+	raw, err := json.Marshal(b)
+	if err != nil {
+		return false
+	}
+	*value = string(raw)
+	return true
 }
 
 // tasks takes what was erased out of a task list as it is kept. A list

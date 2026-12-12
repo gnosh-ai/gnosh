@@ -52,6 +52,7 @@ const (
 	textDeliver          = "deliver"
 	textEnvironment      = "environment"
 	textMemLine          = "mem-line"
+	textOpenAsks         = "open-asks"
 	textFrameLine        = "frame-line"
 	textSlide            = "slide"
 	textLargeStep        = "large-step"
@@ -70,6 +71,7 @@ const (
 	textAway             = "away"
 	textCloseSendBack    = "close-sendback"
 	textGoalNotMet       = "goal-not-met"
+	textAskNotDone       = "ask-not-done"
 	textInterrupted      = "interrupted"
 	textBackgroundEnded  = "background-ended"
 	textAgentEnded       = "agent-ended"
@@ -115,6 +117,8 @@ const (
 	textCloseCommand     = "close-review-command"
 	textGoalJudge        = "goal-judge"
 	textGoalRequest      = "goal-judge-request"
+	textAskCheck         = "ask-check"
+	textAskRequest       = "ask-check-request"
 	textPaceCheck        = "pace-check"
 	textPaceRequest      = "pace-request"
 	textPaceNote         = "pace-note"
@@ -180,7 +184,9 @@ func specs() []spec {
 			when: "With a session's first prompt, ahead of its text, and again after a summary: the date, the directory, the machine, the state of git."},
 		{name: textMemLine, kind: KindLine,
 			when: "Last on every prompt a person types, in a session that has gnovm_run."},
-		{name: textFrameLine, kind: KindLine, need: []string{"id"}, may: []string{"purpose", "stack", "more", "asked", "slides"},
+		{name: textOpenAsks, kind: KindLine, need: []string{"asks"},
+			when: "Inside the mem line, after its words, while messages the person typed earlier are still open in mem: those messages, oldest first."},
+		{name: textFrameLine, kind: KindLine, need: []string{"id"}, may: []string{"purpose", "stack", "more", "slides"},
 			when: "After the mem line, while the session stands in a todo. Its first sentence also ends the mem reminder."},
 		{name: textSlide, kind: KindLine, may: []string{"show", "frame", "before", "root", "files"},
 			when: "After the oldest rounds were taken out of the view to make room: inside the next frame line, or as a note of its own before the next reply (always so for the root's, which no frame line names)."},
@@ -213,12 +219,14 @@ func specs() []spec {
 			when: "Every 25 turns under /loop, in place of the usual line: is there a real reason to stop?"},
 		{name: textPaceNote, kind: KindLine, need: []string{"elapsed", "why"}, may: []string{"stuck", "faster", "command"},
 			when: "With the next request, when a pace check found the work stuck or saw a faster way, and moved a stuck command to the background."},
-		{name: textAway, kind: KindLine, need: []string{"marker"},
-			when: "As a hidden prompt of the session's own, when the person has been away for the awayAfter option's time: keep working the recent work in a long stretch, and how to say nothing is worth doing."},
+		{name: textAway, kind: KindLine, need: []string{"marker"}, may: []string{"asks"},
+			when: "As a hidden prompt of the session's own, when the person has been away for the awayAfter option's time: their open messages first, then the recent work, in a long stretch, and how to say nothing is worth doing."},
 		{name: textCloseSendBack, kind: KindLine, need: []string{"todo"}, may: []string{"undone", "refusal"},
 			when: "Once per turn, when the turn would end in a todo whose last close was refused."},
 		{name: textGoalNotMet, kind: KindLine, need: []string{"name", "condition", "reason"},
 			when: "When the goal judge finds a closed goal or task not met."},
+		{name: textAskNotDone, kind: KindLine, need: []string{"asks"},
+			when: "When the check of the person's messages, as a turn would end, finds one that asked for something not done yet: at most twice in a row for one message."},
 
 		{name: textInterrupted, kind: KindLine, may: []string{"user", "exit"},
 			when: "Where a turn was stopped before it finished, by the person or because gnosh itself was stopped."},
@@ -316,6 +324,10 @@ func specs() []spec {
 		{name: textGoalRequest, kind: KindSide, need: []string{"condition", "mem", "conversation"},
 			may:  []string{"no_mem", "no_conversation"},
 			when: "What that request shows the judge."},
+		{name: textAskCheck, kind: KindSide,
+			when: "The instructions of the request that checks, as a turn would end, the person's open messages the turn touched: answered, done, in progress or not done."},
+		{name: textAskRequest, kind: KindSide, need: []string{"asks"}, may: []string{"conversation", "no_conversation"},
+			when: "What that request shows: each message with what mem says of it, and the end of the conversation."},
 		{name: textPaceCheck, kind: KindSide,
 			when: "The instructions of the pace check, a look beside the work while a turn runs: is this the time-efficient way?"},
 		{name: textPaceRequest, kind: KindSide, need: []string{"ask", "elapsed", "steps", "now"},

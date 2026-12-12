@@ -300,6 +300,64 @@ func (s *Set) GoalJudge(in GoalJudgeInput) SideRequest {
 	}
 }
 
+// AskShown is one of the person's open messages as the check of them is
+// shown it.
+type AskShown struct {
+	// Name is its todo in mem, Words what they typed, and When when.
+	Name  string
+	Words string
+	When  string
+	// Mem is what mem shows of its todo: its todos, their results and
+	// thoughts. These are the agent's claims.
+	Mem string
+}
+
+// AskCheckInput is what the check of the person's open messages is shown
+// as a turn would end (spec/DECISIONS.md item 435).
+type AskCheckInput struct {
+	// Asks are the messages the turn touched, oldest first.
+	Asks []AskShown
+	// Conversation is the end of the conversation, laid out and cut to
+	// size by the caller, the work of popped todos included.
+	Conversation string
+}
+
+// How much of each message, and of what mem shows of it, the check is
+// shown, in characters: the end of the conversation needs the room.
+const (
+	maxAskCheckWords = 2000
+	maxAskCheckMem   = 1500
+)
+
+// AskCheck returns the request that checks the person's open messages a
+// turn touched, all of them in one request. The answer is one JSON object,
+// {"asks": [{"name": …, "verdict": "answered", "done", "in progress" or
+// "not done", "reason": …}]}: a verdict for each message, which the code
+// reads, and a reason in a sentence, which the person or the model is told.
+func (s *Set) AskCheck(in AskCheckInput) SideRequest {
+	var list []string
+	for _, a := range in.Asks {
+		item := "`" + oneLine(a.Name, maxName) + "`"
+		if when := oneLine(a.When, maxName); when != "" {
+			item += ", typed " + when
+		}
+		item += ":\n" + Indented(clipChars(strings.TrimSpace(a.Words), maxAskCheckWords))
+		if mem := Indented(clipChars(strings.TrimSpace(a.Mem), maxAskCheckMem)); mem != "" {
+			item += "\nWhat the agent's memory says of it:\n" + mem
+		}
+		list = append(list, item)
+	}
+	vals := values{
+		"asks":         strings.Join(list, "\n\n"),
+		"conversation": strings.TrimSpace(in.Conversation),
+	}
+	vals.flag("no_conversation", vals["conversation"] == "")
+	return SideRequest{
+		System: s.fill(textAskCheck, nil),
+		Prompt: s.fill(textAskRequest, vals),
+	}
+}
+
 // maxTitleSource is how much of a conversation's beginning the title
 // request shows, in characters.
 const maxTitleSource = 2000

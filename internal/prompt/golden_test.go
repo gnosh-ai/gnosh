@@ -56,6 +56,10 @@ var (
 		{ID: "fix-flaky", Purpose: "fix the flaky test"},
 		{ID: "fix-flaky/find-cause", Purpose: "find why TestFlaky fails"},
 	}
+	goldenAsks = []Ask{
+		{Name: "fix-typo-readme", Words: "fix the typo in the README", When: "12-12 01:59", Found: "not done: no edit of README.md was made"},
+		{Name: "rename-port-flag", Words: "and rename the --port flag to --listen\nin the docs too", When: "12-12 02:03"},
+	}
 	goldenGuides       = []string{"/home/dev/.cache/gnosh/gno-docs/gno-interrealm-v2.md", "/home/dev/.cache/gnosh/gno-docs/gno-security-guide.md"}
 	goldenInstructions = "Instruction files, the nearest last.\n=== /home/dev/project/AGENTS.md (the project's) ===\nUse tabs, never spaces.\n"
 )
@@ -144,9 +148,17 @@ func goldenFiles() []goldenFile {
 		},
 		{
 			file:  "mem-line",
-			texts: []string{textMemLine},
+			texts: []string{textMemLine, textOpenAsks},
 			cases: func(s *Set) []goldenCase {
-				return []goldenCase{{"the line", s.MemLine()}}
+				many := make([]Ask, 0, 7)
+				for i := 1; i <= 7; i++ {
+					many = append(many, Ask{Name: fmt.Sprintf("ask-%d", i), Words: fmt.Sprintf("message %d", i), When: fmt.Sprintf("12-12 0%d:00", i)})
+				}
+				return []goldenCase{
+					{"the line", s.MemLine()},
+					{"with the person's earlier messages still open", s.MemLine(goldenAsks...)},
+					{"with more open than it names", s.MemLine(many...)},
+				}
 			},
 		},
 		{
@@ -154,14 +166,13 @@ func goldenFiles() []goldenFile {
 			texts: []string{textFrameLine, textSlide},
 			cases: func(s *Set) []goldenCase {
 				return []goldenCase{
-					{"in one todo", s.FrameLine(goldenStack[:1], nil, true)},
-					{"in a todo under a todo", s.FrameLine(goldenStack, nil, true)},
-					{"in a todo under a todo, on a prompt that joins a turn at work", s.FrameLine(goldenStack, nil, false)},
-					{"a todo with no title", s.FrameLine([]Frame{{ID: "port-env"}}, nil, true)},
-					{"after a slide", s.FrameLine(goldenStack, []Slide{{Frame: "fix-flaky/find-cause"}}, true)},
-					{"after two slides", s.FrameLine(goldenStack, []Slide{{Frame: "fix-flaky", Before: true}, {Frame: "fix-flaky"}}, true)},
+					{"in one todo", s.FrameLine(goldenStack[:1], nil)},
+					{"in a todo under a todo", s.FrameLine(goldenStack, nil)},
+					{"a todo with no title", s.FrameLine([]Frame{{ID: "port-env"}}, nil)},
+					{"after a slide", s.FrameLine(goldenStack, []Slide{{Frame: "fix-flaky/find-cause"}})},
+					{"after two slides", s.FrameLine(goldenStack, []Slide{{Frame: "fix-flaky", Before: true}, {Frame: "fix-flaky"}})},
 					{"a slide told of by itself", s.SlideLine([]Slide{{Frame: "fix-flaky", Before: true}})},
-					{"at the root", s.FrameLine(nil, nil, true) + s.SlideLine(nil)},
+					{"at the root", s.FrameLine(nil, nil) + s.SlideLine(nil)},
 					{"a slide of the root", s.SlideLine([]Slide{{Root: true}})},
 					{"a slide of the root, where files were edited", s.SlideLine([]Slide{{Root: true, Files: []string{"internal/net/listen.go"}}})},
 				}
@@ -213,7 +224,7 @@ func goldenFiles() []goldenFile {
 		},
 		{
 			file:  "send-back",
-			texts: []string{textStopHook, textContinuation, textCheckFailed, textCheckpoint, textCloseSendBack, textGoalNotMet},
+			texts: []string{textStopHook, textContinuation, textCheckFailed, textCheckpoint, textCloseSendBack, textGoalNotMet, textAskNotDone},
 			cases: func(s *Set) []goldenCase {
 				return []goldenCase{
 					{"a Stop hook", s.StopHook("The reply names renders/final.mp4, and there is no such file in /root/renders.")},
@@ -225,6 +236,11 @@ func goldenFiles() []goldenFile {
 					{"a close refused as never worked on", s.CloseSendBack("fix-flaky/rerun", "")},
 					{"a close the check refused", s.CloseSendBack("fix-flaky/rerun", "not popped: the check of `fix-flaky/rerun` found: the suite was run once, not 20 times.")},
 					{"a goal the judge found not met", s.GoalNotMet("release-v2", "release v2: the tag is pushed and CI is green", "the conversation shows the tag pushed, but no CI run")},
+					{"a message of the person's the check found not done", s.AskNotDone([]AskMissing{{Name: "fix-typo-readme", Words: "fix the typo in the README", Reason: "the agent said it would fix it, and no edit of README.md was made"}})},
+					{"two of them", s.AskNotDone([]AskMissing{
+						{Name: "fix-typo-readme", Words: "fix the typo in the README", Reason: "no edit of README.md was made"},
+						{Name: "rename-port-flag", Words: "and rename the --port flag to --listen\nin the docs too", Reason: "the docs still say --port"},
+					})},
 				}
 			},
 		},
@@ -245,6 +261,7 @@ func goldenFiles() []goldenFile {
 			cases: func(s *Set) []goldenCase {
 				return []goldenCase{
 					{"the person is away", s.Away()},
+					{"the person is away, with messages of theirs still open", s.Away(goldenAsks...)},
 				}
 			},
 		},
@@ -475,7 +492,7 @@ func goldenFiles() []goldenFile {
 		},
 		{
 			file:  "goal-judge",
-			texts: []string{textGoalJudge, textGoalRequest},
+			texts: []string{textGoalJudge, textGoalRequest, textAskCheck, textAskRequest},
 			cases: func(s *Set) []goldenCase {
 				full := s.GoalJudge(GoalJudgeInput{
 					Condition:    "release v2: the tag is pushed and CI is green",
@@ -483,10 +500,21 @@ func goldenFiles() []goldenFile {
 					Conversation: "the user: release v2\nthe agent called Bash: git push origin v2.0.0\nthe tool returned: * [new tag] v2.0.0 -> v2.0.0",
 				})
 				bare := s.GoalJudge(GoalJudgeInput{Condition: "the tests pass"})
+				asks := s.AskCheck(AskCheckInput{
+					Asks: []AskShown{
+						{Name: "fix-typo-readme", Words: "fix the typo in the README", When: "12-12 01:59", Mem: "`fix-typo-readme` \"fix the typo in the README\" (open, the user's, 12-12 01:59)"},
+						{Name: "why-ci-red", Words: "why is CI red?\nit was green yesterday", When: "12-12 02:03"},
+					},
+					Conversation: "the user: fix the typo in the README\nthe agent: I'll fix it right away.\nthe user: why is CI red?\n  it was green yesterday\nthe agent: The lint step fails on a line longer than 120 characters in main.go.",
+				})
+				none := s.AskCheck(AskCheckInput{Asks: []AskShown{{Name: "go-on", Words: "go on"}}})
 				return []goldenCase{
 					{"the instructions", full.System},
 					{"what the judge is shown", full.Prompt},
 					{"with nothing to show", bare.Prompt},
+					{"the instructions of the check of the person's messages", asks.System},
+					{"what that check is shown", asks.Prompt},
+					{"one message and no conversation", none.Prompt},
 				}
 			},
 		},

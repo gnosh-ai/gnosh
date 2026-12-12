@@ -201,7 +201,7 @@ func TestP0PlanPushPopAndTheContextShrinks(t *testing.T) {
 	frameLine := prompt.Builtin().FrameLine([]prompt.Frame{
 		{ID: task, Purpose: "rename the greeting"},
 		{ID: todo1, Purpose: "change hello to hi in greet.txt"},
-	}, nil, true)
+	}, nil)
 	if typed.role != "user" || !strings.HasSuffix(typed.text, "yes, go on\n\n"+memLine+"\n\n"+frameLine) {
 		t.Errorf("the prompt typed inside a todo does not end with its words, the mem line and the frame line:\n%s", typed.text)
 	}
@@ -225,7 +225,9 @@ func TestP0PlanPushPopAndTheContextShrinks(t *testing.T) {
 		// record of it here, so no read was there to forget: the sentence
 		// about reads is said only when it is true.
 		"Everything since you entered `"+todo1+"` was removed from your context, but for what the user said in this turn: this result stays; the user still sees all of it. In it you edited greet.txt.\nok · mem · ran ",
-		" · kept as entry 3")
+		// (Entries 1 and 5 file the person's two messages, and entry 4
+		// closes the first as answered: spec/DECISIONS.md item 435.)
+		" · kept as entry 6")
 
 	// The prompt cache: everything through the call that entered the todo
 	// is the same bytes as before the pop, and its answer is as it was but

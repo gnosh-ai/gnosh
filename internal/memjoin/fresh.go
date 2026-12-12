@@ -31,6 +31,9 @@ type turnState struct {
 	// memCalls counts the calls on mem that were kept or answered in this
 	// turn. A turn with none has closed nothing in mem.
 	memCalls int
+	// asksBack counts, by ask, the times in a row the check of the
+	// person's asks sent the model back to it in this turn.
+	asksBack map[string]int
 }
 
 // prompt notes a prompt the loop stores. A prompt of another turn starts

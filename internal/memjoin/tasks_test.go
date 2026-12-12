@@ -145,14 +145,17 @@ func TestRemindLinesAreAListWithNoTree(t *testing.T) {
 	}
 }
 
-// A prompt typed while the session sits idle in a todo is told that a
-// message which only asks something is answered and no more; a prompt that
-// joins a turn already at work is not, since the work it found going goes
-// on (Jae, 8 December 2026: "i asked it a question or something and instead
-// of waiting for me to prompt again it started doing work. it shouldn't do
-// that as much").
-func TestFrameLineOfAPromptThatStartsATurn(t *testing.T) {
-	const asked = "If the user's message only asks you something, answer it and stop there"
+// A prompt typed while the session stands in a todo is no longer told that
+// a message which only asks something is answered and no more, whether it
+// starts a turn or joins one at work. From 8 December 2026 one that started
+// a turn was (Jae: "i asked it a question or something and instead of
+// waiting for me to prompt again it started doing work. it shouldn't do
+// that as much"); on 12 December his chat on a machine at home answered
+// four orders of his with words alone, each typed inside a todo. The check
+// of his messages keeps the wish now: a question is closed as answered,
+// and nothing sends the agent on from it (spec/DECISIONS.md item 435).
+func TestFrameLineLeavesQuestionsToTheCheck(t *testing.T) {
+	const asked = "only asks you something"
 	b := newBench(t, Options{}, nil)
 	b.mem(`mem.Todo("rename the greeting", "change hello to hi in greet.txt").Push()`)
 	line := func(folded bool) string {
@@ -167,10 +170,9 @@ func TestFrameLineOfAPromptThatStartsATurn(t *testing.T) {
 		}
 		return strings.Join(texts, "\n")
 	}
-	if got := line(false); !strings.Contains(got, "You are in `rename-greeting`") || !strings.Contains(got, asked) {
-		t.Errorf("the lines of a prompt that starts a turn in a todo:\n%s", got)
-	}
-	if got := line(true); !strings.Contains(got, "You are in `rename-greeting`") || strings.Contains(got, asked) {
-		t.Errorf("the lines of a prompt that joins a turn at work:\n%s", got)
+	for _, folded := range []bool{false, true} {
+		if got := line(folded); !strings.Contains(got, "You are in `rename-greeting`") || strings.Contains(got, asked) {
+			t.Errorf("the lines of a prompt typed in a todo (folded into a turn at work: %v):\n%s", folded, got)
+		}
 	}
 }

@@ -139,6 +139,7 @@ func TestBinaryInTmux(t *testing.T) {
 		apptest.Reply{Text: "The file is written."},
 		apptest.Reply{Text: "I see what you ran."},
 	)
+	asksAnswered(w)
 	// A command that runs until it is stopped, and that the person's
 	// rules let the model run without a question.
 	job := w.Script(w.Home+"/job.sh", `echo $$ > job.pid; exec sleep 300`)
@@ -193,7 +194,7 @@ func TestBinaryInTmux(t *testing.T) {
 	p.see("from my own 42 hands", "I see what you ran.")
 	p.until("the third turn is over", func() bool { return strings.Count(p.screen(), "done in") == 3 })
 	show("after a command of the person's own")
-	requests := w.Model.Requests()
+	requests := ownRequests(w)
 	if last := string(requests[len(requests)-1].Body); !strings.Contains(last, "echo from my own $((40+2)) hands") || !strings.Contains(last, "from my own 42 hands") {
 		t.Errorf("the model was not handed the person's command and what it printed:\n%s", last)
 	}
@@ -254,6 +255,7 @@ func TestBinaryInTmuxWithAPrompt(t *testing.T) {
 		apptest.Reply{Text: "The answer is 4."},
 		apptest.Reply{Text: "And that is 6."},
 	)
+	asksAnswered(w)
 	gnosh(t, w, "-p", "a prompt of an earlier session").wantCode(t, 0)
 
 	p := openPane(t, w, "what is 2+2?")
@@ -269,7 +271,7 @@ func TestBinaryInTmuxWithAPrompt(t *testing.T) {
 	if end := p.screen(); !strings.Contains(end, "gnosh ended with 0") || !strings.Contains(end, "To resume this session: gnosh -r ") {
 		t.Errorf("after leaving, tmux shows:\n%s", end)
 	}
-	requests := w.Model.Requests()
+	requests := ownRequests(w)
 	if len(requests) != 3 || !strings.Contains(string(requests[1].Body), "what is 2+2?") {
 		t.Errorf("the model was sent %d requests, and the second should hold the command line's prompt", len(requests))
 	}
@@ -284,6 +286,7 @@ func TestBinaryInTmuxWithAPrompt(t *testing.T) {
 // brings it back with the draft still in the box and the session whole.
 func TestBinaryInTmuxSuspend(t *testing.T) {
 	w := apptest.NewWorld(t, apptest.Reply{Text: "Four."}, apptest.Reply{Text: "Still here."})
+	asksAnswered(w)
 	p := openShell(t, w)
 	prompted := func() bool { return strings.HasSuffix(strings.TrimRight(p.screen(), " \n"), "shell:") }
 	p.until("the shell's prompt is there", prompted)
@@ -345,6 +348,7 @@ func TestBinaryInTmuxQuestions(t *testing.T) {
 				{"label":"fuzz","description":"Ten seconds of fuzzing."}]}]}`}}},
 		apptest.Reply{Text: "Postgres, with vet and race."},
 	)
+	asksAnswered(w)
 	p := openPane(t, w)
 	p.see("GNOSH", "idle")
 	p.send("set the project up", "Enter")
@@ -365,7 +369,7 @@ func TestBinaryInTmuxQuestions(t *testing.T) {
 	if os.Getenv("GNOSH_UI_SHOW") != "" {
 		t.Logf("with the questions answered, tmux shows:\n%s", p.screen())
 	}
-	requests := w.Model.Requests()
+	requests := ownRequests(w)
 	last := string(requests[len(requests)-1].Body)
 	for _, want := range []string{"The user answered:", "Answer: Postgres", "Answer: vet, race"} {
 		if !strings.Contains(last, want) {
@@ -382,6 +386,7 @@ func TestBinaryInTmuxQuestions(t *testing.T) {
 // the name completes with Tab, and /skills says where it came from.
 func TestBinaryInTmuxSkill(t *testing.T) {
 	w := apptest.NewWorld(t, apptest.Reply{Text: "Tagged v1.2 at abc123."})
+	asksAnswered(w)
 	path := w.Write(w.ConfigDir()+"/skills/ship/SKILL.md", "---\ndescription: Ships a release.\nargument-hint: \"[tag]\"\narguments: [tag]\n---\n\nTag the release $tag and say which commit it is.\n")
 	p := openPane(t, w)
 	p.see("GNOSH", "idle")
@@ -395,7 +400,7 @@ func TestBinaryInTmuxSkill(t *testing.T) {
 	if n := strings.Count(p.screen(), "> /ship v1.2"); n != 1 {
 		t.Errorf("the typed line is on the terminal %d times:\n%s", n, p.screen())
 	}
-	requests := w.Model.Requests()
+	requests := ownRequests(w)
 	if last := string(requests[len(requests)-1].Body); !strings.Contains(last, "Tag the release v1.2 and say which commit it is.") {
 		t.Errorf("the model was not sent the skill with its argument:\n%s", last)
 	}
@@ -413,6 +418,7 @@ func TestBinaryInTmuxSkill(t *testing.T) {
 func TestBinaryInTmuxRewind(t *testing.T) {
 	w := apptest.NewWorld(t, apptest.Reply{Text: "First answer."}, apptest.Reply{Text: "Second answer."},
 		apptest.Reply{Text: "The changed prompt is answered."})
+	asksAnswered(w)
 	p := openPane(t, w)
 	p.see("GNOSH", "idle")
 	p.send("the first prompt", "Enter")
@@ -435,7 +441,7 @@ func TestBinaryInTmuxRewind(t *testing.T) {
 	p.see("The conversation is back to before this prompt of yours", "> the second prompt")
 	p.send(", changed", "Enter")
 	p.see("> the second prompt, changed", "The changed prompt is answered.")
-	requests := w.Model.Requests()
+	requests := ownRequests(w)
 	last := string(requests[len(requests)-1].Body)
 	if !strings.Contains(last, "First answer.") || !strings.Contains(last, "the second prompt, changed") || strings.Contains(last, "Second answer.") {
 		t.Errorf("after going back the model was sent:\n%s", last)
@@ -459,6 +465,7 @@ func TestBinaryInTmuxQueueAndSessions(t *testing.T) {
 		apptest.Reply{Text: "The queued prompt is answered."},
 		apptest.Reply{Text: "Back in the first session."},
 	)
+	asksAnswered(w)
 	p := openPane(t, w)
 	p.see("GNOSH", "idle")
 	p.send("the first session's prompt", "Enter")
@@ -478,7 +485,7 @@ func TestBinaryInTmuxQueueAndSessions(t *testing.T) {
 	p.send("", "C-u")
 	p.send("", "C-x", "C-s")
 	p.see("stopped by you", "The queued prompt is answered.")
-	requests := w.Model.Requests()
+	requests := ownRequests(w)
 	if last := string(requests[len(requests)-1].Body); !strings.Contains(last, "queued one") || strings.Contains(last, "queued two") {
 		t.Errorf("after one prompt was taken back and the queue sent at once, the model was sent:\n%s", last)
 	}
@@ -496,7 +503,7 @@ func TestBinaryInTmuxQueueAndSessions(t *testing.T) {
 	p.see("is open: the first session's prompt")
 	p.send("where were we?", "Enter")
 	p.see("Back in the first session.")
-	requests = w.Model.Requests()
+	requests = ownRequests(w)
 	if last := string(requests[len(requests)-1].Body); !strings.Contains(last, "The first session's answer.") || strings.Contains(last, "The queued prompt is answered.") {
 		t.Errorf("after /resume the model was sent:\n%s", last)
 	}

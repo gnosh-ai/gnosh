@@ -789,7 +789,7 @@ func (c *workerConn) cause() string {
 
 // goal makes one of the goal calls, in-process or through the worker.
 func (c *Client) goal(ctx context.Context, req goalReq) (goalResp, error) {
-	if req.Op != "turn" && req.Op != "closed" {
+	if req.Op != "turn" && req.Op != "closed" && req.Op != "ask-states" {
 		defer c.memChanged(req.Project)
 	}
 	if h, err := c.inProcess(); h != nil || err != nil {
@@ -844,4 +844,25 @@ func (c *Client) ClosedGoals(ctx context.Context, project, session string, since
 func (c *Client) GoalClear(ctx context.Context, project, session string, b GoalBinding) (string, error) {
 	resp, err := c.goal(ctx, goalReq{Op: "clear", Project: project, Session: session, Binding: b})
 	return resp.Text, err
+}
+
+// FileAsk files a message the user typed in session at the time at, and
+// says where others, the session's other open asks, stand; see
+// Host.FileAsk.
+func (c *Client) FileAsk(ctx context.Context, project, session, words string, at time.Time, others []string) (AskFiled, []AskState, error) {
+	resp, err := c.goal(ctx, goalReq{Op: "ask-file", Project: project, Session: session, Words: words, At: at.Unix(), Names: others})
+	return resp.Ask, resp.Asks, err
+}
+
+// AskStates reads where a session's asks stand; see Host.AskStates.
+func (c *Client) AskStates(ctx context.Context, project, session string, names []string, show bool) ([]AskState, error) {
+	resp, err := c.goal(ctx, goalReq{Op: "ask-states", Project: project, Session: session, Names: names, Show: show})
+	return resp.Asks, err
+}
+
+// AskClose closes an ask the check found answered or done; see
+// Host.AskClose.
+func (c *Client) AskClose(ctx context.Context, project, name, result string) error {
+	_, err := c.goal(ctx, goalReq{Op: "ask-close", Project: project, Binding: GoalBinding{Name: name}, Reason: result})
+	return err
 }

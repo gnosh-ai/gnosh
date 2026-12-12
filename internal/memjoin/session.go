@@ -63,6 +63,7 @@ type join struct {
 	names  nameCache
 	review reviewState
 	turn   turnState
+	asks   askState
 }
 
 // session is Feature.Session: it is called once for every session, when
@@ -135,11 +136,12 @@ func (p *process) session(ctx context.Context, s *app.Session) (*app.Contributio
 		c.Slash = j.slash()
 		if j.run {
 			// The order is the contract's: a refused close sends the
-			// model back first, then the goal; the person's Stop hooks
-			// come after both.
-			c.Drivers = append(c.Drivers, j.goalDriver())
+			// model back first, then the goal, then the person's asks
+			// (asks.go); the person's Stop hooks come after them all.
+			c.Drivers = append(c.Drivers, j.goalDriver(), j.asksDriver())
 			c.RepeatKey = j.repeatKey
 			c.RepeatNudge = j.repeatNudge
+			c.OpenAsks = j.openAsks
 		}
 	}
 	p.add(j)
@@ -164,6 +166,7 @@ func (j *join) tools() []core.Tool {
 		CheckCloses: j.checkCloses,
 		ClosesKept:  j.closesKept,
 		OnMemFrames: j.onMemFrames,
+		OnMemGoals:  j.onMemGoals,
 		OnMemList:   j.onMemList,
 		OnMemErased: j.onMemErased,
 		OnMemRules:  j.onMemRules,

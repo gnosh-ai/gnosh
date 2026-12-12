@@ -490,8 +490,8 @@ func TestPlanMode(t *testing.T) {
 	if got := strings.Join(names, " "); got != "gnovm_run gnovm_new gnovm_list gnovm_drop" {
 		t.Fatalf("the gnovm tools of a session that begins in plan mode: %q", got)
 	}
-	if len(b.c.Drivers) != 2 {
-		t.Fatalf("the session has %d turn-end checks, want the two it has in every mode", len(b.c.Drivers))
+	if len(b.c.Drivers) != 3 {
+		t.Fatalf("the session has %d turn-end checks, want the three it has in every mode", len(b.c.Drivers))
 	}
 	lines := func(first bool) []agent.Part {
 		t.Helper()

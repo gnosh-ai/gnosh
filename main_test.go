@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,8 +19,46 @@ import (
 
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
+	"github.com/gnosh-ai/gnosh/internal/prompt"
 	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
+
+// askLineRe finds, in what the check of the person's messages is shown,
+// the line that begins each message: its name in backquotes.
+var askLineRe = regexp.MustCompile("(?m)^`[^`\n]+`(?:, typed [^\n]*)?:$")
+
+// asksAnswered has the world's model server answer the check of the
+// person's messages, which the end of a turn asks beside the session's own
+// requests (spec/DECISIONS.md item 435), and leaves every other request to
+// the script: each message is answered, so that nothing is sent back and
+// nothing is told.
+func asksAnswered(w *apptest.World) {
+	system := prompt.Builtin().AskCheck(prompt.AskCheckInput{}).System
+	w.Model.Respond(func(_ int, r apptest.Request) *apptest.Reply {
+		msgs := r.Messages()
+		if len(msgs) < 2 || apptest.Text(msgs[0]) != system {
+			return nil
+		}
+		n := len(askLineRe.FindAllString(apptest.Text(msgs[len(msgs)-1]), -1))
+		entries := make([]string, n)
+		for i := range entries {
+			entries[i] = `{"verdict": "answered", "reason": "the reply answers it"}`
+		}
+		return &apptest.Reply{Text: `{"asks": [` + strings.Join(entries, ", ") + `]}`}
+	})
+}
+
+// ownRequests are the session's own requests the world's model server was
+// sent, in order: those that offer tools, and not the requests beside them.
+func ownRequests(w *apptest.World) []apptest.Request {
+	var out []apptest.Request
+	for _, r := range w.Model.Requests() {
+		if tools, _ := r.JSON["tools"].([]any); len(tools) > 0 {
+			out = append(out, r)
+		}
+	}
+	return out
+}
 
 // These tests run the real program: TestMain builds the binary from this
 // directory, and each test starts it as a process of its own, in a world
@@ -367,6 +406,7 @@ func TestCommandLineHoldsOnlyWhatIsBuilt(t *testing.T) {
 // A prompt is answered, in the text and in the json format.
 func TestBinaryAnswers(t *testing.T) {
 	w := apptest.NewWorld(t, apptest.Reply{Text: "The answer is 4."}, apptest.Reply{Text: "Still 4."})
+	asksAnswered(w)
 	o := gnosh(t, w, "-p", "what is 2+2?").wantCode(t, 0)
 	if o.out != "The answer is 4.\n" || o.err != "" {
 		t.Errorf("stdout %q, stderr %q", o.out, o.err)
@@ -381,7 +421,7 @@ func TestBinaryAnswers(t *testing.T) {
 	}
 	// -c went on in the first run's session: the model was sent the
 	// earlier messages again.
-	second := string(w.Model.Requests()[1].Body)
+	second := string(ownRequests(w)[1].Body)
 	for _, piece := range []string{"what is 2+2?", "The answer is 4.", "sure?"} {
 		if !strings.Contains(second, piece) {
 			t.Errorf("the continued session's request does not hold %q", piece)
@@ -406,6 +446,7 @@ func TestBinaryToolsAndPermissions(t *testing.T) {
 		}
 	}
 	w := apptest.NewWorld(t, script()...)
+	asksAnswered(w)
 	w.Write("a.txt", "two plus two\n")
 	gnosh(t, w, "-y", "-p", "change it").wantCode(t, 0)
 	if w.Read("a.txt") != "three plus two\n" || w.Read("b.txt") != "made by bash\n" {
@@ -414,6 +455,7 @@ func TestBinaryToolsAndPermissions(t *testing.T) {
 	checkSession(t, w)
 
 	w = apptest.NewWorld(t, script()...)
+	asksAnswered(w)
 	w.Write("a.txt", "two plus two\n")
 	o := gnosh(t, w, "-p", "--output-format", "json", "change it").wantCode(t, 0)
 	if w.Read("a.txt") != "two plus two\n" || w.Exists("b.txt") {
@@ -425,7 +467,7 @@ func TestBinaryToolsAndPermissions(t *testing.T) {
 	if !strings.Contains(o.err, "--allowedTools") {
 		t.Errorf("the person is not told how to let a run act: %s", o.err)
 	}
-	if third := string(w.Model.Requests()[2].Body); !strings.Contains(third, "nobody is here to give it") {
+	if third := string(ownRequests(w)[2].Body); !strings.Contains(third, "nobody is here to give it") {
 		t.Errorf("the model was not told why its calls did not run")
 	}
 }
@@ -611,6 +653,7 @@ func TestBinarySubAgentHasNoMachineTools(t *testing.T) {
 		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Agent", Args: `{"description":"say hello","prompt":"Say hello."}`}}},
 		apptest.Reply{Text: "Hello from the sub-agent."},
 		apptest.Reply{Text: "It said hello."})
+	asksAnswered(w)
 	// (A PreToolUse hook may answer a question in a run, so the session is
 	// offered the tool that asks one: DECISIONS 298.)
 	w.Hook("PreToolUse", "*", w.Script(w.Home+"/hooks/ok.sh", `exit 0`))
@@ -618,7 +661,7 @@ func TestBinarySubAgentHasNoMachineTools(t *testing.T) {
 	if o.out != "It said hello.\n" {
 		t.Errorf("stdout %q, stderr %q", o.out, o.err)
 	}
-	reqs := w.Model.Requests()
+	reqs := ownRequests(w)
 	if len(reqs) != 3 {
 		t.Fatalf("the model was sent %d requests, want 3", len(reqs))
 	}
