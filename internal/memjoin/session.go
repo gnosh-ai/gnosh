@@ -67,6 +67,10 @@ type join struct {
 	wakes  wakeState
 	probes probeState
 	aside  asideState
+
+	// testEndpoint is where /forget's contextual widening reaches the
+	// model in a test, in place of the session's own model.
+	testEndpoint string
 }
 
 // session is Feature.Session: it is called once for every session, when
