@@ -349,8 +349,12 @@ func (s *session) prompt(ev *agent.PromptEvent) {
 		s.put(wrap(s.m, th.PromptText.Render(l), s.cols, first, indent)...)
 	}
 	// Only now is it history: the history must not offer a second copy
-	// of a prompt that still waits in the queue.
-	s.ed.AddHistory(d)
+	// of a prompt that still waits in the queue. And only a prompt the
+	// person typed is: one a scheduled task or a /loop sent is shown as a
+	// prompt, but Up does not bring it back (agent.Prompt.Typed).
+	if ev.Prompt.Typed() {
+		s.ed.AddHistory(d)
+	}
 	s.queued()
 }
 

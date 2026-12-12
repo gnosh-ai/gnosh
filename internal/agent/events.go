@@ -158,7 +158,11 @@ type Prompt struct {
 	// not asked about it, and stopping the turn drops it from the queue.
 	// Its Text is stored as given.
 	Hidden bool
-	// Source says who wrote a hidden prompt: "task-notification", "goal".
+	// Source says who wrote a prompt the person did not type: a hidden
+	// one ("task-notification", "goal"), or one that is shown but was
+	// sent for them: "cron" (a scheduled task's run, a self-paced
+	// /loop's next run), "loop" (a /loop's first run), "initialPrompt"
+	// (an agent's first prompt). Empty for one the person typed.
 	Source string
 	// Notice is one quiet line shown to the person when a hidden prompt
 	// goes out, so that they need not wonder why a turn started.
@@ -175,6 +179,23 @@ type Prompt struct {
 	Own bool
 	// Meta travels with the prompt into its events.
 	Meta map[string]any
+}
+
+// Typed reports whether the person typed p: in a prompt box, on the
+// command line or as the words of a command such as /plan. Up brings back
+// only those. A prompt a scheduled task, a /loop or an agent's first
+// prompt sent is shown, but it is not the person's line (Jae, 11 December
+// 2026: "when i type 'up' it doesn't show my last prompt, it shows
+// something else": a timer's prompt had gone out after his own).
+func (p Prompt) Typed() bool { return typed(p.Hidden, p.Source) }
+
+// Typed reports whether e is a prompt the person typed (Prompt.Typed).
+func (e Entry) Typed() bool { return e.Kind == EntryPrompt && typed(e.Hidden, e.Source) }
+
+// typed is the rule of Typed. "prompt" is what a session file that gnosh
+// did not write says of a typed prompt.
+func typed(hidden bool, source string) bool {
+	return !hidden && (source == "" || source == "prompt")
 }
 
 // blank reports whether p holds nothing to send.

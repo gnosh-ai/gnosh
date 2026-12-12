@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -101,6 +102,58 @@ func TestScheduledPrompts(t *testing.T) {
 	has(t, "the list", list, "1 scheduled:", "*/5 * * * *", "recurring", "check the build")
 	if strings.Contains(list, "once, next run") {
 		t.Errorf("the one-shot task is still listed after its run:\n%s", list)
+	}
+}
+
+// What Up walks is what the person typed: not the prompt a scheduled task
+// sent, nor a /loop's runs, though both went out as prompts, and the
+// loop's last run after the person's last prompt. (Jae, 11 December 2026,
+// of his chat on a machine at home: "when i type 'up' it doesn't show my
+// last prompt, it shows something else"; on the old code the history
+// ended "my last prompt | check the build".)
+func TestUpHoldsOnlyWhatWasTyped(t *testing.T) {
+	w := apptest.NewWorld(t,
+		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "CronCreate", Args: `{"cron":"* * * * *","prompt":"say pong","recurring":false}`}}},
+		apptest.Reply{Text: "Scheduled."},
+		apptest.Reply{Text: "pong"},
+		apptest.Reply{Text: "The build is fine."},
+		apptest.Reply{Text: "Noted."},
+		apptest.Reply{Text: "Still fine."},
+	)
+	clk := &clock{now: time.Date(2026, 12, 11, 10, 0, 30, 0, time.Local)}
+	now := func(o *Options) { o.Now = clk.Now }
+	s := sitWith(t, w, now)
+	s.see("Type a prompt and Enter.")
+	s.typeLine("remind me to say pong in a minute")
+	s.see("Scheduled.")
+	s.see("-- done in ")
+	clk.add(time.Minute)
+	s.see("pong")
+	s.see("-- done in ")
+	s.typeLine("/loop 5m check the build")
+	s.see("The build is fine.")
+	s.see("-- done in ")
+	s.typeLine("my last prompt")
+	s.see("Noted.")
+	s.see("-- done in ")
+	clk.add(5 * time.Minute)
+	s.see("Still fine.")
+	s.see("-- done in ")
+	s.typeLine("/exit")
+	s.exit()
+	if users := userTexts(w.Model.Requests()[5]); len(users) == 0 || !strings.Contains(users[len(users)-1], "check the build") {
+		t.Fatalf("the last request is not the loop's run after the last prompt: %q", users)
+	}
+
+	var history []string
+	_, r := attach(t, w, now, func(ctx context.Context, c SessionControls, f *scripted) int {
+		history = c.History()
+		c.Quit("prompt_input_exit")
+		return 0
+	}, "-c")
+	r.wantCode(t, 0)
+	if got := strings.Join(history, " | "); got != "remind me to say pong in a minute | my last prompt" {
+		t.Errorf("what Up walks: %q", got)
 	}
 }
 

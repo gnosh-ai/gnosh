@@ -165,11 +165,11 @@ const (
 // the search). Up used to walk them too, the most recent session last, so
 // that a session that was opened again (a /restart) while another one in
 // its folder had been written to since showed that one's last prompt on
-// the first Up, and not the person's own (Jae, of his chat on a machine
-// at home, 11 December 2026: "when i type 'up' it doesn't show my last
-// prompt, it shows something else"; of Claude Code's Up, which goes on
-// into other sessions once this one's lines are done, 29 November: "it
-// shows me lines from other sessions. can you fix it?").
+// the first Up, and not the person's own (Jae, of Claude Code's Up, which
+// goes on into other sessions once this one's lines are done, 29
+// November 2026: "it shows me lines from other sessions. can you fix
+// it?"). Nor are the prompts a scheduled task or a /loop sent, which
+// are shown but were not typed (personsLines).
 func (l *live) promptHistory() []string {
 	return historyOf(personsLines(l.ts.Entries()))
 }
@@ -211,7 +211,8 @@ func (l *live) otherHistory() []string {
 
 // personsLines picks out of a session's entries what the person sent, the
 // oldest first: the prompts they typed (none of gnosh's own, which are
-// hidden), and the command lines they ran behind "!", with the "!".
+// hidden, and none a scheduled task or a /loop sent), and the command
+// lines they ran behind "!", with the "!".
 func personsLines(entries []transcript.Entry) []string {
 	var out []string
 	for i := range entries {
@@ -222,7 +223,9 @@ func personsLines(entries []transcript.Entry) []string {
 			continue
 		}
 		for _, e := range decode(&entries[i]) {
-			if e.Kind != agent.EntryPrompt || e.Hidden {
+			// (A prompt a scheduled task or a /loop sent is shown, and is
+			// not the person's line: agent.Entry.Typed.)
+			if !e.Typed() {
 				continue
 			}
 			// (A blank at the start stays: " !x" and " /x" were sent as

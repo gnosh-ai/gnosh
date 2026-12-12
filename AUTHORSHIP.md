@@ -784,11 +784,26 @@ and, of Claude Code's Up, on 29 November 2026:
 Set: Up walks the session's own prompts only, and a search of the history
 (Ctrl+R) finds them first and the folder's other sessions' after them
 (`spec/DECISIONS.md` item 429). His: that Up stays in its session. Claude's
-own: the cause (a session taken up again, as a /restart takes it, while
-another session of its folder had been written to since); keeping the
-other sessions within reach of the search rather than dropping them; that
-the search finds the session's own first, those sent since included; and
-the tests.
+own: the cause first given for his chat (a session taken up again, as a
+/restart takes it, while another session of its folder had been written to
+since), which a check of the machine that he ran ruled out: the chat was
+alone in its folder; keeping the other sessions within reach of the search
+rather than dropping them; that the search finds the session's own first,
+those sent since included; and the tests.
+
+Then the cause the code shows for a chat alone in its folder: a prompt a
+scheduled task or a /loop sends is shown as a prompt, and went into Up's
+history, so a timer's run after his last prompt came first on Up. Set: Up
+and the search offer only what the person typed (`spec/DECISIONS.md` item
+430). Asked whether to make release 1.1.0, so that his machines offer the
+update, he had answered:
+
+> yes
+
+Claude's own: the rule (a prompt with a source is not the person's line);
+keeping a /loop's line in the history as it was typed; holding the
+release until this fix was in it, since the one he said yes to would not
+have mended his Up; and the tests.
 
 ## Standing rules of his that shaped the build
 

@@ -136,9 +136,9 @@ func TestPersonsGnokeyPasswordIsNotKept(t *testing.T) {
 
 // Up walks the session's own prompts, also in a session taken up again by
 // its id (as a /restart does) after another session of the folder was
-// written to: Jae's chat on a machine at home showed the other session's
-// last prompt on the first Up, not his own (11 December 2026). The other
-// session's prompts are for the search alone.
+// written to: the old code showed the other session's last prompt on the
+// first Up, not the person's own. The other session's prompts are for the
+// search alone.
 func TestUpStaysInItsSessionWhenTakenUpAgain(t *testing.T) {
 	w := apptest.NewWorld(t, apptest.Reply{Text: "one"}, apptest.Reply{Text: "two"}, apptest.Reply{Text: "three"})
 	r := run(t, w, "-p", "--output-format", "json", "my first prompt").wantCode(t, 0)

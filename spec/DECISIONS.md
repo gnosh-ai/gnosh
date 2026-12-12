@@ -7449,7 +7449,9 @@ or kept with the reason said (27).
     a /fork, another chat) showed that session's last prompt on the first
     Up, not the person's own. A test that takes a session up again after
     another one was written to had the other's prompt last on the old
-    code. The rulings:
+    code. (This was taken at first for the cause of his chat's Up; a check
+    of his machine then found that chat alone in its folder: item 430.)
+    The rulings:
     - *Up* walks the prompts this session holds, its "!" lines among them,
       and those sent since; nothing of another session. A new session has
       nothing on Up until its first prompt.
@@ -7465,3 +7467,25 @@ or kept with the reason said (27).
     Not done: after /clear, which opens a new session, Up has nothing
     until the next prompt, where Claude Code's brings the cleared
     session's lines; the search has them.
+
+430. **Up holds what the person typed: not the prompt a scheduled task or a
+    /loop sent.** Jae, 11 December 2026, of his chat on a machine at home:
+    "when i type 'up' it doesn't show my last prompt, it shows something
+    else". A check of the machine that he ran found that chat alone in its
+    folder and not started again since the day before, so item 429 was
+    not the cause. A prompt sent for the person and shown as a prompt (a
+    scheduled task's run, CronCreate's or `/loop 5m`'s or a self-paced
+    /loop's next run: source "cron"; a /loop's first run: "loop"; an
+    agent's first prompt: "initialPrompt") went into Up's history as it
+    went out, and the session's file keeps it as a prompt, so the history
+    read as a session opens had it too. One that ran after the person's
+    last prompt came first on Up. A test that lets a scheduled task and a
+    /loop run, the loop once more after the last typed prompt, had the
+    loop's prompt last on the old code. The rulings:
+    - *Up and Ctrl+R* offer the prompts the person typed
+      (`agent.Prompt.Typed`, `agent.Entry.Typed`: not hidden, and no
+      source, or "prompt" in a file that gnosh did not write), the "!"
+      lines, and, while the session runs, the commands typed, such as the
+      `/loop 5m check the build` line itself. A prompt sent for the person
+      is shown and kept in the session as before, and not offered.
+    Not checked on his machine: which prompt it was that Up showed.

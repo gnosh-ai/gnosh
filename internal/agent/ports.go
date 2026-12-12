@@ -296,8 +296,10 @@ type Entry struct {
 	// itself. It is not shown as something the person typed and is not
 	// offered by Up-arrow history.
 	Hidden bool
-	// Source says who wrote an EntryNote, an EntryNotice or a hidden
-	// EntryPrompt: "nudge:empty", "driver:stop-hook", "mem-line".
+	// Source says who wrote an EntryNote, an EntryNotice, or an
+	// EntryPrompt the person did not type: "nudge:empty",
+	// "driver:stop-hook", "mem-line", "cron" (Prompt.Source). Up offers
+	// only the prompts the person typed (Typed).
 	Source string
 	// Prompt is, for an EntryNote, the id of the prompt it rides on, and
 	// for an EntryUnqueued the id of the prompt that will not go out.
