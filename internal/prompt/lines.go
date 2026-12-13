@@ -480,6 +480,28 @@ func (s *Set) AskNotDone(missing []AskMissing) string {
 	return s.fill(textAskNotDone, values{"asks": strings.Join(list, "\n")})
 }
 
+// WakeLine returns the line that goes with a prompt something the session
+// started earlier sent, as a turn of its own (spec/DECISIONS.md item 436):
+// why names it ("Monitor bg37"), and work is the todos the turn is kept to,
+// by name. With none, gnosh does not know what it was set for, and the turn
+// may change no todo.
+func (s *Set) WakeLine(why string, work []string) string {
+	vals := values{"why": oneLine(why, maxName)}
+	if len(work) > 0 {
+		names := make([]string, len(work))
+		for i, w := range work {
+			names[i] = "`" + oneLine(w, maxName) + "`"
+		}
+		last := len(names) - 1
+		vals["work"] = names[last]
+		if last > 0 {
+			vals["work"] = strings.Join(names[:last], ", ") + " and " + names[last]
+		}
+	}
+	vals.flag("none", len(work) == 0)
+	return s.fill(textWakeLine, vals)
+}
+
 // CloseSendBack returns what the model reads when its turn would end in
 // the todo called todo, whose last close in this turn was refused. With no
 // refusal given, the todo was refused as never worked on; otherwise

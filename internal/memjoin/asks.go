@@ -226,6 +226,9 @@ func (j *join) fileAsk(ctx context.Context, text string) []prompt.Ask {
 		open = append(open, askRecord{Name: filed.Name, Words: clipText(words, maxAskKept), At: at, Due: true})
 	}
 	j.asks.open = open
+	// This turn serves the message (wakes.go): what it sets off later is
+	// kept to it.
+	j.wakes.served = union(j.wakes.served, []string{filed.Name})
 	j.mu.Unlock()
 	j.keepAsks()
 	j.show()
@@ -321,15 +324,19 @@ func (j *join) onMemGoals(_ context.Context, _ string, goals []gnovm.MemGoal) {
 		return
 	}
 	j.mu.Lock()
-	defer j.mu.Unlock()
 	for _, g := range goals {
 		for i := range j.asks.open {
 			if r := &j.asks.open[i]; r.Name == g.Name {
 				r.Due = true
 				r.Closed = g.Status == "done" || g.Status == "dropped"
+				j.wakes.served = union(j.wakes.served, []string{r.Name})
 			}
 		}
 	}
+	j.mu.Unlock()
+	// A plan the call began is the plan of the messages the turn serves,
+	// which a trigger set for them may then work on (wakes.go).
+	j.notePlans(goals)
 }
 
 // isAsk reports whether name is one of the session's open asks.

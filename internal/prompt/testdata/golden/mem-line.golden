@@ -7,3 +7,9 @@
 === with more open than it names ===
 <gnosh>Use mem and Gno whenever reasonable: work things out in Gno rather than in your head, and answer from what it returns. Keep todos, thoughts, facts and reminders in mem, and look there before answering from memory. Call nothing done until you've checked it and mem shows it done. Still open in mem from the user's earlier messages, oldest first: `ask-1` "message 1" (12-12 01:00), `ask-2` "message 2" (12-12 02:00), `ask-3` "message 3" (12-12 03:00), `ask-4` "message 4" (12-12 04:00), `ask-5` "message 5" (12-12 05:00), and 2 more (mem.Show() lists them). Their newest message comes first.</gnosh>
 
+=== a turn a Monitor woke, kept to the work it was set in ===
+<gnosh>This turn was woken by Monitor bg37, which was set while you worked on `inbox/security-audit` and `asked-build-the-inbox`: the turn is for that work alone. Do what the news needs there, then stop: mem refuses a call that enters, closes or changes any other todo, and the turn ends with that call. The rest of the open work waits for the user's next message, or for your own work while they are away.</gnosh>
+
+=== a turn a task set before gnosh kept its work woke ===
+<gnosh>This turn was woken by scheduled task 02808fb4, which was set before gnosh kept what work such things are for: answer its news, and stop. mem refuses a call that enters, closes or changes a todo in this turn, and the turn ends with that call. The rest of the open work waits for the user's next message, or for your own work while they are away.</gnosh>
+

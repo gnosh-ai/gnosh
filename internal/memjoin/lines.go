@@ -23,6 +23,7 @@ const (
 	srcReminder  = "mem:reminder"
 	srcLargeStep = "mem:large-step"
 	srcGoal      = "mem:goal"
+	srcWakeLine  = "mem:wake-line"
 )
 
 // The keys of the meta entries the join writes into a session's log.
@@ -96,6 +97,12 @@ type reminderState struct {
 func (j *join) promptLines(ctx context.Context, info agent.LineInfo) ([]agent.Part, error) {
 	var parts []agent.Part
 	typed := info.Prompt.Typed()
+	// A turn something the session started woke is kept to the work it was
+	// started in (wakes.go): its prompt says which, first.
+	wake := ""
+	if !j.planMode() {
+		wake = j.wakeTurn(info)
+	}
 	if typed {
 		if text := j.takeDirective(); text != "" {
 			parts = append(parts, agent.Part{Source: srcGoal, Text: prompt.Wrap(text)})
@@ -124,6 +131,9 @@ func (j *join) promptLines(ctx context.Context, info agent.LineInfo) ([]agent.Pa
 	if !typed {
 		if j.run && !j.planMode() {
 			j.asksOfTurn(info.Prompt.Source)
+		}
+		if wake != "" {
+			parts = append(parts, agent.Part{Source: srcWakeLine, Text: wake})
 		}
 		return parts, nil
 	}
@@ -493,4 +503,5 @@ func (j *join) load() {
 	j.goal.load(j.id, entries)
 	j.tasks.load(entries)
 	j.asks.load(entries)
+	j.wakes.load(entries)
 }

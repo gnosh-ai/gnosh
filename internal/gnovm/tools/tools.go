@@ -142,6 +142,17 @@ type MemFramesFunc func(ctx context.Context, sessionID, callID string, frames []
 // "session"}. It is there only when the call pushed or popped.
 const MetaFrames = "frames"
 
+// MetaFenced is the key under which gnovm_run says, in a result's Meta, that
+// mem refused the call of a woken turn for reaching outside the work it was
+// woken for (gnovm.FenceError, Options.MemFence); MetaFenceDone, that the
+// call closed the last open todo of that work (RunResult.FenceDone). The
+// value of each is the reason, in plain words, for the person: the session
+// ends the turn there.
+const (
+	MetaFenced    = "fenced"
+	MetaFenceDone = "fence-done"
+)
+
 // FramesOf is the frames a gnovm_run result keeps in its Meta (MetaFrames),
 // whether the result comes straight from the tool or was stored as JSON and
 // read back; nil when it keeps none.
@@ -302,6 +313,9 @@ func (t runTool) run(ctx context.Context, p RunParams, call core.ToolCall, env *
 	if o.BoundGoal != nil && p.Name == gnovm.MemVM {
 		req.Goal = o.BoundGoal(ctx, session)
 	}
+	if o.MemFence != nil && p.Name == gnovm.MemVM {
+		req.Fence = o.MemFence(ctx, session)
+	}
 	if o.MemStack != nil && p.Name == gnovm.MemVM {
 		req.Frames = o.MemStack(ctx, session)
 	}
@@ -362,7 +376,11 @@ func (t runTool) run(ctx context.Context, p RunParams, call core.ToolCall, env *
 		return core.ErrorResult(unknownOutcome(ctx, c, project, session, p, call.ID, err)), nil
 	}
 	if err != nil {
-		return core.ErrorResult(refusalText(err)), nil
+		out := core.ErrorResult(refusalText(err))
+		if fence := (*gnovm.FenceError)(nil); errors.As(err, &fence) {
+			out.Meta = map[string]any{MetaFenced: fence.Msg}
+		}
+		return out, nil
 	}
 	if res.Err != nil {
 		return core.ErrorResult(renderRun(res, "")), nil
@@ -389,10 +407,17 @@ func (t runTool) run(ctx context.Context, p RunParams, call core.ToolCall, env *
 	if o.OnMemRules != nil && len(res.Rules) > 0 {
 		o.OnMemRules(kept, session, res.Rules)
 	}
+	out := core.TextResult(text)
 	if len(res.Frames) > 0 {
-		return withFrames(core.TextResult(text), res.Frames), nil
+		out = withFrames(out, res.Frames)
 	}
-	return core.TextResult(text), nil
+	if res.FenceDone && req.Fence != nil {
+		if out.Meta == nil {
+			out.Meta = map[string]any{}
+		}
+		out.Meta[MetaFenceDone] = "the work this turn was woken for (" + req.Fence.Why + ") is closed"
+	}
+	return out, nil
 }
 
 // withFrames keeps the frames a call to mem pushed and popped with its

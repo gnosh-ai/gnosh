@@ -105,6 +105,14 @@ func (l *live) schedule(expr, prompt string, recurring, loop bool) (*cronTask, e
 	return t, nil
 }
 
+// MetaCronTask is the key under which CronCreate's result keeps, in its Meta,
+// the id of the task it made.
+const MetaCronTask = "cronTaskId"
+
+// CronTrigger is the Trigger of the prompt a task CronCreate made sends
+// (agent.Prompt.Trigger).
+func CronTrigger(id string) string { return "cron " + id }
+
 // newTaskID is a task's id: 8 hex digits.
 func newTaskID() string {
 	var b [4]byte
@@ -213,7 +221,14 @@ func (l *live) fireDue() {
 		why += " for the last time: its 7 days are over"
 	}
 	l.notice(agent.LevelInfo, "cron", why+": "+oneLine(task.prompt, 100))
-	if _, err := l.agent.Submit(agent.Prompt{Text: task.prompt, Source: "cron"}); err != nil {
+	// A task the model made (CronCreate) names itself, so that its turn is
+	// kept to the work whose turn made it (spec/DECISIONS.md item 436); one
+	// /loop made is the person's own, and names nothing.
+	p := agent.Prompt{Text: task.prompt, Source: "cron"}
+	if !task.loop && !task.wake {
+		p.Trigger = CronTrigger(task.id)
+	}
+	if _, err := l.agent.Submit(p); err != nil {
 		l.flog.logf("cron", "the prompt of task %s could not be sent: %v", task.id, err)
 	}
 }
@@ -271,7 +286,11 @@ func (t *cronCreateTool) Run(ctx context.Context, call core.ToolCall, env *core.
 	} else {
 		text += " It runs once, then is deleted."
 	}
-	return core.TextResult(text + " CronDelete " + task.id + " cancels it."), nil
+	res := core.TextResult(text + " CronDelete " + task.id + " cancels it.")
+	// The task's id, by which gnosh keeps the work this call was made in
+	// for the turns the task starts (CronTrigger).
+	res.Meta = map[string]any{MetaCronTask: task.id}
+	return res, nil
 }
 
 // cronListTool is CronList.

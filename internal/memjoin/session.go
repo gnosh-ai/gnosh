@@ -64,6 +64,7 @@ type join struct {
 	review reviewState
 	turn   turnState
 	asks   askState
+	wakes  wakeState
 }
 
 // session is Feature.Session: it is called once for every session, when
@@ -161,6 +162,7 @@ func (j *join) tools() []core.Tool {
 		SubAgent:    func(context.Context, string) bool { return !j.main },
 		MemStack:    j.memStack,
 		BoundGoal:   j.boundGoal,
+		MemFence:    j.memFence,
 		MemFresh:    j.memFresh,
 		Namer:       j.namer,
 		CheckCloses: j.checkCloses,

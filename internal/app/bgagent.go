@@ -148,10 +148,11 @@ func (l *live) backgroundAgentEnded(b *bgAgent, rep core.ToolResult, caution str
 		end.State, verb = prompt.AgentFailed, "stopped before it finished"
 	}
 	_ = l.agent.Tell(agent.Note{
-		Text:   l.texts.AgentEnded(end),
-		Source: SourceTaskNotification,
-		Notice: fmt.Sprintf("A background sub-agent %s: %s", verb, b.desc),
-		Wake:   true,
+		Text:    l.texts.AgentEnded(end),
+		Source:  SourceTaskNotification,
+		Notice:  fmt.Sprintf("A background sub-agent %s: %s", verb, b.desc),
+		Wake:    true,
+		Trigger: "agent " + b.id,
 	})
 }
 

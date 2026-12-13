@@ -908,6 +908,40 @@ times since he last typed, is not pressed by the session's own work and
 does not hold it to the base wait, and his next prompt presses it again);
 the bench's dry run answering the check in its scripts; and the tests.
 
+On 12 December 2026, of his chat on a machine at home, which he had asked
+again and again to fix a page of a site of his:
+
+> i've asked [it] multiple times to fix [the page] but it's still not fixed. debug. […]
+
+and, once Claude had found what the chat did:
+
+> how can we improve something about gnosh so this kind of stuff doesn't happen again? use subagents, find the best most elegant solution. i want "right" way.
+
+Offered two rules as a first layer (every message he types filed in mem as
+his ask, and a turn he did not start kept to the work that set it off),
+and checks gnosh runs on the world itself as a second, he asked:
+
+> wht do you mean build layer one? are you going to fix it
+
+He was told that the first rule had come out that evening (item 435), and
+that Claude would build the rest.
+
+Set: a turn the person did not start is kept to the work whose turn set it
+off (`spec/DECISIONS.md` item 436). Claude's own: the rule, from three
+designs written apart by sub-agents and read against the chat's screen;
+holding it in mem, where every move from one piece of work to another is
+a call, rather than in what the model is told alone; what a turn's work
+is (the todo the session stood in, and the messages the turn serves, not
+those only due to be checked, with the plans begun for them); keeping it
+by the trigger's id in the session's file, and the trigger's id on the
+note or prompt that wakes the session; that the first prompt of a turn
+decides, a typed one lifts the fence and another trigger's widens it; that
+filing todos and thoughts stays allowed; that closing the last of the work
+ends the turn, and a hint that points outside it becomes a stop; that a
+trigger with no work kept leaves no todo to change; that a /loop's task and
+the session's own work while he is away are not fenced; the wake line's
+words; and the tests, his case among them.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

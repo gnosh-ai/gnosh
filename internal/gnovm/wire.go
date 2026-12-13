@@ -138,6 +138,7 @@ func toWire(err error) *wireError {
 	}
 	var (
 		ref    *refusal
+		fence  *FenceError
 		busy   *busyError
 		perr   *parseError
 		lim    *limitError
@@ -151,6 +152,8 @@ func toWire(err error) *wireError {
 		return &wireError{Kind: "run", Msg: rerr.Error(), Stack: rerr.stack, Inner: toWire(rerr.err)}
 	case errors.As(err, &ref):
 		return &wireError{Kind: "refusal", Msg: ref.msg}
+	case errors.As(err, &fence):
+		return &wireError{Kind: "fence", Msg: fence.Msg}
 	case errors.As(err, &busy):
 		return &wireError{Kind: "busy", Msg: busy.msg, Again: busy.again}
 	case errors.As(err, &perr):
@@ -176,6 +179,8 @@ func fromWire(w *wireError) error {
 		return &runError{err: fromWire(w.Inner), stack: w.Stack}
 	case "refusal":
 		return &refusal{w.Msg}
+	case "fence":
+		return &FenceError{w.Msg}
 	case "busy":
 		return &busyError{msg: w.Msg, again: w.Again}
 	case "parse":

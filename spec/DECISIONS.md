@@ -7787,3 +7787,76 @@ or kept with the reason said (27).
     request more for each turn of a session with mem, and its two capped
     runs give the first request time to go out, since mem's machine is
     started for the filing.
+
+436. **A turn the person did not start is kept to the work whose turn set
+    it off.** Jae, 12 December 2026, of his chat on a machine at home that
+    he had asked again and again to fix a page of a site of his: "how can
+    we improve something about gnosh so this kind of stuff doesn't happen
+    again? use subagents, find the best most elegant solution. i want
+    "right" way."; offered the rules below, and told that since item 435
+    his messages were filed in mem, "are you going to fix it". What that
+    chat's screen showed (times UTC): at 03:00 he asked for the fix, and a
+    turn at 03:02 put part of it live. From about 05:15 a Monitor the model
+    had set to watch an inbox woke a turn. The model closed the inbox work,
+    then closed the todo above it, which was other work, and went on, by
+    the hint after the pop ("next: … mem.Next(), if what you were asked
+    goes on to it; if not, stop and say what is done"), into a plan two
+    days old. In 27 minutes and 101 replies it did that plan's work again
+    from an old copy of the code and put it live at 05:42, which took out
+    what his order had put live at 03:02. Of thirty turns in those hours he
+    had started seven; a scheduled task the model had made started
+    fourteen, and a Monitor's lines nine. Nothing held a turn nobody had
+    asked for to anything but the hint's clause, and nobody had asked. The
+    rulings:
+    - *What is kept.* Each thing the session starts that may wake it later
+      is kept by its id, in the session's file (`mem.wakes`), with the work
+      of the turn that started it: a command in the background and a
+      Monitor (the `backgroundTaskId` and `taskId` of the call's result), a
+      sub-agent run in the background (`agentId`), and a task the model
+      schedules with CronCreate (whose result now carries `cronTaskId`).
+      The work is the todo the session stood in, and the person's messages
+      the turn serves: filed in it, or changed by a call of the session's
+      on mem in it; not those only due to be checked as it ends, as one
+      that waits is whenever the person types. A top-level todo a call adds
+      while a turn serves a message is kept as that message's plan, since
+      the agent plans a message in a todo of its own (item 435). A turn
+      such a trigger woke passes its own work on to what it starts.
+    - *What wakes.* The note of a background command's end, of a Monitor's
+      lines and of a background sub-agent's end, and the prompt of a task
+      the model scheduled, carry the id (`agent.Note.Trigger`,
+      `agent.Prompt.Trigger`). A task /loop made is the person's own order
+      and carries none, and so does the session's own work while they are
+      away, which takes their open asks first already (item 435), and any
+      prompt that follows a command they typed.
+    - *The fence.* The first prompt of a turn decides: one that carries an
+      id fences the turn to that trigger's work, with the plans of the
+      messages in it (`gnovm.Fence`). mem refuses, whole, an input of the
+      agent's that enters, closes, reopens, holds, moves, forgets or
+      redacts a todo outside the fence, and the turn ends with that call
+      (`gnovm.FenceError`, put to the loop as a tool's halt). The turn may
+      still add todos and thoughts anywhere, which files work and starts
+      none, and read all of mem. A call that closes the last open todo of
+      the fence ends the turn too, as planned: what it was woken for is
+      closed. A hint after a pop that names a todo outside the fence says
+      to stop instead. A prompt the person types that joins the turn lifts
+      the fence, and another trigger's note that joins it widens it by that
+      trigger's work. A trigger gnosh kept no work for, one set before this
+      item or lost with the session's file, leaves its turn no todo to
+      change.
+    - *What the model is told.* The woken turn's prompt says what woke it
+      and the work the turn is kept to, and that mem refuses any other todo
+      and ends the turn (`wake-line`).
+    In the test of his case (a todo filed under an older plan, a command
+    started in the background from it, and the turn its end woke closing
+    that todo and calling `mem.Next()`), the old code entered the older
+    plan's next todo. Now the pop's hint says to stop, the call for the
+    older plan is refused, the turn ends there and asks the model nothing
+    more, and the person's next message enters that todo. A task scheduled
+    as the inbox check was, a turn of its own, is held the same way, and a
+    plan the person's message began goes on in the turn its watcher woke.
+    Not done: a woken turn that never calls mem is held only by what it is
+    told, since the fence stands where moves between pieces of work are
+    made, in mem. Nothing probes the world yet: a todo is closed on what
+    the conversation shows. A /restart called in a fenced turn goes on
+    unfenced, for the restart's own prompt carries no id, and a note still
+    queued when gnosh stops is kept without its id.

@@ -179,6 +179,13 @@ type Prompt struct {
 	Own bool
 	// Meta travels with the prompt into its events.
 	Meta map[string]any
+	// Trigger names what a prompt the person did not type is the news of,
+	// when something the session started earlier sent it: "bg37" for a
+	// background command or a Monitor, "cron 02808fb4" for a scheduled
+	// task, "agent <id>" for a sub-agent run in the background (Note.Trigger).
+	// A feature tells by it whose work the turn it starts is
+	// (spec/DECISIONS.md item 436). Empty for every other prompt.
+	Trigger string
 }
 
 // Typed reports whether the person typed p: in a prompt box, on the
@@ -237,6 +244,9 @@ type Note struct {
 	// that the model reacts to it at once. Without it a note waits for
 	// the next request.
 	Wake bool
+	// Trigger names what the note is the news of (Prompt.Trigger): the
+	// prompt a waking note becomes carries it.
+	Trigger string
 	// recorded marks a note Record put in while a turn ran: when no
 	// request takes it, it is written to the log as the turn ends.
 	recorded bool

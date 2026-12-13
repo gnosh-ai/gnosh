@@ -1126,7 +1126,7 @@ func (a *Agent) Tell(n Note) error {
 		return ErrBlank
 	}
 	if n.Wake {
-		_, err := a.submit(Prompt{Text: n.Text, Hidden: true, Source: n.Source, Notice: n.Notice}, func(s *submission) { s.note = true })
+		_, err := a.submit(Prompt{Text: n.Text, Hidden: true, Source: n.Source, Notice: n.Notice, Trigger: n.Trigger}, func(s *submission) { s.note = true })
 		return err
 	}
 	a.mu.Lock()

@@ -115,6 +115,8 @@ func everyLine(s *Set, v string, check func(what, line string)) {
 	check("CloseSendBack, undone", s.CloseSendBack("x"+v, ""))
 	check("GoalNotMet", s.GoalNotMet(v, v, v))
 	check("AskNotDone", s.AskNotDone([]AskMissing{{Name: v, Words: v, Reason: v}, {Name: "x" + v, Words: v, Reason: v}}))
+	check("WakeLine", s.WakeLine(v, []string{v, "x" + v}))
+	check("WakeLine, none", s.WakeLine("x"+v, nil))
 	check("Away, with asks", s.Away(Ask{Name: v, Words: v, When: v, Found: v}))
 	check("Interrupted", s.Interrupted(UserStopped))
 	check("Interrupted, gnosh", s.Interrupted(GnoshStopped))

@@ -115,6 +115,9 @@ type memRequest struct {
 	// (MemClose.Checked), and keep nothing then (RunRequest.CheckCloses).
 	CheckCloses bool
 	Checked     []string
+	// Fence is the work the agent's woken turn may change (RunRequest.Fence,
+	// fenceRefusal); nil for none.
+	Fence *Fence
 	// Run is set for the agent's own gnovm_run call (Host.runMem), which
 	// carries the session's stack in Frames: only such a call keeps the
 	// session's peers record (afterCall). gnosh's own reads for a session,
@@ -148,6 +151,9 @@ type memResult struct {
 	Instance string
 	// Waits is what the input's Next waits for, when it waits.
 	Waits []MemWait
+	// FenceDone says the input of a woken turn closed the last open todo of
+	// its fence (RunResult.FenceDone).
+	FenceDone bool
 }
 
 // MemGoal is a goal a mem call changed, as a session's task list shows it:
@@ -207,6 +213,10 @@ type MemGoal struct {
 	Status string    `json:"status"`
 	Next   string    `json:"next"`
 	Steps  []MemStep `json:"steps"`
+	// Added says the call made it: a plan begun in the call (gnosh keeps
+	// which of the person's messages a turn that began a plan served,
+	// spec/DECISIONS.md item 436).
+	Added bool `json:"added,omitempty"`
 }
 
 // MemStep is a step of a MemGoal.
@@ -306,6 +316,12 @@ func (h *memHost) call(ctx context.Context, q memRequest) (memResult, error) {
 		if why := secretIn(call.Ops, q.Code, call.batch != nil); why != "" {
 			return memResult{Notes: notes, Instance: j.instance}, &refusal{msg: why}
 		}
+		// A woken turn changes only the work it was woken for: an input
+		// that reaches outside it keeps nothing, before any close of it is
+		// checked.
+		if why := fenceRefusal(q.Fence, call.Frames, call.Ops); why != "" {
+			return memResult{Notes: notes, Instance: j.instance}, &FenceError{Msg: why}
+		}
 	}
 	if len(call.Closes) > 0 {
 		// gnosh checks these closes before the input is kept: nothing of it
@@ -361,8 +377,13 @@ func (h *memHost) call(ctx context.Context, q memRequest) (memResult, error) {
 	if who == "agent" && !q.SubAgent && (len(res.Goals) > 0 || len(call.Frames) > 0) {
 		res.List = h.list(r, caller, q.Goal, stackAfter(q.Frames, call.Frames), res.Goals, mc.working)
 	}
-	if hint := nextHint(r, caller, q.Goal, q.Frames, call.Frames, call.NilPush, mc.working, q.SubAgent); hint != "" {
-		res.Output += hint + "\n"
+	if who == "agent" && q.Fence != nil && fenceClosed(r, caller, q.Fence, call.Ops) {
+		// What the turn was woken for is closed: the turn ends with this
+		// call, and no hint points it on to other work.
+		res.FenceDone = true
+		res.Output += fenceDoneLine(q.Fence) + "\n"
+	} else if hint := nextHint(r, caller, q.Goal, q.Frames, call.Frames, call.NilPush, mc.working, q.SubAgent); hint != "" {
+		res.Output += fencedHint(q.Fence, hint) + "\n"
 	}
 	h.tellPeers(q, who, &res)
 	h.afterCall(r, q, mc, call, &res, true)
@@ -432,6 +453,10 @@ func (h *memHost) touched(r *memRealm, caller string, ops []memOp, working func(
 	if err != nil {
 		slog.Warn("mem's changed goals could not be read", "error", err)
 		return nil
+	}
+	for i := range out.Goals {
+		g := &out.Goals[i]
+		g.Added = slices.ContainsFunc(ops, func(op memOp) bool { return op.Kind == "add" && op.Name == g.Name })
 	}
 	return out.Goals
 }
@@ -1147,8 +1172,8 @@ func memRules(ops []memOp) []MemRule {
 // runMem runs a gnovm_run call against the project's mem.
 func (h *Host) runMem(ctx context.Context, req RunRequest) (*RunResult, error) {
 	start := time.Now()
-	res, err := h.mem(req.Project).call(ctx, memRequest{Code: req.Code, Session: req.Session, Req: req.Req, Goal: req.Goal, Frames: req.Frames, Fresh: req.Fresh, Names: req.Names, Pipe: req.WaitPipe, SubAgent: req.SubAgent, CheckCloses: req.CheckCloses, Checked: req.Checked, Run: true})
-	out := &RunResult{VM: MemVM, Output: res.Output, Journaled: res.Seq > 0, Seq: res.Seq, Notes: res.Notes, Wall: time.Since(start), MemGoals: res.Goals, MemList: res.List, Erased: res.Erased, Frames: res.Frames, Waits: res.Waits, Closes: res.Closes}
+	res, err := h.mem(req.Project).call(ctx, memRequest{Code: req.Code, Session: req.Session, Req: req.Req, Goal: req.Goal, Frames: req.Frames, Fresh: req.Fresh, Names: req.Names, Pipe: req.WaitPipe, SubAgent: req.SubAgent, CheckCloses: req.CheckCloses, Checked: req.Checked, Fence: req.Fence, Run: true})
+	out := &RunResult{VM: MemVM, Output: res.Output, Journaled: res.Seq > 0, Seq: res.Seq, Notes: res.Notes, Wall: time.Since(start), MemGoals: res.Goals, MemList: res.List, Erased: res.Erased, Frames: res.Frames, Waits: res.Waits, Closes: res.Closes, FenceDone: res.FenceDone}
 	if res.Seq > 0 {
 		out.Rules = memRules(res.Ops)
 	}
@@ -1162,8 +1187,9 @@ func (h *Host) runMem(ctx context.Context, req RunRequest) (*RunResult, error) {
 	if err != nil {
 		var busy *busyError
 		var ref *refusal
+		var fence *FenceError
 		var perr *parseError
-		if errors.As(err, &busy) || errors.As(err, &ref) || errors.As(err, &perr) {
+		if errors.As(err, &busy) || errors.As(err, &ref) || errors.As(err, &fence) || errors.As(err, &perr) {
 			return nil, err
 		}
 		if hint := memHint(req.Code, err.Error()); hint != "" {

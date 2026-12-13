@@ -180,6 +180,8 @@ func (j *join) reload() {
 	j.tasks.load(entries)
 	j.asks.open, j.asks.kept = nil, ""
 	j.asks.load(entries)
+	j.wakes.book, j.wakes.kept = wakeBook{}, ""
+	j.wakes.load(entries)
 	j.mu.Unlock()
 	j.show()
 }

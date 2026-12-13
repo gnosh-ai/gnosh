@@ -294,6 +294,10 @@
 //     its todo and their words with what is missing, at most twice in a
 //     row for one message; and says to tell them and stop when what is
 //     missing is theirs to give or waits on something.
+//   - wake-line (WakeLine) goes with a prompt that something the session
+//     started earlier sent as a turn of its own (a Monitor's lines, the
+//     end of a background command or sub-agent, a task the model
+//     scheduled): the work the turn is kept to, which mem holds it to.
 //
 // Notices:
 //

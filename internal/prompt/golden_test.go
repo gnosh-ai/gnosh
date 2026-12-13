@@ -148,7 +148,7 @@ func goldenFiles() []goldenFile {
 		},
 		{
 			file:  "mem-line",
-			texts: []string{textMemLine, textOpenAsks},
+			texts: []string{textMemLine, textOpenAsks, textWakeLine},
 			cases: func(s *Set) []goldenCase {
 				many := make([]Ask, 0, 7)
 				for i := 1; i <= 7; i++ {
@@ -158,6 +158,8 @@ func goldenFiles() []goldenFile {
 					{"the line", s.MemLine()},
 					{"with the person's earlier messages still open", s.MemLine(goldenAsks...)},
 					{"with more open than it names", s.MemLine(many...)},
+					{"a turn a Monitor woke, kept to the work it was set in", s.WakeLine("Monitor bg37", []string{"inbox/security-audit", "asked-build-the-inbox"})},
+					{"a turn a task set before gnosh kept its work woke", s.WakeLine("scheduled task 02808fb4", nil)},
 				}
 			},
 		},

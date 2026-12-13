@@ -125,6 +125,15 @@ type Options struct {
 	// MemStack. Nil means "".
 	BoundGoal func(ctx context.Context, sessionID string) string
 
+	// MemFence returns the work the session's turn may change in mem when
+	// something the person did not type woke it, or nil (RunRequest.Fence,
+	// spec/DECISIONS.md item 436): mem then refuses a call that would
+	// enter, close or change a todo outside it, and the result says so in
+	// its Meta (MetaFenced); a call that closes the last open todo of it
+	// says that (MetaFenceDone). It is called once before every call whose
+	// name is "mem". Nil means no fence.
+	MemFence func(ctx context.Context, sessionID string) *gnovm.Fence
+
 	// MemFresh returns the id of the frame on top of the session's stack
 	// when that frame is fresh: no work came between the round that entered
 	// it and this call's round. Otherwise it returns "". mem refuses to pop

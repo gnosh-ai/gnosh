@@ -177,6 +177,22 @@ take it out of what the agent knows, and the agent's own work while you
 are away (`awayAfter`) takes first the ones that neither wait nor were set
 aside.
 
+A turn you did not start is held to the work that set it going. When
+something the agent started wakes the session (a command it ran in the
+background ends, a Monitor's command prints, a sub-agent it ran in the
+background ends, a task it scheduled comes due), the turn is kept to the
+work of the turn that started it: the todo the agent stood in then, and
+the messages of yours that turn served, with the plans it began for them.
+Its prompt says so, and mem holds it there: a call that would enter,
+close or change any other todo keeps nothing, and the turn ends with it;
+a call that closes the last of that work ends the turn too, and no hint
+sends it on. It may still file new todos and thoughts anywhere. Whatever
+else is open waits for your next message, or for the agent's own work
+while you are away; a message you type into such a turn makes it yours.
+(On a machine at home, a Monitor set to watch an inbox woke a turn that
+went on, by the hint after a pop, into a plan two days old, and put an
+old copy of it live over what had been asked for that night.)
+
 ### Frames
 
 A todo is a *frame*: the agent enters it, works, and leaves it with a

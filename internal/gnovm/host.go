@@ -717,6 +717,33 @@ type RunRequest struct {
 	// input again with it in Checked, or refuses it (CLOSE-CHECK.md).
 	CheckCloses bool     `json:",omitempty"`
 	Checked     []string `json:",omitempty"`
+	// Fence is the work a turn the person did not start was woken for
+	// (spec/DECISIONS.md item 436): the session's call may enter, close,
+	// reopen or change no todo outside it, and is refused whole otherwise
+	// (FenceError). nil for a turn the person's own prompt started, and
+	// for every call but the agent's own.
+	Fence *Fence `json:",omitempty"`
+}
+
+// Fence is RunRequest.Fence: the todos a woken turn may work in, each with
+// every todo under it, and what woke it.
+type Fence struct {
+	// Roots are the todos. None leaves the turn no todo to change: a
+	// trigger set before gnosh kept what work it was set for.
+	Roots []string `json:"roots,omitempty"`
+	// Why names what woke the turn, as the refusal says it: "Monitor
+	// bg37", "scheduled task 02808fb4".
+	Why string `json:"why"`
+}
+
+// Holds reports whether todo id is at or under one of the fence's roots.
+func (f *Fence) Holds(id string) bool {
+	for _, r := range f.Roots {
+		if id == r || strings.HasPrefix(id, r+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 // RunResult is what a call did.
@@ -760,6 +787,10 @@ type RunResult struct {
 	// Closes are the closes the agent is to check before the input is kept
 	// (RunRequest.CheckCloses); with them, Err is set and nothing was kept.
 	Closes []MemClose `json:",omitempty"`
+	// FenceDone says a call of a woken turn (RunRequest.Fence) closed the
+	// last open todo of its fence: the work the turn was woken for is
+	// closed, and the turn ends with the call.
+	FenceDone bool `json:",omitempty"`
 	// Err is the run's failure; nothing from the call was kept. (The wire
 	// carries it apart, keeping its kind; see wireRun.)
 	Err error `json:"-"`

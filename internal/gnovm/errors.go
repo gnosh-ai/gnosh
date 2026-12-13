@@ -24,6 +24,13 @@ type refusal struct{ msg string }
 
 func (e *refusal) Error() string { return e.msg }
 
+// FenceError is mem's refusal of an input of a woken turn that reaches
+// outside the work the turn was woken for (RunRequest.Fence): nothing of it
+// is kept, and the turn ends there (spec/DECISIONS.md item 436).
+type FenceError struct{ Msg string }
+
+func (e *FenceError) Error() string { return e.Msg }
+
 // parseError is input that does not parse: nothing ran.
 type parseError struct{ err error }
 

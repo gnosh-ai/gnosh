@@ -72,6 +72,7 @@ const (
 	textCloseSendBack    = "close-sendback"
 	textGoalNotMet       = "goal-not-met"
 	textAskNotDone       = "ask-not-done"
+	textWakeLine         = "wake-line"
 	textInterrupted      = "interrupted"
 	textBackgroundEnded  = "background-ended"
 	textAgentEnded       = "agent-ended"
@@ -227,6 +228,8 @@ func specs() []spec {
 			when: "When the goal judge finds a closed goal or task not met."},
 		{name: textAskNotDone, kind: KindLine, need: []string{"asks"},
 			when: "When the check of the person's messages, as a turn would end, finds one that asked for something not done yet: at most twice in a row for one message."},
+		{name: textWakeLine, kind: KindLine, need: []string{"why"}, may: []string{"work", "none"},
+			when: "With a prompt that something the session started earlier sent (a Monitor's lines, the end of a background command or sub-agent, a scheduled task the model made): the work the turn is kept to."},
 
 		{name: textInterrupted, kind: KindLine, may: []string{"user", "exit"},
 			when: "Where a turn was stopped before it finished, by the person or because gnosh itself was stopped."},

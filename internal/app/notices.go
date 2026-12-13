@@ -59,10 +59,11 @@ func (l *live) backgroundEnded(e shelltool.Ended) {
 		end.Command = "a command a sub-agent of this session started; the sub-agent has ended"
 	}
 	_ = a.Tell(agent.Note{
-		Text:   l.texts.BackgroundEnded(end),
-		Source: SourceTaskNotification,
-		Notice: "A background command ended: " + e.Summary,
-		Wake:   true,
+		Text:    l.texts.BackgroundEnded(end),
+		Source:  SourceTaskNotification,
+		Notice:  "A background command ended: " + e.Summary,
+		Wake:    true,
+		Trigger: e.ID,
 	})
 }
 
@@ -119,9 +120,10 @@ func (l *live) monitorLines(w shelltool.Watched) bool {
 	_ = a.Tell(agent.Note{
 		Text: l.texts.MonitorLines(prompt.MonitorNews{ID: w.ID, Description: w.Description, Lines: w.Lines,
 			Left: w.Left, Output: w.OutputFile, Last: w.Last}),
-		Source: "monitor",
-		Notice: fmt.Sprintf("Monitor %s passed on %s: %s", w.ID, lines, what),
-		Wake:   true,
+		Source:  "monitor",
+		Notice:  fmt.Sprintf("Monitor %s passed on %s: %s", w.ID, lines, what),
+		Wake:    true,
+		Trigger: w.ID,
 	})
 	return true
 }

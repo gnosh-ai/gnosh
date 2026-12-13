@@ -58,7 +58,11 @@ func (t gated) Run(ctx context.Context, call core.ToolCall, env *core.ToolEnv) (
 	if t.j.planMode() {
 		return core.ErrorResult(t.j.texts.PlanRefusal(t.Spec().Name)), nil
 	}
-	return t.Tool.Run(ctx, call, env)
+	res, err := t.Tool.Run(ctx, call, env)
+	if err == nil {
+		res = t.j.haltFenced(res)
+	}
+	return res, err
 }
 
 // given returns the gnovm tools of set that the session is given, in the
