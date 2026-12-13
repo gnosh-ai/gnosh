@@ -205,7 +205,7 @@ func TestP0PlanPushPopAndTheContextShrinks(t *testing.T) {
 	if typed.role != "user" || !strings.HasSuffix(typed.text, "yes, go on\n\n"+memLine+"\n\n"+frameLine) {
 		t.Errorf("the prompt typed inside a todo does not end with its words, the mem line and the frame line:\n%s", typed.text)
 	}
-	has(t, "the frame line", frameLine, "You are in `"+todo1+"` \"change hello to hi in greet.txt\"", "`"+task+"`, `"+todo1+"`")
+	has(t, "the frame line", frameLine, "You are in `"+todo1+"` \"change hello to hi in greet.txt\"", "Under it on your stack, from the bottom: `"+task+"` \"rename the greeting\".")
 
 	// The pop. Before it the model was sent the file it read; after it
 	// the todo's work is gone, and the pop's own result says so.

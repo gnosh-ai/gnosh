@@ -7919,3 +7919,104 @@ or kept with the reason said (27).
     own machine, not in its sandbox, as a skill's command does. A session
     opened after /clear does not take up the probes of the one before, and
     a todo closed with no probe is not probed.
+
+438. **The pace check's looks, and the session's rests while the person is
+    away, come on one clock: the k-th look k² steps in.** Jae, 13 December
+    2026, told from his chat at home's log that the pace check looked every
+    30 to 60 seconds, 12 to 25 seconds a look, on the card the main work
+    uses too: "that's ridiculous, there should be exponential backoff ...
+    the expoonential (maybe should be sub-exponential though!) backoff
+    watcher thing is the clock that optimizes the clock. make it elegant."
+    Each look said when the next should come, and the small model said a
+    minute, every time; and every Bash command that was silent for three
+    seconds was looked at besides. The rulings:
+    - *The clock.* After n looks of a turn that found the work on pace, the
+      next look comes 2n+1 of the paceCheck option's time after the last
+      one ended (from its end, so that a look a busy model server slowed
+      never brings the next at once). With every look on pace the k-th
+      comes about k² in: 1, 4, 9, 16, 25 minutes at a minute, fifteen
+      looks in four hours and half an hour apart by then; the gap grows as
+      the square root of the time so far, slower than any doubling, so
+      that a long job is never left alone for hours. A look no longer says
+      when the next comes.
+    - *A command's silence* is counted on the same clock in steps of
+      paceQuiet: 3, 9, 15 seconds after none, one and two looks on pace.
+      A look taken for it counts as a look.
+    - *Trouble holds the clock.* A look that finds a faster way, or work
+      stuck, leaves n where it is: the next look comes as soon after it as
+      the last did. A look whose answer cannot be read found nothing, and
+      moves the clock on.
+    - *The rest while the person is away.* Each further turn of its own in
+      a row that found nothing worth doing lengthens the rest by two base
+      waits (5, 15, 25 … of the awayAfter option's time, up to 160), where
+      it doubled: the chat at home slept two hours, then four, while a job
+      it waited on ran. A message of the person's that is pressed still
+      holds the rest at the base wait (item 435).
+    In the tests, the looks come at 1, 4, 9 … 225 minutes; a silent command
+    is looked at after 3, then 9, then 15 seconds; a look on pace at the
+    option's time sets the next three times that later, and one that finds
+    a command stuck the next as far off as the first; and the away session
+    rests five minutes, then fifteen.
+
+439. **Work that looks to take more than seven minutes is planned for time
+    first: the person's time, then their money, at the hourValue option's
+    price of an hour.** The same message: "if it's going to take a long
+    time like over 7 minutes, then there should first be a planning stage
+    to optimize time given resources available. i don't think [the chat at
+    home] is parallizing enough, it probably should have thought about cost/time
+    analysis to minimize time spent. everything in general should be
+    optimized for time, and money secondarily (e.g. if it costs too much to
+    paralellize then at some point it isn't worth it, so consider that)".
+    Asked before, he had also asked why the chat "was still just waiting on
+    a job instead of doing useful thinking". The rulings:
+    - *When.* Each look also guesses the minutes left at the pace the work
+      goes. The first look whose time so far and guess come to seven
+      minutes or more (planAfter) sends the model a note with its next
+      request: plan the work for time. With the first look a minute in,
+      work that will take long is planned at the start of it, not seven
+      minutes into it; with no guess, the time so far alone counts.
+    - *What the plan weighs.* What is left, and every way to finish sooner
+      with what there is (pieces run at once, more processes or machines,
+      a small run before the big one, a faster method), each with the time
+      it saves and what it costs; the plan with the fewest hours of waiting
+      plus dollars over the hourValue option (50 when nothing sets it) is
+      taken, so that machines are added only while an hour they save costs
+      less than an hour is worth, and only what the person's standing
+      instructions allow is spent. It is kept in mem as a todo that says
+      when it will be done, with the work that can go on meanwhile as
+      todos under it: what the session's own turns while the person is
+      away then take up.
+    - *First, not after.* The Bash command the work waits on goes to the
+      background with the note, as Ctrl+B sends it, so that the model reads
+      it now and not when the command ends; it is told when that ends.
+    - *Again.* A look whose time so far and guess come to half again the
+      time the work was planned in sends it to plan again, with both times.
+      A model that planned the work already goes on by its plan.
+    - *Shown.* The person sees the look's line with "planning for time"
+      and the time in all, kept in the conversation.
+    - *What a wait leaves time for.* The prompt of the session's own turns
+      while the person is away names it: what comes after the thing waited
+      on, a faster way to the same end, what it has printed so far.
+    In the test, a render the look guesses at thirty minutes more is
+    moved to the background a second into the turn, and the model's next
+    request carries the note, at $80 an hour.
+    Not done: a job on other machines that a short turn started is planned
+    only when a turn that waits on it runs long, or by the model's own
+    plan; a Monitor's news still wakes a session as it comes, not on the
+    clock.
+
+440. **The todos under the one in hand are named with their titles in the
+    line every prompt carries: the work it all serves is in front of the
+    model.** Jae, 13 December 2026, of his chat at home: "i just asked it
+    a question, "do you remember what the original objective is" and it
+    seems like it went about re-deriving it. the mem system should have
+    been used so that it's the top most item in the frame tree... right?
+    why can't it answer a simple question immediately?" The objective was
+    there: the title of the todo at the bottom of its two-deep stack, 187
+    characters. The frame line named the todos under the one in hand by
+    their ids alone, so the model searched mem four times, read it twice,
+    and closed a todo (a close review of 56 seconds) before it answered,
+    two minutes on. The ruling: the frame line says, after where the
+    session stands, "Under it on your stack, from the bottom:" and each
+    todo with its title, cut at 240 characters; the mem reminder ends with
+    the same. Its budget grew by 5 tokens.

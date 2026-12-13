@@ -243,9 +243,9 @@ func (s *session) handle(ev any) {
 		s.dirty = true
 	case *app.PaceEvent:
 		// What a pace check found: "on pace" for a moment under the
-		// status line; a faster way, or work found stuck, as a line of
-		// the conversation.
-		if ev.Pace == "ok" {
+		// status line; a faster way, work found stuck, or work sent to be
+		// planned for time, as a line of the conversation.
+		if ev.Pace == "ok" && !ev.Plan {
 			s.flash(oneLine(ev.Line()))
 		} else {
 			s.notice(agent.LevelInfo, ev.Line())

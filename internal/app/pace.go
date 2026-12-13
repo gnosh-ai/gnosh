@@ -26,41 +26,93 @@ import (
 //
 // While a turn runs, a look is taken beside it: a short side request,
 // shown the task, the time so far, the steps with how long each took and
-// what the agent does now, asks whether this is the time-efficient way.
-// The first look comes once the turn has run for the option's time; each
-// look says when the next one comes, soon when something is urgent and
-// late for a long, steady job, within paceMin and paceMax; a Bash command
-// that has printed nothing for paceQuiet is looked at at once. The work
-// never waits for a look: the look goes to the side requests' own place
-// on the model server (sideExtraBody, a small model on another server, a
-// server that is not local), and where there is none it is not taken at
-// all, since it would push the conversation out of the server's cache.
-// "ok" is shown to the person for a moment. A faster way, or work found
-// stuck, is shown and told to the model with its next request, to weigh
-// for a moment and no more; the silent command such a look was taken for
-// goes to the background, so that the model has the turn back at once.
+// what the agent does now, asks whether this is the time-efficient way,
+// and guesses how long the work has left. The work never waits for a
+// look: the look goes to the side requests' own place on the model server
+// (sideExtraBody, a small model on another server, a server that is not
+// local), and where there is none it is not taken at all, since it would
+// push the conversation out of the server's cache. "ok" is shown to the
+// person for a moment. A faster way, or work found stuck, is shown and
+// told to the model with its next request, to weigh for a moment and no
+// more; the silent command such a look was taken for goes to the
+// background, so that the model has the turn back at once.
+//
+// The looks come on a clock (spec/DECISIONS.md item 438; Jae, 13 December
+// 2026, told that his chat at home was looked at every 30 to 60 seconds,
+// 12 to 25 seconds a look, on the model server's one card: "that's
+// ridiculous, there should be exponential backoff ... the expoonential
+// (maybe should be sub-exponential though!) backoff watcher thing is the
+// clock that optimizes the clock. make it elegant."). Until then each
+// look said when the next should come, and the small model said a minute,
+// every time. Now one rule times them all: after n looks that found the
+// work on pace, the next comes 2n+1 of the option's time after the last,
+// so the k-th comes about k² into the turn (1, 4, 9, 16, 25 minutes at a
+// minute: fifteen looks in four hours, half an hour apart by then), and a
+// Bash command is looked at once its silence reaches as many steps of
+// paceQuiet (3, 9, 15 seconds). A look that finds something wrong holds
+// the clock where it is, so trouble is looked at as often as before it.
+//
+// And work that runs long is planned for time (item 439; the same
+// message: "if it's going to take a long time like over 7 minutes, then
+// there should first be a planning stage to optimize time given resources
+// available ... everything in general should be optimized for time, and
+// money secondarily (e.g. if it costs too much to paralellize then at
+// some point it isn't worth it, so consider that)"). The first look whose
+// time so far and guess of the time left come to planAfter or more sends
+// the model to plan the work: the user's time first and their money
+// second, by the hourValue option. A look that finds it will now take
+// half again the time it was planned in sends it to plan again. The
+// command the work waits on goes to the background then, so that the
+// plan comes first and not after it.
 
 // How the pace check looks.
 const (
-	paceMin    = time.Second      // the least time between two looks
-	paceMax    = 10 * time.Minute // the most
-	paceQuiet  = 3 * time.Second  // a Bash command silent this long is looked at
-	paceSteps  = 30               // the newest steps a look is shown
-	paceTokens = 400              // room for the answer, thinking included
-	paceWait   = 2 * time.Minute  // how long a look may take
-	paceBefore = 5                // the earlier looks a look is shown
+	paceQuiet   = 3 * time.Second  // the clock's step for a Bash command's silence
+	paceSteps   = 30               // the newest steps a look is shown
+	paceTokens  = 400              // room for the answer, thinking included
+	paceWait    = 2 * time.Minute  // how long a look may take
+	paceBefore  = 5                // the earlier looks a look is shown
+	paceRecheck = 10 * time.Minute // where looks have no place, how often that is seen to again
+	// planAfter is how long work may look to take in all before it is
+	// planned for time (Jae: "like over 7 minutes").
+	planAfter = 7 * time.Minute
 )
 
+// paceGap is the clock: the time from one look to the next after n looks
+// that found the work on pace, in steps of unit: 1, 3, 5, 7, … of them,
+// so that the k-th look comes k² steps in. It grows as the square root of
+// the time so far, slower than any doubling.
+func paceGap(n int, unit time.Duration) time.Duration {
+	return time.Duration(2*max(n, 0)+1) * unit
+}
+
+// planDue says whether work that looks to take total in all is to be
+// planned for time now, when it was planned in planned before (zero for
+// never): first once it reaches planAfter, then again once it reaches
+// half again the time it was planned in.
+func planDue(total, planned time.Duration) bool {
+	if planned <= 0 {
+		return total >= planAfter
+	}
+	return 2*total >= 3*planned
+}
+
 // PaceEvent is what a pace check found, for the interface. Pace is "ok",
-// "faster" or "stuck", Why what it saw, Elapsed how long the turn had run
-// then, Next when it looks again, and Moved the command it found stuck and
-// moved to the background, if it did.
+// "faster" or "stuck", or empty when the look's answer could not be read,
+// Why what it saw, Elapsed how long the turn had run then, Next when it
+// looks again, and Moved the command it moved to the background, if it
+// did. Plan says the model was sent to plan the work for time: it looked
+// to take Total in all, and Planned, when not zero, is the time it was
+// planned in before.
 type PaceEvent struct {
 	Elapsed time.Duration
 	Pace    string
 	Why     string
 	Next    time.Duration
 	Moved   string
+	Plan    bool
+	Total   time.Duration
+	Planned time.Duration
 }
 
 // paceState is what the pace check knows of the turn it watches. It is
@@ -83,6 +135,11 @@ type paceState struct {
 	next    time.Time
 	looking bool
 	before  []string
+	// n is the clock: how many of the turn's looks found the work on pace
+	// (paceGap). planned is how long in all the work looked to take when
+	// the model was last sent to plan it, zero until it was.
+	n       int
+	planned time.Duration
 	// placeless says a look was due where side requests have no place of
 	// their own, and the person was told the check is off for that.
 	placeless bool
@@ -106,6 +163,15 @@ func (l *live) paceEvery() time.Duration {
 	return time.Duration(max(l.cfg.Options.PaceCheck.V, 0)) * time.Second
 }
 
+// hourValue is the hourValue option: what an hour of the person's waiting
+// is worth to them, in dollars.
+func (l *live) hourValue() int {
+	if l.cfg == nil {
+		return 50
+	}
+	return max(l.cfg.Options.HourValue.V, 1)
+}
+
 // paceObserve takes in what the session reports, for the look's account of
 // the turn. Sub-agents' events are their own.
 func (l *live) paceObserve(ev any) {
@@ -122,7 +188,8 @@ func (l *live) paceObserve(ev any) {
 		p.turn, p.began, p.ask = ev.Turn, ev.Time, ""
 		p.steps, p.left, p.before = nil, 0, nil
 		p.calls = map[string]*paceCall{}
-		p.next = ev.Time.Add(l.paceEvery())
+		p.n, p.planned = 0, 0
+		p.next = ev.Time.Add(paceGap(0, l.paceEvery()))
 		p.mu.Unlock()
 	case *agent.PromptEvent:
 		if ev.Agent != "" {
@@ -190,9 +257,9 @@ func (l *live) paceLoop(ctx context.Context) {
 	}
 }
 
-// paceTick takes a look when one is due: the turn has run until the time
-// set for the next look, or a Bash command has printed nothing for
-// paceQuiet. It does not wait for the look.
+// paceTick takes a look when one is due: the clock says the next look's
+// time has come, or a Bash command has printed nothing for as many steps
+// of paceQuiet. It does not wait for the look.
 func (l *live) paceTick() {
 	if l.paceEvery() <= 0 {
 		return
@@ -210,7 +277,7 @@ func (l *live) paceTick() {
 	}
 	quiet := ""
 	for id, c := range p.calls {
-		if c.name == shelltool.BashName && !c.looked && now.Sub(c.since) >= paceQuiet && now.Sub(c.heard) >= paceQuiet {
+		if c.name == shelltool.BashName && !c.looked && now.Sub(c.heard) >= paceGap(p.n, paceQuiet) {
 			quiet = id
 			break
 		}
@@ -222,7 +289,7 @@ func (l *live) paceTick() {
 	if !a.SidePlace() {
 		// No place of its own: a look would take the conversation's place
 		// in the model server's cache. Said once a session.
-		p.next = now.Add(paceMax)
+		p.next = now.Add(paceRecheck)
 		told := p.placeless
 		p.placeless = true
 		p.mu.Unlock()
@@ -234,15 +301,36 @@ func (l *live) paceTick() {
 	if quiet != "" {
 		p.calls[quiet].looked = true
 	}
-	in := l.paceInput(now, a)
-	turn, elapsed := p.turn, now.Sub(p.began)
-	moved := ""
-	if quiet != "" {
-		moved = p.calls[quiet].what
+	// The command the work waits on, should a plan be due: the Bash call
+	// that has run longest.
+	held := quiet
+	if held == "" {
+		var since time.Time
+		for id, c := range p.calls {
+			if c.name == shelltool.BashName && (held == "" || c.since.Before(since)) {
+				held, since = id, c.since
+			}
+		}
+	}
+	look := paceLookOf{turn: p.turn, elapsed: now.Sub(p.began), in: l.paceInput(now, a), quiet: quiet, held: held}
+	if held != "" {
+		look.heldWhat = p.calls[held].what
 	}
 	p.looking = true
 	p.mu.Unlock()
-	l.background(func(ctx context.Context) { l.paceLook(ctx, a, turn, elapsed, in, quiet, moved) })
+	l.background(func(ctx context.Context) { l.paceLook(ctx, a, look) })
+}
+
+// paceLookOf is one look as it is taken: the turn, how long it had run,
+// what the look is shown, the Bash call it was taken for (quiet, when its
+// silence called it), and the Bash call the work waits on (held), with
+// what that call runs.
+type paceLookOf struct {
+	turn        string
+	elapsed     time.Duration
+	in          prompt.PaceInput
+	quiet, held string
+	heldWhat    string
 }
 
 // paceInput is the look's account of the turn as it stands at now. The
@@ -279,11 +367,9 @@ func (l *live) paceInput(now time.Time, a *agent.Agent) prompt.PaceInput {
 	return in
 }
 
-// paceLook takes one look, and acts on what it found. turn is the turn it
-// looks at, elapsed how long that had run, and quiet the Bash call it was
-// taken for, if one, whose command is moved.
-func (l *live) paceLook(ctx context.Context, a *agent.Agent, turn string, elapsed time.Duration, in prompt.PaceInput, quiet, moved string) {
-	req := l.texts.PaceCheck(in)
+// paceLook takes one look, moves the clock, and acts on what it found.
+func (l *live) paceLook(ctx context.Context, a *agent.Agent, look paceLookOf) {
+	req := l.texts.PaceCheck(look.in)
 	zero := 0.0
 	res, err := a.Side(ctx, agent.SideRequest{
 		Purpose:     "pace",
@@ -294,52 +380,77 @@ func (l *live) paceLook(ctx context.Context, a *agent.Agent, turn string, elapse
 		Timeout:     paceWait,
 		Beside:      true,
 	})
-	pace, why, next := "", "", l.paceEvery()
+	pace, why, left := "", "", time.Duration(-1)
 	if err == nil {
-		pace, why, next = parsePace(res.Text, l.paceEvery())
+		pace, why, left = parsePace(res.Text)
 	}
 	p := &l.pace
 	p.mu.Lock()
 	p.looking = false
-	if p.turn != turn {
+	if p.turn != look.turn {
 		// The turn ended meanwhile: what the look found is of no use.
 		p.mu.Unlock()
 		return
 	}
+	// A look that finds the work on pace moves the clock on, and so does
+	// one whose answer cannot be read, which found nothing; one that finds
+	// something wrong holds it.
+	if pace == "" || pace == "ok" {
+		p.n++
+	}
+	// Counted from the look's end, so that a look a busy model server
+	// slowed never brings the next one at once.
+	next := paceGap(p.n, l.paceEvery())
 	p.next = l.p.now().Add(next)
-	if pace == "" {
-		p.mu.Unlock()
-		return
+	total := look.elapsed + max(left, 0)
+	planned := p.planned
+	plan := planDue(total, planned)
+	if plan {
+		p.planned = total
 	}
-	p.before = append(p.before, prompt.PaceClock(elapsed)+" "+pace+": "+why)
-	if over := len(p.before) - paceBefore; over > 0 {
-		p.before = append(p.before[:0], p.before[over:]...)
+	if pace != "" {
+		p.before = append(p.before, prompt.PaceClock(look.elapsed)+" "+pace+": "+why)
+		if over := len(p.before) - paceBefore; over > 0 {
+			p.before = append(p.before[:0], p.before[over:]...)
+		}
 	}
-	_, running := p.calls[quiet]
+	_, running := p.calls[look.held]
 	p.mu.Unlock()
 
-	ev := &PaceEvent{Elapsed: elapsed, Pace: pace, Why: why, Next: next}
-	if pace == "ok" {
-		l.deliver(ev)
+	if pace == "" && !plan {
 		return
 	}
-	note := prompt.PaceNoteInput{Elapsed: elapsed, Stuck: pace == "stuck", Why: why}
-	if quiet != "" && running && l.shell != nil && l.shell.BackgroundSoon(quiet) {
-		// The command the look was taken for goes to the background, as
-		// Ctrl+B sends it, so that the model has the turn back now: one
-		// found stuck, and one that a faster way does not wait for. Told
-		// only when the command has ended, a faster way came too late to
-		// take, and a session that only waited went on waiting.
-		ev.Moved, note.Command = moved, moved
+	ev := &PaceEvent{Elapsed: look.elapsed, Pace: pace, Why: why, Next: next, Plan: plan, Total: total, Planned: planned}
+	moved := ""
+	move := plan || look.quiet != "" && (pace == "faster" || pace == "stuck")
+	if move && look.held != "" && running && l.shell != nil && l.shell.BackgroundSoon(look.held) {
+		// The command goes to the background, as Ctrl+B sends it, so that
+		// the model has the turn back now: one a look found stuck or saw
+		// a faster way past, when its silence called the look, and the
+		// one the work waits on when a plan is due, which comes first.
+		// Told only when the command has ended, a faster way came too
+		// late to take, and a session that only waited went on waiting.
+		moved = look.heldWhat
+		ev.Moved = moved
 	}
 	l.deliver(ev)
-	_ = a.Tell(agent.Note{Text: l.texts.PaceNote(note), Source: "pace"})
+	if pace == "faster" || pace == "stuck" {
+		note := prompt.PaceNoteInput{Elapsed: look.elapsed, Stuck: pace == "stuck", Why: why}
+		if !plan {
+			note.Command = moved
+		}
+		_ = a.Tell(agent.Note{Text: l.texts.PaceNote(note), Source: "pace"})
+	}
+	if plan {
+		_ = a.Tell(agent.Note{Text: l.texts.PlanNote(prompt.PlanNoteInput{Elapsed: look.elapsed, Total: total, Planned: planned, Hour: l.hourValue(), Command: moved}), Source: "pace"})
+	}
 }
 
-// parsePace reads a look's answer: {"pace": …, "why": …, "next": seconds}.
-// What cannot be read is no finding, and the next look comes after every.
-func parsePace(text string, every time.Duration) (pace, why string, next time.Duration) {
-	next = every
+// parsePace reads a look's answer: {"pace": …, "why": …, "left": minutes}.
+// What cannot be read is no finding; left is -1 when the look made no
+// guess of the time left.
+func parsePace(text string) (pace, why string, left time.Duration) {
+	left = -1
 	text = strings.TrimSpace(text)
 	if i := strings.Index(text, "{"); i >= 0 {
 		text = text[i:]
@@ -348,23 +459,24 @@ func parsePace(text string, every time.Duration) (pace, why string, next time.Du
 		text = text[:j+1]
 	}
 	var ans struct {
-		Pace string  `json:"pace"`
-		Why  string  `json:"why"`
-		Next float64 `json:"next"`
+		Pace string   `json:"pace"`
+		Why  string   `json:"why"`
+		Left *float64 `json:"left"`
 	}
 	if json.Unmarshal([]byte(text), &ans) != nil {
-		return "", "", next
+		return "", "", -1
 	}
 	switch pace = strings.ToLower(strings.TrimSpace(ans.Pace)); pace {
 	case "ok", "faster", "stuck":
 	default:
-		return "", "", next
+		return "", "", -1
 	}
 	why = oneLineText(ans.Why)
-	if ans.Next > 0 {
-		next = time.Duration(ans.Next * float64(time.Second))
+	if ans.Left != nil && *ans.Left >= 0 {
+		// (A guess of more than a week is no guess.)
+		left = time.Duration(min(*ans.Left, 7*24*60) * float64(time.Minute)).Round(time.Second)
 	}
-	return pace, why, min(max(next, paceMin), paceMax)
+	return pace, why, left
 }
 
 // paceWhat is a call in a few words, for a look: the tool, and what it was
@@ -458,21 +570,28 @@ func metaNumber(meta map[string]any, key string) (int, bool) {
 
 // paceLine is what a pace check found, in a line for the person: "pace
 // 3:05 · faster: run the one failing test", with the command it moved to
-// the background.
+// the background, and the plan it sent the model to make.
 func paceLine(ev *PaceEvent) string {
-	what := "on pace"
+	line := "pace " + prompt.PaceClock(ev.Elapsed)
 	switch ev.Pace {
+	case "ok":
+		line += " · on pace"
 	case "faster":
-		what = "faster"
+		line += " · faster"
 	case "stuck":
-		what = "stuck"
+		line += " · stuck"
 	}
-	line := "pace " + prompt.PaceClock(ev.Elapsed) + " · " + what
 	if ev.Why != "" {
 		line += ": " + ev.Why
 	}
 	if ev.Moved != "" {
 		line += " (moved to the background: " + ev.Moved + ")"
+	}
+	switch {
+	case ev.Plan && ev.Planned > 0:
+		line += " · planning again: " + prompt.PaceClock(ev.Total) + " in all, planned in " + prompt.PaceClock(ev.Planned)
+	case ev.Plan:
+		line += " · planning for time: " + prompt.PaceClock(ev.Total) + " in all"
 	}
 	return line
 }

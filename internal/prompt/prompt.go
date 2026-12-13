@@ -123,6 +123,7 @@ const (
 	textPaceCheck        = "pace-check"
 	textPaceRequest      = "pace-request"
 	textPaceNote         = "pace-note"
+	textPlanNote         = "plan-note"
 	textNamer            = "namer"
 	textTitle            = "title"
 )
@@ -188,7 +189,7 @@ func specs() []spec {
 		{name: textOpenAsks, kind: KindLine, need: []string{"asks"},
 			when: "Inside the mem line, after its words, while messages the person typed earlier are still open in mem: those messages, oldest first."},
 		{name: textFrameLine, kind: KindLine, need: []string{"id"}, may: []string{"purpose", "stack", "more", "slides"},
-			when: "After the mem line, while the session stands in a todo. Its first sentence also ends the mem reminder."},
+			when: "After the mem line, while the session stands in a todo, with the todos under it by their titles. Its first sentence and the todos under it also end the mem reminder."},
 		{name: textSlide, kind: KindLine, may: []string{"show", "frame", "before", "root", "files"},
 			when: "After the oldest rounds were taken out of the view to make room: inside the next frame line, or as a note of its own before the next reply (always so for the root's, which no frame line names)."},
 		{name: textLargeStep, kind: KindLine, need: []string{"id", "tokens"},
@@ -220,6 +221,8 @@ func specs() []spec {
 			when: "Every 25 turns under /loop, in place of the usual line: is there a real reason to stop?"},
 		{name: textPaceNote, kind: KindLine, need: []string{"elapsed", "why"}, may: []string{"stuck", "faster", "command"},
 			when: "With the next request, when a pace check found the work stuck or saw a faster way, and moved a stuck command to the background."},
+		{name: textPlanNote, kind: KindLine, need: []string{"elapsed", "total", "hour"}, may: []string{"first", "again", "planned", "command"},
+			when: "With the next request, once a turn's work looks to take more than seven minutes in all, and again when it looks to take half again the time it was planned in: plan it for time, the user's time first and their money second."},
 		{name: textAway, kind: KindLine, need: []string{"marker"}, may: []string{"asks"},
 			when: "As a hidden prompt of the session's own, when the person has been away for the awayAfter option's time: their open messages first, then the recent work, in a long stretch, and how to say nothing is worth doing."},
 		{name: textCloseSendBack, kind: KindLine, need: []string{"todo"}, may: []string{"undone", "refusal"},

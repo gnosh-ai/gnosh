@@ -37,7 +37,7 @@ type PaceStep struct {
 }
 
 // PaceCheck returns the request of a pace check. Its answer is one line of
-// JSON: {"pace": "ok" | "faster" | "stuck", "why": …, "next": seconds}.
+// JSON: {"pace": "ok" | "faster" | "stuck", "why": …, "left": minutes}.
 func (s *Set) PaceCheck(in PaceInput) SideRequest {
 	var steps []string
 	for _, st := range in.Steps {
@@ -100,6 +100,45 @@ func (s *Set) PaceNote(in PaceNoteInput) string {
 		vals["command"] = oneLine(in.Command, maxQuote)
 	}
 	return s.fill(textPaceNote, vals)
+}
+
+// PlanNoteInput is what the model is told when gnosh's clock finds that a
+// turn's work will run long, or has slipped from the time it was planned
+// in (Set.PlanNote).
+type PlanNoteInput struct {
+	// Elapsed is how long the work has run, and Total how long it looks to
+	// take in all: its time so far, and a look's guess of what is left.
+	Elapsed, Total time.Duration
+	// Planned is the time in all it was planned in, when it was planned
+	// before; zero for its first plan.
+	Planned time.Duration
+	// Hour is what an hour of the user's waiting is worth to them, in
+	// dollars (the hourValue option).
+	Hour int
+	// Command is the command the work waited on, which now runs in the
+	// background so that the plan comes first.
+	Command string
+}
+
+// PlanNote returns the note the model reads with its next request when a
+// turn's work looks to take more than planAfter in all, or half again the
+// time it was planned in: plan it for time, the user's time first and
+// their money second.
+func (s *Set) PlanNote(in PlanNoteInput) string {
+	vals := values{
+		"elapsed": PaceClock(in.Elapsed),
+		"total":   PaceClock(in.Total),
+		"hour":    "$" + strconv.Itoa(max(in.Hour, 1)),
+	}
+	if in.Planned > 0 {
+		vals["planned"] = PaceClock(in.Planned)
+	}
+	vals.flag("first", in.Planned <= 0)
+	vals.flag("again", in.Planned > 0)
+	if in.Command != "" {
+		vals["command"] = oneLine(in.Command, maxQuote)
+	}
+	return s.fill(textPlanNote, vals)
 }
 
 // PaceClock writes a span of time the way a clock on the wall would:

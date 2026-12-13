@@ -247,7 +247,15 @@ func (s *Set) FrameLine(stack []Frame, slides []Slide) string {
 }
 
 // frameLine is the frame line's text, not yet wrapped. Without more it is
-// the first sentence alone.
+// where the session stands alone: the todo, and the todos under it.
+//
+// The todos under it are named with their titles, the one at the bottom
+// first, so that the work it all serves is in front of the model at every
+// prompt (spec/DECISIONS.md item 440). Until 13 December 2026 they were
+// named by their ids alone, and Jae's chat at home, asked "do you
+// remember what the original objective is", searched mem four times and
+// closed a todo before it answered, two minutes on: the objective was the
+// title at the bottom of its stack, which no prompt showed it.
 func (s *Set) frameLine(stack []Frame, slides []Slide, more bool) string {
 	top := stack[len(stack)-1]
 	vals := values{
@@ -256,11 +264,14 @@ func (s *Set) frameLine(stack []Frame, slides []Slide, more bool) string {
 		"slides":  s.slides(slides),
 	}
 	if len(stack) > 1 {
-		ids := make([]string, len(stack))
-		for i, f := range stack {
-			ids[i] = "`" + oneLine(f.ID, maxName) + "`"
+		under := make([]string, len(stack)-1)
+		for i, f := range stack[:len(stack)-1] {
+			under[i] = "`" + oneLine(f.ID, maxName) + "`"
+			if title := oneLine(f.Purpose, maxTitle); title != "" {
+				under[i] += ` "` + title + `"`
+			}
 		}
-		vals["stack"] = strings.Join(ids, ", ")
+		vals["stack"] = strings.Join(under, "; ")
 	}
 	vals.flag("more", more)
 	return s.bare(textFrameLine, vals)

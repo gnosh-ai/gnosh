@@ -234,8 +234,8 @@ func TestAskThatOnlyAsksIsClosedAsAnswered(t *testing.T) {
 // first (open, not waiting on something, not set aside): its hidden prompt
 // names each, oldest first, and the check looks at them as each such turn
 // ends. A turn that found nothing worth doing rests the work for the base
-// wait while one is pressed, where it rested twice as long each time in a
-// row before. On 12 December his chat's own turns found nothing worth doing
+// wait while one is pressed, where it rested longer each time in a row
+// before. On 12 December his chat's own turns found nothing worth doing
 // from 02:29 to 05:11, resting 18, 33 and 63 minutes, while his order was
 // open. Here the order stays pressed because the check cannot read its own
 // answer, which leaves an ask as it was.
@@ -299,11 +299,11 @@ func TestAwayTakesOpenAsksFirstAndRestsNoLonger(t *testing.T) {
 
 // An ask that waits on the person (the check found it in progress: the
 // agent asked them something) is not pressed: the session's own work does
-// not take it up or check it, and its rest doubles each time as it did
-// before there were asks. Before this guard, an order that waited on
-// Jae's reply brought a turn of the session's own and a check every base
-// wait, all night. Two hours away are played here, one word that they are
-// away every five minutes.
+// not take it up or check it, and its rest grows each time as it did
+// before there were asks, on the clock of item 438. Before this guard, an
+// order that waited on Jae's reply brought a turn of the session's own and
+// a check every base wait, all night. Two hours away are played here, one
+// word that they are away every five minutes.
 func TestAwayRestsAsBeforeWhileAnAskWaitsOnThePerson(t *testing.T) {
 	const order = "make the banner red"
 	replies := []apptest.Reply{says("Which red: the brand's, or plain red?")}
@@ -341,8 +341,9 @@ func TestAwayRestsAsBeforeWhileAnAskWaitsOnThePerson(t *testing.T) {
 		return 0
 	})
 	res.wantCode(t, 0)
-	// Rests of 5, 10, 20 and 40 minutes, counted from each turn.
-	if want := []int{6, 11, 21, 41, 81}; !slices.Equal(turns, want) {
+	// Rests of 5, 15, 25 and 35 minutes, counted from each turn: the
+	// clock of spec/DECISIONS.md item 438.
+	if want := []int{6, 11, 26, 51, 86}; !slices.Equal(turns, want) {
 		t.Errorf("the session's own turns began at minutes %v, want %v: an ask that waits on the person holds no turn", turns, want)
 	}
 	if n := len(w.asksChecked()); n != 1 {

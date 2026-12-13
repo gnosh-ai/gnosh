@@ -277,6 +277,7 @@ func TestOptions(t *testing.T) {
     "rereadWhenIdle": false,
     "saveWhenIdle": false,
     "paceCheck": 30,
+    "hourValue": 120,
     "maxBackgroundTasks": 7,
     "bashOutputMaxChars": 12000,
     "userInstructionFiles": ["~/notes", "/etc/gnosh/RULES.md", "rules"],
@@ -336,6 +337,7 @@ func TestOptions(t *testing.T) {
 	check("rereadWhenIdle", o.RereadWhenIdle.V, false)
 	check("saveWhenIdle", o.SaveWhenIdle.V, false)
 	check("paceCheck", o.PaceCheck.V, 30)
+	check("hourValue", o.HourValue.V, 120)
 	check("maxBackgroundTasks", o.MaxBackgroundTasks.V, 7)
 	check("bashOutputMaxChars", o.BashOutputMaxChars.V, 12000)
 	check("userInstructionFiles", items(o.UserInstructionFiles), []string{testHome + "/notes", "/etc/gnosh/RULES.md", userDir + "/rules"})

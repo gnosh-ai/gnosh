@@ -467,7 +467,7 @@ func goldenFiles() []goldenFile {
 		},
 		{
 			file:  "pace",
-			texts: []string{textPaceCheck, textPaceRequest, textPaceNote},
+			texts: []string{textPaceCheck, textPaceRequest, textPaceNote, textPlanNote},
 			cases: func(s *Set) []goldenCase {
 				full := s.PaceCheck(PaceInput{
 					Ask:     "make the flaky test pass every time",
@@ -489,6 +489,8 @@ func goldenFiles() []goldenFile {
 					{"a look with nothing to show yet", bare.Prompt},
 					{"the note for a faster way", s.PaceNote(PaceNoteInput{Elapsed: 3*time.Minute + 5*time.Second, Why: "run go test -run TestFlaky ./internal/net, not the whole tree"})},
 					{"the note for a command found stuck", s.PaceNote(PaceNoteInput{Elapsed: 61 * time.Second, Stuck: true, Why: "git fetch has printed nothing for 0:30 and seems to wait for a password", Command: "Bash: git fetch origin"})},
+					{"the note to plan the work for time", s.PlanNote(PlanNoteInput{Elapsed: time.Minute, Total: 31 * time.Minute, Hour: 50, Command: "Bash: make release"})},
+					{"the note to plan it again", s.PlanNote(PlanNoteInput{Elapsed: 20 * time.Minute, Total: 48 * time.Minute, Planned: 31 * time.Minute, Hour: 120})},
 				}
 			},
 		},

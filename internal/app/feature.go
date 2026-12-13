@@ -499,7 +499,7 @@ type Contribution struct {
 	// nor one set aside until they type again. That work's hidden prompt
 	// names them, and while one is listed a turn of that work that found
 	// nothing worth doing rests it no longer than the base wait, where it
-	// would rest twice as long each time.
+	// would rest longer each time.
 	AwayAsks func() []prompt.Ask
 
 	// Stored, when not nil, is shown every entry the loop appends to the

@@ -229,9 +229,13 @@
 //     the model's view, and a message gnosh filed in mem is not lost with
 //     it (spec/DECISIONS.md item 435).
 //   - frame-line (FrameLine) follows it while the session stands in a
-//     todo: where it stands, that a pop removes everything since, and that
-//     other work goes in a todo of its own. Its first sentence also ends
-//     the mem reminder. It no longer says that a message which only asks
+//     todo: where it stands, the todos under it by their titles, the one
+//     at the bottom first, that a pop removes everything since, and that
+//     other work goes in a todo of its own. Its first sentence and the
+//     todos under it also end the mem reminder (spec/DECISIONS.md item
+//     440: a chat asked for its original objective searched mem for two
+//     minutes while it was the title at the bottom of its stack). It no
+//     longer says that a message which only asks
 //     something is answered and no more: the check of the person's
 //     messages closes such a message as answered, and sends nothing on
 //     from it.
@@ -276,13 +280,21 @@
 //   - away (Away) is the prompt a session sends itself when the person has
 //     been away for the awayAfter option's time: their open messages first,
 //     oldest first, then the next step of the recent work, or the most
-//     pressing todo in mem, in a todo of its own; only what stays on the
+//     pressing todo in mem, in a todo of its own; what a wait leaves time
+//     for (what comes after it, a faster way, what it has printed so far);
+//     only what stays on the
 //     machine and can be undone; and the word that says nothing is worth
 //     doing, which rests the work a while.
 //   - pace-note (PaceNote) is told to the model with its next request when
 //     a pace check found the work stuck or saw a faster way, and moved a
 //     stuck command to the background: gnosh's own look, to weigh for a
 //     moment and no more.
+//   - plan-note (PlanNote) is told to the model with its next request
+//     when a turn's work looks to take more than seven minutes in all,
+//     and again when it looks to take half again the time it was planned
+//     in: plan it for time, the user's time first and their money second
+//     (fewest hours of waiting plus dollars over the hourValue option), as
+//     a todo that says when it will be done (spec/DECISIONS.md item 439).
 //   - close-sendback (CloseSendBack) sends the model back to a todo whose
 //     close was refused, once per turn, and ends "Do not tell the user it
 //     is done": a model that was refused once told the user "Fixed".
@@ -439,7 +451,8 @@
 //     beside the work while a turn runs: the task, the time so far, the
 //     steps with their times, what the agent does now and the earlier
 //     looks; the answer is one line of JSON, "ok", "faster" or "stuck",
-//     and when to look again.
+//     and a guess of the minutes left. When to look again is the clock's
+//     (spec/DECISIONS.md item 438), not the look's.
 //   - goal-judge and goal-judge-request (GoalJudge) judge a goal or a
 //     closed task. The answer's "basis" is a field the code reads, not a
 //     phrase the judge writes.

@@ -175,7 +175,9 @@ func TestAwayLeavesTheNextWordToThePerson(t *testing.T) {
 }
 
 // A session that finds nothing worth doing is asked again once its rest is
-// over, and rests twice as long each time in a row; a turn of its own that
+// over, and rests longer each time in a row, on the pace check's clock:
+// 5, 15, 25 … minutes at a minute's wait (spec/DECISIONS.md item 438;
+// until 13 December 2026 the rest doubled). A turn of its own that
 // did something ends the row, and so does news of gnosh's own, such as a
 // command in the background that has ended: there is something new to go
 // on (Jae, 8 December 2026, of a session that waited hours for such a
@@ -203,8 +205,8 @@ func TestAwayRestsLongerEachTimeNothingIsWorthDoing(t *testing.T) {
 		s.away(6*time.Minute, 2, "the first turn of its own, which finds nothing to do")
 		s.away(4*time.Minute, 2, "four minutes into the first rest")
 		s.away(2*time.Minute, 3, "after the first rest, five minutes")
-		s.away(9*time.Minute, 3, "nine minutes into the second rest")
-		s.away(2*time.Minute, 5, "after the second rest, ten minutes: this turn reads a file")
+		s.away(14*time.Minute, 3, "fourteen minutes into the second rest")
+		s.away(2*time.Minute, 5, "after the second rest, fifteen minutes: this turn reads a file")
 		s.away(time.Minute, 6, "a minute after a turn that did something: this one only talks")
 		s.away(4*time.Minute, 6, "four minutes into the rest after a turn that called no tool")
 		// News of gnosh's own ends the rest.

@@ -171,7 +171,10 @@
 //	                           --slot-save-path)
 //	  paceCheck                seconds into a turn before the first pace
 //	                           check, a look beside the work at whether it
-//	                           is the time-efficient way (60; 0, off)
+//	                           is the time-efficient way; the n-th look
+//	                           comes at n² times this (60; 0, off)
+//	  hourValue                dollars an hour of your waiting is worth,
+//	                           for work planned for time (50)
 //	  maxBackgroundTasks       background commands that may run at once
 //	  bashOutputMaxChars       characters of a command's output the model
 //	                           reads (30000; BASH_MAX_OUTPUT_LENGTH wins)

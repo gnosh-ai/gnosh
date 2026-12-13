@@ -158,8 +158,11 @@ var budgets = map[string]int{
 	// (Grew by the sentence that a prompt which only asks something is
 	// answered and is not the word to go on, 8 December 2026, and lost it
 	// again on 12 December, when the check of the person's messages took
-	// its place: spec/DECISIONS.md item 435.)
-	textFrameLine:   110,
+	// its place: spec/DECISIONS.md item 435. Grew on 13 December 2026
+	// by the todos under the one in hand, named with their titles, item
+	// 440: the work it all serves is in front of the model at every
+	// prompt.)
+	textFrameLine:   115,
 	textSummary:     220,
 	textSummaryPart: 220,
 	textSummaryFrom: 220,
@@ -173,8 +176,13 @@ var budgets = map[string]int{
 	textAskCheck: 440,
 	// (Sent with every look, on the side requests' own slot, where a
 	// server that keeps it reads it once. Grew by the session that only
-	// waits: 8 December 2026.)
-	textPaceCheck:      410,
+	// waits: 8 December 2026. On 13 December its own "next" gave way to
+	// a guess of the time left, the clock now timing the looks: item
+	// 438.)
+	textPaceCheck: 410,
+	// (Told at most a few times in a long turn: plan the work for time,
+	// item 439.)
+	textPlanNote:       290,
 	textCloseRequest:   190, // with the counts of what a long todo leaves out
 	textGoalRequest:    80,
 	textNamer:          110,
@@ -193,8 +201,11 @@ var budgets = map[string]int{
 	// doing anything." Grew on 8 December 2026 by what a wait is, where
 	// the work is filed and where it runs; the line on the grace window
 	// went, since the session now waits after the person's turn itself.
-	// And by the spending the person's standing instructions provide for.)
-	textAway: 360,
+	// And by the spending the person's standing instructions provide for.
+	// Grew on 13 December 2026 by what a wait leaves time for: what comes
+	// after it, a faster way, what it has printed so far — Jae: "why was
+	// it still just waiting on a job instead of doing useful thinking?")
+	textAway: 390,
 	// (Only in the system prompt of a sub-agent whose kind keeps a
 	// memory.)
 	textAgentMemory: 220,

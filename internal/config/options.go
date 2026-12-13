@@ -63,9 +63,14 @@ type Options struct {
 	SaveWhenIdle Value[bool]
 	// PaceCheck is how many seconds a turn runs before the first pace
 	// check: a look beside the work, by a short side request, at whether
-	// it goes about its task the time-efficient way. Each look says when
-	// the next one comes. Zero is off.
+	// it goes about its task the time-efficient way. The looks come on a
+	// clock: the n-th at n² times this, while they find the work on pace.
+	// Zero is off.
 	PaceCheck Value[int]
+	// HourValue is what an hour of the person's waiting is worth to them,
+	// in dollars: work planned for time may spend up to that to finish an
+	// hour sooner, within what their standing instructions allow.
+	HourValue Value[int]
 	// MaxBackgroundTasks is how many background commands may run at once.
 	MaxBackgroundTasks Value[int]
 	// BashOutputMaxChars is how many characters of a command's output the
@@ -182,6 +187,7 @@ func defaultOptions() Options {
 	o.SaveWhenIdle.V = true
 	o.MaxBackgroundTasks.V = 50
 	o.PaceCheck.V = 60
+	o.HourValue.V = 50
 	o.BashOutputMaxChars.V = 30000
 	o.MemReviewCloses.V = true
 	o.RespondToBashCommands.V = true
@@ -276,9 +282,13 @@ var optionDefs = []optionDef{
 		from:  fromPlain,
 		truth: func(o *Options) *Value[bool] { return &o.SaveWhenIdle }},
 	{key: "paceCheck", kind: oInt, def: "60",
-		what: "seconds a turn runs before the first pace check: a short side request, beside the work, asks whether it goes about its task the time-efficient way, and each look says when the next one comes (1 second to 10 minutes); a Bash command that prints nothing for 3 seconds is looked at at once; a faster way, or work found stuck, is shown and told to the model, and the silent command such a look was taken for goes to the background; 0 is off; it runs only where side requests have a place of their own (sideExtraBody, a small model on another server, or a model server that is not local), so that it never pushes the conversation out of the server's cache",
+		what: "seconds a turn runs before the first pace check: a short side request, beside the work, asks whether it goes about its task the time-efficient way and guesses the time left; the looks come on a clock, the n-th at n² times this (1, 4, 9, 16 minutes at 60) while they find the work on pace, and a look that finds something wrong holds the clock; a Bash command that prints nothing for as long, counted in 3-second steps (3, 9, 15 seconds), is looked at at once; a faster way, or work found stuck, is shown and told to the model, and the silent command such a look was taken for goes to the background; work that looks to take more than 7 minutes in all is planned for time first (see hourValue), and planned again when it looks to take half again that long; 0 is off; it runs only where side requests have a place of their own (sideExtraBody, a small model on another server, or a model server that is not local), so that it never pushes the conversation out of the server's cache",
 		from: fromPlain, bounded: true, min: 0, max: 3600,
 		num: func(o *Options) *Value[int] { return &o.PaceCheck }},
+	{key: "hourValue", kind: oInt, def: "50",
+		what: "dollars an hour of your waiting is worth: work the pace check finds will take more than 7 minutes is planned for time first, your time before your money, and may spend up to this to finish an hour sooner (more machines at once, say), within what your standing instructions allow",
+		from: fromPlain, bounded: true, min: 1, max: 1000000,
+		num: func(o *Options) *Value[int] { return &o.HourValue }},
 	{key: "maxBackgroundTasks", kind: oInt, def: "50",
 		what: "background commands that may run at once", from: fromPlain + ", with Claude Code's word for them (background tasks)",
 		bounded: true, min: 1, max: 100000,

@@ -956,6 +956,40 @@ telling him in a line when a done todo breaks, and pressing a message of
 his again; the line in the system prompt and the 70 tokens it costs; and
 the tests.
 
+On 13 December 2026, of his chat at home, which he had seen idle while a
+job it waited on ran:
+
+> and [it]... it was idling again. why was it still just waiting on a job instead of doing useful thinking?
+
+> well check the logs of [it], don't interpret its contents too much, but try to figure out what the best solution is, against all alternatives. and also, i just asked it a question, "do you remember what the original objective is" and it seems like it went about re-deriving it. the mem system should have been used so that it's the top most item in the frame tree... right? why can't it answer a simple question immediately? […]
+
+Told from its log, by times and counts alone, that the pace check looked
+every 30 to 60 seconds at 12 to 25 seconds a look, on the card the main
+work uses too:
+
+> that's ridiculous, there should be exponential backoff... but also, if it's going to take a long time like over 7 minutes, then there should first be a planning stage to optimize time given resources available. i don't think [it] is parallizing enough, it probably should have thought about cost/time analysis to minimize time spent. everything in general should be optimized for time, and money secondarily (e.g. if it costs too much to paralellize then at some point it isn't worth it, so consider that), and the expoonential (maybe should be sub-exponential though!) backoff watcher thing is the clock that optimizes the clock. make it elegant.
+
+Set: the pace check's looks, and the session's rests while he is away,
+come on one clock (`spec/DECISIONS.md` item 438); work that looks to take
+more than seven minutes is planned for time first, his time before his
+money (item 439); the todos under the one in hand are named with their
+titles on every prompt (item 440). His: the backoff, slower than
+exponential; seven minutes; a plan before long work; time first and money
+second, with parallel work worth it only up to a point. Claude's own: the
+clock's one rule, 2n+1 steps after n looks on pace, so the k-th look comes
+k² steps in, and the same rule for a command's silence and for the rests
+while he is away; that a look which finds trouble holds the clock, and one
+that cannot be read moves it on; that the look guesses the time left and
+no longer says when to look again; when a plan is due (the time so far and
+the guess reach seven minutes) and when again (half again the time it was
+planned in); the price of an hour as the option hourValue, 50 dollars when
+nothing sets it, and the measure of a plan as hours of waiting plus dollars
+over that price; the plan kept in mem as a todo that says when it will be
+done, with the work meanwhile as todos under it; moving the command the
+work waits on to the background with the note, so that the plan comes
+first; what a wait leaves time for in the prompt of the session's own
+turns; the frame line's words; and the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

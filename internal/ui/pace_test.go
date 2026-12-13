@@ -22,4 +22,7 @@ func TestPaceShown(t *testing.T) {
 	g.committedHas("pace 3:05 · stuck: it waits on nothing (moved to the background: Bash: sleep 30)")
 	g.ev(&app.PaceEvent{Elapsed: 4 * time.Minute, Pace: "faster", Why: "run the one failing test"})
 	g.committedHas("pace 4:00 · faster: run the one failing test")
+	// Work sent to be planned for time is kept too, on pace or not.
+	g.ev(&app.PaceEvent{Elapsed: 9 * time.Minute, Pace: "ok", Why: "the render runs", Plan: true, Total: 40 * time.Minute})
+	g.committedHas("pace 9:00 · on pace: the render runs · planning for time: 40:00 in all")
 }

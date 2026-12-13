@@ -39,10 +39,16 @@ const (
 	// before it works on its own again after a turn that rested it: five
 	// minutes, at a minute (Jae, 3 December 2026: "there should be a
 	// timeout (it should be like 5 minutes btw not 1)"). Each further turn
-	// in a row that found nothing worth doing doubles the rest, up to
-	// awayRestMost of the waits (close to three hours): a session with
-	// nothing to do asks itself a few times a day, and one that waits for a
-	// long command is asked again while it waits.
+	// in a row that found nothing worth doing lengthens the rest by two
+	// of them, on the pace check's clock (spec/DECISIONS.md item 438):
+	// 5, 15, 25, 35 … of the waits, so that the n-th turn after the row
+	// began comes n² first rests in, and never more than awayRestMost of
+	// the waits (close to three hours) apart. Until 13 December 2026 the
+	// rest doubled, and
+	// a chat at home that waited on a long job slept two hours, then four
+	// (Jae: "exponential (maybe should be sub-exponential though!)"). A
+	// session with nothing to do still asks itself a few times a day, and
+	// one that waits for a long command is asked again while it waits.
 	awayRest     = 5
 	awayRestMost = 160
 	// awayHere is the least time that passes after a turn the person's own
@@ -205,7 +211,7 @@ func (l *live) awayTurnEnded(res agent.TurnResult) {
 			l.away.until = now.Add(awayRest * l.awayAfter())
 			return
 		}
-		rest := awayRest << min(l.away.idle, 8)
+		rest := awayRest * (2*min(l.away.idle, awayRestMost) + 1)
 		l.away.idle++
 		l.away.until = now.Add(time.Duration(min(rest, awayRestMost)) * l.awayAfter())
 	default:
