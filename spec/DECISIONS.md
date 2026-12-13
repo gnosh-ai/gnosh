@@ -7856,7 +7856,66 @@ or kept with the reason said (27).
     plan the person's message began goes on in the turn its watcher woke.
     Not done: a woken turn that never calls mem is held only by what it is
     told, since the fence stands where moves between pieces of work are
-    made, in mem. Nothing probes the world yet: a todo is closed on what
-    the conversation shows. A /restart called in a fenced turn goes on
-    unfenced, for the restart's own prompt carries no id, and a note still
-    queued when gnosh stops is kept without its id.
+    made, in mem. A todo with no probe of its own (item 437) is still
+    closed on what the conversation shows. A /restart called in a fenced
+    turn goes on unfenced, for the restart's own prompt carries no id, and
+    a note still queued when gnosh stops is kept without its id.
+
+437. **A todo may carry a probe of the world, which gnosh runs itself: the
+    todo is not done while it fails, and opens again if it fails after.**
+    The same ask as item 436. The chat at home had closed its work on its
+    own word three times over: a todo of his order on "the files are gone
+    from where they came from", which a look at the source showed was not
+    so; the order's other half, live at 03:02, which the turn of item 436
+    took out at 05:42 while gnosh still held it done; and all the while the
+    service that fed the page had stopped two days before, which nothing
+    looked at. Item 435's check reads the conversation, as the goal judge
+    and the close review do, and a conversation holds what the model said.
+    The rulings:
+    - *Keeping one.* `mem.Probe("command")` on the todo the session stands
+      in, `mem.Frame(name).Probe("command")` on another, keeps one shell
+      command that only looks and exits 0 once what the todo promised holds
+      (a page serves it, a service answers, a file says it): a thought of
+      the todo's own, named `probe`, `probe-2` and on, its text the command
+      after "$ ", so it shows with the todo and every session sees it. The
+      call's result hands it to gnosh (`gnovm.MemProbe`), which keeps it in
+      the session's file (`mem.probes`) and runs it at once: the model is
+      told whether it fails now, or passes already and so cannot show the
+      work done.
+    - *Who runs it, and what may run.* gnosh, as a skill's command is run:
+      judged as the session's own agent's call of the Bash tool would be,
+      in its folder, with its environment, and run only when that call
+      would run without asking (`Session.RunProbe`). A probe only looks:
+      one that names a file to write is refused, and the model is told why.
+      gnosh runs only the probes of the session's own keeping, never one
+      another session put on a todo.
+    - *As the todo closes.* After every kept call of the agent's on mem,
+      each probe whose todo is done now and that does not yet guard it
+      runs. Failing, the todo is opened again with what it printed, and the
+      call's result says so: "is open again: its probe … fails: …. It is
+      not done". Passing, it guards the todo. A message of the person's
+      that item 435's check finds done is not done while a probe of its
+      own fails.
+    - *After.* A probe that guards a done todo runs again as each turn of
+      the session ends (when it has not run for two minutes), as the
+      session opens, and every thirty minutes while it is open. Failing, it
+      runs once more five seconds later; failing again, its todo is opened
+      again, the person is told in a line ("Broke after it was done: …"),
+      and a message of theirs it was is one of their open asks again, which
+      the session's own work while they are away takes up first.
+    - *What the model is told.* The part of the system prompt about mem
+      says, in one line, to give work whose result a command can see a
+      probe before the work. Its budget grew by 70 tokens, and the whole
+      prompt's by 10, for that line.
+    In the test of his case, a probe kept on a todo fails as it is kept;
+    the model closes the todo after work that does not do it, and the todo
+    is open again with the probe's output; it does the work and closes it,
+    and the probe guards it; the file goes back to what it was, and the
+    round of probes at the next turn's end opens the todo again and tells
+    the person. A probe that would write a file is not run.
+    Not done: gnosh does not write probes; the model does, when it is told
+    to, and a probe that passes whatever happens shows nothing (the model
+    is told when one passes before the work). A probe runs on the session's
+    own machine, not in its sandbox, as a skill's command does. A session
+    opened after /clear does not take up the probes of the one before, and
+    a todo closed with no probe is not probed.

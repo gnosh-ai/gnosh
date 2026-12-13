@@ -193,6 +193,24 @@ while you are away; a message you type into such a turn makes it yours.
 went on, by the hint after a pop, into a plan two days old, and put an
 old copy of it live over what had been asked for that night.)
 
+A todo can also be held to the world, not to what the conversation says.
+Work whose result a command can see gets a probe before the work: one
+command that only looks, and exits 0 once it holds.
+
+```go
+mem.Todo("serve the catalog's thread names").Push()
+mem.Probe("curl -sf https://example.com/catalog | grep -q 'cat-sub'")
+// probe `probe` kept on `serve-catalog-thread-names`: gnosh runs `curl -sf https://example.com/catalog | grep -q 'cat-sub'` as the todo closes, keeps the todo open while it fails, and runs it again after
+// probe `probe` fails now (exit 1): `serve-catalog-thread-names` stays open in mem while it fails; gnosh runs it again as the todo closes.
+```
+
+gnosh runs it itself, and only when your permissions would let the same
+Bash command run without asking, and never one that writes a file. A
+close while it fails is undone, and the agent is told what it printed.
+Once it passes, it guards the done todo: it runs again as turns end, as
+the session opens and every half hour, and if it fails twice in a row the
+todo opens again and you are told ("Broke after it was done: …").
+
 ### Frames
 
 A todo is a *frame*: the agent enters it, works, and leaves it with a

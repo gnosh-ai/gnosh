@@ -365,6 +365,15 @@ type Session struct {
 	// manager of the session that started it.
 	Shell func() *shelltool.Manager
 
+	// RunProbe runs a todo's check (spec/DECISIONS.md item 437): one
+	// shell command, in the session's folder, judged as a call of the Bash
+	// tool by the session's own agent would be. It runs only when the
+	// session's permissions let that call run without asking, and when it
+	// names no file to write; otherwise refused says why, and nothing ran.
+	// It returns what the command printed, stderr in with stdout, and its
+	// exit code. Nil for a sub-agent.
+	RunProbe func(ctx context.Context, command string) (out string, code int, refused string, err error)
+
 	// Status sets a named fact for the front end's status line: "frame",
 	// the frame the session is in; "goal", the goal it works towards. An
 	// empty value takes the fact off. It may be called from any goroutine

@@ -65,6 +65,7 @@ type join struct {
 	turn   turnState
 	asks   askState
 	wakes  wakeState
+	probes probeState
 }
 
 // session is Feature.Session: it is called once for every session, when
@@ -168,6 +169,7 @@ func (j *join) tools() []core.Tool {
 		CheckCloses: j.checkCloses,
 		ClosesKept:  j.closesKept,
 		OnMemFrames: j.onMemFrames,
+		OnMemProbes: j.onMemProbes,
 		OnMemGoals:  j.onMemGoals,
 		OnMemList:   j.onMemList,
 		OnMemErased: j.onMemErased,
@@ -222,6 +224,10 @@ func (j *join) ready(a *agent.Agent) {
 		j.armGoalFlag()
 		j.show()
 		j.refreshSoon()
+		// The checks that guard done todos run as the session opens, and
+		// now and then while it is open (checks.go).
+		j.guardAfterTurnEnd()
+		j.startGuards()
 	}
 }
 
@@ -275,6 +281,7 @@ func (j *join) busy(ctx context.Context) func() {
 
 // close is Contribution.Close: the session is ending.
 func (j *join) close(context.Context) {
+	j.stopGuards()
 	j.mu.Lock()
 	j.tasks.closed = true
 	j.mu.Unlock()

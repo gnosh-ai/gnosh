@@ -427,6 +427,15 @@ func (j *join) asksDecide(ctx context.Context, _ agent.TurnEnd) (agent.Verdict, 
 		j.checkNotRun(due, err)
 		return end, nil
 	}
+	// What the conversation shows done is not done while a check on the
+	// world fails (checks.go).
+	for name, v := range verdicts {
+		if v.verdict == verdictDone {
+			if why := j.probesOfAsk(ctx, name); why != "" {
+				verdicts[name] = askVerdict{verdict: verdictNotDone, reason: why}
+			}
+		}
+	}
 	return j.applyVerdicts(ctx, client, a, judged, verdicts), nil
 }
 

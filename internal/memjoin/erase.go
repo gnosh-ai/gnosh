@@ -182,6 +182,8 @@ func (j *join) reload() {
 	j.asks.load(entries)
 	j.wakes.book, j.wakes.kept = wakeBook{}, ""
 	j.wakes.load(entries)
+	j.probes.list, j.probes.kept = nil, ""
+	j.probes.load(entries)
 	j.mu.Unlock()
 	j.show()
 }

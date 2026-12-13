@@ -195,3 +195,35 @@ func fencedHint(f *Fence, hint string) string {
 	}
 	return hint
 }
+
+// MemProbe is a probe a call kept on a todo (mem.Probe, spec/DECISIONS.md
+// item 437): a shell command that exits 0 once what the todo promised
+// holds, which gnosh runs itself.
+type MemProbe struct {
+	// Todo is the todo, Name the thought that keeps the probe.
+	Todo string `json:"todo"`
+	Name string `json:"name"`
+	// Command is what runs.
+	Command string `json:"command"`
+}
+
+// probeMark begins the text of a thought that is a probe (gnomem's
+// probeMark).
+const probeMark = "$ "
+
+// probesOf are the probes ops keep: a thought, named probe or probe-N by
+// mem.Probe, whose text begins with probeMark.
+func probesOf(ops []memOp) []MemProbe {
+	var out []MemProbe
+	for _, op := range ops {
+		if op.Kind != "note" || !strings.HasPrefix(op.New, probeMark) {
+			continue
+		}
+		todo, name, ok := strings.Cut(op.Name, "#")
+		if n, numbered := strings.CutPrefix(name, "probe-"); !ok || name != "probe" && (!numbered || n == "" || strings.Trim(n, "0123456789") != "") {
+			continue
+		}
+		out = append(out, MemProbe{Todo: todo, Name: name, Command: strings.TrimPrefix(op.New, probeMark)})
+	}
+	return out
+}

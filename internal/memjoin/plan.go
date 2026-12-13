@@ -59,10 +59,16 @@ func (t gated) Run(ctx context.Context, call core.ToolCall, env *core.ToolEnv) (
 		return core.ErrorResult(t.j.texts.PlanRefusal(t.Spec().Name)), nil
 	}
 	res, err := t.Tool.Run(ctx, call, env)
-	if err == nil {
-		res = t.j.haltFenced(res)
+	if err != nil {
+		return res, err
 	}
-	return res, err
+	if t.Spec().Name == gnovmtools.RunToolName && !res.IsError && t.j.main {
+		// A todo this call closed is held to its checks (checks.go).
+		if said := t.j.verifyCloses(context.WithoutCancel(ctx)); said != "" {
+			res.Content = append(res.Content, core.Text(said))
+		}
+	}
+	return t.j.haltFenced(res), nil
 }
 
 // given returns the gnovm tools of set that the session is given, in the

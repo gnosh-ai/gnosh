@@ -1108,6 +1108,7 @@ func (l *live) sessionFacts() *Session {
 
 		Deliverables: l.setDeliverables,
 		Shell:        func() *shelltool.Manager { return l.shell },
+		RunProbe:     l.runProbe,
 	}
 }
 

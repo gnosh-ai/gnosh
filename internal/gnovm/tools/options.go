@@ -191,6 +191,12 @@ type Options struct {
 	// Meta under MetaFrames.
 	OnMemFrames MemFramesFunc
 
+	// OnMemProbes is told the checks a kept call to mem kept on todos
+	// (mem.Check, spec/DECISIONS.md item 437), and returns what the call's
+	// result tells the model of them: gnosh runs each once, at once. It is
+	// called after OnMemFrames, only when the call kept one.
+	OnMemProbes func(ctx context.Context, sessionID string, probes []gnovm.MemProbe) string
+
 	// OnMemGoals is told the top-level todos a kept call to mem changed,
 	// as the call's session sees them, for the session's task list: the
 	// last of them is the one to show (MemTodos maps it). It is called

@@ -563,6 +563,7 @@ func (j *join) judge(ctx context.Context, condition, show string) (goalVerdict, 
 // the person's asks to their next word (asksTurnEnded).
 func (j *join) turnEnded(_ context.Context, res agent.TurnResult) {
 	j.wakeTurnEnded()
+	j.guardAfterTurnEnd()
 	j.mu.Lock()
 	j.review.passed = nil
 	j.mu.Unlock()

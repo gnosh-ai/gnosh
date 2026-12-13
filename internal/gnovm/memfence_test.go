@@ -12,6 +12,7 @@ package gnovm
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -193,4 +194,34 @@ func TestFenceRule(t *testing.T) {
 	var back *FenceError
 	require.True(t, errors.As(fromWire(toWire(&FenceError{Msg: "not this turn's work"})), &back))
 	require.Equal(t, "not this turn's work", back.Msg)
+}
+
+// mem.Probe keeps a probe on a todo as a thought of its own, which the
+// call's result hands to gnosh (spec/DECISIONS.md item 437); a thought that
+// only looks like one is none.
+func TestProbeIsKept(t *testing.T) {
+	t.Parallel()
+	m := newMemRunner(t, map[string]string{"make the banner red": "banner"})
+	m.must(`mem.Todo("make the banner red").Push()`, nil, nil)
+	res := m.must(`mem.Probe("grep -q red banner.txt")`, []string{"banner"}, nil)
+	require.Equal(t, []MemProbe{{Todo: "banner", Name: "probe", Command: "grep -q red banner.txt"}}, res.Probes)
+	require.Contains(t, res.Output, "probe `probe` kept on `banner`: gnosh runs `grep -q red banner.txt` as the todo closes")
+	res = m.must(`mem.Frame("banner").Probe("  test -s banner.txt  ")`, nil, nil)
+	require.Equal(t, []MemProbe{{Todo: "banner", Name: "probe-2", Command: "test -s banner.txt"}}, res.Probes)
+	require.Empty(t, m.must(`mem.Think("probe-results", "$ it passed")`, []string{"banner"}, nil).Probes)
+	require.Contains(t, m.must(`mem.Show("banner")`, []string{"banner"}, nil).Output, "$ grep -q red banner.txt")
+
+	for code, want := range map[string]string{
+		`mem.Probe("")`:                                 "a probe is one shell command",
+		"mem.Probe(\"ls\\nrm x\")":                      "a probe is one line",
+		`mem.Frame("").Probe("ls")`:                     "no todo to probe",
+		`mem.Probe("` + strings.Repeat("x", 501) + `")`: "a probe is at most 500 bytes",
+	} {
+		res, err := m.run(code, []string{"banner"}, nil)
+		require.NoError(t, err, code)
+		require.ErrorContains(t, res.Err, want, code)
+	}
+	res, err := m.run(`mem.Probe("ls")`, nil, nil)
+	require.NoError(t, err)
+	require.ErrorContains(t, res.Err, "you are at the root, in no frame, so a probe has no todo to go on")
 }

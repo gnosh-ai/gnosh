@@ -504,4 +504,5 @@ func (j *join) load() {
 	j.tasks.load(entries)
 	j.asks.load(entries)
 	j.wakes.load(entries)
+	j.probes.load(entries)
 }

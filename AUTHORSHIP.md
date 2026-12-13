@@ -942,6 +942,20 @@ trigger with no work kept leaves no todo to change; that a /loop's task and
 the session's own work while he is away are not fenced; the wake line's
 words; and the tests, his case among them.
 
+Set by the same words: a todo may carry a probe of the world, which gnosh
+runs itself (`spec/DECISIONS.md` item 437). Claude's own: the name, Probe,
+since mem has a Check already, its self-test; keeping a probe as a thought
+of its todo's, marked by "$ " before the command, so that mem's layout
+stays as it is and every session sees it; running a probe as a skill's
+command is run, only when the session's own Bash call would run without
+asking, and never one that names a file to write; running it as it is
+kept, after every kept call that may have closed its todo, as item 435's
+check finds a message done, and after, as a guard, at turn ends, as the
+session opens and every half hour, twice before a todo opens again;
+telling him in a line when a done todo breaks, and pressing a message of
+his again; the line in the system prompt and the 70 tokens it costs; and
+the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

@@ -154,6 +154,8 @@ type memResult struct {
 	// FenceDone says the input of a woken turn closed the last open todo of
 	// its fence (RunResult.FenceDone).
 	FenceDone bool
+	// Probes are the probes the input kept (RunResult.Probes).
+	Probes []MemProbe
 }
 
 // MemGoal is a goal a mem call changed, as a session's task list shows it:
@@ -374,6 +376,9 @@ func (h *memHost) call(ctx context.Context, q memRequest) (memResult, error) {
 	}
 	h.writeStatus(r, j)
 	res.Goals = h.touched(r, caller, call.Ops, mc.working)
+	if who == "agent" {
+		res.Probes = probesOf(call.Ops)
+	}
 	if who == "agent" && !q.SubAgent && (len(res.Goals) > 0 || len(call.Frames) > 0) {
 		res.List = h.list(r, caller, q.Goal, stackAfter(q.Frames, call.Frames), res.Goals, mc.working)
 	}
@@ -1173,7 +1178,7 @@ func memRules(ops []memOp) []MemRule {
 func (h *Host) runMem(ctx context.Context, req RunRequest) (*RunResult, error) {
 	start := time.Now()
 	res, err := h.mem(req.Project).call(ctx, memRequest{Code: req.Code, Session: req.Session, Req: req.Req, Goal: req.Goal, Frames: req.Frames, Fresh: req.Fresh, Names: req.Names, Pipe: req.WaitPipe, SubAgent: req.SubAgent, CheckCloses: req.CheckCloses, Checked: req.Checked, Fence: req.Fence, Run: true})
-	out := &RunResult{VM: MemVM, Output: res.Output, Journaled: res.Seq > 0, Seq: res.Seq, Notes: res.Notes, Wall: time.Since(start), MemGoals: res.Goals, MemList: res.List, Erased: res.Erased, Frames: res.Frames, Waits: res.Waits, Closes: res.Closes, FenceDone: res.FenceDone}
+	out := &RunResult{VM: MemVM, Output: res.Output, Journaled: res.Seq > 0, Seq: res.Seq, Notes: res.Notes, Wall: time.Since(start), MemGoals: res.Goals, MemList: res.List, Erased: res.Erased, Frames: res.Frames, Waits: res.Waits, Closes: res.Closes, FenceDone: res.FenceDone, Probes: res.Probes}
 	if res.Seq > 0 {
 		out.Rules = memRules(res.Ops)
 	}

@@ -791,6 +791,9 @@ type RunResult struct {
 	// last open todo of its fence: the work the turn was woken for is
 	// closed, and the turn ends with the call.
 	FenceDone bool `json:",omitempty"`
+	// Probes are the probes a call to mem kept on todos (mem.Probe): gnosh
+	// runs each itself (gnovm_run hands them to OnMemProbes).
+	Probes []MemProbe `json:",omitempty"`
 	// Err is the run's failure; nothing from the call was kept. (The wire
 	// carries it apart, keeping its kind; see wireRun.)
 	Err error `json:"-"`

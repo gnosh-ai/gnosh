@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/cli"
@@ -36,6 +37,12 @@ type Options struct {
 	// that runs the machines itself (InProcess), which is a test's: a test
 	// that wants the reading names when it runs.
 	refresh func(read func())
+	// guard, in tests, is handed each round of the checks that guard done
+	// todos (checks.go) to run where the test says, in place of a goroutine.
+	guard func(round func())
+	// guardPause, in tests, is the pause before a guard that failed runs once
+	// more (guardAgain when zero).
+	guardPause time.Duration
 }
 
 // The data directory's name under gnosh's own data directory, and the name

@@ -60,16 +60,23 @@ type world struct {
 	mu sync.Mutex
 	// sent holds every request the tools sent to the GnoVM, in order.
 	sent []gnovm.RunRequest
+
+	// tune, when set, changes the join's options before it is made.
+	tune func(*Options)
 }
 
 // feature is the join as the tests run it: its machines in this process,
 // and every request to them noted.
 func (w *world) feature() app.Feature {
-	return New(Options{InProcess: true, watch: func(req gnovm.RunRequest) {
+	o := Options{InProcess: true, watch: func(req gnovm.RunRequest) {
 		w.mu.Lock()
 		w.sent = append(w.sent, req)
 		w.mu.Unlock()
-	}})
+	}}
+	if w.tune != nil {
+		w.tune(&o)
+	}
+	return New(o)
 }
 
 // memRequests returns the requests on mem that the tools sent, in order.

@@ -126,16 +126,20 @@ func TestEveryNameIsUsed(t *testing.T) {
 // not for (one run spent its hour trying the project's Go in Gno), and that
 // a note for later is written exactly (one run handed a later session a
 // method's name cut short).
+//
+// It was given 70 more on 13 December 2026, and the whole 10, for the line
+// about probes (spec/DECISIONS.md item 437): a chat at home closed its
+// todos on its own word while the site they were about said otherwise.
 const (
 	budgetCore   = 1200 // the fixed core, security rule included
-	budgetMemory = 1615 // the part about mem
-	budgetSystem = 2815 // every part gnosh writes, all at once
+	budgetMemory = 1685 // the part about mem
+	budgetSystem = 2825 // every part gnosh writes, all at once
 	budgetLine   = 180  // any line, before its values
 
 	// The full text about mem has no figure it was cut to: its budget is
 	// what it comes to, so that it cannot grow unnoticed either. With it
 	// in place of the lean text, the whole may be that much larger.
-	budgetMemoryFull = 1865
+	budgetMemoryFull = 1941
 	budgetSystemFull = budgetSystem - budgetMemory + budgetMemoryFull
 )
 

@@ -1278,6 +1278,54 @@ func (m *Mem) thinkOn(p string, args ...string) Thought {
 // madeName is the name mem makes for text when the agent gives none:
 // gnosh's small model's, when it answered one that is a name, else the
 // text's words (nameOf, fallback for a text with none).
+// probeMark begins the text of a thought that is a todo's probe: the
+// command, as a shell prompt shows one.
+const probeMark = "$ "
+
+// maxProbe is the most bytes a probe's command may have.
+const maxProbe = 500
+
+// Probe keeps command on the frame you are in as its probe of the world: one
+// shell command that only looks, and exits 0 once what the todo promised
+// holds (a page serves it, a service answers, a file says it). gnosh runs
+// it itself: as the todo closes, when it opens the todo again if the probe
+// fails, and after, now and then, when it opens it again if the probe
+// fails then. A probe that passes before the work is done shows nothing:
+// write one that fails now. gnosh runs only a command the user's
+// permissions let run without asking, and none that writes a file.
+func (m *Mem) Probe(command string) Thought {
+	p := m.present()
+	if p == "" {
+		panic("you are at the root, in no frame, so a probe has no todo to go on: mem.Frame(\"todo-name\").Probe(\"curl -sf https://example.com/ | grep -q 'Welcome'\")")
+	}
+	return m.probeOn(p, command)
+}
+
+// Probe keeps command on the todo as its probe, as mem.Probe does on the
+// frame you are in.
+func (f *Frame) Probe(command string) Thought {
+	return f.todo("to probe").m.probeOn(f.Id, command)
+}
+
+// probeOn keeps command on todo p as a thought of its own, marked as a
+// probe (probeMark).
+func (m *Mem) probeOn(p, command string) Thought {
+	m.item(p)
+	c := strings.TrimSpace(command)
+	switch {
+	case c == "":
+		panic("a probe is one shell command that exits 0 once the todo holds: mem.Probe(\"curl -sf https://example.com/ | grep -q 'Welcome'\")")
+	case strings.ContainsAny(c, "\n\r"):
+		panic("a probe is one line: join its commands with && or |")
+	case len(c) > maxProbe:
+		panic("a probe is at most " + strconv.Itoa(maxProbe) + " bytes: put a longer one in a script and probe with the script")
+	}
+	name := m.freeThought("probe")
+	m.do(Op{Kind: "note", Name: p + "#" + name, New: probeMark + c})
+	println("probe `" + name + "` kept on `" + p + "`: gnosh runs `" + c + "` as the todo closes, keeps the todo open while it fails, and runs it again after")
+	return Thought{name: name, Text: probeMark + c, frame: p, m: m}
+}
+
 func (m *Mem) madeName(text, fallback string) string {
 	if n := nameMade(text); n != "" && validName(n) && !strings.Contains(n, "/") && len(n) <= maxGoalName {
 		return n

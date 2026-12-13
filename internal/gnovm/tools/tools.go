@@ -391,6 +391,13 @@ func (t runTool) run(ctx context.Context, p RunParams, call core.ToolCall, env *
 	if o.OnMemFrames != nil && len(res.Frames) > 0 {
 		frames = o.OnMemFrames(context.WithoutCancel(ctx), session, call.ID, res.Frames)
 	}
+	// A check the call kept is run once, now, and what it found is told
+	// (spec/DECISIONS.md item 437).
+	if o.OnMemProbes != nil && len(res.Probes) > 0 {
+		if said := o.OnMemProbes(context.WithoutCancel(ctx), session, res.Probes); said != "" {
+			frames = strings.TrimLeft(frames+"\n"+said, "\n")
+		}
+	}
 	text := renderRun(res, frames)
 	// So is what else mem kept: the todos shown, an erasure's
 	// copies, the rules.
