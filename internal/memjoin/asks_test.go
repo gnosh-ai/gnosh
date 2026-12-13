@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -60,6 +61,24 @@ func (w *world) askBookOf(path string) []map[string]any {
 		w.t.Fatalf("the session's file keeps no record of the person's asks")
 	}
 	return book.Open
+}
+
+// verdictsInTurn is the check's answer that gives the asks it was shown the
+// verdicts given, in the order shown: each a verdict and its reason.
+func verdictsInTurn(r apptest.Request, each ...[2]string) *apptest.Reply {
+	type entry struct {
+		Name    string `json:"name"`
+		Verdict string `json:"verdict"`
+		Reason  string `json:"reason"`
+	}
+	var list []entry
+	for i, name := range checked(r) {
+		if i < len(each) {
+			list = append(list, entry{name, each[i][0], each[i][1]})
+		}
+	}
+	raw, _ := json.Marshal(map[string]any{"asks": list})
+	return &apptest.Reply{Text: string(raw)}
 }
 
 // memShows is what gnosh mem show prints of name.
@@ -211,25 +230,27 @@ func TestAskThatOnlyAsksIsClosedAsAnswered(t *testing.T) {
 	}
 }
 
-// The session's own work while the person is away takes their open asks
-// first: its hidden prompt names each, oldest first, and the check looks at
-// them as each such turn ends. A turn that found nothing worth doing rests
-// the work for the base wait while an ask is open, where it rested twice as
-// long each time in a row before. On 12 December his chat's own turns
-// found nothing worth doing from 02:29 to 05:11, resting 18, 33 and 63
-// minutes, while his order was open.
+// The session's own work while the person is away takes their pressed asks
+// first (open, not waiting on something, not set aside): its hidden prompt
+// names each, oldest first, and the check looks at them as each such turn
+// ends. A turn that found nothing worth doing rests the work for the base
+// wait while one is pressed, where it rested twice as long each time in a
+// row before. On 12 December his chat's own turns found nothing worth doing
+// from 02:29 to 05:11, resting 18, 33 and 63 minutes, while his order was
+// open. Here the order stays pressed because the check cannot read its own
+// answer, which leaves an ask as it was.
 func TestAwayTakesOpenAsksFirstAndRestsNoLonger(t *testing.T) {
 	const order = "make the banner red"
 	w := newWorld(t,
-		says("Which red: the brand's, or plain red?"),
-		says("Nothing can move until the user picks a red.\n\nAWAY_IDLE"),
+		says("I will change the banner's color."),
+		says("Nothing more I can do now.\n\nAWAY_IDLE"),
 		says("AWAY_IDLE"),
 		says("AWAY_IDLE"),
 	)
 	w.Settings(`{"options": {"awayAfter": 60}}`)
 	w.script.onSide = func(kind string, r apptest.Request) *apptest.Reply {
 		if kind == sideAsks {
-			return verdicts(r, "in progress", "it waits on the user's pick of a red")
+			return &apptest.Reply{Text: "I cannot tell from this."}
 		}
 		return nil
 	}
@@ -256,7 +277,7 @@ func TestAwayTakesOpenAsksFirstAndRestsNoLonger(t *testing.T) {
 		t.Fatalf("requests after the first two times away: %v, want 2 and 3", counts)
 	}
 	if counts["third"] != 4 {
-		t.Errorf("five minutes after the second turn that found nothing worth doing, the session had made %d requests, want 4: with an ask of the person's open, the rest stays at the base wait", counts["third"])
+		t.Errorf("five minutes after the second turn that found nothing worth doing, the session had made %d requests, want 4: with an ask of the person's pressed, the rest stays at the base wait", counts["third"])
 	}
 	asked := w.asksChecked()
 	if len(asked) != 4 {
@@ -270,9 +291,135 @@ func TestAwayTakesOpenAsksFirstAndRestsNoLonger(t *testing.T) {
 	}
 	reqs := w.script.requests()
 	has(t, "the prompt of the session's own work", lastUser(t, reqs[1]),
-		"The user is away", "their open asks first, oldest first: `"+name+"` \""+order+"\"", "it waits on the user's pick of a red")
+		"The user is away", "their open asks first, oldest first: `"+name+"` \""+order+"\"")
 	if open := w.askBookOf(w.Sessions()[0]); len(open) != 1 || open[0]["name"] != name {
 		t.Errorf("the record of open asks: %v, want the order", open)
+	}
+}
+
+// An ask that waits on the person (the check found it in progress: the
+// agent asked them something) is not pressed: the session's own work does
+// not take it up or check it, and its rest doubles each time as it did
+// before there were asks. Before this guard, an order that waited on
+// Jae's reply brought a turn of the session's own and a check every base
+// wait, all night. Two hours away are played here, one word that they are
+// away every five minutes.
+func TestAwayRestsAsBeforeWhileAnAskWaitsOnThePerson(t *testing.T) {
+	const order = "make the banner red"
+	replies := []apptest.Reply{says("Which red: the brand's, or plain red?")}
+	for i := 0; i < 5; i++ {
+		replies = append(replies, says("Nothing can move until the user picks a red.\n\nAWAY_IDLE"))
+	}
+	w := newWorld(t, replies...)
+	w.Settings(`{"options": {"awayAfter": 60}}`)
+	w.script.onSide = func(kind string, r apptest.Request) *apptest.Reply {
+		if kind == sideAsks {
+			return verdicts(r, "in progress", "it waits on the user's pick of a red")
+		}
+		return nil
+	}
+	clk := &askClock{now: time.Date(2026, 12, 12, 2, 0, 0, 0, time.Local)}
+	var turns []int // the minutes at which a turn of the session's own began
+	_, res := w.attachAt(clk.Now, func(ctx context.Context, c app.SessionControls, f *front) int {
+		f.say(ctx, c, order)
+		for minute := 6; minute <= 120; minute += 5 {
+			if minute == 6 {
+				clk.add(6 * time.Minute)
+			} else {
+				clk.add(5 * time.Minute)
+			}
+			before := len(w.script.requests())
+			c.Away()
+			if err := c.Wait(ctx); err != nil {
+				t.Errorf("minute %d: %v", minute, err)
+			}
+			if len(w.script.requests()) > before {
+				turns = append(turns, minute)
+			}
+		}
+		c.Quit("prompt_input_exit")
+		return 0
+	})
+	res.wantCode(t, 0)
+	// Rests of 5, 10, 20 and 40 minutes, counted from each turn.
+	if want := []int{6, 11, 21, 41, 81}; !slices.Equal(turns, want) {
+		t.Errorf("the session's own turns began at minutes %v, want %v: an ask that waits on the person holds no turn", turns, want)
+	}
+	if n := len(w.asksChecked()); n != 1 {
+		t.Errorf("the asks were checked %d times, want once, as the person's turn ended: one that waits is not checked by the session's own work", n)
+	}
+	reqs := w.script.requests()
+	if len(reqs) > 1 {
+		hasNot(t, "the prompt of the session's own work", lastUser(t, reqs[1]), "their open asks first", order)
+	}
+}
+
+// An ask the check keeps finding not done is set aside after the third
+// time since the person last typed, the send-backs counted: nothing sends
+// the agent back to it again, the person is told in one line, and the
+// session's own work while they are away neither takes it up nor is held to
+// the base wait by it. Before this guard it was pressed every base wait,
+// with two send-backs each time.
+func TestAskNotDoneThreeTimesIsSetAside(t *testing.T) {
+	const order = "write bye to notes.txt"
+	w := newWorld(t,
+		says("I will write it."),
+		says("I am on it."),
+		says("It is as good as done."),
+		says("Nothing I can do now.\n\nAWAY_IDLE"),
+		says("Nothing I can do now.\n\nAWAY_IDLE"),
+	)
+	w.Settings(`{"options": {"awayAfter": 60}}`)
+	w.script.onSide = func(kind string, r apptest.Request) *apptest.Reply {
+		if kind == sideAsks {
+			return verdicts(r, "not done", "notes.txt was never written")
+		}
+		return nil
+	}
+	clk := &askClock{now: time.Date(2026, 12, 12, 2, 0, 0, 0, time.Local)}
+	var turns []int
+	f, res := w.attachAt(clk.Now, func(ctx context.Context, c app.SessionControls, f *front) int {
+		f.say(ctx, c, order)
+		for _, step := range []struct{ minute, add int }{{6, 6}, {11, 5}, {16, 5}} {
+			clk.add(time.Duration(step.add) * time.Minute)
+			before := len(w.script.requests())
+			c.Away()
+			if err := c.Wait(ctx); err != nil {
+				t.Errorf("minute %d: %v", step.minute, err)
+			}
+			if len(w.script.requests()) > before {
+				turns = append(turns, step.minute)
+			}
+		}
+		c.Quit("prompt_input_exit")
+		return 0
+	})
+	res.wantCode(t, 0)
+	w.script.done()
+	reqs := w.script.requests()
+	if len(reqs) < 3 {
+		t.Fatalf("the session made %d requests", len(reqs))
+	}
+	for i := 1; i <= 2; i++ {
+		has(t, "send-back", lastUser(t, reqs[i]), askSentBack, order)
+	}
+	if n := len(w.asksChecked()); n != 3 {
+		t.Errorf("the asks were checked %d times, want three, all in the person's turn", n)
+	}
+	lines := strings.Join(f.noticed(0), "\n")
+	if n := strings.Count(lines, "Still not done after three tries: \""+order+"\" (notes.txt was never written). It waits for you."); n != 1 {
+		t.Errorf("the person was told %d times that the order is set aside, want once:\n%s", n, lines)
+	}
+	// Set aside, it holds the session's own work to nothing: rests of 5 and
+	// then 10 minutes.
+	if want := []int{6, 11}; !slices.Equal(turns, want) {
+		t.Errorf("the session's own turns began at minutes %v, want %v", turns, want)
+	}
+	if len(reqs) > 3 {
+		hasNot(t, "the prompt of the session's own work", lastUser(t, reqs[3]), "their open asks first")
+	}
+	if open := w.askBookOf(w.Sessions()[0]); len(open) != 1 || open[0]["tries"] != float64(3) {
+		t.Errorf("the record of open asks: %v, want the order, tried three times", open)
 	}
 }
 
@@ -379,7 +526,8 @@ func TestFoldedAskIsFiled(t *testing.T) {
 
 // A session opened again takes up the person's asks that are open, from
 // its own file: its next prompt names them, in their words, with what the
-// check found.
+// check found; and one that waits, here on their answer, is checked again
+// as the turn of their next prompt ends.
 func TestReopenedSessionKeepsItsAsks(t *testing.T) {
 	const order = "make the banner red"
 	w := newWorld(t, says("Which red: the brand's, or plain red?"))
@@ -392,7 +540,8 @@ func TestReopenedSessionKeepsItsAsks(t *testing.T) {
 		if checks == 1 {
 			return verdicts(r, "in progress", "it waits on the user's pick of a red")
 		}
-		return verdicts(r, "answered", "the reply says what is left")
+		// The order, oldest, then the new message.
+		return verdictsInTurn(r, [2]string{"in progress", "it still waits on the user's pick of a red"}, [2]string{"answered", "the reply says what is left"})
 	}
 	w.run("-y", "-p", order).wantCode(t, 0)
 	asked := w.asksChecked()
@@ -408,8 +557,8 @@ func TestReopenedSessionKeepsItsAsks(t *testing.T) {
 	typed := lastUser(t, reqs[len(reqs)-1])
 	has(t, "the prompt of the session opened again", typed, "what is left to do?",
 		askListed+"`"+name+"` \""+order+"\"", "the check found: in progress: it waits on the user's pick of a red")
-	if asked = w.asksChecked(); len(asked) != 2 || len(asked[1]) != 1 || asked[1][0] == name {
-		t.Errorf("the second run's check was shown %q, want its own message alone: the order was not touched", asked)
+	if asked = w.asksChecked(); len(asked) != 2 || len(asked[1]) != 2 || asked[1][0] != name || asked[1][1] == name {
+		t.Errorf("the second run's check was shown %q, want the order, which waits on the person, and then the new message", asked)
 	}
 	if open := w.askBookOf(w.Sessions()[0]); len(open) != 1 || open[0]["name"] != name {
 		t.Errorf("the record of open asks after the second run: %v, want the order", open)
@@ -434,10 +583,15 @@ func TestAskOutlivesThePopOfItsTodo(t *testing.T) {
 			return nil
 		}
 		checks++
-		if checks == 2 {
+		switch checks {
+		case 1:
+			return verdicts(r, "answered", "the conversation shows it")
+		case 2:
 			return verdicts(r, "in progress", "the agent will do it once the todo in hand is done")
 		}
-		return verdicts(r, "answered", "the conversation shows it")
+		// The order, which waits and so is looked at again whenever the
+		// person types, then the message of the turn.
+		return verdictsInTurn(r, [2]string{"in progress", "it waits for the todo in hand"}, [2]string{"answered", "the conversation shows it"})
 	}
 	w.script.add(
 		reply(memCall("c1", `mem.Todo("rename the greeting", "change hello to hi in greet.txt").Push()`)),
@@ -477,8 +631,8 @@ func TestAskOutlivesThePopOfItsTodo(t *testing.T) {
 }
 
 // The check sends the model back to an ask not done at most twice in a row;
-// after that the turn ends, the ask stays open, and the person is told in
-// one line.
+// the third time it is found not done the turn ends, the ask stays open,
+// set aside, and the person is told in one line.
 func TestAskSendBackStopsAfterTwo(t *testing.T) {
 	const order = "write bye to notes.txt"
 	w := newWorld(t,
@@ -507,7 +661,7 @@ func TestAskSendBackStopsAfterTwo(t *testing.T) {
 		t.Fatalf("the asks were checked %d times, want three", len(asked))
 	}
 	name := asked[0][0]
-	if n := strings.Count(r.err, "Still not done: \""+order+"\""); n != 1 {
+	if n := strings.Count(r.err, "Still not done after three tries: \""+order+"\" (notes.txt was never written). It waits for you."); n != 1 {
 		t.Errorf("the person was told %d times that the order is still not done, want once:\n%s", n, r.err)
 	}
 	has(t, "mem's view of the order", w.memShows(name), "[ ] `"+name+"` \"asked: "+order+"\"")

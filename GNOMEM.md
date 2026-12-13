@@ -168,11 +168,14 @@ it; the agent takes it up by its name. As each
 turn ends, one check reads what happened to the messages the turn touched.
 A question that was answered is closed. An order the conversation shows
 done is closed with what shows it, and you are told in a line. One that
-waits on something stays open. One that is not done sends the agent back to
-it, twice at most, and then you are told it is still open. Your open
-messages are named on every prompt you type, so a pop that took one out of
-the agent's view does not take it out of what the agent knows, and the
-agent's own work while you are away (`awayAfter`) takes them first.
+waits on something stays open, and is looked at again when you type or
+when what it waits on ends. One that is not done sends the agent back to
+it, twice at most; found not done three times, it is set aside until you
+type again, and you are told so. Your open messages are named on every
+prompt you type, so a pop that took one out of the agent's view does not
+take it out of what the agent knows, and the agent's own work while you
+are away (`awayAfter`) takes first the ones that neither wait nor were set
+aside.
 
 ### Frames
 

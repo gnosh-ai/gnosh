@@ -484,13 +484,14 @@ type Contribution struct {
 	// last entry is stored and after gnosh's own bookkeeping.
 	TurnEnded func(ctx context.Context, res agent.TurnResult)
 
-	// OpenAsks, when not nil, lists the person's messages that the
-	// feature keeps open, oldest first (spec/DECISIONS.md item 435). The
-	// session's own work while they are away takes these first: its
-	// hidden prompt names them, and while one is open a turn of that work
-	// that found nothing worth doing rests it no longer than the base
-	// wait, where it would rest twice as long each time.
-	OpenAsks func() []prompt.Ask
+	// AwayAsks, when not nil, lists the person's open messages that the
+	// session's own work while they are away is to take first, oldest
+	// first (spec/DECISIONS.md item 435): not one that waits on something,
+	// nor one set aside until they type again. That work's hidden prompt
+	// names them, and while one is listed a turn of that work that found
+	// nothing worth doing rests it no longer than the base wait, where it
+	// would rest twice as long each time.
+	AwayAsks func() []prompt.Ask
 
 	// Stored, when not nil, is shown every entry the loop appends to the
 	// session's log, just before it is written, and returns entries of the

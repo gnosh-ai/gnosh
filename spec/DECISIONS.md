@@ -7719,30 +7719,43 @@ or kept with the reason said (27).
       goal, one side request, on the side requests' own slot
       (`sideExtraBody`), judges every open ask the turn touched: filed in
       it, changed by a call of the session's on mem in it, or, in a turn
-      of the session's own work while the person is away, every open one.
-      A turn that touched none asks nothing. *Answered* (it asked for
-      nothing to be done, and the reply answers it): closed, with no line.
-      *Done* (the conversation shows it, by what the tools returned, as
-      the goal judge holds it): closed with what shows it, and one line.
-      *In progress* (it waits on a command in the background, on something
-      outside, or on an answer the agent asked for): open, and checked
-      again when something the session ran beside its work has ended, and
-      in its own work. *Not done*: the agent is sent back to it in the
-      same turn with the person's words and what is missing, at most twice
-      in a row for one ask, counted and put to the checkpoint as the goal's
-      send-backs are; after that it stays open, and the person is told in
-      one line. An ask the agent closed itself is judged the same way,
-      against the person's words and not the todo's title, and opened
-      again when it does not hold. A prompt the person typed that waits for
-      its turn comes first: the check, and any send-back, wait for the end
-      of that turn. A turn the person stopped, the model stopped at a
-      checkpoint, or a refusal or a hook ended, leaves its asks open and to
-      the person's next word.
-    - *Away.* The prompt of the session's own work while the person is
-      away names their open asks, oldest first, to take before anything
-      else. While one is open, a turn of that work that found nothing
-      worth doing rests it for the base wait, five of the option's waits,
-      and the rest no longer doubles.
+      of the session's own work while the person is away, every pressed
+      one (below). A turn that touched none asks nothing. *Answered* (it
+      asked for nothing to be done, and the reply answers it): closed,
+      with no line. *Done* (the conversation shows it, by what the tools
+      returned, as the goal judge holds it): closed with what shows it,
+      and one line. *In progress* (it waits on a command in the
+      background, on something outside, or on an answer the agent asked
+      for): open, and checked again when the person types or when
+      something the session ran beside its work has ended. *Not done*: the
+      agent is sent back to it in the same turn with the person's words
+      and what is missing, at most twice in a row for one ask, counted and
+      put to the checkpoint as the goal's send-backs are. The third time
+      the check finds it not done since the person last typed, the
+      send-backs counted, it is set aside: nothing sends the agent back to
+      it, the session's own work no longer takes it up, and the person is
+      told in one line, "Still not done after three tries: "…" (…). It
+      waits for you." Their next prompt counts again from none. An ask the
+      agent closed itself is judged the same way, against the person's
+      words and not the todo's title, and opened again when it does not
+      hold. A prompt the person typed that waits for its turn comes first:
+      the check, and any send-back, wait for the end of that turn. A turn
+      the person stopped, the model stopped at a checkpoint, or a refusal
+      or a hook ended, leaves its asks open and to the person's next word.
+    - *Away.* An ask is pressed while it is open, does not wait on
+      something, and is not set aside. The prompt of the session's own
+      work while the person is away names their pressed asks, oldest
+      first, to take before anything else. While one is pressed, a turn of
+      that work that found nothing worth doing rests it for the base wait,
+      five of the option's waits, and the rest no longer doubles. An ask
+      that waits, or was set aside, holds nothing: an order that waited on
+      his reply would have brought a turn and a check every base wait (15
+      minutes at his awayAfter of 180) all night, and now the rest doubles
+      as before; one the agent cannot get done stops being pressed after
+      three tries. In a test of two hours away, at a minute's awayAfter,
+      with an order that waits on the person, the first cut of this item
+      started 23 turns of the session's own and 24 checks; now it starts 5,
+      and checks the order once, as the person's turn ends.
     - *What rides on a prompt.* The mem line of every prompt the person
       types names their earlier messages that are still open, oldest
       first, in their words, with when they were typed and what the check
@@ -7767,6 +7780,10 @@ or kept with the reason said (27).
     open in mem, which shows them, and nothing checks them. Each typed
     prompt now makes one input to mem before it goes out, which starts the
     machines' worker if nothing had, and each turn that touched an ask
-    costs one side request more; while an order stays open and the person
+    costs one side request more; while an order is pressed and the person
     is away, the session's own work comes back every base wait with a
-    check, and with up to two send-backs when the check finds it not done.
+    check, and with send-backs until the check has found it not done three
+    times. The bench's dry run answers the check in its scripts, one
+    request more for each turn of a session with mem, and its two capped
+    runs give the first request time to go out, since mem's machine is
+    started for the filing.

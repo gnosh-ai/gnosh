@@ -902,7 +902,11 @@ work has ended); that a prompt he typed which waits comes first, before the
 check and any send-back; that a turn he stops leaves its asks to his next
 word; the open asks on the mem line in a text of their own beside its
 words; his open asks in the task list once the check has looked at them;
-the lines he is told; and the tests.
+the lines he is told; the overnight guard, from the review of the first
+cut (an ask that waits on him, or that the check found not done three
+times since he last typed, is not pressed by the session's own work and
+does not hold it to the base wait, and his next prompt presses it again);
+the bench's dry run answering the check in its scripts; and the tests.
 
 ## Standing rules of his that shaped the build
 

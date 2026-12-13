@@ -28,21 +28,34 @@ import (
 // Now every message the person types is filed in mem by gnosh itself, as
 // a top-level todo made by the user and titled with their words, and stays
 // open until it is done. As a turn would end, one side request checks every
-// open ask the turn touched: filed in it, worked on in it through mem, or
-// all of them in a turn of the session's own work while the person is
-// away, where they come first. An ask is answered (it asked for nothing to
-// be done), done (the conversation shows it), in progress (it waits on
-// something), or not done: then the agent is sent back to it, at most
-// twice in a row, and after that the person is told in a line. The
+// open ask the turn touched: filed in it, worked on in it through mem, or,
+// in a turn of the session's own work while the person is away, each that
+// is still pressed. An ask is answered (it asked for nothing to be done),
+// done (the conversation shows it), in progress (it waits on something), or
+// not done: then the agent is sent back to it, at most twice in a row. The
 // session's file keeps which todos are its asks (metaAsks), so a session
 // opened again knows them; mem keeps the todos, with their words, so a pop
 // that took a message out of the model's view loses nothing of it.
+//
+// Pressed is what the session's own work while the person is away takes
+// first, and what keeps that work from resting longer each time (the
+// overnight guard): an ask that is open, does not wait on something, and
+// was not found not done three times since the person last typed. One that
+// waits is checked again when what it waits on may have ended, or when the
+// person types; one found not done three times is set aside, the person is
+// told in a line, and it waits for them: their next prompt presses it
+// again. An order that waited on Jae's reply would otherwise have brought a
+// turn and a check every base wait all night.
 
 // The person's asks as a turn checks them.
 const (
 	// maxSendBacks is how many times in a row the check sends the agent
 	// back to one ask in a turn.
 	maxSendBacks = 2
+	// maxTries is how many times the check may find one ask not done
+	// between two prompts of the person's before it is set aside. The line
+	// the person is told says "three".
+	maxTries = 3
 	// maxChecked is the most asks one check judges; the rest wait for the
 	// next.
 	maxChecked = 8
@@ -78,6 +91,16 @@ type askRecord struct {
 	// Closed says a call of this session's closed or dropped it since the
 	// check last looked: the check judges that close.
 	Closed bool `json:"closed,omitempty"`
+	// Tries counts the times the check found it not done since the person
+	// last typed; at maxTries it is set aside.
+	Tries int `json:"tries,omitempty"`
+}
+
+// pressed reports whether the session's own work while the person is away
+// takes the ask up and is held to the base wait by it: it does not wait on
+// something, and it is not set aside.
+func (r askRecord) pressed() bool {
+	return !r.Waits && r.Tries < maxTries
 }
 
 // when is when the person typed it, as a line says it.
@@ -185,9 +208,16 @@ func (j *join) fileAsk(ctx context.Context, text string) []prompt.Ask {
 	j.asks.failed = false
 	open := others[:0:0]
 	for i, r := range others {
-		if keepOpen(r, states[i]) {
-			open = append(open, r)
+		if !keepOpen(r, states[i]) {
+			continue
 		}
+		// The person typed: an ask set aside is pressed again, and one that
+		// waits, maybe on them, is checked as this turn ends.
+		r.Tries = 0
+		if r.Waits {
+			r.Due = true
+		}
+		open = append(open, r)
 	}
 	if k := slices.IndexFunc(open, func(r askRecord) bool { return r.Name == filed.Name }); k >= 0 {
 		// The same words again, while the first are open: one ask.
@@ -240,12 +270,20 @@ func (j *join) askNotFiled(err error) {
 	}
 }
 
-// openAsks is Contribution.OpenAsks: the person's messages that are open,
-// oldest first.
-func (j *join) openAsks() []prompt.Ask {
+// awayAsks is Contribution.AwayAsks: the person's messages that are
+// pressed (askRecord.pressed), oldest first. One that waits on something,
+// or was set aside, is neither named to the session's own work nor keeps
+// it at the base wait.
+func (j *join) awayAsks() []prompt.Ask {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	return askLines(j.asks.open, "")
+	var out []prompt.Ask
+	for _, r := range j.asks.open {
+		if r.pressed() {
+			out = append(out, r.line())
+		}
+	}
+	return out
 }
 
 // markAsks makes the asks that match due, as a turn that touches them
@@ -261,14 +299,14 @@ func (j *join) markAsks(match func(r *askRecord) bool) {
 }
 
 // asksOfTurn marks what a hidden prompt that starts a turn means for the
-// asks: the session's own work while the person is away takes all of them
-// first, so all are checked as its turns end; and the news that something
-// the session ran beside its work has ended may be what one in progress
-// waited for.
+// asks: the session's own work while the person is away takes the pressed
+// ones first, so those are checked as its turns end; and the news that
+// something the session ran beside its work has ended may be what one in
+// progress waited for.
 func (j *join) asksOfTurn(source string) {
 	switch source {
 	case app.SourceAway:
-		j.markAsks(func(*askRecord) bool { return true })
+		j.markAsks(func(r *askRecord) bool { return r.pressed() })
 	case app.SourceTaskNotification:
 		j.markAsks(func(r *askRecord) bool { return r.Waits })
 	}
@@ -505,10 +543,11 @@ func verdictWord(s string) string {
 // gnosh's own input; mem refuses while the agent stands in it or todos
 // under it are open, and it then stays open until a call touches it again.
 // An ask in progress stays open and is checked again when what it waits on
-// may have ended. An ask not done sends the agent back to it, at most
-// maxSendBacks times in a row in a turn; after that it stays open and the
-// person is told in a line. A close of the agent's that the check finds
-// not done, or in progress, is reopened with what it found.
+// may have ended, or when the person types. An ask not done sends the
+// agent back to it, at most maxSendBacks times in a row in a turn; the
+// maxTries-th time it is found not done since the person last typed, it is
+// set aside, and the person is told in a line. A close of the agent's that
+// the check finds not done, or in progress, is reopened with what it found.
 func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent.Agent, judged []askJudged, verdicts map[string]askVerdict) agent.Verdict {
 	var (
 		missing []prompt.AskMissing
@@ -565,15 +604,22 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 				wrote = j.reopenAsk(ctx, client, x, v.reason) || wrote
 			}
 			r.Closed, r.Waits, r.Found = false, false, "not done: "+v.reason
-			if back[r.Name] < maxSendBacks {
-				r.Due = true
-				missing = append(missing, prompt.AskMissing{Name: r.Name, Words: r.Words, Reason: v.reason})
-			} else {
+			r.Tries++
+			switch {
+			case r.Tries >= maxTries:
+				// Set aside: no send-back, and the session's own work no
+				// longer takes it up, until the person types again.
 				r.Due = false
 				if !told[r.Name] {
 					told[r.Name] = true
-					stuck = append(stuck, fmt.Sprintf("Still not done: %q (`%s`): %s. The agent was sent back to it %d times in a row; it stays open in mem, named on your next prompt, and the session's own work while you are away takes it up first.", words, r.Name, strings.TrimRight(v.reason, ". "), maxSendBacks))
+					stuck = append(stuck, fmt.Sprintf("Still not done after three tries: %q (%s). It waits for you.", words, strings.TrimRight(v.reason, ". ")))
 				}
+			case back[r.Name] < maxSendBacks:
+				r.Due = true
+				missing = append(missing, prompt.AskMissing{Name: r.Name, Words: r.Words, Reason: v.reason})
+			default:
+				// This turn sent the agent back to it twice already.
+				r.Due = false
 			}
 			changed = append(changed, r)
 		}

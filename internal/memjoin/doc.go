@@ -171,13 +171,14 @@
 // (every tenth time in a row, and when the goal waits for something
 // said), end the turn, judge, bind again, or clear. No count ends the
 // work. Then the check of the person's asks: one side request for every
-// ask the turn touched (filed in it, worked on in it through mem, all of
-// them in a turn of the session's own work while the person is away),
-// none when it touched none. Answered and done are closed; in progress
-// stays open; not done sends the agent back to it, at most twice in a row,
-// and then the person is told in a line. A prompt the person typed that
-// waits for its turn comes first. In plan mode none of them sends
-// anything.
+// ask the turn touched (filed in it, worked on in it through mem, the
+// pressed ones in a turn of the session's own work while the person is
+// away, those in progress when the person types or something run beside
+// the work ends), none when it touched none. Answered and done are closed;
+// in progress stays open; not done sends the agent back to it, at most
+// twice in a row, and the third time since the person last typed sets it
+// aside with a line for them. A prompt the person typed that waits for its
+// turn comes first. In plan mode none of them sends anything.
 //
 // RepeatKey and RepeatNudge (IC 8.6). The loop's guard against a model
 // repeating itself compares mem's answers with their numbers blanked, and

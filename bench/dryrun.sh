@@ -172,7 +172,7 @@ fi
 if want ways; then
   say "the same short run, the ways a run can be made"
   export LANE=dryrun-ways
-  one short gnosh-nomem mem=off harness=gnosh-nomem not_memory="$LEAN,$FULL"
+  one short-nomem gnosh-nomem mem=off harness=gnosh-nomem not_memory="$LEAN,$FULL"
   one planned gnosh-full harness=gnosh-full memory="$FULL"
   THINKING=off one short gnosh thinking=off harness=gnosh
   PROVIDER_TYPE=openai-compatible THINKING=off one short gnosh provider=openai-compatible thinking=off
@@ -196,7 +196,11 @@ if want ways; then
     fail "a refused run left something behind: $(cat "$DRY/refused.err")"
   fi
   MAX_TURNS=2 one long gnosh outcome=stopped stopped_by="turn cap" turn_cap=2 exit_codes=1
-  TIMEOUT=6 one sleeper gnosh outcome=stopped stopped_by="wall cap" exit_codes=124
+  # The two caps that follow stop a command that sleeps 50 s. They leave the
+  # first request time to go out: before it, gnosh files the person's
+  # message in mem, which starts mem's machine, and on a busy machine that
+  # took more than the 3 s the whole run was once given.
+  TIMEOUT=12 one sleeper gnosh outcome=stopped stopped_by="wall cap" exit_codes=124
   # The command the stopped session had started is gone with it.
   left=""
   for p in /proc/[0-9]*; do
@@ -205,7 +209,7 @@ if want ways; then
   if [ -z "$left" ]; then ok "nothing the stopped session started is still running"; else fail "still running in the stopped run's folder: pids$left"; fi
   # A cap on the whole run: it stops the first session though that session's
   # own cap is far off, and the second session is not started.
-  RUN_TIMEOUT=3 one sleeper2 gnosh outcome=stopped stopped_by="wall cap" exit_codes=124 started=1
+  RUN_TIMEOUT=12 one sleeper2 gnosh outcome=stopped stopped_by="wall cap" exit_codes=124 started=1
   SWARM=2 one swarm gnosh-swarm harness=gnosh-swarm
   if [ -n "$("$bt" get -raw planned_s < "$last/row.json")" ]; then
     ok "the swarm's helper started once the plan was in mem"
@@ -214,10 +218,14 @@ if want ways; then
   fi
 
   say "matrix.sh: two ways of running gnosh side by side, once the gate lets them start"
-  # Both runs are given the same one reply, so that it does not matter
-  # which of them the scripted server answers first.
+  # Every request is given the same one reply, so that it does not matter
+  # which of them the scripted server answers first: words, which as the
+  # answer to the check of the person's message that gnosh with mem makes
+  # as its turn ends (spec/DECISIONS.md item 435) say the message was
+  # answered.
   s=$DRY/scripts/matrix
-  printf '[{"text": "Nothing done in this dry run."}, {"text": "Nothing done in this dry run."}]\n' > "$s.json"
+  r='{"text": "{\"asks\": [{\"verdict\": \"answered\", \"reason\": \"a dry run asks nothing more\"}]}"}'
+  printf '[%s, %s, %s]\n' "$r" "$r" "$r" > "$s.json"
   "$DRY/bin/scriptmodel" "$s.json" > "$s.url" 2> "$s.err" & model=$!; models+=("$model")
   for _ in $(seq 100); do [ -s "$s.url" ] && break; sleep 0.1; done
   {
@@ -227,8 +235,8 @@ if want ways; then
   bash "$BENCH/matrix.sh" "$s.env" 1 rename
   kill "$model" 2>/dev/null; wait "$model" 2>/dev/null
   got=$("$bt" get -raw -where lane=dryrun-matrix harness requests outcome < "$RESULTS" | LC_ALL=C sort | tr '\n' ';')
-  if [ "$got" = "gnosh 1 failed;gnosh-nomem 1 failed;" ] && grep -q "MATRIX DONE dryrun-matrix" "$s.log"; then
-    ok "matrix.sh ran gnosh and gnosh-nomem on the task, one row and one request each"
+  if [ "$got" = "gnosh 2 failed;gnosh-nomem 1 failed;" ] && grep -q "MATRIX DONE dryrun-matrix" "$s.log"; then
+    ok "matrix.sh ran gnosh and gnosh-nomem on the task, one row each, and one request each but gnosh's check of the message"
   else
     fail "matrix.sh: rows $got; its log: $(tail -3 "$s.log" 2>/dev/null | tr '\n' ' ')"
   fi
@@ -237,9 +245,11 @@ if want ways; then
   say "a summary, counted by the proxy and by gnosh alike"
   # Two prompts in one session, the second the command that summarizes:
   # the proxy must count the request it makes as a summary, by the words
-  # gnosh's own text begins with, and the session file must hold one.
+  # gnosh's own text begins with, and the session file must hold one. The
+  # first prompt's turn ends with the check of the message it was.
   s=$DRY/scripts/summary; d=$DRY/runs/summary; mkdir -p "$d/home/.config/gnosh" "$d/work"
-  printf '[{"text": "A first answer."}, {"text": "The user asked for a first answer and got one."}]\n' > "$s.json"
+  printf '[{"text": "A first answer."}, %s, {"text": "The user asked for a first answer and got one."}]\n' \
+    '{"text": "{\"asks\": [{\"verdict\": \"answered\", \"reason\": \"a dry run asks nothing more\"}]}"}' > "$s.json"
   "$DRY/bin/scriptmodel" "$s.json" > "$s.url" 2> "$s.err" & model=$!; models+=("$model")
   for _ in $(seq 100); do [ -s "$s.url" ] && break; sleep 0.1; done
   "$bt" proxy serve --listen 127.0.0.1:0 --port-file "$d/port" --upstream "$(cat "$s.url")" \
@@ -254,7 +264,7 @@ if want ways; then
   kill "$proxy" "$model" 2>/dev/null; wait "$proxy" "$model" 2>/dev/null
   sum=$("$bt" proxy summarize "$d/proxy.jsonl")
   got="$("$bt" get requests summaries <<< "$sum") $("$bt" analyze "$d" | "$bt" get summary_messages)"
-  if [ "$got" = "2 1 1" ]; then ok "two requests, one of them a summary; one summary in the session file"; else fail "requests, summaries by the proxy, summaries in the session file: $got, want 2 1 1 ($(head -2 "$d/session-2.err" | tr '\n' ' '))"; fi
+  if [ "$got" = "3 1 1" ]; then ok "three requests, one of them a summary and one the check of the first prompt; one summary in the session file"; else fail "requests, summaries by the proxy, summaries in the session file: $got, want 3 1 1 ($(head -2 "$d/session-2.err" | tr '\n' ' '))"; fi
   # The words the proxy tells a summary request by are the first words of
   # gnosh's own text for it: if that text changes, this says so.
   if grep -q "about to be replaced by a summary" "$TREE/internal/prompt/texts/summary.md"; then ok "gnosh's text for a summary still begins as the proxy expects"; else fail "internal/prompt/texts/summary.md no longer says what the proxy's summaryRE (bench/benchtool/proxy.go) looks for"; fi

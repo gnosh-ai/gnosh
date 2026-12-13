@@ -141,7 +141,7 @@ func (p *process) session(ctx context.Context, s *app.Session) (*app.Contributio
 			c.Drivers = append(c.Drivers, j.goalDriver(), j.asksDriver())
 			c.RepeatKey = j.repeatKey
 			c.RepeatNudge = j.repeatNudge
-			c.OpenAsks = j.openAsks
+			c.AwayAsks = j.awayAsks
 		}
 	}
 	p.add(j)

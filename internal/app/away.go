@@ -118,7 +118,7 @@ func (l *live) awayStart() {
 	if rest {
 		return
 	}
-	id, err := a.Submit(agent.Prompt{Text: l.texts.Away(l.openAsks()...), Hidden: true, Own: true, Source: SourceAway, Notice: awayNotice})
+	id, err := a.Submit(agent.Prompt{Text: l.texts.Away(l.awayAsks()...), Hidden: true, Own: true, Source: SourceAway, Notice: awayNotice})
 	if err != nil {
 		return
 	}
@@ -164,10 +164,12 @@ func (l *live) awayStopped() {
 // awayTurnEnded follows every turn as it ends. One the session started on
 // its own that found nothing worth doing, called no tool, or failed, rests
 // the work, for longer each time in a row; one that did something ends the
-// row. While a message of the person's is open (OpenAsks), such a turn
-// rests the work for the base wait and no longer: their order is not left
-// for hours while the session tells itself that nothing is worth doing
-// (spec/DECISIONS.md item 435). A turn
+// row. While a message of the person's is pressed (AwayAsks: open, not
+// waiting on something, and not set aside), such a turn rests the work for
+// the base wait and no longer: their order is not left for hours while the
+// session tells itself that nothing is worth doing (spec/DECISIONS.md item
+// 435). One that waits on them holds nothing, so a night of waiting for
+// their reply rests as it did before. A turn
 // the person's prompt started leaves the next word to them: for the
 // option's time, and for awayHere at the least, counted from the end of
 // the last turn that held a prompt of theirs. Any other turn, such as the
@@ -178,7 +180,7 @@ func (l *live) awayTurnEnded(res agent.TurnResult) {
 	if a := l.agentReady.Load(); a != nil {
 		queued = a.State().Queued
 	}
-	asks := len(l.openAsks()) > 0
+	asks := len(l.awayAsks()) > 0
 	l.away.mu.Lock()
 	defer l.away.mu.Unlock()
 	now := l.p.now()
@@ -198,8 +200,8 @@ func (l *live) awayTurnEnded(res agent.TurnResult) {
 		// (A turn of one reply called no tool: it did nothing, whatever
 		// it said, and is not to be sent again a minute later, and again.)
 		if asks {
-			// An order of theirs is open: the base wait, and the row of
-			// turns that found nothing does not grow.
+			// An order of theirs is pressed: the base wait, and the row
+			// of turns that found nothing does not grow.
 			l.away.until = now.Add(awayRest * l.awayAfter())
 			return
 		}
@@ -211,13 +213,13 @@ func (l *live) awayTurnEnded(res agent.TurnResult) {
 	}
 }
 
-// openAsks lists the person's messages the features keep open, oldest
-// first (Contribution.OpenAsks).
-func (l *live) openAsks() []prompt.Ask {
+// awayAsks lists the person's messages that the features have the
+// session's own work take first, oldest first (Contribution.AwayAsks).
+func (l *live) awayAsks() []prompt.Ask {
 	var out []prompt.Ask
 	for _, c := range l.contribs {
-		if c.c.OpenAsks != nil {
-			out = append(out, c.c.OpenAsks()...)
+		if c.c.AwayAsks != nil {
+			out = append(out, c.c.AwayAsks()...)
 		}
 	}
 	return out

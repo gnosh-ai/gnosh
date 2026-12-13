@@ -22,7 +22,8 @@ package main
 //
 // The scripted server answers the chat requests it is sent with its
 // replies in order, whoever asks: gnosh's own requests and its short side
-// requests (the names of new todos, the review of a close) alike. So a
+// requests (the names of new todos, the review of a close, the check of
+// the person's message as a turn of a session with mem ends) alike. So a
 // script lists both, in the order gnosh makes them, and a run that made
 // one request more or one fewer ends on the wrong reply, which the check
 // sees.
@@ -39,6 +40,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -81,6 +83,17 @@ func thinking(t string, cs ...scriptCall) scriptReply {
 	return scriptReply{thinking: t, calls: cs}
 }
 
+// asksAnswered answers the check gnosh makes, as a turn of a session that
+// has mem ends, of the messages the person typed in it (spec/DECISIONS.md
+// item 435): one entry, which the check of one message takes by its place,
+// whatever the message's name. Read as a session's own reply instead, it is
+// words like any other, so a script whose sessions run side by side gives
+// it in both places.
+const asksAnswered = `{"asks": [{"verdict": "answered", "reason": "a dry run asks nothing more"}]}`
+
+// checked is the reply to that check.
+func checked() scriptReply { return sideText(asksAnswered) }
+
 // scripts are the scripts by name. solved is a folder holding each task's
 // solved copy (tasks/<task>/make.sh --solved), from which the scripted
 // "model" is handed a file where a run is to show part of a task done.
@@ -94,15 +107,19 @@ func scripts(solved string) (map[string]dryScript, error) {
 		return string(data)
 	}
 	none := newObj()
-	short := []scriptReply{
+	// A session without mem files nothing, and so is asked no check of the
+	// person's message as its turn ends; one with mem is.
+	shortNomem := []scriptReply{
 		thinking("A look, and that is all.", call("Bash", "command", "ls"), call("Read", "file_path", "go.mod")),
 		text("Looked at the project. The dry run stops here."),
 	}
+	short := append(slices.Clone(shortNomem), checked())
 	planned := []scriptReply{
 		calling(call("Read", "file_path", "go.mod")),
 		calling(memCall(`mem.Todo("rename tallyho to quokka", "rename the module", "rename the files").Push()`)),
 		sideText("tallyho-quokka-rename\nmodule-rename\nfiles-rename"),
 		text("Planned in mem. The dry run stops here."),
+		checked(),
 	}
 	notDone := "FAIL: the old name is still in"
 	s := map[string]dryScript{
@@ -118,6 +135,7 @@ func scripts(solved string) (map[string]dryScript, error) {
 				calling(memCall(`mem.Pop("go.mod now says module example.com/quokka")`)),
 				sideText(`{"ok": true, "reason": "the edit to go.mod in the todo shows the new module path"}`),
 				text("Renamed the module path and nothing else. The dry run stops here."),
+				checked(),
 			}},
 			mem: kv("Todo", 1, "Next", 1, "Pop", 1), pops: 1,
 			memShow: []string{"rename tallyho to quokka", "rename the files"}},
@@ -128,6 +146,7 @@ func scripts(solved string) (map[string]dryScript, error) {
 				calling(call("Write", "file_path", "stack/stack.go", "content", read("algos/stack/stack.go"))),
 				calling(call("Bash", "command", "go test ./stack/")),
 				text("stack is written and its tests pass. Eight packages are left. The dry run stops here."),
+				checked(),
 			}},
 			mem: none},
 		// bugs: one of the six bugs fixed, a close that the review refuses,
@@ -145,6 +164,7 @@ func scripts(solved string) (map[string]dryScript, error) {
 				text("The close was refused and the test run is still to do."),
 				// gnosh sends the model back to a todo whose close was refused, once.
 				text("The todo stays open: its test run is still to do. The dry run stops here."),
+				checked(),
 			}},
 			mem: kv("Todo", 1, "Next", 1, "Pop", 1), memErrors: 1,
 			memShow: []string{"fix the failing tests", "fix money"}},
@@ -157,16 +177,20 @@ func scripts(solved string) (map[string]dryScript, error) {
 				calling(memCall(`mem.Todo("six changes to notes", "tags", "search", "delete many", "with tag", "stats", "export").Push()`)),
 				sideText("notes-six-changes\ntags-field\nsearch-method\ndelete-many\nwith-tag\nstats-method\nexport-method"),
 				text("Planned the six changes in mem and made none. The dry run stops here."),
+				checked(),
 			}, {
 				calling(call("Read", "file_path", "notes.go"), call("Read", "file_path", "notes_test.go")),
 				calling(call("Write", "file_path", "notes.go", "content", read("continue/notes.go")),
 					call("Write", "file_path", "notes_test.go", "content", read("continue/notes_test.go"))),
 				calling(call("Bash", "command", "go test ./...")),
 				text("All six changes are made and the tests pass."),
+				checked(),
 			}},
 			mem: kv("Todo", 1), memShow: []string{"six changes to notes", "export"}},
-		// The same short run, the ways a run can be made.
-		"short": {task: "rename", check: notDone, replies: [][]scriptReply{short}, mem: none},
+		// The same short run, the ways a run can be made; without mem, it
+		// has no check of the person's message to answer.
+		"short":       {task: "rename", check: notDone, replies: [][]scriptReply{short}, mem: none},
+		"short-nomem": {task: "rename", check: notDone, replies: [][]scriptReply{shortNomem}, mem: none},
 		// A plan and its names: two requests, one of them a side request.
 		"planned": {task: "rename", check: notDone, replies: [][]scriptReply{planned},
 			mem: kv("Todo", 1), memShow: []string{"rename the module"}},
@@ -187,8 +211,8 @@ func scripts(solved string) (map[string]dryScript, error) {
 		// The two-session task with its second prompt given to a new session.
 		"fresh": {task: "continue", check: "FAIL: 0/6 changes done", check1: "FAIL: 0/6 changes done",
 			replies: [][]scriptReply{
-				{text("Nothing done in this dry run.")},
-				{text("Nothing is left from before that this session knows of.")}},
+				{text("Nothing done in this dry run."), checked()},
+				{text("Nothing is left from before that this session knows of."), checked()}},
 			mem: none},
 		// More turns than the turn cap allows.
 		"long": {task: "rename", check: notDone,
@@ -199,14 +223,18 @@ func scripts(solved string) (map[string]dryScript, error) {
 				text("This reply is never asked for.")}},
 			served: 2, mem: none},
 		// A swarm of two: the planner plans and stops, the helper finds
-		// nothing it need do. The last two replies are alike, so that it
-		// does not matter which session is given which.
+		// nothing it need do. The last four replies are alike, each the
+		// answer of a session's turn and of the check of its message at
+		// once, so that it does not matter which session asks first, nor
+		// whether it asks for its turn or for its check.
 		"swarm": {task: "rename", check: notDone,
 			replies: [][]scriptReply{{
 				calling(memCall(`mem.Todo("rename tallyho to quokka", "rename the module", "rename the files").Push()`)),
 				sideText("tallyho-quokka-rename\nmodule-rename\nfiles-rename"),
-				text("Nothing more in this dry run."),
-				text("Nothing more in this dry run."),
+				text(asksAnswered),
+				text(asksAnswered),
+				checked(),
+				checked(),
 			}},
 			mem: kv("Todo", 1), memShow: []string{"rename the module"}},
 	}
@@ -294,6 +322,16 @@ func writeScript(name, solved, out, expect string) error {
 	if spec.check1 != "" {
 		check1 = spec.check1
 	}
+	// What the last session answered with: its last reply that was not the
+	// answer to a request gnosh made on its own account, such as the check
+	// of the person's message, which comes after it.
+	lastText := ""
+	for i := len(served) - 1; i >= 0; i-- {
+		if !served[i].side {
+			lastText = served[i].text
+			break
+		}
+	}
 	show := []any{}
 	for _, w := range spec.memShow {
 		show = append(show, w)
@@ -305,7 +343,7 @@ func writeScript(name, solved, out, expect string) error {
 		"generated", gen,
 		"tool_calls", toolCalls,
 		"tools", tools,
-		"last_text", served[len(served)-1].text,
+		"last_text", lastText,
 		"sessions", len(spec.replies),
 		"mem", spec.mem, "pops", spec.pops, "mem_errors", spec.memErrors, "mem_show", show)
 	return os.WriteFile(expect, []byte(pyIndent.dumps(e)), 0o644)
@@ -481,8 +519,9 @@ func check(d, expectPath string, opts map[string]string) (int, error) {
 			c.eq("how the session ended", row.get("results"), []any{"error_max_turns"})
 			c.eq("turns gnosh counted", row.get("num_turns"), []any{atoi(cap)})
 		} else if !swarm {
-			// The last reply of the script is what the last session answered
-			// with: every reply was asked for, in order, and none after it.
+			// The script's last reply of a session's own is what the last
+			// session answered with: every reply was asked for, in order,
+			// and none after it but the check of the person's message.
 			_, result := stream(filepath.Join(d, fmt.Sprintf("session-%d.out", sessionsN)))
 			var got any
 			if result != nil {

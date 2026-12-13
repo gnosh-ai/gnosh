@@ -2,6 +2,7 @@ package memjoin
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -11,14 +12,14 @@ import (
 
 // What a hidden prompt that starts a turn makes due for the check of the
 // person's asks (asks.go): the session's own work while the person is
-// away, every open ask; the news that something run beside the work has
-// ended, the asks in progress, which may have waited for it; anything
-// else, none.
+// away, the pressed ones, neither one that waits nor one set aside; the
+// news that something run beside the work has ended, the asks in progress,
+// which may have waited for it; anything else, none.
 func TestTurnsThatTouchTheAsks(t *testing.T) {
 	b := newBench(t, Options{}, nil)
 	set := func() {
 		b.j.mu.Lock()
-		b.j.asks.open = []askRecord{{Name: "asked-wait", Waits: true}, {Name: "asked-plain"}}
+		b.j.asks.open = []askRecord{{Name: "asked-wait", Waits: true}, {Name: "asked-plain"}, {Name: "asked-tried", Tries: maxTries}}
 		b.j.mu.Unlock()
 	}
 	due := func() []string {
@@ -37,7 +38,7 @@ func TestTurnsThatTouchTheAsks(t *testing.T) {
 		hidden bool
 		want   string
 	}{
-		{app.SourceAway, true, "asked-wait asked-plain"},
+		{app.SourceAway, true, "asked-plain"},
 		{app.SourceTaskNotification, true, "asked-wait"},
 		{"monitor", true, ""},
 		{"cron", false, ""},
@@ -50,6 +51,49 @@ func TestTurnsThatTouchTheAsks(t *testing.T) {
 		if got := strings.Join(due(), " "); got != c.want {
 			t.Errorf("a prompt of %q made %q due, want %q", c.source, got, c.want)
 		}
+	}
+}
+
+// The person's next prompt presses their asks again: one set aside after
+// three tries counts from none and is taken up by the session's own work
+// again, and one that waits, maybe on their answer, is checked as the turn
+// ends.
+func TestTypingPressesTheAsksAgain(t *testing.T) {
+	b := newBench(t, Options{}, nil)
+	typed := func(text string) {
+		t.Helper()
+		if _, err := b.c.PromptLines[0](context.Background(), agent.LineInfo{Prompt: agent.Prompt{Text: text}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	typed("make the banner red")
+	typed("write bye to notes.txt")
+	b.j.mu.Lock()
+	if len(b.j.asks.open) != 2 {
+		b.j.mu.Unlock()
+		t.Fatalf("asks filed: %+v", b.j.asks.open)
+	}
+	b.j.asks.open[0].Due, b.j.asks.open[0].Waits = false, true
+	b.j.asks.open[1].Due, b.j.asks.open[1].Tries = false, maxTries
+	waits, tried := b.j.asks.open[0].Name, b.j.asks.open[1].Name
+	b.j.mu.Unlock()
+	if got := b.j.awayAsks(); len(got) != 0 {
+		t.Errorf("asks the session's own work takes while one waits and one is set aside: %+v", got)
+	}
+
+	typed("are you there?")
+	b.j.mu.Lock()
+	open := slices.Clone(b.j.asks.open)
+	b.j.mu.Unlock()
+	if len(open) != 3 || open[0].Name != waits || !open[0].Due || open[1].Name != tried || open[1].Tries != 0 || open[1].Due || !open[2].Due {
+		t.Errorf("the asks after the person typed again: %+v", open)
+	}
+	var names []string
+	for _, a := range b.j.awayAsks() {
+		names = append(names, a.Name)
+	}
+	if want := []string{tried, open[2].Name}; !slices.Equal(names, want) {
+		t.Errorf("the asks the session's own work takes: %q, want %q", names, want)
 	}
 }
 
