@@ -646,6 +646,14 @@ type joiner interface {
 	SetJoined(n int)
 }
 
+// transienter is a screen that can be told the live region holds what
+// goes away without being committed, so that a tall question or menu
+// lifts the conversation instead of pushing it into the scrollback, and
+// leaves no blank rows when it goes (term.Renderer).
+type transienter interface {
+	SetTransient(on bool)
+}
+
 // frame writes what is waiting: first the lines to commit, for good, and
 // then the live region as it stands now. It is the only place the session
 // writes to the terminal.
@@ -666,6 +674,13 @@ func (s *session) frame() {
 	lines, row, col, joined := s.compose()
 	if j, ok := s.r.(joiner); ok {
 		j.SetJoined(joined)
+	}
+	// A question and the prompt box's menu (completions, the history
+	// search) go away without a trace in the scrollback, and so do the
+	// rows they take (Jae, 13 December 2026, of twenty-one blank rows a
+	// release question left: "[it] ux is broken right now").
+	if t, ok := s.r.(transienter); ok {
+		t.SetTransient(s.q != nil || s.ed.MenuOpen())
 	}
 	// What moves from the live region to the scrollback goes in the same
 	// write as the region without it: committed first and drawn again

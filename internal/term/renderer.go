@@ -9,11 +9,12 @@ import (
 // Renderer draws gnosh's interface in the terminal's own scrollback.
 //
 // What gnosh has finished saying is committed: written once, above, and
-// from then on it belongs to the terminal. It is never redrawn and never
-// erased, so the person can scroll back through it, select it and copy it
-// with the terminal's own means. Below it is the live region: a few lines
-// that are redrawn in place as things change (the answer as it streams,
-// the input box, a status line).
+// from then on it belongs to the terminal. It is never erased, and drawn
+// again only by a lift (below), with the same text, so the person can
+// scroll back through it, select it and copy it with the terminal's own
+// means. Below it is the live region: a few lines that are redrawn in
+// place as things change (the answer as it streams, the input box, a
+// status line).
 //
 // The renderer knows one thing about the screen: how many rows down from
 // the top of the live region the cursor is. Everything it does is relative
@@ -35,6 +36,14 @@ import (
 // those stand right under the committed lines, and the blank rows go below
 // them (SetJoined). A resize, or the screen lent to another program, loses
 // the row until the terminal is asked again (WantsCursor).
+//
+// A live region that holds what goes away, a question or a menu
+// (SetTransient), and needs more rows than there are below the
+// conversation lifts the conversation: the renderer draws the
+// conversation's last rows higher itself, instead of letting the terminal
+// scroll them into the scrollback, and draws them back where they were
+// when the region is short enough again. The scrollback never holds the
+// question, and no blank rows are left where it stood (lift.go).
 //
 // Lines given to the renderer are already styled and already wrapped. Each
 // must stand on its own: its colours end with it, and it takes exactly one
@@ -64,6 +73,20 @@ type Renderer struct {
 	wantCol   int
 	wantShown bool
 	joined    int
+
+	// transient is true while the live region holds what goes away
+	// without being committed, a question or a menu (SetTransient).
+	// past is the last rows committed, as drawn, a screen's worth at
+	// most: while the screen is as the renderer left it, the rows right
+	// above the live region are past's last ones. A resize or a Reset
+	// forgets them. lift is set while a transient region stands higher
+	// than the conversation's end (lift.go), and waiting holds what a
+	// lift kept out of the scrollback when a resize or a Reset ended it,
+	// for the next update to commit.
+	transient bool
+	past      []rline
+	lift      *lift
+	waiting   []rline
 
 	// screen is what the terminal shows from the top of the live region
 	// down: the last rows of lines, as they were drawn. row and col are
@@ -203,6 +226,19 @@ func (r *Renderer) SetLive(lines []string, cursorRow, cursorCol int) error {
 func (r *Renderer) SetJoined(n int) {
 	r.mu.Lock()
 	r.joined = max(n, 0)
+	r.mu.Unlock()
+}
+
+// SetTransient says whether the live region holds what goes away without
+// being committed: a question or a menu. While it does, a region that
+// needs more rows than the screen has below the conversation does not
+// push the conversation into the scrollback: the renderer draws the
+// conversation higher, and draws it back where it was once the region is
+// short enough again, so no blank rows are left where the region stood
+// (lift.go). It counts from the next update on.
+func (r *Renderer) SetTransient(on bool) {
+	r.mu.Lock()
+	r.transient = on
 	r.mu.Unlock()
 }
 
@@ -379,8 +415,10 @@ func (r *Renderer) Resize(cols, rows int) error {
 	r.stale = true
 	// Where the cursor now is on the screen is the terminal's own
 	// business; the region is drawn from its top again, without the
-	// blank rows that kept it down, until the terminal says.
+	// blank rows that kept it down, until the terminal says. The rows
+	// above it are as the terminal rearranged them, no longer as drawn.
 	r.lose()
+	r.past = nil
 	return r.paint(nil)
 }
 
@@ -395,6 +433,9 @@ func (r *Renderer) Clear() error {
 	defer r.mu.Unlock()
 	r.lines = nil
 	r.wantShown, r.wantRow, r.wantCol = true, 0, 0
+	// A lift ends first: the conversation goes back where it was, and
+	// what it held is committed.
+	r.transient = false
 	err := r.paint(nil)
 	r.forget()
 	return err
@@ -408,8 +449,10 @@ func (r *Renderer) Clear() error {
 // Which row the cursor is on is forgotten too (see WantsCursor).
 func (r *Renderer) Reset() {
 	r.mu.Lock()
+	r.endLift()
 	r.forget()
 	r.lose()
+	r.past = nil
 	r.mu.Unlock()
 }
 
@@ -464,6 +507,14 @@ func (r *Renderer) padding(n, h int) int {
 // region, starting at the row where the live region began, and then moves
 // the top of the live region below the committed lines.
 func (r *Renderer) paint(commit []rline) error {
+	if len(r.waiting) > 0 {
+		commit = append(r.waiting, commit...)
+		r.waiting = nil
+	}
+	pre, lifted, commit := r.liftFirst(commit)
+	if lifted {
+		return r.paintLift(commit)
+	}
 	vis := r.window()
 	n := len(commit)
 	pad := r.padding(n, len(vis))
@@ -486,9 +537,11 @@ func (r *Renderer) paint(commit []rline) error {
 		desired = append(desired, vis[head:]...)
 	}
 	old := r.screen
-	b := r.body[:0]
+	// What a lift that ends writes goes first: the conversation drawn
+	// back where it was (lower).
+	b := append(r.body[:0], pre...)
 	pos, col := r.row, r.col
-	drew := false
+	drew := len(pre) > 0
 	// erased is true when every row from the top of the live region
 	// down has just been erased.
 	erased := false
@@ -605,6 +658,15 @@ func (r *Renderer) paint(commit []rline) error {
 	r.body = b
 	r.screen = append(r.screen[:0], desired[n:]...)
 	r.row, r.col = pos-n, col
+	r.remember(commit)
+	return r.send(b, drew)
+}
+
+// send writes b, the update, to the terminal in one write. drew says it
+// draws text: it then goes out with the cursor hidden, the terminal's
+// own wrapping off and, where the terminal knows it, as one synchronized
+// update. The cursor is shown afterwards as SetLive asked.
+func (r *Renderer) send(b []byte, drew bool) error {
 	wasShown := r.shown
 	r.shown = r.wantShown
 	if len(b) == 0 && wasShown == r.shown {

@@ -36,9 +36,12 @@
 // on, and gives both back when they turn it off.
 //
 // What is finished is written once. Text gnosh is done with is committed:
-// written above everything that may still change, and never touched again.
+// written above everything that may still change, and never changed again.
 // It scrolls away into the terminal's scrollback like the output of any
-// program.
+// program. The one time its rows are drawn again, with the same text, is
+// while a question or a menu too tall for the rows below the conversation
+// is up: the conversation is drawn higher instead of being scrolled away,
+// and back where it was when the question goes (lift.go).
 //
 // Only the live region is redrawn. Below the committed text are a few
 // lines that change in place: the answer as it streams, the input box, a

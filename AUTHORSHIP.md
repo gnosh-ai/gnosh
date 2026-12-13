@@ -990,6 +990,24 @@ work waits on to the background with the note, so that the plan comes
 first; what a wait leaves time for in the prompt of the session's own
 turns; the frame line's words; and the tests.
 
+On 13 December 2026, of his chat on a machine at home, and then with a
+picture of it: twenty-one blank rows between the line "? Install gnosh
+1.3.0? taken back unanswered: nobody answered in time" and the task list
+above the prompt box:
+
+> [it] ux is broken right now
+
+Set: a question or the prompt box's menu taller than the rows below the
+conversation lifts the conversation and puts it back when it goes, and
+leaves no blank rows (`spec/DECISIONS.md` item 441). His: that it is
+broken; the box on the bottom rows (22 November). Claude's own: the lift,
+over floating the box up, the alternate screen, drawing the conversation
+back after a scroll and capping the question; that the renderer keeps a
+screen's worth of the rows it committed and lifts only when it knows every
+row above the region; that what is committed during a lift is held and
+shown above the region; that a resize ends a lift where it stands; that
+the prompt box's menu counts as a question; and the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

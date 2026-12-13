@@ -8020,3 +8020,40 @@ or kept with the reason said (27).
     session stands, "Under it on your stack, from the bottom:" and each
     todo with its title, cut at 240 characters; the mem reminder ends with
     the same. Its budget grew by 5 tokens.
+
+441. **A question or a menu taller than the rows below the conversation
+    lifts the conversation and puts it back: it leaves no blank rows.**
+    Jae, 13 December 2026, of his chat on a machine at home: "[it] ux is
+    broken right now", with a picture of it: twenty-one blank rows between
+    "? Install gnosh 1.3.0? taken back unanswered: nobody answered in time"
+    and the task list above the prompt box. The release question had taken
+    twenty rows. With the region kept on the bottom rows (22 November), it
+    scrolled rows of the conversation into the scrollback to make room,
+    and once it was taken back nothing could bring them down again: the
+    rows it had taken stood blank until new lines filled them. Ctrl+L could
+    not mend it, since the blank rows were the region's own padding. Any
+    tall question or menu that closed with little said after it did the
+    same. The ruling: the session calls its live region transient while a
+    question or the prompt box's menu is up (term.Renderer.SetTransient).
+    A transient region that needs more rows than there are below the
+    conversation lifts it: the renderer, which knows the cursor's row and
+    keeps the last screen's worth of rows it committed, draws the
+    conversation's last rows higher itself instead of letting the terminal
+    scroll them away, holds what is committed meanwhile and shows it above
+    the region, and when the region is short enough again draws the
+    conversation back where it was and commits what it held. The
+    scrollback never holds the question, nothing stands in it twice, and
+    the box stays on the bottom rows. Weighed against: the box floating up
+    under the conversation after the question, with the blank rows below
+    it, as Claude Code does (it undoes the ruling of 22 November); the
+    alternate screen for tall questions (the screen and its scrollback are
+    the terminal's, and while a question is up the person could not scroll
+    back); drawing the conversation back down after letting it scroll (the
+    rows the question scrolled away would stand twice in the scrollback);
+    questions capped to the rows the region already has (two rows when no
+    todos are shown). What it costs: while a tall question is up, the rows
+    lifted off the top of the screen are in neither the screen nor the
+    scrollback, until it goes; a resize while it is up ends the lift where
+    it stands, and those rows are lost to the scrollback; and while the
+    rows above the region are not all the renderer's (just after a start,
+    a resize or a Reset), a tall question scrolls as before.

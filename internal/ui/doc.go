@@ -106,7 +106,13 @@
 // first rows are committed, its open rows stand right under them with no
 // blank row at all, so that a paragraph is never seen in two pieces while
 // the model finishes it or writes a call after it (Jae, 26 November 2026:
-// "green text has newlines where it shouldn't").
+// "green text has newlines where it shouldn't"). A question, or the
+// prompt box's menu, that needs more rows than there are below the
+// conversation lifts the conversation instead of scrolling it away, and
+// puts it back when it goes (the renderer's SetTransient): a question
+// taken back unanswered left the rows it had taken blank above the box,
+// twenty-one of them under a release question (Jae, 13 December 2026:
+// "[it] ux is broken right now").
 //
 // The line that says what gnosh is doing is always the truth as the
 // session reports it, in plain words with the time that state has lasted:
