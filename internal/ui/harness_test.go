@@ -30,6 +30,7 @@ import (
 type rig struct {
 	t          *testing.T
 	copied     []string
+	requests   []string
 	titles     []string
 	takesNotes bool
 	// free says the test draws on the whole screen (the side panel), where
@@ -199,6 +200,13 @@ func (g *rig) title(text string) error {
 
 func (g *rig) copy(text string) error {
 	g.copied = append(g.copied, text)
+	return nil
+}
+
+// request keeps what the session asked of gnosh ssh through the terminal
+// (Ctrl+V over ssh).
+func (g *rig) request(seq string) error {
+	g.requests = append(g.requests, seq)
 	return nil
 }
 
@@ -567,6 +575,10 @@ type controls struct {
 	suggest func(query string) ([]string, error)
 	// picture answers PastePicture (Ctrl+V), when set.
 	picture func(ctx context.Context) (string, error)
+	// ask and take answer AskPicture and TakePicture (Ctrl+V over ssh),
+	// when set.
+	ask  func(ctx context.Context) (app.PictureRequest, error)
+	take func(ctx context.Context, req app.PictureRequest) (string, error)
 	// agentsStopped counts the calls of StopBackgroundAgents, and
 	// agentsRunning is what each says it stopped.
 	agentsStopped int
@@ -989,4 +1001,20 @@ func (c *controls) PastePicture(ctx context.Context) (string, error) {
 		return "", app.ErrNoClipboard
 	}
 	return c.picture(ctx)
+}
+
+// AskPicture is what ask says, or that no request can be made.
+func (c *controls) AskPicture(ctx context.Context) (app.PictureRequest, error) {
+	if c.ask == nil {
+		return app.PictureRequest{}, errors.New("no requests in this test")
+	}
+	return c.ask(ctx)
+}
+
+// TakePicture is what take says, or that no picture came.
+func (c *controls) TakePicture(ctx context.Context, req app.PictureRequest) (string, error) {
+	if c.take == nil {
+		return "", app.ErrPictureNotCame
+	}
+	return c.take(ctx, req)
 }

@@ -8216,3 +8216,87 @@ or kept with the reason said (27).
     setup is the person's: an API key for the model provider, a GitHub
     token that may open and merge pull requests on the repository, a
     checkout of gnosh, a declared host for the tests, and the options.
+444. **Over ssh, Ctrl+V asks the machine the person's terminal is on for
+    the picture on its clipboard, and gnosh ssh there sends it back over a
+    login the person's own key makes.** Jae, 14 December 2026, from his
+    MacBook, of his chats on the machines at home that he reaches with ssh
+    from Apple's Terminal and that run in tmux: "make a way for me to copy
+    paste images to gnosh... or can it already do that via tmux?" It could
+    not: a paste through the terminal, ssh and tmux carries text only, and
+    Ctrl+V (spec/cc/interactive.md 2.7) read only the clipboard of the
+    machine gnosh runs on, so over ssh it said the clipboard was out of
+    reach. The rulings:
+    - *The request.* Over ssh (clipboard.OverSSH) Ctrl+V writes gnosh's own
+      OSC to the terminal, ESC ] 46674 ; picture ; name ST (term.PictureAsk;
+      46674 spells gnosh on a phone's keys, and no terminal is known to use
+      it; one that does not know an OSC passes over it). The name is 32
+      lower-case hexadecimal digits from crypto/rand. Inside tmux the request
+      is wrapped for tmux's passthrough, and gnosh first turns
+      allow-passthrough on for its own pane (tmux set-option -p -t
+      $TMUX_PANE): tmux 3.3 and later drop an OSC they do not know
+      otherwise. It is left on: tmux reads the request after gnosh writes
+      it, so turning it off soon after could drop it, and it keeps out
+      nothing a program of the same person's could not turn on itself.
+    - *The answer.* gnosh ssh (internal/relay, item 45), on the person's own
+      machine, finds the request in what ssh writes, as it finds OSC 52. It
+      reads the clipboard then and only then, and only its picture (as
+      Ctrl+V does locally: osascript on macOS, wl-paste or xclip
+      elsewhere), and sends it through a login of its own: ssh with the
+      session's own arguments, which runs one fixed command on the far side,
+      `umask 077 && mkdir -p "$HOME/.gnosh/incoming" && cat > ".../.name.part"
+      && mv -f ... "name.png"`, the picture on its input. The name goes into
+      the command only when it is 32 hexadecimal digits. The login's own
+      options come first, since ssh takes the first value it is given:
+      ClearAllForwardings, RequestTTY no, RemoteCommand none, ControlMaster
+      no and ControlPath none (a connection of its own, never a shared one),
+      PermitLocalCommand, ForwardAgent, ForwardX11 and Tunnel off, BatchMode
+      (it can ask nothing at the terminal), ConnectTimeout 15. Of the
+      person's flags, those ssh takes whatever an -o before them says are
+      left out (-t -T -N -n -s -f -M -S -X -Y -A -w), and an -o SessionType,
+      StdinNull or ForkAfterAuthentication; their command gives way to the
+      receiving one; and with -W, -O, -G, -Q or -V, which are no login, no
+      picture goes. The login runs in a session of its own (setsid): it
+      cannot read what the person types or write over gnosh's screen; its
+      output goes nowhere, and what went wrong, or a clipboard that holds no
+      picture, is said in a desktop notice (osascript's display
+      notification, or notify-send; the words as an argument). One picture
+      is sent at a time, and a request that comes meanwhile is let go.
+    - *The consent.* The login is it: the person's key makes it, so a key
+      that asks for a touch (Touch ID) asks for one for each picture, and
+      what runs on the far side, a model with its permissions skipped
+      included, can ask for a picture but never take one unseen; a desktop
+      notice says which machine asked as the touch is asked for. With a key
+      that asks nothing the picture goes without asking: the README says
+      so.
+    - *The wait.* The far side's gnosh waits away from the screen's loop for
+      ~/.gnosh/incoming/name.png, looking every tenth of a second, for a
+      minute (a touch takes time), with a notice that stands while it
+      waits. It takes only the file of its own request's name, only a
+      regular file (no link) of at most 64 MiB that is a PNG, keeps it as a
+      pasted picture is kept (@image-N) and deletes it; what came for
+      requests nobody waits for, and halves of broken sends, go after ten
+      minutes. Esc (or Ctrl+C) stops the wait as it lets a side question
+      go: a turn that runs goes on, and Esc again stops it. With no answer
+      in time, the notice says no picture came and names gnosh ssh. A
+      second Ctrl+V meanwhile says it still waits.
+    Weighed against: a socket forwarded back from the far side to the
+    relay (RemoteForward), or the session's own connection shared
+    (ControlMaster): no touch for a picture, and so the far side could take
+    the clipboard's picture whenever it liked, unseen; sharing the
+    connection also changes how the session itself runs, the kind of trap
+    the relay's review of 2026-11-15 found fifteen of. Typing the picture
+    back into the session (TIOCSTI): the terminal's input queue overflows
+    on a picture, Linux has turned it off, and it is as unseen. kitty's
+    clipboard protocol (OSC 5522): Apple's Terminal does not speak it, and
+    its answer would have to go into ssh's input, which the relay does not
+    hold (ssh keeps the terminal, item 45). A command on the Mac that sends
+    the picture and puts its path on the clipboard: two steps and a
+    clipboard written over each time. What it costs: a touch for each
+    picture, and a picture waited for by hand (Esc) when gnosh ssh is not
+    in the way (another terminal, plain ssh); the drop folder is the far
+    side's home's, so gnosh there must run as the user ssh logs in as; and
+    a picture goes as PNG, as Ctrl+V's does.
+    The way the picture takes back is one function in gnosh ssh
+    (pictureTransport, loginTransport today), so that another way, such as
+    the session's own connection shared, can take its place without
+    touching the rest.

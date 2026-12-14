@@ -182,6 +182,28 @@ func ClipboardWrite(text string) string {
 	return "\x1b]52;c;" + base64.StdEncoding.EncodeToString([]byte(text)) + "\x1b\\"
 }
 
+// PictureOSC is the number of gnosh's own OSC that asks the machine the
+// person's terminal is on for the picture on its clipboard, and
+// PictureAskBody what its body begins with, the name of the picture after
+// it (spec/DECISIONS.md item 444). The number is gnosh's on a phone's
+// keys; no terminal is known to use it, and a terminal passes over an OSC
+// it does not know.
+const (
+	PictureOSC      = 46674
+	PictureAskBody  = "46674;picture;"
+	pictureAskBegin = "\x1b]" + PictureAskBody
+)
+
+// PictureAsk asks the machine the person's terminal is on for the picture
+// on its clipboard, as the file name.png in ~/.gnosh/incoming here: gnosh
+// ssh on that machine reads the request on its way to the terminal and
+// sends the picture back over a login of the person's own. Over ssh,
+// Ctrl+V writes it. name is the request's nonce, which gnosh ssh takes
+// only as 32 lower-case hexadecimal digits.
+func PictureAsk(name string) string {
+	return pictureAskBegin + stripControls(name) + "\x1b\\"
+}
+
 // stripControls removes the C0 and C1 control characters and DEL from s.
 // Bytes that are not UTF-8 go too: a terminal set to an 8-bit character
 // set would read some of them as controls.

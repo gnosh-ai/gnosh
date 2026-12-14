@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -17,6 +18,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/gnosh-ai/gnosh/internal/clipboard"
 	"github.com/gnosh-ai/gnosh/internal/term"
 )
 
@@ -292,5 +294,114 @@ func TestSignals(t *testing.T) {
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("SIGTERM sent to gnosh did not reach ssh")
+	}
+}
+
+// waitFile waits for the file at path to hold want.
+func waitFile(t *testing.T, path, want string) {
+	t.Helper()
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		if b, err := os.ReadFile(path); err == nil && string(b) == want {
+			return
+		}
+		if time.Now().After(deadline) {
+			b, err := os.ReadFile(path)
+			t.Fatalf("%s never held %q: %q, %v", path, want, b, err)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// The far side asks for the picture on the clipboard (Ctrl+V in gnosh over
+// ssh): the relay takes it off the clipboard and sends it through a login
+// of its own, with the person's host and options and the receiving
+// command, the picture on its input and nothing of it on the screen. A
+// clipboard with no picture is said in a notice, and no login is made.
+func TestRelaySendsAPicture(t *testing.T) {
+	dir := t.TempDir()
+	name := strings.Repeat("c3", 16)
+	// The stand-in for ssh: as the person's session it asks for a picture
+	// and waits for a line; as the login that sends one, it keeps its
+	// arguments and input, and says something on its errors.
+	ssh := script(t, `case "$*" in
+*ClearAllForwardings=yes*)
+	printf '%s\n' "$@" > `+dir+`/args
+	cat > `+dir+`/input
+	echo "login noise" >&2
+	exit 0 ;;
+esac
+printf '\033]46674;picture;`+name+`\033\\'
+IFS= read -r line
+echo "got: $line"
+`)
+	for _, c := range []struct {
+		what    string
+		picture func(context.Context) ([]byte, error)
+		sends   bool
+		said    string
+	}{
+		{"a picture", func(context.Context) ([]byte, error) { return []byte("\x89PNG\r\n\x1a\nthe picture"), nil }, true, "box asked for the picture on your clipboard. It goes over a login of yours"},
+		{"no picture", func(context.Context) ([]byte, error) { return nil, clipboard.ErrNoPicture }, false, "box asked for the picture on your clipboard, and the clipboard holds none."},
+	} {
+		t.Run(c.what, func(t *testing.T) {
+			os.Remove(filepath.Join(dir, "args"))
+			os.Remove(filepath.Join(dir, "input"))
+			scr := newScreen(t, 30, 100)
+			var mu sync.Mutex
+			var said []string
+			done := make(chan int, 1)
+			go func() {
+				done <- Run(Options{SSH: ssh, Args: []string{"-t", "-p", "2222", "box", "tmux", "attach"}, In: scr.slave, Out: scr.slave, Err: scr.slave,
+					Picture: c.picture,
+					Notify: func(text string) {
+						mu.Lock()
+						said = append(said, text)
+						mu.Unlock()
+					}})
+			}()
+			if c.sends {
+				waitFile(t, filepath.Join(dir, "input"), "\x89PNG\r\n\x1a\nthe picture")
+				b, _ := os.ReadFile(filepath.Join(dir, "args"))
+				args := strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
+				want := append(append([]string{}, pictureOptions...), "-p", "2222", "--", "box", receive(homeIncoming, name))
+				if !slices.Equal(args, want) {
+					t.Errorf("the login's arguments:\n%q\nwant\n%q", args, want)
+				}
+			}
+			deadline := time.Now().Add(10 * time.Second)
+			for {
+				mu.Lock()
+				got := strings.Join(said, "\n")
+				mu.Unlock()
+				if strings.Contains(got, c.said) {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("the notices %q never said %q", got, c.said)
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			if _, err := io.WriteString(scr.master, "bye\r"); err != nil {
+				t.Fatal(err)
+			}
+			scr.see("got: bye")
+			select {
+			case code := <-done:
+				if code != 0 {
+					t.Errorf("gnosh ssh ended with %d", code)
+				}
+			case <-time.After(20 * time.Second):
+				t.Fatal("gnosh ssh did not end")
+			}
+			if scr.shows("login noise") {
+				t.Error("the login's errors reached the screen")
+			}
+			if !c.sends {
+				if _, err := os.Stat(filepath.Join(dir, "args")); err == nil {
+					t.Error("a login was made with no picture to send")
+				}
+			}
+		})
 	}
 }

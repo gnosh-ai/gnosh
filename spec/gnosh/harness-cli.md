@@ -149,7 +149,7 @@ own. A name gnosh does not know is a startup error (CFG-40).
 
 | Command | Does |
 | :- | :- |
-| `gnosh ssh [ssh arguments]` | Runs ssh and puts whatever is copied on the far side onto this computer's clipboard (UI-12). |
+| `gnosh ssh [ssh arguments]` | Runs ssh and puts whatever is copied on the far side onto this computer's clipboard, and sends the far side's gnosh the picture on it when Ctrl+V there asks (UI-12). |
 | `gnosh session web [--port N]` | Serves a page on this machine to read and edit a session's messages (UI-40). |
 | `gnosh projects [--json]` | The project folders gnosh has been used in. |
 | `gnosh stats [--all] [--crawl-dir <dir>]` | Usage totals across sessions. |

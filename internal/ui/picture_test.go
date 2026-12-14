@@ -127,3 +127,107 @@ func TestCtrlVReadsTheClipboardAside(t *testing.T) {
 		t.Errorf("the mention went into a shell line: %q", got)
 	}
 }
+
+// Over ssh Ctrl+V asks the person's own machine for its picture: the
+// request goes to the terminal, a notice stands while the picture is
+// waited for, and the picture that comes goes into the box as a pasted
+// one does. A second Ctrl+V meanwhile says it still waits.
+func TestCtrlVOverSSHAsksThePersonsMachine(t *testing.T) {
+	name := strings.Repeat("a1", 16)
+	req := app.PictureRequest{Seq: "\x1b]46674;picture;" + name + "\x1b\\", Name: name}
+	var took []app.PictureRequest
+	g := newRig(t, 100, 24, text.NoColor, func(c *controls) {
+		c.picture = func(context.Context) (string, error) { return "", app.ErrClipboardFar }
+		c.ask = func(context.Context) (app.PictureRequest, error) { return req, nil }
+		c.take = func(ctx context.Context, r app.PictureRequest) (string, error) {
+			if _, ok := ctx.Deadline(); !ok {
+				t.Error("the wait for the picture has no end")
+			}
+			took = append(took, r)
+			return "image-1", nil
+		}
+	})
+	g.hold = true
+	g.keys(`"look at" <Ctrl+V>`)
+	g.release()
+	if len(g.requests) != 1 || g.requests[0] != req.Seq {
+		t.Fatalf("the terminal was sent %q, want the request", g.requests)
+	}
+	g.liveHas("Asking the machine your terminal is on for the picture on its clipboard")
+	g.keys(`<Ctrl+V>`)
+	g.liveHas("Still waiting for the picture")
+	if len(g.requests) != 1 {
+		t.Errorf("a second Ctrl+V while waiting asked again: %q", g.requests)
+	}
+	g.release()
+	if len(took) != 1 || took[0] != req {
+		t.Errorf("waited for %+v, want the request", took)
+	}
+	if got := g.box(); got != "look at @image-1 " {
+		t.Errorf("the box holds %q", got)
+	}
+	g.liveHas("The picture goes with the prompt as @image-1.")
+	// The next Ctrl+V asks again.
+	g.keys(`<Ctrl+V>`)
+	g.release()
+	if len(g.requests) != 2 {
+		t.Errorf("the next Ctrl+V sent %q", g.requests)
+	}
+}
+
+// Esc stops the wait for a picture from the person's own machine, and
+// leaves what is typed, and a turn that runs, as they are; Esc again
+// stops the turn. With no answer in time, the box says how pictures come
+// over ssh.
+func TestCtrlVOverSSHWaitStops(t *testing.T) {
+	name := strings.Repeat("b2", 16)
+	answer := func(c *controls) {
+		c.picture = func(context.Context) (string, error) { return "", app.ErrClipboardFar }
+		c.ask = func(context.Context) (app.PictureRequest, error) {
+			return app.PictureRequest{Seq: "\x1b]46674;picture;" + name + "\x1b\\", Name: name}, nil
+		}
+		c.take = func(ctx context.Context, _ app.PictureRequest) (string, error) {
+			<-ctx.Done()
+			return "", ctx.Err()
+		}
+	}
+	g := newRig(t, 100, 24, text.NoColor, answer)
+	g.ev(busy(), turnStart())
+	g.hold = true
+	g.keys(`"and this" <Ctrl+V>`)
+	g.release()
+	g.liveHas("Esc stops the wait.")
+	g.keys(`<Esc>`)
+	g.release()
+	g.liveHas("Stopped waiting for the picture.")
+	if got := g.box(); got != "and this" {
+		t.Errorf("Esc changed the box: %q", got)
+	}
+	if g.c.stops != 0 {
+		t.Errorf("Esc that stopped the wait stopped the turn too (%d)", g.c.stops)
+	}
+	g.keys(`<Esc>`)
+	if g.c.stops != 1 {
+		t.Errorf("Esc again did not stop the turn (%d)", g.c.stops)
+	}
+
+	// No answer in time.
+	h := newRig(t, 100, 24, text.NoColor, func(c *controls) {
+		answer(c)
+		c.take = func(context.Context, app.PictureRequest) (string, error) { return "", app.ErrPictureNotCame }
+	})
+	h.keys(`<Ctrl+V>`)
+	h.liveHas("No picture came from the machine your terminal is on.")
+	if got := h.box(); got != "" {
+		t.Errorf("with no picture the box holds %q", got)
+	}
+	// Where no request can be made, over ssh is said as before.
+	k := newRig(t, 100, 24, text.NoColor, func(c *controls) {
+		c.picture = func(context.Context) (string, error) { return "", app.ErrClipboardFar }
+	})
+	k.keys(`<Ctrl+V>`)
+	k.liveHas("Over ssh")
+	if len(k.requests) != 0 {
+		t.Errorf("a request was sent with none made: %q", k.requests)
+	}
+}

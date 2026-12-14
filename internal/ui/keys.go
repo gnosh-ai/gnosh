@@ -512,7 +512,9 @@ func (s *session) box(ev term.Event, k *term.Key) {
 			s.flash("The picture goes with the prompt.")
 		}
 	}
-	s.ed.SetBusy(s.busy || s.cmdRun != "")
+	// (A picture waited for over ssh is something running that Esc
+	// stops, too.)
+	s.ed.SetBusy(s.busy || s.cmdRun != "" || s.pictureStop != nil)
 	res := s.ed.Handle(ev)
 	s.reportVim()
 	if res.Truncated {
@@ -992,6 +994,14 @@ func (s *session) nextCommand() {
 // slash command that is running. The line above the box says so until
 // the turn's end arrives.
 func (s *session) interrupt() {
+	if s.pictureStop != nil {
+		// Ctrl+V waits over ssh for a picture from the person's own
+		// machine: Esc stops the wait, and the turn goes on; Esc again
+		// stops the turn (as for a side question, below).
+		s.pictureStop()
+		s.dirty = true
+		return
+	}
 	if s.cmdStop != nil && sideCommand(s.cmdRun) {
 		// A side question (/btw, /recap) waits: Esc lets it go, and the
 		// turn goes on; Esc again stops the turn (the side-request review

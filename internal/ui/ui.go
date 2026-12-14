@@ -1130,6 +1130,18 @@ func (u *UI) copy(text string) error {
 	return err
 }
 
+// request writes a request for gnosh ssh on the person's own machine to
+// the terminal: Ctrl+V's, over ssh, for the picture on its clipboard. The
+// sequence moves nothing on the screen, and a terminal that does not know
+// it passes over it.
+func (u *UI) request(seq string) error {
+	if u.t == nil {
+		return errors.New("there is no terminal to write to")
+	}
+	_, err := io.WriteString(u.t, seq)
+	return err
+}
+
 // openPanel takes the terminal's whole screen for the side panel.
 func (u *UI) openPanel(cols, rows int) (*term.Panel, error) {
 	if u.t == nil {

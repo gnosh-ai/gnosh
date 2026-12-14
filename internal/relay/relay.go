@@ -13,14 +13,19 @@
 // comes.
 //
 // Where there is no terminal, no clipboard of this machine's to put text
-// on, or ssh is to go on in the background once it has logged in (-f),
-// gnosh ssh is ssh: gnosh hands its process over to it.
+// on or take a picture off, or ssh is to go on in the background once it
+// has logged in (-f), gnosh ssh is ssh: gnosh hands its process over to
+// it.
 //
-// The relay puts on the clipboard what the far side sends, and never
-// reads the clipboard back. As in a terminal that takes OSC 52 itself,
-// anything shown on the far side's screen may put text on the clipboard;
-// plain ssh in Apple's Terminal keeps the clipboard out of the far side's
-// reach.
+// The relay puts on the clipboard what the far side sends. It reads the
+// clipboard only when the far side asks for its picture (Ctrl+V in gnosh
+// over ssh, spec/DECISIONS.md item 444), and then only the picture, which
+// it sends through a login of its own with the person's own arguments: a
+// key that asks for a touch (Touch ID) asks for it then, so the far side
+// can ask for a picture but never take one unseen (picture.go). As in a
+// terminal that takes OSC 52 itself, anything shown on the far side's
+// screen may put text on the clipboard; plain ssh in Apple's Terminal
+// keeps the clipboard out of the far side's reach.
 package relay
 
 import (
@@ -47,8 +52,19 @@ type Options struct {
 	// In, Out and Err are gnosh's standard input, output and error.
 	In, Out, Err *os.File
 	// Copy puts text on this machine's clipboard, and gives up when ctx
-	// ends. When it is nil, ssh runs with nothing in between.
+	// ends.
 	Copy func(ctx context.Context, text string) error
+	// Picture takes the picture off this machine's clipboard, as PNG, for
+	// a request of the far side's (picture.go); Notify tells the person
+	// something about one, away from the terminal (a desktop notice), and
+	// may be nil. When Copy and Picture are both nil, ssh runs with
+	// nothing in between.
+	Picture func(ctx context.Context) ([]byte, error)
+	Notify  func(text string)
+	// Incoming is the folder on the far side a picture is written to, as
+	// its shell reads it; empty is $HOME/.gnosh/incoming, where gnosh
+	// there waits for it.
+	Incoming string
 	// Exec lets gnosh hand its process over to ssh where there is nothing
 	// to relay, as gnosh ssh does; otherwise ssh runs as gnosh's child.
 	Exec bool
@@ -62,13 +78,17 @@ const drainWait = 2 * time.Second
 const copyWait = 3 * time.Second
 
 // Main is gnosh ssh with args: it runs ssh, through the relay where there
-// is a clipboard to relay to, and returns ssh's exit status. When a signal
+// is a clipboard to relay to or take a picture off, and returns ssh's exit status. When a signal
 // ended ssh, gnosh ends by the same signal, so that a shell that stops a
 // loop at Ctrl+C stops it here too.
 func Main(args []string) int {
 	o := Options{SSH: "ssh", Args: args, In: os.Stdin, Out: os.Stdout, Err: os.Stderr, Exec: true}
 	if tool := clipboard.Tool(runtime.GOOS, os.Getenv, exec.LookPath); tool != nil {
 		o.Copy = func(ctx context.Context, text string) error { return clipboard.Copy(ctx, tool, nil, text) }
+	}
+	if tool := clipboard.PictureTool(runtime.GOOS, os.Getenv, exec.LookPath); tool != nil {
+		o.Picture = func(ctx context.Context) ([]byte, error) { return clipboard.ReadPicture(ctx, tool, nil) }
+		o.Notify = notifier(runtime.GOOS, exec.LookPath)
 	}
 	code, sig := run(o)
 	if sig != 0 {
@@ -92,7 +112,7 @@ func run(o Options) (int, syscall.Signal) {
 		fmt.Fprintf(o.Err, "gnosh ssh: %v\n", err)
 		return 127, 0
 	}
-	if o.Copy == nil || !term.IsTerminal(o.In) || !term.IsTerminal(o.Out) || forks(o.Args) {
+	if o.Copy == nil && o.Picture == nil || !term.IsTerminal(o.In) || !term.IsTerminal(o.Out) || forks(o.Args) {
 		return plain(path, o)
 	}
 	return relay(path, o)
@@ -165,10 +185,11 @@ func forkOption(s string) bool {
 }
 
 // pass writes what comes from r on to out as it comes, and hands found
-// the text of each clipboard write in it. When out takes no more (the
+// the text of each clipboard write in it, and asked (when it is not nil)
+// the name of each request for a picture. When out takes no more (the
 // terminal is gone), what comes is still read, so that ssh is never left
 // waiting to write it.
-func pass(r io.Reader, out io.Writer, found func(text string)) {
+func pass(r io.Reader, out io.Writer, found func(text string), asked func(name string)) {
 	var sc scanner
 	buf := make([]byte, 32*1024)
 	shown := true
@@ -179,7 +200,7 @@ func pass(r io.Reader, out io.Writer, found func(text string)) {
 				_, werr := out.Write(buf[:n])
 				shown = werr == nil
 			}
-			sc.feed(buf[:n], found)
+			sc.feed(buf[:n], found, asked)
 		}
 		if err != nil {
 			return

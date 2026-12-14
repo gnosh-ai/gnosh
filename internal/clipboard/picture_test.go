@@ -71,3 +71,23 @@ func TestAppleString(t *testing.T) {
 		t.Errorf("appleString = %s", got)
 	}
 }
+
+// A picture that comes another way (over ssh) is checked as one off the
+// clipboard is: a PNG, and not too large.
+func TestCheckPicture(t *testing.T) {
+	png := append([]byte(nil), pngMark...)
+	if err := CheckPicture(append(png, "rest"...)); err != nil {
+		t.Errorf("a PNG: %v", err)
+	}
+	if err := CheckPicture([]byte("GIF89a")); !errors.Is(err, ErrNoPicture) {
+		t.Errorf("a GIF: %v, want ErrNoPicture", err)
+	}
+	if err := CheckPicture(nil); !errors.Is(err, ErrNoPicture) {
+		t.Errorf("nothing: %v, want ErrNoPicture", err)
+	}
+	big := make([]byte, PictureMost+1)
+	copy(big, pngMark)
+	if err := CheckPicture(big); err == nil || errors.Is(err, ErrNoPicture) {
+		t.Errorf("a PNG one byte over the most: %v, want its size said", err)
+	}
+}

@@ -20,11 +20,28 @@ import (
 // ErrNoPicture says the clipboard holds no picture.
 var ErrNoPicture = errors.New("the clipboard holds no picture")
 
-// pictureMost is the largest picture taken off the clipboard.
-const pictureMost = 64 << 20
+// pictureMost is the largest picture taken off the clipboard, and
+// PictureMost the same for a picture that comes another way (over ssh,
+// from the person's own machine).
+const (
+	pictureMost = 64 << 20
+	PictureMost = pictureMost
+)
 
 // pngMark is how a PNG file begins.
 var pngMark = []byte("\x89PNG\r\n\x1a\n")
+
+// CheckPicture says whether data is a picture as Ctrl+V keeps one: a PNG
+// of at most PictureMost bytes. ErrNoPicture says it is no PNG.
+func CheckPicture(data []byte) error {
+	switch {
+	case len(data) > pictureMost:
+		return fmt.Errorf("the picture is larger than %d MiB", pictureMost>>20)
+	case !bytes.HasPrefix(data, pngMark):
+		return ErrNoPicture
+	}
+	return nil
+}
 
 // OverSSH reports whether the person came in over ssh, so that their
 // clipboard is on another machine.

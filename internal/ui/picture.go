@@ -20,9 +20,12 @@ import (
 // This file is pictures in the prompt box, as Claude Code takes them
 // (spec/cc/interactive.md 2.7). Ctrl+V pastes the picture on the clipboard
 // of the machine gnosh runs on: the session keeps it, and the box mentions
-// it as @image-N. A paste that is nothing but the paths of picture files,
-// as a terminal pastes files dragged into it, becomes @ mentions of them.
-// Either way the picture goes with the prompt as a picture.
+// it as @image-N. Over ssh it asks the machine the person's terminal is
+// on, through gnosh ssh there, for the picture on that one's clipboard
+// (spec/DECISIONS.md item 444). A paste that is nothing but the paths of
+// picture files, as a terminal pastes files dragged into it, becomes @
+// mentions of them. Either way the picture goes with the prompt as a
+// picture.
 
 // picturePaster is a session that takes a picture off the clipboard and
 // keeps it (app's controls.PastePicture).
@@ -30,13 +33,31 @@ type picturePaster interface {
 	PastePicture(ctx context.Context) (string, error)
 }
 
+// farPicturePaster is a session that, over ssh, asks the machine the
+// person's terminal is on for the picture on its clipboard (app's
+// controls.AskPicture and TakePicture, spec/DECISIONS.md item 444).
+type farPicturePaster interface {
+	AskPicture(ctx context.Context) (app.PictureRequest, error)
+	TakePicture(ctx context.Context, req app.PictureRequest) (string, error)
+}
+
+// farPictureWait is how long Ctrl+V over ssh waits for the picture: the
+// person's own machine may ask them for a touch (Touch ID) first.
+const farPictureWait = 60 * time.Second
+
 // pastePicture is Ctrl+V in the prompt box. The clipboard is read away
 // from the screen's loop, as a slash command's job is: a clipboard tool
-// that takes its time (up to ten seconds) leaves the screen working.
+// that takes its time (up to ten seconds) leaves the screen working. Over
+// ssh, where the clipboard is on the person's own machine, the picture is
+// asked of that machine (askFar).
 func (s *session) pastePicture() {
 	pp, ok := s.c.(picturePaster)
 	if !ok {
 		s.flash("Pasting a picture (Ctrl+V) is not joined to this build.")
+		return
+	}
+	if s.pictureStop != nil {
+		s.flashFor("Still waiting for the picture from the machine your terminal is on. Esc stops the wait.", 4*time.Second)
 		return
 	}
 	if s.pasting {
@@ -44,12 +65,47 @@ func (s *session) pastePicture() {
 		return
 	}
 	s.pasting = true
+	far, _ := s.c.(farPicturePaster)
 	s.host.spawn(func() func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		name, err := pp.PastePicture(ctx)
+		var req app.PictureRequest
+		if errors.Is(err, app.ErrClipboardFar) && far != nil {
+			if r, aerr := far.AskPicture(ctx); aerr == nil {
+				req = r
+			}
+		}
+		return func() {
+			if req.Name != "" {
+				s.askFar(far, req)
+				return
+			}
+			s.pasting = false
+			s.pasted(name, err)
+		}
+	})
+}
+
+// askFar writes the request for the picture to the terminal, for gnosh
+// ssh on the person's own machine to answer, and waits for the picture
+// away from the screen's loop. Esc (or Ctrl+C) stops the wait, as it lets
+// a side question go: a turn that runs goes on.
+func (s *session) askFar(far farPicturePaster, req app.PictureRequest) {
+	if err := s.host.request(req.Seq); err != nil {
+		s.pasting = false
+		s.flash("The picture could not be asked for: " + err.Error() + ".")
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), farPictureWait)
+	s.pictureStop = cancel
+	s.flashFor("Asking the machine your terminal is on for the picture on its clipboard: gnosh ssh there sends it (Touch ID, if its key asks). Esc stops the wait.", farPictureWait)
+	s.host.spawn(func() func() {
+		name, err := far.TakePicture(ctx, req)
+		cancel()
 		return func() {
 			s.pasting = false
+			s.pictureStop = nil
 			s.pasted(name, err)
 		}
 	})
@@ -62,6 +118,10 @@ func (s *session) pasted(name string, err error) {
 	switch {
 	case errors.Is(err, app.ErrClipboardFar):
 		s.flash("Over ssh, the clipboard Ctrl+V would read is on your own machine, out of gnosh's reach. Put the picture in a file here and mention it with @.")
+	case errors.Is(err, app.ErrPictureNotCame):
+		s.flash("No picture came from the machine your terminal is on. Ctrl+V over ssh takes one through gnosh ssh there (gnosh's README: \"Pictures over ssh\"); or put the picture in a file here and mention it with @.")
+	case errors.Is(err, context.Canceled):
+		s.flash("Stopped waiting for the picture.")
 	case errors.Is(err, app.ErrNoClipboard):
 		s.flash("gnosh finds no way to read this machine's clipboard (it uses wl-paste or xclip). Drag the picture's file in, or mention it with @.")
 	case errors.Is(err, app.ErrNoPicture):

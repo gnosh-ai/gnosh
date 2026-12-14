@@ -3,7 +3,9 @@
 package relay
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -17,7 +19,7 @@ import (
 
 // relay runs ssh with gnosh's input and error as they are and a pipe for
 // its output, which is written on to the terminal as it comes, the far
-// side's copies taken from it on the way.
+// side's copies, and its requests for a picture, taken from it on the way.
 func relay(path string, o Options) (int, syscall.Signal) {
 	r, w, err := os.Pipe()
 	if err != nil {
@@ -30,24 +32,74 @@ func relay(path string, o Options) (int, syscall.Signal) {
 	// What the far machine copies goes on this one's clipboard as text
 	// that is safe to paste: it went as it came, escapes and all (the
 	// relay review of 2026-11-19).
-	cp := newCopier(func(ctx context.Context, text string) error { return o.Copy(ctx, clipboard.Plain(text)) })
+	var cp *copier
+	found := func(string) {}
+	if o.Copy != nil {
+		cp = newCopier(func(ctx context.Context, text string) error { return o.Copy(ctx, clipboard.Plain(text)) })
+		found = cp.offer
+	}
+	// What the far side asks for, the picture on the clipboard, goes back
+	// through a login of its own (picture.go).
+	var sd *sender
+	var asked func(string)
+	dir := o.Incoming
+	if dir == "" {
+		dir = homeIncoming
+	}
+	if _, host, ok := pictureArgs(o.Args, ""); ok && o.Picture != nil && plainFolder(dir) {
+		send := loginTransport(path, o, host, dir)
+		sd = newSender(func(ctx context.Context, name string) { sendPicture(ctx, o, host, send, name) })
+		asked = sd.offer
+	}
 	shown := make(chan struct{})
 	go func() {
 		defer close(shown)
-		pass(r, o.Out, cp.offer)
+		pass(r, o.Out, found, asked)
 	}()
 	code, sig := supervise(cmd, o.Err, func() { w.Close() })
 	select {
 	case <-shown:
 	case <-time.After(drainWait):
 	}
-	switch all, failed, err := cp.finish(copyWait); {
-	case !all:
-		fmt.Fprintf(o.Err, "gnosh ssh: the clipboard took more than %s; the far side's last copy may not have reached it.\n", copyWait)
-	case failed > 0:
-		fmt.Fprintf(o.Err, "gnosh ssh: %d of the far side's copies did not reach the clipboard (%v).\n", failed, err)
+	if cp != nil {
+		switch all, failed, err := cp.finish(copyWait); {
+		case !all:
+			fmt.Fprintf(o.Err, "gnosh ssh: the clipboard took more than %s; the far side's last copy may not have reached it.\n", copyWait)
+		case failed > 0:
+			fmt.Fprintf(o.Err, "gnosh ssh: %d of the far side's copies did not reach the clipboard (%v).\n", failed, err)
+		}
+	}
+	if sd != nil && !sd.finish(copyWait) {
+		fmt.Fprintf(o.Err, "gnosh ssh: a picture the far side asked for was still on its way when ssh ended, and was stopped.\n")
 	}
 	return code, sig
+}
+
+// loginTransport takes a picture to the far side through a login of its
+// own (pictureArgs) that runs the receiving command there with the picture
+// on its input. The person's key makes the login, so a key that asks for
+// a touch asks for it now: that touch is the consent. The login has no
+// terminal (a session of its own): it cannot read what the person types,
+// nor write over gnosh's screen; its output goes nowhere, and its last
+// error is what the transport's error says.
+func loginTransport(path string, o Options, host, dir string) pictureTransport {
+	return func(ctx context.Context, name string, data []byte) error {
+		go o.notify(host + " asked for the picture on your clipboard. It goes over a login of yours: your key may ask for Touch ID.")
+		args, _, _ := pictureArgs(o.Args, receive(dir, name))
+		cmd := exec.CommandContext(ctx, path, args...)
+		cmd.Args[0] = o.SSH
+		cmd.Stdin = bytes.NewReader(data)
+		var said tail
+		cmd.Stdout, cmd.Stderr = io.Discard, &said
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		if err := cmd.Run(); err != nil {
+			if why := said.last(); why != "" {
+				return errors.New(why)
+			}
+			return err
+		}
+		return nil
+	}
 }
 
 // plain runs ssh with gnosh's own input and output, nothing in between.

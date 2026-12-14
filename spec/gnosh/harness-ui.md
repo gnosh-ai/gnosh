@@ -82,6 +82,13 @@ and other programs' copies arrive from the far side of ssh.
 - Each "set the clipboard" sequence it sees in the output is put on **this**
   computer's clipboard.
 - A request to **read** or **clear** the clipboard is never acted on.
+- A request of gnosh's own for the **picture** on the clipboard (Ctrl+V in
+  gnosh over ssh, `spec/DECISIONS.md` item 444) is: the picture, and nothing
+  else, goes back through a login of its own with the same ssh arguments,
+  which the user's key logs in (with a Touch ID key, a touch for each
+  picture), into `~/.gnosh/incoming` on the far side, where gnosh waits for
+  it. Nothing of that login reaches the screen; what went wrong is said in a
+  desktop notice.
 - Copies are made one at a time, the newest winning, and a stuck clipboard
   never freezes the screen.
 - Without a terminal, or with `-f`, gnosh hands itself over to plain `ssh`.

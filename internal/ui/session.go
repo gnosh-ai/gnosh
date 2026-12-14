@@ -38,6 +38,10 @@ type host interface {
 	size() (cols, rows int, ok bool)
 	// copy puts text on the person's clipboard through the terminal.
 	copy(text string) error
+	// request writes a request for gnosh ssh on the person's own machine
+	// to the terminal (term.PictureAsk, as Ctrl+V over ssh asks for a
+	// picture). It moves nothing on the screen.
+	request(seq string) error
 	// title sets the terminal's title.
 	title(text string) error
 	// desktop raises a desktop notification through the terminal, when it
@@ -172,8 +176,11 @@ type session struct {
 	// record showed it whole: the note that the turn goes on does not say
 	// it again.
 	hookSaid string
-	// pasting says a Ctrl+V is reading the clipboard (picture.go).
-	pasting bool
+	// pasting says a Ctrl+V is reading the clipboard (picture.go), and
+	// pictureStop, while it waits for the picture over ssh from the
+	// person's own machine, stops the wait.
+	pasting     bool
+	pictureStop context.CancelFunc
 	// profile, light and themed are config's, for the theme option
 	// (themecmd.go).
 	profile text.Profile
@@ -620,8 +627,12 @@ func (s *session) say(words string) { s.notice(agent.LevelInfo, words) }
 
 // flash shows a short notice under the status line for a few seconds. It
 // is for what a key press calls for and nobody needs to read later.
-func (s *session) flash(words string) {
-	s.hint, s.hintUntil = words, s.now().Add(4*time.Second)
+func (s *session) flash(words string) { s.flashFor(words, 4*time.Second) }
+
+// flashFor is flash for as long as d: for a notice that stands while
+// something is waited for, until what comes of it is flashed.
+func (s *session) flashFor(words string, d time.Duration) {
+	s.hint, s.hintUntil = words, s.now().Add(d)
 	s.dirty = true
 }
 

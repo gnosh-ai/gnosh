@@ -31,8 +31,9 @@ Built:
 - **A session** in the terminal's own scrollback. Opened again (`-r`,
   `-c`, `/resume`), it shows where it left off: its last prompt and the
   model's last answer. A picture goes with a prompt by Ctrl+V (the
-  clipboard of the machine gnosh runs on), by dragging its file into the
-  terminal, or as `@` and its path.
+  clipboard of the machine gnosh runs on; over ssh, through `gnosh ssh`,
+  the one your terminal is on), by dragging its file into the terminal, or
+  as `@` and its path.
 - **Runs in the background**, as Claude Code's background sessions: a
   session goes on without the terminal (`/background`, `/fork`), or
   starts that way from a shell (`gnosh --bg "fix the flaky test"`, as
@@ -539,9 +540,30 @@ fi
 
 ssh keeps your terminal: it reads what you type, asks for passwords, and
 stops with Ctrl+Z or `~^Z` as it does alone, and its exit status is
-gnosh's. Only what it writes passes through gnosh. The clipboard is only
-ever written, never read, but anything shown on the far side can write it,
-as in terminals that take OSC 52 themselves.
+gnosh's. Only what it writes passes through gnosh. Anything shown on the
+far side can write the clipboard, as in terminals that take OSC 52
+themselves; it is read only for a picture gnosh there asks for (below).
+
+## Pictures over ssh
+
+Ctrl+V in gnosh pastes the picture on the clipboard. Over ssh that
+clipboard is on your own machine, so gnosh asks for it through the
+terminal, and `gnosh ssh` there answers: it takes the picture off the
+clipboard and sends it back over a login of its own, with the same ssh
+arguments, into `~/.gnosh/incoming` on the far side, where gnosh takes it
+into the prompt as `@image-N`. Inside tmux gnosh turns tmux's passthrough
+(`allow-passthrough`, tmux 3.3 and later) on for its own pane, so that the
+request reaches the terminal.
+
+The login is the consent: your key logs it in, so a key that asks for a
+touch (Touch ID) asks for one for each picture, and what runs on the far
+side can ask for a picture but never take one unseen. A touch you did not
+expect is a request you did not make: refuse it. With a key that asks
+nothing, the picture goes without asking. The login runs only the command
+that writes the picture: no terminal, no forwarding, no shared connection.
+Nothing it says reaches the screen; when the picture does not go, or the
+clipboard holds none, a desktop notice says so. gnosh waits for the
+picture for a minute, and Esc stops the wait.
 
 ## Reading on
 

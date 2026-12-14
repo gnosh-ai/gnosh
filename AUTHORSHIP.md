@@ -1057,6 +1057,32 @@ the options of a machine; and the tests. The GitHub client
 (internal/improve/ghapi) was written by a sub-agent of Claude's from
 Claude's specification.
 
+On 14 December 2026, from his MacBook, of his chats on the machines at
+home that he reaches with ssh from Apple's Terminal, after asking for a
+picture on his clipboard to be sent to one of them:
+
+> send image from clipboard to [that machine] via inbox. and then make a way for me to copy paste images to gnosh... or can it already do that via tmux?
+
+Set: over ssh, Ctrl+V asks the machine his terminal is on for the picture
+on its clipboard, and `gnosh ssh` there sends it back (`spec/DECISIONS.md`
+item 444). His: that pictures should paste into gnosh from his own
+machine. Claude's own: that it could not before, a paste through the
+terminal, ssh and tmux carrying text only; the request as an OSC of
+gnosh's own (46674) with a name from crypto/rand, wrapped for tmux's
+passthrough, which gnosh turns on for its own pane and leaves on; the
+answer as a second login with the session's own arguments, rather than a
+socket forwarded back, a shared connection, typing the picture back or
+kitty's clipboard protocol, so that his key, and its touch, is asked for
+each picture and the far side can never take one unseen; the options that
+login puts first, the flags it leaves out and the arguments with which no
+picture goes; the fixed receiving command into ~/.gnosh/incoming, whole
+or not at all; the login in a session of its own with nothing of it on
+the screen, and desktop notices for what went wrong; one picture at a
+time; the minute's wait away from the screen, its notice, Esc to stop it
+as a side question is let go, and the checks of what came; the sweep of
+what nobody waits for; and the tests, among them one through a real sshd
+and one with the real program in tmux and gnosh ssh as its client.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude
