@@ -37,7 +37,7 @@ import (
 // sent for itself, nor one a schedule, a loop or a run's first prompt
 // sent for them.
 func typedPrompt(e app.TranscriptEntry) bool {
-	return e.Kind == "prompt" && !e.Hidden && e.Source == ""
+	return e.Kind == "prompt" && agent.Prompt{Hidden: e.Hidden, Source: e.Source}.Typed()
 }
 
 // answerTurn is one turn of what came of a prompt, as the answers view
@@ -346,17 +346,200 @@ func promptsAt(entries []app.TranscriptEntry) []int {
 	return at
 }
 
-// toggleAnswers opens the answers view, goes over to it from the
-// transcript view, or closes it.
+// toggleAnswers shows the answer to the person's last prompt: in the
+// multiplexer's own history where gnosh runs in one, else in the answers
+// view; from the transcript view it goes over to the answers view, and in
+// the answers view it closes it.
 func (s *session) toggleAnswers() {
 	switch {
-	case s.view == nil:
-		s.openAnswers()
-	case s.view.answers:
+	case s.view != nil && s.view.answers:
 		s.closeView()
-	default:
+	case s.view != nil:
 		s.switchView(true)
+	case s.agents == nil && s.panel == nil && s.jumpToAnswer():
+		// Shown in the multiplexer's own history.
+	default:
+		s.openAnswers()
 	}
+}
+
+// copyAnswer puts the answer to the prompt the answers view is at on the
+// person's clipboard, as the model wrote it: the last words of each turn
+// under that prompt, the turn it began first. It is for an answer longer
+// than the screen, which the terminal's own selection cannot take whole.
+func (s *session) copyAnswer() {
+	v := s.view
+	tr, ok := s.c.(transcriber)
+	if v == nil || !ok {
+		return
+	}
+	entry := -1
+	top, end := v.p.Top(), v.p.Back() == 0
+	for i, row := range v.prompts {
+		if (row <= top || end) && i < len(v.at) {
+			entry = v.at[i]
+		}
+	}
+	if entry < 0 && len(v.at) > 0 {
+		entry = v.at[0]
+	}
+	for _, a := range answerAsks(tr.Transcript()) {
+		if a.at != entry {
+			continue
+		}
+		var parts []string
+		for _, t := range a.turns {
+			if len(t.words) > 0 {
+				parts = append(parts, t.words[len(t.words)-1])
+			}
+		}
+		if len(parts) == 0 {
+			s.flash("That prompt has no answer in words to copy.")
+			return
+		}
+		words := strings.Join(parts, "\n\n")
+		if err := s.host.copy(words); err != nil {
+			s.flash("The answer could not be copied: " + err.Error())
+			return
+		}
+		s.flash("Copied the answer: " + count(len([]rune(words)), "character", "characters") + ".")
+		return
+	}
+}
+
+// muxPane is the pane of the terminal multiplexer gnosh runs in (tmux).
+// It keeps the conversation's rows as gnosh drew them, and shows them
+// scrolled back in its own copy mode, where the person selects, copies
+// and scrolls as they do anywhere in it (Jae, 13 December 2026, of the
+// answers view on a machine at home: "i can't select.. and i should be
+// able to scroll to that part of the thread... and i should also be able
+// to copy paste from ctrl-q").
+type muxPane interface {
+	// history is every row the pane keeps, oldest first and the rows of
+	// its screen last, and how many of them are above the screen.
+	history() (rows []string, above int, err error)
+	// scrollBack shows the pane in its copy mode, back rows from the end
+	// of its history, with note on the multiplexer's status line.
+	scrollBack(back int, note string) error
+}
+
+// jumpNote is what tmux's status line says when Ctrl+Q has scrolled the
+// conversation back to the answer.
+const jumpNote = "The answer to your last prompt. Select to copy; q or Esc goes back to gnosh."
+
+// jumpToAnswer scrolls the multiplexer gnosh runs in back to the answer
+// to the person's last prompt, in the conversation itself, and reports
+// whether it did. The prompt is found as gnosh drew it, its first row
+// starting with the prompt mark and its first words; the answer, the
+// first row after it that starts with the first words of the model's
+// last words to it. The prompt goes to the top when the answer starts in
+// the top third of the screen under it, else the row over the answer
+// does. Outside a multiplexer, before any prompt of the person's, or
+// when the rows have left its history, it does nothing.
+func (s *session) jumpToAnswer() bool {
+	mp := s.host.mux()
+	tr, ok := s.c.(transcriber)
+	if mp == nil || !ok {
+		return false
+	}
+	entries := tr.Transcript()
+	asks := answerAsks(entries)
+	if len(asks) == 0 {
+		return false
+	}
+	a := asks[len(asks)-1]
+	typed := ""
+	if texts := blockTexts(entries[a.at].Message); len(texts) > 0 {
+		typed = texts[0]
+	}
+	rows, above, err := mp.history()
+	if err != nil || len(rows) == 0 {
+		return false
+	}
+	// The live region's rows, at the bottom, are not the conversation.
+	end := max(len(rows)-s.liveHeight, 0)
+	p := promptRow(rows[:end], s.th.PromptMark, typed)
+	if p < 0 {
+		return false
+	}
+	top := p
+	if words := answerWords(a); words != "" {
+		if r := answerRow(rows[:end], p+1, s.answerKey(words)); r >= 0 && r-p > s.rows/3 {
+			top = max(p, r-1)
+		}
+	}
+	if err := mp.scrollBack(max(above-top, 0), jumpNote); err != nil {
+		return false
+	}
+	return true
+}
+
+// answerWords are the model's last words to a prompt of the person's: of
+// the turn their prompt began, or of the first turn after it that has
+// any.
+func answerWords(a answerAsk) string {
+	for _, t := range a.turns {
+		if len(t.words) > 0 {
+			return t.words[len(t.words)-1]
+		}
+	}
+	return ""
+}
+
+// answerKey is what the first row of words starts with as gnosh draws
+// them: their first line laid out as the answer is, without its look.
+func (s *session) answerKey(words string) string {
+	md := markdown.New(markdown.Options{Width: max(s.cols, 20), Profile: s.th.Profile, Theme: s.th.Markdown, Metrics: s.m})
+	for _, l := range append(md.Write(words), md.Close()...) {
+		if k := squeeze(text.Strip(l)); k != "" {
+			return k
+		}
+	}
+	return ""
+}
+
+// squeeze is a row as rows are matched: its runs of blanks made one space,
+// and none at either end.
+func squeeze(row string) string { return strings.Join(strings.Fields(row), " ") }
+
+// keyRunes is how much of a row's start is matched: enough to tell rows
+// apart, little enough to fit on the first row however the terminal's
+// width has changed since.
+const keyRunes = 24
+
+// startsWith reports whether row starts with the first keyRunes
+// characters of key, both squeezed.
+func startsWith(row, key string) bool {
+	if r := []rune(key); len(r) > keyRunes {
+		key = string(r[:keyRunes])
+	}
+	return key != "" && strings.HasPrefix(squeeze(row), key)
+}
+
+// promptRow is the last row that starts as a prompt of typed was drawn:
+// the prompt mark, then the first words of its first line; or -1.
+func promptRow(rows []string, mark, typed string) int {
+	first, _ := firstLine(typed)
+	key := squeeze(mark + first)
+	if first == "" {
+		return -1
+	}
+	for i := len(rows) - 1; i >= 0; i-- {
+		if startsWith(rows[i], key) {
+			return i
+		}
+	}
+	return -1
+}
+
+// answerRow is the first row from from on that starts with key, or -1.
+func answerRow(rows []string, from int, key string) int {
+	for i := from; i < len(rows); i++ {
+		if startsWith(rows[i], key) {
+			return i
+		}
+	}
+	return -1
 }
 
 // openAnswers takes the screen for the answers view, at the last prompt
@@ -402,6 +585,7 @@ func (s *session) switchView(answers bool) {
 		}
 	}
 	v.answers = answers
+	s.keep(v.p.SetMouse(!answers))
 	s.refreshView(true)
 	if len(v.prompts) == 0 {
 		s.dirty = true

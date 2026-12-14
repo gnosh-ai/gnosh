@@ -71,8 +71,10 @@ type Terminal struct {
 
 	// screen says a Panel has the whole screen: the alternate screen,
 	// with mouse reporting on and the line wrapping off (noteScreen). It
-	// is read without the lock by RestoreOnPanic.
-	screen atomic.Bool
+	// is read without the lock by RestoreOnPanic. quietMouse says that
+	// panel wants no mouse reports (Panel.SetMouse).
+	screen     atomic.Bool
+	quietMouse atomic.Bool
 }
 
 // requests are what other goroutines ask of the reader.
@@ -256,7 +258,25 @@ func (t *Terminal) CopyToClipboard(text string) error {
 // from outside, an editor) gives the screen back too, and takes it again
 // with the terminal. They were left on: the shell ran on the alternate
 // screen with every click typed into it (the TUI review of 2026-11-19).
-func (t *Terminal) noteScreen(taken bool) { t.screen.Store(taken) }
+func (t *Terminal) noteScreen(taken bool) {
+	t.screen.Store(taken)
+	if !taken {
+		t.quietMouse.Store(false)
+	}
+}
+
+// noteQuietMouse is told by a Panel that has the screen whether it wants
+// the mouse reported, so that taking the terminal back keeps it so.
+func (t *Terminal) noteQuietMouse(quiet bool) { t.quietMouse.Store(quiet) }
+
+// screenOnNow is what takes the whole screen back for the Panel that has
+// it: without mouse reports when it wants none.
+func (t *Terminal) screenOnNow() string {
+	if t.quietMouse.Load() {
+		return altScreenOn + AutoWrapOff + altScrollOn
+	}
+	return screenOn
+}
 
 // leave gives the terminal up: modes off, settings as they were found.
 // The caller holds t.mu.
@@ -291,7 +311,7 @@ func (t *Terminal) enter() error {
 	t.raw = true
 	seq := t.modes.on()
 	if t.screen.Load() {
-		seq = screenOn + seq
+		seq = t.screenOnNow() + seq
 	}
 	if seq != "" {
 		if _, err := t.out.WriteString(seq); err != nil {

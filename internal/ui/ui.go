@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -1155,6 +1156,66 @@ func (u *UI) openView(cols, rows int) (*term.Panel, error) {
 		return nil, errors.New("there is no terminal to draw on")
 	}
 	return term.OpenView(u.t, cols, rows, u.m.Width, u.caps.SynchronizedOutput)
+}
+
+// mux is the tmux pane gnosh runs in, as TMUX and TMUX_PANE name it, or
+// nil: outside tmux, or on a terminal a test opened.
+func (u *UI) mux() muxPane {
+	if u.o.Open != nil || u.env == nil || u.env("TMUX") == "" || u.env("TMUX_PANE") == "" {
+		return nil
+	}
+	return tmuxPane{pane: u.env("TMUX_PANE")}
+}
+
+// tmuxPane is a tmux pane, reached with the tmux command: on the server
+// TMUX names, or on the socket named sock (tmux -L, for tests).
+type tmuxPane struct{ pane, sock string }
+
+// tmuxWait bounds each tmux command: a server that does not answer
+// leaves Ctrl+Q to the answers view.
+const tmuxWait = 2 * time.Second
+
+// run runs tmux with args and returns what it printed.
+func (p tmuxPane) run(args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), tmuxWait)
+	defer cancel()
+	if p.sock != "" {
+		args = append([]string{"-L", p.sock}, args...)
+	}
+	out, err := exec.CommandContext(ctx, "tmux", args...).Output()
+	return string(out), err
+}
+
+// history is every row the pane keeps, its history and then its screen,
+// with how many are history, read in one command so that the two agree.
+func (p tmuxPane) history() ([]string, int, error) {
+	out, err := p.run("capture-pane", "-p", "-t", p.pane, "-S", "-", "-E", "-", ";",
+		"display-message", "-p", "-t", p.pane, "#{history_size}")
+	if err != nil {
+		return nil, 0, err
+	}
+	rows := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+	above, err := strconv.Atoi(strings.TrimSpace(rows[len(rows)-1]))
+	if err != nil || len(rows) < 2 {
+		return nil, 0, fmt.Errorf("tmux did not say how long the pane's history is: %q", rows[len(rows)-1])
+	}
+	return rows[:len(rows)-1], above, nil
+}
+
+// scrollBack puts the pane in tmux's copy mode, back rows from the end of
+// its history (goto-line counts back from there), says note on tmux's
+// status line, and leaves copy mode when the person scrolls back down to
+// the end (-e). A tmux without display-message -d (before 3.2) is asked
+// again without the note.
+func (p tmuxPane) scrollBack(back int, note string) error {
+	args := []string{"copy-mode", "-e", "-t", p.pane, ";", "send-keys", "-t", p.pane, "-X", "goto-line", strconv.Itoa(back)}
+	if note != "" {
+		if _, err := p.run(append(args, ";", "display-message", "-d", "6000", "-t", p.pane, note)...); err == nil {
+			return nil
+		}
+	}
+	_, err := p.run(args...)
+	return err
 }
 
 func (u *UI) size() (cols, rows int, ok bool) {

@@ -105,7 +105,7 @@ func (s *session) handle(ev any) {
 		case !ev.Prompt.Hidden:
 			s.awayTurn = false
 		}
-		if !ev.Prompt.Hidden && ev.Prompt.Source == "" {
+		if ev.Prompt.Typed() {
 			s.asked, s.buried = true, false
 		}
 		s.prompt(ev)

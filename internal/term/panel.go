@@ -55,7 +55,10 @@ type Panel struct {
 	shown  []string // what each row of the screen shows now
 	cursor string   // where the cursor was last put, as written
 	open   bool
-	buf    []byte // what must go out first: a whole clear of the screen
+	// quiet says the terminal is not to report the mouse while the panel
+	// has the screen (SetMouse), so that its own selection works there.
+	quiet bool
+	buf   []byte // what must go out first: a whole clear of the screen
 }
 
 // The panel's size, and how much of the past it keeps.
@@ -81,7 +84,12 @@ const (
 	// (mode 1006), which the decoder reads as Mouse events.
 	mouseOn  = "\x1b[?1000h\x1b[?1006h"
 	mouseOff = "\x1b[?1006l\x1b[?1000l"
-	clearAll = "\x1b[H\x1b[2J"
+	// altScrollOn asks a terminal that does not report the mouse to send
+	// the wheel as arrow keys on the alternate screen (xterm's mode
+	// 1007); Apple's Terminal and iTerm2 do so unasked.
+	altScrollOn  = "\x1b[?1007h"
+	altScrollOff = "\x1b[?1007l"
+	clearAll     = "\x1b[H\x1b[2J"
 	// screenOn and screenOff take the whole screen and give it back, as
 	// the Terminal writes them for a Panel when the terminal is given up
 	// and taken back (Terminal.noteScreen).
@@ -95,6 +103,35 @@ const (
 // the whole screen is taken and given back, it gives it back too whenever
 // the terminal is given up.
 type screenNoter interface{ noteScreen(taken bool) }
+
+// mouseNoter is a Terminal told that the panel which has the screen wants
+// no mouse reports, so that when it takes the terminal back (after Ctrl+Z,
+// an editor) it does not turn them on again.
+type mouseNoter interface{ noteQuietMouse(quiet bool) }
+
+// SetMouse turns the terminal's mouse reports on or off while the panel
+// has the screen. Off, the terminal's own selection works on what the
+// panel shows (inside tmux, tmux's), and a terminal that turns the wheel
+// into arrow keys on a whole screen (Apple's Terminal and iTerm2 do, and
+// xterm when asked, mode 1007) still scrolls it. It is on when a panel
+// opens.
+func (p *Panel) SetMouse(on bool) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.open || p.quiet == !on {
+		return nil
+	}
+	p.quiet = !on
+	if n, ok := p.out.(mouseNoter); ok {
+		n.noteQuietMouse(p.quiet)
+	}
+	seq := mouseOn + altScrollOff
+	if p.quiet {
+		seq = mouseOff + altScrollOn
+	}
+	_, err := io.WriteString(p.out, seq)
+	return err
+}
 
 // PanelFits reports whether a terminal of cols columns takes a panel.
 func PanelFits(cols int) bool { return cols >= PanelMinCols }
@@ -373,7 +410,11 @@ func (p *Panel) Close() ([]string, error) {
 		return nil, nil
 	}
 	p.open = false
-	_, err := io.WriteString(p.out, mouseOff+ShowCursor+AutoWrapOn+altScreenOff)
+	seq := mouseOff + ShowCursor + AutoWrapOn + altScreenOff
+	if p.quiet {
+		seq = altScrollOff + seq
+	}
+	_, err := io.WriteString(p.out, seq)
 	if n, ok := p.out.(screenNoter); ok {
 		n.noteScreen(false)
 	}

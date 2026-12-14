@@ -2,6 +2,7 @@ package ui
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -81,14 +82,29 @@ func TestAnswersView(t *testing.T) {
 	}
 	g.viewLacks("> fix the test")
 	g.viewHas("your prompt 2 of 2", "> and the docs?", "▸ Read 1 file · 2m 00s", "The docs said nothing of it, so I added a line.",
-		"on its own, while you were away", "Kept at it: nothing more to do.", "answers · q goes back")
+		"on its own, while you were away", "Kept at it: nothing more to do.", "answers · q goes back · c copies it")
 	g.viewLacks("Reading the docs.", "README.md", "# The project")
+	// It leaves the mouse to the terminal, so that its own selection (and
+	// tmux's) works there (Jae, 13 December 2026: "i can't select..").
+	if g.scr.Mode(1000) {
+		t.Error("the answers view has the terminal report the mouse")
+	}
 
 	// { goes to the prompt before.
 	g.keys(`"{"`)
 	g.viewHas("your prompt 1 of 2", "> fix the test", "▸ Ran 1 command, edited 1 file · 3m 00s", "The test passes now: the fixture was stale.",
 		"A background command ended: make build", "The build is green too.")
 	g.viewLacks("Running the tests.", "go test", "FAIL: TestFixture", "The frame line", "Where this session runs", "exit status 0")
+
+	// c copies the answer to that prompt whole, as the model wrote it: the
+	// last words of each of its turns.
+	g.keys(`"c"`)
+	if n := len(g.copied); n == 0 || g.copied[n-1] != "The test passes now: the fixture was stale.\n\nThe build is green too." {
+		t.Errorf("c copied %q", g.copied)
+	}
+	g.viewHas("Copied the answer: 68 characters.")
+	// (The row names the keys again once the word has been read.)
+	g.wait(5 * time.Second)
 
 	// Ctrl+E: every word the model wrote; again, its last words only.
 	g.keys(`<Ctrl+E>`)
@@ -102,12 +118,18 @@ func TestAnswersView(t *testing.T) {
 		t.Fatal("Ctrl+O in the answers view did not go over to the transcript")
 	}
 	g.viewHas("> fix the test", "▸ Bash", `"command": "go test ./..."`, "Ctrl+Q answers only")
+	if !g.scr.Mode(1000) {
+		t.Error("the transcript view no longer reports the mouse")
+	}
 	// Ctrl+Q there: the answers, at the same prompt.
 	g.keys(`<Ctrl+Q>`)
 	if v := g.s.view; v == nil || !v.answers {
 		t.Fatal("Ctrl+Q in the transcript did not go over to the answers")
 	}
 	g.viewHas("your prompt 1 of 2", "> fix the test")
+	if g.scr.Mode(1000) {
+		t.Error("going back to the answers view left the mouse reported")
+	}
 	// Ctrl+Q again gives the screen back.
 	g.keys(`<Ctrl+Q>`)
 	if g.s.view != nil || g.scr.Mode(1000) {
@@ -275,4 +297,100 @@ func TestWokeBy(t *testing.T) {
 			t.Errorf("wokeBy(%q, %q) = %q, want %q", c.source, c.words, got, c.want)
 		}
 	}
+}
+
+// jumpTurn plays, and puts in the session's file, a prompt of the
+// person's, a turn that reads a file and then answers, and a turn
+// something else woke that writes enough to push it all off the screen.
+// far puts the answer far under the prompt.
+func jumpTurn(g *rig, far bool) {
+	read := map[string]any{"file_path": "/p/fixture_test.go"}
+	at := time.Date(2026, 12, 14, 6, 40, 0, 0, time.Local)
+	g.keys(`"fix the test" <Enter>`).start()
+	looking := "Looking at the test first."
+	if far {
+		looking = strings.Repeat("Looking at the test first.\n\n", 4)
+	}
+	g.ev(said(looking+"\n"), toolCall("c1", "Read"), replyEnd(core.StopToolUse), toolStart("c1", "Read", read))
+	g.ev(toolEnd("c1", "Read", read, core.ToolResult{Content: []core.Block{core.Text("x\n")}}, 0))
+	g.ev(request(2), said("The test passes now: the fixture was stale.\n"), replyEnd(core.StopEndTurn), turnEnd(agent.EndCompleted), idle())
+	var woke strings.Builder
+	for i := range 30 {
+		fmt.Fprintf(&woke, "build step %d\n\n", i)
+	}
+	g.ev(busy(), turnStart(), request(1), said(woke.String()), replyEnd(core.StopEndTurn), turnEnd(agent.EndCompleted), idle())
+	g.c.mu.Lock()
+	g.c.trans = []app.TranscriptEntry{
+		{Kind: "prompt", Time: at, Turn: "t1", Message: core.UserText("fix the test")},
+		answerReply(at, "t1", core.Text(looking), core.ToolUse("c1", "Read", json.RawMessage(`{"file_path":"/p/fixture_test.go"}`))),
+		answerResult(at, "t1", "c1", "x", false),
+		answerReply(at, "t1", core.Text("The test passes now: the fixture was stale.")),
+		{Kind: "notice", Time: at, Source: "task-notification", Message: core.UserText("<gnosh>A background command has ended: make.</gnosh>")},
+		answerReply(at, "t2", core.Text(woke.String())),
+	}
+	g.c.mu.Unlock()
+}
+
+// In tmux, Ctrl+Q scrolls the conversation itself back to the answer, in
+// tmux's copy mode, where the person selects, copies and scrolls as
+// anywhere in it (Jae, 13 December 2026: "i can't select.. and i should be
+// able to scroll to that part of the thread... and i should also be able
+// to copy paste from ctrl-q"). With the answer close under the prompt,
+// the prompt goes to the top; tmux's status line says how to go back.
+func TestCtrlQScrollsTmuxToTheAnswer(t *testing.T) {
+	g := newRig(t, 80, 24, text.NoColor)
+	g.tmux = true
+	jumpTurn(g, false)
+	g.keys(`<Ctrl+Q>`)
+	if g.s.view != nil || len(g.backs) != 1 {
+		t.Fatalf("Ctrl+Q in tmux: view %v, scrolled back %v", g.s.view != nil, g.backs)
+	}
+	rows, above, _ := rigMux{g}.history()
+	top := above - g.backs[0]
+	if top < 0 || top >= len(rows) || !strings.HasPrefix(rows[top], "> fix the test") {
+		t.Fatalf("the top row is %d of %d, want the prompt's:\n%s", top, len(rows), strings.Join(rows, "\n"))
+	}
+	if g.muxNote != jumpNote {
+		t.Errorf("tmux was told %q", g.muxNote)
+	}
+}
+
+// With the answer far under the prompt, the row over the answer goes to
+// the top, so that the answer is what shows.
+func TestCtrlQScrollsTmuxToAFarAnswer(t *testing.T) {
+	g := newRig(t, 80, 12, text.NoColor)
+	g.tmux = true
+	jumpTurn(g, true)
+	g.keys(`<Ctrl+Q>`)
+	if len(g.backs) != 1 {
+		t.Fatalf("Ctrl+Q in tmux scrolled back %v", g.backs)
+	}
+	rows, above, _ := rigMux{g}.history()
+	top := above - g.backs[0]
+	if top+1 >= len(rows) || !strings.HasPrefix(rows[top+1], "The test passes now") {
+		t.Fatalf("the top row is %d, want the row over the answer:\n%s", top, strings.Join(rows, "\n"))
+	}
+}
+
+// When tmux's history no longer holds the prompt, Ctrl+Q opens the
+// answers view instead; outside tmux it always does.
+func TestCtrlQWithoutThePromptInTmux(t *testing.T) {
+	g := newRig(t, 80, 12, text.NoColor)
+	g.free = true
+	g.tmux = true
+	jumpTurn(g, false)
+	g.c.mu.Lock()
+	g.c.trans[0].Message = core.UserText("a prompt the screen never showed")
+	g.c.mu.Unlock()
+	g.keys(`<Ctrl+Q>`)
+	if len(g.backs) != 0 || g.s.view == nil || !g.s.view.answers {
+		t.Fatalf("scrolled back %v, view open %v", g.backs, g.s.view != nil)
+	}
+}
+
+// The status line names Ctrl+Q always (Jae, 13 December 2026: "ctrl-q
+// should be in the helper text below").
+func TestCtrlQOnTheStatusLine(t *testing.T) {
+	g := newRig(t, 120, 20, text.NoColor)
+	g.viewHas("Ctrl+Q last answer")
 }

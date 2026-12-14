@@ -8300,3 +8300,49 @@ or kept with the reason said (27).
     (pictureTransport, loginTransport today), so that another way, such as
     the session's own connection shared, can take its place without
     touching the rest.
+
+445. **In tmux, Ctrl+Q scrolls the conversation itself back to the
+    answer; the answers view leaves the mouse to the terminal; the status
+    line names Ctrl+Q.** Jae, 13 December 2026, of the answers view (item
+    442) on a machine at home: "i can't select.. and i should be able to
+    scroll to that part of the thread... and i should also be able to copy
+    paste from ctrl-q", and then "ctrl-q should be in the helper text
+    below". The view had the terminal report the mouse, as the transcript
+    view does (item 49), so in tmux a drag went to gnosh, which selects
+    nothing, and the wheel scrolled the view, which holds answers, not the
+    thread. His machines run gnosh in tmux, which keeps the conversation's
+    rows as gnosh drew them. The ruling: where TMUX and TMUX_PANE say gnosh
+    runs in tmux, Ctrl+Q reads the pane's history (capture-pane, with
+    history_size in the same command), finds the last row drawn as the
+    person's last prompt (the prompt mark and the first 24 characters of
+    its first line) and after it the first row that starts as the model's
+    last words to it are drawn, and puts the pane in tmux's copy mode
+    (copy-mode -e, then goto-line, which counts back from the end of the
+    history) with the prompt at the top, or the row over the answer when
+    the answer would start below the top third of the screen. tmux's
+    status line says "The answer to your last prompt. Select to copy; q or
+    Esc goes back to gnosh." There selecting, copying (tmux's own, to the
+    person's machine through OSC 52) and scrolling are tmux's, as anywhere
+    in the conversation, and scrolling down to the end leaves copy mode.
+    Outside tmux, while the side panel has the screen, or when the rows
+    have left tmux's history (its history-limit), Ctrl+Q opens the answers
+    view as before. The answers view no longer has the terminal report the
+    mouse (term.Panel.SetMouse, which the terminal keeps through Ctrl+Z),
+    so the terminal's own selection works on it, and the wheel scrolls it
+    where the terminal sends arrow keys on a whole screen (Apple's Terminal
+    and iTerm2 do; xterm when asked, mode 1007, which the view asks for).
+    In it, c copies the answer to the prompt in view whole, each turn's
+    last words as the model wrote them, for an answer longer than the
+    screen, and the key row says what was copied. The transcript view keeps
+    the mouse, as Claude Code's does. The status line ends with "Ctrl+Q last
+    answer", the first of its parts to go where the line is short of room.
+    Weighed against: a full screen of gnosh's own scrolled to the answer
+    (the selection would be gnosh's to build, and what it shows would not
+    be the thread); writing the answer again at the bottom (a copy in the
+    thread each time, the noise of item 442); the terminal's marks (Apple's
+    Terminal has no sequence that sets one, and iTerm2's is its own). What
+    it costs: in copy mode the keys are tmux's until the person leaves it;
+    a prompt that began with a paste is drawn folded and is not found, so
+    the answers view opens; and each Ctrl+Q reads the pane's whole history.
+    Tested on a tmux server of the test's own (GNOSH_TMUX=1): the row asked
+    for stands at the top of tmux's view.

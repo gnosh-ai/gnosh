@@ -52,6 +52,9 @@ type host interface {
 	// transcript view (transcript.go).
 	openPanel(cols, rows int) (*term.Panel, error)
 	openView(cols, rows int) (*term.Panel, error)
+	// mux is the pane of the terminal multiplexer gnosh runs in (tmux),
+	// or nil outside one (answers.go).
+	mux() muxPane
 }
 
 // screen is what a session draws on: the terminal's own scrollback
@@ -403,6 +406,10 @@ type session struct {
 	// and the prompt box: the empty box then names Ctrl+Q, which shows
 	// the answer (answers.go).
 	asked, buried bool
+	// liveHeight is how many rows the live region took when it was last
+	// drawn: the bottom rows of the screen, which are not the
+	// conversation.
+	liveHeight int
 
 	// done says the session is over; code is the exit code and why the
 	// reason, in the SessionEnd hooks' words. restarting says it ends for
@@ -689,6 +696,7 @@ func (s *session) frame() {
 		s.keep(s.panel.SetPanel(s.panelLines(s.panel.TextWidth())))
 	}
 	lines, row, col, joined := s.compose()
+	s.liveHeight = len(lines)
 	if j, ok := s.r.(joiner); ok {
 		j.SetJoined(joined)
 	}

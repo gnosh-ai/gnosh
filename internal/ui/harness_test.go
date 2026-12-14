@@ -72,7 +72,13 @@ type rig struct {
 	editor     func(string) (string, error)
 	// editedFiles are the files opened in the editor, in order.
 	editedFiles []string
-	files       map[string][]fileEntry
+	// tmux says the session runs in a stand-in for tmux, whose history is
+	// the emulated terminal's; backs are how far back each Ctrl+Q
+	// scrolled it, and muxNote what it said last.
+	tmux    bool
+	backs   []int
+	muxNote string
+	files   map[string][]fileEntry
 }
 
 // stamp is where every rig's clock starts.
@@ -1017,4 +1023,31 @@ func (c *controls) TakePicture(ctx context.Context, req app.PictureRequest) (str
 		return "", app.ErrPictureNotCame
 	}
 	return c.take(ctx, req)
+}
+
+// mux is the stand-in for tmux when the test asks for one (g.tmux).
+func (g *rig) mux() muxPane {
+	if !g.tmux {
+		return nil
+	}
+	return rigMux{g}
+}
+
+// rigMux is a tmux stand-in: its history is the emulated terminal's
+// scrollback and then its screen, as tmux keeps a pane's.
+type rigMux struct{ g *rig }
+
+func (m rigMux) history() ([]string, int, error) {
+	above := m.g.scr.Scrollback()
+	rows := append(append([]string(nil), above...), m.g.scr.Lines()...)
+	for i, l := range rows {
+		rows[i] = seen(l)
+	}
+	return rows, len(above), nil
+}
+
+func (m rigMux) scrollBack(back int, note string) error {
+	m.g.backs = append(m.g.backs, back)
+	m.g.muxNote = note
+	return nil
 }

@@ -1083,6 +1083,29 @@ as a side question is let go, and the checks of what came; the sweep of
 what nobody waits for; and the tests, among them one through a real sshd
 and one with the real program in tmux and gnosh ssh as its client.
 
+On 13 December 2026, of the answers view (Ctrl+Q) in his chat on a
+machine at home, an hour after it was released:
+
+> i can't select.. and i should be able to scroll to that part of the thread... and i should also be able to copy paste from ctrl-q
+
+> also ctrl-q should be in the helper text below... also look at clipboard... sometimes i get this massive newline whitespace...
+
+Set: in tmux, Ctrl+Q scrolls the conversation itself back to the answer
+in tmux's copy mode; the answers view leaves the mouse to the terminal
+and copies an answer whole with c; the status line names Ctrl+Q
+(`spec/DECISIONS.md` item 445). His: selecting, scrolling to that part of
+the thread, copying from it, and Ctrl+Q in the line below. Claude's own:
+that his machines run gnosh in tmux, whose history holds the thread as
+drawn, so tmux's copy mode is the way to it; finding the prompt and the
+answer by the rows as drawn, the first 24 characters of each; the prompt
+at the top unless the answer would start below the top third; tmux's
+status line note; the fall back to the answers view; the mouse left to
+the terminal there, with the wheel as arrow keys (mode 1007); c for an
+answer longer than the screen; "Ctrl+Q last answer" on the status line,
+the first of its parts to go where the line is short of room; and the
+tests, one of them on a real tmux server. The whitespace he saw waits on
+a picture of it.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

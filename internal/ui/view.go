@@ -1062,6 +1062,13 @@ func (s *session) statusLine(width int) string {
 	if s.detail {
 		segs = append(segs, segment{"detail on", th.Status, 40})
 	}
+	// The key that shows the answer to the last prompt, always (Jae, 13
+	// December 2026: "ctrl-q should be in the helper text below"). It is
+	// the first to go where the line is short of room: the state of the
+	// session comes first.
+	if k := s.keyHint("app:toggleAnswers", "Ctrl+Q"); k != "" {
+		segs = append(segs, segment{k + " last answer", th.Status, 35})
+	}
 
 	sep := s.m.Width(th.Sep)
 	for {

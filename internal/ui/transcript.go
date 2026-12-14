@@ -118,6 +118,10 @@ func (s *session) openViewAs(answers bool) {
 		return
 	}
 	s.view = &transcriptView{p: p, panel: panel, answers: answers}
+	if answers {
+		// The terminal's own selection, and tmux's, work on it (answers.go).
+		s.keep(p.SetMouse(false))
+	}
 	s.r = &s.view.held
 	s.termCols, s.rows = cols, rows
 	s.refreshView(true)
@@ -177,6 +181,8 @@ func (s *session) viewInput(ev term.Event) {
 			}
 		case k.Is('q', term.ModCtrl):
 			s.toggleAnswers()
+		case v.answers && typedRune(k, 'c'):
+			s.copyAnswer()
 		case k.IsKey(term.KeyUp, 0), typedRune(k, 'k'):
 			v.p.Scroll(1)
 		case k.IsKey(term.KeyDown, 0), typedRune(k, 'j'), k.IsKey(term.KeyEnter, 0):
@@ -292,7 +298,13 @@ func (s *session) viewFrame() {
 	th := &s.th
 	cols, _ := v.p.Size()
 	if v.answers {
-		s.keep(v.p.SetLive([]string{fit(s.m, th.Quiet.Render(strings.Join(s.answersKeys(), th.Sep)), cols)}, -1, 0))
+		row := th.Quiet.Render(strings.Join(s.answersKeys(), th.Sep))
+		if s.hint != "" && s.now().Before(s.hintUntil) {
+			// What a key just did (c copied the answer) is said here,
+			// where the box's hint line is out of sight.
+			row = th.Hint.Render(oneLine(s.hint))
+		}
+		s.keep(v.p.SetLive([]string{fit(s.m, row, cols)}, -1, 0))
 		return
 	}
 	parts := []string{"transcript"}
@@ -329,7 +341,7 @@ func (s *session) answersKeys() []string {
 	if k := s.keyHint("transcript:exit", "q"); k != "" {
 		parts = append(parts, k+" goes back")
 	}
-	parts = append(parts, "{ } your prompts")
+	parts = append(parts, "c copies it", "{ } your prompts")
 	if k := s.keyHint("app:toggleTranscript", "Ctrl+O"); k != "" {
 		parts = append(parts, k+" everything")
 	}
