@@ -2,11 +2,11 @@ gnosh improve
 
   gnosh's work on itself: its state, or a run now. With nothing after it, or
   status, says whether gnosh's work on itself is on, when it last ran and what
-  it spent today. run does a run now: a fix proposed, then the open improve
-  pull requests reviewed and merged where this machine may. propose and merge
-  do one part. log lists the last runs. set saves improve options as
-  key=value, as /config does. It is set with the improve options of gnosh.json
-  (spec/DECISIONS.md item 443).
+  its audits spent today. run does a run now: a fix proposed by this machine's
+  own model, then the open improve pull requests audited and merged where this
+  machine may. propose and merge do one part. log lists the last runs. set
+  saves improve options as key=value, a list as a,b,c, as /config does. It is
+  set with the improve options of gnosh.json (spec/DECISIONS.md item 443).
 
   Not built yet in this build of gnosh: typing it stops with a message that
   says so.

@@ -19,19 +19,25 @@ import (
 // The tests of gnosh's work on itself (spec/DECISIONS.md item 443), its
 // settings, prices, book and digest.
 
-// settings are the settings of a machine that proposes and merges.
+// settings are the settings of a machine that proposes with its own model
+// and merges what an audit passes.
 func settings(t *testing.T) Settings {
+	key := filepath.Join(t.TempDir(), "anthropic-review-key")
+	require.NoError(t, os.WriteFile(key, []byte("sk-ant-test-key\n"), 0o600))
 	return Settings{
 		On: true, Every: 4 * time.Hour, Budget: 100,
-		Models:  []string{"claude-opus-5-5", "claude-fable-5-2"},
-		Propose: "anthropic/claude-opus-5-5", Review: "claude-fable-5-2",
+		Models:  []string{"glm-5.3-flash"},
+		Propose: "glm/glm-5.3-flash", Slot: 5,
+		Review: "claude-opus-5-5", ReviewKey: key,
 		Merge: true, Repo: "gnosh-ai/gnosh", Source: t.TempDir(), CI: "devbox", CIAddr: "root@203.0.113.9",
 	}
 }
 
-// The allowlist decides who proposes and who merges: a machine on a model
-// that is not on it does neither, a fix is reviewed by another model than
-// wrote it, and nothing is merged untested.
+// The machine's own model proposes, and only one on the allowlist: a
+// hosted model would carry the sessions off the machine, and a model off
+// the list (a machine that cannot do it right) proposes nothing. The audit
+// is a priced Anthropic model with a key of its own, and nothing is merged
+// untested.
 func TestSettingsProblems(t *testing.T) {
 	s := settings(t)
 	propose, merge := s.Problems()
@@ -39,15 +45,29 @@ func TestSettingsProblems(t *testing.T) {
 	require.Empty(t, merge)
 
 	qwen := s
-	qwen.Propose, qwen.Review = "local/qwen3.8-27b", "local/qwen3.8-27b"
-	propose, merge = qwen.Problems()
-	require.Contains(t, strings.Join(propose, "\n"), `improvePropose "local/qwen3.8-27b" is not on improveModels`)
-	require.Contains(t, strings.Join(merge, "\n"), `improveReview "local/qwen3.8-27b" is not on improveModels`)
+	qwen.Propose = "local/qwen3.8-27b"
+	propose, _ = qwen.Problems()
+	require.Equal(t, []string{`improvePropose "local/qwen3.8-27b" is not on improveModels [glm-5.3-flash]`}, propose)
 
-	same := s
-	same.Review = "claude-opus-5-5"
-	_, merge = same.Problems()
-	require.Contains(t, strings.Join(merge, "\n"), "a fix is reviewed by another")
+	hosted := s
+	hosted.Propose, hosted.Models = "claude/claude-opus-5-5", []string{"claude-opus-5-5"}
+	propose, _ = hosted.Problems()
+	require.Contains(t, strings.Join(propose, "\n"), "is a hosted model, which would carry the sessions off this machine")
+
+	none := s
+	none.Propose = ""
+	propose, _ = none.Problems()
+	require.Equal(t, []string{"improvePropose names none of this machine's models"}, propose)
+
+	local := s
+	local.Review = "glm-5.3-flash"
+	_, merge = local.Problems()
+	require.Contains(t, strings.Join(merge, "\n"), "is no Anthropic model gnosh knows the price of")
+
+	nokey := s
+	nokey.ReviewKey = filepath.Join(t.TempDir(), "missing")
+	_, merge = nokey.Problems()
+	require.Contains(t, strings.Join(merge, "\n"), "holds no key for the audits")
 
 	untested := s
 	untested.CIAddr = ""
@@ -68,30 +88,95 @@ func TestFromConfig(t *testing.T) {
 	cfg.Options.Improve.V = true
 	cfg.Options.ImproveEvery.V = 240
 	cfg.Options.ImproveBudget.V = 100
-	cfg.Options.ImproveModels = []config.ListItem{{V: "claude-opus-5-5"}}
-	cfg.Options.ImprovePropose.V = "claude-opus-5-5"
+	cfg.Options.ImproveModels = []config.ListItem{{V: "glm-5.3-flash"}}
+	cfg.Options.ImprovePropose.V = "glm/glm-5.3-flash"
+	cfg.Options.ImproveSlot.V = 5
+	cfg.Options.ImproveReview.V = "claude-opus-5-5"
+	cfg.Options.ImproveReviewKey.V = "/keys/review"
 	cfg.Options.ImproveCI.V = "devbox"
 	cfg.Options.ImprovePrivate = []config.ListItem{{V: "secret-project"}}
 	s := FromConfig(cfg)
 	require.True(t, s.On)
 	require.Equal(t, 4*time.Hour, s.Every)
 	require.Equal(t, 100.0, s.Budget)
+	require.Equal(t, 5, s.Slot)
+	require.Equal(t, "/keys/review", s.ReviewKey)
 	require.Equal(t, "root@203.0.113.9", s.CIAddr)
 	require.Equal(t, []string{"secret-project"}, s.Private)
-	require.True(t, s.Allowed("anthropic/claude-opus-5-5"))
-	require.False(t, s.Allowed("claude-fable-5-2"))
+	require.True(t, s.Allowed("glm/glm-5.3-flash"))
+	require.False(t, s.Allowed("claude-opus-5-5"))
 }
 
-// What a model's requests cost, at list prices, cache writes at the
-// one-hour price; a model with no known price at the dearest.
+// What an audit's requests cost, at list prices, cache writes at the
+// one-hour price; the machine's own model costs nothing.
 func TestCost(t *testing.T) {
 	u := Usage{Input: 1_000_000, Output: 100_000, CacheWrite: 200_000, CacheRead: 2_000_000}
 	// 4 + 2 + 0.2*8 + 2*0.2
 	require.InDelta(t, 8.0, Cost("anthropic/claude-opus-5-5", u), 1e-9)
 	// 8 + 4 + 0.2*16 + 2*0.2
 	require.InDelta(t, 15.6, Cost("claude-fable-5-2", u), 1e-9)
-	// 10 + 5 + 0.2*20 + 2*1
-	require.InDelta(t, 21.0, Cost("some/unknown-model", u), 1e-9)
+	require.Zero(t, Cost("glm/glm-5.3-flash", u))
+	require.True(t, Priced("anthropic/claude-opus-5-5"))
+	require.False(t, Priced("glm/glm-5.3-flash"))
+}
+
+// The proposing model's lane is laid over its provider for its run alone;
+// with no lane, nothing is.
+func TestSlotSettings(t *testing.T) {
+	s := settings(t)
+	require.JSONEq(t, `{"providers": {"glm": {"extraBody": {"id_slot": 5}, "sideExtraBody": {"id_slot": 5}}}}`, slotSettings(s))
+	s.Slot = -1
+	require.Empty(t, slotSettings(s))
+}
+
+// An audit's gnosh has a home, a config and a data folder of its own, with
+// one provider and the audits' key, and nothing else of the machine's: no
+// variable of the machine's environment but PATH, the temporary folder and
+// the language reaches it.
+func TestSealedAudit(t *testing.T) {
+	t.Setenv("GNOSH_CONFIG_DIR", "/the/machine/config")
+	t.Setenv("SOME_SECRET", "the machine's")
+	key := filepath.Join(t.TempDir(), "key")
+	require.NoError(t, os.WriteFile(key, []byte("  sk-ant-api03-audit \n"), 0o600))
+	env, done, err := sealedAudit(key, "claude-opus-5-5")
+	require.NoError(t, err)
+	vars := map[string]string{}
+	for _, kv := range env {
+		k, v, _ := strings.Cut(kv, "=")
+		vars[k] = v
+	}
+	require.Equal(t, "sk-ant-api03-audit", vars["ANTHROPIC_API_KEY"])
+	require.NotContains(t, vars, "SOME_SECRET")
+	home, cfg, data := vars["HOME"], vars["GNOSH_CONFIG_DIR"], vars["GNOSH_DATA_DIR"]
+	require.NotEqual(t, "/the/machine/config", cfg)
+	require.Equal(t, filepath.Dir(home), filepath.Dir(cfg))
+	require.Equal(t, filepath.Dir(home), filepath.Dir(data))
+	raw, err := os.ReadFile(filepath.Join(cfg, "gnosh.json"))
+	require.NoError(t, err)
+	var conf struct {
+		Providers map[string]map[string]any
+		Models    map[string]struct {
+			ThinkingLevels []string
+			ContextWindow  int
+		}
+		Model   string
+		Options map[string]any
+	}
+	require.NoError(t, json.Unmarshal(raw, &conf))
+	require.Equal(t, false, conf.Options["includeMachineNames"], "the audit learns neither the user nor the machine")
+	require.Len(t, conf.Providers, 1)
+	require.Equal(t, "${ANTHROPIC_API_KEY}", conf.Providers["anthropic"]["apiKey"], "the key is never written down")
+	require.Equal(t, "anthropic/claude-opus-5-5", conf.Model)
+	require.Equal(t, []string{"low", "medium", "high", "xhigh", "max"}, conf.Models["anthropic/claude-opus-5-5"].ThinkingLevels, "max is one of its levels")
+	entries, err := os.ReadDir(data)
+	require.NoError(t, err)
+	require.Empty(t, entries, "no session, no memory")
+	done()
+	_, err = os.Stat(filepath.Dir(home))
+	require.True(t, os.IsNotExist(err))
+
+	_, _, err = sealedAudit(filepath.Join(t.TempDir(), "missing"), "claude-opus-5-5")
+	require.Error(t, err)
 }
 
 // The book keeps what was spent by day, the run log keeps the last runs,
@@ -206,4 +291,41 @@ func TestReadSessions(t *testing.T) {
 	require.NotContains(t, d.Text, "the contents of a private file", "a tool's output that did not fail stays out")
 	require.NotContains(t, d.Text, "nothing new here")
 	require.Contains(t, d.Private, "fix the catalog page")
+}
+
+// gnosh improve set saves the improve options in the state file, a list as
+// a,b,c, and saves nothing when one of them is wrong or another option's.
+func TestSetOptions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	require.NoError(t, setOptions(config.OS{}, path, []string{
+		"improve=true", "improveModels=glm-5.3-flash, glm-5.4", "improvePropose=glm/glm-5.3-flash",
+		"improveSlot=6", "improveReview=claude-opus-5-5",
+	}))
+	st, probs := config.ReadState(config.OS{}, path)
+	require.Empty(t, probs)
+	require.JSONEq(t, `["glm-5.3-flash", "glm-5.4"]`, string(st.Options["improveModels"]))
+	require.JSONEq(t, `6`, string(st.Options["improveSlot"]))
+	require.JSONEq(t, `"glm/glm-5.3-flash"`, string(st.Options["improvePropose"]))
+
+	require.Error(t, setOptions(config.OS{}, path, []string{"improveSlot=lane six"}))
+	require.Error(t, setOptions(config.OS{}, path, []string{"improve=false", "model=x"}))
+	st, _ = config.ReadState(config.OS{}, path)
+	require.JSONEq(t, `true`, string(st.Options["improve"]), "nothing saved when one is wrong")
+}
+
+// A run's every request goes to the model named, in minimal mode, with
+// the lane and the effort it was given.
+func TestAgentArgs(t *testing.T) {
+	a := Agent{Dir: "/w", Model: "glm/glm-5.3-flash", Tools: "Read,Edit", Prompt: "fix it",
+		Settings: `{"providers":{}}`, Effort: "max", MaxTurns: 9, Schema: "{}"}
+	got := strings.Join(a.args("/s.md"), " ")
+	for _, want := range []string{
+		"-p --model glm/glm-5.3-flash --small-model glm/glm-5.3-flash --fallback-model glm/glm-5.3-flash",
+		"--tools Read,Edit --bare", "--permission-mode acceptEdits --permission-prompts none",
+		"--no-session-persistence --cwd /w", "--effort max", `--settings {"providers":{}}`,
+		"--max-turns 9", "--json-schema {}", "--append-system-prompt-file /s.md", "-- fix it",
+	} {
+		require.Contains(t, got, want)
+	}
+	require.True(t, strings.HasSuffix(got, "-- fix it"), "the prompt comes last")
 }

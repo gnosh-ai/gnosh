@@ -18,6 +18,17 @@ func kinds(fs []Finding) []string {
 	return out
 }
 
+// only is the findings of kind.
+func only(kind string, fs []Finding) []Finding {
+	var out []Finding
+	for _, f := range fs {
+		if f.Kind == kind {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
 const said = "Please make the inbox watcher stop waking the chat for old video work, it redeployed my site."
 
 // A run of eight words or more copied from what the sessions held is one
@@ -27,23 +38,23 @@ func TestCopied(t *testing.T) {
 	in := Input{Private: []string{said}}
 
 	in.Added = "// first line\n// The person: please make the INBOX watcher, stop waking the chat for old video work.\n"
-	fs := Check(in)
+	fs := only("copied", Check(in))
 	require.Equal(t, []string{"copied@2: please make the inbox watcher stop waking the chat for old video work"}, kinds(fs))
 
 	in.Added = "please make the inbox\nwatcher stop waking the chat"
-	require.Equal(t, []string{"copied@1: please make the inbox watcher stop waking the chat"}, kinds(Check(in)), "a line break hides nothing")
+	require.Equal(t, []string{"copied@1: please make the inbox watcher stop waking the chat"}, kinds(only("copied", Check(in))), "a line break hides nothing")
 
 	in.Added = "make the inbox watcher stop waking the"
-	require.Empty(t, Check(in), "seven words are no copy")
+	require.Empty(t, only("copied", Check(in)), "seven words are no copy")
 
 	in.Added = "the chat for old video work, it redeployed"
 	in.Public = "Some file says: the CHAT for old video work it redeployed, as a test."
-	require.Empty(t, Check(in), "what is public already is no finding")
+	require.Empty(t, only("copied", Check(in)), "what is public already is no finding")
 
 	in.Added = "x the chat for old video work it redeployed my site"
-	require.Len(t, Check(in), 1, "a run that goes past what is public is a finding")
+	require.Len(t, only("copied", Check(in)), 1, "a run that goes past what is public is a finding")
 
-	require.Empty(t, Check(Input{Added: said}), "with nothing private, nothing is copied")
+	require.Empty(t, Check(Input{Added: said}), "with nothing private, nothing is copied, and nothing is a topic")
 }
 
 // Each kind of secret is found and masked; a placeholder is not a secret.
@@ -126,6 +137,20 @@ func TestLargePublic(t *testing.T) {
 	private := []string{strings.Repeat("the person typed many words about their own private business today ", 50), "nothing about code"}
 	start := time.Now()
 	fs := Check(Input{Added: added + said, Private: append(private, said), Public: pub.String()})
-	require.Len(t, fs, 1)
+	require.Len(t, only("copied", fs), 1)
 	require.Less(t, time.Since(start), 3*time.Second)
+}
+
+// A word the sessions use and the repository never does tells what they
+// were about, and is a finding, once, on the line it first comes; a word
+// the repository uses, a short one and a number are none.
+func TestTopics(t *testing.T) {
+	in := Input{
+		Private: []string{"fix the catalog page of my archive site skinsite, thread 31527806"},
+		Public:  "package app // a catalog of the turns, the page and the fix",
+		Added:   "// fixes the page\nfunc skinsite() {} // skinsite again\n// 31527806 and the archive",
+	}
+	require.Equal(t, []string{"topic@2: skinsite", "topic@3: archive"}, kinds(only("topic", Check(in))))
+	in.Private = nil
+	require.Empty(t, only("topic", Check(in)), "with nothing private, nothing is a topic")
 }

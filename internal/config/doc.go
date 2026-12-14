@@ -178,11 +178,15 @@
 //	  improve                  gnosh works on itself while you are away
 //	                           (false): see spec/DECISIONS.md item 443
 //	  improveEvery             minutes between its runs (240)
-//	  improveBudget            dollars a day it may spend (100)
-//	  improveModels            the models that may propose, review and
-//	                           merge (claude-opus-5-5, claude-fable-5-2)
-//	  improvePropose           the model that writes fixes
-//	  improveReview            the model that reviews them
+//	  improveBudget            dollars a day its audits may spend (100)
+//	  improveModels            the models that may propose
+//	  improvePropose           this machine's own model, which writes
+//	                           fixes; its sessions never leave it
+//	  improveSlot              the model server's lane it runs on (-1)
+//	  improveReview            the Anthropic model that audits a pull
+//	                           request, shown the change alone
+//	                           (claude-opus-5-5)
+//	  improveReviewKey         a file with the audits' Anthropic key
 //	  improveMerge             this machine merges what passes (false)
 //	  improveRepo              owner/name on GitHub (gnosh-ai/gnosh)
 //	  improveSource            a git checkout of gnosh to work in
@@ -231,6 +235,8 @@
 //	                           name it ("japanese")
 //	  includeGitInstructions   say how git stands ahead of a session's
 //	                           first prompt (true)
+//	  includeMachineNames      name the user and the machine ahead of a
+//	                           session's first prompt (true)
 //	  editorMode               "normal" or "vim": how the box takes keys
 //	                           (not from a project's file)
 //	  preferredNotifChannel    how a person who seems away is told the

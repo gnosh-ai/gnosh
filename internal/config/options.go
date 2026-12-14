@@ -73,25 +73,29 @@ type Options struct {
 	HourValue Value[int]
 
 	// Improve switches gnosh's work on itself (spec/DECISIONS.md item 443):
-	// every ImproveEvery minutes while the person is away, a model on
-	// ImproveModels reads the machine's gnosh sessions for gnosh's own
-	// faults, writes a fix with a test, and opens a pull request on
-	// ImproveRepo; with ImproveMerge, this machine reviews such pull
-	// requests by another allowed model and merges those that pass. It
-	// spends at most ImproveBudget dollars a day. Every improve option is
-	// taken from the person's own files alone.
-	Improve        Value[bool]
-	ImproveEvery   Value[int]
-	ImproveBudget  Value[int]
-	ImproveModels  []ListItem
-	ImprovePropose Value[string]
-	ImproveReview  Value[string]
-	ImproveMerge   Value[bool]
-	ImproveRepo    Value[string]
-	ImproveSource  Value[string]
-	ImproveCI      Value[string]
-	ImproveToken   Value[string]
-	ImprovePrivate []ListItem
+	// every ImproveEvery minutes while the person is away, the machine's own
+	// model (ImprovePropose, which must be on ImproveModels) reads the
+	// machine's gnosh sessions for gnosh's own faults, writes a fix with a
+	// test, and opens a pull request on ImproveRepo; the sessions never
+	// leave the machine. With ImproveMerge, this machine has each such pull
+	// request audited by ImproveReview, a hosted model that is shown the
+	// change alone, and merges those that pass. The audits spend at most
+	// ImproveBudget dollars a day. Every improve option is taken from the
+	// person's own files alone.
+	Improve          Value[bool]
+	ImproveEvery     Value[int]
+	ImproveBudget    Value[int]
+	ImproveModels    []ListItem
+	ImprovePropose   Value[string]
+	ImproveSlot      Value[int]
+	ImproveReview    Value[string]
+	ImproveReviewKey Value[string]
+	ImproveMerge     Value[bool]
+	ImproveRepo      Value[string]
+	ImproveSource    Value[string]
+	ImproveCI        Value[string]
+	ImproveToken     Value[string]
+	ImprovePrivate   []ListItem
 	// MaxBackgroundTasks is how many background commands may run at once.
 	MaxBackgroundTasks Value[int]
 	// BashOutputMaxChars is how many characters of a command's output the
@@ -166,6 +170,11 @@ type Options struct {
 	// IncludeGitInstructions puts how git stands in the block ahead of a
 	// session's first prompt (Claude Code's includeGitInstructions).
 	IncludeGitInstructions Value[bool]
+	// IncludeMachineNames names the user gnosh runs as and the machine in
+	// that block; false leaves them out, for a model that should not learn
+	// them (the audits of gnosh's work on itself, spec/DECISIONS.md item
+	// 443).
+	IncludeMachineNames Value[bool]
 
 	// EditorMode is how the box takes keys: "normal", readline's keys, or
 	// "vim". VimInsertModeRemaps are the pairs of characters that, typed
@@ -211,8 +220,9 @@ func defaultOptions() Options {
 	o.HourValue.V = 50
 	o.ImproveEvery.V = 240
 	o.ImproveBudget.V = 100
-	o.ImprovePropose.V = "claude-opus-5-5"
-	o.ImproveReview.V = "claude-fable-5-2"
+	o.ImproveSlot.V = -1
+	o.ImproveReview.V = "claude-opus-5-5"
+	o.ImproveReviewKey.V = "~/.config/gnosh/anthropic-review-key"
 	o.ImproveRepo.V = "gnosh-ai/gnosh"
 	o.ImproveToken.V = "~/.config/gnosh/github-token"
 	o.BashOutputMaxChars.V = 30000
@@ -222,6 +232,7 @@ func defaultOptions() Options {
 	o.ShowTurnDuration.V = true
 	o.RespectGitignore.V = true
 	o.IncludeGitInstructions.V = true
+	o.IncludeMachineNames.V = true
 	o.MemoryText.V = "lean"
 	o.DeliverablesServer.V = DefaultDeliverablesServer
 	o.ProjectDataDir.V = ".gnosh"
@@ -321,7 +332,7 @@ var optionDefs = []optionDef{
 	// the person's own: a repository's file never turns it on, points it
 	// at another repository or spends their money.
 	{key: "improve", kind: oBool, def: "false",
-		what: "gnosh works on itself while you are away: a model on improveModels reads this machine's gnosh sessions for gnosh's own faults and opens a pull request with a fix and its test",
+		what: "gnosh works on itself while you are away: this machine's own model reads its gnosh sessions for gnosh's own faults and opens a pull request with a fix and its test; the sessions never leave the machine",
 		from: fromPlain, ownOnly: true,
 		truth: func(o *Options) *Value[bool] { return &o.Improve }},
 	{key: "improveEvery", kind: oInt, def: "240",
@@ -329,21 +340,29 @@ var optionDefs = []optionDef{
 		from: fromPlain, ownOnly: true, bounded: true, min: 30, max: 10080,
 		num: func(o *Options) *Value[int] { return &o.ImproveEvery }},
 	{key: "improveBudget", kind: oInt, def: "100",
-		what: "dollars a day gnosh's work on itself may spend on model requests, at the provider's list prices; it stops for the day when they are spent",
+		what: "dollars a day the audits of gnosh's work on itself may spend, at the provider's list prices; they stop for the day when they are spent",
 		from: fromPlain, ownOnly: true, bounded: true, min: 1, max: 100000,
 		num: func(o *Options) *Value[int] { return &o.ImproveBudget }},
-	{key: "improveModels", kind: oNameList, def: "claude-opus-5-5, claude-fable-5-2",
-		what: "the models that may propose, review and merge gnosh's changes to itself, by id; with any other model none of it runs, so a machine whose models cannot do it right is left out",
+	{key: "improveModels", kind: oNameList, def: "none",
+		what: "the models, by id, that may propose gnosh's changes to itself; with any other, nothing is proposed, so a machine whose model cannot do it right is left out",
 		from: fromPlain, ownOnly: true,
 		list: func(o *Options) *[]ListItem { return &o.ImproveModels }},
-	{key: "improvePropose", kind: oName, def: "claude-opus-5-5",
-		what: "the model that looks for gnosh's faults and writes the fixes, as -m takes it",
+	{key: "improvePropose", kind: oName, def: "none",
+		what: "this machine's own model, which reads its sessions and writes the fixes, as -m takes it (\"glm/…\"); one on improveModels",
 		from: fromPlain, ownOnly: true,
 		text: func(o *Options) *Value[string] { return &o.ImprovePropose }},
-	{key: "improveReview", kind: oName, def: "claude-fable-5-2",
-		what: "the model that reviews a fix before it is merged, as -m takes it; another than improvePropose",
+	{key: "improveSlot", kind: oInt, def: "-1",
+		what: "the lane of this machine's model server (a llama.cpp slot, id_slot) the proposing model runs on, so that it pushes no chat out of the server's cache; -1 leaves it to the server",
+		from: fromPlain, ownOnly: true, bounded: true, min: -1, max: 1024,
+		num: func(o *Options) *Value[int] { return &o.ImproveSlot }},
+	{key: "improveReview", kind: oName, def: "claude-opus-5-5",
+		what: "the Anthropic model, by id, that audits each pull request at its highest effort before it is merged; it is shown the change alone, never a session",
 		from: fromPlain, ownOnly: true,
 		text: func(o *Options) *Value[string] { return &o.ImproveReview }},
+	{key: "improveReviewKey", kind: oPath, def: "~/.config/gnosh/anthropic-review-key",
+		what: "a file holding the Anthropic API key of the audits alone",
+		from: fromPlain, ownOnly: true,
+		text: func(o *Options) *Value[string] { return &o.ImproveReviewKey }},
 	{key: "improveMerge", kind: oBool, def: "false",
 		what: "this machine merges the pull requests of gnosh's work on itself that pass the review, the tests and the privacy check",
 		from: fromPlain, ownOnly: true,
@@ -481,6 +500,10 @@ var optionDefs = []optionDef{
 		what:  "say how git stands (a repository, its branch) in the block ahead of a session's first prompt; false leaves git out of it (gnosh has no commit or pull request workflow text to leave out besides)",
 		from:  fromClaudeCode + ": the settings key",
 		truth: func(o *Options) *Value[bool] { return &o.IncludeGitInstructions }},
+	{key: "includeMachineNames", kind: oBool, def: "true",
+		what:  "name the user gnosh runs as and the machine in the block ahead of a session's first prompt; false leaves them out, for a model on another's servers that should not learn them",
+		from:  fromPlain,
+		truth: func(o *Options) *Value[bool] { return &o.IncludeMachineNames }},
 
 	// The box.
 	{key: "editorMode", kind: oEnum, def: "normal",

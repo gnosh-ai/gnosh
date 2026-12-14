@@ -281,9 +281,11 @@ func TestOptions(t *testing.T) {
     "improve": true,
     "improveEvery": 120,
     "improveBudget": 40,
-    "improveModels": ["claude-opus-5-5"],
-    "improvePropose": "claude/claude-opus-5-5",
-    "improveReview": "claude/claude-fable-5-2",
+    "improveModels": ["glm-5.3-flash"],
+    "improvePropose": "glm/glm-5.3-flash",
+    "improveSlot": 6,
+    "improveReview": "claude-fable-5-2",
+    "improveReviewKey": "~/.config/gnosh/audit-key",
     "improveMerge": true,
     "improveRepo": "someone/gnosh",
     "improveSource": "~/src/gnosh",
@@ -319,7 +321,8 @@ func TestOptions(t *testing.T) {
     "showTurnDuration": false,
     "respectGitignore": false,
     "language": "japanese",
-    "includeGitInstructions": false
+    "includeGitInstructions": false,
+    "includeMachineNames": false
   }
 }`
 	cfg := mustLoad(t, withConfig(text))
@@ -353,9 +356,11 @@ func TestOptions(t *testing.T) {
 	check("improve", o.Improve.V, true)
 	check("improveEvery", o.ImproveEvery.V, 120)
 	check("improveBudget", o.ImproveBudget.V, 40)
-	check("improveModels", items(o.ImproveModels), []string{"claude-opus-5-5"})
-	check("improvePropose", o.ImprovePropose.V, "claude/claude-opus-5-5")
-	check("improveReview", o.ImproveReview.V, "claude/claude-fable-5-2")
+	check("improveModels", items(o.ImproveModels), []string{"glm-5.3-flash"})
+	check("improvePropose", o.ImprovePropose.V, "glm/glm-5.3-flash")
+	check("improveSlot", o.ImproveSlot.V, 6)
+	check("improveReview", o.ImproveReview.V, "claude-fable-5-2")
+	check("improveReviewKey", o.ImproveReviewKey.V, testHome+"/.config/gnosh/audit-key")
 	check("improveMerge", o.ImproveMerge.V, true)
 	check("improveRepo", o.ImproveRepo.V, "someone/gnosh")
 	check("improveSource", o.ImproveSource.V, testHome+"/src/gnosh")
@@ -393,6 +398,7 @@ func TestOptions(t *testing.T) {
 	check("respectGitignore", o.RespectGitignore.V, false)
 	check("language", o.Language.V, "japanese")
 	check("includeGitInstructions", o.IncludeGitInstructions.V, false)
+	check("includeMachineNames", o.IncludeMachineNames.V, false)
 
 	// The table lists every key exactly once, All reports each, and the
 	// file above sets every one of them.

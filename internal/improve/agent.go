@@ -20,7 +20,11 @@ import (
 // usage, so what the run spends is counted as it goes, and the run is
 // stopped the moment it passes its cap.
 
-// Agent is one run of gnosh -p.
+// Agent is one run of gnosh -p, in minimal mode (--bare): no mem, no
+// feature, hook, instruction file or MCP server of the machine's, and
+// every request on the model named (--small-model and --fallback-model
+// name it too), so that a config that sends side jobs or a fallback to a
+// hosted model sends none of this run's.
 type Agent struct {
 	// Exe is the gnosh program, and Dir the folder the run works in.
 	Exe, Dir string
@@ -41,6 +45,18 @@ type Agent struct {
 	Timeout time.Duration
 	// Log, when not nil, is given every line the run prints.
 	Log io.Writer
+	// SideModel is the model of its side requests and its fallback
+	// (--small-model, --fallback-model), so that nothing of the run goes to
+	// another model than the one named; Model when empty.
+	SideModel string
+	// Effort is its reasoning effort (--effort), when set.
+	Effort string
+	// Settings, when set, is laid over the config for the run alone
+	// (--settings): the lane of the model server, say.
+	Settings string
+	// Env is added to its environment; with Sealed, it is the whole of it.
+	Env    []string
+	Sealed bool
 }
 
 // Outcome is how a run of gnosh -p ended.
@@ -78,10 +94,18 @@ type modelUsageCounts struct {
 
 // args are the command line of the run.
 func (a Agent) args(systemFile string) []string {
-	args := []string{"-p", "--model", a.Model, "--tools", a.Tools,
+	side := firstNonEmpty(a.SideModel, a.Model)
+	args := []string{"-p", "--model", a.Model, "--small-model", side, "--fallback-model", side,
+		"--tools", a.Tools, "--bare",
 		"--permission-mode", firstNonEmpty(a.Mode, "acceptEdits"), "--permission-prompts", "none",
 		"--output-format", "stream-json", "--verbose", "--no-session-persistence",
 		"--cwd", a.Dir}
+	if a.Effort != "" {
+		args = append(args, "--effort", a.Effort)
+	}
+	if a.Settings != "" {
+		args = append(args, "--settings", a.Settings)
+	}
 	if a.MaxTurns > 0 {
 		args = append(args, "--max-turns", strconv.Itoa(a.MaxTurns))
 	}
@@ -120,6 +144,10 @@ func (a Agent) Run(ctx context.Context) (Outcome, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, a.Exe, a.args(systemFile)...)
 	cmd.Dir = a.Dir
+	cmd.Env = append(os.Environ(), a.Env...)
+	if a.Sealed {
+		cmd.Env = a.Env
+	}
 	setGroup(cmd)
 	cmd.Cancel = func() error { return killGroup(cmd) }
 	cmd.WaitDelay = 5 * time.Second

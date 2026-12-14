@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -113,9 +114,18 @@ func (f *feature) command(ctx context.Context, c *app.CommandContext) int {
 
 // set saves improve options given as key=value in the person's state
 // file, as /config does: the person's own, outranking their gnosh.json.
-// Only the improve options are taken; a list (improveModels,
-// improvePrivate) is set in gnosh.json.
 func set(c *app.CommandContext, pairs []string) error {
+	return setOptions(config.OS{}, c.Config.Paths.StateFile, pairs)
+}
+
+// listOptions are the improve options that hold a list, given to set as
+// a,b,c.
+var listOptions = []string{"improveModels", "improvePrivate"}
+
+// setOptions saves the improve options of pairs in the state file at
+// path. Only the improve options are taken; nothing is saved unless all
+// of them are right.
+func setOptions(fsys config.WriteFS, path string, pairs []string) error {
 	if len(pairs) == 0 {
 		return fmt.Errorf("give improve options as key=value, such as improve=true improveSource=~/src/gnosh")
 	}
@@ -129,17 +139,38 @@ func set(c *app.CommandContext, pairs []string) error {
 		if !ok || !strings.HasPrefix(key, "improve") {
 			return fmt.Errorf("%q is not an improve option as key=value", p)
 		}
-		raw, err := config.ParseOption(key, text)
+		var raw json.RawMessage
+		var err error
+		if slices.Contains(listOptions, key) {
+			items := []string{}
+			for _, it := range strings.Split(text, ",") {
+				if it = strings.TrimSpace(it); it != "" {
+					items = append(items, it)
+				}
+			}
+			if raw, err = json.Marshal(items); err == nil {
+				err = config.CheckOption(key, raw)
+			}
+		} else {
+			raw, err = config.ParseOption(key, text)
+		}
 		if err != nil {
 			return err
 		}
 		changes = append(changes, change{key, raw})
 	}
-	return config.UpdateState(config.OS{}, c.Config.Paths.StateFile, func(st *config.State) {
+	var failed error
+	err := config.UpdateState(fsys, path, func(st *config.State) {
 		for _, ch := range changes {
-			_ = st.SetOption(ch.key, ch.raw)
+			if err := st.SetOption(ch.key, ch.raw); err != nil && failed == nil {
+				failed = err
+			}
 		}
 	})
+	if err != nil {
+		return err
+	}
+	return failed
 }
 
 // status tells w how gnosh's work on itself stands on this machine.
@@ -148,9 +179,13 @@ func status(w io.Writer, s Settings, store *Store, now time.Time) {
 	st, _ := store.State()
 	spent, _ := store.SpentOn(now)
 	fmt.Fprintf(w, "gnosh's work on itself: %s\n", onOff(s.On))
-	fmt.Fprintf(w, "  proposes: %s\n", reasons(propose, "yes, with "+modelID(s.Propose)))
-	fmt.Fprintf(w, "  merges:   %s\n", reasons(merge, "yes, reviewed by "+modelID(s.Review)+", tested on "+s.CI))
-	fmt.Fprintf(w, "  every %s while you are away; spent today $%.2f of $%.0f\n", strings.TrimSuffix(strings.TrimSuffix(s.Every.String(), "0s"), "0m"), spent, s.Budget)
+	lane := ""
+	if s.Slot >= 0 {
+		lane = fmt.Sprintf(", on lane %d", s.Slot)
+	}
+	fmt.Fprintf(w, "  proposes: %s\n", reasons(propose, "yes, with this machine's "+modelID(s.Propose)+lane+"; its sessions stay here"))
+	fmt.Fprintf(w, "  merges:   %s\n", reasons(merge, "yes, audited by "+modelID(s.Review)+" at max effort, shown the change alone, and tested on "+s.CI))
+	fmt.Fprintf(w, "  every %s while you are away; the audits spent today $%.2f of $%.0f\n", strings.TrimSuffix(strings.TrimSuffix(s.Every.String(), "0s"), "0m"), spent, s.Budget)
 	switch {
 	case store.Running():
 		fmt.Fprintln(w, "  a run is under way")

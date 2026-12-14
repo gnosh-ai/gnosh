@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -163,14 +164,8 @@ type prWords struct {
 // propose looks at the sessions since since for a fault of gnosh's, and
 // opens a pull request with its fix when one passes the checks.
 func (r *Runner) propose(ctx context.Context, since time.Time) error {
-	left, perRun, err := r.left()
-	if err != nil {
-		return err
-	}
-	if left < 1 {
-		r.record(Run{Kind: "skip", Outcome: fmt.Sprintf("no fix proposed: the day's $%.0f is spent", r.S.Budget)})
-		return nil
-	}
+	// The machine's own model costs nothing: the day's money is the
+	// audits'.
 	d, err := ReadSessions(ctx, r.State, since)
 	if err != nil {
 		return err
@@ -195,17 +190,16 @@ func (r *Runner) propose(ctx context.Context, since time.Time) error {
 	defer wt.remove(context.WithoutCancel(ctx))
 	r.say("%d sessions since %s go to %s", d.Sessions, since.UTC().Format(time.DateTime), r.S.Propose)
 	out, err := r.runAgent(ctx, "propose", Agent{
-		Dir: wt.dir, Model: r.S.Propose, Tools: "Read,Edit,Write,Glob,Grep", Mode: "acceptEdits",
-		Prompt: proposePrompt(d, since), System: proposeSystem, Cap: perRun, MaxTurns: 400,
-		Log: r.agentLog("propose-" + stamp),
+		Dir: wt.dir, Model: r.S.Propose, SideModel: r.S.Propose, Settings: slotSettings(r.S),
+		Tools: "Read,Edit,Write,Glob,Grep", Mode: "acceptEdits",
+		Prompt: proposePrompt(d, since), System: proposeSystem, Cap: math.MaxFloat64, MaxTurns: 400,
+		// The machine's own model writes at a few dozen tokens a second.
+		Timeout: 2 * time.Hour,
+		Log:     r.agentLog("propose-" + stamp),
 	})
 	cost := out.Dollars
 	if err != nil {
 		r.record(Run{Kind: "propose", Outcome: "the model's run failed: " + err.Error(), Dollars: cost})
-		return nil
-	}
-	if out.Capped {
-		r.record(Run{Kind: "propose", Outcome: fmt.Sprintf("the model's run passed its $%.2f and was stopped", perRun), Dollars: cost})
 		return nil
 	}
 	words, err := readPRWords(wt.dir)
@@ -253,8 +247,10 @@ func (r *Runner) propose(ctx context.Context, since time.Time) error {
 	if _, err := git(ctx, wt.dir, "push", "--quiet", "origin", branch); err != nil {
 		return err
 	}
-	body := fmt.Sprintf("%s\n\n---\nProposed by gnosh's work on itself (spec/DECISIONS.md item 443), on %s, from this machine's sessions since %s. Its test: %s. The tests passed on %s (tools/dev/remote-ci.sh). The model's run cost $%.2f.",
-		strings.TrimSpace(words.Body), modelID(r.S.Propose), since.UTC().Format("2006-01-02 15:04 UTC"), firstNonEmpty(words.Test, "named in the change"), r.S.CI, cost)
+	// gnosh's own line says nothing of the machine: not when its sessions
+	// were read, nor what its hosts are called.
+	body := fmt.Sprintf("%s\n\n---\nProposed by gnosh's work on itself (spec/DECISIONS.md item 443), on %s, a machine's own model, from that machine's sessions, which stay on it. Its test: %s. The tests passed (tools/dev/remote-ci.sh).",
+		strings.TrimSpace(words.Body), modelID(r.S.Propose), firstNonEmpty(words.Test, "named in the change"))
 	pull, err := r.GitHub.CreatePull(ctx, ghapi.NewPull{Title: words.Title, Body: body, Head: branch, Base: "main"})
 	if err != nil {
 		return err
@@ -319,7 +315,7 @@ func (r *Runner) private(ctx context.Context, wt *workTree, base, words string, 
 		kinds[f.Kind]++
 	}
 	var parts []string
-	for _, k := range []string{"copied", "secret", "email", "address", "word"} {
+	for _, k := range []string{"copied", "topic", "secret", "email", "address", "word"} {
 		if n := kinds[k]; n > 0 {
 			parts = append(parts, fmt.Sprintf("%d %s", n, k))
 		}
@@ -422,7 +418,7 @@ func (r *Runner) review(ctx context.Context, p ghapi.Pull) (string, error) {
 	if head, err := git(ctx, r.S.Source, "rev-parse", ref); err != nil || head != p.HeadSHA {
 		return "", fmt.Errorf("the pull request moved while it was fetched")
 	}
-	wt, err := newWorkTree(ctx, r.S.Source, filepath.Join(r.Store.Dir(), "work"), fmt.Sprintf("review-%d", p.Number), "", ref)
+	wt, err := newWorkTree(ctx, r.S.Source, auditWork(), fmt.Sprintf("review-%d", p.Number), "", ref)
 	if err != nil {
 		return "", err
 	}
@@ -433,7 +429,7 @@ func (r *Runner) review(ctx context.Context, p ghapi.Pull) (string, error) {
 		return outcome, nil
 	}
 	// What would be merged is the change on today's main.
-	if _, err := git(ctx, wt.dir, "-c", "user.name=gnosh", "-c", "user.email=gnosh@users.noreply.github.com", "merge", "--quiet", "--no-edit", "origin/main"); err != nil {
+	if _, err := git(ctx, wt.dir, "merge", "--quiet", "--no-edit", "origin/main"); err != nil {
 		return fail("it does not merge cleanly with main", 0)
 	}
 	changed, err := wt.changedPaths(ctx, "origin/main")
@@ -457,8 +453,15 @@ func (r *Runner) review(ctx context.Context, p ghapi.Pull) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	env, done, err := sealedAudit(r.S.ReviewKey, r.S.Review)
+	if err != nil {
+		return "", err
+	}
+	defer done()
+	audit := "anthropic/" + modelID(r.S.Review)
 	out, err := r.runAgent(ctx, "review", Agent{
-		Dir: wt.dir, Model: r.S.Review, Tools: "Read,Glob,Grep", Mode: "default",
+		Dir: wt.dir, Model: audit, SideModel: audit, Effort: "max", Env: env, Sealed: true,
+		Tools: "Read,Glob,Grep", Mode: "default",
 		Prompt: reviewPrompt(p.Number, p.Title, p.Body, diff), System: reviewSystem,
 		Schema: reviewSchema, Cap: perRun, MaxTurns: 200, Log: r.agentLog(fmt.Sprintf("review-%d", p.Number)),
 	})

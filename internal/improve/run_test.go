@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -114,6 +115,8 @@ func newWorld(t *testing.T) *world {
 	require.NoError(t, os.MkdirAll(filepath.Join(seed, "spec"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(seed, "internal", "app", "wake.go"), []byte("package app\n\n// wake wakes the chat.\nfunc wake() bool { return true }\n"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(seed, "spec", "DECISIONS.md"), []byte("1. **A first decision.**\n"), 0o644))
+	// A public vocabulary as a real repository has one.
+	require.NoError(t, os.WriteFile(filepath.Join(seed, "README.md"), []byte("gnosh does the work a person asks for in a chat; a watcher of a command wakes it when the command prints.\n"), 0o644))
 	sh(t, seed, "git", "add", "-A")
 	sh(t, seed, "git", "commit", "--quiet", "-m", "seed")
 	sh(t, seed, "git", "push", "--quiet", "origin", "main")
@@ -158,7 +161,7 @@ func fix(t *testing.T, change map[string]string, words string) func(a Agent) (Ou
 		}
 		require.NoError(t, os.MkdirAll(filepath.Join(a.Dir, ".improve"), 0o755))
 		require.NoError(t, os.WriteFile(filepath.Join(a.Dir, prFile), []byte(words), 0o644))
-		return Outcome{Dollars: 2.5}, nil
+		return Outcome{}, nil
 	}
 }
 
@@ -186,29 +189,35 @@ func TestProposeOpensAPullRequest(t *testing.T) {
 	require.NoError(t, w.r.Run(context.Background(), "propose"))
 	require.Contains(t, asked.Prompt, personWords, "the model is shown the sessions")
 	require.Equal(t, "Read,Edit,Write,Glob,Grep", asked.Tools, "the model has no shell")
+	require.Equal(t, "glm/glm-5.3-flash", asked.Model, "the machine's own model proposes")
+	require.Equal(t, "glm/glm-5.3-flash", asked.SideModel, "and its side requests and fallback stay on it")
+	require.JSONEq(t, `{"providers": {"glm": {"extraBody": {"id_slot": 5}, "sideExtraBody": {"id_slot": 5}}}}`, asked.Settings)
+	require.False(t, asked.Sealed)
 	require.Len(t, w.gh.created, 1)
 	pr := w.gh.created[0]
 	require.Equal(t, "A woken chat does not wake for work nobody asked for", pr["title"])
 	require.Equal(t, "main", pr["base"])
 	branch := pr["head"].(string)
 	require.True(t, strings.HasPrefix(branch, "improve/"), branch)
-	require.Contains(t, pr["body"], "Proposed by gnosh's work on itself (spec/DECISIONS.md item 443), on claude-opus-5-5")
+	require.Contains(t, pr["body"], "Proposed by gnosh's work on itself (spec/DECISIONS.md item 443), on glm-5.3-flash")
+	require.NotContains(t, pr["body"], "devbox", "nor what the machine's hosts are called")
+	require.NotContains(t, pr["body"], " UTC", "nor when its sessions were read")
 	require.Equal(t, []string{"improve"}, w.gh.labels[42])
 	require.Len(t, w.ci, 1)
 	files := sh(t, w.origin, "git", "ls-tree", "-r", "--name-only", branch)
 	require.Contains(t, files, "internal/app/wake_test.go")
 	require.NotContains(t, files, ".improve", "the words' file is never committed")
+	require.Equal(t, "gnosh <gnosh@users.noreply.github.com>", strings.TrimSpace(sh(t, w.origin, "git", "log", "-1", "--format=%an <%ae>", branch)), "the commit says nothing of the machine")
 	run := w.lastRun()
 	require.Equal(t, "propose", run.Kind)
 	require.Equal(t, 42, run.PR)
 	spent, err := w.r.Store.SpentOn(w.r.Now())
 	require.NoError(t, err)
-	require.InDelta(t, 2.5, spent, 1e-9)
+	require.Zero(t, spent, "the machine's own model costs nothing")
 }
 
 // What would publish the person's words, or touch what keeps people safe,
-// or comes to nothing, is never pushed; and a day whose money is spent
-// runs no model.
+// or comes to nothing, is never pushed.
 func TestProposeHoldsBack(t *testing.T) {
 	for _, c := range []struct {
 		name    string
@@ -240,11 +249,6 @@ func TestProposeHoldsBack(t *testing.T) {
 		})
 	}
 
-	w := newWorld(t)
-	require.NoError(t, w.r.Store.Spend(w.r.Now(), "propose", "claude-opus-5-5", 99.5))
-	require.NoError(t, w.r.Run(context.Background(), "propose"))
-	require.Zero(t, w.calls)
-	require.Equal(t, "no fix proposed: the day's $100 is spent", w.lastRun().Outcome)
 }
 
 // pushPull puts a pull request's branch in the origin, as GitHub keeps
@@ -271,11 +275,19 @@ func (w *world) pushPull(n int, change map[string]string, title string) string {
 	return sha
 }
 
-// review is a reviewing model that answers v.
+// review is an audit that answers v. It checks that it runs sealed: on
+// Opus 5.5 at its highest effort, in a gnosh of its own with the audits'
+// key, read-only, answering by its schema.
 func review(v string) func(a Agent) (Outcome, error) {
 	return func(a Agent) (Outcome, error) {
 		if a.Schema == "" || a.Tools != "Read,Glob,Grep" {
-			return Outcome{}, fmt.Errorf("a review is read-only and answers by its schema; got tools %q", a.Tools)
+			return Outcome{}, fmt.Errorf("an audit is read-only and answers by its schema; got tools %q", a.Tools)
+		}
+		if !a.Sealed || a.Model != "anthropic/claude-opus-5-5" || a.SideModel != a.Model || a.Effort != "max" || !slices.Contains(a.Env, "ANTHROPIC_API_KEY=sk-ant-test-key") {
+			return Outcome{}, fmt.Errorf("an audit runs sealed on Opus 5.5 at max with its own key; got %+v", a)
+		}
+		if _, err := os.Stat(filepath.Join(envOf(a.Env, "GNOSH_CONFIG_DIR"), "gnosh.json")); err != nil {
+			return Outcome{}, fmt.Errorf("the audit's config is not there: %v", err)
 		}
 		return Outcome{Dollars: 1.5, Structured: json.RawMessage(v)}, nil
 	}
@@ -302,7 +314,7 @@ func TestMergeReviewsAndMerges(t *testing.T) {
 	require.NoError(t, w.r.Run(context.Background(), "merge"))
 	require.Equal(t, map[int]string{7: good}, w.gh.merged)
 	require.Len(t, w.gh.comments[8], 1)
-	require.Contains(t, w.gh.comments[8][0], "the review by claude-fable-5-2 rejected it: it fixes nothing (no test)")
+	require.Contains(t, w.gh.comments[8][0], "the review by claude-opus-5-5 rejected it: it fixes nothing (no test)")
 	require.Len(t, w.ci, 1, "the rejected one is not tested")
 	calls := w.calls
 
@@ -320,4 +332,29 @@ func TestMergeLeavesGuardsToAPerson(t *testing.T) {
 	require.Empty(t, w.gh.merged)
 	require.Zero(t, w.calls, "no model is asked")
 	require.Contains(t, w.gh.comments[9][0], "it changes what keeps people safe (internal/improve/run.go), which a person merges")
+}
+
+// envOf is the value of name in env.
+func envOf(env []string, name string) string {
+	for _, kv := range env {
+		if v, ok := strings.CutPrefix(kv, name+"="); ok {
+			return v
+		}
+	}
+	return ""
+}
+
+// The audits stop for the day at its money: a pull request then waits,
+// and no model is asked.
+func TestMergeStopsAtTheDaysMoney(t *testing.T) {
+	w := newWorld(t)
+	w.pushPull(7, map[string]string{"internal/app/wake.go": "package app\n"}, "A change")
+	w.answer = review(`{"verdict": "merge", "reason": "fine", "problems": []}`)
+	require.NoError(t, w.r.Store.Spend(w.r.Now(), "review", "claude-opus-5-5", 99.5))
+	require.NoError(t, w.r.Run(context.Background(), "merge"))
+	require.Zero(t, w.calls)
+	require.Empty(t, w.gh.merged)
+	st, err := w.r.Store.State()
+	require.NoError(t, err)
+	require.Equal(t, "the review could not run: the day's $100 is spent", st.Reviewed["7"].Outcome)
 }

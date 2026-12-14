@@ -276,6 +276,9 @@ func (l *live) envNow() prompt.Environment {
 		Machine:  hostName(),
 		Platform: runtime.GOOS + ", " + runtime.GOARCH,
 	}
+	if !l.cfg.Options.IncludeMachineNames.V {
+		e.User, e.Machine = "", ""
+	}
 	for _, d := range l.cfg.Permissions.Dirs {
 		e.AddedDirs = append(e.AddedDirs, d.V)
 	}

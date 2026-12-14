@@ -1057,6 +1057,30 @@ the options of a machine; and the tests. The GitHub client
 (internal/improve/ghapi) was written by a sub-agent of Claude's from
 Claude's specification.
 
+Shown that first cut, the same day:
+
+> wait, i want self improvement using the model, not anthropic. [that machine] using itself to improve itself. and it should use anthropic opus 5.5 max for review/audit. anthropic should NOT be seeing [that machine's] transcripts, only the PR changes to gnosh, and, the PR should NOT leak conversation topics/prompts. nice try, spy.
+
+Set: item 443 as it stands. His: the machine's own model proposes; Claude
+Opus 5.5 at max effort audits; the hosted model sees the pull request's
+changes and never the machine's transcripts; and a pull request leaks no
+conversation's topics or prompts. Claude's own: that a model with a list
+price may not propose, whatever the allowlist says, and that the
+allowlist is empty unless set; the proposer's side jobs and fallback
+pinned to the same model, and minimal mode, so that no request of the run
+goes elsewhere and no mem or hook of the machine's takes part; a lane of
+its own of the model server (improveSlot); two hours for a run; the audit
+in a gnosh sealed from the machine's (its own home, config and data
+folders, its own key file, one provider and the model registered with its
+effort levels, so that max is what is sent, and the work tree in the
+system's temporary folder); the new option includeMachineNames, off for
+the audit, after a request caught on its way showed the user and the
+machine's name in it; the topic check (a word of four letters or more
+that the sessions use and the repository never does), and the audit's
+privacy criterion; that the proposer leaves this repository's records of
+people's words alone; commits under gnosh's own name; the money counted
+for the audits alone; and the tests.
+
 On 14 December 2026, from his MacBook, of his chats on the machines at
 home that he reaches with ssh from Apple's Terminal, after asking for a
 picture on his clipboard to be sent to one of them:

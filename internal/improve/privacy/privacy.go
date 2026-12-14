@@ -5,10 +5,11 @@
 // change adds and the pull request's words are held to this check, and any
 // finding keeps them back.
 //
-// It looks for five things: a run of MinWords words or more copied from
-// what the sessions held that is not in the repository already; a secret;
-// an e-mail address; an IPv4 address; and the words the person named as
-// never to publish. It is deterministic and asks no model.
+// It looks for six things: a run of MinWords words or more copied from
+// what the sessions held that is not in the repository already; a word the
+// sessions use that the repository never does, which tells what they were
+// about; a secret; an e-mail address; an IPv4 address; and the words the
+// person named as never to publish. It is deterministic and asks no model.
 package privacy
 
 import (
@@ -43,7 +44,7 @@ type Input struct {
 
 // Finding is one thing the check found.
 type Finding struct {
-	// Kind is "copied", "secret", "email", "address" or "word".
+	// Kind is "copied", "topic", "secret", "email", "address" or "word".
 	Kind string
 	// Line is the line of Added it is on, from 1.
 	Line int
@@ -55,7 +56,12 @@ type Finding struct {
 // Check returns what Added holds that must not be published, in the order
 // of its lines; at most maxFindings.
 func Check(in Input) []Finding {
+	var public map[string]bool
+	if len(in.Private) > 0 {
+		public = vocabulary(in.Public)
+	}
 	out := copied(in)
+	out = append(out, topics(in, public)...)
 	for i, line := range strings.Split(in.Added, "\n") {
 		n := i + 1
 		out = append(out, secrets(line, n)...)
@@ -179,6 +185,54 @@ func copied(in Input) []Finding {
 		out = append(out, Finding{Kind: "copied", Line: added[start].line, Excerpt: clip(strings.Join(ws, " "))})
 	}
 	return out
+}
+
+// minTopic is the fewest letters a word needs to count as a topic: shorter
+// ones are too common to say anything.
+const minTopic = 4
+
+// vocabulary is the set of words of s.
+func vocabulary(s string) map[string]bool {
+	v := map[string]bool{}
+	for _, t := range tokenize(s) {
+		v[t.w] = true
+	}
+	return v
+}
+
+// topics finds the words of Added that the Private texts use and the
+// repository (public) never does: what a person's sessions were about, a
+// project, a site, a name, which no change to gnosh has a reason to carry.
+// One finding for each such word, on the line it first comes.
+func topics(in Input, public map[string]bool) []Finding {
+	if len(in.Private) == 0 {
+		return nil
+	}
+	private := map[string]bool{}
+	for _, p := range in.Private {
+		for _, t := range tokenize(p) {
+			private[t.w] = true
+		}
+	}
+	seen := map[string]bool{}
+	var out []Finding
+	for _, t := range tokenize(in.Added) {
+		if seen[t.w] || !private[t.w] || public[t.w] || !topical(t.w) {
+			continue
+		}
+		seen[t.w] = true
+		out = append(out, Finding{Kind: "topic", Line: t.line, Excerpt: clip(t.w)})
+	}
+	return out
+}
+
+// topical reports whether a word is long enough, and holds a letter, to
+// say what something was about.
+func topical(w string) bool {
+	if len([]rune(w)) < minTopic {
+		return false
+	}
+	return strings.IndexFunc(w, unicode.IsLetter) >= 0
 }
 
 // secretPatterns are the secrets the check knows, each with the part that

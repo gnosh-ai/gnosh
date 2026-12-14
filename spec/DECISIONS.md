@@ -8116,35 +8116,47 @@ or kept with the reason said (27).
     prompts typed since gnosh started, so a session opened again names
     Ctrl+Q only after a prompt typed in it.
 
-443. **gnosh works on itself: every few hours, while the person is away, an
-    allowed model reads the machine's sessions for one fault of gnosh's,
-    writes the fix with a test, and opens a pull request; one machine
-    reviews such pull requests by another allowed model and merges those
-    that pass.** Jae, 13 December 2026, after learning that a self-fixer
-    proposed for his machine at home had been designed and never built:
-    "capped at 100 a day. is there space in [that machine] for it? on the
-    third lane or something? and it should be configurable for gnosh but
-    ai/ai2 uses models that can't do it right so... i dunno maybe you put a
-    whitelist of models that can propose improvements as PRs, and you grant
-    [that machine] ability to merge those PRs for improvement. make a
-    sytem. and how often will it run? like once every four hours or so
-    right?" The rulings:
+443. **gnosh works on itself: every few hours, while the person is away,
+    the machine's own model reads its sessions for one fault of gnosh's,
+    writes the fix with a test, and opens a pull request; the sessions
+    never leave the machine. One machine has each such pull request
+    audited by a hosted model that is shown the change alone, and merges
+    those that pass.** Jae, 13 December 2026, after learning that a
+    self-fixer proposed for his machine at home had been designed and
+    never built: "capped at 100 a day. is there space in [that machine]
+    for it? on the third lane or something? and it should be configurable
+    for gnosh but ai/ai2 uses models that can't do it right so... i dunno
+    maybe you put a whitelist of models that can propose improvements as
+    PRs, and you grant [that machine] ability to merge those PRs for
+    improvement. make a sytem. and how often will it run? like once every
+    four hours or so right?" Shown a first cut, the same day, in which a
+    hosted model read the sessions and wrote the fixes: "wait, i want self
+    improvement using the model, not anthropic. [that machine] using
+    itself to improve itself. and it should use anthropic opus 5.5 max for
+    review/audit. anthropic should NOT be seeing [that machine's]
+    transcripts, only the PR changes to gnosh, and, the PR should NOT leak
+    conversation topics/prompts. nice try, spy." The rulings:
     - *What it is, and where it runs.* A feature of its own
       (internal/improve) with the subcommand `gnosh improve` (status, run,
-      propose, merge, log) and /improve. It runs as a program of its own,
-      started by a session the person is in when a run is due
+      propose, merge, log, set) and /improve. It runs as a program of its
+      own, started by a session the person is in when a run is due
       (improveEvery, 240 minutes), the session is idle, and the person has
       typed nothing in it for thirty minutes; a lock in the state
-      directory lets one run at a time on a machine. A model's part is a
-      run of gnosh -p on the model provider's API: no lane of a local model
-      server is taken.
-    - *Who may.* improveModels is the allowlist (claude-opus-5-5 and
-      claude-fable-5-2 unless set): the model that writes fixes
-      (improvePropose) and the one that reviews them (improveReview) must
-      be on it, and must be two different models, or nothing runs; a
-      machine whose models cannot do the work right is left out by its
-      own settings. Every improve option is taken from the person's own
-      files alone, never a project's.
+      directory lets one run at a time on a machine.
+    - *Who proposes: the machine's own model.* improvePropose names it
+      (glm/glm-5.3-flash, say), and it must be on the allowlist
+      improveModels, which is empty unless set: a machine whose model
+      cannot do the work right is left out by its own settings. A model
+      with a list price is refused, whatever the list says: a hosted model
+      would carry the sessions off the machine. Its run is gnosh -p with
+      the model named for the side jobs and the fallback too
+      (--small-model, --fallback-model), so that a config that sends
+      those to a hosted model sends none of this run's; in minimal mode
+      (--bare), so that no mem, feature, hook, instruction file or MCP
+      server of the machine's takes part; and on a lane of its own of the
+      model server (improveSlot, a llama.cpp slot laid over the provider's
+      extraBody and sideExtraBody for the run alone), so that it pushes no
+      chat out of the server's cache. Two hours at most.
     - *Proposing.* A run takes the machine's sessions written to since the
       last run (twelve at most, the newest first): what the person typed,
       what gnosh told them and the model, how turns ended, the model's
@@ -8155,67 +8167,105 @@ or kept with the reason said (27).
       with no one to ask: the machine's keys, which push to GitHub and
       reach the person's servers, stay with gnosh's own code. It looks for
       one fault of gnosh's own, fixes it with a test that fails without
-      the fix, adds an item to this file, and leaves the pull request's
-      words in .improve/pr.json, which is never committed; or says there
-      is none.
+      the fix, and leaves the pull request's words in .improve/pr.json,
+      which is never committed; or says there is none. It is told that
+      nothing of the sessions may show in what it writes, neither their
+      words nor what they were about, and to tell the fault as gnosh's
+      behaviour; it leaves this file and AUTHORSHIP.md alone, whose items
+      quote people.
     - *What is never published.* gnosh holds the commit's added lines and
       the pull request's words to a privacy check (internal/improve/privacy)
       before anything is pushed: a run of eight words or more copied from
-      what the sessions showed and not already in the repository, a
-      secret, an e-mail address, an IPv4 address, or a word of
-      improvePrivate, and nothing is pushed. A change that touches what
-      keeps people safe (internal/improve, internal/permission,
-      internal/sandbox, internal/envscrub, internal/update, internal/trust,
-      tools/release, .github) is never pushed, nor merged, by this work: a
-      person changes those.
+      what the sessions showed and not already in the repository; a word
+      of four letters or more that the sessions use and the repository
+      never does, which tells what they were about (a project, a site, a
+      name); a secret; an e-mail address; an IPv4 address; or a word of
+      improvePrivate; and nothing is pushed. Its commits carry gnosh's own
+      name, whatever the machine's git would say of its user and host. A
+      change that touches what keeps people safe (internal/improve,
+      internal/permission, internal/sandbox, internal/envscrub,
+      internal/update, internal/trust, tools/release, .github) is never
+      pushed, nor merged, by this work: a person changes those.
     - *Tests.* gnosh runs tools/dev/remote-ci.sh itself on the commit, on
       the declared host improveCI, with the GnoVM's suite when the change
       touches internal/gnovm. A fix whose tests fail is not pushed. With no
-      host named, nothing is merged.
+      host named, nothing is proposed or merged.
     - *The pull request.* On a branch improve/<UTC time>, labelled improve,
       against main, with what the model wrote and a line of where it came
-      from, what tested it and what it cost (the token file improveToken,
-      or GH_TOKEN or GITHUB_TOKEN).
+      from and what tested it (the token file improveToken, or GH_TOKEN or
+      GITHUB_TOKEN).
+    - *The audit.* improveReview (claude-opus-5-5 unless set) is an
+      Anthropic model gnosh knows the price of, and it audits at its
+      highest effort. It runs in a gnosh of its own, sealed from the
+      machine's: a home, a config folder and a data folder made for the
+      run and taken away after it; an environment that holds nothing of
+      the machine's but PATH, the language and the audits' own key
+      (improveReviewKey, a file); a config with that one provider and the
+      one model, registered with its effort levels so that max is what is
+      asked (a model gnosh does not know has only thinking on or off);
+      includeMachineNames false; minimal mode; and the read tools of a work
+      tree of the pull request in the system's temporary folder. It is
+      shown the pull request's title, description and diff, and gnosh's
+      code; never a session. It answers by a schema, and passes a change
+      only if nothing in it tells of anyone's conversations, the fault is
+      real and gnosh's, the fix is right and the smallest, its test fails
+      without it, and nothing that keeps people safe is weakened.
     - *Merging.* On a machine with improveMerge, a run takes each open
-      pull request labelled improve whose head it has not reviewed (three
+      pull request labelled improve whose head it has not audited (three
       a run): it fetches it, merges today's main into it (one that does not
       merge cleanly is told so), runs the privacy check on it against the
-      sessions of the last seven days, has improveReview review it with the
-      read tools alone and a schema for its answer, runs the tests on it as
-      it would be merged, and merges it by squash at the head that was
-      reviewed, so that a head that moved since is refused by GitHub. One
-      that fails a step gets a comment that says which. A head is reviewed
+      sessions of the last seven days, has it audited, runs the tests on it
+      as it would be merged, and merges it by squash at the head that was
+      audited, so that a head that moved since is refused by GitHub. One
+      that fails a step gets a comment that says which. A head is audited
       once.
-    - *Money.* What each model's run spends is counted from the usage in
-      its output as it goes, at the provider's list prices (internal
-      /improve/price.go; a cache write at the one-hour price, and a model
-      with no known price at the dearest), and kept by UTC day; a run
-      stops for the day at improveBudget dollars (100), and one model's run
-      is stopped at a quarter of the day's, five dollars at the least.
+    - *Money.* The machine's own model costs nothing. What an audit spends
+      is counted from the usage in its output as it goes, at the list
+      prices (internal/improve/price.go; a cache write at the one-hour
+      price), and kept by UTC day; the audits stop for the day at
+      improveBudget dollars (100), and one audit is stopped at a quarter of
+      the day's, five dollars at the least.
     - *What the person sees.* gnosh improve says whether it proposes and
-      merges on this machine and why not, when it last ran and what it
-      spent today; /improve lists the last runs; and a session they are in
-      tells them in a line, when they are back, of the fixes proposed and
-      merged meanwhile. Nothing is released by it: a release is still the
-      person's word.
-    Tests: the allowlist, the two-model rule and the untested rule; the
-    options; the prices; the book by day, the run log, the lock and when a
-    run is due; the digest of a session (what it takes and what it leaves
-    out); with a real git origin, a stand-in for GitHub and models that
-    answer from a script: a fix opened as a pull request, labelled, tested
-    and costed, with no shell for the model and the words' file not
-    committed; a fix held back for the person's words, for a guarded path,
-    for no fault and for no words, and a day whose money is spent; a pull
-    request reviewed and merged at its head, one rejected with a comment,
-    a head not reviewed twice, and a guarded one left to a person; and the
-    GitHub client and the privacy check on their own.
+      merges on this machine and why not, with which model and lane, when
+      it last ran and what the audits spent today; /improve lists the last
+      runs; and a session they are in tells them in a line, when they are
+      back, of the fixes proposed and merged meanwhile. Nothing is
+      released by it: a release is still the person's word.
+    - *includeMachineNames*, a new option (true unless set): the block
+      ahead of a session's first prompt names the user gnosh runs as and
+      the machine; false leaves them out, for a model on another's servers
+      that should not learn them.
+    Tests: the allowlist, the refusal of a hosted model to propose, the
+    priced audit, its key and the untested rule; the options, and set with
+    a list; the prices, the machine's own model at nothing; the lane laid
+    over the provider; the sealed audit's environment and config; the
+    command line of a run; the book by day, the run log, the lock and when
+    a run is due; the digest of a session (what it takes and what it
+    leaves out); the privacy check, topics included; with a real git
+    origin, a stand-in for GitHub and models that answer from a script: a
+    fix opened as a pull request on the machine's own model and lane,
+    labelled and tested, committed under gnosh's name, with no shell for
+    the model and the words' file not committed; a fix held back for the
+    person's words, for a guarded path, for no fault and for no words; a
+    pull request audited sealed at max and merged at its head, one rejected
+    with a comment, a head not audited twice, a guarded one left to a
+    person, and the audits stopped at the day's money; and the GitHub
+    client on its own. By hand, with gnosh built: the proposer's run went
+    only to the machine's model, though its config named a hosted one for
+    side jobs and the fallback; the audit's request, caught on its way,
+    carried the model, effort max, the three read tools, and of the
+    machine only the date, the work tree's temporary path and the platform.
     Not done: the model writes its test without running it, and gnosh
     gives a failing test back to it no second time; the person's batch of
     approvals in a screen of its own, asked for the first time, gave way to
-    the machine's own merging on 13 December. On a machine at home the
-    setup is the person's: an API key for the model provider, a GitHub
-    token that may open and merge pull requests on the repository, a
-    checkout of gnosh, a declared host for the tests, and the options.
+    the machine's own merging on 13 December; and the tests run by ssh on
+    a declared host, where a sandbox that is thrown away after each run
+    would be the better place for code no person has read. On a machine at
+    home the setup is the person's: a lane of the model server, an
+    Anthropic API key for the audits, a GitHub token that may open and
+    merge pull requests on the repository, a checkout of gnosh, a declared
+    host for the tests, and the options.
+
 444. **Over ssh, Ctrl+V asks the machine the person's terminal is on for
     the picture on its clipboard, and gnosh ssh there sends it back over a
     login the person's own key makes.** Jae, 14 December 2026, from his
