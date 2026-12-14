@@ -373,6 +373,8 @@ func (s *session) global(k term.Key) bool {
 		s.scrollPanel(-s.panel.Page())
 	case k.Is('o', term.ModCtrl):
 		s.toggleView()
+	case k.Is('q', term.ModCtrl):
+		s.toggleAnswers()
 	case k.Is('t', term.ModAlt):
 		s.toggleThinking()
 	case k.Is('p', term.ModAlt) && s.q == nil:
@@ -1376,6 +1378,7 @@ func (s *session) help() {
 		{"Tab", "take a completion; on a folded paste, unfold it"},
 		{"Shift+Tab", "the next permission mode; it is always on the status line"},
 		{"Ctrl+O", "the whole transcript: every thought, call and result"},
+		{"Ctrl+Q", "the answer to your last prompt, and nothing else in the way"},
 		{"Alt+T", "thinking on or off (or the next level)"},
 		{"Alt+P", "switch the model, keeping what is typed"},
 		{"Ctrl+B, Ctrl+X b", "move the running command to the background"},

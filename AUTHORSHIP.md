@@ -1008,6 +1008,26 @@ row above the region; that what is committed during a lift is held and
 shown above the region; that a resize ends a lift where it stands; that
 the prompt box's menu counts as a question; and the tests.
 
+On 13 December 2026, of his chat on a machine at home and of chats in
+general:
+
+> on [it] but generally, there's no way for me to figure out what the answer was for my last prompt when there's a lot of noise. claude code does this thing where you can see the last prompt on top, it's sticky as you scroll... that's good but i wish it was easier than that because you still need to scroll right to find it...
+
+Set: Ctrl+Q opens the answers view at his last prompt, and the empty
+prompt box names the key once something else has written under the answer
+(`spec/DECISIONS.md` item 442). His: that the answer is lost in the noise;
+that a prompt kept at the top as he scrolls is good but not enough; that
+it should take less than scrolling. Claude's own: one key over a pinned
+answer, a copy written again, a sticky prompt or a command; Ctrl+Q as the
+key; the view as the transcript view's screen with less in it; what stays
+out (the words between calls, thoughts, calls, output, what gnosh sent
+with a prompt); each turn until his next prompt under it, with when and
+why it began; a turn's last words as its answer, with one line for its
+calls and its time; Ctrl+E for all the words, Ctrl+O for the whole
+transcript at the same prompt and Ctrl+Q back; the turn ids the session
+file already keeps as the way to tell turns apart, and what woke the model
+where a file has none; the empty box's words; and the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

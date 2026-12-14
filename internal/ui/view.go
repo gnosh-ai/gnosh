@@ -259,11 +259,24 @@ func (s *session) lock() {
 
 // placeholder is what an empty prompt box says.
 func (s *session) placeholder() string {
+	// Once a turn the person did not start has written under the answer
+	// to their last prompt, the box names the key that shows that answer.
+	answer := ""
+	if s.buried {
+		if k := s.keyHint("app:toggleAnswers", "Ctrl+Q"); k != "" {
+			answer = k + " shows the answer to your last prompt"
+		}
+	}
 	switch {
 	case s.suggestion != "" && !s.busy:
 		return s.suggestion + "  (Tab takes it)"
 	case s.busy && len(s.personQueue()) > 0:
 		return "Type to queue another prompt; Up takes the queue back"
+	case s.busy && answer != "":
+		if k := s.keyHint("chat:cancel", "Esc"); k != "" {
+			return "Type to queue a prompt; " + answer + "; " + k + " stops the turn"
+		}
+		return "Type to queue a prompt; " + answer
 	case s.busy:
 		if k := s.keyHint("chat:cancel", "Esc"); k != "" {
 			return "Type to queue a prompt; " + k + " stops the turn"
@@ -271,6 +284,8 @@ func (s *session) placeholder() string {
 		return "Type to queue a prompt"
 	case s.failHint != "":
 		return s.failHint
+	case answer != "":
+		return "Ask for something; " + answer
 	}
 	return "Ask for something, or ? for the keys"
 }

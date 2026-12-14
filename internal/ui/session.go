@@ -390,6 +390,12 @@ type session struct {
 	begun    time.Time
 	awayTold time.Time
 	awayTurn bool
+	// asked says a prompt the person typed has gone out in this session,
+	// and buried that a turn they did not start has begun since the last
+	// one did, so that its words may stand between that prompt's answer
+	// and the prompt box: the empty box then names Ctrl+Q, which shows
+	// the answer (answers.go).
+	asked, buried bool
 
 	// done says the session is over; code is the exit code and why the
 	// reason, in the SessionEnd hooks' words. restarting says it ends for

@@ -29,6 +29,14 @@ type TranscriptEntry struct {
 	// Hidden marks a prompt that gnosh sent and the person did not type
 	// (a /goal directive).
 	Hidden bool
+	// Source says who sent a prompt the person did not type ("cron",
+	// "loop", "initialPrompt"), and who wrote a notice that went to the
+	// model; it is empty for a prompt the person typed.
+	Source string
+	// Turn is the id of the turn the entry belongs to, where the session
+	// file says: a note told between turns has none, and the turn it
+	// woke is the next id.
+	Turn string
 	// Model is the model that wrote a reply, where the session knows it.
 	Model string
 	// Level is how much a notice to the person matters.
@@ -63,6 +71,7 @@ func transcriptEntriesOf(all []transcript.Entry) []TranscriptEntry {
 		e := &entries[i]
 		t := TranscriptEntry{Time: e.Timestamp}
 		f, _ := loopOf(e)
+		t.Source, t.Turn = f.Source, f.Turn
 		switch e.Type {
 		case transcript.TypeUser:
 			switch e.Source {

@@ -46,6 +46,7 @@ var keyActions = map[string]keyAction{
 	"app:redraw":               {ctrlKey('l')},
 	"app:toggleTodos":          {ctrlKey('t')},
 	"app:toggleTranscript":     {ctrlKey('o')},
+	"app:toggleAnswers":        {ctrlKey('q')}, // gnosh's own: the answers view
 	"history:search":           {ctrlKey('r')},
 	"history:previous":         {namedKey(term.KeyUp, 0)},
 	"history:next":             {namedKey(term.KeyDown, 0)},
@@ -457,6 +458,7 @@ var keyActionWords = map[string]string{
 	"app:redraw":               "draw the bottom of the screen again",
 	"app:toggleTodos":          "hide or show the task list",
 	"app:toggleTranscript":     "the whole transcript: every thought, call and result",
+	"app:toggleAnswers":        "the answer to your last prompt, and nothing else in the way",
 	"history:search":           "search the history",
 	"history:previous":         "the history, back",
 	"history:next":             "the history, forward",

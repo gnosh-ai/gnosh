@@ -1,0 +1,420 @@
+package ui
+
+import (
+	"encoding/json"
+	"strings"
+	"time"
+
+	"github.com/gnosh-ai/gnosh/internal/agent"
+	"github.com/gnosh-ai/gnosh/internal/app"
+	"github.com/gnosh-ai/gnosh/internal/core"
+	"github.com/gnosh-ai/gnosh/internal/markdown"
+	"github.com/gnosh-ai/gnosh/internal/text"
+)
+
+// The answers view (Ctrl+Q): the answer to the person's last prompt, on
+// the whole screen, with nothing in the way (spec/DECISIONS.md item 442).
+// Jae, 13 December 2026: "there's no way for me to figure out what
+// the answer was for my last prompt when there's a lot of noise. claude
+// code does this thing where you can see the last prompt on top, it's
+// sticky as you scroll... that's good but i wish it was easier than
+// that because you still need to scroll right to find it".
+//
+// The view is the transcript view's screen (term.OpenView) with less in
+// it. It opens with the last prompt the person typed at its top. Under
+// each prompt of theirs stands what came of it: every turn from that
+// prompt to their next, the turn their prompt began first, then each
+// turn something else woke (a background command that ended, a
+// schedule, the session working on while they were away), under a line
+// that says when and why. Each turn shows the model's last words, which
+// are its answer, after one line that sums up its calls and how long it
+// worked. The words the model wrote between calls, its thoughts and the
+// calls themselves are left out: Ctrl+E shows all the model's words,
+// and Ctrl+O shows the whole transcript at the same prompt. { and } go
+// between the person's prompts, and Ctrl+Q, q or Esc go back.
+
+// typedPrompt reports whether e is a prompt the person typed: not one gnosh
+// sent for itself, nor one a schedule, a loop or a run's first prompt
+// sent for them.
+func typedPrompt(e app.TranscriptEntry) bool {
+	return e.Kind == "prompt" && !e.Hidden && e.Source == ""
+}
+
+// answerTurn is one turn of what came of a prompt, as the answers view
+// shows it.
+type answerTurn struct {
+	// why says what began a turn the person's prompt did not: the first
+	// line of the note or prompt that woke it. "" for the turn their
+	// prompt began.
+	why string
+	// from and to are when the turn began and when it last wrote.
+	from, to time.Time
+	// words are the texts of its replies, in order: the last is its answer.
+	words []string
+	// calls sums up the calls it made.
+	calls fold
+	// warnings are what gnosh warned the person of during it, and how
+	// much each mattered.
+	warnings []app.TranscriptEntry
+	// ended says its last reply made no call: the model had finished.
+	ended bool
+}
+
+// onItsOwn is why a turn began when nothing the session file holds says.
+const onItsOwn = "on its own"
+
+// answerAsk is a prompt the person typed and the turns that came of it.
+type answerAsk struct {
+	// at is the prompt's place in the entries.
+	at    int
+	turns []answerTurn
+}
+
+// answerAsks reads the conversation as the answers view shows it: a prompt
+// the person typed, and every turn until their next. Turns are told apart
+// by the ids the session file gives them; in a file that has none, a
+// note or a prompt the person did not type, after a reply that made no
+// call, begins a turn, as it is what woke the model. A turn is kept once
+// the model wrote in it, or gnosh warned of something in it: what rides
+// in front of the person's next prompt (the instruction files that go
+// with a first prompt) begins none. What came before the person's first
+// prompt is left out.
+func answerAsks(entries []app.TranscriptEntry) []answerAsk {
+	failed := map[string]bool{}
+	for _, e := range entries {
+		if e.Kind != "results" {
+			continue
+		}
+		for _, b := range e.Message.Blocks {
+			if b.Type == core.BlockToolResult && b.IsError {
+				failed[b.ToolUseID] = true
+			}
+		}
+	}
+	var asks []answerAsk
+	// cur is the turn the model last wrote in; pend one begun that it has
+	// not written in yet; turn the id of the last of them, and why what a
+	// note told between turns says began the next.
+	var cur, pend *answerTurn
+	turn, why := "", ""
+	for i, e := range entries {
+		if typedPrompt(e) {
+			asks = append(asks, answerAsk{at: i, turns: []answerTurn{{from: e.Time, to: e.Time}}})
+			a := &asks[len(asks)-1]
+			cur, pend, turn, why = &a.turns[0], nil, e.Turn, ""
+			continue
+		}
+		if cur == nil {
+			continue
+		}
+		a := &asks[len(asks)-1]
+		// What began the turn e may begin: a note or a prompt the person
+		// did not type.
+		starter := ""
+		if e.Kind == "prompt" || e.Kind == "notice" && e.Text == "" {
+			if texts := blockTexts(e.Message); len(texts) > 0 {
+				starter = wokeBy(e.Source, texts[0])
+			}
+		}
+		begin := func(w string) {
+			if w == "" {
+				w = onItsOwn
+			}
+			pend = &answerTurn{why: w, from: e.Time, to: e.Time}
+		}
+		switch {
+		case e.Turn != "" && e.Turn != turn && (turn != "" || cur.ended):
+			// A turn of its own begins.
+			begin(firstNonEmpty(why, starter))
+			turn, why = e.Turn, ""
+		case e.Turn != "" && e.Turn == turn:
+			// The turn goes on. What began it may come after a notice
+			// that opened it.
+			if t := pend; t != nil && t.why == onItsOwn && starter != "" {
+				t.why = starter
+			}
+		case e.Turn != "":
+			// The file has ids from here on.
+			turn = e.Turn
+		case turn == "" && cur.ended && starter != "":
+			// No ids in the file: a note or a prompt after the model had
+			// finished woke it.
+			if pend == nil {
+				begin(starter)
+			}
+			continue
+		case turn != "":
+			// A note told between turns: it says why the next one began.
+			why = firstNonEmpty(why, starter)
+		}
+		warned := e.Kind == "notice" && e.Text != "" && (e.Level == agent.LevelWarning || e.Level == agent.LevelError)
+		if pend != nil && (e.Kind == "reply" || e.Kind == "results" || warned) {
+			a.turns = append(a.turns, *pend)
+			cur, pend = &a.turns[len(a.turns)-1], nil
+		}
+		switch {
+		case e.Kind == "reply":
+			cur.to = e.Time
+			if t := strings.TrimSpace(strings.Join(blockTexts(e.Message), "\n\n")); t != "" {
+				cur.words = append(cur.words, t)
+			}
+			cur.ended = true
+			for _, b := range e.Message.Blocks {
+				if b.Type != core.BlockToolUse {
+					continue
+				}
+				cur.ended = false
+				cur.calls.addCall(b.Name, failed[b.ID], editedPath(b.Input))
+			}
+		case e.Kind == "results":
+			cur.to = e.Time
+		case warned:
+			cur.warnings = append(cur.warnings, e)
+		}
+	}
+	return asks
+}
+
+// wokeBy says in a few words what a note or a prompt the person did not
+// type says, as the line over the turn it began: its first sentence, after
+// who sent it where the sentence does not say. The session's work while
+// the person is away is named so, its long prompt left out.
+func wokeBy(source, words string) string {
+	if source == app.SourceAway {
+		return "on its own, while you were away"
+	}
+	first, _ := firstLine(unwrapped(words))
+	if i := strings.Index(first, ". "); i >= 0 {
+		first = first[:i+1]
+	}
+	switch {
+	case first == "":
+		return ""
+	case source == "" || source == "note" || source == app.SourceTaskNotification || source == "pace":
+		// Notes that say for themselves what they are.
+		return first
+	}
+	return source + ": " + first
+}
+
+// editedPath is the file an edit's input names, or "".
+func editedPath(input json.RawMessage) string {
+	var in struct {
+		Path string `json:"file_path"`
+		Nb   string `json:"notebook_path"`
+	}
+	if json.Unmarshal(input, &in) != nil {
+		return ""
+	}
+	if in.Path != "" {
+		return in.Path
+	}
+	return in.Nb
+}
+
+// layAnswers lays out the answers view at width: its lines, the rows the
+// person's prompts start at, and where each of those prompts is in the
+// entries. With all, every word the model wrote is shown, and nothing is
+// cut. working says the session is at work now: the last turn may not
+// have its answer yet. now is the time the view is drawn at, to give a
+// day with the times of other days.
+func layAnswers(th *Theme, m text.Metrics, entries []app.TranscriptEntry, width int, all, working bool, now time.Time, showAll string) (lines []string, prompts, at []int) {
+	width = max(width, 10)
+	add := func(rows ...string) { lines = append(lines, rows...) }
+	gap := func() {
+		if len(lines) > 0 && lines[len(lines)-1] != "" {
+			add("")
+		}
+	}
+	quiet := func(l string) string { return th.Quiet.Render(l) }
+	when := func(t time.Time) string {
+		t = t.Local()
+		if y, mo, d := t.Date(); now.IsZero() || !sameDay(now.Local(), y, mo, d) {
+			return t.Format("Jan 2 15:04")
+		}
+		return t.Format("15:04")
+	}
+	answer := func(words string) {
+		md := markdown.New(markdown.Options{Width: width, Profile: th.Profile, Theme: th.Markdown, Metrics: m})
+		rows := append(md.Write(words), md.Close()...)
+		for len(rows) > 0 && strings.TrimSpace(text.Strip(rows[len(rows)-1])) == "" {
+			rows = rows[:len(rows)-1]
+		}
+		for len(rows) > 0 && strings.TrimSpace(text.Strip(rows[0])) == "" {
+			rows = rows[1:]
+		}
+		add(rows...)
+	}
+	asks := answerAsks(entries)
+	for n, a := range asks {
+		gap()
+		prompts = append(prompts, len(lines))
+		at = append(at, a.at)
+		head := when(entries[a.at].Time) + th.Sep + "your prompt"
+		if len(asks) > 1 {
+			head += " " + grouped(n+1) + " of " + grouped(len(asks))
+		}
+		add(quiet(fit(m, "─ "+head+" ─", width)))
+		mark := th.Prompt.Render(th.PromptMark)
+		indent := strings.Repeat(" ", m.Width(th.PromptMark))
+		typed := ""
+		if texts := blockTexts(entries[a.at].Message); len(texts) > 0 {
+			typed = texts[0]
+		}
+		plines := safeLines(typed)
+		cut := 0
+		if !all && len(plines) > viewPart {
+			plines, cut = plines[:viewPart], len(plines)-viewPart
+		}
+		for i, l := range plines {
+			first := indent
+			if i == 0 {
+				first = mark
+			}
+			add(wrap(m, th.PromptText.Render(l), width, first, indent)...)
+		}
+		if len(plines) == 0 {
+			add(mark)
+		}
+		if cut > 0 {
+			more := "… " + count(cut, "more line", "more lines")
+			if showAll != "" {
+				more += ": " + showAll + " shows all"
+			}
+			add(wrap(m, quiet(more), width, indent, indent)...)
+		}
+		for j, t := range a.turns {
+			last := n == len(asks)-1 && j == len(a.turns)-1
+			if j > 0 {
+				gap()
+				add(quiet(fit(m, "─ "+when(t.from)+th.Sep+oneLine(t.why)+" ─", width)))
+			}
+			if !t.calls.empty() {
+				if j == 0 {
+					gap()
+				}
+				line := foldWords(th, &t.calls, false)
+				if d := t.to.Sub(t.from); d >= time.Second {
+					line += quiet(th.Sep + span(d))
+				}
+				add(wrap(m, line, width, "", "  ")...)
+			}
+			shown := t.words
+			if !all && len(shown) > 1 {
+				shown = shown[len(shown)-1:]
+			}
+			for _, w := range shown {
+				gap()
+				answer(w)
+			}
+			for _, w := range t.warnings {
+				label := th.WarnLabel.Render("warning:")
+				if w.Level == agent.LevelError {
+					label = th.ErrorLabel.Render("error:")
+				}
+				gap()
+				add(wrap(m, label+" "+oneLine(w.Text), width, "", "  ")...)
+			}
+			switch {
+			case last && working:
+				gap()
+				add(quiet("… the session is still at work on it"))
+			case len(t.words) == 0:
+				gap()
+				add(quiet("(no words from the model)"))
+			}
+		}
+	}
+	return lines, prompts, at
+}
+
+// sameDay reports whether t falls on the day y, mo, d.
+func sameDay(t time.Time, y int, mo time.Month, d int) bool {
+	ty, tm, td := t.Date()
+	return ty == y && tm == mo && td == d
+}
+
+// promptsAt is where layTranscript's prompts are in the entries: the
+// entry of each of the rows it gives, in order.
+func promptsAt(entries []app.TranscriptEntry) []int {
+	var at []int
+	for i, e := range entries {
+		if e.Kind == "prompt" {
+			at = append(at, i)
+		}
+	}
+	return at
+}
+
+// toggleAnswers opens the answers view, goes over to it from the
+// transcript view, or closes it.
+func (s *session) toggleAnswers() {
+	switch {
+	case s.view == nil:
+		s.openAnswers()
+	case s.view.answers:
+		s.closeView()
+	default:
+		s.switchView(true)
+	}
+}
+
+// openAnswers takes the screen for the answers view, at the last prompt
+// the person typed. With no prompt of theirs yet there is nothing to show,
+// and it says so.
+func (s *session) openAnswers() {
+	tr, ok := s.c.(transcriber)
+	if !ok {
+		s.flash("The answers view (Ctrl+Q) is not joined to this build.")
+		return
+	}
+	asked := false
+	for _, e := range tr.Transcript() {
+		if typedPrompt(e) {
+			asked = true
+			break
+		}
+	}
+	if !asked {
+		s.flash("Nothing you typed has an answer yet: there is no prompt of yours in this session.")
+		return
+	}
+	s.openViewAs(true)
+	if v := s.view; v != nil && len(v.prompts) > 0 {
+		v.p.ScrollTo(v.prompts[len(v.prompts)-1])
+	}
+}
+
+// switchView turns the open view into the answers view or the whole
+// transcript, at the prompt it was at: the last prompt at or above its top
+// row, or the last prompt of all when the view is at its end, where the
+// last prompt may stand lower than the top.
+func (s *session) switchView(answers bool) {
+	v := s.view
+	if v == nil || v.answers == answers {
+		return
+	}
+	entry := -1
+	top, end := v.p.Top(), v.p.Back() == 0
+	for i, row := range v.prompts {
+		if (row <= top || end) && i < len(v.at) {
+			entry = v.at[i]
+		}
+	}
+	v.answers = answers
+	s.refreshView(true)
+	if len(v.prompts) == 0 {
+		s.dirty = true
+		return
+	}
+	// The same prompt, or the last of the person's before it; the first
+	// when the view was above every prompt.
+	row := v.prompts[0]
+	for i, e := range v.at {
+		if i < len(v.prompts) && entry >= 0 && e <= entry {
+			row = v.prompts[i]
+		}
+	}
+	v.p.ScrollTo(row)
+	s.dirty = true
+}

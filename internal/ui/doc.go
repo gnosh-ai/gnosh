@@ -244,6 +244,13 @@
 //	                       again; [ writes it all into the scrollback, where the terminal's own
 //	                       search reaches it; v opens it in your editor; q, Esc, Ctrl+C or Ctrl+O
 //	                       go back. A question closes it
+//	Ctrl+Q                 the answers view: the transcript view at your last prompt, with under each
+//	                       of your prompts each turn until the next, as one line for its calls and
+//	                       time and the model's last words (own, item 442). { and } go between your
+//	                       prompts; Ctrl+E shows all the model's words; Ctrl+O the whole transcript
+//	                       at the same prompt, where Ctrl+Q comes back; q, Esc, Ctrl+C or Ctrl+Q go
+//	                       back. Once a turn you did not start has begun after your last prompt,
+//	                       the empty prompt box names the key
 //	Ctrl+T                 hide or show the session's task list (cc 3)
 //	Alt+T                  thinking on or off from now on, kept for later sessions: on and off of
 //	                       a model with that switch, the next level of one with a dial (cc 3)

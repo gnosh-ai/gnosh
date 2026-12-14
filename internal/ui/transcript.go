@@ -47,8 +47,15 @@ type transcriptView struct {
 	p *term.Panel
 	// all says everything is shown whole (Ctrl+E).
 	all bool
-	// prompts are the rows the person's prompts start at, for { and }.
-	prompts []int
+	// answers says the view is the answers view (Ctrl+Q, answers.go): the
+	// person's prompts and the model's answers, and nothing else.
+	answers bool
+	// prompts are the rows the prompts start at, for { and }, and at
+	// where each of those prompts is in the conversation's entries.
+	prompts, at []int
+	// busy is whether the session was at work when the view was laid
+	// out: the answers view says so under the last turn.
+	busy bool
 	// shown is how many entries the view shows, and looked when it last
 	// asked for them. base is their lines, and tail those of the
 	// reasoning that is arriving, which the file has only once the reply
@@ -85,7 +92,11 @@ func (s *session) toggleView() {
 }
 
 // openView takes the screen for the transcript view.
-func (s *session) openView() {
+func (s *session) openView() { s.openViewAs(false) }
+
+// openViewAs takes the screen for the transcript view, or with answers
+// for the answers view.
+func (s *session) openViewAs(answers bool) {
 	if _, ok := s.c.(transcriber); !ok {
 		s.flash("The transcript view (Ctrl+O) is not joined to this build.")
 		return
@@ -106,7 +117,7 @@ func (s *session) openView() {
 		}
 		return
 	}
-	s.view = &transcriptView{p: p, panel: panel}
+	s.view = &transcriptView{p: p, panel: panel, answers: answers}
 	s.r = &s.view.held
 	s.termCols, s.rows = cols, rows
 	s.refreshView(true)
@@ -154,8 +165,18 @@ func (s *session) viewInput(ev term.Event) {
 	case term.Key:
 		k := ev
 		switch {
-		case typedRune(k, 'q'), k.IsKey(term.KeyEscape, 0), k.Is('c', term.ModCtrl), k.Is('o', term.ModCtrl):
+		case typedRune(k, 'q'), k.IsKey(term.KeyEscape, 0), k.Is('c', term.ModCtrl):
 			s.closeView()
+		case k.Is('o', term.ModCtrl):
+			// From the answers view, the whole transcript at the same
+			// prompt; from the transcript, back.
+			if v.answers {
+				s.switchView(false)
+			} else {
+				s.closeView()
+			}
+		case k.Is('q', term.ModCtrl):
+			s.toggleAnswers()
 		case k.IsKey(term.KeyUp, 0), typedRune(k, 'k'):
 			v.p.Scroll(1)
 		case k.IsKey(term.KeyDown, 0), typedRune(k, 'j'), k.IsKey(term.KeyEnter, 0):
@@ -204,11 +225,27 @@ func (s *session) viewToScrollback() {
 		return
 	}
 	entries := tr.Transcript()
+	answers := s.view != nil && s.view.answers
 	s.closeView()
-	lines, _ := s.transcriptLines(entries, s.cols, true)
+	lines, _, _ := s.layView(answers, entries, s.cols, true)
 	s.begin(blkText)
 	s.put(lines...)
+	if answers {
+		s.flash("Your prompts and their answers are in the scrollback now, where the terminal can search them.")
+		return
+	}
 	s.flash("The whole transcript is in the scrollback now, where the terminal can search it.")
+}
+
+// layView lays the conversation out as a view shows it: the whole
+// transcript, or with answers the answers view. The prompts' rows come
+// with where each prompt is in the entries.
+func (s *session) layView(answers bool, entries []app.TranscriptEntry, width int, all bool) (lines []string, prompts, at []int) {
+	if answers {
+		return layAnswers(&s.th, s.m, entries, width, all, s.busy, s.now(), s.keyHint("transcript:toggleShowAll", "Ctrl+E"))
+	}
+	lines, prompts = s.transcriptLines(entries, width, all)
+	return lines, prompts, promptsAt(entries)
 }
 
 // viewInEditor closes the view and opens the whole conversation, as plain
@@ -219,7 +256,7 @@ func (s *session) viewInEditor() {
 	if !ok {
 		return
 	}
-	lines, _ := s.transcriptLines(tr.Transcript(), 100, true)
+	lines, _, _ := s.layView(s.view != nil && s.view.answers, tr.Transcript(), 100, true)
 	for i, l := range lines {
 		lines[i] = strings.TrimRight(text.Strip(l), " ")
 	}
@@ -254,6 +291,10 @@ func (s *session) viewFrame() {
 	v := s.view
 	th := &s.th
 	cols, _ := v.p.Size()
+	if v.answers {
+		s.keep(v.p.SetLive([]string{fit(s.m, th.Quiet.Render(strings.Join(s.answersKeys(), th.Sep)), cols)}, -1, 0))
+		return
+	}
 	parts := []string{"transcript"}
 	if s.busy {
 		parts = append(parts, "the session is working")
@@ -269,8 +310,37 @@ func (s *session) viewFrame() {
 			parts = append(parts, k+" shows all")
 		}
 	}
-	parts = append(parts, "{ } between prompts", "[ into the scrollback", "v in your editor")
+	parts = append(parts, "{ } between prompts")
+	if k := s.keyHint("app:toggleAnswers", "Ctrl+Q"); k != "" {
+		parts = append(parts, k+" answers only")
+	}
+	parts = append(parts, "[ into the scrollback", "v in your editor")
 	s.keep(v.p.SetLive([]string{fit(s.m, th.Quiet.Render(strings.Join(parts, th.Sep)), cols)}, -1, 0))
+}
+
+// answersKeys are the parts of the answers view's last row: what it is,
+// and the keys it takes, the most wanted first, since the row is cut to
+// the screen's width.
+func (s *session) answersKeys() []string {
+	parts := []string{"answers"}
+	if s.busy {
+		parts = append(parts, "the session is working")
+	}
+	if k := s.keyHint("transcript:exit", "q"); k != "" {
+		parts = append(parts, k+" goes back")
+	}
+	parts = append(parts, "{ } your prompts")
+	if k := s.keyHint("app:toggleTranscript", "Ctrl+O"); k != "" {
+		parts = append(parts, k+" everything")
+	}
+	if k := s.keyHint("transcript:toggleShowAll", "Ctrl+E"); k != "" {
+		if s.view != nil && s.view.all {
+			parts = append(parts, k+" last words")
+		} else {
+			parts = append(parts, k+" all words")
+		}
+	}
+	return append(parts, "[ into the scrollback", "v in your editor")
 }
 
 // refreshView lays the session's conversation out in the view again: at
@@ -289,12 +359,17 @@ func (s *session) refreshView(force bool) {
 	v.looked = now
 	cols, _ := v.p.Size()
 	changed := force
-	if entries := tr.Transcript(); force || len(entries) != v.shown {
-		v.shown = len(entries)
-		v.base, v.prompts = s.transcriptLines(entries, cols, v.all)
+	if entries := tr.Transcript(); force || len(entries) != v.shown || v.answers && s.busy != v.busy {
+		v.shown, v.busy = len(entries), s.busy
+		v.base, v.prompts, v.at = s.layView(v.answers, entries, cols, v.all)
 		changed = true
 	}
-	if tail := s.viewTail(cols); changed || !slices.Equal(tail, v.tail) {
+	tail := s.viewTail(cols)
+	if v.answers {
+		// The answers view shows no thoughts.
+		tail = nil
+	}
+	if changed || !slices.Equal(tail, v.tail) {
 		v.tail = tail
 		s.keep(v.p.SetLines(append(v.base[:len(v.base):len(v.base)], tail...)...))
 	}

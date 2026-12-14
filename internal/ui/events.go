@@ -86,6 +86,8 @@ func (s *session) handle(ev any) {
 		s.goIdle()
 	case *agent.TurnStartEvent:
 		s.busy = true
+		// Buried until a prompt the person typed shows it is theirs.
+		s.buried = s.asked
 		s.setPhase(phStarting)
 		if s.clearWaits() {
 			// A turn that started after the one /clear stopped, such as
@@ -102,6 +104,9 @@ func (s *session) handle(ev any) {
 			s.awayTurn = true
 		case !ev.Prompt.Hidden:
 			s.awayTurn = false
+		}
+		if !ev.Prompt.Hidden && ev.Prompt.Source == "" {
+			s.asked, s.buried = true, false
 		}
 		s.prompt(ev)
 	case *agent.RequestEvent:

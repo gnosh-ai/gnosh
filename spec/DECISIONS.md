@@ -8057,3 +8057,61 @@ or kept with the reason said (27).
     it stands, and those rows are lost to the scrollback; and while the
     rows above the region are not all the renderer's (just after a start,
     a resize or a Reset), a tall question scrolls as before.
+
+442. **Ctrl+Q shows the answer to the person's last prompt, with nothing
+    in the way.** Jae, 13 December 2026, of his chat on a machine at home
+    and of chats in general: "there's no way for me to figure out what
+    the answer was for my last prompt when there's a lot of noise. claude
+    code does this thing where you can see the last prompt on top, it's
+    sticky as you scroll... that's good but i wish it was easier than that
+    because you still need to scroll right to find it". The noise is the
+    calls and their output, and the turns the person did not start that
+    come after the answer (a background command that ended, a schedule,
+    the session's work while they are away), which push it up into the
+    scrollback. The ruling: Ctrl+Q opens the answers view, the transcript
+    view's screen (item 49) with less in it, at the last prompt the person
+    typed. Under each prompt of theirs stand the turns until their next:
+    the one their prompt began, then each turn something else began, under
+    a line with its time and the first sentence of what began it ("on its
+    own, while you were away" for the session's work while they are away,
+    whose prompt is long). Each turn shows one line that sums up its calls
+    and how long it took (the focus view's line, item 84) and the model's
+    last words, which are its answer. A turn counts once the model wrote
+    in it or gnosh warned of something in it, so what rides in front of a
+    prompt (the instruction files a first prompt in a new folder takes)
+    begins no turn under the prompt before. Left out: the model's words between calls, its thoughts, the
+    calls and their output, what gnosh sent with a prompt, and everything
+    before the person's first prompt. Turns are told apart by the ids the
+    session file gives every entry of the loop (TranscriptEntry.Turn); a
+    file without them is read by what woke the model, a note or a prompt
+    the person did not type after a reply that made no call. A prompt is
+    the person's when it is not hidden and nothing sent it for them
+    (TranscriptEntry.Source is empty: not a schedule, a loop or a run's
+    first prompt). In the view { and } go between their prompts, Ctrl+E
+    shows every word the model wrote, Ctrl+O shows the whole transcript at
+    the same prompt (and Ctrl+Q there comes back), [ writes the answers
+    into the scrollback, v opens them in the editor, and q, Esc, Ctrl+C or
+    Ctrl+Q go back. Once a turn the person did not start has begun after
+    their last prompt, the empty prompt box says "Ctrl+Q shows the answer
+    to your last prompt", until they send another. The key is free in
+    gnosh's keys, in the prompt box's and in tmux's own, and arrives in raw
+    mode (no flow control); the keybindings file moves it as
+    app:toggleAnswers, an action of gnosh's own beside Claude Code's.
+    Weighed against: a prompt that sticks at the top as the person
+    scrolls, as Claude Code's full-screen mode has (gnosh writes into the
+    terminal's own scrollback, which the terminal scrolls without telling
+    gnosh where, and he said it still leaves the answer to scroll for);
+    the answer kept on the bottom rows above the box (rows the region can
+    least spare, item 441, and a long answer does not fit); the answer
+    written again after each turn the person did not start (one more copy
+    in the scrollback for each, which is more of the noise it is meant to
+    cut); Ctrl+O then { (it lands on the prompt with every call and result
+    between it and the answer); quieter turns of the session's own (still
+    noise once there are enough of them, and /focus is there for that);
+    and a command, /answer (more keys than one, and history the person
+    did not mean to keep). What it costs: a turn's answer is its last
+    words only, so an answer the model spread over several messages shows
+    its end until Ctrl+E; the time beside a turn runs from its first entry
+    to its last, waits included; and the empty box's words count only
+    prompts typed since gnosh started, so a session opened again names
+    Ctrl+Q only after a prompt typed in it.

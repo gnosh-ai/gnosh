@@ -43,6 +43,9 @@ type fold struct {
 	// taken out in all.
 	edited         map[string]bool
 	added, removed int
+	// noLines says the lines added and taken out are not known: the fold
+	// was made from the session file, which does not keep them.
+	noLines bool
 	// thought is how long the model thought, in all.
 	thought time.Duration
 }
@@ -117,6 +120,10 @@ func (f *fold) words() string {
 				parts = append(parts, "made "+count(n, "edit", "edits"))
 				break
 			}
+			if f.noLines {
+				parts = append(parts, "edited "+count(len(f.edited), "file", "files"))
+				break
+			}
 			parts = append(parts, fmt.Sprintf("edited %s +%d -%d", count(len(f.edited), "file", "files"), f.added, f.removed))
 		case "command":
 			parts = append(parts, "ran "+count(n, "command", "commands"))
@@ -144,11 +151,40 @@ func (f *fold) words() string {
 	return line
 }
 
+// addCall takes in a call as the session file holds it, for a fold made
+// after the fact (the answers view): its tool, whether it failed, and the
+// file an edit changed, or "".
+func (f *fold) addCall(name string, failed bool, path string) {
+	f.calls++
+	if failed {
+		f.failed++
+		return
+	}
+	kind := foldKind(name)
+	if f.kinds == nil {
+		f.kinds = map[string]int{}
+	}
+	if f.kinds[kind] == 0 {
+		f.order = append(f.order, kind)
+	}
+	f.kinds[kind]++
+	if kind == "edit" && path != "" {
+		if f.edited == nil {
+			f.edited = map[string]bool{}
+		}
+		f.edited[path] = true
+		f.noLines = true
+	}
+}
+
 // foldLine draws the fold as a line: so far says the run is still under
 // way, for the live region.
 func (s *session) foldLine(so bool) string {
-	th := &s.th
-	f := &s.fold
+	return foldWords(&s.th, &s.fold, so)
+}
+
+// foldWords is foldLine for the fold f, in the look th.
+func foldWords(th *Theme, f *fold, so bool) string {
 	mark := th.Tool.Render(th.ToolMark)
 	if f.calls == 0 {
 		mark = th.Thinking.Render(th.ThinkMark)

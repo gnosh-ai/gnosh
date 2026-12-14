@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/core"
 	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
@@ -67,5 +68,46 @@ func TestTranscriptEntries(t *testing.T) {
 	}
 	if (&live{}).transcriptEntries() != nil {
 		t.Errorf("a session with no file has entries")
+	}
+}
+
+// The transcript view's entries say who sent a prompt the person did not
+// type, who wrote a note to the model, and which turn each entry is of:
+// the answers view (Ctrl+Q) finds the person's own prompts, and the turns
+// that came of each, by them. A note told between turns has no turn.
+func TestTranscriptEntriesSourceAndTurn(t *testing.T) {
+	ts, err := transcript.New(t.TempDir()).Create("/work/app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ts.Close()
+	l := newSessionLog(ts, nil)
+	var all []transcript.Entry
+	for _, e := range []agent.Entry{
+		{Kind: agent.EntryPrompt, ID: "p1", Turn: "t1", Blocks: []core.Block{core.Text("fix the test")}},
+		{Kind: agent.EntryAssistant, Turn: "t1", Message: core.AssistantText("Fixed."), StopReason: core.StopEndTurn},
+		{Kind: agent.EntryNote, Source: "background", Blocks: []core.Block{core.Text("A background command ended.")}},
+		{Kind: agent.EntryAssistant, Turn: "t2", Message: core.AssistantText("It ended well."), StopReason: core.StopEndTurn},
+		{Kind: agent.EntryPrompt, ID: "p2", Turn: "t3", Source: "cron", Blocks: []core.Block{core.Text("check the deploy")}},
+		{Kind: agent.EntryPrompt, ID: "p3", Turn: "t4", Hidden: true, Source: "away", Blocks: []core.Block{core.Text("work on")}},
+	} {
+		all = append(all, l.encode(e)...)
+	}
+	if _, err := ts.AppendAll(all...); err != nil {
+		t.Fatal(err)
+	}
+	got := (&live{ts: ts}).transcriptEntries()
+	type seen struct{ kind, source, turn string }
+	want := []seen{
+		{"prompt", "", "t1"}, {"reply", "", "t1"}, {"notice", "background", ""}, {"reply", "", "t2"},
+		{"prompt", "cron", "t3"}, {"notice", "away", "t4"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("%d entries, want %d: %+v", len(got), len(want), got)
+	}
+	for i, w := range want {
+		if g := (seen{got[i].Kind, got[i].Source, got[i].Turn}); g != w {
+			t.Errorf("entry %d is %+v, want %+v", i, g, w)
+		}
 	}
 }
