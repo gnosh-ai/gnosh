@@ -1028,6 +1028,35 @@ transcript at the same prompt and Ctrl+Q back; the turn ids the session
 file already keeps as the way to tell turns apart, and what woke the model
 where a file has none; the empty box's words; and the tests.
 
+On 13 December 2026, after asking whether his machines improve
+themselves and push to GitHub, and learning that a self-fixer offered
+for one of them had been designed and never built:
+
+> capped at 100 a day. is there space in [that machine] for it? on the third lane or something? and it should be configurable for gnosh but ai/ai2 uses models that can't do it right so... i dunno maybe you put a whitelist of models that can propose improvements as PRs, and you grant [that machine] ability to merge those PRs for improvement. make a sytem. and how often will it run? like once every four hours or so right?
+
+Set: gnosh works on itself (`spec/DECISIONS.md` item 443). His: the cap of
+100 dollars a day; every four hours; configurable in gnosh; an allowlist
+of the models that may propose improvements, as pull requests; and his
+machine's right to merge them. Claude's own: that it needs no lane of the
+local model server, since it runs on the provider's API; a feature and a
+subcommand of their own, `gnosh improve`, with /improve; a run as a
+program of its own, started by a session he is in when one is due and he
+has typed nothing for half an hour, one at a time on a machine; the
+default allowlist of Claude Opus 5.5 and Fable 5.2, and that the model
+that reviews is another than the one that wrote; the digest of the
+sessions, which leaves out the output of tools that did not fail; the
+model's file tools in a work tree and no shell, so that the machine's
+keys stay with gnosh's own code; gnosh running the tests itself on a
+declared host; the privacy check before anything is pushed, since the
+repository is public; the paths a fix of this work may never touch, which
+include this work itself; the review, the tests again on today's main and
+the merge by squash at the reviewed head; the money counted from the
+usage as it goes, at list prices, with a quarter of the day's for one
+model's run; the line for him on his return, and `gnosh improve set` for
+the options of a machine; and the tests. The GitHub client
+(internal/improve/ghapi) was written by a sub-agent of Claude's from
+Claude's specification.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

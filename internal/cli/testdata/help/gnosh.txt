@@ -19,6 +19,9 @@ Commands
   session <command>       Look at and manage sessions. (Not built yet.)
   mem [show|find|log]     Read the project's mem, without a model. (Not built
                           yet.)
+  improve [status|run|log|set]
+                          gnosh's work on itself: its state, or a run now.
+                          (Not built yet.)
   prompt <command>        Read gnosh's own words to the model, and make any of
                           them yours. (Not built yet.)
   agents                  The sessions that run in the background, and those

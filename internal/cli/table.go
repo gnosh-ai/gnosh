@@ -408,6 +408,12 @@ func Default() *Table {
 		summary: "Read the project's mem, without a model.",
 		about:   "The words after mem go to mem as they are: show, find and log read it. What changes mem is done with /mem inside a session."})
 
+	t.command(root, &command{name: "improve", cmd: CmdImprove, pri: 1, maxArgs: -1,
+		argsUsage: "[status|run|propose|merge|log|set key=value...]", argsShort: "[status|run|log|set]",
+		flags:   []*flag{help},
+		summary: "gnosh's work on itself: its state, or a run now.",
+		about:   "With nothing after it, or status, says whether gnosh's work on itself is on, when it last ran and what it spent today. run does a run now: a fix proposed, then the open improve pull requests reviewed and merged where this machine may. propose and merge do one part. log lists the last runs. set saves improve options as key=value, as /config does. It is set with the improve options of gnosh.json (spec/DECISIONS.md item 443)."})
+
 	prm := t.command(root, &command{name: "prompt", needSub: true, pri: 1,
 		argsUsage: "<command>", flags: []*flag{help},
 		summary: "Read gnosh's own words to the model, and make any of them yours.",

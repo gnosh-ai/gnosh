@@ -278,6 +278,18 @@ func TestOptions(t *testing.T) {
     "saveWhenIdle": false,
     "paceCheck": 30,
     "hourValue": 120,
+    "improve": true,
+    "improveEvery": 120,
+    "improveBudget": 40,
+    "improveModels": ["claude-opus-5-5"],
+    "improvePropose": "claude/claude-opus-5-5",
+    "improveReview": "claude/claude-fable-5-2",
+    "improveMerge": true,
+    "improveRepo": "someone/gnosh",
+    "improveSource": "~/src/gnosh",
+    "improveCI": "devbox",
+    "improveToken": "~/.config/gnosh/token",
+    "improvePrivate": ["a-project", "a-host"],
     "maxBackgroundTasks": 7,
     "bashOutputMaxChars": 12000,
     "userInstructionFiles": ["~/notes", "/etc/gnosh/RULES.md", "rules"],
@@ -338,6 +350,18 @@ func TestOptions(t *testing.T) {
 	check("saveWhenIdle", o.SaveWhenIdle.V, false)
 	check("paceCheck", o.PaceCheck.V, 30)
 	check("hourValue", o.HourValue.V, 120)
+	check("improve", o.Improve.V, true)
+	check("improveEvery", o.ImproveEvery.V, 120)
+	check("improveBudget", o.ImproveBudget.V, 40)
+	check("improveModels", items(o.ImproveModels), []string{"claude-opus-5-5"})
+	check("improvePropose", o.ImprovePropose.V, "claude/claude-opus-5-5")
+	check("improveReview", o.ImproveReview.V, "claude/claude-fable-5-2")
+	check("improveMerge", o.ImproveMerge.V, true)
+	check("improveRepo", o.ImproveRepo.V, "someone/gnosh")
+	check("improveSource", o.ImproveSource.V, testHome+"/src/gnosh")
+	check("improveCI", o.ImproveCI.V, "devbox")
+	check("improveToken", o.ImproveToken.V, testHome+"/.config/gnosh/token")
+	check("improvePrivate", items(o.ImprovePrivate), []string{"a-project", "a-host"})
 	check("maxBackgroundTasks", o.MaxBackgroundTasks.V, 7)
 	check("bashOutputMaxChars", o.BashOutputMaxChars.V, 12000)
 	check("userInstructionFiles", items(o.UserInstructionFiles), []string{testHome + "/notes", "/etc/gnosh/RULES.md", userDir + "/rules"})

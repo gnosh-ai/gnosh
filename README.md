@@ -426,6 +426,24 @@ all that was said in the scrollback. `/focus` (or the `viewMode` option,
 read, files edited with the lines added and taken out, commands run, how many
 failed), as Claude Code's focus view does; `/focus` again turns it off.
 
+gnosh can work on itself (the `improve` options, off unless set): every
+four hours while you are away, a model on the `improveModels` allowlist
+(Claude Opus 5.5 and Fable 5.2 unless set; a machine on another model does
+none of it) reads that machine's gnosh sessions for one fault of gnosh's
+own, writes the fix with a test that fails without it, and has the
+file tools of a work tree of gnosh's source and no shell. gnosh then runs
+the tests on the declared host `improveCI`, holds the change and its words
+to a privacy check (the repository is public; nothing a person typed,
+nor a name, host, address or secret, may be published), and opens a pull
+request labelled `improve`. A machine with `improveMerge` reviews each
+such pull request by another allowed model, tests it again on today's
+main, and merges it when all pass; one that touches what keeps people
+safe (permissions, sandboxes, the updater, releases, this work itself)
+is left to a person. It spends at most `improveBudget` dollars a day (100
+unless set), counted at the provider's list prices. `gnosh improve` says
+how it stands, `gnosh improve run` runs it now, and `/improve` lists what
+it did. Nothing is released by it.
+
 An MCP server at a URL that wants a sign-in is signed in to by OAuth, as
 Claude Code does it: `/mcp login <name>` gives the address to sign in at,
 and over ssh the address the browser tried to come back to is pasted after

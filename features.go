@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/deliver"
+	"github.com/gnosh-ai/gnosh/internal/improve"
 	"github.com/gnosh-ai/gnosh/internal/memjoin"
 )
 
@@ -19,5 +20,6 @@ func features() []app.Feature {
 	return []app.Feature{
 		memjoin.New(memjoin.Options{}), // the GnoVM machines, mem and frames
 		deliver.New(deliver.Options{}), // deliverables: the Deliver tool, the list, the file server
+		improve.New(improve.Options{}), // gnosh's work on itself: `gnosh improve`, the look for a due run, /improve
 	}
 }

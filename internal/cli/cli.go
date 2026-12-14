@@ -46,6 +46,10 @@ const (
 	// CmdMem reads the project's mem; Invocation.Args holds the words after
 	// `mem`, for mem itself to read.
 	CmdMem Command = "mem"
+	// CmdImprove is gnosh's work on itself (spec/DECISIONS.md item 443):
+	// Invocation.Args holds the words after `improve` (status, run, propose,
+	// merge, log).
+	CmdImprove Command = "improve"
 	// CmdPromptShow and the two after it are `gnosh prompt ...`: gnosh's
 	// texts to the model listed or printed, the folder of the person's own,
 	// and gnosh's written there to edit (Invocation.Force writes over a

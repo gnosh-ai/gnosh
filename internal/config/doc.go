@@ -175,6 +175,20 @@
 //	                           comes at n² times this (60; 0, off)
 //	  hourValue                dollars an hour of your waiting is worth,
 //	                           for work planned for time (50)
+//	  improve                  gnosh works on itself while you are away
+//	                           (false): see spec/DECISIONS.md item 443
+//	  improveEvery             minutes between its runs (240)
+//	  improveBudget            dollars a day it may spend (100)
+//	  improveModels            the models that may propose, review and
+//	                           merge (claude-opus-5-5, claude-fable-5-2)
+//	  improvePropose           the model that writes fixes
+//	  improveReview            the model that reviews them
+//	  improveMerge             this machine merges what passes (false)
+//	  improveRepo              owner/name on GitHub (gnosh-ai/gnosh)
+//	  improveSource            a git checkout of gnosh to work in
+//	  improveCI                the declared host that runs the tests
+//	  improveToken             a file with a GitHub token
+//	  improvePrivate           words never to publish
 //	  maxBackgroundTasks       background commands that may run at once
 //	  bashOutputMaxChars       characters of a command's output the model
 //	                           reads (30000; BASH_MAX_OUTPUT_LENGTH wins)

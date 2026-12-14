@@ -71,6 +71,27 @@ type Options struct {
 	// in dollars: work planned for time may spend up to that to finish an
 	// hour sooner, within what their standing instructions allow.
 	HourValue Value[int]
+
+	// Improve switches gnosh's work on itself (spec/DECISIONS.md item 443):
+	// every ImproveEvery minutes while the person is away, a model on
+	// ImproveModels reads the machine's gnosh sessions for gnosh's own
+	// faults, writes a fix with a test, and opens a pull request on
+	// ImproveRepo; with ImproveMerge, this machine reviews such pull
+	// requests by another allowed model and merges those that pass. It
+	// spends at most ImproveBudget dollars a day. Every improve option is
+	// taken from the person's own files alone.
+	Improve        Value[bool]
+	ImproveEvery   Value[int]
+	ImproveBudget  Value[int]
+	ImproveModels  []ListItem
+	ImprovePropose Value[string]
+	ImproveReview  Value[string]
+	ImproveMerge   Value[bool]
+	ImproveRepo    Value[string]
+	ImproveSource  Value[string]
+	ImproveCI      Value[string]
+	ImproveToken   Value[string]
+	ImprovePrivate []ListItem
 	// MaxBackgroundTasks is how many background commands may run at once.
 	MaxBackgroundTasks Value[int]
 	// BashOutputMaxChars is how many characters of a command's output the
@@ -188,6 +209,12 @@ func defaultOptions() Options {
 	o.MaxBackgroundTasks.V = 50
 	o.PaceCheck.V = 60
 	o.HourValue.V = 50
+	o.ImproveEvery.V = 240
+	o.ImproveBudget.V = 100
+	o.ImprovePropose.V = "claude-opus-5-5"
+	o.ImproveReview.V = "claude-fable-5-2"
+	o.ImproveRepo.V = "gnosh-ai/gnosh"
+	o.ImproveToken.V = "~/.config/gnosh/github-token"
 	o.BashOutputMaxChars.V = 30000
 	o.MemReviewCloses.V = true
 	o.RespondToBashCommands.V = true
@@ -289,6 +316,58 @@ var optionDefs = []optionDef{
 		what: "dollars an hour of your waiting is worth: work the pace check finds will take more than 7 minutes is planned for time first, your time before your money, and may spend up to this to finish an hour sooner (more machines at once, say), within what your standing instructions allow",
 		from: fromPlain, bounded: true, min: 1, max: 1000000,
 		num: func(o *Options) *Value[int] { return &o.HourValue }},
+
+	// gnosh's work on itself (spec/DECISIONS.md item 443). Every one is
+	// the person's own: a repository's file never turns it on, points it
+	// at another repository or spends their money.
+	{key: "improve", kind: oBool, def: "false",
+		what: "gnosh works on itself while you are away: a model on improveModels reads this machine's gnosh sessions for gnosh's own faults and opens a pull request with a fix and its test",
+		from: fromPlain, ownOnly: true,
+		truth: func(o *Options) *Value[bool] { return &o.Improve }},
+	{key: "improveEvery", kind: oInt, def: "240",
+		what: "minutes between two runs of gnosh's work on itself; a run starts only while you are away",
+		from: fromPlain, ownOnly: true, bounded: true, min: 30, max: 10080,
+		num: func(o *Options) *Value[int] { return &o.ImproveEvery }},
+	{key: "improveBudget", kind: oInt, def: "100",
+		what: "dollars a day gnosh's work on itself may spend on model requests, at the provider's list prices; it stops for the day when they are spent",
+		from: fromPlain, ownOnly: true, bounded: true, min: 1, max: 100000,
+		num: func(o *Options) *Value[int] { return &o.ImproveBudget }},
+	{key: "improveModels", kind: oNameList, def: "claude-opus-5-5, claude-fable-5-2",
+		what: "the models that may propose, review and merge gnosh's changes to itself, by id; with any other model none of it runs, so a machine whose models cannot do it right is left out",
+		from: fromPlain, ownOnly: true,
+		list: func(o *Options) *[]ListItem { return &o.ImproveModels }},
+	{key: "improvePropose", kind: oName, def: "claude-opus-5-5",
+		what: "the model that looks for gnosh's faults and writes the fixes, as -m takes it",
+		from: fromPlain, ownOnly: true,
+		text: func(o *Options) *Value[string] { return &o.ImprovePropose }},
+	{key: "improveReview", kind: oName, def: "claude-fable-5-2",
+		what: "the model that reviews a fix before it is merged, as -m takes it; another than improvePropose",
+		from: fromPlain, ownOnly: true,
+		text: func(o *Options) *Value[string] { return &o.ImproveReview }},
+	{key: "improveMerge", kind: oBool, def: "false",
+		what: "this machine merges the pull requests of gnosh's work on itself that pass the review, the tests and the privacy check",
+		from: fromPlain, ownOnly: true,
+		truth: func(o *Options) *Value[bool] { return &o.ImproveMerge }},
+	{key: "improveRepo", kind: oName, def: "gnosh-ai/gnosh",
+		what: "the GitHub repository of gnosh's work on itself, as owner/name",
+		from: fromPlain, ownOnly: true,
+		text: func(o *Options) *Value[string] { return &o.ImproveRepo }},
+	{key: "improveSource", kind: oPath, def: "none",
+		what: "a git checkout of gnosh whose remote origin is improveRepo, from which the fixes' work trees are made",
+		from: fromPlain, ownOnly: true,
+		text: func(o *Options) *Value[string] { return &o.ImproveSource }},
+	{key: "improveCI", kind: oName, def: "none",
+		what: "the declared host (\"hosts\") that runs gnosh's tests on a fix with tools/dev/remote-ci.sh; without one, no fix is merged",
+		from: fromPlain, ownOnly: true,
+		text: func(o *Options) *Value[string] { return &o.ImproveCI }},
+	{key: "improveToken", kind: oPath, def: "~/.config/gnosh/github-token",
+		what: "a file holding a GitHub token that may open and merge pull requests on improveRepo; GH_TOKEN or GITHUB_TOKEN outrank it",
+		from: fromPlain, ownOnly: true,
+		text: func(o *Options) *Value[string] { return &o.ImproveToken }},
+	{key: "improvePrivate", kind: oNameList, def: "none",
+		what: "words and names never to publish: a fix whose change or pull request holds one is not pushed",
+		from: fromPlain, ownOnly: true,
+		list: func(o *Options) *[]ListItem { return &o.ImprovePrivate }},
 	{key: "maxBackgroundTasks", kind: oInt, def: "50",
 		what: "background commands that may run at once", from: fromPlain + ", with Claude Code's word for them (background tasks)",
 		bounded: true, min: 1, max: 100000,
