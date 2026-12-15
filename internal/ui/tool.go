@@ -721,6 +721,12 @@ func (s *session) endBlock(c *call, ev *agent.ToolEndEvent) (rows []string, comp
 		// A deliverable was claimed or delivered: the call is shown as
 		// the deliverable itself, with its address and its file whole.
 		words := d.State(replaced)
+		if opens, _ := res.Meta[app.MetaOpens].(bool); opens && !s.hinted {
+			// (It goes to the person's own screen as the turn ends, which
+			// may be a while. Said once in a turn.)
+			words += th.Sep + "/show opens it on your machine"
+			s.hinted = true
+		}
 		if ev.Duration >= time.Second {
 			words += th.Sep + span(ev.Duration)
 		}

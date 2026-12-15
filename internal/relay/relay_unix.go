@@ -18,8 +18,9 @@ import (
 )
 
 // relay runs ssh with gnosh's input and error as they are and a pipe for
-// its output, which is written on to the terminal as it comes, the far
-// side's copies, and its requests for a picture, taken from it on the way.
+// its output, which is written on to the terminal as it comes: the far
+// side's copies, its requests for a picture and the pictures it sends are
+// taken from it on the way.
 func relay(path string, o Options) (int, syscall.Signal) {
 	r, w, err := os.Pipe()
 	if err != nil {
@@ -33,28 +34,42 @@ func relay(path string, o Options) (int, syscall.Signal) {
 	// that is safe to paste: it went as it came, escapes and all (the
 	// relay review of 2026-11-19).
 	var cp *copier
-	found := func(string) {}
+	var f finds
 	if o.Copy != nil {
 		cp = newCopier(func(ctx context.Context, text string) error { return o.Copy(ctx, clipboard.Plain(text)) })
-		found = cp.offer
+		f.copied = cp.offer
 	}
 	// What the far side asks for, the picture on the clipboard, goes back
 	// through a login of its own (picture.go).
 	var sd *sender
-	var asked func(string)
 	dir := o.Incoming
 	if dir == "" {
 		dir = homeIncoming
 	}
-	if _, host, ok := pictureArgs(o.Args, ""); ok && o.Picture != nil && plainFolder(dir) {
+	_, host, login := pictureArgs(o.Args, "")
+	if login && o.Picture != nil && plainFolder(dir) {
 		send := loginTransport(path, o, host, dir)
 		sd = newSender(func(ctx context.Context, name string) { sendPicture(ctx, o, host, send, name) })
-		asked = sd.offer
+		f.asked = sd.offer
+	}
+	// The pictures it sends are opened on this machine (show.go).
+	var sh *shower
+	if o.Show != nil {
+		if host == "" {
+			host = "the far side"
+		}
+		sh = newShower(o, host)
+		jn := joiner{now: time.Now}
+		f.shown = func(piece []byte) {
+			if batch := jn.add(piece); batch != nil {
+				sh.offer(batch)
+			}
+		}
 	}
 	shown := make(chan struct{})
 	go func() {
 		defer close(shown)
-		pass(r, o.Out, found, asked)
+		pass(r, o.Out, f)
 	}()
 	code, sig := supervise(cmd, o.Err, func() { w.Close() })
 	select {
@@ -71,6 +86,9 @@ func relay(path string, o Options) (int, syscall.Signal) {
 	}
 	if sd != nil && !sd.finish(copyWait) {
 		fmt.Fprintf(o.Err, "gnosh ssh: a picture the far side asked for was still on its way when ssh ended, and was stopped.\n")
+	}
+	if sh != nil {
+		sh.finish(copyWait)
 	}
 	return code, sig
 }

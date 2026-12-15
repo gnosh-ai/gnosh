@@ -119,7 +119,7 @@ func (s *session) reportVim() {
 // soon as it has stopped (clearNow).
 var atOnce = map[string]bool{
 	"status": true, "tasks": true, "model": true, "permissions": true, "config": true,
-	"deliverables": true, "artifacts": true,
+	"deliverables": true, "artifacts": true, "show": true,
 	"help": true, "hooks": true, "context": true, "doctor": true, "mem": true,
 	"cost": true, "usage": true, "stats": true, "agents": true, "memory": true, "bashes": true, "diff": true, "mcp": true, "copy": true,
 	"think": true, "no_think": true, "nothink": true, "no-think": true, "effort": true, "btw": true, "recap": true, "reload-skills": true, "skills": true,
@@ -900,6 +900,14 @@ func (s *session) ran(line string, res app.CommandResult, err error) {
 		if res.Copy != "" {
 			if cerr := s.host.copy(res.Copy); cerr != nil {
 				s.notice(agent.LevelWarning, "The text could not be put on the clipboard: "+cerr.Error())
+			}
+		}
+		if res.Show != nil {
+			s.sendShow(res.Show)
+			if len(strings.Fields(line)) == 1 {
+				// (Those of the turn that runs are what it sends: they need
+				// not go again as it ends.)
+				s.handed = false
 			}
 		}
 		if err != nil {

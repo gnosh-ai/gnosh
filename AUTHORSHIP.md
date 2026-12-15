@@ -1190,6 +1190,30 @@ count, and the work begun at the time it names; the invented replies on
 which the question to the check was tried, on two small hosted models; and
 the tests.
 
+On 15 December 2026, from his MacBook, with a chat on a machine at home on
+his screen that asked to copy pictures to a public machine:
+
+> ssh ai2... here is an example where i want to see images from the harness. but it needs to push to a url for me to see it. is there a better way? also, i don't think copy/paste images work, another session tried to make it work, i don't think it works.
+
+Set: the pictures of a session open on the machine he sits at, as a turn of
+his ends that delivered some and when he types `/show`; over ssh they go
+through the terminal, and `gnosh ssh` on his side opens them
+(`spec/DECISIONS.md` item 448). His: that he sees pictures from the harness,
+and that no address is needed for it. Claude's own: the way (gnosh's own
+sequence through the ssh he is in, with no login and no touch, since nothing
+of his leaves his machine); Deliver as what hands a picture over, and the
+line that tells a model so with the first picture it reads, in place of a
+sentence in the system prompt; all of a turn's pictures together and in one
+window, in front when he has just pressed a key and behind with a notice
+when he has not; that a turn he did not cause sends nothing by itself;
+`/show` and what it picks, also what the model only looked at; the limits,
+the day they are kept, that a file is named and given its ending on his side,
+and that it is told by its bytes; making large ones smaller; asking tmux
+whether anybody has the pane on their screen; the option; and the tests, one
+with the real program in a real tmux whose terminal is `gnosh ssh`, and one
+through a real sshd. (Pasting pictures, item 444, had not worked for him
+because `gnosh ssh` on his MacBook was from before it.)
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

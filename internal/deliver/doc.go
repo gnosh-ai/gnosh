@@ -36,6 +36,16 @@
 // well is that the label is claimed or recorded, the file or the address,
 // and the address the file is served at when it is served.
 //
+// A picture is sent to the person's own machine besides, where they came
+// over ssh, as the turn ends (internal/app's show.go, spec/DECISIONS.md item
+// 448), and the model reads that too. Models that had read pictures and
+// wanted to show them knew of no way but a public address: so the first
+// picture the model reads in a run of the program comes with a line that the
+// person does not see it, and that Deliver shows them one
+// (Contribution.AfterTool). It goes with the result, and not into the system
+// prompt or this tool's own text: a change there has the model's server read
+// every open conversation again.
+//
 // The tool is offered in a session a person attends, and to the session
 // the person is in, never to a sub-agent. A run (gnosh -p) has nobody to
 // show anything to: the feature adds nothing to it, and the part of the

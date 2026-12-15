@@ -137,6 +137,11 @@ type Options struct {
 	// on this machine: an address of this machine alone with a port, as
 	// "127.0.0.1:7777", or ServerOff to serve none.
 	DeliverablesServer Value[string]
+	// ShowPictures sends the pictures the agent delivered in a turn of the
+	// person's to the machine their terminal is on as the turn ends, over
+	// ssh, where gnosh ssh opens them (spec/DECISIONS.md item 448). /show
+	// sends them either way.
+	ShowPictures Value[bool]
 
 	// Debug writes more to the log.
 	Debug Value[bool]
@@ -235,6 +240,7 @@ func defaultOptions() Options {
 	o.IncludeMachineNames.V = true
 	o.MemoryText.V = "lean"
 	o.DeliverablesServer.V = DefaultDeliverablesServer
+	o.ShowPictures.V = true
 	o.ProjectDataDir.V = ".gnosh"
 	return o
 }
@@ -456,6 +462,11 @@ var optionDefs = []optionDef{
 		what: "where the files the agent delivers are served, to this machine only: an address of this machine with a port, or \"off\" to serve none",
 		from: fromPlain + ", with the word the Deliver tool's text uses (deliverables)",
 		text: func(o *Options) *Value[string] { return &o.DeliverablesServer }},
+
+	{key: "showPictures", kind: oBool, def: "true",
+		what: "over ssh, send the pictures a turn of yours delivered to the machine your terminal is on as it ends, where gnosh ssh opens them; false leaves that to /show; not from a project's file",
+		from: fromPlain, ownOnly: true,
+		truth: func(o *Options) *Value[bool] { return &o.ShowPictures }},
 
 	// gnosh itself.
 	{key: "debug", kind: oBool, def: "false",

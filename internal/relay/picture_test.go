@@ -80,7 +80,10 @@ func requests(stream string, n int) (names, copies []string) {
 	var s scanner
 	for len(stream) > 0 {
 		k := min(n, len(stream))
-		s.feed([]byte(stream[:k]), func(text string) { copies = append(copies, text) }, func(name string) { names = append(names, name) })
+		s.feed([]byte(stream[:k]), finds{
+			copied: func(text string) { copies = append(copies, text) },
+			asked:  func(name string) { names = append(names, name) },
+		})
 		stream = stream[k:]
 	}
 	return names, copies

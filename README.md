@@ -191,7 +191,8 @@ Built:
   Notification hooks with the type `push_notification`).
 - **Deliverables:** the `Deliver` tool, by which the model names what was
   asked for, `/deliverables`, and each delivered file served at an address
-  on this machine.
+  on this machine. Pictures open on your own screen, over ssh too
+  ("Pictures over ssh" below), and `/show` opens them again.
 - **`/review` (also `/code-review`), `/security-review` and `/simplify`**,
   as Claude Code's: the model reviews the changes since the branch left the
   default branch, committed or not, for bugs or for ways in, and changes no
@@ -391,7 +392,7 @@ to an action, null to take one away, command:<name> to run one), `/cost`,
 (with reconnect, enable and disable), `/skills`, `/reload-skills`, `/hooks`,
 `/statusline`, `/debug` (debug logging on, and the model finds out from
 gnosh's log what went wrong) and `/doctor`, with gnosh's own `/mem`, `/goal`,
-`/loop` and `/deliverables` beside them; a `/` partway through a prompt
+`/loop`, `/deliverables` and `/show` beside them; a `/` partway through a prompt
 offers the commands and skills whose names begin with what follows it, as
 Claude Code's does (`run the tests, then /rev`). Shift+Tab goes through the permission
 modes, Esc stops a turn and Esc twice goes back to an earlier prompt, Ctrl+O
@@ -551,7 +552,37 @@ themselves; it is read only for a picture gnosh there asks for (below).
 
 ## Pictures over ssh
 
-Ctrl+V in gnosh pastes the picture on the clipboard. Over ssh that
+Pictures go both ways between gnosh on a far machine and your own, through
+the ssh you are in and `gnosh ssh` (above) on your side of it.
+
+**To you.** A terminal may draw no pictures (Apple's Terminal does not), and
+you cannot open a file of the far machine. So when a turn of yours ends that
+delivered pictures (the `Deliver` tool), gnosh there sends the pictures
+themselves through the terminal, and `gnosh ssh` opens them together with
+your machine's own program (Preview on macOS): nothing is put on a server,
+no port is forwarded, and no key is asked for. They open in front of your
+windows when you pressed a key in that session within the last minute, and
+otherwise behind them, with a desktop notice. `/show` sends them again, or at
+once while a turn still runs; where none was delivered, it sends those the
+model looked at last. `/show all` sends the newest twenty, and `/show` with a
+name or a path that one. Turns that a schedule, a `/loop` or something in the
+background began send nothing by themselves, and with
+`"options": {"showPictures": false}` only `/show` does. A picture of more
+than 2560 pixels on a side or 2 MB is made smaller first (a GIF and a WebP go
+as they are, up to 8 MB). Inside tmux they come through only while gnosh's
+pane is on your screen; gnosh says so when it is not, and `/show` sends them
+once you are back.
+
+`gnosh ssh` keeps what comes for a day, in a folder of its own that only you
+can read (`~/Library/Caches/gnosh/pictures`, or `~/.cache/gnosh/pictures`).
+It opens only what is a PNG, JPEG, GIF or WebP by its contents, under a name
+and an ending it gives the file itself, and no more than sixty in a minute.
+What runs on the far side can put pictures on your screen this way, as it can
+put words in your terminal, and nothing else; it is not told whether they
+were opened. Where you do not want that of a machine, reach it with plain ssh
+(`command ssh`), which leaves the clipboard alone too.
+
+**From you.** Ctrl+V in gnosh pastes the picture on the clipboard. Over ssh that
 clipboard is on your own machine, so gnosh asks for it through the
 terminal, and `gnosh ssh` there answers: it takes the picture off the
 clipboard and sends it back over a login of its own, with the same ssh

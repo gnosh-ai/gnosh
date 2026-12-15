@@ -86,6 +86,7 @@ func (s *session) handle(ev any) {
 		s.goIdle()
 	case *agent.TurnStartEvent:
 		s.busy = true
+		s.theirs, s.handed, s.hinted = false, false, false
 		// Buried until a prompt the person typed shows it is theirs.
 		s.buried = s.asked
 		s.setPhase(phStarting)
@@ -104,6 +105,9 @@ func (s *session) handle(ev any) {
 			s.awayTurn = true
 		case !ev.Prompt.Hidden:
 			s.awayTurn = false
+		}
+		if caused(ev) {
+			s.theirs = true
 		}
 		if ev.Prompt.Typed() {
 			s.asked, s.buried = true, false
@@ -208,6 +212,7 @@ func (s *session) handle(ev any) {
 		}
 	case *agent.TurnEndEvent:
 		s.turnEnd(ev.Result)
+		s.showTurn(ev.Result)
 	case *agent.QueueEvent:
 		s.queue = ev.Queued
 		s.queued()
@@ -649,6 +654,9 @@ func (s *session) toolEnd(ev *agent.ToolEndEvent) {
 		s.drop(c)
 	}
 	s.noteChange(ev)
+	if d, _, ok := app.DeliverableOf(ev.Result.Meta); ok && !d.Pending && d.Path != "" && !ev.Denied && !ev.Result.IsError {
+		s.handed = true
+	}
 	if s.foldsCall(c, ev) {
 		s.fold.add(ev)
 		s.dirty = true

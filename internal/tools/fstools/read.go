@@ -391,7 +391,7 @@ func (t *readTool) readImage(ctx context.Context, env *core.ToolEnv, loc *locati
 	sent, sentMedia := data, media
 	// Larger than a model takes, or than a model is shown: shrunk
 	// (shrink.go), as Claude Code shrinks it.
-	small, shrank, err := shrinkImage(ctx, data, media, o.ReadMaxImageBytes)
+	small, shrank, err := shrinkImage(ctx, data, media, imageEdge, o.ReadMaxImageBytes)
 	switch {
 	case shrank:
 		sent, sentMedia = small.data, small.media

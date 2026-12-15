@@ -204,6 +204,36 @@ func PictureAsk(name string) string {
 	return pictureAskBegin + stripControls(name) + "\x1b\\"
 }
 
+// PictureShowBody is what the bodies of gnosh's OSC begin with that carry
+// pictures to the machine the person's terminal is on, for gnosh ssh there to
+// open them (spec/DECISIONS.md item 448): after it come the batch's name, the
+// piece's number, how many pieces there are, and the piece, in base64.
+const PictureShowBody = "46674;show;"
+
+// PictureShowChunk is how long a piece is in base64, the last one aside: what
+// one sequence of kitty's graphics protocol carries too, so that nothing on
+// the way, tmux's passthrough or a terminal that passes the sequence over,
+// has to hold a long one.
+const PictureShowChunk = 4096
+
+// PictureShow is a batch of pictures (picture.Batch.Encode) as the sequences
+// that take it through the terminal, in order. They draw nothing and move
+// nothing: what else is written between two of them does no harm. id is the
+// batch's nonce, 32 lower-case hexadecimal digits, by which gnosh ssh tells
+// its pieces from another's.
+func PictureShow(id string, batch []byte) []string {
+	const size = PictureShowChunk / 4 * 3
+	id = stripControls(id)
+	n := (len(batch) + size - 1) / size
+	seqs := make([]string, 0, n)
+	for i := 1; i <= n; i++ {
+		piece := batch[:min(size, len(batch))]
+		batch = batch[len(piece):]
+		seqs = append(seqs, "\x1b]"+PictureShowBody+id+";"+strconv.Itoa(i)+";"+strconv.Itoa(n)+";"+base64.StdEncoding.EncodeToString(piece)+"\x1b\\")
+	}
+	return seqs
+}
+
 // stripControls removes the C0 and C1 control characters and DEL from s.
 // Bytes that are not UTF-8 go too: a terminal set to an 8-bit character
 // set would read some of them as controls.

@@ -411,6 +411,15 @@ type session struct {
 	// conversation.
 	liveHeight int
 
+	// theirs says the person caused the turn that runs, and handed that it has
+	// delivered a file: its pictures then go to their own screen as it ends.
+	// shows are the pictures that wait to be written to the terminal, the
+	// first of them under way (show.go).
+	theirs, handed bool
+	// hinted says an entry of this turn has said that /show opens it.
+	hinted bool
+	shows  []*app.PictureShow
+
 	// done says the session is over; code is the exit code and why the
 	// reason, in the SessionEnd hooks' words. restarting says it ends for
 	// /restart.

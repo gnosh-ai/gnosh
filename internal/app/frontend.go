@@ -270,6 +270,13 @@ type SessionControls interface {
 	// stands: what a feature last set (a *DeliverablesEvent says when it
 	// changes). It is empty when the session has none.
 	Deliverables() []Deliverable
+	// ShowTurn makes the pictures the turn with that id delivered ready to be
+	// written to the terminal, for the machine it is on to open them
+	// (spec/DECISIONS.md item 448): the front end asks for them as a turn of
+	// the person's ends, writes their Pieces and says what they say. front
+	// says the person is at this terminal now. It is nil where nothing is to
+	// be sent. It reads and shrinks pictures, and so may take a moment.
+	ShowTurn(ctx context.Context, turn string, front bool) (*PictureShow, error)
 	// Transcript returns the session's conversation as its file holds it,
 	// the oldest entry first, for the transcript view (Ctrl+O): whole,
 	// with the work of popped steps and what came before a summary, but
@@ -344,6 +351,9 @@ type CommandResult struct {
 	// Copy is text the command asks the front end to put on the person's
 	// clipboard (/copy), through the terminal.
 	Copy string
+	// Show is pictures the command asks the front end to write to the terminal
+	// (/show), for the machine it is on to open; Text has said so.
+	Show *PictureShow
 }
 
 // MCPServerStatus is one MCP server and how it stands, as stream-json's

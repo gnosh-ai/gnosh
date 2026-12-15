@@ -41,6 +41,10 @@ type Deliverable struct {
 	Path string `json:"path,omitempty"`
 	// Host is the declared machine the file is on, or empty for this one.
 	Host string `json:"host,omitempty"`
+	// Copy is the copy of it on this machine, for a file on another that
+	// gnosh copied here to serve. It is worked out afresh in each run, and is
+	// not in the session's file.
+	Copy string `json:"copy,omitempty"`
 	// URL is the address to open. For a file it is where gnosh serves it,
 	// and empty when it does not; with no Path it is the link that was
 	// delivered.
@@ -198,6 +202,10 @@ const (
 	// MetaReplaced holds true when the call delivered a version in the
 	// place of one delivered before.
 	MetaReplaced = "replaced"
+	// MetaOpens holds true when what the call delivered is a picture that
+	// is sent to the person's own machine as the turn ends, to be opened
+	// there (Session.ShowsPictures); /show sends it at any time.
+	MetaOpens = "opens"
 )
 
 // DeliverableOf reads what a call of the Deliver tool claimed or delivered

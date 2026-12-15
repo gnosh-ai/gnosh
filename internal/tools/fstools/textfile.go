@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"unicode/utf8"
+
+	pics "github.com/gnosh-ai/gnosh/internal/picture"
 )
 
 // sniffLen is how much of the start of a file is looked at to tell what
@@ -36,19 +38,7 @@ func utf16Mark(head []byte) bool {
 
 // imageType returns the media type of the image formats Read hands to a
 // model, told from the first bytes of a file, or "" for anything else.
-func imageType(head []byte) string {
-	switch {
-	case bytes.HasPrefix(head, []byte("\x89PNG\r\n\x1a\n")):
-		return "image/png"
-	case bytes.HasPrefix(head, []byte{0xFF, 0xD8, 0xFF}):
-		return "image/jpeg"
-	case bytes.HasPrefix(head, []byte("GIF87a")), bytes.HasPrefix(head, []byte("GIF89a")):
-		return "image/gif"
-	case len(head) >= 12 && bytes.Equal(head[:4], []byte("RIFF")) && bytes.Equal(head[8:12], []byte("WEBP")):
-		return "image/webp"
-	}
-	return ""
-}
+func imageType(head []byte) string { return pics.Type(head) }
 
 // isPDF reports whether a file starts the way a PDF does.
 func isPDF(head []byte) bool {

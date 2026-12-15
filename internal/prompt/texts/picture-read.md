@@ -1,0 +1,1 @@
+The user does not see a picture you read. To show them one, call Deliver with a label and its path as the target[[{{opens?}}: when the turn ends it is sent to their own machine and opens there]]. For that nothing has to be put on a server or published anywhere.

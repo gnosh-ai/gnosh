@@ -175,6 +175,7 @@ func (s *slashSet) run(ctx context.Context, line string) (res CommandResult, err
 			return nil
 		},
 		Copy: func(text string) { res.Copy = text },
+		Show: func(show *PictureShow) { res.Show = show },
 	}
 	func() {
 		defer func() {
@@ -274,6 +275,7 @@ func (s *slashSet) own() []SlashCommand {
 		{Name: "mcp", Args: "[reconnect|enable|disable <server>|all] [login|logout <server>]", Summary: "The MCP servers: where each is configured, whether it is connected, and its tools; or reconnect, enable or disable one, or all; or sign in to one at a URL, or out.", InRun: true, Run: l.slashMCP},
 		{Name: "diff", Summary: "What has changed in the working tree since the last commit, the model's edits among it.", InRun: true, Run: l.slashDiff},
 		{Name: "export", Args: "[file | --clipboard]", Summary: "Write the conversation to a file as plain text: the name given, or <date>-<session>.txt here; --clipboard puts it on the clipboard instead.", Run: l.slashExport},
+		{Name: "show", Args: "[all | name | file]", Summary: "Open pictures on your own machine, over ssh through gnosh ssh there: those the agent delivered last, or else those the model looked at last; all opens the newest 20, and a name or a file opens that one.", Run: l.slashShow},
 		{Name: "copy", Args: "[N]", Summary: "Copy the model's last reply, or the Nth from the end, to the clipboard.", Run: l.slashCopy},
 		{Name: "review", Aliases: []string{"code-review"}, Args: "[low|medium|high|xhigh|max] [--fix] [--max-findings n|all|default] [what to look at]", Summary: "Have the model review the changes on this branch for bugs, changing nothing; with --fix it fixes the ones it is sure of; --max-findings sets how many it reports, kept until default.", InRun: true, Run: l.slashReview},
 		{Name: "security-review", Args: "[what to look at]", Summary: "Have the model review the changes on this branch for security vulnerabilities, changing nothing.", InRun: true, Run: l.slashSecurityReview},

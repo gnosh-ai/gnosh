@@ -138,7 +138,7 @@ func (l *live) slashAutocompact(ctx context.Context, c *SlashContext) error {
 
 // liveOptions are the options a running session can change: /config puts
 // them in force at once.
-var liveOptions = map[string]bool{"autoCompactEnabled": true, "autoCompactWindow": true, "debug": true, "verbose": true, "editorMode": true, "outputStyle": true, "preferredNotifChannel": true, "promptSuggestionEnabled": true, "respondToBashCommands": true, "askUserQuestionTimeout": true, "theme": true, "viewMode": true, "showTurnDuration": true, "respectGitignore": true}
+var liveOptions = map[string]bool{"autoCompactEnabled": true, "autoCompactWindow": true, "debug": true, "verbose": true, "editorMode": true, "outputStyle": true, "preferredNotifChannel": true, "promptSuggestionEnabled": true, "respondToBashCommands": true, "askUserQuestionTimeout": true, "theme": true, "viewMode": true, "showTurnDuration": true, "respectGitignore": true, "showPictures": true}
 
 // applyOption puts what /config set in force in the running session, for
 // an option that can be (liveOptions), and reports whether it was.
@@ -169,9 +169,10 @@ func (l *live) applyOption(key string, raw json.RawMessage) bool {
 	case "editorMode", "theme", "viewMode":
 		// (The interface's to put in force, as verbose is: the box, its
 		// colours and how it shows the conversation are its own.)
-	case "showTurnDuration", "respectGitignore":
+	case "showTurnDuration", "respectGitignore", "showPictures":
 		// (The interface reads it from the session's info, which
-		// liveBool gives as /config set it.)
+		// liveBool gives as /config set it, and showPictures is asked of
+		// liveBool as a turn ends.)
 	case "promptSuggestionEnabled", "respondToBashCommands":
 		var on bool
 		if json.Unmarshal(raw, &on) != nil {

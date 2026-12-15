@@ -19,6 +19,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/gnosh-ai/gnosh/internal/clipboard"
+	"github.com/gnosh-ai/gnosh/internal/picture"
 	"github.com/gnosh-ai/gnosh/internal/term"
 )
 
@@ -403,5 +404,73 @@ echo "got: $line"
 				}
 			}
 		})
+	}
+}
+
+// The far side sends pictures, as gnosh there does as a turn ends: they
+// are opened here, whole, though this machine has no clipboard to relay to;
+// all that ssh wrote is on the terminal, the sequences with it; and no
+// login is made. With nowhere to open them they are passed on, and that is
+// all.
+func TestRelayOpensPictures(t *testing.T) {
+	dir := t.TempDir()
+	noisy := noisePNG(t, 650)
+	batch, err := picture.Batch{Front: true, Pictures: []picture.Picture{{Name: "noise", Data: noisy}}}.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	seqs := strings.Join(term.PictureShow(strings.Repeat("9b", 16), batch), "")
+	if err := os.WriteFile(filepath.Join(dir, "pictures"), []byte(seqs), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ssh := script(t, `echo "$*" >> `+dir+`/runs
+echo before
+cat `+dir+`/pictures
+echo after
+IFS= read -r line
+echo "got: $line"
+`)
+	for _, opens := range []bool{true, false} {
+		scr := newScreen(t, 30, 100)
+		opened := make(chan picture.Batch, 4)
+		o := Options{SSH: ssh, Args: []string{"box"}, In: scr.slave, Out: scr.slave, Err: scr.slave,
+			Notify: func(text string) { t.Errorf("a notice said %q", text) }}
+		if opens {
+			o.Show = func(_ context.Context, b picture.Batch) ([]string, error) {
+				opened <- b
+				return []string{"noise.png"}, nil
+			}
+		}
+		done := make(chan int, 1)
+		go func() { done <- Run(o) }()
+		scr.see("after")
+		if opens {
+			select {
+			case b := <-opened:
+				if !b.Front || len(b.Pictures) != 1 || b.Pictures[0].Name != "noise" || !bytes.Equal(b.Pictures[0].Data, noisy) {
+					t.Errorf("what was opened is not what was sent: %d pictures, front %v", len(b.Pictures), b.Front)
+				}
+			case <-time.After(20 * time.Second):
+				t.Fatal("the pictures were never opened")
+			}
+		}
+		if !scr.shows("before\r\n" + seqs + "after\r\n") {
+			t.Error("what ssh wrote did not reach the terminal as it was")
+		}
+		if _, err := io.WriteString(scr.master, "bye\r"); err != nil {
+			t.Fatal(err)
+		}
+		scr.see("got: bye")
+		select {
+		case code := <-done:
+			if code != 0 {
+				t.Errorf("gnosh ssh ended with %d", code)
+			}
+		case <-time.After(20 * time.Second):
+			t.Fatal("gnosh ssh did not end")
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "runs")); string(b) != "box\nbox\n" {
+		t.Errorf("ssh was run as %q, want once each time", b)
 	}
 }

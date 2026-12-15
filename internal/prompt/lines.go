@@ -323,6 +323,17 @@ func (s *Set) LargeStep(frame string, tokens int) string {
 	})
 }
 
+// PictureRead returns the line that goes with the first picture a model reads
+// in a run of the program: that the person does not see it, and that Deliver
+// shows them one (spec/DECISIONS.md item 448). opens says that a picture it
+// delivers is sent to the person's own machine as the turn ends, to be opened
+// there.
+func (s *Set) PictureRead(opens bool) string {
+	vals := values{}
+	vals.flag("opens", opens)
+	return s.fill(textPictureRead, vals)
+}
+
 // Todo is one line of the session's task list, as mem has it.
 type Todo struct {
 	// Title is the todo's title.

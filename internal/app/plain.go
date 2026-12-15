@@ -935,6 +935,11 @@ func (f *plain) line(ctx context.Context, c Controls, typed typedLine) (quit boo
 			if res.Copy != "" {
 				fmt.Fprint(f.out, term.ClipboardWrite(res.Copy))
 			}
+			if res.Show != nil && f.p.o.StdoutIsTerminal {
+				for _, piece := range res.Show.Pieces {
+					fmt.Fprint(f.out, piece)
+				}
+			}
 			if res.Text != "" {
 				f.note("%s", visible(res.Text))
 			}

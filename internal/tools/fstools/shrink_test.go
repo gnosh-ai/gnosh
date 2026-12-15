@@ -243,7 +243,7 @@ func TestShrinkingWaitsItsTurnOrItsCaller(t *testing.T) {
 	defer func() { <-shrinking }()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, ok, err := shrinkImage(ctx, encoded(t, picture(2000, 100, false, false), "png"), "image/png", 5<<20)
+	_, ok, err := shrinkImage(ctx, encoded(t, picture(2000, 100, false, false), "png"), "image/png", imageEdge, 5<<20)
 	if ok || !errors.Is(err, context.Canceled) {
 		t.Errorf("ok %v, err %v; want it stopped", ok, err)
 	}

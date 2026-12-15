@@ -617,7 +617,7 @@ func (a *Agent) appendPrompts(t *turn, ready []readyPrompt, folded bool) error {
 		a.sent = true
 		a.mu.Unlock()
 		t.newest, t.sent = s.id, s.id
-		a.emit(&PromptEvent{ID: s.id, Prompt: s.prompt, Folded: folded, Parts: sentParts})
+		a.emit(&PromptEvent{ID: s.id, Prompt: s.prompt, Own: s.own(), Folded: folded, Parts: sentParts})
 		if s.prompt.Hidden && s.prompt.Notice != "" {
 			a.notice(LevelInfo, firstNonEmpty(s.prompt.Source, "loop"), s.prompt.Notice)
 		}
@@ -699,7 +699,7 @@ func (a *Agent) ownPrompt(t *turn, source, text string) error {
 		return err
 	}
 	t.newest = id
-	a.emit(&PromptEvent{ID: id, Prompt: Prompt{ID: id, Text: text, Hidden: true, Source: source}})
+	a.emit(&PromptEvent{ID: id, Prompt: Prompt{ID: id, Text: text, Hidden: true, Source: source}, Own: true})
 	return nil
 }
 

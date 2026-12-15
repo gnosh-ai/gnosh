@@ -1154,7 +1154,7 @@ func (u *UI) copy(words string) error {
 		env, done := u.env, false
 		if u.env("TMUX") != "" {
 			done = tmuxCopy(plain) == nil
-			if ssh, ok := tmuxSaysSSH(); ok {
+			if ssh, ok := clipboard.TmuxSSH(context.Background(), "tmux", nil); ok {
 				env = func(name string) string {
 					switch name {
 					case "SSH_CONNECTION":
@@ -1189,26 +1189,6 @@ func tmuxCopy(words string) error {
 	cmd := exec.CommandContext(ctx, "tmux", "load-buffer", "-w", "-")
 	cmd.Stdin = strings.NewReader(words)
 	return cmd.Run()
-}
-
-// tmuxSaysSSH is SSH_CONNECTION as the tmux session gnosh runs in has it,
-// "" when the session has none: tmux takes it from each terminal that
-// joins the session (update-environment), so it tells whether the person
-// looking at the session now came over ssh. ok is false when tmux did not
-// answer.
-func tmuxSaysSSH() (value string, ok bool) {
-	ctx, cancel := context.WithTimeout(context.Background(), tmuxWait)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, "tmux", "show-environment", "SSH_CONNECTION").CombinedOutput()
-	line := strings.TrimSpace(string(out))
-	switch {
-	case strings.HasPrefix(line, "SSH_CONNECTION="):
-		return strings.TrimPrefix(line, "SSH_CONNECTION="), err == nil
-	case line == "-SSH_CONNECTION", strings.Contains(line, "unknown variable"):
-		// (Taken out when a terminal without it joined, or never there.)
-		return "", true
-	}
-	return "", false
 }
 
 // request writes a request for gnosh ssh on the person's own machine to

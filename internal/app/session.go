@@ -1110,6 +1110,8 @@ func (l *live) sessionFacts() *Session {
 		Shell:        func() *shelltool.Manager { return l.shell },
 		RunProbe:     l.runProbe,
 		Beside:       l.beside,
+
+		ShowsPictures: l.showsPictures,
 	}
 }
 

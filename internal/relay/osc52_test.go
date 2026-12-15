@@ -19,12 +19,12 @@ func scan(stream string, n int) []string {
 	var got []string
 	found := func(text string) { got = append(got, text) }
 	if n == 0 {
-		s.feed([]byte(stream), found, nil)
+		s.feed([]byte(stream), finds{copied: found})
 		return got
 	}
 	for len(stream) > 0 {
 		k := min(n, len(stream))
-		s.feed([]byte(stream[:k]), found, nil)
+		s.feed([]byte(stream[:k]), finds{copied: found})
 		stream = stream[k:]
 	}
 	return got
@@ -37,8 +37,8 @@ func TestScannerGivesRoomBack(t *testing.T) {
 	for _, stream := range []string{osc52("c", long, "\x07"), osc52("c", long, "\x18") + "\x1b]0;title"} {
 		var s scanner
 		var got []string
-		s.feed([]byte(stream), func(text string) { got = append(got, text) }, nil)
-		s.feed([]byte(osc52("c", "short", "\x07")), func(text string) { got = append(got, text) }, nil)
+		s.feed([]byte(stream), finds{copied: func(text string) { got = append(got, text) }})
+		s.feed([]byte(osc52("c", "short", "\x07")), finds{copied: func(text string) { got = append(got, text) }})
 		if cap(s.body) > keptRoom || got[len(got)-1] != "short" {
 			t.Errorf("after a long body the scanner keeps %d bytes of room and found %d copies", cap(s.body), len(got))
 		}

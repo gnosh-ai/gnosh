@@ -216,6 +216,11 @@
 //	  deliverablesServer       where the files the agent delivers are
 //	                           served, to this machine only: "127.0.0.1:7777",
 //	                           or "off"
+//	  showPictures             over ssh, send the pictures a turn of the
+//	                           person's delivered to the machine their
+//	                           terminal is on, where gnosh ssh opens them
+//	                           (true; /show sends them either way; not from
+//	                           a project's file)
 //	  debug                    write more to the log
 //	  sidePanel                start with the side panel on (/panel)
 //	  verbose                  reasoning and whole outputs in the conversation

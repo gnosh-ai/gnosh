@@ -381,6 +381,12 @@ type Session struct {
 	// sub-agent.
 	Beside func() []string
 
+	// ShowsPictures reports whether a picture delivered in a turn the person
+	// began is sent to their own machine as the turn ends, to be opened
+	// there (spec/DECISIONS.md item 448): they came over ssh, and the
+	// showPictures option is on. Nil for a sub-agent.
+	ShowsPictures func() bool
+
 	// Status sets a named fact for the front end's status line: "frame",
 	// the frame the session is in; "goal", the goal it works towards. An
 	// empty value takes the fact off. It may be called from any goroutine
@@ -673,4 +679,7 @@ type SlashContext struct {
 	Send func(p agent.Prompt) error
 	// Copy asks the front end to put text on the person's clipboard.
 	Copy func(text string)
+	// Show asks the front end to write pictures to the terminal, for the
+	// machine it is on to open.
+	Show func(show *PictureShow)
 }

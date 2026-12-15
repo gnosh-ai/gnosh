@@ -589,6 +589,9 @@ type controls struct {
 	// when set.
 	ask  func(ctx context.Context) (app.PictureRequest, error)
 	take func(ctx context.Context, req app.PictureRequest) (string, error)
+	// showTurn answers ShowTurn (the pictures of a turn that ended), when
+	// set.
+	showTurn func(turn string, front bool) (*app.PictureShow, error)
 	// agentsStopped counts the calls of StopBackgroundAgents, and
 	// agentsRunning is what each says it stopped.
 	agentsStopped int
@@ -1018,6 +1021,14 @@ func (c *controls) PastePicture(ctx context.Context) (string, error) {
 		return "", app.ErrNoClipboard
 	}
 	return c.picture(ctx)
+}
+
+// ShowTurn is what showTurn says, or that there is nothing to send.
+func (c *controls) ShowTurn(_ context.Context, turn string, front bool) (*app.PictureShow, error) {
+	if c.showTurn == nil {
+		return nil, nil
+	}
+	return c.showTurn(turn, front)
 }
 
 // AskPicture is what ask says, or that no request can be made.

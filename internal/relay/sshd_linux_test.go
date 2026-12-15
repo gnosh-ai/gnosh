@@ -3,6 +3,7 @@
 package relay
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net"
@@ -15,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gnosh-ai/gnosh/internal/picture"
 	"github.com/gnosh-ai/gnosh/internal/term"
 )
 
@@ -26,7 +28,10 @@ import (
 // clipboard, and sends it through a login of its own: real ssh with the
 // session's own arguments, which writes it, whole, into the far side's
 // folder, where the pane sees it come. Nothing of that login reaches the
-// screen. It runs only with GNOSH_SSHD=1, where sshd, ssh, ssh-keygen and
+// screen. Then the pane sends pictures of its own, more than a megabyte of
+// them, as gnosh does as a turn ends: they come through the same ssh, whole,
+// and are opened on this side, and the screen is as it was.
+// It runs only with GNOSH_SSHD=1, where sshd, ssh, ssh-keygen and
 // tmux are installed; the sshd listens on 127.0.0.1 only, with keys made
 // for the test.
 func TestPictureOverRealSSH(t *testing.T) {
@@ -139,6 +144,19 @@ LogLevel ERROR
 	socket := fmt.Sprintf("gnosh-relay-%d", os.Getpid())
 	t.Cleanup(func() { _ = exec.Command("tmux", "-L", socket, "kill-server").Run() })
 	write("request", term.TmuxWrap(term.PictureAsk(name)), 0o600)
+	noisy := noisePNG(t, 700)
+	if len(noisy) < 1<<20 {
+		t.Fatalf("the picture has %d bytes, and is to have more than a megabyte", len(noisy))
+	}
+	batch, err := picture.Batch{Pictures: []picture.Picture{{Name: "noise", Data: noisy}, {Name: "dot", Data: png1}}}.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pieces strings.Builder
+	for _, seq := range term.PictureShow(strings.Repeat("7d", 16), batch) {
+		pieces.WriteString(term.TmuxWrap(seq))
+	}
+	write("pictures", pieces.String(), 0o600)
 	write("pane.sh", fmt.Sprintf(`while [ -z "$(tmux -L %[1]s list-clients 2>/dev/null)" ]; do sleep 0.1; done
 tmux -L %[1]s set-option -p -t "$TMUX_PANE" allow-passthrough on
 sleep 0.3
@@ -146,29 +164,55 @@ cat %[2]s
 i=0
 while [ ! -f %[3]s/%[4]s.png ] && [ $i -lt 400 ]; do sleep 0.05; i=$((i+1)); done
 echo "the picture came: $(wc -c < %[3]s/%[4]s.png) bytes"
+cat %[5]s
+echo "the pictures went"
 sleep 1
-`, socket, at("request"), incoming, name), 0o700)
+`, socket, at("request"), incoming, name, at("pictures")), 0o700)
 
 	scr := newScreen(t, 30, 100)
 	t.Setenv("TERM", "xterm-256color")
-	picture := []byte("\x89PNG\r\n\x1a\n" + strings.Repeat("pixels ", 1000))
+	clip := []byte("\x89PNG\r\n\x1a\n" + strings.Repeat("pixels ", 1000))
 	var mu sync.Mutex
 	var said []string
+	opened := make(chan []string, 4)
+	viewer := &picture.Viewer{Dir: at("cache"), Open: func(_ context.Context, files []string, front bool) error {
+		if front {
+			t.Error("the pictures were opened in front")
+		}
+		opened <- files
+		return nil
+	}}
 	done := make(chan int, 1)
 	go func() {
 		done <- Run(Options{SSH: "ssh", In: scr.slave, Out: scr.slave, Err: scr.slave,
 			Args:     []string{"-F", at("ssh_config"), "-t", "box", "tmux", "-L", socket, "-f", "/dev/null", "new-session", "-s", "far", "sh " + at("pane.sh")},
 			Incoming: incoming,
-			Picture:  func(context.Context) ([]byte, error) { return picture, nil },
+			Picture:  func(context.Context) ([]byte, error) { return clip, nil },
+			Show:     viewer.Show,
 			Notify: func(text string) {
 				mu.Lock()
 				said = append(said, text)
 				mu.Unlock()
 			}})
 	}()
-	scr.see(fmt.Sprintf("the picture came: %d bytes", len(picture)))
-	if b, err := os.ReadFile(filepath.Join(incoming, name+".png")); err != nil || string(b) != string(picture) {
+	scr.see(fmt.Sprintf("the picture came: %d bytes", len(clip)))
+	if b, err := os.ReadFile(filepath.Join(incoming, name+".png")); err != nil || string(b) != string(clip) {
 		t.Errorf("the picture on the far side: %d bytes, %v", len(b), err)
+	}
+	scr.see("the pictures went")
+	select {
+	case files := <-opened:
+		if len(files) != 2 {
+			t.Fatalf("opened were %q", files)
+		}
+		if got, err := os.ReadFile(files[0]); err != nil || !bytes.Equal(got, noisy) {
+			t.Errorf("%s holds %d bytes (%v), and %d were sent", files[0], len(got), err, len(noisy))
+		}
+		if got, err := os.ReadFile(files[1]); err != nil || !bytes.Equal(got, png1) {
+			t.Errorf("%s is not what was sent (%v)", files[1], err)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("the pictures were never opened")
 	}
 	if info, err := os.Stat(incoming); err != nil || info.Mode().Perm() != 0o700 {
 		t.Errorf("the far side's folder: %v, %v", info, err)

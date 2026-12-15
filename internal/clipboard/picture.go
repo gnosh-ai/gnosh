@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // This file takes a picture off the clipboard of the machine gnosh runs on,
@@ -47,6 +48,32 @@ func CheckPicture(data []byte) error {
 // clipboard is on another machine.
 func OverSSH(getenv func(string) string) bool {
 	return getenv("SSH_CONNECTION") != "" || getenv("SSH_CLIENT") != "" || getenv("SSH_TTY") != ""
+}
+
+// tmuxWait bounds a question put to tmux.
+const tmuxWait = 2 * time.Second
+
+// TmuxSSH is SSH_CONNECTION as the tmux session gnosh runs in has it, ""
+// when the session has none: tmux takes it from each terminal that joins the
+// session (update-environment), so it tells whether the person looking at
+// the session now came over ssh. tmux is the program, and env its
+// environment (nil is this process's own), by which it finds the session. ok
+// is false when tmux did not answer.
+func TmuxSSH(ctx context.Context, tmux string, env []string) (value string, ok bool) {
+	ctx, cancel := context.WithTimeout(ctx, tmuxWait)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, tmux, "show-environment", "SSH_CONNECTION")
+	cmd.Env = env
+	out, err := cmd.CombinedOutput()
+	line := strings.TrimSpace(string(out))
+	switch {
+	case strings.HasPrefix(line, "SSH_CONNECTION="):
+		return strings.TrimPrefix(line, "SSH_CONNECTION="), err == nil
+	case line == "-SSH_CONNECTION", strings.Contains(line, "unknown variable"):
+		// (Taken out when a terminal without it joined, or never there.)
+		return "", true
+	}
+	return "", false
 }
 
 // PictureTool is the program, with its arguments, that hands out the

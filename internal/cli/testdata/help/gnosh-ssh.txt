@@ -10,9 +10,12 @@ gnosh ssh
   each interactive ssh through gnosh ssh. When gnosh on the far side asks for
   the picture on this machine's clipboard (Ctrl+V there), the picture goes
   back over a login of its own with the same ssh arguments, which your key
-  makes: one that asks for a touch asks for it then. Without a terminal, where
-  this machine has no clipboard tool (pbcopy, wl-copy, xclip, xsel, osascript,
-  wl-paste), or with -f, gnosh ssh is plain ssh.
+  makes: one that asks for a touch asks for it then. The pictures gnosh on the
+  far side sends (what a turn delivered, and /show there) are opened here with
+  this machine's own program, and kept for a day in its cache folder. Without
+  a terminal, where this machine has no clipboard tool (pbcopy, wl-copy,
+  xclip, xsel, osascript, wl-paste) and no desktop to open a picture on, or
+  with -f, gnosh ssh is plain ssh.
 
   Not built yet in this build of gnosh: typing it stops with a message that
   says so.

@@ -365,6 +365,11 @@ type PromptEvent struct {
 	// typed.
 	ID     string
 	Prompt Prompt
+	// Own says the person did not cause it: gnosh sent it for itself
+	// (Prompt.Own), or something the session had started did (a background
+	// command's end, a Monitor's lines). A hidden prompt without it is of a
+	// command of theirs: a skill, /review, what a !command printed.
+	Own bool
 	// Folded says it joined a running turn.
 	Folded bool
 	// Parts are the hidden lines that went out with it.

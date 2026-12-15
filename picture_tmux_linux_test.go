@@ -3,9 +3,13 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"fmt"
+	"image"
+	"image/png"
+	"math/rand/v2"
 	"os"
 	"os/exec"
 	"strings"
@@ -14,6 +18,7 @@ import (
 	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
+	"github.com/gnosh-ai/gnosh/internal/picture"
 	"github.com/gnosh-ai/gnosh/internal/relay"
 )
 
@@ -112,4 +117,146 @@ exec env TERM=xterm-256color script -qfec "tmux -S %s attach -t main" /dev/null
 	case <-time.After(20 * time.Second):
 		t.Fatal("gnosh ssh did not end when its client left")
 	}
+}
+
+// The pictures of a session on the person's own screen, through every piece
+// but ssh itself (which internal/relay's TestPictureOverRealSSH tries): the
+// real gnosh in tmux, reached over ssh, whose client is gnosh ssh's on the
+// person's machine, as in the test above. The model delivers a picture of
+// more than a megabyte: as its turn ends gnosh writes it through tmux, and
+// gnosh ssh opens it, byte for byte, with nothing of it on the screen.
+// /show opens it again. With another window of tmux in front nothing can
+// come through, and gnosh says that it did not send; /show does, once the
+// person is back. It runs only with GNOSH_UI_TMUX=1, where tmux and script
+// are installed.
+func TestPicturesOpenOverSSHInTmux(t *testing.T) {
+	if _, err := exec.LookPath("script"); err != nil {
+		t.Skip("script is not installed")
+	}
+	delivers := func(id, label string) apptest.Reply {
+		return apptest.Reply{Calls: []apptest.Call{{ID: id, Name: "Deliver", Args: fmt.Sprintf(`{"label":%q,"target":"noise.png"}`, label)}}}
+	}
+	release := make(chan struct{})
+	w := apptest.NewWorld(t, delivers("c1", "a noisy picture"), apptest.Reply{Text: "There it is."},
+		delivers("c2", "the same once more"), apptest.Reply{Text: "And again.", Hold: release})
+	asksAnswered(w)
+	w.Settings(`{"options": {"deliverablesServer": "127.0.0.1:0"}}`)
+	noisy := noisePNG(t, 700)
+	if len(noisy) < 1<<20 || len(noisy) > 2<<20 {
+		t.Fatalf("the picture has %d bytes, and is to have from one to two megabytes", len(noisy))
+	}
+	w.Write("noise.png", string(noisy))
+	command := "env -i"
+	for _, kv := range append(w.Env(), "TERM=tmux-256color", "SSH_CONNECTION=203.0.113.5 50000 203.0.113.6 22") {
+		command += " " + quoted(kv)
+	}
+	command += ` TMUX="$TMUX" TMUX_PANE="$TMUX_PANE" ` + quoted(binary) + `; echo "gnosh ended with $?"; exec sleep 3600`
+	p := openTmux(t, w, command)
+	p.see("GNOSH", "test-model", "idle")
+
+	socket := p.tmux("display-message", "-p", "-t", "main", "#{socket_path}")
+	// (tmux takes SSH_CONNECTION from each client that joins, as it does
+	// from a login's.)
+	ssh := w.Script(w.Root+"/fakebin-relay/ssh", fmt.Sprintf(`exec env TERM=xterm-256color SSH_CONNECTION="203.0.113.5 50000 203.0.113.6 22" script -qfec "tmux -S %s attach -t main" /dev/null
+`, socket))
+	opened := make(chan []string, 8)
+	fronts := make(chan bool, 8)
+	viewer := &picture.Viewer{Dir: w.Root + "/cache", Open: func(_ context.Context, files []string, front bool) error {
+		opened <- files
+		fronts <- front
+		return nil
+	}}
+	term := openTerminal(t)
+	done := make(chan int, 1)
+	go func() {
+		done <- relay.Run(relay.Options{SSH: ssh, Args: []string{"box"}, In: term.slave, Out: term.slave, Err: term.slave,
+			Show: viewer.Show, Notify: func(text string) { t.Logf("a notice: %s", text) }})
+	}()
+	p.until("gnosh ssh's client is attached", func() bool { return p.tmux("list-clients") != "" })
+	arrived := func(when, name string) {
+		t.Helper()
+		select {
+		case files := <-opened:
+			if len(files) != 1 || !strings.HasSuffix(files[0], "/"+name+".png") {
+				t.Fatalf("%s: opened were %q", when, files)
+			}
+			if got, err := os.ReadFile(files[0]); err != nil || !bytes.Equal(got, noisy) {
+				t.Fatalf("%s: the file opened holds %d bytes (%v), and the picture has %d", when, len(got), err, len(noisy))
+			}
+			if !<-fronts {
+				t.Errorf("%s: the person pressed a key a moment ago, and it opened behind their windows", when)
+			}
+		case <-time.After(30 * time.Second):
+			t.Fatalf("%s: the picture was never opened. tmux shows:\n%s", when, p.screen())
+		}
+	}
+
+	p.send("draw me a picture", "Enter")
+	// (gnosh breaks its lines where the window ends: they are read as words.)
+	says := func(pane, words string) {
+		t.Helper()
+		p.until(fmt.Sprintf("gnosh says %q", words), func() bool {
+			return strings.Contains(strings.Join(strings.Fields(p.tmux("capture-pane", "-p", "-t", pane, "-S", "-")), " "), words)
+		})
+	}
+	says("main", "a noisy picture · delivered · /show opens it on your machine")
+	says("main", "There it is.")
+	says("main", "Sent to the machine your terminal is on, where gnosh ssh opens it: a noisy picture. /show sends it again.")
+	arrived("as the turn ended", "a noisy picture")
+	p.send("/show", "Enter")
+	says("main", "gnosh ssh there opens it.")
+	arrived("with /show", "a noisy picture")
+
+	// Nothing of it is on the screen, and gnosh's is as it was: the box at
+	// the bottom, and what is typed in it.
+	p.send("and one more")
+	p.see("> and one more")
+	for _, where := range []struct{ what, shows string }{{"the pane", p.screen()}, {"its last screen", p.tmux("capture-pane", "-p", "-t", "main")}} {
+		for _, bad := range []string{"46674", "Ptmux", "iVBORw0KGgo"} {
+			if strings.Contains(where.shows, bad) {
+				t.Errorf("%s shows %q:\n%s", where.what, bad, where.shows)
+			}
+		}
+	}
+
+	// Another window in front as the next turn ends.
+	p.send("", "Enter")
+	p.see("the same once more · delivered")
+	p.tmux("new-window", "-t", "main:9", "sleep 3600")
+	p.until("the other window is in front", func() bool { return p.tmux("display-message", "-p", "-t", "main", "#{window_index}") == "9" })
+	close(release)
+	says("main:0", "This turn's picture was not sent to your machine: nobody has this window of tmux on their screen.")
+	select {
+	case files := <-opened:
+		t.Errorf("with another window in front %q was opened", files)
+	case <-time.After(time.Second):
+	}
+	p.tmux("select-window", "-t", "main:0")
+	p.send("/show", "Enter")
+	arrived("with /show after the person came back", "the same once more")
+
+	p.tmux("detach-client", "-s", "main")
+	select {
+	case <-done:
+	case <-time.After(20 * time.Second):
+		t.Fatal("gnosh ssh did not end when its client left")
+	}
+}
+
+// noisePNG is a PNG of n by n pixels of noise, which no encoder makes
+// small.
+func noisePNG(t *testing.T, n int) []byte {
+	t.Helper()
+	img := image.NewNRGBA(image.Rect(0, 0, n, n))
+	rnd := rand.New(rand.NewPCG(8, 9))
+	for i := range img.Pix {
+		if img.Pix[i] = uint8(rnd.Uint32()); i%4 == 3 {
+			img.Pix[i] = 255
+		}
+	}
+	var b bytes.Buffer
+	if err := png.Encode(&b, img); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
 }

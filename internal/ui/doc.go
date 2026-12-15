@@ -61,6 +61,16 @@
 // when they do not all fit on one; and the address is a real link where
 // the terminal knows links.
 //
+// No picture is drawn: not every terminal can, and Apple's draws none. Over
+// ssh the pictures a turn of the person's delivered are written to the
+// terminal as it ends, in a sequence of gnosh's own that shows nothing, for
+// gnosh ssh on their machine to open (show.go, spec/DECISIONS.md item 448):
+// in front of their windows when a key was pressed here within the last
+// minute, and behind them otherwise. They go about 64 KB at a time, with
+// keys and the screen seen to in between. A line then says that they were
+// sent, and that /show sends them again; the first picture's entry says the
+// same while the turn goes on.
+//
 // Lines are laid out for the width the terminal has when they are
 // committed. A terminal draws one line of text per row, and the renderer
 // relies on that, so prose is wrapped by gnosh and not by the terminal.
@@ -454,6 +464,10 @@
 //     as it stands, and an *app.DeliverablesEvent when it changes. The
 //     interface draws the list itself, at once and also while a turn
 //     runs, when the session has the command.
+//   - a turn's pictures on the person's own screen: a method ShowTurn(ctx,
+//     turn, front) (*app.PictureShow, error), asked as a turn the person
+//     caused ends that delivered a file; and /show, whose result carries
+//     the pictures it was asked for (app.CommandResult.Show).
 //   - the frame and the count of background commands on the status
 //     line: an event with a method StatusFacts() map[string]string
 //     (events.go names the facts).

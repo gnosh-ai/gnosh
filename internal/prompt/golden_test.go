@@ -192,6 +192,16 @@ func goldenFiles() []goldenFile {
 			},
 		},
 		{
+			file:  "picture-read",
+			texts: []string{textPictureRead},
+			cases: func(s *Set) []goldenCase {
+				return []goldenCase{
+					{"over ssh, where a delivered picture opens on the person's machine", s.PictureRead(true)},
+					{"elsewhere", s.PictureRead(false)},
+				}
+			},
+		},
+		{
 			file:  "mem-reminder",
 			texts: []string{textMemReminder, textFrameLine},
 			cases: func(s *Set) []goldenCase {

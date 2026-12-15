@@ -20,16 +20,31 @@ const (
 	stOSCEsc        // in such a body, after ESC: ESC \ ends it
 )
 
-// copyBody and askBody are how the bodies the scanner looks for begin: a
-// clipboard write (OSC 52), and gnosh's request for a picture (its own
-// OSC, term.PictureOSC), whose name follows.
+// copyBody, askBody and showBody are how the bodies the scanner looks for
+// begin: a clipboard write (OSC 52); gnosh's request for a picture (its own
+// OSC, term.PictureOSC), whose name follows; and a piece of the pictures
+// gnosh sends to be opened here (the same OSC, show.go).
 var (
 	copyBody = []byte("52;")
 	askBody  = []byte(term.PictureAskBody)
+	showBody = []byte(term.PictureShowBody)
 )
 
 // nameLen is how long a request's name is: 32 hexadecimal digits.
 const nameLen = 32
+
+// finds is whom a scanner hands what it finds. Each may be nil: what is
+// not asked for is passed over.
+type finds struct {
+	// copied gets the text of each clipboard write.
+	copied func(text string)
+	// asked gets the name of each request for the picture on this
+	// machine's clipboard.
+	asked func(name string)
+	// shown gets each piece of pictures to be opened here: its body, less
+	// showBody. It is the scanner's to use again once shown has returned.
+	shown func(piece []byte)
+}
 
 // scanner finds the clipboard writes in what the far side sends: OSC 52,
 // ESC ] 52 ; selections ; base64 text, ended by BEL or by ESC \. It only
@@ -38,7 +53,9 @@ const nameLen = 32
 // 8-bit forms of the sequence, whose bytes are also parts of UTF-8
 // characters. It finds gnosh's requests for a picture too (Ctrl+V over
 // ssh, spec/DECISIONS.md item 444): ESC ] 46674 ; picture ; name, ended
-// the same way, the name 32 lower-case hexadecimal digits.
+// the same way, the name 32 lower-case hexadecimal digits; and the pieces
+// of the pictures gnosh sends to be opened here (item 448): ESC ] 46674 ;
+// show ; and what show.go reads.
 type scanner struct {
 	st   int
 	body []byte
@@ -47,10 +64,9 @@ type scanner struct {
 	skip bool
 }
 
-// feed reads p, the next piece of what the far side sent, and calls found
-// with the text of each clipboard write that ends in it, and asked (when
-// it is not nil) with the name of each request for a picture.
-func (s *scanner) feed(p []byte, found func(text string), asked func(name string)) {
+// feed reads p, the next piece of what the far side sent, and hands f what
+// ends in it.
+func (s *scanner) feed(p []byte, f finds) {
 	for _, b := range p {
 		switch s.st {
 		case stGround:
@@ -62,7 +78,7 @@ func (s *scanner) feed(p []byte, found func(text string), asked func(name string
 		case stOSC:
 			switch b {
 			case 0x07:
-				s.end(found, asked)
+				s.end(f)
 			case 0x1b:
 				s.st = stOSCEsc
 			case 0x18, 0x1a:
@@ -77,7 +93,7 @@ func (s *scanner) feed(p []byte, found func(text string), asked func(name string
 			}
 		case stOSCEsc:
 			if b == '\\' {
-				s.end(found, asked)
+				s.end(f)
 				continue
 			}
 			// Any other byte cancels the body, and the ESC begins
@@ -94,11 +110,13 @@ func (s *scanner) wanted() bool {
 	switch {
 	case n > maxCopy:
 		return false
-	case n <= len(askBody):
+	case n <= max(len(askBody), len(showBody)) && !bytes.HasPrefix(s.body, copyBody):
 		// Not told apart yet, or only just.
-		return begins(s.body, copyBody) || begins(s.body, askBody)
+		return begins(s.body, copyBody) || begins(s.body, askBody) || begins(s.body, showBody)
 	case bytes.HasPrefix(s.body, askBody):
 		return n <= len(askBody)+nameLen
+	case bytes.HasPrefix(s.body, showBody):
+		return n <= len(showBody)+maxPiece
 	}
 	return true // (a clipboard write: what else began is skipped by now)
 }
@@ -129,10 +147,10 @@ func (s *scanner) afterEsc(b byte) {
 // has ended: a long copy's room is given back.
 const keptRoom = 64 << 10
 
-// end takes the end of a body, and calls found when it was a clipboard
-// write with text in it, or asked when it was a request for a picture
-// with a good name.
-func (s *scanner) end(found func(text string), asked func(name string)) {
+// end takes the end of a body, and hands f what it was: a clipboard write
+// with text in it, a request for a picture with a good name, or a piece of
+// pictures to be opened.
+func (s *scanner) end(f finds) {
 	s.st = stGround
 	defer func() {
 		if cap(s.body) > keptRoom {
@@ -143,8 +161,14 @@ func (s *scanner) end(found func(text string), asked func(name string)) {
 		return
 	}
 	if name, ok := bytes.CutPrefix(s.body, askBody); ok {
-		if asked != nil && goodName(string(name)) {
-			asked(string(name))
+		if f.asked != nil && goodName(string(name)) {
+			f.asked(string(name))
+		}
+		return
+	}
+	if piece, ok := bytes.CutPrefix(s.body, showBody); ok {
+		if f.shown != nil {
+			f.shown(piece)
 		}
 		return
 	}
@@ -160,8 +184,8 @@ func (s *scanner) end(found func(text string), asked func(name string)) {
 	if err != nil {
 		text, err = base64.RawStdEncoding.DecodeString(string(data))
 	}
-	if err == nil && len(text) > 0 {
-		found(string(text))
+	if err == nil && len(text) > 0 && f.copied != nil {
+		f.copied(string(text))
 	}
 }
 

@@ -8568,3 +8568,93 @@ or kept with the reason said (27).
     not stop it. What a small model does not see stays unsaid by anything
     but the idle line. The check's instructions grew by some 300 tokens,
     and each stretch of a turn that is held so ends with a check of its own.
+
+448. **The pictures of a session open on the machine the person sits at: as
+    a turn of theirs ends that delivered some, and with /show. Over ssh they
+    go through the terminal, and gnosh ssh opens them.** Jae, 15 December
+    2026, of a chat on a machine at home that he reaches with ssh from
+    Apple's Terminal: "here is an example where i want to see images from
+    the harness. but it needs to push to a url for me to see it. is there a
+    better way?" The model had pictures to show him, and asked to copy them
+    to a public machine that could serve them. It had the Deliver tool, whose
+    address reaches him through a port his ssh forwards, and did not think of
+    it for a picture; and that is an address all the same, with a click and a
+    browser. Apple's Terminal draws no picture. The rulings:
+    - *The way.* The pictures themselves go through the terminal, in gnosh's
+      own OSC (item 444's number): ESC ] 46674 ; show ; name ; i ; n ; piece
+      ST, the name 32 hexadecimal digits and the piece at most 4096 characters
+      of base64, each wrapped for tmux's passthrough, which is turned on as
+      for Ctrl+V. Joined, the pieces are a line of JSON (whether to open in
+      front, and each picture's name and size) and then the pictures' bytes.
+      gnosh writes about 64 KB of them in one pass of the screen's loop, so
+      that keys and the screen are seen to in between. gnosh ssh finds the
+      pieces in what ssh writes, as it finds a copy, and joins them in order:
+      a piece that is missing, one of another batch, or half a minute's
+      silence lets the half go. No login is made, no key asked for, no port
+      forwarded and nothing served; and nothing goes back, so the far side
+      does not learn whether they were opened.
+    - *What is opened.* Only what is a PNG, JPEG, GIF or WebP by its bytes
+      (the first three by the header Go reads, a WebP by its form), at most 8
+      MiB each, 20 and 32 MiB together, and 60 in a minute. Each batch is kept
+      for a day in a folder of its own that the person alone can read, in the
+      machine's cache folder, under names made safe and with the ending of
+      what was found, never the one that was sent; and is opened in one go
+      with the machine's own program (`open` on macOS, so that Preview shows
+      them in one window; xdg-open on Linux, for several the folder).
+    - *When.* As a turn ends that the person caused (they typed its prompt,
+      or joined it, or a command of theirs sent it, such as a skill) and that
+      delivered pictures: all of them together. In front of their windows
+      when they pressed a key in the session within the last minute, and else
+      behind, with a desktop notice. Turns of a schedule, of /loop, of
+      something in the background or of the session's own work send nothing by
+      themselves. The option showPictures turns this off, from the person's
+      own file alone.
+    - */show*, at once also while a turn runs: the pictures of the last turn
+      that delivered any; in a session that delivered none, those the model
+      looked at in the last turn that has any, as it was given them, so that
+      the person can see what it saw without its help; all for the newest 20
+      of both; and a label, a path or a file's name for that one. At the
+      machine itself it opens them with the same viewer, or says where they
+      are when there is no desktop.
+    - *Size.* Over 2560 pixels on a side or 2 MiB a picture is made smaller
+      first, by the shrinking Read has. A WebP, which Go does not decode, and
+      a GIF, of which one frame would be left, go as they are while they may.
+    - *The model is told with a result.* The first picture it reads in a run
+      of the program comes with a line: the user does not see it, Deliver
+      shows them one, and nothing has to be published for that. A delivered
+      picture's result says that it opens on the user's machine. A sentence
+      in the system prompt or in the tool's own text would have had the
+      model's server read every open conversation again at the update.
+    - *What is said is so.* The far side cannot know what is at the other
+      end, so it says that the pictures were sent and that gnosh ssh opens
+      them, and /show says what it means when nothing opens. The entry keeps
+      its address, and the first picture's in a turn says that /show opens
+      it, since the turn may go on for long; what /show sent meanwhile does
+      not go again at its end. In tmux gnosh asks first whether its pane is on
+      anybody's screen (tmux passes nothing on from one that is not), and who
+      looks at it came over ssh; with nobody there it says that nothing was
+      sent.
+    Weighed against: an address through a forwarded port, which Deliver gives
+    and goes on giving (a click, a browser, and a forward for each machine);
+    a login of its own for each picture, as Ctrl+V is answered (a touch each,
+    where nothing of the person's leaves their machine); coloured half blocks
+    in the thread (at the width of his window a picture of 80 by 40 dots: too
+    coarse to see one); kitty's and iTerm2's protocols (Apple's Terminal
+    speaks neither; they can be added for the terminals that do); each
+    picture as it is delivered (a window each, in the middle of the turn); a
+    question before each batch (a picture on the screen is what text on it
+    is, and plain ssh keeps both out); writing each picture anew on the
+    person's machine, so that its own decoder never reads a crafted one (Go
+    decodes no WebP, which would have gone untouched, and the browser behind
+    the address reads the same file); and taking the sequences out of what
+    reaches the terminal (what ssh writes is passed on untouched, item 45).
+    What it costs: the terminal is sent the pieces too, a third more than the
+    pictures, and passes over them; with an older gnosh ssh, or plain ssh,
+    nothing opens; a long turn's pictures wait for its end unless the person
+    types /show; and a sub-agent's are not listed. Tested with the real
+    program in a tmux whose terminal is gnosh ssh's: a picture of 1.4 MB
+    opens byte for byte as the turn ends and with /show, with nothing of it
+    on the screen, and not while another window of tmux is in front
+    (TestPicturesOpenOverSSHInTmux, GNOSH_UI_TMUX=1); and through a real sshd
+    and tmux (TestPictureOverRealSSH, GNOSH_SSHD=1). Not tried: macOS's own
+    `open`, and Apple's Terminal passing over the sequences.

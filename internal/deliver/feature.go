@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
@@ -104,6 +106,10 @@ type join struct {
 	// started, and the person told of it, once.
 	starting sync.Mutex
 
+	// told says the model has been told, in this run of the program, that
+	// the person does not see the pictures it reads (afterTool).
+	told atomic.Bool
+
 	mu sync.Mutex
 	// reg is the project's register, once it has been needed, and srv the
 	// server that hands its files over. unserved says why there is no
@@ -142,6 +148,7 @@ func (p *process) session(ctx context.Context, s *app.Session) (*app.Contributio
 	j.list = fromEntries(entries)
 	return &app.Contribution{
 		Tools:       []core.Tool{&tool{j: j}},
+		AfterTool:   j.afterTool,
 		AfterStored: j.afterStored,
 		Ready:       j.ready,
 		Slash: []app.SlashCommand{{
@@ -199,6 +206,30 @@ func (j *join) afterStored(ctx context.Context, e agent.Entry, written []transcr
 	}
 }
 
+// afterTool is Contribution.AfterTool: with the first picture the model reads
+// in a run of the program it is told that the person does not see it, and how
+// to show them one. A model that wanted to show what it had found knew of no
+// way but a public address, with this tool at hand (spec/DECISIONS.md item
+// 448). The line goes with the result, once, since a sentence in the system
+// prompt or in the tool's own text would have the model's server read every
+// open conversation again.
+func (j *join) afterTool(ctx context.Context, done agent.ToolDone) (agent.ToolVerdict, error) {
+	if done.Call.Name != readTool || done.Result.IsError || !slices.ContainsFunc(done.Result.Content, isPicture) {
+		return agent.ToolVerdict{}, nil
+	}
+	if j.s.Texts == nil || j.s.Offered != nil && !j.s.Offered(app.DeliverToolName) || !j.told.CompareAndSwap(false, true) {
+		return agent.ToolVerdict{}, nil
+	}
+	opens := j.s.ShowsPictures != nil && j.s.ShowsPictures()
+	return agent.ToolVerdict{Context: []agent.Part{{Source: source + ":picture", Text: j.s.Texts.PictureRead(opens)}}}, nil
+}
+
+// readTool is the tool that reads files, pictures among them.
+const readTool = "Read"
+
+// isPicture reports whether a block is a picture.
+func isPicture(b core.Block) bool { return b.Type == core.BlockImage }
+
 // show hands the front end the list as it stands. What has not changed is
 // not sent again: the wiring compares.
 func (j *join) show() {
@@ -217,6 +248,7 @@ func (j *join) shown() []app.Deliverable {
 	for i := range entries {
 		if entries[i].Path != "" {
 			entries[i].URL = j.address(entries[i].Host, entries[i].Path)
+			entries[i].Copy = j.copyOf(entries[i].Host, entries[i].Path)
 		}
 	}
 	return entries
@@ -236,6 +268,19 @@ func (j *join) address(host, path string) string {
 		return ""
 	}
 	return srv.address(rec)
+}
+
+// copyOf is where this machine keeps its copy of the file at path on host,
+// or empty: for a file of this machine, and for one that was not copied.
+func (j *join) copyOf(host, path string) string {
+	j.mu.Lock()
+	reg := j.reg
+	j.mu.Unlock()
+	if host == "" || reg == nil {
+		return ""
+	}
+	rec, _ := reg.byTarget(host, path)
+	return rec.File
 }
 
 // register returns the project's register, made the first time it is

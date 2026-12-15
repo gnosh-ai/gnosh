@@ -411,7 +411,7 @@ func (j *join) local(ctx context.Context, req request, cwd string, before app.De
 	lines := []string{fmt.Sprintf("File: %s (%s)", path, size(length))}
 	address, note := j.serveFile(ctx, "", path, file, req.label)
 	d.URL = address
-	return recorded(d, had && before.Delivered(), append(lines, note...)...)
+	return j.opens(recorded(d, had && before.Delivered(), append(lines, note...)...), file)
 }
 
 // fromHost records a file on a declared machine. It is looked for there
@@ -492,7 +492,22 @@ func (j *join) fromHost(ctx context.Context, req request, before app.Deliverable
 	lines := []string{fmt.Sprintf("File: %s (%s), copied to this machine.", where, size(c.Size))}
 	address, note := j.serveFile(ctx, req.host, req.target, final, req.label)
 	d.URL = address
-	return recorded(d, replaced, append(lines, note...)...)
+	return j.opens(recorded(d, replaced, append(lines, note...)...), final)
+}
+
+// opens adds to the result of a delivery that the file, which is at path on
+// this machine, opens on the person's own when it is a picture and that is
+// so: they came over ssh, and gnosh sends it there as the turn ends
+// (app.Session.ShowsPictures). The front end is told with the result, so that
+// the entry can say how to see it at once.
+func (j *join) opens(res core.ToolResult, path string) core.ToolResult {
+	if j.s.ShowsPictures == nil || !app.PictureFile(path) || !j.s.ShowsPictures() {
+		return res
+	}
+	// (recorded writes one block of text.)
+	res.Content[0].Text += "\nIt is a picture, so it is also sent to the user's own machine when this turn ends, if they began it, and opens there; /show sends it at once, or again."
+	res.Meta[app.MetaOpens] = true
+	return res
 }
 
 // serveFile puts a delivered file in the register and returns the address

@@ -67,7 +67,7 @@ func TestPassReadsOnWhenTheTerminalIsGone(t *testing.T) {
 	passed := make(chan struct{})
 	go func() {
 		defer close(passed)
-		pass(r, &failAfter{n: 1}, func(text string) { found = append(found, text) }, nil)
+		pass(r, &failAfter{n: 1}, finds{copied: func(text string) { found = append(found, text) }})
 	}()
 	writes := []string{"first\r\n", strings.Repeat("x", 1<<20), "\x1b]52;c;aGk=", "\x07", "last"}
 	wrote := make(chan struct{})

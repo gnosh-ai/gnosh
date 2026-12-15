@@ -51,13 +51,23 @@ type shrunk struct {
 	turned        bool // turned upright, as its EXIF orientation says
 }
 
-// shrinkImage scales a PNG, JPEG or GIF down to fit imageEdge and limit
+// ShrinkPicture is what Read does to a picture too large for a model, for
+// one that goes to the person's own screen (spec/DECISIONS.md item 448): a
+// PNG, JPEG or GIF is scaled down to fit edge pixels on its longest side and
+// limit bytes, and turned upright. ok is false when it fits as it is, and
+// for a WebP, which is not shrunk; err says why it cannot be.
+func ShrinkPicture(ctx context.Context, data []byte, media string, edge int, limit int64) (small []byte, smallMedia string, ok bool, err error) {
+	s, ok, err := shrinkImage(ctx, data, media, edge, limit)
+	return s.data, s.media, ok, err
+}
+
+// shrinkImage scales a PNG, JPEG or GIF down to fit edge and limit
 // bytes, and turns a JPEG upright when its EXIF orientation says the
 // camera held it turned (a model is shown the pixels as they are stored,
 // and Go's encoder writes no EXIF). ok is false when it need not be
 // shrunk, as it fits; err says why it cannot be. Of a GIF only the first
 // frame is kept.
-func shrinkImage(ctx context.Context, data []byte, media string, limit int64) (s shrunk, ok bool, err error) {
+func shrinkImage(ctx context.Context, data []byte, media string, edge int, limit int64) (s shrunk, ok bool, err error) {
 	if media == "image/webp" {
 		return s, false, nil
 	}
@@ -69,7 +79,7 @@ func shrinkImage(ctx context.Context, data []byte, media string, limit int64) (s
 	if media == "image/jpeg" {
 		turn = jpegOrientation(data)
 	}
-	if max(cfg.Width, cfg.Height) <= imageEdge && int64(len(data)) <= limit && turn == 1 {
+	if max(cfg.Width, cfg.Height) <= edge && int64(len(data)) <= limit && turn == 1 {
 		return s, false, nil
 	}
 	if cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > int64(imagePixelsMost) {
@@ -89,8 +99,8 @@ func shrinkImage(ctx context.Context, data []byte, media string, limit int64) (s
 	// may be smaller than its canvas.)
 	sw, sh := src.Bounds().Dx(), src.Bounds().Dy()
 	w, h := sw, sh
-	if long := max(sw, sh); long > imageEdge {
-		w, h = max(1, w*imageEdge/long), max(1, h*imageEdge/long)
+	if long := max(sw, sh); long > edge {
+		w, h = max(1, w*edge/long), max(1, h*edge/long)
 	}
 	small := upright(boxScale(src, w, h), turn)
 	s = shrunk{width: small.Rect.Dx(), height: small.Rect.Dy(), fromW: sw, fromH: sh, turned: turn != 1}

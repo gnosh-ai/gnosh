@@ -56,6 +56,7 @@ const (
 	textFrameLine        = "frame-line"
 	textSlide            = "slide"
 	textLargeStep        = "large-step"
+	textPictureRead      = "picture-read"
 	textMemReminder      = "mem-reminder"
 	textRepeat           = "repeat"
 	textRepeatClose      = "repeat-refused-close"
@@ -195,6 +196,8 @@ func specs() []spec {
 			when: "After the oldest rounds were taken out of the view to make room: inside the next frame line, or as a note of its own before the next reply (always so for the root's, which no frame line names)."},
 		{name: textLargeStep, kind: KindLine, need: []string{"id", "tokens"},
 			when: "Once per todo, before the next reply, when much has come in since the todo was entered."},
+		{name: textPictureRead, kind: KindLine, may: []string{"opens"},
+			when: "With the first picture the model reads in a run of the program, in a session a person attends: that they do not see it, and how to show them one."},
 		{name: textMemReminder, kind: KindLine, may: []string{"frame", "todos"},
 			when: "Before the next reply, after ten replies with no mem call."},
 

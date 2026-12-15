@@ -244,6 +244,13 @@
 //     is, and that the reads made there are forgotten.
 //   - large-step (LargeStep) says, once per todo, that the todo has grown
 //     large: pop it or split it.
+//   - picture-read (PictureRead) comes with the first picture the model
+//     reads in a run of the program, where a person attends the session:
+//     they do not see it, and Deliver shows them one, with nothing put on
+//     a server for it. A model that wanted to show its pictures asked to
+//     copy them to a public machine; a sentence in the system prompt would
+//     have every open conversation read again by its server
+//     (spec/DECISIONS.md item 448).
 //   - mem-reminder (MemReminder) comes after ten replies with no mem call.
 //     It calls itself a reminder to ignore if it does not apply, since not
 //     every stretch of work is a task to plan.

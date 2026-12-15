@@ -101,7 +101,8 @@
 // among it, and drives the session through a handful of calls (Controls,
 // and the rest of them in SessionControls: a command of the person's own,
 // moving a running command to the background, the prompts of earlier
-// sessions, taking one queued prompt back, the list of deliverables).
+// sessions, taking one queued prompt back, the list of deliverables, the
+// pictures of a turn on their way to the person's own screen (show.go)).
 // There are three: the writer of a run's output in its three formats
 // (print.go), the plain session that reads lines and writes lines
 // (plain.go), and whatever is attached in its place through

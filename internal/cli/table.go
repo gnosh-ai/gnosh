@@ -471,7 +471,8 @@ func Default() *Table {
 			"which puts the text of each copy the far side makes through the terminal (OSC 52: gnosh's /copy, tmux's copy mode) on this machine's clipboard as well. " +
 			"Apple's Terminal drops such copies, so there a shell function can send each interactive ssh through gnosh ssh. " +
 			"When gnosh on the far side asks for the picture on this machine's clipboard (Ctrl+V there), the picture goes back over a login of its own with the same ssh arguments, which your key makes: one that asks for a touch asks for it then. " +
-			"Without a terminal, where this machine has no clipboard tool (pbcopy, wl-copy, xclip, xsel, osascript, wl-paste), or with -f, gnosh ssh is plain ssh."})
+			"The pictures gnosh on the far side sends (what a turn delivered, and /show there) are opened here with this machine's own program, and kept for a day in its cache folder. " +
+			"Without a terminal, where this machine has no clipboard tool (pbcopy, wl-copy, xclip, xsel, osascript, wl-paste) and no desktop to open a picture on, or with -f, gnosh ssh is plain ssh."})
 
 	mcp := t.command(root, &command{name: "mcp", needSub: true, pri: 1,
 		argsUsage: "<command>", flags: []*flag{help},
