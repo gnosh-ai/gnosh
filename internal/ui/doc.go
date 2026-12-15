@@ -66,10 +66,10 @@
 // terminal as it ends, in a sequence of gnosh's own that shows nothing, for
 // gnosh ssh on their machine to open (show.go, spec/DECISIONS.md item 448):
 // in front of their windows when a key was pressed here within the last
-// minute, and behind them otherwise. They go about 64 KB at a time, with
-// keys and the screen seen to in between. A line then says that they were
-// sent, and that /show sends them again; the first picture's entry says the
-// same while the turn goes on.
+// minute and nothing is half typed here, and behind them otherwise. They go
+// about 64 KB at a time, with keys and the screen seen to in between. A line
+// then says that they were sent, and that /show sends them again; the first
+// picture's entry says the same while the turn goes on.
 //
 // Lines are laid out for the width the terminal has when they are
 // committed. A terminal draws one line of text per row, and the renderer

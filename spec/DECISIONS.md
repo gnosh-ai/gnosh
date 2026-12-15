@@ -8595,7 +8595,10 @@ or kept with the reason said (27).
       does not learn whether they were opened.
     - *What is opened.* Only what is a PNG, JPEG, GIF or WebP by its bytes
       (the first three by the header Go reads, a WebP by its form), at most 8
-      MiB each, 20 and 32 MiB together, and 60 in a minute. Each batch is kept
+      MiB each, 20 and 32 MiB together, and 60 in a minute; and of no more
+      pixels than the largest WebP has (2 to the 28th), since a small file can
+      claim billions and have the program that shows it make room for them.
+      Each batch is kept
       for a day in a folder of its own that the person alone can read, in the
       machine's cache folder, under names made safe and with the ending of
       what was found, never the one that was sent; and is opened in one go
@@ -8604,7 +8607,9 @@ or kept with the reason said (27).
     - *When.* As a turn ends that the person caused (they typed its prompt,
       or joined it, or a command of theirs sent it, such as a skill) and that
       delivered pictures: all of them together. In front of their windows
-      when they pressed a key in the session within the last minute, and else
+      when they pressed a key in the session within the last minute and the
+      next one is not meant for something there (a prompt half typed, a view
+      open: a window that came up would take it), and else
       behind, with a desktop notice. Turns of a schedule, of /loop, of
       something in the background or of the session's own work send nothing by
       themselves. The option showPictures turns this off, from the person's
@@ -8656,5 +8661,8 @@ or kept with the reason said (27).
     opens byte for byte as the turn ends and with /show, with nothing of it
     on the screen, and not while another window of tmux is in front
     (TestPicturesOpenOverSSHInTmux, GNOSH_UI_TMUX=1); and through a real sshd
-    and tmux (TestPictureOverRealSSH, GNOSH_SSHD=1). Not tried: macOS's own
+    and tmux (TestPictureOverRealSSH, GNOSH_SSHD=1). The first of these was
+    also run once by hand with a terminal that takes only 2 MB, 500 KB and
+    120 KB a second: tmux 3.4 held back what the terminal could not take yet
+    and lost none of it. Not tried: macOS's own
     `open`, and Apple's Terminal passing over the sequences.

@@ -36,6 +36,10 @@ const (
 	Most      = 8 << 20
 	MostCount = 20
 	MostBatch = 32 << 20
+	// MostPixels is how many pixels a picture may have, as many as the
+	// largest WebP: a file within Most can claim billions, and the program
+	// that shows it would make room for them.
+	MostPixels = 1 << 28
 	// MostPayload is the longest a batch may be as Encode writes it.
 	MostPayload = MostBatch + mostHeader
 	// mostHeader bounds the line in front of the pictures.
@@ -165,10 +169,13 @@ func Type(head []byte) string {
 // endings are the endings of the pictures' files, by media type.
 var endings = map[string]string{"image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp"}
 
+// NotTaken says what Kind does not take, for a sentence about a file.
+var NotTaken = fmt.Sprintf("no PNG, JPEG, GIF or WebP picture, or one of more than %d million pixels", MostPixels/1_000_000)
+
 // Kind says what kind of picture data is, as the ending of a file that
-// holds it. ok is false for what is no picture: the first bytes alone are
-// not believed, its header is read, as far as Go reads one (a WebP's is
-// looked at for its form).
+// holds it. ok is false for what is no picture, and for one of more than
+// MostPixels: the first bytes alone are not believed, its header is read, as
+// far as Go reads one (a WebP's is looked at for its form).
 func Kind(data []byte) (ending string, ok bool) {
 	media := Type(data)
 	switch media {
@@ -178,7 +185,7 @@ func Kind(data []byte) (ending string, ok bool) {
 		return endings[media], webpHeader(data)
 	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
-	return endings[media], err == nil && cfg.Width > 0 && cfg.Height > 0
+	return endings[media], err == nil && cfg.Width > 0 && cfg.Height > 0 && int64(cfg.Width)*int64(cfg.Height) <= MostPixels
 }
 
 // webpHeader reports whether data, which begins as a WebP file, goes on as

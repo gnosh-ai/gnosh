@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"hash/crc32"
 	"image"
 	"image/color"
 	"image/gif"
@@ -153,6 +154,26 @@ func TestKind(t *testing.T) {
 	} {
 		if got, ok := Kind([]byte(data)); ok {
 			t.Errorf("%s passes for a picture (%s)", what, got)
+		}
+	}
+}
+
+// A small file that claims more pixels than there is room for is not taken.
+func TestKindOfAHugePicture(t *testing.T) {
+	claims := func(side uint32) []byte {
+		data := dot(t, "png", 4, 3)
+		// (The width and the height of its first chunk, and the sum over it.)
+		binary.BigEndian.PutUint32(data[16:], side)
+		binary.BigEndian.PutUint32(data[20:], side)
+		binary.BigEndian.PutUint32(data[29:], crc32.ChecksumIEEE(data[12:29]))
+		return data
+	}
+	if _, ok := Kind(claims(1 << 14)); !ok {
+		t.Error("a picture of the most pixels is not taken")
+	}
+	for _, side := range []uint32{1<<14 + 1, 1 << 16, 1<<31 - 1} {
+		if _, ok := Kind(claims(side)); ok {
+			t.Errorf("a picture that claims %d pixels a side is taken", side)
 		}
 	}
 }

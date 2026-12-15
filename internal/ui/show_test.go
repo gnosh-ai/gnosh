@@ -100,6 +100,29 @@ func TestPicturesGoAsTheirTurnEnds(t *testing.T) {
 	}
 }
 
+// Where the next key is meant for something here (a prompt half typed, a
+// view open), the pictures open behind, however lately one was pressed: a
+// window that came up would take it.
+func TestPicturesLeaveTheKeysWhereTheyAre(t *testing.T) {
+	for what, keys := range map[string]string{
+		"a prompt half typed": `"and then"`,
+		"the transcript open": `<Ctrl+O>`,
+	} {
+		var a asked
+		g := newRig(t, 100, 24, text.NoColor, showing(&a))
+		g.free = true // (The transcript takes the whole screen.)
+		g.keys(keys)
+		if g.box() == "" && g.s.view == nil {
+			t.Fatalf("%s: nothing is typed, and no view is open", what)
+		}
+		g.began(func(*agent.PromptEvent) {}).hands(app.Deliverable{Label: "chart", Path: "/p/chart.png"})
+		g.ev(turnEnd(agent.EndCompleted), idle())
+		if !slices.Equal(a.turns, []string{"t1 behind"}) {
+			t.Errorf("%s: the session was asked for %q", what, a.turns)
+		}
+	}
+}
+
 // A prompt of the person's that joins a turn something else began makes it
 // theirs.
 func TestAJoiningPromptMakesATurnTheirs(t *testing.T) {

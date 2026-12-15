@@ -211,7 +211,7 @@ func (v *Viewer) Show(ctx context.Context, b Batch) ([]string, error) {
 	}
 	var bad error
 	if len(left) > 0 {
-		bad = fmt.Errorf("%s: no PNG, JPEG, GIF or WebP picture by what is in it, so it was not opened", strings.Join(left, ", "))
+		bad = fmt.Errorf("%s: by what is in it %s, so it was not opened", strings.Join(left, ", "), NotTaken)
 	}
 	if len(files) == 0 {
 		return nil, bad

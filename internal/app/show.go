@@ -276,7 +276,7 @@ func (p *sessionPicture) load() error {
 		}
 	}
 	if _, ok := picture.Kind(p.data); !ok {
-		return errors.New("it is no PNG, JPEG, GIF or WebP picture")
+		return errors.New("it is " + picture.NotTaken)
 	}
 	return nil
 }

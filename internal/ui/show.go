@@ -26,6 +26,14 @@ type turnShower interface {
 // them, so that nothing comes up over what they have turned to.
 const atTerminal = time.Minute
 
+// inFront reports whether pictures may open in front of the person's windows
+// now: they pressed a key here lately, and no key they press next is meant
+// for something here. With a prompt half typed, or a view open, the window
+// that came up would take those keys.
+func (s *session) inFront() bool {
+	return !s.lastInput.IsZero() && s.now().Sub(s.lastInput) < atTerminal && s.ed.IsEmpty() && s.view == nil && s.agents == nil
+}
+
 // showWait bounds making a turn's pictures ready.
 const showWait = time.Minute
 
@@ -46,7 +54,7 @@ func (s *session) showTurn(res agent.TurnResult) {
 	if !ok || !theirs || !handed || res.Turn == "" {
 		return
 	}
-	front := !s.lastInput.IsZero() && s.now().Sub(s.lastInput) < atTerminal
+	front := s.inFront()
 	s.host.spawn(func() func() {
 		ctx, cancel := context.WithTimeout(context.Background(), showWait)
 		defer cancel()

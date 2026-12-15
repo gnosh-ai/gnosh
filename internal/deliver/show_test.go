@@ -322,8 +322,8 @@ func TestShowChoosesPictures(t *testing.T) {
 				t.Errorf("%s sends %q, want %s", line, names(b), want)
 			}
 		}
-		refused("/show notes.txt", "notes.txt (it is no PNG, JPEG, GIF or WebP picture)")
-		refused("/show broken.png", "broken.png (it is no PNG, JPEG, GIF or WebP picture)")
+		refused("/show notes.txt", "notes.txt (it is no PNG, JPEG, GIF or WebP picture, or one of more than 268 million pixels)")
+		refused("/show broken.png", "broken.png (it is no PNG, JPEG, GIF or WebP picture, or one of more than 268 million pixels)")
 		refused("/show a video", `"a video" is not there yet: it is pending`)
 		refused("/show nothing.png", "there is no picture nothing.png", filepath.Join(w.Dir, "nothing.png"))
 		// Its file is gone.

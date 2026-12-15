@@ -1204,8 +1204,9 @@ sequence through the ssh he is in, with no login and no touch, since nothing
 of his leaves his machine); Deliver as what hands a picture over, and the
 line that tells a model so with the first picture it reads, in place of a
 sentence in the system prompt; all of a turn's pictures together and in one
-window, in front when he has just pressed a key and behind with a notice
-when he has not; that a turn he did not cause sends nothing by itself;
+window, in front when he has just pressed a key and is not in the middle of
+typing, and behind with a notice otherwise; that a turn he did not cause
+sends nothing by itself;
 `/show` and what it picks, also what the model only looked at; the limits,
 the day they are kept, that a file is named and given its ending on his side,
 and that it is told by its bytes; making large ones smaller; asking tmux

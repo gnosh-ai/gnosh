@@ -561,8 +561,9 @@ delivered pictures (the `Deliver` tool), gnosh there sends the pictures
 themselves through the terminal, and `gnosh ssh` opens them together with
 your machine's own program (Preview on macOS): nothing is put on a server,
 no port is forwarded, and no key is asked for. They open in front of your
-windows when you pressed a key in that session within the last minute, and
-otherwise behind them, with a desktop notice. `/show` sends them again, or at
+windows when you pressed a key in that session within the last minute and
+have nothing half typed there, and otherwise behind them, with a desktop
+notice. `/show` sends them again, or at
 once while a turn still runs; where none was delivered, it sends those the
 model looked at last. `/show all` sends the newest twenty, and `/show` with a
 name or a path that one. Turns that a schedule, a `/loop` or something in the
@@ -575,8 +576,9 @@ once you are back.
 
 `gnosh ssh` keeps what comes for a day, in a folder of its own that only you
 can read (`~/Library/Caches/gnosh/pictures`, or `~/.cache/gnosh/pictures`).
-It opens only what is a PNG, JPEG, GIF or WebP by its contents, under a name
-and an ending it gives the file itself, and no more than sixty in a minute.
+It opens only what is a PNG, JPEG, GIF or WebP by its contents, of 268
+million pixels at most, under a name and an ending it gives the file itself,
+and no more than sixty in a minute.
 What runs on the far side can put pictures on your screen this way, as it can
 put words in your terminal, and nothing else; it is not told whether they
 were opened. Where you do not want that of a machine, reach it with plain ssh
