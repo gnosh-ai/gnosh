@@ -1130,6 +1130,40 @@ the first of its parts to go where the line is short of room; and the
 tests, one of them on a real tmux server. The whitespace he saw waits on
 a picture of it.
 
+On 15 December 2026, of Ctrl+Q as released the day before (item 445),
+in his chat on a machine at home:
+
+> i dunno, ctrl-q in gnosh doesn't do what i intended it to do.
+
+Asked what it had shown him and what he wanted of it, he answered the
+first with "figure it out yourself" and the second with:
+
+> search my sessions it's about replies to my prompts
+
+Set: Ctrl+Q opens the answers view in tmux too, as it does everywhere
+else; in tmux the view takes the mouse, so that the wheel scrolls it, and
+a drag marks text in a selection of gnosh's own, which is on his
+clipboard when he lets the button go; what gnosh copies goes to tmux
+itself there; and the view's t leaves it for the thread, tmux's own
+history scrolled back to that prompt (`spec/DECISIONS.md` item 446). His:
+that Ctrl+Q is about the replies to his prompts, and, from 13 December,
+selecting in it, copying from it and scrolling to that part of the
+thread. Claude's own: what he had seen, found by running the release in
+a tmux set up as his machines are (the thread scrolled back in tmux's
+copy mode, his prompt off the screen, the noise right under the answer,
+and the keys tmux's until q); that item 445 had read "scroll to that
+part of the thread" as a thing to do in place of the view, where he had
+asked it of the view; why the view could not have both the wheel and a
+selection in tmux (tmux gives a program both or neither, and shows its
+own history of a whole screen for a wheel the program does not take);
+the selection of gnosh's own, as Claude Code's whole screen has one,
+with a word for two presses and a line for three, and the view scrolled
+on by a drag at its edge; copying through tmux's own buffer, after
+finding that the view's c had copied nothing in a tmux as it ships; t
+as the key; leaving the terminal its own selection outside tmux; and the
+tests, one of them in a real tmux inside a second tmux that stands for
+his terminal.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

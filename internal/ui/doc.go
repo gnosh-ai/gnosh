@@ -240,21 +240,25 @@
 //	Ctrl+O                 the transcript view: the whole conversation on the whole screen, every
 //	                       thought, call and result, with each reply's time and model (cc 3; ui
 //	                       UI-22). Up, Down, PageUp, PageDown, Home, End and the wheel move it;
-//	                       { and } go between prompts; Ctrl+E shows what is cut, or cuts it
-//	                       again; [ writes it all into the scrollback, where the terminal's own
-//	                       search reaches it; v opens it in your editor; q, Esc, Ctrl+C or Ctrl+O
-//	                       go back. A question closes it
-//	Ctrl+Q                 the answer to your last prompt (own, items 442 and 445). In tmux, the
-//	                       conversation itself scrolled back to it in tmux's copy mode, where
-//	                       selecting, copying and scrolling are tmux's; q or Esc goes back.
-//	                       Elsewhere, the answers view: the transcript view at your last prompt,
-//	                       with under each of your prompts each turn until the next, as one line
-//	                       for its calls and time and the model's last words, and the mouse left
-//	                       to the terminal. { and } go between your prompts; c copies the answer
-//	                       whole; Ctrl+E shows all the model's words; Ctrl+O the whole transcript
-//	                       at the same prompt, where Ctrl+Q comes back; q, Esc, Ctrl+C or Ctrl+Q go
-//	                       back. The status line names it; once a turn you did not start has begun
-//	                       after your last prompt, the empty prompt box does too
+//	                       a drag marks text, which is copied when the button is let go (two
+//	                       presses a word, three a line; item 446); { and } go between prompts;
+//	                       Ctrl+E shows what is cut, or cuts it again; [ writes it all into the
+//	                       scrollback, where the terminal's own search reaches it; v opens it in
+//	                       your editor; q, Esc, Ctrl+C or Ctrl+O go back. A question closes it
+//	Ctrl+Q                 the answer to your last prompt (own, items 442, 445 and 446): the
+//	                       answers view, which is the transcript view at your last prompt, with
+//	                       under each of your prompts each turn until the next, as one line for
+//	                       its calls and time and the model's last words. { and } go between
+//	                       your prompts; c copies the answer whole; t leaves it for the thread
+//	                       itself at that prompt (in tmux, tmux's own history scrolled back to
+//	                       it in its copy mode, where q or Esc goes back; elsewhere the whole
+//	                       transcript there); Ctrl+E shows all the model's words; Ctrl+O the
+//	                       whole transcript at the same prompt, where Ctrl+Q comes back; q, Esc,
+//	                       Ctrl+C or Ctrl+Q go back. In tmux the wheel scrolls it and a drag
+//	                       marks and copies, as in the transcript view; elsewhere the mouse is
+//	                       left to the terminal, whose own selection works on it. The status
+//	                       line names it; once a turn you did not start has begun after your
+//	                       last prompt, the empty prompt box does too
 //	Ctrl+T                 hide or show the session's task list (cc 3)
 //	Alt+T                  thinking on or off from now on, kept for later sessions: on and off of
 //	                       a model with that switch, the next level of one with a dial (cc 3)

@@ -346,32 +346,31 @@ func promptsAt(entries []app.TranscriptEntry) []int {
 	return at
 }
 
-// toggleAnswers shows the answer to the person's last prompt: in the
-// multiplexer's own history where gnosh runs in one, else in the answers
-// view; from the transcript view it goes over to the answers view, and in
-// the answers view it closes it.
+// toggleAnswers shows the answer to the person's last prompt, in the
+// answers view; from the transcript view it goes over to the answers
+// view, and in the answers view it closes it. (Item 445 scrolled tmux's
+// own history instead, where gnosh runs in tmux; that is the answers
+// view's t now, item 446.)
 func (s *session) toggleAnswers() {
 	switch {
 	case s.view != nil && s.view.answers:
 		s.closeView()
 	case s.view != nil:
 		s.switchView(true)
-	case s.agents == nil && s.panel == nil && s.jumpToAnswer():
-		// Shown in the multiplexer's own history.
 	default:
 		s.openAnswers()
 	}
 }
 
-// copyAnswer puts the answer to the prompt the answers view is at on the
-// person's clipboard, as the model wrote it: the last words of each turn
-// under that prompt, the turn it began first. It is for an answer longer
-// than the screen, which the terminal's own selection cannot take whole.
-func (s *session) copyAnswer() {
+// viewEntry is where the prompt the open view is at is in the
+// conversation's entries: the last prompt at or above its top row, or the
+// last prompt of all when the view is at its end, where the last prompt
+// may stand lower than the top; the first prompt when the view is above
+// them all, and -1 when it shows none.
+func (s *session) viewEntry() int {
 	v := s.view
-	tr, ok := s.c.(transcriber)
-	if v == nil || !ok {
-		return
+	if v == nil {
+		return -1
 	}
 	entry := -1
 	top, end := v.p.Top(), v.p.Back() == 0
@@ -383,6 +382,38 @@ func (s *session) copyAnswer() {
 	if entry < 0 && len(v.at) > 0 {
 		entry = v.at[0]
 	}
+	return entry
+}
+
+// viewTo scrolls the open view to the prompt at entry of the
+// conversation, or to the last of the person's before it; to the first
+// when entry is before them all.
+func (s *session) viewTo(entry int) {
+	v := s.view
+	if v == nil || len(v.prompts) == 0 {
+		return
+	}
+	row := v.prompts[0]
+	for i, e := range v.at {
+		if i < len(v.prompts) && entry >= 0 && e <= entry {
+			row = v.prompts[i]
+		}
+	}
+	v.p.ScrollTo(row)
+	s.dirty = true
+}
+
+// copyAnswer puts the answer to the prompt the answers view is at on the
+// person's clipboard, as the model wrote it: the last words of each turn
+// under that prompt, the turn it began first. It is for an answer longer
+// than the screen, and for one wanted without the line breaks the screen
+// puts in it.
+func (s *session) copyAnswer() {
+	tr, ok := s.c.(transcriber)
+	if s.view == nil || !ok {
+		return
+	}
+	entry := s.viewEntry()
 	for _, a := range answerAsks(tr.Transcript()) {
 		if a.at != entry {
 			continue
@@ -423,31 +454,66 @@ type muxPane interface {
 	scrollBack(back int, note string) error
 }
 
-// jumpNote is what tmux's status line says when Ctrl+Q has scrolled the
-// conversation back to the answer.
-const jumpNote = "The answer to your last prompt. Select to copy; q or Esc goes back to gnosh."
+// jumpNote is what tmux's status line says when the answers view's t has
+// scrolled the conversation itself back to a prompt and its answer.
+const jumpNote = "Your prompt and its answer, in the thread. q or Esc goes back to gnosh."
 
-// jumpToAnswer scrolls the multiplexer gnosh runs in back to the answer
-// to the person's last prompt, in the conversation itself, and reports
+// threadAtPrompt leaves the answers view for the conversation itself, at
+// the prompt the view is at: the answers view's t ("i should be able to
+// scroll to that part of the thread"). Where gnosh runs in tmux, the view
+// closes and tmux's own history is scrolled back to the prompt
+// (jumpToAsk), where selecting, copying and scrolling are tmux's. Outside
+// tmux gnosh cannot scroll the terminal, and when the rows have left
+// tmux's history there is nothing to scroll to: then the whole transcript
+// is shown at the same prompt, which is the conversation with nothing
+// left out.
+func (s *session) threadAtPrompt() {
+	tr, ok := s.c.(transcriber)
+	if s.view == nil || !ok {
+		return
+	}
+	entry := s.viewEntry()
+	entries := tr.Transcript()
+	var ask *answerAsk
+	for _, a := range answerAsks(entries) {
+		if a.at == entry {
+			ask = &a
+			break
+		}
+	}
+	if ask == nil {
+		return
+	}
+	if s.host.mux() == nil || s.view.panel {
+		s.switchView(false)
+		s.flash("gnosh cannot scroll this terminal for you: this is the whole conversation at that prompt.")
+		return
+	}
+	s.closeView()
+	// (The conversation is drawn again first: tmux reads its rows.)
+	s.frame()
+	if s.jumpToAsk(*ask, entries) {
+		return
+	}
+	s.openViewAs(false)
+	s.viewTo(entry)
+	s.flash("That prompt's rows have left tmux's history: this is the whole conversation at it.")
+}
+
+// jumpToAsk scrolls the multiplexer gnosh runs in back to a prompt of the
+// person's and the answer to it, in the conversation itself, and reports
 // whether it did. The prompt is found as gnosh drew it, its first row
 // starting with the prompt mark and its first words; the answer, the
 // first row after it that starts with the first words of the model's
 // last words to it. The prompt goes to the top when the answer starts in
 // the top third of the screen under it, else the row over the answer
-// does. Outside a multiplexer, before any prompt of the person's, or
-// when the rows have left its history, it does nothing.
-func (s *session) jumpToAnswer() bool {
+// does. Outside a multiplexer, or when the rows have left its history, it
+// does nothing.
+func (s *session) jumpToAsk(a answerAsk, entries []app.TranscriptEntry) bool {
 	mp := s.host.mux()
-	tr, ok := s.c.(transcriber)
-	if mp == nil || !ok {
+	if mp == nil || a.at < 0 || a.at >= len(entries) {
 		return false
 	}
-	entries := tr.Transcript()
-	asks := answerAsks(entries)
-	if len(asks) == 0 {
-		return false
-	}
-	a := asks[len(asks)-1]
 	typed := ""
 	if texts := blockTexts(entries[a.at].Message); len(texts) > 0 {
 		typed = texts[0]
@@ -577,28 +643,29 @@ func (s *session) switchView(answers bool) {
 	if v == nil || v.answers == answers {
 		return
 	}
-	entry := -1
-	top, end := v.p.Top(), v.p.Back() == 0
-	for i, row := range v.prompts {
-		if (row <= top || end) && i < len(v.at) {
-			entry = v.at[i]
-		}
-	}
+	entry := s.viewEntry()
 	v.answers = answers
-	s.keep(v.p.SetMouse(!answers))
+	v.drag = false
+	v.p.ClearSelection()
+	s.keep(v.p.SetMouse(s.viewReportsMouse(answers)))
 	s.refreshView(true)
-	if len(v.prompts) == 0 {
-		s.dirty = true
-		return
-	}
 	// The same prompt, or the last of the person's before it; the first
 	// when the view was above every prompt.
-	row := v.prompts[0]
-	for i, e := range v.at {
-		if i < len(v.prompts) && entry >= 0 && e <= entry {
-			row = v.prompts[i]
-		}
-	}
-	v.p.ScrollTo(row)
+	s.viewTo(entry)
 	s.dirty = true
+}
+
+// viewReportsMouse says whether the terminal reports the mouse to a view:
+// to the transcript view always, as Claude Code's does, and to the
+// answers view where gnosh runs in tmux. Reported, the wheel scrolls the
+// view and a drag marks text in gnosh's own selection, which is copied
+// when the button is let go (viewMouse). Not reported, the terminal's own
+// selection works on the view, and the wheel scrolls it where the
+// terminal sends arrow keys on a whole screen (item 445). Inside tmux
+// with its mouse on that is no choice: tmux keeps a wheel the program
+// does not ask for and shows its own history of a whole screen, rows of
+// the conversation and of the view mixed (seen on tmux 3.4, 15 December
+// 2026), so there the answers view takes the mouse and selects itself.
+func (s *session) viewReportsMouse(answers bool) bool {
+	return !answers || s.host.mux() != nil
 }

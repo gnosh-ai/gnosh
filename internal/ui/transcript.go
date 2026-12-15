@@ -67,7 +67,24 @@ type transcriptView struct {
 	held heldScreen
 	// panel says the side panel was on, and comes back after.
 	panel bool
+	// drag says the person holds the mouse's button down over the view,
+	// marking text: from the place they pressed at (anchorLine,
+	// anchorCell) to where the mouse is (pointCol, pointRow, a cell of the
+	// screen). moved says the mouse has left the cell it was pressed in,
+	// which is when there is something marked. clicks counts the presses
+	// at one cell in quick succession: two mark a word, three a line.
+	drag                   bool
+	moved                  bool
+	anchorLine, anchorCell int
+	pointCol, pointRow     int
+	clicks                 int
+	pressAt                time.Time
+	pressCol, pressRow     int
 }
+
+// multiClick is how soon after a press another at the same cell counts
+// with it.
+const multiClick = 400 * time.Millisecond
 
 // heldScreen is what the session draws on while the view has the screen:
 // what it commits is kept for the scrollback, and its live region waits.
@@ -118,13 +135,16 @@ func (s *session) openViewAs(answers bool) {
 		return
 	}
 	s.view = &transcriptView{p: p, panel: panel, answers: answers}
-	if answers {
-		// The terminal's own selection, and tmux's, work on it (answers.go).
-		s.keep(p.SetMouse(false))
-	}
+	// (Outside tmux the answers view leaves the mouse to the terminal,
+	// whose own selection then works on it: viewReportsMouse.)
+	s.keep(p.SetMouse(s.viewReportsMouse(answers)))
 	s.r = &s.view.held
 	s.termCols, s.rows = cols, rows
 	s.refreshView(true)
+	// (Its last row is drawn before anything scrolls it: a row asked to
+	// the top then stays there. Without it the view stood a row lower
+	// than asked, the row of its keys not yet counted.)
+	s.viewFrame()
 	s.dirty = true
 }
 
@@ -160,12 +180,7 @@ func (s *session) viewInput(ev term.Event) {
 	s.dirty = true
 	switch ev := ev.(type) {
 	case term.Mouse:
-		switch ev.Action {
-		case term.MouseWheelUp:
-			v.p.Scroll(3)
-		case term.MouseWheelDown:
-			v.p.Scroll(-3)
-		}
+		s.viewMouse(ev)
 	case term.Key:
 		k := ev
 		switch {
@@ -183,6 +198,8 @@ func (s *session) viewInput(ev term.Event) {
 			s.toggleAnswers()
 		case v.answers && typedRune(k, 'c'):
 			s.copyAnswer()
+		case v.answers && typedRune(k, 't'):
+			s.threadAtPrompt()
 		case k.IsKey(term.KeyUp, 0), typedRune(k, 'k'):
 			v.p.Scroll(1)
 		case k.IsKey(term.KeyDown, 0), typedRune(k, 'j'), k.IsKey(term.KeyEnter, 0):
@@ -220,6 +237,102 @@ func (s *session) viewInput(ev term.Event) {
 			}
 		}
 	}
+}
+
+// viewMouse takes in what the mouse did over the view: the wheel scrolls
+// it, and a drag with the first button marks text, which goes on the
+// person's clipboard when the button is let go, as in Claude Code's whole
+// screen (Jae, 13 December 2026, of the answers view: "i can't select..
+// and i should also be able to copy paste from ctrl-q"). A drag that
+// reaches the top or the bottom row scrolls the view on, and so does the
+// wheel while the button is held, so that more than a screen can be
+// marked. Two presses at one cell mark a word, three a line; one press
+// alone takes the marking away.
+func (s *session) viewMouse(ev term.Mouse) {
+	v := s.view
+	switch ev.Action {
+	case term.MouseWheelUp:
+		v.p.Scroll(3)
+		s.viewDragTo(v.pointCol, v.pointRow, false)
+	case term.MouseWheelDown:
+		v.p.Scroll(-3)
+		s.viewDragTo(v.pointCol, v.pointRow, false)
+	case term.MousePress:
+		if ev.Button != 1 {
+			return
+		}
+		line, cell, _, ok := v.p.Spot(ev.Col, ev.Row)
+		if !ok {
+			return
+		}
+		now := s.now()
+		if ev.Col == v.pressCol && ev.Row == v.pressRow && now.Sub(v.pressAt) <= multiClick {
+			v.clicks++
+		} else {
+			v.clicks = 1
+		}
+		v.pressAt, v.pressCol, v.pressRow = now, ev.Col, ev.Row
+		v.pointCol, v.pointRow = ev.Col, ev.Row
+		v.drag, v.moved, v.anchorLine, v.anchorCell = true, false, line, cell
+		switch v.clicks {
+		case 1:
+			v.p.ClearSelection()
+		case 2:
+			_, _, err := v.p.SelectWord(line, cell)
+			s.keep(err)
+		default:
+			s.keep(v.p.SelectLine(line))
+		}
+	case term.MouseMotion:
+		if ev.Button == 1 {
+			s.viewDragTo(ev.Col, ev.Row, true)
+		}
+	case term.MouseRelease:
+		if !v.drag {
+			return
+		}
+		v.drag = false
+		s.copySelection()
+	}
+}
+
+// viewDragTo takes the marking on to the screen's cell at col, row, where
+// the mouse is with its button held. With scroll, a cell on the view's
+// first or last row scrolls the view a row on first.
+func (s *session) viewDragTo(col, row int, scroll bool) {
+	v := s.view
+	if !v.drag {
+		return
+	}
+	v.pointCol, v.pointRow = col, row
+	line, cell, edge, ok := v.p.Spot(col, row)
+	if !ok {
+		return
+	}
+	if scroll && edge != 0 && v.p.Scroll(-edge) {
+		line, cell, _, _ = v.p.Spot(col, row)
+	}
+	if !v.moved && line == v.anchorLine && cell == v.anchorCell {
+		// Still in the cell it was pressed in: a click, or a word or a
+		// line the presses marked.
+		return
+	}
+	v.moved = true
+	s.keep(v.p.Select(v.anchorLine, v.anchorCell, line, cell))
+}
+
+// copySelection puts what is marked in the view on the person's
+// clipboard, and says so on the view's last row.
+func (s *session) copySelection() {
+	words := s.view.p.Selected()
+	if strings.TrimSpace(words) == "" {
+		return
+	}
+	if err := s.host.copy(words); err != nil {
+		s.flash("What you marked could not be copied: " + err.Error())
+		return
+	}
+	s.flash("Copied what you marked: " + count(len([]rune(words)), "character", "characters") + ".")
 }
 
 // viewToScrollback closes the view and writes the whole conversation,
@@ -297,13 +410,15 @@ func (s *session) viewFrame() {
 	v := s.view
 	th := &s.th
 	cols, _ := v.p.Size()
+	if s.hint != "" && s.now().Before(s.hintUntil) {
+		// What a key or the mouse just did (c copied the answer, a drag
+		// copied what it marked) is said here, where the box's hint line
+		// is out of sight.
+		s.keep(v.p.SetLive([]string{fit(s.m, th.Hint.Render(oneLine(s.hint)), cols)}, -1, 0))
+		return
+	}
 	if v.answers {
 		row := th.Quiet.Render(strings.Join(s.answersKeys(), th.Sep))
-		if s.hint != "" && s.now().Before(s.hintUntil) {
-			// What a key just did (c copied the answer) is said here,
-			// where the box's hint line is out of sight.
-			row = th.Hint.Render(oneLine(s.hint))
-		}
 		s.keep(v.p.SetLive([]string{fit(s.m, row, cols)}, -1, 0))
 		return
 	}
@@ -322,7 +437,7 @@ func (s *session) viewFrame() {
 			parts = append(parts, k+" shows all")
 		}
 	}
-	parts = append(parts, "{ } between prompts")
+	parts = append(parts, "drag to copy", "{ } between prompts")
 	if k := s.keyHint("app:toggleAnswers", "Ctrl+Q"); k != "" {
 		parts = append(parts, k+" answers only")
 	}
@@ -341,7 +456,11 @@ func (s *session) answersKeys() []string {
 	if k := s.keyHint("transcript:exit", "q"); k != "" {
 		parts = append(parts, k+" goes back")
 	}
-	parts = append(parts, "c copies it", "{ } your prompts")
+	if s.viewReportsMouse(true) {
+		// (gnosh's own selection: viewMouse.)
+		parts = append(parts, "drag to copy")
+	}
+	parts = append(parts, "c copies the answer", "t in the thread", "{ } your prompts")
 	if k := s.keyHint("app:toggleTranscript", "Ctrl+O"); k != "" {
 		parts = append(parts, k+" everything")
 	}

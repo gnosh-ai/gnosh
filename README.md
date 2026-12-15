@@ -396,8 +396,9 @@ offers the commands and skills whose names begin with what follows it, as
 Claude Code's does (`run the tests, then /rev`). Shift+Tab goes through the permission
 modes, Esc stops a turn and Esc twice goes back to an earlier prompt, Ctrl+O
 shows the whole transcript (every thought, call and result) on the whole
-screen, Ctrl+Q shows the answer to your last prompt (in tmux it scrolls the
-conversation itself back to it, where selecting and copying are tmux's), Ctrl+B moves a running command to the background, `@path` in a prompt
+screen, Ctrl+Q shows the answer to your last prompt with nothing else in the
+way (the mouse selects in it, `c` copies it whole, `t` goes to that place in
+the thread), Ctrl+B moves a running command to the background, `@path` in a prompt
 brings that file (or a directory's listing) along with it (`@focus` offers
 the project's files whose paths hold the word, as Claude Code's `@` does),
 and a line that

@@ -8396,3 +8396,80 @@ or kept with the reason said (27).
     the answers view opens; and each Ctrl+Q reads the pane's whole history.
     Tested on a tmux server of the test's own (GNOSH_TMUX=1): the row asked
     for stands at the top of tmux's view.
+
+446. **Ctrl+Q opens the answers view in tmux too; a view has a selection
+    of its own, copied when the button is let go; what gnosh copies goes
+    through tmux there; and the view's t goes to the thread.** Jae, 15
+    December 2026, of item 445 as released: "ctrl-q in gnosh doesn't do
+    what i intended it to do", and, asked what he wanted of it: "it's
+    about replies to my prompts". Item 445 had read his "i should be able
+    to scroll to that part of the thread" as what Ctrl+Q should do in
+    place of the view; he had asked it of the view, with selecting in it
+    and copying from it. What he saw instead, found by running the release
+    in a tmux set up as his machines are: the thread scrolled back in
+    tmux's copy mode, the row over the answer at the top and his prompt
+    off the screen, the turns he did not start right under the answer,
+    and every key tmux's until q. The ruling: Ctrl+Q opens the answers
+    view (item 442) wherever gnosh runs. In the view, t leaves it for the
+    conversation itself at the prompt the view is at: in tmux the view
+    closes, the conversation is drawn again, and tmux's history is
+    scrolled back as item 445 scrolled it (the pane read until it is off
+    the whole screen and two reads find its history as long, since tmux
+    may not have read yet what gnosh just wrote); outside tmux, where
+    gnosh cannot scroll the terminal, and when the prompt's rows have left
+    tmux's history, the whole transcript is shown at that prompt, and the
+    view's last row says why. A view (the transcript view and the answers
+    view) has a selection of its own, as Claude Code's whole screen has:
+    the terminal reports where the mouse goes while its first button is
+    held (mode 1002, beside 1000), a drag marks the cells from where it
+    began to where it is, each row between to its end, drawn reversed
+    with their own colours left under the reversal, and letting the
+    button go copies them, each row without the blanks at its end, and
+    says on the view's last row how many characters. A drag that reaches
+    the view's first or last row scrolls it a row on, and the wheel
+    scrolls it while the button is held, so more than a screen can be
+    marked; two presses at one cell within 400 ms mark the word there (a
+    name, a path, an address), three its line; one press alone takes the
+    marking away. The selection stays on its lines while they stay, as
+    when the view grows at its end. In tmux the answers view takes the
+    mouse, for there the terminal's own selection is no choice: with
+    tmux's mouse on, a program gets both the wheel and the drags or
+    neither, and for a wheel the program does not take tmux shows its own
+    history of the whole screen, rows of the conversation and of the view
+    mixed (seen on tmux 3.4: the view of item 445 could be marked there
+    but not scrolled). Outside tmux the answers view still leaves the
+    mouse to the terminal (item 445), whose selection needs nothing of
+    gnosh to reach the clipboard. What gnosh copies (the view's c, a
+    drag, /copy where it goes through the terminal) takes the surest way.
+    In tmux, tmux itself (load-buffer -w), which passes the text on to
+    the terminal it is shown in now as it passes on what its own copy
+    mode copies, and the machine's own tool too where tmux says the
+    person did not come over ssh (the session's SSH_CONNECTION, which
+    tmux takes from each terminal that joins): gnosh's own environment
+    there is the pane's, from when it was made, and a pane made at the
+    machine itself and looked at over ssh would have put the text on the
+    far machine's clipboard and said it was copied. Outside tmux, the
+    machine's own tool where gnosh was not reached over ssh. Else, and
+    where neither took it, OSC 52. An OSC 52 written to tmux reaches the
+    terminal only where set-clipboard is on, and tmux ships it as
+    external, so the view's c had copied nothing there since item 445.
+    Weighed against: the answer
+    written again at the bottom of the thread, where everything would be
+    the terminal's (a copy in the thread for every look, and no way from
+    it to the place it came from); the view with the mouse left to tmux
+    (it can be marked but not scrolled, above); tmux bindings of gnosh's
+    own for the wheel (the person's tmux is theirs); and gnosh's own
+    selection outside tmux too (over plain ssh, in a terminal that drops
+    OSC 52, it would mark and copy nothing, where the terminal's own
+    always copies). What it costs: what a drag copies has the line breaks
+    the screen put in it (c copies an answer as the model wrote it); in
+    the transcript view outside tmux a drag copies only where the terminal
+    takes OSC 52 or is on this machine; with several terminals on one tmux
+    session the text goes to the one tmux counts as the latest; and t in
+    tmux leaves the keys tmux's until q, as item 445 did. Tested with the
+    real program in a tmux of the test's own, shown through a second tmux
+    that stands for the terminal and keeps what reaches its clipboard
+    (TestAnswersViewInTmux, GNOSH_UI_TMUX=1): Ctrl+Q opens the view, the
+    wheel scrolls it, a drag and c put their text on the terminal's
+    clipboard with set-clipboard as tmux ships it, t puts the answer's row
+    under the top of tmux's copy mode, and q gives the keys back.

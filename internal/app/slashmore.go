@@ -496,7 +496,7 @@ func (l *live) toClipboard(ctx context.Context, c *SlashContext, which, text str
 		failed = fmt.Sprintf(" (%s failed: %v)", filepath.Base(tool[0]), err)
 	}
 	c.Copy(text)
-	c.Say("%s (%s) is on its way to the clipboard through the terminal%s: one that does not take OSC 52 (Apple's Terminal, or tmux without set-clipboard) copies nothing.", which, size, failed)
+	c.Say("%s (%s) is on its way to the clipboard through the terminal%s: one that does not take OSC 52 (Apple's Terminal, or a tmux before 3.2 without set-clipboard) copies nothing.", which, size, failed)
 }
 
 // exportClipboard is what /export takes to put the conversation on the

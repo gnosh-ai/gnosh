@@ -21,7 +21,8 @@ import (
 // It takes what a Renderer takes (lines committed for good, a live region
 // and where its cursor is) and lays both out at its left width, which
 // Size gives. While it is open the terminal reports the mouse, so that the
-// wheel can scroll back (Scroll); the terminal then selects text with a
+// wheel can scroll back (Scroll) and a drag can mark text in the panel's
+// own selection (select.go); the terminal's own selection then wants a
 // modifier key held. Close puts the terminal back as it was and returns
 // what was committed meanwhile, for the terminal's own scrollback, so
 // that nothing said is lost when the panel goes.
@@ -58,7 +59,11 @@ type Panel struct {
 	// quiet says the terminal is not to report the mouse while the panel
 	// has the screen (SetMouse), so that its own selection works there.
 	quiet bool
-	buf   []byte // what must go out first: a whole clear of the screen
+	// sel says there is a selection (select.go), from selFrom to selTo,
+	// in either order.
+	sel            bool
+	selFrom, selTo place
+	buf            []byte // what must go out first: a whole clear of the screen
 }
 
 // The panel's size, and how much of the past it keeps.
@@ -80,10 +85,12 @@ const (
 const (
 	altScreenOn  = "\x1b[?1049h"
 	altScreenOff = "\x1b[?1049l"
-	// mouseOn asks for presses and the wheel (mode 1000) in SGR form
-	// (mode 1006), which the decoder reads as Mouse events.
-	mouseOn  = "\x1b[?1000h\x1b[?1006h"
-	mouseOff = "\x1b[?1006l\x1b[?1000l"
+	// mouseOn asks for presses and the wheel (mode 1000) and for where the
+	// mouse goes while a button is held (mode 1002: a drag, for the
+	// panel's own selection, select.go) in SGR form (mode 1006), which the
+	// decoder reads as Mouse events.
+	mouseOn  = "\x1b[?1000h\x1b[?1002h\x1b[?1006h"
+	mouseOff = "\x1b[?1006l\x1b[?1002l\x1b[?1000l"
 	// altScrollOn asks a terminal that does not report the mouse to send
 	// the wheel as arrow keys on the alternate screen (xterm's mode
 	// 1007); Apple's Terminal and iTerm2 do so unasked.
@@ -226,6 +233,10 @@ func (p *Panel) commitLocked(lines []string) {
 	}
 	if over := len(p.hist) - p.keep; over > 0 {
 		p.hist = append(p.hist[:0], p.hist[over:]...)
+		// (The selection stays on its lines, or goes with them.)
+		p.selFrom.line -= over
+		p.selTo.line -= over
+		p.sel = p.sel && p.selFrom.line >= 0 && p.selTo.line >= 0
 	}
 	if p.back > 0 {
 		p.back += n
@@ -245,6 +256,15 @@ func (p *Panel) SetLines(lines ...string) error {
 // setLinesLocked is SetLines but for the drawing: top is the row that
 // was at the view's top.
 func (p *Panel) setLinesLocked(lines []string, top int) {
+	// A selection stays while the lines it is on stay as they were: a
+	// view that grew at its end leaves it alone.
+	var marked []string
+	a, b := p.selSpan()
+	if p.sel {
+		for line := a.line; line <= b.line && line < len(p.hist); line++ {
+			marked = append(marked, p.hist[line].plain)
+		}
+	}
 	p.hist, p.since = p.hist[:0], p.since[:0]
 	for _, l := range lines {
 		for _, part := range strings.Split(l, "\n") {
@@ -255,6 +275,13 @@ func (p *Panel) setLinesLocked(lines []string, top int) {
 	}
 	if over := len(p.hist) - p.keep; over > 0 {
 		p.hist = append(p.hist[:0], p.hist[over:]...)
+		p.sel = false
+	}
+	for i, was := range marked {
+		if line := a.line + i; line >= len(p.hist) || p.hist[line].plain != was {
+			p.sel = false
+			break
+		}
 	}
 	if p.back > 0 {
 		p.back = min(max(len(p.hist)-p.viewRows()-top, 0), p.maxBack())
@@ -370,6 +397,9 @@ func (p *Panel) Resize(cols, rows int) error {
 		p.side[i] = p.right.prepare(l.raw)
 	}
 	p.back = min(p.back, p.maxBack())
+	// (Its lines are cut to another width now, and a view lays them out
+	// again.)
+	p.sel = false
 	p.shown = nil
 	p.buf = append(p.buf[:0], clearAll...)
 	return p.paintLocked()
@@ -449,6 +479,7 @@ func (p *Panel) paintLocked() error {
 		p.cursor = ""
 	}
 	var rows []byte
+	selA, selB := p.selSpan()
 	for y := 0; y < p.rows; y++ {
 		var l rline
 		switch {
@@ -458,6 +489,9 @@ func (p *Panel) paintLocked() error {
 			l = p.left.prepare(panelFaint + "↓ " + strconv.Itoa(p.back) + " more rows below: PageDown, or the wheel" + StyleReset)
 		case start+y >= 0 && start+y < len(p.hist):
 			l = p.hist[start+y]
+			if from, to, any := p.selCells(start+y, selA, selB); any {
+				l.text, l.width = p.marked(l, from, to)
+			}
 		}
 		row, end := l.text, l.width
 		if p.hasSide {

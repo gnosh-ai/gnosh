@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app"
+	"github.com/gnosh-ai/gnosh/internal/clipboard"
 	"github.com/gnosh-ai/gnosh/internal/term"
 	"github.com/gnosh-ai/gnosh/internal/text"
 	"github.com/gnosh-ai/gnosh/internal/ui/editor"
@@ -1121,14 +1123,92 @@ func termProgram(env func(string) string) string {
 	return ""
 }
 
-// copy puts text on the person's clipboard through the terminal (OSC 52):
-// the person's /copy asks for it. The sequence moves nothing on the screen.
-func (u *UI) copy(text string) error {
+// copy puts text on the person's clipboard: the person's /copy asks for
+// it, the answers view's c, and a drag over a view (viewMouse). It takes
+// the surest way there is.
+//
+// Where gnosh runs in tmux, tmux itself (load-buffer -w) first: it keeps
+// the text as its newest buffer and passes it on to the terminal it is
+// shown in now, as it passes on what is copied in its own copy mode. An
+// OSC 52 written to tmux reaches the terminal only where tmux's
+// set-clipboard is on, and its default (external) drops it, so that the
+// answers view's c copied nothing there (seen on tmux 3.4, 15 December
+// 2026).
+//
+// Where the person's terminal is on this machine (they did not come over
+// ssh), the machine's own tool, as /copy uses it: Apple's Terminal drops
+// what a program copies through it. In tmux it is tmux that is asked
+// whether they came over ssh, since gnosh's own environment there is the
+// pane's, from when it was made: a pane made at the machine itself and
+// looked at over ssh would put the text on the far machine's clipboard,
+// and say it was copied.
+//
+// Otherwise, and where neither took it, through the terminal (OSC 52),
+// which moves nothing on the screen.
+func (u *UI) copy(words string) error {
 	if u.t == nil {
 		return errors.New("there is no terminal to write to")
 	}
-	_, err := io.WriteString(u.t, term.ClipboardWrite(text))
+	if u.o.Open == nil {
+		plain := clipboard.Plain(words)
+		env, done := u.env, false
+		if u.env("TMUX") != "" {
+			done = tmuxCopy(plain) == nil
+			if ssh, ok := tmuxSaysSSH(); ok {
+				env = func(name string) string {
+					switch name {
+					case "SSH_CONNECTION":
+						return ssh
+					case "SSH_CLIENT", "SSH_TTY":
+						return ""
+					}
+					return u.env(name)
+				}
+			}
+		}
+		if tool := clipboard.Tool(runtime.GOOS, env, exec.LookPath); tool != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), tmuxWait)
+			err := clipboard.Copy(ctx, tool, nil, plain)
+			cancel()
+			done = done || err == nil
+		}
+		if done {
+			return nil
+		}
+	}
+	_, err := io.WriteString(u.t, term.ClipboardWrite(words))
 	return err
+}
+
+// tmuxCopy hands words to the tmux gnosh runs in as its newest buffer,
+// for the clipboard of the terminal tmux is shown in (load-buffer -w,
+// tmux 3.2 and later).
+func tmuxCopy(words string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), tmuxWait)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "tmux", "load-buffer", "-w", "-")
+	cmd.Stdin = strings.NewReader(words)
+	return cmd.Run()
+}
+
+// tmuxSaysSSH is SSH_CONNECTION as the tmux session gnosh runs in has it,
+// "" when the session has none: tmux takes it from each terminal that
+// joins the session (update-environment), so it tells whether the person
+// looking at the session now came over ssh. ok is false when tmux did not
+// answer.
+func tmuxSaysSSH() (value string, ok bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), tmuxWait)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "tmux", "show-environment", "SSH_CONNECTION").CombinedOutput()
+	line := strings.TrimSpace(string(out))
+	switch {
+	case strings.HasPrefix(line, "SSH_CONNECTION="):
+		return strings.TrimPrefix(line, "SSH_CONNECTION="), err == nil
+	case line == "-SSH_CONNECTION", strings.Contains(line, "unknown variable"):
+		// (Taken out when a terminal without it joined, or never there.)
+		return "", true
+	}
+	return "", false
 }
 
 // request writes a request for gnosh ssh on the person's own machine to
@@ -1187,19 +1267,52 @@ func (p tmuxPane) run(args ...string) (string, error) {
 }
 
 // history is every row the pane keeps, its history and then its screen,
-// with how many are history, read in one command so that the two agree.
-func (p tmuxPane) history() ([]string, int, error) {
+// with how many are history. It is asked for when a view of gnosh's own
+// has just given the whole screen back and the conversation was drawn
+// again (the answers view's t), which tmux may not have read yet: so the
+// pane is read until it is off the whole screen and two reads in a row
+// find its history as long, for a quarter of a second at most.
+func (p tmuxPane) history() (rows []string, above int, err error) {
+	was := -1
+	for try := 0; try < 10; try++ {
+		var whole bool
+		rows, above, whole, err = p.read()
+		if err != nil {
+			return nil, 0, err
+		}
+		if !whole && above == was {
+			return rows, above, nil
+		}
+		was = above
+		if whole {
+			was = -1
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	if was < 0 {
+		return nil, 0, errors.New("the pane shows a whole screen of a program's, not the conversation")
+	}
+	return rows, above, nil
+}
+
+// read is one reading of the pane: its history and then its screen, how
+// many rows are history, and whether a program has its whole screen (the
+// alternate one), all in one command so that they agree.
+func (p tmuxPane) read() (rows []string, above int, whole bool, err error) {
 	out, err := p.run("capture-pane", "-p", "-t", p.pane, "-S", "-", "-E", "-", ";",
-		"display-message", "-p", "-t", p.pane, "#{history_size}")
+		"display-message", "-p", "-t", p.pane, "#{history_size} #{alternate_on}")
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, false, err
 	}
-	rows := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
-	above, err := strconv.Atoi(strings.TrimSpace(rows[len(rows)-1]))
-	if err != nil || len(rows) < 2 {
-		return nil, 0, fmt.Errorf("tmux did not say how long the pane's history is: %q", rows[len(rows)-1])
+	rows = strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+	says := strings.Fields(rows[len(rows)-1])
+	if len(rows) < 2 || len(says) != 2 {
+		return nil, 0, false, fmt.Errorf("tmux did not say how long the pane's history is: %q", rows[len(rows)-1])
 	}
-	return rows[:len(rows)-1], above, nil
+	if above, err = strconv.Atoi(says[0]); err != nil {
+		return nil, 0, false, fmt.Errorf("tmux did not say how long the pane's history is: %q", rows[len(rows)-1])
+	}
+	return rows[:len(rows)-1], above, says[1] == "1", nil
 }
 
 // scrollBack puts the pane in tmux's copy mode, back rows from the end of

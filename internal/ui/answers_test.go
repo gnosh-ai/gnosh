@@ -10,6 +10,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/core"
+	"github.com/gnosh-ai/gnosh/internal/term"
 	"github.com/gnosh-ai/gnosh/internal/text"
 )
 
@@ -46,7 +47,7 @@ func (g *rig) viewLacks(pieces ...string) {
 // shows every word the model wrote, Ctrl+O the whole transcript at the
 // same prompt, Ctrl+Q there comes back, and Ctrl+Q again closes it.
 func TestAnswersView(t *testing.T) {
-	g := newRig(t, 100, 12, text.NoColor)
+	g := newRig(t, 130, 12, text.NoColor)
 	g.free = true
 	at := time.Date(2026, 12, 13, 14, 2, 0, 0, time.Local)
 	g.c.mu.Lock()
@@ -82,7 +83,7 @@ func TestAnswersView(t *testing.T) {
 	}
 	g.viewLacks("> fix the test")
 	g.viewHas("your prompt 2 of 2", "> and the docs?", "▸ Read 1 file · 2m 00s", "The docs said nothing of it, so I added a line.",
-		"on its own, while you were away", "Kept at it: nothing more to do.", "answers · q goes back · c copies it")
+		"on its own, while you were away", "Kept at it: nothing more to do.", "answers · q goes back · c copies the answer · t in the thread")
 	g.viewLacks("Reading the docs.", "README.md", "# The project")
 	// It leaves the mouse to the terminal, so that its own selection (and
 	// tmux's) works there (Jae, 13 December 2026: "i can't select..").
@@ -331,19 +332,155 @@ func jumpTurn(g *rig, far bool) {
 	g.c.mu.Unlock()
 }
 
-// In tmux, Ctrl+Q scrolls the conversation itself back to the answer, in
-// tmux's copy mode, where the person selects, copies and scrolls as
-// anywhere in it (Jae, 13 December 2026: "i can't select.. and i should be
-// able to scroll to that part of the thread... and i should also be able
-// to copy paste from ctrl-q"). With the answer close under the prompt,
-// the prompt goes to the top; tmux's status line says how to go back.
-func TestCtrlQScrollsTmuxToTheAnswer(t *testing.T) {
-	g := newRig(t, 80, 24, text.NoColor)
+// mouse hands the session what the mouse did at the screen's cell col,
+// row (from 1), as the terminal reports it, drawing after.
+func (g *rig) mouse(action term.MouseAction, col, row int) *rig {
+	g.t.Helper()
+	g.s.input(term.Mouse{Action: action, Button: 1, Col: col, Row: row})
+	g.frame()
+	return g
+}
+
+// rowOf is the screen's row (from 1) that begins with start, and fails
+// the test when none does.
+func (g *rig) rowOf(start string) int {
+	g.t.Helper()
+	for i, l := range g.scr.Lines() {
+		if strings.HasPrefix(l, start) {
+			return i + 1
+		}
+	}
+	g.t.Fatalf("no row of the screen begins with %q:\n%s", start, g.screenText())
+	return 0
+}
+
+// In tmux too, Ctrl+Q opens the answers view: the person's prompt and
+// the answers to it, and nothing else (Jae, 15 December 2026, of item
+// 445, which scrolled tmux's own history instead: "ctrl-q in gnosh
+// doesn't do what i intended it to do", and what it is for: "it's about
+// replies to my prompts"). There the view has the terminal report the
+// mouse, so that the wheel scrolls it, and a drag marks text which is
+// copied when the button is let go ("i can't select.. and i should also
+// be able to copy paste from ctrl-q").
+func TestCtrlQOpensTheAnswersViewInTmux(t *testing.T) {
+	g := newRig(t, 80, 14, text.NoColor)
+	g.free = true
 	g.tmux = true
 	jumpTurn(g, false)
 	g.keys(`<Ctrl+Q>`)
+	v := g.s.view
+	if v == nil || !v.answers || len(g.backs) != 0 {
+		t.Fatalf("Ctrl+Q in tmux: answers view open %v, tmux scrolled back %v", v != nil && v.answers, g.backs)
+	}
+	if !g.scr.Mode(1000) || !g.scr.Mode(1002) {
+		t.Fatal("in tmux the answers view does not have the terminal report the mouse and its drags")
+	}
+	g.viewHas("> fix the test", "The test passes now: the fixture was stale.", "drag to copy", "t in the thread")
+
+	// A drag over part of the answer marks it, and letting go copies it.
+	row := g.rowOf("The test passes now")
+	g.mouse(term.MousePress, 5, row)
+	if len(g.copied) != 0 {
+		t.Fatalf("a press alone copied %q", g.copied)
+	}
+	g.mouse(term.MouseMotion, 15, row)
+	if c := g.scr.Cell(row-1, 4); !c.Attr.Reverse {
+		t.Errorf("the cell the drag began on is not shown marked: %+v", c)
+	}
+	if c := g.scr.Cell(row-1, 15); c.Attr.Reverse {
+		t.Errorf("a cell past the drag's end is shown marked: %+v", c)
+	}
+	g.mouse(term.MouseRelease, 15, row)
+	if n := len(g.copied); n != 1 || g.copied[0] != "test passes" {
+		t.Fatalf("the drag copied %q, want the cells from 5 to 15 of the row", g.copied)
+	}
+	g.viewHas("Copied what you marked: 11 characters.")
+
+	// A drag down over rows takes each to its end, and the first from
+	// where it began.
+	g.wait(5 * time.Second)
+	top := g.rowOf("> fix the test")
+	g.mouse(term.MousePress, 3, top).mouse(term.MouseMotion, 8, row).mouse(term.MouseRelease, 8, row)
+	want := "fix the test\n\n▸ Read 1 file\n\nThe test"
+	if n := len(g.copied); n != 2 || g.copied[1] != want {
+		t.Fatalf("the drag over rows copied %q, want %q", g.copied, want)
+	}
+
+	// One press takes the marking away and copies nothing.
+	g.mouse(term.MousePress, 2, row).mouse(term.MouseRelease, 2, row)
+	if c := g.scr.Cell(row-1, 4); c.Attr.Reverse || len(g.copied) != 2 {
+		t.Errorf("after a click: marked %v, copied %q", c.Attr.Reverse, g.copied)
+	}
+	// Two presses at one cell mark the word there, three its line.
+	g.wait(time.Second)
+	g.mouse(term.MousePress, 6, row).mouse(term.MouseRelease, 6, row)
+	g.mouse(term.MousePress, 6, row).mouse(term.MouseRelease, 6, row)
+	if n := len(g.copied); n != 3 || g.copied[2] != "test" {
+		t.Fatalf("a double click copied %q, want the word", g.copied)
+	}
+	g.mouse(term.MousePress, 6, row).mouse(term.MouseRelease, 6, row)
+	if n := len(g.copied); n != 4 || g.copied[3] != "The test passes now: the fixture was stale." {
+		t.Fatalf("a triple click copied %q, want the line", g.copied)
+	}
+
+	// The wheel scrolls the view, three rows a notch.
+	was := v.p.Top()
+	g.s.input(term.Mouse{Action: term.MouseWheelDown, Col: 5, Row: 5})
+	g.frame()
+	if v.p.Top() != was+3 {
+		t.Errorf("the wheel down left the view at row %d, not %d", v.p.Top(), was+3)
+	}
+	g.s.input(term.Mouse{Action: term.MouseWheelUp, Col: 5, Row: 5})
+	g.frame()
+	if v.p.Top() != was {
+		t.Errorf("the wheel down and up again left the view at row %d, not %d", v.p.Top(), was)
+	}
+}
+
+// A drag that reaches the view's last row scrolls it on, so that more
+// than a screen can be marked; and the wheel does too while the button
+// is held.
+func TestDragScrollsTheView(t *testing.T) {
+	g := newRig(t, 80, 10, text.NoColor)
+	g.free = true
+	g.tmux = true
+	jumpTurn(g, false)
+	g.keys(`<Ctrl+Q>`)
+	v := g.s.view
+	top := g.rowOf("> fix the test")
+	was := v.p.Top()
+	g.mouse(term.MousePress, 3, top)
+	for range 4 {
+		g.mouse(term.MouseMotion, 6, 9)
+	}
+	if moved := v.p.Top() - was; moved != 4 {
+		t.Fatalf("four moves on the last row scrolled the view %d rows, want 4", moved)
+	}
+	g.s.input(term.Mouse{Action: term.MouseWheelDown, Col: 6, Row: 9})
+	g.frame()
+	g.mouse(term.MouseRelease, 6, 9)
+	// (From the prompt's row to the screen's row 9, and the seven rows
+	// the view went on meanwhile: four for the moves, three for the wheel.)
+	if n := len(g.copied); n != 1 || !strings.HasPrefix(g.copied[0], "fix the test\n\n▸ Read 1 file\n\nThe test passes now: the fixture was stale.\n") ||
+		strings.Count(g.copied[0], "\n") != 9-top+7 {
+		t.Fatalf("the drag copied %q", g.copied)
+	}
+}
+
+// The answers view's t leaves it for the conversation itself, at the
+// prompt the view is at (Jae, 13 December 2026: "i should be able to
+// scroll to that part of the thread"): in tmux it closes the view and
+// scrolls tmux's own history back, in its copy mode, the prompt at the
+// top when the answer is close under it; tmux's status line says how to
+// go back.
+func TestTInTheAnswersViewScrollsTmuxToTheThread(t *testing.T) {
+	g := newRig(t, 80, 24, text.NoColor)
+	g.free = true
+	g.tmux = true
+	jumpTurn(g, false)
+	g.keys(`<Ctrl+Q> "t"`)
 	if g.s.view != nil || len(g.backs) != 1 {
-		t.Fatalf("Ctrl+Q in tmux: view %v, scrolled back %v", g.s.view != nil, g.backs)
+		t.Fatalf("t in the answers view, in tmux: view open %v, scrolled back %v", g.s.view != nil, g.backs)
 	}
 	rows, above, _ := rigMux{g}.history()
 	top := above - g.backs[0]
@@ -353,17 +490,21 @@ func TestCtrlQScrollsTmuxToTheAnswer(t *testing.T) {
 	if g.muxNote != jumpNote {
 		t.Errorf("tmux was told %q", g.muxNote)
 	}
+	if g.scr.Mode(1000) || g.scr.Mode(1049) {
+		t.Error("the view's whole screen or its mouse reports are still on")
+	}
 }
 
 // With the answer far under the prompt, the row over the answer goes to
 // the top, so that the answer is what shows.
-func TestCtrlQScrollsTmuxToAFarAnswer(t *testing.T) {
+func TestTScrollsTmuxToAFarAnswer(t *testing.T) {
 	g := newRig(t, 80, 12, text.NoColor)
+	g.free = true
 	g.tmux = true
 	jumpTurn(g, true)
-	g.keys(`<Ctrl+Q>`)
+	g.keys(`<Ctrl+Q> "t"`)
 	if len(g.backs) != 1 {
-		t.Fatalf("Ctrl+Q in tmux scrolled back %v", g.backs)
+		t.Fatalf("t in tmux scrolled back %v", g.backs)
 	}
 	rows, above, _ := rigMux{g}.history()
 	top := above - g.backs[0]
@@ -372,9 +513,11 @@ func TestCtrlQScrollsTmuxToAFarAnswer(t *testing.T) {
 	}
 }
 
-// When tmux's history no longer holds the prompt, Ctrl+Q opens the
-// answers view instead; outside tmux it always does.
-func TestCtrlQWithoutThePromptInTmux(t *testing.T) {
+// When tmux's history no longer holds the prompt, t shows the whole
+// transcript at that prompt instead, and says why; outside tmux, where
+// gnosh cannot scroll the terminal, it always does, and there the answers
+// view leaves the mouse to the terminal, whose own selection works on it.
+func TestTWithoutTheThread(t *testing.T) {
 	g := newRig(t, 80, 12, text.NoColor)
 	g.free = true
 	g.tmux = true
@@ -382,10 +525,25 @@ func TestCtrlQWithoutThePromptInTmux(t *testing.T) {
 	g.c.mu.Lock()
 	g.c.trans[0].Message = core.UserText("a prompt the screen never showed")
 	g.c.mu.Unlock()
-	g.keys(`<Ctrl+Q>`)
-	if len(g.backs) != 0 || g.s.view == nil || !g.s.view.answers {
-		t.Fatalf("scrolled back %v, view open %v", g.backs, g.s.view != nil)
+	g.keys(`<Ctrl+Q> "t"`)
+	if v := g.s.view; len(g.backs) != 0 || v == nil || v.answers {
+		t.Fatalf("scrolled back %v, transcript open %v", g.backs, g.s.view != nil && !g.s.view.answers)
 	}
+	g.viewHas("> a prompt the screen never showed", "have left tmux's history")
+
+	g = newRig(t, 80, 12, text.NoColor)
+	g.free = true
+	jumpTurn(g, false)
+	g.keys(`<Ctrl+Q>`)
+	if g.scr.Mode(1000) {
+		t.Error("outside tmux the answers view has the terminal report the mouse")
+	}
+	g.viewLacks("drag to copy")
+	g.keys(`"t"`)
+	if v := g.s.view; len(g.backs) != 0 || v == nil || v.answers {
+		t.Fatalf("outside tmux: scrolled back %v, transcript open %v", g.backs, g.s.view != nil && !g.s.view.answers)
+	}
+	g.viewHas("> fix the test", "gnosh cannot scroll this terminal for you")
 }
 
 // The status line names Ctrl+Q always (Jae, 13 December 2026: "ctrl-q
