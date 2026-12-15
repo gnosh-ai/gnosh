@@ -92,6 +92,9 @@ func TestCaptureView(t *testing.T) {
 		{name: "characters are counted, not bytes", data: "ééééé\nééééé\n", keep: 100, limit: 12, want: "ééééé\nééééé\n"},
 		{name: "wide characters stay whole", data: strings.Repeat("한", 30), keep: 100, limit: 10, want: "한한한한한\n<0 lines out>\n한한한한한", cut: true},
 		{name: "NULs and bad bytes", data: "a\x00b\xff\xfec\n", keep: 100, limit: 10, want: "ab\uFFFDc\n"},
+		{name: "a line drawn over is its last state", data: "start\n10%\r 50%\r100%\nN\bNA\bAM\bME\bE\n", keep: 100, limit: 40, want: "start\n100%\nNAME\n"},
+		{name: "colours are left out and other sequences are not", data: "\x1b[31mred\x1b[0m \x1b[2Jcleared\x1b[K\n", keep: 100, limit: 40, want: "red \x1b[2Jcleared\n"},
+		{name: "what is counted is what is shown", data: strings.Repeat("\rxx", 40) + "\n", keep: 200, limit: 10, want: "xx\n"},
 		{name: "only the ends are kept", data: strings.Repeat("0123456789\n", 100), keep: 44, limit: 44,
 			want: "0123456789\n0123456789\n<96 lines out>\n0123456789\n0123456789\n", cut: true},
 		{name: "characters cut by the edges of what is kept", data: "ab" + strings.Repeat("é", 100) + "c\n", keep: 9, limit: 8,
@@ -124,6 +127,12 @@ func TestCaptureEnd(t *testing.T) {
 	}
 	if got := c.end(8); got != "three\n" {
 		t.Errorf("end(8) = %q, want it to start at a line", got)
+	}
+	// The end is of the output as it is shown: a meter is its last state.
+	meter := newCapture(50)
+	feed(meter, []byte("building\n10%\r 50%\r100%\n"), 3)
+	if got, want := meter.end(100), "building\n100%\n"; got != want {
+		t.Errorf("end of a stream with a meter = %q, want %q", got, want)
 	}
 	feed(c, []byte(strings.Repeat("abc\n", 50)+"the last line\n"), 7)
 	if got, want := c.end(30), "abc\nabc\nabc\nabc\nthe last line\n"; got != want {

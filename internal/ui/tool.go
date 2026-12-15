@@ -131,18 +131,25 @@ func lastLines(s string, n int) []string {
 }
 
 // screenLine is a line of a command's output as a terminal would have left
-// it: a carriage return inside it begins the line again, so a progress
-// meter shows as its last state. That the line was written over is said
-// after it, so that nothing is hidden without a word. It is then made
-// safe.
+// it (replayed): a carriage return inside it begins the line again, so a
+// progress meter shows as its last state, and a backspace goes back over
+// what was written, so a manual page shows its words and not how it made
+// them bold. That the line was written over is said after it, so that
+// nothing is hidden without a word: in states where it began again, and
+// otherwise in the characters that are gone. It is then made safe.
 func screenLine(s string) string {
 	s = strings.TrimRight(s, "\r")
-	over := ""
+	states := 0
 	if i := strings.LastIndexByte(s, '\r'); i >= 0 {
-		if n := len(strings.FieldsFunc(s[:i], func(r rune) bool { return r == '\r' })); n > 0 {
-			over = " (written over " + count(n, "earlier state", "earlier states") + " of this line)"
-		}
-		s = s[i+1:]
+		states = len(strings.FieldsFunc(s[:i], func(r rune) bool { return r == '\r' }))
+	}
+	s, gone := replayed(s)
+	over := ""
+	switch {
+	case states > 0:
+		over = " (written over " + count(states, "earlier state", "earlier states") + " of this line)"
+	case gone > 0:
+		over = " (written over " + count(gone, "character", "characters") + " of this line)"
 	}
 	if len(s) > longLine {
 		cut := longLine

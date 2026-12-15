@@ -239,6 +239,48 @@ func Strip(s string) string {
 	return b.String()
 }
 
+// StripSGR returns s without its colours and styles: the SGR sequences,
+// ESC [ ... m. Every other escape sequence stays where it stood, a sequence
+// that was cut short among them, since it is not known to be a style.
+//
+// A style that stands straight after a sequence that was cut short stays
+// as well. Its ESC is what ended that sequence, and with the style gone the
+// text after it would be read as more of the sequence, or would complete it
+// into one that was never written.
+//
+// It is for text that is to be read rather than drawn, such as a command's
+// output as the model sees it, and for a view that would otherwise show a
+// colour as the characters that set it.
+//
+// StripSGR takes time proportional to len(s) and returns s itself, without
+// allocating, when there is nothing to remove.
+func StripSGR(s string) string {
+	if strings.IndexByte(s, escapeByte) < 0 {
+		return s
+	}
+	var b strings.Builder
+	done := 0    // s[:done] is written out, but for the styles in it
+	cut := false // the token before this one is a sequence that was cut short
+	for at, rest := 0, s; rest != ""; {
+		var tok Token
+		tok, rest = NextToken(rest)
+		if tok.IsSGR() && !cut {
+			if done == 0 {
+				b.Grow(len(s))
+			}
+			b.WriteString(s[done:at])
+			done = at + len(tok.Text)
+		}
+		cut = !tok.Complete
+		at += len(tok.Text)
+	}
+	if done == 0 {
+		return s
+	}
+	b.WriteString(s[done:])
+	return b.String()
+}
+
 // finished returns s without the escape sequences in it that were cut short
 // (the tokens whose Complete is false). Such a sequence would take in
 // whatever is printed after it, so the functions whose results are meant to

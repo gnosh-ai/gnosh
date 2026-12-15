@@ -67,6 +67,28 @@ func BenchmarkStrip(b *testing.B) {
 	}
 }
 
+func BenchmarkReplay(b *testing.B) {
+	cases := []struct{ name, in string }{
+		// Nothing to replay: the common case, handed back as it is.
+		{"plain", strings.Repeat(benchProse+"\n", 40)},
+		// A manual page: every other word in bold or underlined.
+		{"manual", strings.Repeat("     N\bNA\bAM\bME\bE  _\bg_\bi_\bt - the stupid content tracker\n", 100)},
+		// A coloured meter that redraws one line.
+		{"meter", strings.Repeat("\r\x1b[32m 42%\x1b[0m [=========>          ] 1.2 MiB/s\x1b[K", 200)},
+		// Made to be slow: a long line erased whole after every character.
+		{"erased", strings.Repeat("x", 4000) + strings.Repeat("\x1b[2Ky\x1b[1K", 1000)},
+	}
+	for _, c := range cases {
+		b.Run(c.name, func(b *testing.B) {
+			b.ReportAllocs()
+			b.SetBytes(int64(len(c.in)))
+			for b.Loop() {
+				Replay(c.in)
+			}
+		})
+	}
+}
+
 func BenchmarkTruncate(b *testing.B) {
 	b.ReportAllocs()
 	b.SetBytes(int64(len(benchStyled)))
