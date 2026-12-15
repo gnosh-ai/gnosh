@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/gnosh-ai/gnosh/internal/text"
 )
 
 // capture keeps the first and the last bytes of a stream and counts what
@@ -98,14 +100,14 @@ func (c *capture) since(off int64) (kept []byte, lost int64) {
 func (c *capture) view(limit int, gap func(lines int64) string) (text string, cut bool) {
 	var first, last string
 	if c.whole() {
-		all := clean(append(c.head[:len(c.head):len(c.head)], c.last()...))
+		all := shown(append(c.head[:len(c.head):len(c.head)], c.last()...))
 		if utf8.RuneCountInString(all) <= limit {
 			return all, false
 		}
 		first, last = firstRunes(all, limit/2), tailOf(all, limit-limit/2, true)
 	} else {
-		first = firstRunes(clean(dropBrokenEnd(c.head)), limit/2)
-		last = tailOf(clean(dropBrokenStart(c.last())), limit-limit/2, false)
+		first = firstRunes(shown(dropBrokenEnd(c.head)), limit/2)
+		last = tailOf(shown(dropBrokenStart(c.last())), limit-limit/2, false)
 	}
 	// End the first part with a whole line where that does not cost much
 	// of what is shown.
@@ -129,9 +131,9 @@ func (c *capture) view(limit int, gap func(lines int64) string) (text string, cu
 // start of a line where it can.
 func (c *capture) end(limit int) string {
 	if c.whole() {
-		return tailOf(clean(append(c.head[:len(c.head):len(c.head)], c.last()...)), limit, true)
+		return tailOf(shown(append(c.head[:len(c.head):len(c.head)], c.last()...)), limit, true)
 	}
-	return tailOf(clean(dropBrokenStart(c.last())), limit, false)
+	return tailOf(shown(dropBrokenStart(c.last())), limit, false)
 }
 
 // tailOf returns the last limit characters of src, made to start at the
@@ -150,6 +152,20 @@ func tailOf(src string, limit int, atStart bool) string {
 		last = last[i+1:]
 	}
 	return last
+}
+
+// shown is output as the model is shown it: clean, as a terminal would have
+// left it (text.Replay), and without its colours. A progress meter is its
+// last state and not every state it went through, and a manual page is its
+// words without the backspaces that made them bold. Every other escape
+// sequence stays: the model reads what the command wrote.
+//
+// It is for a view of output that has ended or is looked at whole. A piece
+// of a stream is not replayed by itself, since what draws over a line may
+// come in the next piece.
+func shown(b []byte) string {
+	s, _ := text.Replay(clean(b))
+	return text.StripSGR(s)
 }
 
 // clean makes output fit to show: NUL bytes are dropped, and bytes that are
