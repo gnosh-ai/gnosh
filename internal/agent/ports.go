@@ -55,6 +55,12 @@ type Model struct {
 	ThinkingBudget int
 	BudgetNote     string
 
+	// BudgetFree says the budget is counted by the server as it writes, and
+	// is no part of the prompt: a request with another budget is answered
+	// from everything the server has read. So it is for llama.cpp. A hosted
+	// service may drop what it has cached when the budget changes.
+	BudgetFree bool
+
 	// Temperature and TopP are sent on main requests when not nil.
 	Temperature *float64
 	TopP        *float64
@@ -494,6 +500,13 @@ type Part struct {
 	// for what belongs at the very start of a conversation, such as the
 	// working directory and the date.
 	Before bool
+	// ThinkAtMost, when above zero, is the most tokens the model may think
+	// before the one reply that follows the prompt this part goes with: for
+	// a part that holds the answer to what was asked, which takes no long
+	// thought. It holds only where it is less than the model's own budget,
+	// and only for a model whose budget may change from one request to the
+	// next at no cost (Model.BudgetFree). (Only a prompt's lines carry it.)
+	ThinkAtMost int
 }
 
 // Moments are the points at which other code is consulted or told. Every

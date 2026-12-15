@@ -166,6 +166,9 @@ type reply struct {
 	think      strings.Builder
 	thinkRest  string
 	thinkBegun bool
+	// budget is the most tokens the model may think before this reply, as
+	// its request said (agent.RequestEvent.ThinkingBudget).
+	budget int
 }
 
 // session is the interactive session as the person sees it: everything

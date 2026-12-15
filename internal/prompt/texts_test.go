@@ -135,6 +135,7 @@ const (
 	budgetMemory = 1685 // the part about mem
 	budgetSystem = 2825 // every part gnosh writes, all at once
 	budgetLine   = 180  // any line, before its values
+	budgetGuide  = 450  // a page of gnosh's guide to itself: a second or two of reading
 
 	// The full text about mem has no figure it was cut to: its budget is
 	// what it comes to, so that it cannot grow unnoticed either. With it
@@ -210,6 +211,9 @@ var budgets = map[string]int{
 	// after it, a faster way, what it has printed so far — Jae: "why was
 	// it still just waiting on a job instead of doing useful thinking?")
 	textAway: 390,
+	// (With a question about gnosh itself, around the pages of its guide
+	// that answer it: item 449.)
+	textAbout: 200,
 	// (Only in the system prompt of a sub-agent whose kind keeps a
 	// memory.)
 	textAgentMemory: 220,
@@ -249,6 +253,9 @@ func TestBudgets(t *testing.T) {
 		limit, ok := budgets[info.Name]
 		if !ok {
 			limit = budgetLine
+		}
+		if strings.HasPrefix(info.Name, textAbout+"-") {
+			limit = budgetGuide
 		}
 		if info.Tokens > limit {
 			t.Errorf("%s is about %d tokens (%d bytes), over its budget of %d", info.Name, info.Tokens, info.Bytes, limit)

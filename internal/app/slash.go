@@ -415,8 +415,14 @@ func (l *live) slashBtw(ctx context.Context, c *SlashContext) error {
 	if q == "" {
 		return errors.New("/btw takes a question after it, such as /btw which test was failing?")
 	}
+	ask := l.texts.Btw() + "\n\n" + q
+	if page, _ := l.about(ctx, q); page != "" {
+		// (About gnosh itself: the page that answers it goes along, as with a
+		// prompt.)
+		ask += "\n\n" + page
+	}
 	res, err := c.Agent.Side(ctx, agent.SideRequest{
-		Purpose: "btw", Session: true, Prompt: l.texts.Btw() + "\n\n" + q,
+		Purpose: "btw", Session: true, Prompt: ask,
 		MaxTokens: btwTokens, Timeout: btwWait,
 	})
 	switch {

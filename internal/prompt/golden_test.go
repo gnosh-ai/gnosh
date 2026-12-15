@@ -202,6 +202,21 @@ func goldenFiles() []goldenFile {
 			},
 		},
 		{
+			file:  "about",
+			texts: append([]string{textAbout}, guideTexts()...),
+			cases: func(s *Set) []goldenCase {
+				cases := []goldenCase{
+					{"a question about two parts of gnosh", s.About([]string{"about-rules", guideWhole}, nil, "version 1.6.0")},
+					{"one of them given earlier in the conversation", s.About([]string{"about-rules", "about-hooks"}, []string{"about-rules"}, "version 1.6.0")},
+					{"both given earlier", s.About([]string{"about-rules", "about-hooks"}, []string{"about-rules", "about-hooks"}, "version 1.6.0")},
+				}
+				for _, name := range guideTexts() {
+					cases = append(cases, goldenCase{"the page " + name, s.GuidePage(name)})
+				}
+				return cases
+			},
+		},
+		{
 			file:  "mem-reminder",
 			texts: []string{textMemReminder, textFrameLine},
 			cases: func(s *Set) []goldenCase {

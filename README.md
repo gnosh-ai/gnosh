@@ -300,6 +300,14 @@ Built:
   {"thinkingBudget": N}}` sets a model's own (0 for no cap), and Claude
   Code's `MAX_THINKING_TOKENS` sets it for every model (0 turns thinking
   off).
+- **A guide to itself**, gnosh's own: ask gnosh how it works ("how do rules
+  work in gnosh?", "why is gnosh slow to answer?") and the page of its guide
+  that says so goes to the model with your question, so that it answers at
+  once instead of working the answer out; on a llama.cpp server that reply
+  is thought about for 512 tokens at most. There are thirteen pages (rules,
+  permissions, mem, frames, sessions, speed, hooks and more); `gnosh prompt
+  show about-rules` prints one with no model asked, and `gnosh prompt show`
+  lists them.
 - **Fallback models**, as Claude Code's `fallbackModel`: `"fallbackModel":
   ["box2/qwen3.8-27b"]` (up to three; `--fallback-model` for one run).
   When the model's server cannot be reached, is not ready or too busy,

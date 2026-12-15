@@ -1,0 +1,6 @@
+Releases and updates. gnosh is released in numbered versions, such as 1.6.0, at https://github.com/gnosh-ai/gnosh/releases. A change pushed to GitHub is in no running gnosh until a release, or a build that has it, is installed.
+
+- **Finding one.** A session the user attends looks there every quarter of an hour, says in a line when a release is newer, and asks about it as a turn ends. `/update` looks at once. The option `autoUpdates` set to false stops the looking.
+- **Installing.** Nothing is fetched before the user's yes. Then the program is fetched, held against the SHA-256 the release names, tried, and put in place; the one before is kept beside it as `gnosh.before-<time>`. Every open session starts again in the new one by itself and says what changed.
+- **Which one runs.** `gnosh --version` says it, and `/release-notes` lists the changes it was made from.
+- **gnosh at work on itself** (the `improve` options; off unless set). The machine's own model reads that machine's sessions for a fault of gnosh's and writes a fix. The sessions never leave the machine. A hosted model audits the change alone, the tests run on another machine, and what passes is merged on GitHub. `gnosh improve` says how it stands. It releases nothing.

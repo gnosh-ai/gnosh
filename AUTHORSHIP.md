@@ -1215,6 +1215,20 @@ with the real program in a real tmux whose terminal is `gnosh ssh`, and one
 through a real sshd. (Pasting pictures, item 444, had not worked for him
 because `gnosh ssh` on his MacBook was from before it.)
 
+On 15 December 2026, from his MacBook, of a chat on a machine at home:
+
+> [...] i asked a simple question, how do rules work in terms of gnosh architecture, and it takes a while, too long to think. it should be able to tell me how it works faster.
+
+Set: gnosh has a guide to itself, and a question about gnosh takes the page
+that answers it along (`spec/DECISIONS.md` item 449). His: that gnosh can
+tell him how it works, and soon. Claude's own: that the page goes with the
+question and is not looked up; the thirteen pages, their words and their
+length; which prompts count as such a question, told by their words alone;
+that the page stands after his mem line, which it takes back for that one
+question; the 512 tokens such a reply is thought about, only where that
+costs the server nothing, and never when an order goes with it; `/btw`; and
+the tests, one of which holds what the pages name against the program.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

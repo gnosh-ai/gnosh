@@ -57,6 +57,7 @@ const (
 	textSlide            = "slide"
 	textLargeStep        = "large-step"
 	textPictureRead      = "picture-read"
+	textAbout            = "about"
 	textMemReminder      = "mem-reminder"
 	textRepeat           = "repeat"
 	textRepeatClose      = "repeat-refused-close"
@@ -149,7 +150,7 @@ type spec struct {
 
 // specs lists every text, in the order they are shown to a person.
 func specs() []spec {
-	return []spec{
+	return append([]spec{
 		{name: textCore, kind: KindSystem,
 			when: "The first part of every system prompt: the same bytes in every session, project and machine."},
 		{name: textSecurity, kind: KindSystem,
@@ -198,6 +199,8 @@ func specs() []spec {
 			when: "Once per todo, before the next reply, when much has come in since the todo was entered."},
 		{name: textPictureRead, kind: KindLine, may: []string{"opens"},
 			when: "With the first picture the model reads in a run of the program, in a session a person attends: that they do not see it, and how to show them one."},
+		{name: textAbout, kind: KindLine, may: []string{"new", "told", "runs", "others"},
+			when: "Last, after a prompt a person typed that asks how gnosh itself works: the pages of gnosh's guide that answer it, and that the answer is given from them at once."},
 		{name: textMemReminder, kind: KindLine, may: []string{"frame", "todos"},
 			when: "Before the next reply, after ten replies with no mem call."},
 
@@ -349,7 +352,7 @@ func specs() []spec {
 			when: "The instructions of the request that names new todos, thoughts and facts."},
 		{name: textTitle, kind: KindSide,
 			when: "The instructions of the request that gives a session its title, after its first turn."},
-	}
+	}, guideSpecs()...)
 }
 
 // Set is the texts in force: gnosh's own, with a person's replacements

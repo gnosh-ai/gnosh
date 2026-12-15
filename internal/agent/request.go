@@ -202,6 +202,19 @@ func (m Model) mainThinking() core.Thinking {
 	return t
 }
 
+// thinkAtMost lowers what req lets the model think to most tokens, for a
+// reply whose answer came with the prompt (Part.ThinkAtMost). Nothing
+// changes with most at zero, with thinking off, where the request's own
+// budget is as low already, and for a model whose budget may not change
+// between requests (BudgetFree).
+func (m Model) thinkAtMost(req *core.Request, most int) {
+	t := &req.Thinking
+	if most <= 0 || !m.BudgetFree || t.Mode == "off" || t.BudgetTokens > 0 && t.BudgetTokens <= most {
+		return
+	}
+	t.BudgetTokens, t.BudgetNote = most, m.BudgetNote
+}
+
 // checkView reports what is wrong with msgs as a conversation to send, or
 // nil. The rules are core.Request's: it starts with a user message, the
 // roles take turns, no message and no text block is empty, and every tool

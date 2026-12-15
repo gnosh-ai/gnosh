@@ -348,7 +348,10 @@ func (l *live) buildModel(ctx context.Context, ref config.ModelRef, slot config.
 		// MAX_THINKING_TOKENS=0 turns thinking off, as in Claude Code.
 		m.Level = "off"
 	}
-	if m.ThinkingBudget = thinkingBudget(pu.cfg, cm, registered, l.cfg.Limits.MaxThinkingTokens); m.ThinkingBudget > 0 {
+	// (A llama.cpp server counts the budget as the model writes, so that a
+	// request may ask for less than the others do: the guide's, about.go.)
+	m.BudgetFree = pu.cfg.Type == "llamacpp"
+	if m.ThinkingBudget = thinkingBudget(pu.cfg, cm, registered, l.cfg.Limits.MaxThinkingTokens); m.ThinkingBudget > 0 || m.BudgetFree {
 		m.BudgetNote = "\n\n" + l.texts.ThinkingBudget() + "\n"
 	}
 	if slot.Temperature.Set {

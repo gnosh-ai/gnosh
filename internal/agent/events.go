@@ -392,6 +392,9 @@ type RequestEvent struct {
 	// how many tokens it is.
 	Messages int
 	Estimate int
+	// ThinkingBudget is the most tokens the model may think before this
+	// reply, or zero when the request sets no such cap.
+	ThinkingBudget int
 }
 
 // TextEvent carries the next piece of the answer.

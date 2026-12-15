@@ -8666,3 +8666,69 @@ or kept with the reason said (27).
     120 KB a second: tmux 3.4 held back what the terminal could not take yet
     and lost none of it. Not tried: macOS's own
     `open`, and Apple's Terminal passing over the sequences.
+
+449. **gnosh has a guide to itself, and a question about gnosh takes the
+    page that answers it along.** Jae, 15 December 2026, of a chat on a
+    machine at home: "i asked a simple question, how do rules work in terms
+    of gnosh architecture, and it takes a while, too long to think. it
+    should be able to tell me how it works faster." Nothing the model was
+    given said how gnosh works: the system prompt says how to use mem and the
+    tools, and the program carried no account of itself. So the model worked
+    the answer out, for up to its whole budget of 4,096 tokens before each
+    reply (item 73), which is a minute and a half and more at the speed of
+    that machine; and the mem line of every typed prompt tells it to look in
+    mem before it answers, where the answer is not, so each look was one more
+    reply with a thought of its own. The rulings:
+    - *The guide.* Thirteen pages, the texts about-*.md of internal/prompt:
+      gnosh as a whole, rules, permissions, mem, frames, sessions, what it
+      does with nobody typing, speed, skills, hooks, tools, Gno and releases.
+      Each is at most 450 tokens, so that a model server reads one in a
+      second or two. They are texts as all of gnosh's are: `gnosh prompt show
+      about-rules` prints one, and the person's own words may stand in for it.
+      What they name is held against the program by a test
+      (TestGuideNamesWhatThereIs): commands, settings, command lines, tools,
+      calls on mem, and the numbers that are constants in the code. A page
+      that is wrong is worse than none, since the model is told to answer
+      from it.
+    - *With the question, not on request.* The page goes out with the prompt
+      (prompt.AboutGnosh, internal/app/about.go), so there is no look-up, no
+      new tool, no line in the system prompt and nothing at all in a session
+      that is asked nothing about gnosh; and no open conversation is read
+      again at the update. It stands last, after the mem line, which it takes
+      back for this one question. Two pages at most. A page the conversation
+      still holds is named and not given again. /btw takes it along too.
+    - *Told by its words, with no model asked*: a request to tell what a
+      question is about would cost the time the page saves. The prompt must
+      name gnosh (or gnosh.json, GNOSH.md; or ask how mem works, or how
+      "your memory" does), must ask something, and must name a part the guide
+      has, or nothing but gnosh. Orders, questions of how some work stands, of
+      what somebody did, of what went wrong and of what is in the person's own
+      mem take no page. What is missed is answered as before.
+    - *What the guide does not hold* the model says first and then looks up,
+      in gnosh's source or in what is the person's own: the answer there is
+      comes at once, and the digging after it.
+    - *A short thought.* The reply to a prompt that asks nothing else is
+      thought about for 512 tokens at most (agent.Part.ThinkAtMost), and the
+      replies after it have the model's own budget again. Only on a llama.cpp
+      server, which counts the budget as it writes: for it a changed budget
+      leaves the prompt, and so what the server has read, as it was. A hosted
+      service may drop its cache for it. An order that goes out with the
+      question keeps the whole budget.
+    Weighed against: a skill that the model loads (one more reply, with its
+    thought, and a line in every session's list); mem.Help for the parts of
+    gnosh (the same reply more, and a sentence in the system prompt, for which
+    every open conversation would be read again); a lower budget for every
+    question (a hard one would be answered with half a thought); and turning
+    thinking off for it (a chat template may write that into the prompt, and
+    the conversation is then read again).
+    What it costs: some 500 to 1,000 tokens with such a question, until they
+    leave with their frame, and a guide to keep true. Tried on a small hosted
+    model with invented conversations, since the machine it was said of is
+    not to be reached: without the page three answers of three told of one
+    kind of rules only, one of them saying "I don't have architectural
+    documentation for gnosh itself" and one giving rules a rank they do not
+    have; with it five of five told of all three kinds rightly, four other
+    questions were answered rightly from their pages, and one the guide does
+    not answer got that said first. Not timed on a machine of his: by the 40
+    tokens a second measured there, the thought before the first word is some
+    thirteen seconds at most, after two or three of reading.

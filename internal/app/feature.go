@@ -88,7 +88,10 @@ import (
 //	                prompt), then the features'. Before all of them the
 //	                loop has placed what the SessionStart and
 //	                UserPromptSubmit hooks added. So a feature's last
-//	                provider writes the last hidden line of a prompt.
+//	                provider writes the last hidden line of a prompt, but
+//	                for one that asks how gnosh itself works: the pages of
+//	                gnosh's guide that answer it come after all of them
+//	                (about.go).
 //	reminders       gnosh's own, then the features'.
 //	after a tool    gnosh's own effects (instruction files of a directory
 //	                first worked in), then the features' AfterTool, then

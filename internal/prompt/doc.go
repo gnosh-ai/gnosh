@@ -251,6 +251,23 @@
 //     copy them to a public machine; a sentence in the system prompt would
 //     have every open conversation read again by its server
 //     (spec/DECISIONS.md item 448).
+//   - about (About) goes last, after a prompt a person typed that asks how
+//     gnosh itself works (AboutGnosh), with one or two pages of gnosh's
+//     guide to itself: about-gnosh (the whole), about-rules,
+//     about-permissions, about-mem, about-frames, about-sessions,
+//     about-own-work (with nobody typing), about-speed (what a wait is made
+//     of), about-skills, about-hooks, about-tools, about-gno and
+//     about-releases. Nothing else the model is given says how gnosh works,
+//     so it reasoned such an answer out, for as long as it may think before
+//     each reply, and looked in mem first, as the mem line asks, where the
+//     answer is not. It stands after the mem line because it takes that line
+//     back for this one question. A small model asked how rules work
+//     (15 December 2026, invented text) told of one kind of the three, three
+//     times of three; with the page it told of all three. The commands,
+//     options and calls the pages name are held against the program by a
+//     test, and their length by a budget, since a model server reads them
+//     before the first word of the answer. Item 449 of the decisions has the
+//     rest.
 //   - mem-reminder (MemReminder) comes after ten replies with no mem call.
 //     It calls itself a reminder to ignore if it does not apply, since not
 //     every stretch of work is a task to plan.

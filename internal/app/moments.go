@@ -200,6 +200,9 @@ func (l *live) moments() agent.Moments {
 			busy = append(busy, c.c.Busy)
 		}
 	}
+	// (A question about gnosh itself takes the page that answers it along,
+	// after mem's line, which would have the model look in mem first.)
+	m.PromptLines = append(m.PromptLines, l.aboutLines)
 	if len(busy) > 0 {
 		m.Busy = func(ctx context.Context) func() {
 			var releases []func()

@@ -305,6 +305,7 @@ func (a *Agent) exchange(ctx context.Context, t *turn, purpose string, req *core
 			Purpose: purpose, Round: round, Attempt: attempt,
 			Provider: m.Provider.Name(), Model: m.Info.ID,
 			Messages: len(send.Messages), Estimate: a.predict(est, m),
+			ThinkingBudget: send.Thinking.BudgetTokens,
 		})
 		rep, err := a.stream(ctx, t, purpose, send, m, show)
 		a.count(t, purpose, m, rep)

@@ -396,7 +396,7 @@ func (s *session) request(ev *agent.RequestEvent) {
 	case "main":
 		s.suggestion = ""
 		s.endReply()
-		s.reply = reply{}
+		s.reply = reply{budget: ev.ThinkingBudget}
 		s.model, s.estimate, s.attempt = ev.Model, ev.Estimate, ev.Attempt
 		s.load = ""
 		s.busy = true
@@ -485,7 +485,7 @@ func (s *session) endThinking() {
 	if s.thoughtToBudget() {
 		// The server cut the thought at its budget and put gnosh's note
 		// at its end: so that a thought that stops short reads as that.
-		said += fmt.Sprintf(", up to its budget of %d tokens", s.info.ThinkingBudget)
+		said += fmt.Sprintf(", up to its budget of %d tokens", s.thinkingBudget())
 	}
 	line := s.th.Thinking.Render(said)
 	if h := s.transcriptHint(s.th.Sep, "shows it"); h != "" {
@@ -899,5 +899,15 @@ func (s *session) retitle() {
 // was cut at its budget: it ends with the note the server puts there.
 func (s *session) thoughtToBudget() bool {
 	note := strings.TrimSpace(s.info.BudgetNote)
-	return note != "" && s.info.ThinkingBudget > 0 && strings.HasSuffix(strings.TrimSpace(s.reply.think.String()), note)
+	return note != "" && s.thinkingBudget() > 0 && strings.HasSuffix(strings.TrimSpace(s.reply.think.String()), note)
+}
+
+// thinkingBudget is how many tokens the model may think before the reply now
+// arriving: what its request said, which is less than the model's own budget
+// for a question that brought its answer along (agent.Part.ThinkAtMost).
+func (s *session) thinkingBudget() int {
+	if s.reply.budget > 0 {
+		return s.reply.budget
+	}
+	return s.info.ThinkingBudget
 }

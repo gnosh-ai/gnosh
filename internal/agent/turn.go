@@ -47,6 +47,10 @@ type turn struct {
 	// halt is why a moment ended the turn where it stood (a summary's end
 	// said stop, Halt).
 	halt string
+	// think is the most tokens the model may think before the turn's next
+	// reply, when a prompt brought its answer along (Part.ThinkAtMost), or
+	// zero. One reply uses it up.
+	think int
 }
 
 // outcome is how a turn's body ended.
@@ -334,6 +338,7 @@ func (a *Agent) request(ctx context.Context, t *turn) (*reply, *outcome) {
 			return nil, &outcome{reason: EndHalted, detail: t.halt, driver: "after-summary"}
 		}
 
+		fr.su.model.thinkAtMost(fr.req, t.think)
 		rep, err := a.exchange(ctx, t, "main", fr.req, fr.est, fr.su.model, true)
 		var long *tooLongError
 		switch {
@@ -374,6 +379,7 @@ func (a *Agent) request(ctx context.Context, t *turn) (*reply, *outcome) {
 		if err := a.storeReply(t, rep); err != nil {
 			return nil, failedOutcome(err)
 		}
+		t.think = 0
 		return rep, nil
 	}
 }
@@ -583,8 +589,32 @@ func (a *Agent) preparePrompts(ctx context.Context, t *turn, subs []*submission,
 	return out
 }
 
+// shortThought is how many tokens the model may think before it replies to
+// prompts that go out together (Part.ThinkAtMost): the least that any of them
+// allows when each brought its answer along, and else zero, for the model's
+// own budget. An order sent beside such a question gets the thought it takes.
+func shortThought(ready []readyPrompt) int {
+	least := 0
+	for _, r := range ready {
+		most := 0
+		for _, p := range r.parts {
+			if p.ThinkAtMost > 0 && (most == 0 || p.ThinkAtMost < most) {
+				most = p.ThinkAtMost
+			}
+		}
+		if most == 0 {
+			return 0
+		}
+		if least == 0 || most < least {
+			least = most
+		}
+	}
+	return least
+}
+
 // appendPrompts puts prompts made ready into the conversation.
 func (a *Agent) appendPrompts(t *turn, ready []readyPrompt, folded bool) error {
+	t.think = shortThought(ready)
 	for _, r := range ready {
 		s, parts := r.s, r.parts
 		var entries []Entry

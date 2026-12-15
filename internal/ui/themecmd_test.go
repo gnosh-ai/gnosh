@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/text"
 )
@@ -72,4 +73,9 @@ func TestThoughtCutAtItsBudget(t *testing.T) {
 	if n := strings.Count(g.scroll(), "up to its budget"); n != 1 {
 		t.Errorf("the budget was said %d times, want once (for the thought it cut)", n)
 	}
+	// A request that let the model think less than its own budget says so.
+	short := request(3).(*agent.RequestEvent)
+	short.ThinkingBudget = 512
+	g.ev(short, thought("The page says it."+note), said("three kinds"))
+	g.committedHas("up to its budget of 512 tokens")
 }
