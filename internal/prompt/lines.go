@@ -491,6 +491,14 @@ func (s *Set) AskNotDone(missing []AskMissing) string {
 	return s.fill(textAskNotDone, values{"asks": strings.Join(list, "\n")})
 }
 
+// GoesOn returns what the model reads when its reply would end a turn of
+// the person's and tells them, in words, that work goes on which nothing is
+// doing (spec/DECISIONS.md item 447): go on with it now, or tell them that
+// it has stopped.
+func (s *Set) GoesOn(words string) string {
+	return s.fill(textGoesOn, values{"words": oneLine(words, maxQuote)})
+}
+
 // WakeLine returns the line that goes with a prompt something the session
 // started earlier sent, as a turn of its own (spec/DECISIONS.md item 436):
 // why names it ("Monitor bg37"), and work is the todos the turn is kept to,

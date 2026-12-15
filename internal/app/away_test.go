@@ -271,3 +271,52 @@ func TestAwayTurnGivesWayToThePerson(t *testing.T) {
 		t.Errorf("the person's next request does not hold the stopped turn's prompt: the conversation lost it")
 	}
 }
+
+// The session says until when its own work rests (AwayRest), so that the
+// interface can tell the person when an idle session goes on, and call Away
+// then: five minutes after a turn of theirs, longer after each of its own
+// in a row that found nothing worth doing, and at once when nothing holds it
+// back. It has none to come in plan mode, or with the option off.
+func TestAwayRestSaysWhenTheSessionGoesOn(t *testing.T) {
+	clk := &clock{now: time.Date(2026, 12, 15, 10, 0, 0, 0, time.Local)}
+	w := apptest.NewWorld(t,
+		apptest.Reply{Text: "Not yet: the registry has not picked it up."},
+		apptest.Reply{Text: "AWAY_IDLE"},
+		apptest.Reply{Text: "AWAY_IDLE"},
+	)
+	w.Settings(`{"options": {"awayAfter": 60}}`)
+	runAway(t, w, clk, func(ctx context.Context, c Controls) error {
+		more := c.(SessionControls)
+		rests := func(want time.Duration, when string) {
+			t.Helper()
+			until, ok := more.AwayRest()
+			if left := max(until.Sub(clk.Now()), 0); !ok || left != want {
+				t.Errorf("%s: the session's own work rests %v more (any to come: %v), want %v", when, left, ok, want)
+			}
+		}
+		s := awaySteps{t, w, clk, ctx, c}
+		rests(0, "before anything was said")
+		s.say("is the domain live yet?")
+		rests(5*time.Minute, "after a turn of the person's")
+		s.away(5*time.Minute, 2, "as that rest is over, to the minute")
+		rests(5*time.Minute, "after a turn of its own that found nothing")
+		s.away(5*time.Minute, 3, "as that rest is over")
+		rests(15*time.Minute, "after the second in a row")
+
+		if err := c.SetMode("plan"); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := more.AwayRest(); ok {
+			t.Error("in plan mode the session says that its own work is to come")
+		}
+		return nil
+	})
+
+	off := apptest.NewWorld(t)
+	runAway(t, off, clk, func(_ context.Context, c Controls) error {
+		if _, ok := c.(SessionControls).AwayRest(); ok {
+			t.Error("with the option off the session says that its own work is to come")
+		}
+		return nil
+	})
+}

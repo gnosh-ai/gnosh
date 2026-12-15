@@ -22,7 +22,8 @@ import (
 //	each call being written or run: its heading, and its last output,
 //	or the last rows of its code until the output fills them
 //	(a blank row)
-//	what gnosh is doing or waiting for   one row, only while it is busy
+//	what gnosh is doing or waiting for   one row, while it is busy; or when it
+//	                                   goes on by itself, while it sits idle
 //	the session's task list, unless Ctrl+T has put it out of sight
 //	the prompts that wait for their turn
 //	the question, when one is put; otherwise the prompt box
@@ -664,8 +665,9 @@ func (s *session) hintLines(width int, now time.Time) []string {
 const minActivity = 12
 
 // activityLine is the one line that says what gnosh is doing or waiting
-// for, with how long that has lasted. It is empty when the session is
-// idle; the status line then says so.
+// for, with how long that has lasted. When the session is idle it is the
+// line that says when it goes on by itself (idleLine), and empty when it
+// does not; the status line says that it is idle.
 //
 // Nothing in it looks like data: a mark, plain words, a time. With colour
 // the mark turns and colour falls through the words, the more the longer
@@ -701,7 +703,7 @@ func (s *session) activityLine(width int, now time.Time) string {
 		shown, _ := shownCommand(s.cmdRun)
 		what = "running " + oneLine(shown)
 	case !s.busy:
-		return ""
+		return s.idleLine(width, now)
 	case s.hookStatus != "":
 		// A hook's own words for what it does, while it runs.
 		what = s.hookStatus

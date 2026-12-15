@@ -76,7 +76,8 @@
 //	  call that is being written or is running, with the last rows of its
 //	  output, or of its code until the output fills them
 //	a blank row
-//	one line that says what gnosh is doing or waiting for, while it is busy
+//	one line that says what gnosh is doing or waiting for, while it is busy;
+//	  or, while it sits idle, at what time it goes on by itself
 //	the session's task list, unless Ctrl+T has put it out of sight
 //	the prompts and commands that wait for their turn
 //	the question, when one is put; otherwise the prompt box
@@ -145,11 +146,19 @@
 // is a different color of the text, but the text is always the same".)
 // With no colour, and while a question waits for the person, the plain
 // mark stands still before plain words.
-// It is there only while the session is busy: there is never a "working"
-// line with nothing in flight, and should the event that says the session
-// went idle ever be missed, the session's own word is asked. When it is
-// idle the status line says so. While a question waits the line says that
-// gnosh is waiting for the answer, and for how long.
+// There is never a "working" line with nothing in flight, and should the
+// event that says the session went idle ever be missed, the session's own
+// word is asked. While a question waits the line says that gnosh is waiting
+// for the answer, and for how long.
+//
+// When the session is idle the status line says so, and the line is gone;
+// but a session that works on its own while the person is away (the
+// awayAfter option) says in its place that it is idle and when it goes on
+// by itself: "idle · goes on by itself at 12:41". It stands still, since
+// nothing runs, and does not count down, since an idle session writes
+// nothing to the terminal. A person who looks for the moving line finds
+// there why it does not move (Jae, 15 December 2026: "ssh studio said it was
+// continuing work but i saw nothing in the UX").
 //
 // The status line is one row that never wraps: "idle" when nothing runs;
 // the permission mode, always and in words ("manual mode", "accept edits",

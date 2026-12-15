@@ -306,6 +306,11 @@
 //     its todo and their words with what is missing, at most twice in a
 //     row for one message; and says to tell them and stop when what is
 //     missing is theirs to give or waits on something.
+//   - goes-on (GoesOn) sends the model back to the work its reply told the
+//     person goes on, by the reply's own words, when nothing was doing it:
+//     a turn ends with its reply, and a model that answered a question in
+//     the middle of long work wrote that the work went on meanwhile, and
+//     stopped. It says to take the words back where the work waits.
 //   - wake-line (WakeLine) goes with a prompt that something the session
 //     started earlier sent as a turn of its own (a Monitor's lines, the
 //     end of a background command or sub-agent, a task the model
@@ -461,7 +466,10 @@
 //     request: each answered, done, in progress or not done, a word the
 //     code reads, with a reason in a sentence. Answered is a message that
 //     asked for nothing to be done; done is shown by what the tools
-//     returned, as the goal judge holds it.
+//     returned, as the goal judge holds it. The same request asks whether
+//     the last reply says that work goes on which nothing is doing: it is
+//     shown what runs beside the conversation, and "goes_on" holds the
+//     reply's own words, which the code looks for in the reply.
 //   - namer (Namer) names new todos, thoughts and facts: by their own
 //     subject, the thing first and then the action, no two alike. An
 //     earlier instruction, to leave out what all the names share, made a

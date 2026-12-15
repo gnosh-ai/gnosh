@@ -72,6 +72,7 @@ const (
 	textCloseSendBack    = "close-sendback"
 	textGoalNotMet       = "goal-not-met"
 	textAskNotDone       = "ask-not-done"
+	textGoesOn           = "goes-on"
 	textWakeLine         = "wake-line"
 	textInterrupted      = "interrupted"
 	textBackgroundEnded  = "background-ended"
@@ -231,6 +232,8 @@ func specs() []spec {
 			when: "When the goal judge finds a closed goal or task not met."},
 		{name: textAskNotDone, kind: KindLine, need: []string{"asks"},
 			when: "When the check of the person's messages, as a turn would end, finds one that asked for something not done yet: at most twice in a row for one message."},
+		{name: textGoesOn, kind: KindLine, need: []string{"words"},
+			when: "When that check finds that the reply a turn of the person's would end on tells them that work goes on, and nothing that runs beside the conversation is doing it: at most twice in a row with no tool called in between."},
 		{name: textWakeLine, kind: KindLine, need: []string{"why"}, may: []string{"work", "none"},
 			when: "With a prompt that something the session started earlier sent (a Monitor's lines, the end of a background command or sub-agent, a scheduled task the model made): the work the turn is kept to."},
 
@@ -331,9 +334,9 @@ func specs() []spec {
 			may:  []string{"no_mem", "no_conversation"},
 			when: "What that request shows the judge."},
 		{name: textAskCheck, kind: KindSide,
-			when: "The instructions of the request that checks, as a turn would end, the person's open messages the turn touched: answered, done, in progress or not done."},
-		{name: textAskRequest, kind: KindSide, need: []string{"asks"}, may: []string{"conversation", "no_conversation"},
-			when: "What that request shows: each message with what mem says of it, and the end of the conversation."},
+			when: "The instructions of the request that checks, as a turn would end, the person's open messages the turn touched: answered, done, in progress or not done; and whether the last reply says that work goes on which nothing is doing."},
+		{name: textAskRequest, kind: KindSide, may: []string{"asks", "no_asks", "beside", "no_beside", "conversation", "no_conversation"},
+			when: "What that request shows: each message with what mem says of it, what runs beside the conversation, and the end of the conversation."},
 		{name: textPaceCheck, kind: KindSide,
 			when: "The instructions of the pace check, a look beside the work while a turn runs: is this the time-efficient way?"},
 		{name: textPaceRequest, kind: KindSide, need: []string{"ask", "elapsed", "steps", "now"},

@@ -30,8 +30,11 @@ import (
 // answer (Jae, 8 December 2026: "i asked it a question or something and
 // instead of waiting for me to prompt again it started doing work. it
 // shouldn't do that as much"). The interface tells the session that the
-// person is away again and again while it sits idle, and the session takes
-// the word up once no rest holds it back.
+// person is away once no rest holds the work back (AwayRest), and again and
+// again while it sits idle; and above the prompt box it says when that will
+// be (Jae, 15 December 2026, of a session that rested so after a question
+// of his: "i saw nothing in the UX"). A reply that told him that the work
+// went on is another matter: its turn goes on (internal/memjoin/goeson.go).
 
 // How the session's own work rests.
 const (
@@ -101,20 +104,44 @@ func (l *live) awayAfter() time.Duration {
 // awayStart).
 func (c *controls) Away() { c.cur().awayStart() }
 
+// AwayRest says until when the session's own work rests, a time gone by
+// when nothing holds it back, and with ok false that there is none to come.
+// The interface tells the person by it when an idle session goes on by
+// itself, and calls Away as the rest is over (spec/DECISIONS.md item 447).
+// Until 15 December 2026 it knew nothing of the rest and called again each
+// time the option's time had gone by, so that the work began up to that much
+// later than the rest was over, and no line said that it would begin at all.
+func (c *controls) AwayRest() (until time.Time, ok bool) {
+	l := c.cur()
+	if !l.awayOn() {
+		return time.Time{}, false
+	}
+	l.away.mu.Lock()
+	defer l.away.mu.Unlock()
+	until = l.away.until
+	if l.away.here.After(until) {
+		until = l.away.here
+	}
+	return until, true
+}
+
+// awayOn reports whether the session works on its own at all while the
+// person is away: the option is on, plan mode is not (the model may look and
+// not change), and no /loop keeps the session working already.
+func (l *live) awayOn() bool {
+	a := l.agentReady.Load()
+	return a != nil && l.awayAfter() > 0 && l.engine.Mode() != permission.ModePlan && l.currentLoop() == nil && !a.Loop()
+}
+
 // awayStart sends the session its next piece of work while the person is
-// away, unless the option is off, the work rests, the person has only just
-// spoken, plan mode is on (the model may look and not change), /loop
-// already keeps the session working, or anything else is in hand or
-// waiting.
+// away, unless it does none (awayOn), the work rests, the person has only
+// just spoken, or anything else is in hand or waiting.
 func (l *live) awayStart() {
-	if l.awayAfter() <= 0 || l.engine.Mode() == permission.ModePlan || l.currentLoop() != nil {
+	if !l.awayOn() {
 		return
 	}
 	a := l.agentReady.Load()
-	if a == nil {
-		return
-	}
-	if st := a.State(); st.Busy || st.Queued > 0 || st.Loop {
+	if st := a.State(); st.Busy || st.Queued > 0 {
 		return
 	}
 	l.away.mu.Lock()

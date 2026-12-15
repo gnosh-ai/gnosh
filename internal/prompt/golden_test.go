@@ -226,7 +226,7 @@ func goldenFiles() []goldenFile {
 		},
 		{
 			file:  "send-back",
-			texts: []string{textStopHook, textContinuation, textCheckFailed, textCheckpoint, textCloseSendBack, textGoalNotMet, textAskNotDone},
+			texts: []string{textStopHook, textContinuation, textCheckFailed, textCheckpoint, textCloseSendBack, textGoalNotMet, textAskNotDone, textGoesOn},
 			cases: func(s *Set) []goldenCase {
 				return []goldenCase{
 					{"a Stop hook", s.StopHook("The reply names renders/final.mp4, and there is no such file in /root/renders.")},
@@ -243,6 +243,7 @@ func goldenFiles() []goldenFile {
 						{Name: "fix-typo-readme", Words: "fix the typo in the README", Reason: "no edit of README.md was made"},
 						{Name: "rename-port-flag", Words: "and rename the --port flag to --listen\nin the docs too", Reason: "the docs still say --port"},
 					})},
+					{"a reply that says work goes on, with nothing doing it", s.GoesOn("The benchmark goes on meanwhile:\nthe second round next.")},
 				}
 			},
 		},
@@ -512,6 +513,10 @@ func goldenFiles() []goldenFile {
 					Conversation: "the user: fix the typo in the README\nthe agent: I'll fix it right away.\nthe user: why is CI red?\n  it was green yesterday\nthe agent: The lint step fails on a line longer than 120 characters in main.go.",
 				})
 				none := s.AskCheck(AskCheckInput{Asks: []AskShown{{Name: "go-on", Words: "go on"}}})
+				alone := s.AskCheck(AskCheckInput{
+					Beside:       []string{"bg4 (make release)", "3f2a  \"*/10 * * * *\"  recurring, next run 12:40: look whether CI is green"},
+					Conversation: "the agent: The first round took 4.1 s.\n  \n  The benchmark goes on meanwhile: the second round next.",
+				})
 				return []goldenCase{
 					{"the instructions", full.System},
 					{"what the judge is shown", full.Prompt},
@@ -519,6 +524,7 @@ func goldenFiles() []goldenFile {
 					{"the instructions of the check of the person's messages", asks.System},
 					{"what that check is shown", asks.Prompt},
 					{"one message and no conversation", none.Prompt},
+					{"the last reply alone, with what runs beside it", alone.Prompt},
 				}
 			},
 		},

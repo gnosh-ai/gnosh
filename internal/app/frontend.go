@@ -212,6 +212,13 @@ type SessionControls interface {
 	// not there has no value now.
 	Status() map[string]string
 
+	// AwayRest says until when the session's own work while the person is
+	// away rests: an idle session goes on by itself once that time has
+	// come and Away is called. It is a time gone by when nothing holds the
+	// work back, and ok is false when the session does none on its own (the
+	// awayAfter option is off, plan mode is on, /loop is at work).
+	AwayRest() (until time.Time, ok bool)
+
 	// Shell runs a command line of the person's own: what they typed
 	// behind "!". It is theirs, so nothing is asked and no rule is looked
 	// at. It returns at once, with an error when the command could not be

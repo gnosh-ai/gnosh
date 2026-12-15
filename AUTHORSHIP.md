@@ -1164,6 +1164,32 @@ as the key; leaving the terminal its own selection outside tmux; and the
 tests, one of them in a real tmux inside a second tmux that stands for
 his terminal.
 
+On 15 December 2026, with a picture of his chat on a machine at home:
+
+> see clipboard. ssh studio said it was continuing work but i saw nothing in the UX.
+
+and, while the cause was looked for:
+
+> i had to make it continue
+
+Set: a reply that tells him that work goes on, with nothing doing it, does
+not end the turn: the model is sent back to that work, or to say that it
+has stopped; and a session that sits idle says above the prompt box at
+what time it goes on by itself (`spec/DECISIONS.md` item 447). His: that
+what it says it is doing, it does, and that he sees it; and, from 26
+November, that such a machine not sit idle for long and that it show in the
+prompt. Claude's own: the two causes, read from the code; asking it of the
+check each of his turns already ends with, in the same request; the list of
+what runs beside the conversation, and the code's own look for the words in
+the reply and for the job on the list; going on in the same turn rather
+than by the session's own work; twice in a row with nothing done, and then
+a line to him; that a question which is only answered still starts no
+work, and that an order which is long work is not set aside while it goes
+on; the idle line's words and its place, the time of day in it and not a
+count, and the work begun at the time it names; the invented replies on
+which the question to the check was tried, on two small hosted models; and
+the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

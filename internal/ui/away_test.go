@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
+	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/text"
 )
 
@@ -129,4 +130,91 @@ func TestAwayTurnSaysSoOnItsWorkingLine(t *testing.T) {
 	g.liveLacks(words)
 	g.keys(`"what did you find?" <Enter>`).start()
 	g.liveLacks(words)
+}
+
+// While the session sits idle and is to go on by itself, the place of the
+// line that says what gnosh is doing says so: that it is idle, and at what
+// time it goes on. The session is told that the person is away at that time:
+// not before its own work has rested, and not a whole wait after. Until then
+// nothing is written to the terminal, by which an idle session is told from
+// one at work (tmux's window_activity). Jae, 15 December 2026: "ssh studio
+// said it was continuing work but i saw nothing in the UX"; the session
+// rested five minutes after his question, and the screen did not say that it
+// would go on at all.
+func TestIdleLineSaysWhenTheSessionGoesOnByItself(t *testing.T) {
+	const words = "goes on by itself at "
+	g := newRig(t, 100, 24, text.NoColor, func(c *controls) { c.info.AwayAfter = 3 * time.Minute })
+	set := func(rest time.Time, none bool) {
+		g.c.mu.Lock()
+		defer g.c.mu.Unlock()
+		g.c.rest, g.c.noOwn = rest, none
+	}
+	aways := func() int {
+		g.c.mu.Lock()
+		defer g.c.mu.Unlock()
+		return g.c.aways
+	}
+	// (The rig's clock starts at 09:00:00 UTC.)
+	g.liveHas("idle · " + words + "09:03 UTC")
+
+	// A turn of the person's: the line is the working one while it runs. It
+	// ends at 09:01:26, and the session's own work rests until 09:06:26.
+	g.keys(`"is the domain live yet?" <Enter>`).start()
+	g.liveLacks(words)
+	g.wait(86 * time.Second)
+	set(g.now.Add(5*time.Minute), false)
+	g.ev(said("Not yet.\n"), turnEnd(agent.EndCompleted), idle())
+	g.liveHas("idle · " + words + "09:07 UTC")
+
+	// Nothing is written while it waits, and the session asks to be woken
+	// when the rest is over and for nothing before.
+	if d := g.s.wake().Sub(g.now); d != 5*time.Minute {
+		t.Errorf("idle, the session asks to be woken in %v, want as the rest is over, in five minutes", d)
+	}
+	writes := len(g.writes)
+	for range 4 {
+		g.wait(time.Minute)
+	}
+	g.wait(59 * time.Second)
+	if n := len(g.writes); n != writes {
+		t.Errorf("idle for five minutes, the session wrote to the terminal %d times: %q", n-writes, g.writes[writes:])
+	}
+	if n := aways(); n != 0 {
+		t.Fatalf("the session was told %d times that the person is away while its own work rested", n)
+	}
+	g.wait(time.Second)
+	if n := aways(); n != 1 {
+		t.Fatalf("as the rest was over the session was told %d times that the person is away, want once", n)
+	}
+	// (This one leaves the word be: the line names the next.)
+	g.liveHas("idle · " + words + "09:10 UTC")
+
+	// A question takes the line's place, and the line is there again when it
+	// goes; a rest into the next day names the day.
+	g.ev(&agent.QuestionEvent{Question: permission("q1")})
+	g.liveHas("waiting for your answer").liveLacks(words)
+	set(time.Date(2026, 11, 14, 1, 30, 0, 0, time.UTC), false)
+	g.ev(&agent.AnswerEvent{ID: "q1"})
+	g.liveHas(words + "Sat 01:30 UTC")
+
+	// A session that does nothing on its own, as in plan mode: no line, and
+	// it is not told.
+	set(time.Time{}, true)
+	g.ev(&app.ModeEvent{Mode: "plan"})
+	g.liveLacks(words)
+	before := aways()
+	g.wait(time.Hour)
+	if n := aways(); n != before {
+		t.Errorf("a session that does nothing on its own was told %d times more that the person is away", n-before)
+	}
+}
+
+// Without the awayAfter option the session never goes on by itself, and no
+// line says that it does.
+func TestNoIdleLineWhenTheSessionDoesNotGoOn(t *testing.T) {
+	g := newRig(t, 100, 24, text.NoColor)
+	g.liveLacks("goes on by itself")
+	g.keys(`"hello" <Enter>`).start()
+	g.ev(said("Hello.\n"), turnEnd(agent.EndCompleted), idle())
+	g.liveLacks("goes on by itself").liveHas("idle · manual mode")
 }

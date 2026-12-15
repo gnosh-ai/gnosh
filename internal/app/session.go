@@ -1109,7 +1109,20 @@ func (l *live) sessionFacts() *Session {
 		Deliverables: l.setDeliverables,
 		Shell:        func() *shelltool.Manager { return l.shell },
 		RunProbe:     l.runProbe,
+		Beside:       l.beside,
 	}
+}
+
+// beside is Session.Beside. What the session does on its own while the
+// person is away (away.go) is not in it: that begins when they have been
+// away for minutes, and who is told that work goes on looks for it now.
+func (l *live) beside() []string {
+	out := l.heldWork(false)
+	now := l.p.now()
+	for _, t := range l.scheduled() {
+		out = append(out, t.words(now))
+	}
+	return out
 }
 
 // setStatus is Session.Status: a named fact for a front end's status line

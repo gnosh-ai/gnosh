@@ -1026,21 +1026,76 @@ func (s *session) awayFrom() time.Time {
 
 // awayWaits reports whether the session is to be told that the person is
 // away (the awayAfter option): nothing is in hand, asked or running behind
-// !.
+// !, and the session works on its own at all.
 func (s *session) awayWaits() bool {
-	return s.info.AwayAfter > 0 && !s.busy && !s.done && s.q == nil && s.cmdRun == "" && !s.begun.IsZero()
+	if s.info.AwayAfter <= 0 || s.busy || s.done || s.q != nil || s.cmdRun != "" || s.begun.IsZero() {
+		return false
+	}
+	_, ok := s.awayRest()
+	return ok
+}
+
+// awayTeller is a session whose controls say until when its own work rests
+// (app.SessionControls).
+type awayTeller interface {
+	AwayRest() (until time.Time, ok bool)
+}
+
+// awayRest is until when the session's own work rests, and whether there is
+// any to come. Of controls that cannot say, it may come at any time.
+func (s *session) awayRest() (until time.Time, ok bool) {
+	if at, can := s.c.(awayTeller); can {
+		return at.AwayRest()
+	}
+	return time.Time{}, true
 }
 
 // awayNext is when the session is next told that the person is away: the
 // awayAfter option's time after their time away began, and after the
-// session was last told. So a turn the session started on its own that ran
-// longer than the option's time is followed by the next word at once, and
-// a session at work on its own goes from one stretch to the next (Jae, 3
-// December 2026: "once you are in auto mode, you should keep going, not
-// react to ticks"); a shorter one is followed no sooner than the option's
-// time after it began, which is one turn of its own a wait at the most.
+// session was last told, and not before its own work has rested. So a turn
+// the session started on its own that ran longer than the option's time is
+// followed by the next word at once, and a session at work on its own goes
+// from one stretch to the next (Jae, 3 December 2026: "once you are in auto
+// mode, you should keep going, not react to ticks"); a shorter one is
+// followed no sooner than the option's time after it began, which is one
+// turn of its own a wait at the most.
 func (s *session) awayNext() time.Time {
-	return later(s.awayFrom(), s.awayTold).Add(s.info.AwayAfter)
+	until, _ := s.awayRest()
+	return later(later(s.awayFrom(), s.awayTold).Add(s.info.AwayAfter), until)
+}
+
+// idleLine stands where the line that says what gnosh is doing stands,
+// above the prompt box, while the session sits idle and is to go on by
+// itself: that nothing runs now, and when it goes on. Jae, 15 December 2026,
+// of a session that had told him its work went on and sat idle: "i saw
+// nothing in the UX"; and of such work from the first, 26 November: "i want
+// to see that in the prompt or sidebar too".
+//
+// It gives the time of day and does not count down to it. A count would write
+// to the terminal every minute, and whatever tells a session at work from one
+// that is quiet by when it last wrote (tmux's window_activity, and the list
+// of chats his login shows) would take an idle one for one at work.
+func (s *session) idleLine(width int, now time.Time) string {
+	if !s.awayWaits() {
+		return ""
+	}
+	return fit(s.m, s.th.Activity.Render("idle")+s.th.Quiet.Render(s.th.Sep+"goes on by itself at "+clockWords(s.awayNext(), now)), width)
+}
+
+// clockWords is a time to come as the idle line says it: by the machine's
+// clock, with the day when it is another, and "UTC" on a machine that keeps
+// that, since whoever reads it over ssh has another clock before them. A
+// minute begun is counted, so that it is never earlier than the time.
+func clockWords(at, now time.Time) string {
+	at = at.Add(time.Minute - time.Nanosecond).Truncate(time.Minute)
+	layout := "15:04"
+	if at.YearDay() != now.YearDay() || at.Year() != now.Year() {
+		layout = "Mon 15:04"
+	}
+	if zone, off := at.Zone(); zone == "UTC" && off == 0 {
+		layout += " MST"
+	}
+	return at.Format(layout)
 }
 
 // away tells the session that the person is away, once the awayAfter
@@ -1060,6 +1115,8 @@ func (s *session) away(now time.Time) {
 	}
 	s.awayTold = now
 	s.c.Away()
+	// (When the session leaves the word be, the idle line names the next.)
+	s.dirty = true
 }
 
 // later returns the later of two moments.

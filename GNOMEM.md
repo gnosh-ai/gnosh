@@ -177,6 +177,14 @@ take it out of what the agent knows, and the agent's own work while you
 are away (`awayAfter`) takes first the ones that neither wait nor were set
 aside.
 
+The same check reads the agent's reply. The agent stops when its reply
+ends, so one that answers your question and adds that the work goes on
+meanwhile is not let stand: unless a command in the background, a
+sub-agent or a scheduled prompt is doing that work, the agent is sent back
+to it in the same turn, and you see it working; or it tells you that the
+work has stopped. And while a session with `awayAfter` sits idle, the line
+above the prompt box says at what time it goes on by itself.
+
 A turn you did not start is held to the work that set it going. When
 something the agent started wakes the session (a command it ran in the
 background ends, a Monitor's command prints, a sub-agent it ran in the

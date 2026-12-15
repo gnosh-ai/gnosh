@@ -322,17 +322,22 @@ func (l *live) scheduleList() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%d scheduled:", len(tasks))
 	for _, t := range tasks {
-		if t.wake {
-			fmt.Fprintf(&b, "\n%s  the self-paced /loop's next run, at %s: %s", t.id, whenText(t.next, now), oneLine(t.prompt, 100))
-			continue
-		}
-		how := "recurring"
-		if !t.recurring {
-			how = "once"
-		}
-		fmt.Fprintf(&b, "\n%s  %q  %s, next run %s: %s", t.id, t.sched, how, whenText(t.next, now), oneLine(t.prompt, 100))
+		b.WriteString("\n" + t.words(now))
 	}
 	return b.String()
+}
+
+// words is a scheduled prompt in a line: its id, its schedule, when it
+// comes next, and how it begins.
+func (t cronTask) words(now time.Time) string {
+	if t.wake {
+		return fmt.Sprintf("%s  the self-paced /loop's next run, at %s: %s", t.id, whenText(t.next, now), oneLine(t.prompt, 100))
+	}
+	how := "recurring"
+	if !t.recurring {
+		how = "once"
+	}
+	return fmt.Sprintf("%s  %q  %s, next run %s: %s", t.id, t.sched, how, whenText(t.next, now), oneLine(t.prompt, 100))
 }
 
 // cronDeleteTool is CronDelete.

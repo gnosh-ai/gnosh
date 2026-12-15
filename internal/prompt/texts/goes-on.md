@@ -1,0 +1,1 @@
+Your reply tells the user that work goes on: "{{words}}". Nothing is doing it: the turn ends with your reply, and your work stops there. Go on with that work now, in this turn; what is to come later by itself, set up now. If it waits for the user, or they did not ask for it, tell them plainly that it has stopped instead.

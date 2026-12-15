@@ -554,6 +554,10 @@ type controls struct {
 	info      app.SessionInfo
 	notified  []string
 	aways     int // how often Away was called
+	// rest is until when the session's own work rests (AwayRest), and
+	// noOwn says it does none.
+	rest  time.Time
+	noOwn bool
 
 	// What RestartNow answers, and how often it was asked.
 	restartWhy  string
@@ -860,6 +864,13 @@ func (c *controls) Away() {
 	c.mu.Lock()
 	c.aways++
 	c.mu.Unlock()
+}
+
+// AwayRest answers as the test set it (rest, noOwn).
+func (c *controls) AwayRest() (time.Time, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.rest, !c.noOwn
 }
 
 // RestartNow answers as the test set it (restartWhy, restartOK), and

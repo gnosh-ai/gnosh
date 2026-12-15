@@ -20,8 +20,11 @@ type turnState struct {
 	// was stored.
 	id    string
 	start time.Time
-	// asked is what the person typed in the turn, prompt by prompt.
+	// asked is what the person typed in the turn, prompt by prompt, what a
+	// scheduled task sent among it; and typed says a prompt of their own is
+	// in the turn.
 	asked []string
+	typed bool
 	// refused holds, by todo, the line that refused the last attempt to
 	// close it in this turn, for as long as no later attempt was kept.
 	refused map[string]string
@@ -34,6 +37,10 @@ type turnState struct {
 	// asksBack counts, by ask, the times in a row the check of the
 	// person's asks sent the model back to it in this turn.
 	asksBack map[string]int
+	// calls counts the turn's calls that ran, of any tool, and word is how
+	// the turn is held to the work its replies say goes on (goeson.go).
+	calls int
+	word  wordState
 }
 
 // prompt notes a prompt the loop stores. A prompt of another turn starts
@@ -45,6 +52,7 @@ func (t *turnState) prompt(e agent.Entry) {
 	if e.Hidden {
 		return
 	}
+	t.typed = t.typed || e.Typed()
 	if text := strings.TrimSpace(core.TextOf(e.Blocks)); text != "" {
 		t.asked = append(t.asked, text)
 	}

@@ -313,10 +313,15 @@ type AskShown struct {
 }
 
 // AskCheckInput is what the check of the person's open messages is shown
-// as a turn would end (spec/DECISIONS.md item 435).
+// as a turn would end (spec/DECISIONS.md items 435 and 447).
 type AskCheckInput struct {
-	// Asks are the messages the turn touched, oldest first.
+	// Asks are the messages the turn touched, oldest first. With none the
+	// check is of the last reply alone.
 	Asks []AskShown
+	// Beside is what runs beside the conversation and goes on when the
+	// turn ends, each in words: a reply may say of that, and of nothing
+	// else, that it goes on.
+	Beside []string
 	// Conversation is the end of the conversation, laid out and cut to
 	// size by the caller, the work of popped todos included.
 	Conversation string
@@ -330,10 +335,13 @@ const (
 )
 
 // AskCheck returns the request that checks the person's open messages a
-// turn touched, all of them in one request. The answer is one JSON object,
-// {"asks": [{"name": …, "verdict": "answered", "done", "in progress" or
-// "not done", "reason": …}]}: a verdict for each message, which the code
-// reads, and a reason in a sentence, which the person or the model is told.
+// turn touched, all of them in one request, and the reply the turn would
+// end on. The answer is one JSON object, {"asks": [{"name": …, "verdict":
+// "answered", "done", "in progress" or "not done", "reason": …}],
+// "goes_on": …}: a verdict for each message, which the code reads, and a
+// reason in a sentence, which the person or the model is told; and the
+// words of the reply that say the agent's work goes on with nothing doing
+// it, or "".
 func (s *Set) AskCheck(in AskCheckInput) SideRequest {
 	var list []string
 	for _, a := range in.Asks {
@@ -347,10 +355,17 @@ func (s *Set) AskCheck(in AskCheckInput) SideRequest {
 		}
 		list = append(list, item)
 	}
+	var beside []string
+	for _, b := range in.Beside {
+		beside = append(beside, "- "+oneLine(b, maxQuote))
+	}
 	vals := values{
 		"asks":         strings.Join(list, "\n\n"),
+		"beside":       strings.Join(beside, "\n"),
 		"conversation": strings.TrimSpace(in.Conversation),
 	}
+	vals.flag("no_asks", vals["asks"] == "")
+	vals.flag("no_beside", vals["beside"] == "")
 	vals.flag("no_conversation", vals["conversation"] == "")
 	return SideRequest{
 		System: s.fill(textAskCheck, nil),

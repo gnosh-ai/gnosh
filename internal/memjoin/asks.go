@@ -33,9 +33,11 @@ import (
 // is still pressed. An ask is answered (it asked for nothing to be done),
 // done (the conversation shows it), in progress (it waits on something), or
 // not done: then the agent is sent back to it, at most twice in a row. The
-// session's file keeps which todos are its asks (metaAsks), so a session
-// opened again knows them; mem keeps the todos, with their words, so a pop
-// that took a message out of the model's view loses nothing of it.
+// same request reads the reply the turn would end on for work it says goes
+// on with nothing doing it (goeson.go). The session's file keeps which
+// todos are its asks (metaAsks), so a session opened again knows them; mem
+// keeps the todos, with their words, so a pop that took a message out of
+// the model's view loses nothing of it.
 //
 // Pressed is what the session's own work while the person is away takes
 // first, and what keeps that work from resting longer each time (the
@@ -361,12 +363,14 @@ type askJudged struct {
 }
 
 // asksDecide checks, as a turn would end, every ask the turn touched, in
-// one side request, and does what each verdict says. A turn that touched
-// none costs nothing. A prompt the person typed that waits for its turn
-// comes first: the check waits for the end of that turn, and so does a
-// send-back the check would make. A check that cannot run sends nobody
-// back; the asks stay due.
-func (j *join) asksDecide(ctx context.Context, _ agent.TurnEnd) (agent.Verdict, error) {
+// one side request, and does what each verdict says; when none of them
+// sends the agent back, the reply is held to the work it says goes on
+// (goeson.go). A turn that touched no ask costs nothing, unless it was held
+// so before. A prompt the person typed that waits for its turn comes first:
+// the check waits for the end of that turn, and so does a send-back the
+// check would make. A check that cannot run sends nobody back; the asks
+// stay due.
+func (j *join) asksDecide(ctx context.Context, te agent.TurnEnd) (agent.Verdict, error) {
 	end := agent.Verdict{Action: agent.End}
 	if j.planMode() {
 		return end, nil
@@ -378,13 +382,23 @@ func (j *join) asksDecide(ctx context.Context, _ agent.TurnEnd) (agent.Verdict, 
 			due = append(due, r)
 		}
 	}
+	held := j.turn.word.held
 	j.mu.Unlock()
-	if len(due) == 0 {
+	if len(due) == 0 && !held {
 		return end, nil
 	}
 	a := j.theAgent()
 	if a == nil || typedWaiting(a) {
 		return end, nil
+	}
+	if len(due) == 0 {
+		// The turn goes on at its reply's word, and none of the person's
+		// asks is due: the reply alone is checked.
+		_, words, err := j.checkAsks(ctx, a, nil)
+		if err != nil {
+			return end, ctx.Err()
+		}
+		return j.holdToWord(j.wordOf(a, te.Text, words), words), nil
 	}
 	client, err := j.vms.Get()
 	if err != nil {
@@ -418,7 +432,7 @@ func (j *join) asksDecide(ctx context.Context, _ agent.TurnEnd) (agent.Verdict, 
 		j.show()
 		return end, nil
 	}
-	verdicts, err := j.checkAsks(ctx, a, judged)
+	verdicts, words, err := j.checkAsks(ctx, a, judged)
 	if err != nil {
 		if ctx.Err() != nil {
 			return agent.Verdict{}, ctx.Err()
@@ -436,7 +450,15 @@ func (j *join) asksDecide(ctx context.Context, _ agent.TurnEnd) (agent.Verdict, 
 			}
 		}
 	}
-	return j.applyVerdicts(ctx, client, a, judged, verdicts), nil
+	how := j.wordOf(a, te.Text, words)
+	v := j.applyVerdicts(ctx, client, a, judged, verdicts, how == wordHeld)
+	if v.Action == agent.End {
+		return j.holdToWord(how, words), nil
+	}
+	if how == wordHeld {
+		j.wentOn()
+	}
+	return v, nil
 }
 
 // typedWaiting reports whether a prompt the person typed waits for its
@@ -465,25 +487,36 @@ func askNames(asks []askRecord) string {
 	return strings.Join(names, ", ")
 }
 
-// checkAsks asks a model about the asks judged: one request, with each
-// ask, what mem shows of it, and the end of the whole conversation, the
+// checkAsks asks a model about the asks judged, and about the reply the
+// turn would end on: one request, with each ask, what mem shows of it, what
+// runs beside the conversation, and the end of the whole conversation, the
 // work of popped todos included. It returns a verdict for each ask it
-// answered about.
-func (j *join) checkAsks(ctx context.Context, a *agent.Agent, judged []askJudged) (map[string]askVerdict, error) {
+// answered about, and the words of the reply that say work goes on which
+// nothing is doing.
+func (j *join) checkAsks(ctx context.Context, a *agent.Agent, judged []askJudged) (map[string]askVerdict, string, error) {
 	shown := make([]prompt.AskShown, len(judged))
 	for i, x := range judged {
 		shown[i] = prompt.AskShown{Name: x.rec.Name, Words: x.rec.Words, When: x.rec.when(), Mem: x.state.Show}
 	}
-	req := j.texts.AskCheck(prompt.AskCheckInput{Asks: shown, Conversation: shownTo(layout(j.ts.Entries(), j.id))})
+	var beside []string
+	if j.s.Beside != nil {
+		beside = j.s.Beside()
+	}
+	req := j.texts.AskCheck(prompt.AskCheckInput{Asks: shown, Beside: beside, Conversation: shownTo(layout(j.ts.Entries(), j.id))})
 	zero := 0.0
 	res, err := a.Side(ctx, agent.SideRequest{
 		Purpose: "ask-check", System: req.System, Prompt: req.Prompt,
-		MaxTokens: min(200+120*len(judged), 1200), Temperature: &zero,
+		MaxTokens: min(300+120*len(judged), 1300), Temperature: &zero,
 	})
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return readVerdicts(res.Text, judged)
+	words := goesOnOf(res.Text, beside)
+	if len(judged) == 0 {
+		return nil, words, nil
+	}
+	verdicts, err := readVerdicts(res.Text, judged)
+	return verdicts, words, err
 }
 
 // askVerdict is what the check said of one ask.
@@ -564,7 +597,10 @@ func verdictWord(s string) string {
 // maxTries-th time it is found not done since the person last typed, it is
 // set aside, and the person is told in a line. A close of the agent's that
 // the check finds not done, or in progress, is reopened with what it found.
-func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent.Agent, judged []askJudged, verdicts map[string]askVerdict) agent.Verdict {
+// With goesOn the turn goes on whatever becomes of the asks, at its reply's
+// word (goeson.go): an ask not done by then is no try that failed, and one
+// that stays open is checked again as the next stretch of the turn ends.
+func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent.Agent, judged []askJudged, verdicts map[string]askVerdict, goesOn bool) agent.Verdict {
 	var (
 		missing []prompt.AskMissing
 		lines   []string
@@ -612,7 +648,7 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 			if !open {
 				wrote = j.reopenAsk(ctx, client, x, "in progress: "+v.reason) || wrote
 			}
-			r.Due, r.Closed, r.Waits, r.Found = false, false, true, "in progress: "+v.reason
+			r.Due, r.Closed, r.Waits, r.Found = goesOn, false, true, "in progress: "+v.reason
 			delete(back, r.Name)
 			changed = append(changed, r)
 		case verdictNotDone:
@@ -620,7 +656,9 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 				wrote = j.reopenAsk(ctx, client, x, v.reason) || wrote
 			}
 			r.Closed, r.Waits, r.Found = false, false, "not done: "+v.reason
-			r.Tries++
+			if !goesOn {
+				r.Tries++
+			}
 			switch {
 			case r.Tries >= maxTries:
 				// Set aside: no send-back, and the session's own work no
@@ -635,7 +673,7 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 				missing = append(missing, prompt.AskMissing{Name: r.Name, Words: r.Words, Reason: v.reason})
 			default:
 				// This turn sent the agent back to it twice already.
-				r.Due = false
+				r.Due = goesOn
 			}
 			changed = append(changed, r)
 		}

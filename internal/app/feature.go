@@ -374,6 +374,13 @@ type Session struct {
 	// exit code. Nil for a sub-agent.
 	RunProbe func(ctx context.Context, command string) (out string, code int, refused string, err error)
 
+	// Beside lists, in words, what runs beside the conversation as it
+	// stands, and so goes on when a turn ends: the commands in the
+	// background, Monitors among them, the sub-agents in the background, and
+	// the prompts that are scheduled, with when each comes next. Nil for a
+	// sub-agent.
+	Beside func() []string
+
 	// Status sets a named fact for the front end's status line: "frame",
 	// the frame the session is in; "goal", the goal it works towards. An
 	// empty value takes the fact off. It may be called from any goroutine

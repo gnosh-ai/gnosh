@@ -172,8 +172,12 @@ var budgets = map[string]int{
 	textGoalJudge:   560,
 	// (The check of the person's open messages, one request for all that a
 	// turn touched, on the side requests' own slot: four verdicts where the
-	// goal judge has two. 12 December 2026.)
-	textAskCheck: 440,
+	// goal judge has two. 12 December 2026. Grew on 15 December by the
+	// second thing it is asked, which words of the last reply say that work
+	// goes on and what is doing it, item 447: of 48 invented replies a small
+	// model read all rightly with this wording, and an older one 41 and 42
+	// of 45, where with the question in two sentences it read 35.)
+	textAskCheck: 750,
 	// (Sent with every look, on the side requests' own slot, where a
 	// server that keeps it reads it once. Grew by the session that only
 	// waits: 8 December 2026. On 13 December its own "next" gave way to

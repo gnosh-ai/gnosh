@@ -8473,3 +8473,98 @@ or kept with the reason said (27).
     wheel scrolls it, a drag and c put their text on the terminal's
     clipboard with set-clipboard as tmux ships it, t puts the answer's row
     under the top of tmux's copy mode, and q gives the keys back.
+
+447. **A reply that tells the person that work goes on is held to it; and a
+    session that sits idle says above the prompt box when it goes on by
+    itself.** Jae, 15 December 2026, of his chat on a machine at home: "ssh
+    studio said it was continuing work but i saw nothing in the UX", and
+    then "i had to make it continue". He had asked it something in the
+    middle of long work. The reply answered him and ended by saying that
+    the work went on meanwhile, and what came next; with it the turn ended,
+    and nothing ran. He asked whether it was working, and his message after
+    that one set it going. The code has two causes. A turn ends with the
+    reply that calls no tool, whatever that reply says: the check of item
+    435 looked at his question alone, and found it answered. And the
+    session's own work, which would have gone on, rests five minutes after
+    a turn of the person's (item 414); each message of his began the five
+    minutes anew; the interface, which did not know of the rest, called
+    only each time the option's time had gone by, so that the work began up
+    to that much later still; and all that the screen said of it was
+    "idle", one word among the dozen of the status line. His wish for such
+    work had both halves from the first (26 November): "i don't want the
+    studio to be idle for long", and "i want to see that in the prompt or
+    sidebar too". The rulings:
+    - *Held to its word.* The check that every turn of the person's ends
+      with (item 435) is asked one thing more in the same request: which
+      words of the last reply tell them that the agent is still at work
+      after it, or will be again, without another word from them; what that
+      work is; and which of the things that run beside the conversation is
+      doing it. It is shown those: the commands in the background, Monitors
+      among them, the sub-agents there, and the prompts that are scheduled,
+      with when each comes next (`Session.Beside`). With such words, and
+      nothing on the list doing that work, the turn does not end: the model
+      is sent back (`goes-on`) to go on with it now, to set up now what is
+      to come later by itself, or, where the work waits for the person or
+      they did not ask for it, to tell them that it has stopped. The reply
+      after that is read the same way, though no message of theirs may be
+      open by then, so that work with no end goes on for as long as its
+      replies say so, with the checkpoint's question every tenth time in a
+      row whether there is a reason to stop. A model that says so again and
+      calls no tool is sent back twice in a row; then the turn ends, and the
+      person is told in a line that the work has stopped, whatever the
+      reply says.
+    - *An order that is long work itself* is found not done after each
+      stretch of it. By item 435 it was set aside at the third, with "Still
+      not done after three tries … It waits for you" told to the person,
+      which over work that goes on would be one more line that is not so.
+      While the turn goes on at its reply's word, an order not done is no
+      try that failed, and it is checked as each stretch ends, so that the
+      last one closes it.
+    - *What the code holds the check to.* The words are looked for in the
+      reply (three in a row of them, marks and case passed over), and what
+      is named as doing the work is looked for on the list: words the reply
+      does not hold send nobody back, and a thing that is not on the list
+      does nothing.
+    - *What is not held.* A question that is answered, with nothing said of
+      work, ends as before and starts none (his wish of 8 December, item
+      435); so does a reply that says that it waits, offers, or has
+      stopped. A turn of the session's own work is followed by the next by
+      itself, and one that something in the background woke is kept to its
+      own work (item 436). Under /loop the next prompt is the work going on.
+    - *Shown.* While a session with the awayAfter option sits idle, the
+      place of the line that says what gnosh is doing says "idle · goes on
+      by itself at 12:41", by the machine's clock, with "UTC" after it on a
+      machine that keeps that. The session tells the interface until when
+      its own work rests (`AwayRest`), and the interface calls it as the
+      rest is over, at the time that the line named. The line does not
+      count down: its first cut did, by the minute, and wrote to the
+      terminal each time, by which the list of chats his login shows (tmux's
+      window_activity) would have called every idle chat active.
+    The question to the check was tried on invented replies, 12 and then 17
+    that promise work nothing is doing and the rest that do not, each
+    judged by itself by two small hosted models with no thinking, since no
+    session can reach the machines at home. Asked in two sentences, the
+    newer read 44 of 45 rightly and the older 35, with nine false alarms:
+    it took the work of a service, or of a job on the list, for a promise.
+    As it is asked now, the work named before what does it, the newer read
+    all 48 rightly, and the older 41 and 42 of 45 in two runs: one false
+    alarm, and else promises it let stand because some other job was on
+    the list, which leaves the turn as it was before this item. It was the
+    older one
+    that copied the words of an earlier reply, which the code's own look
+    turned down. On the old code the test of his case ends after the reply
+    with the work not done.
+    Weighed against: a sentence in the system prompt that the work stops
+    with the reply (the model's server would read every open conversation
+    again at the update, and item 435 put a check in the place of such a
+    sentence, which had not been enough); the session's own work begun at
+    once in place of the turn going on (it wants the awayAfter option, and
+    its prompt forbids what the person's own order may allow); and a
+    shorter rest after a turn of the person's, which is his own word of 6
+    and 8 December.
+    Not done: with mem off and in plan mode there is no check, and nothing
+    holds the reply. The person's next message joins a turn that goes on so
+    as it joins any turn at work, between two rounds (item 419), and does
+    not stop it. What a small model does not see stays unsaid by anything
+    but the idle line. The check's instructions grew by some 300 tokens,
+    and each stretch of a turn that is held so ends with a check of its own.

@@ -432,6 +432,9 @@ func (j *join) count(e agent.Entry) {
 	case agent.EntryPrompt:
 		j.turn.prompt(e)
 	case agent.EntryResult:
+		if !e.Denied && !e.Interrupted {
+			j.turn.calls++
+		}
 		if e.ToolName == gnovmtools.RunToolName {
 			delete(j.inflight, e.ToolUseID)
 			j.turn.result(e)
