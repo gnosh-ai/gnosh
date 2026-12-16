@@ -247,8 +247,9 @@ func TestBinaryInTmux(t *testing.T) {
 
 // A prompt given on the command line is the session's first prompt in the
 // full interface too: it is sent as if it had been typed, and the session
-// stays open afterwards. Up in an empty box reaches the prompts sent
-// before, those of the folder's earlier sessions among them.
+// stays open afterwards. Up in an empty box walks the session's own prompts
+// and goes no further, and Ctrl+R finds those of the folder's earlier
+// sessions too (spec/DECISIONS.md item 429).
 func TestBinaryInTmuxWithAPrompt(t *testing.T) {
 	w := apptest.NewWorld(t,
 		apptest.Reply{Text: "Noted."},
@@ -261,8 +262,15 @@ func TestBinaryInTmuxWithAPrompt(t *testing.T) {
 	p := openPane(t, w, "what is 2+2?")
 	p.see("GNOSH", "> what is 2+2?", "The answer is 4.", "done in", "idle")
 	p.send("", "Up", "Up")
-	p.see("> a prompt of an earlier session")
-	p.send("", "C-u")
+	p.until("Up has put the session's prompt in the box", func() bool { return strings.Count(p.screen(), "> what is 2+2?") == 2 })
+	if strings.Contains(p.screen(), "a prompt of an earlier session") {
+		t.Errorf("Up went on into an earlier session:\n%s", p.screen())
+	}
+	p.send("", "C-u", "C-r")
+	p.send("earlier")
+	p.see("a prompt of an earlier session")
+	p.send("", "C-c")
+	p.until("the search is left", func() bool { return !strings.Contains(p.screen(), "a prompt of an earlier session") })
 	p.send("and 3+3?", "Enter")
 	p.see("> and 3+3?", "And that is 6.")
 	p.until("the second turn is over", func() bool { return strings.Count(p.screen(), "done in") == 2 })
@@ -383,17 +391,18 @@ func TestBinaryInTmuxQuestions(t *testing.T) {
 }
 
 // A skill of the person's in the full interface: typing its name runs it,
-// the name completes with Tab, and /skills says where it came from.
+// the name completes with Tab (after gnosh's own commands that begin the
+// same way: /sh is /show), and /skills lists it.
 func TestBinaryInTmuxSkill(t *testing.T) {
 	w := apptest.NewWorld(t, apptest.Reply{Text: "Tagged v1.2 at abc123."})
 	asksAnswered(w)
 	path := w.Write(w.ConfigDir()+"/skills/ship/SKILL.md", "---\ndescription: Ships a release.\nargument-hint: \"[tag]\"\narguments: [tag]\n---\n\nTag the release $tag and say which commit it is.\n")
 	p := openPane(t, w)
 	p.see("GNOSH", "idle")
-	p.send("/sh", "Tab")
+	p.send("/shi", "Tab")
 	p.see(" /ship")
 	p.send(" v1.2", "Enter")
-	p.see("> /ship v1.2", "The skill ship is in front of the model", "Tagged v1.2 at abc123.", "done in")
+	p.see("> /ship v1.2", "The skill ship is in front of the model", "("+path+")", "Tagged v1.2 at abc123.", "done in")
 	if os.Getenv("GNOSH_UI_SHOW") != "" {
 		t.Logf("after the skill, tmux shows:\n%s", p.screen())
 	}
@@ -405,7 +414,9 @@ func TestBinaryInTmuxSkill(t *testing.T) {
 		t.Errorf("the model was not sent the skill with its argument:\n%s", last)
 	}
 	p.send("/skills", "Enter")
-	p.see("/ship [tag]  Ships a release.", path)
+	p.see("> 1. /ship  on  you type /ship, and the model may load it · Ships a release.")
+	p.send("", "Escape")
+	p.until("the list is closed", func() bool { return !strings.Contains(p.screen(), "> 1. /ship") })
 	p.send("", "C-d", "C-d")
 	p.see("gnosh ended with 0")
 	checkSession(t, w)
@@ -433,7 +444,7 @@ func TestBinaryInTmuxRewind(t *testing.T) {
 	p.send("", "Escape")
 	p.see("Go back to before which prompt?", "Never mind")
 	p.send("", "Enter") // the newest prompt is first in the list
-	p.see("Go back to before: the second prompt", "not restored")
+	p.see("Go back to before: the second prompt", "> 1. Go back, the conversation only", "the files stay as they are")
 	if os.Getenv("GNOSH_UI_SHOW") != "" {
 		t.Logf("before going back, tmux shows:\n%s", p.screen())
 	}
