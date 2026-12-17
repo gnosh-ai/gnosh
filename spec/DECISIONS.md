@@ -8732,3 +8732,122 @@ or kept with the reason said (27).
     not answer got that said first. Not timed on a machine of his: by the 40
     tokens a second measured there, the thought before the first word is some
     thirteen seconds at most, after two or three of reading.
+
+450. **A message about how something looks or moves is not done until the
+    agent has looked at the result; and what moves is shown to it as
+    moments.** Jae, 16 December 2026, of a chat on a machine at home: "I have
+    repeatedly asked [it] to make the animations more realistic, but none of
+    them are. don't look at the content of the prompts but I want you to
+    figure out what is wrong with gnosh or is it the model?" Read from the
+    code, since that machine is not to be reached. The check of the person's
+    messages (item 435) took "an edit or a write of what it needs" as showing
+    a message done. For a message that asks for a change in how something
+    looks, an edit shows that something was changed and nothing of how it
+    looks now: a model that changed some numbers and said the result was
+    better had gnosh tell the person "Done", of a result that nobody, model or
+    program, had looked at, and the next try began as blind as the last. And
+    a model that did look saw little. Of a GIF a model's server reads the
+    first frame, the moment before anything moves, and Read said so only of a
+    GIF it had shrunk; a video was refused as "a binary file", with the advice
+    to look at it with file, xxd or strings. The rulings:
+    - *gnosh counts what the agent saw.* With each message the check judges
+      stand the pictures the agent's tools showed it since the person typed
+      it, and how many of them came after its last command, edit, write or
+      sub-agent (internal/memjoin/sight.go). A command that only lists or
+      shows, and git's own bookkeeping, is no change, so that an agent that
+      looks at its result and then commits it has still looked; anything
+      unsure is a change, which costs one more look and no false "done".
+      They are counted from the session's own record and not asked of a
+      model, and the check is told to
+      trust the count over the agent's word, as the close review trusts
+      gnosh's lists of files and commands. A result that came with pictures
+      says so in the conversation a judge reads, which is words alone.
+    - *The check's rule.* A message that asks for a change in how something
+      looks or moves is not shown done by an edit or a command. With no
+      picture after the agent's last change it is not done, and the reason
+      sends the agent to make pictures of the result as it is now, several
+      moments of what moves, to read them and to say what they show. Every
+      other message is judged as before, and so is such a message once the
+      agent has looked.
+    - *An agent that cannot look.* A model that takes no pictures cannot,
+      and the check is told that in place of a count; nor can an agent on a
+      machine where no picture of the result can be made. Its message is in
+      progress, waiting on the person, when the reply tells them that nobody
+      has looked at the result, says why, and asks them to look; and not
+      done until it says so: gnosh does not call done what it knows nobody
+      saw.
+    - *Read shows a GIF as moments.* A GIF of more than one frame goes on as
+      one picture of up to nine of its frames, the first and the last among
+      them and the others spread evenly over its length, side by side in
+      their order, each as a viewer of the GIF sees it at that moment (its
+      frames laid over one another, cleared and put back as each says), with
+      its time under it; the line beside the picture gives the frames, the
+      length and the times (internal/tools/fstools/moments.go). One picture
+      and not nine, because a model's tokens grow with its pictures and their
+      order then needs no telling. It is decoded with Go's own image/gif, so
+      no new program is trusted with a file, and one frame at a time, so
+      that what is held is the picture as it stands and one frame, however
+      many there are. A frame costs its own part of the picture and never
+      the whole: a small file of thousands of one-pixel frames on a very
+      large picture, each to be taken back after it is shown, would else
+      have moved hundreds of gigabytes. A GIF of more than 4,000 frames or
+      250 million pixels in all, which is some five seconds of decoding, and
+      one cut short, goes on as its first frame, and Read says that it shows
+      no more; so it does of an animated PNG and an animated WebP.
+    - *A video is refused with the way to look at it.* Go decodes none, and
+      Read runs no decoder of somebody else's on a file it was only asked to
+      read: a crafted file would reach that program outside the person's
+      permissions. The refusal says what the file is (MP4, QuickTime, WebM
+      or Matroska, AVI, MPEG: told by how it begins, and by its name only
+      where the beginning does not speak against it, so that a TypeScript
+      file in UTF-16 is no MPEG stream) and gives
+      the one command that makes a picture of twelve moments of it with
+      ffmpeg, which the agent runs as any other command.
+    Weighed against: a sentence in the system prompt that tells the agent to
+    look at what it renders (every open conversation would be read again by
+    its model server, and a sentence is what a model passes over: the check
+    holds it to the look when one is owed); the same rule in the close review
+    of todos (two judges with one rule raise twice the false alarms, and the
+    check of the message is the one whose outcome the person is told);
+    asking a model whether the agent looked (it can be counted); showing the
+    judge the pictures (the same model's eyes a second time, and their tokens
+    on the side requests' slot); and making the picture of a video's moments
+    inside Read (above).
+    What it costs: a line with each message in the check's request, some 230
+    tokens more of instructions (read once by a server that keeps them), and,
+    for an agent that did not look, one more stretch of the turn in which it
+    does. A model with poor eyes still judges poorly: gnosh sees to it that
+    the agent looks, not that it sees well, and whether a result is realistic
+    stays the person's to say.
+    Tried on two small hosted models with invented conversations, since the
+    machine it was said of is not to be reached. With the old wording nine of
+    ten judgements of an agent that had changed a file and looked at nothing
+    were "done" ("ran the simulation and generated the output animation,
+    showing the work completed"). With the new one seventeen of eighteen
+    judgements of such messages were right: not done with no look or with a
+    look before the change only, done with a look after it, in progress for
+    a model without eyes that says so. The one that was not: an agent with
+    no means to make a picture, which said so and asked the person to look,
+    was found not done by the older of the two models, where in progress was
+    wanted; such an agent is sent back, and its message set aside for the
+    person at the third time. Of 26 judgements of other messages (a typo, a
+    rename, a question, a flag, a commit, frames to copy, a video's bitrate
+    in a settings file) none was held to the pictures, and 25 were as before
+    (the one that was not took the test's own folder for the project's). The
+    rule is put as three cases, by the count and the reply, because the
+    older model read two of them wrongly when they were put as exceptions.
+    Not covered: a todo closed inside the work, where the close review still
+    takes an edit; what a sub-agent looked at, whose pictures are its own;
+    sound; and what the pictures show, which is the model's to see. Tests:
+    internal/memjoin/sight_test.go (his case: the check is told "none" after
+    the edit, the agent is sent back, and "1, 1 of them after its last command
+    or edit" after the look; the count in twelve orders of looking and
+    changing; the mark in the conversation), internal/tools/fstools/
+    moments_test.go (twelve frames as nine moments in their order with their
+    times; frames that cover a part, are cleared and are put back; a GIF of
+    one frame; one too large; one cut short, cut at every byte; two thousand
+    one-pixel frames on a large picture, within a time; an animated PNG; a
+    video by its first bytes and by its name, with a path the shell must
+    quote; a TypeScript file in UTF-16). Two other sessions read the change
+    before it went in, and found the frames that cost the whole picture and
+    the TypeScript file.

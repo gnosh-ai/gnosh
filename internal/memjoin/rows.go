@@ -70,6 +70,10 @@ type event struct {
 	exit     int
 	hasExit  bool
 
+	// pictures is how many pictures the call's result holds: what the tool
+	// showed the model.
+	pictures int
+
 	// frame is the todo of a push or a pop, and id then the call that made
 	// it.
 	frame string
@@ -146,6 +150,7 @@ func layout(entries []transcript.Entry, session string) []event {
 				if a, ok := answers[u.ID]; ok {
 					ev.answered, ev.failed = true, a.block.IsError
 					ev.text = core.TextOf(a.block.Content)
+					ev.pictures = picturesIn(a.block.Content)
 					ev.exit, ev.hasExit = a.exit, a.has
 				}
 				out = append(out, ev)
@@ -457,7 +462,7 @@ func written(events []event, c clips) string {
 			case e.failed:
 				b.WriteString("the tool failed: " + under(clipText(e.text, c.result)) + "\n")
 			default:
-				b.WriteString("the tool returned: " + under(clipText(e.text, c.result)) + "\n")
+				b.WriteString("the tool returned" + withPictures(e.pictures) + ": " + under(clipText(e.text, c.result)) + "\n")
 			}
 		}
 	}

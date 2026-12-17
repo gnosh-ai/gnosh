@@ -1,6 +1,6 @@
 Tools. The model reaches the machine only through tools, and every call passes the hooks and the permission rules.
 
-- **Files:** Read, Write, Edit, Glob, Grep. An edit to a file the model has not read is refused.
+- **Files:** Read, Write, Edit, Glob, Grep. An edit to a file the model has not read is refused. Read shows the model a picture, and a GIF as several moments of it in one picture.
 - **Commands:** Bash, in the foreground or the background; Monitor watches what one prints, and TaskStop stops one. In a session, a foreground command that sleeps a minute or more is refused. With the option `noLocalBuilds`, builds and tests are refused on this machine and belong on another.
 - **Other machines:** the ones under `hosts` in gnosh.json, named in a Bash call. gnosh does the ssh itself.
 - **The web:** WebFetch reads a page. WebSearch asks the SearXNG server the option `webSearchUrl` names; without one there is no such tool.

@@ -1229,6 +1229,23 @@ question; the 512 tokens such a reply is thought about, only where that
 costs the server nothing, and never when an order goes with it; `/btw`; and
 the tests, one of which holds what the pages name against the program.
 
+On 16 December 2026, from his MacBook, of a chat on a machine at home:
+
+> I have repeatedly asked [...] to make the animations more realistic, but none of them are. don't look at the content of the prompts but I want you to figure out what is wrong with gnosh or is it the model?
+
+Set: a message about how something looks or moves is not done until the
+agent has looked at the result, and what moves is shown to it as moments
+(`spec/DECISIONS.md` item 450). His: the question, gnosh or the model, and
+that it be answered without reading his chat. Claude's own: the finding,
+read from the code (the check of his messages took an edit as showing such a
+message done, and Read showed a model the first frame of a GIF and nothing of
+a video); that gnosh counts the pictures the agent was shown and does not ask
+a model whether it looked; the check's rule and its words; what becomes of a
+model that takes no pictures; the picture of moments, its nine frames, their
+order and the times under them; that a video is refused with a command and
+not decoded inside Read; and the tests, with the trial of the wording on
+invented conversations.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

@@ -219,10 +219,13 @@ func TestReadTurnsPhotosUpright(t *testing.T) {
 	}
 }
 
-// A GIF is shrunk by its first frame, at that frame's own size: one
-// smaller than the GIF's canvas is not stretched to the canvas's shape.
-// It says only the first frame is shown.
+// A GIF that cannot be shown as moments (moments.go) is shrunk by its first
+// frame, at that frame's own size: one smaller than the GIF's canvas is not
+// stretched to the canvas's shape. It says only the first frame is shown.
 func TestReadShrinksAGIFByItsFirstFrame(t *testing.T) {
+	old := gifPixelsMost
+	gifPixelsMost = 1000
+	defer func() { gifPixelsMost = old }()
 	f := newFixture(t, Options{})
 	frame := image.NewPaletted(image.Rect(0, 0, 2000, 500), color.Palette{color.Black, color.White})
 	var b bytes.Buffer
@@ -233,7 +236,7 @@ func TestReadShrinksAGIFByItsFirstFrame(t *testing.T) {
 	}
 	p := f.file("moving.gif", b.String())
 	res := f.run(f.read, in{"file_path": p})
-	mustContain(t, core.TextOf(res.Content), "2000x500, shown shrunk to 1568x392 (PNG", "of a GIF, the first frame only")
+	mustContain(t, core.TextOf(res.Content), "2000x500, shown shrunk to 1568x392 (PNG", "it has 2 frames, which could not be shown as moments here, so only its first frame is shown")
 }
 
 // Pictures are shrunk one at a time; one that waits its turn stops

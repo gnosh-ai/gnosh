@@ -494,15 +494,23 @@ func askNames(asks []askRecord) string {
 // answered about, and the words of the reply that say work goes on which
 // nothing is doing.
 func (j *join) checkAsks(ctx context.Context, a *agent.Agent, judged []askJudged) (map[string]askVerdict, string, error) {
+	events := layout(j.ts.Entries(), j.id)
+	// What the agent looked at since each message, which gnosh counts
+	// itself (sight.go); a model that takes no pictures was shown none.
+	blind := takesNoPictures(a)
 	shown := make([]prompt.AskShown, len(judged))
 	for i, x := range judged {
-		shown[i] = prompt.AskShown{Name: x.rec.Name, Words: x.rec.Words, When: x.rec.when(), Mem: x.state.Show}
+		shown[i] = prompt.AskShown{Name: x.rec.Name, Words: x.rec.Words, When: x.rec.when(), Mem: x.state.Show, Blind: blind}
+		if !blind {
+			s := sightSince(events, x.rec.Words)
+			shown[i].Pictures, shown[i].PicturesAfter = s.pictures, s.after
+		}
 	}
 	var beside []string
 	if j.s.Beside != nil {
 		beside = j.s.Beside()
 	}
-	req := j.texts.AskCheck(prompt.AskCheckInput{Asks: shown, Beside: beside, Conversation: shownTo(layout(j.ts.Entries(), j.id))})
+	req := j.texts.AskCheck(prompt.AskCheckInput{Asks: shown, Beside: beside, Conversation: shownTo(events)})
 	zero := 0.0
 	res, err := a.Side(ctx, agent.SideRequest{
 		Purpose: "ask-check", System: req.System, Prompt: req.Prompt,

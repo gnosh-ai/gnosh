@@ -133,6 +133,12 @@
 // image block after a line of text, up to Options.ReadMaxImageBytes; a
 // PNG, JPEG or GIF longer than 1568 pixels on a side or larger than that
 // is shrunk to fit (shrink.go), and a WebP larger than that is refused.
+// What moves is shown as moments of it (moments.go): a GIF of more than
+// one frame comes back as one picture of up to nine of its frames, side
+// by side in their order with their times; one too large for that, an
+// animated PNG and an animated WebP come back as their first frame, and
+// the line of text says so. A video is refused with what it is and the
+// command that makes such a picture of it.
 // A PDF comes back as its text by pages (pdf.go), a notebook as its cells
 // (notebook.go). allow_large, as Claude Code's Read takes it, reads past
 // the usual limits as far as Options.ReadRoom says the context has room

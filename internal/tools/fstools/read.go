@@ -183,6 +183,11 @@ func (t *readTool) Run(ctx context.Context, call core.ToolCall, env *core.ToolEn
 		// so it may replace it with Write; Edit refuses it on its own.
 		sessionOf(env).saw(loc.real, sighting{info: info, lines: -1, whole: true})
 		hint := "Look at it with a shell command suited to what it is (file, xxd, strings)."
+		if kind := videoKind(head, loc.real); kind != "" && !utf16Mark(head) {
+			// (moments.go: what a video is, and how the agent looks at one.)
+			return refused(failf("%s is a video (%s, %s), which %s does not show. To look at it, make one picture of moments of it with a shell command, and read that picture: %s (twelve moments, two a second: for a longer video make them rarer, as with fps=1/5).",
+				loc.abs, kind, byteSize(info.Size()), o.ReadName, momentsCommand(loc.abs)))
+		}
 		if utf16Mark(head) {
 			hint = "It starts with a UTF-16 byte order mark, so it is probably text in UTF-16: convert it with a shell command (iconv -f UTF-16 -t UTF-8) and read the result."
 		}
@@ -389,6 +394,33 @@ func (t *readTool) readImage(ctx context.Context, env *core.ToolEnv, loc *locati
 	kind := strings.ToUpper(strings.TrimPrefix(media, "image/"))
 	said := fmt.Sprintf("[%s: a %s image, %s.]", loc.abs, kind, byteSize(int64(len(data))))
 	sent, sentMedia := data, media
+	// What moves is shown as moments of it (moments.go): a GIF of more than
+	// one frame, where its frames can all be decoded here.
+	var moving moments
+	showsMoments := false
+	if media == "image/gif" {
+		var merr error
+		if moving, showsMoments, merr = gifMoments(ctx, data, imageEdge, o.ReadMaxImageBytes); merr != nil && ctx.Err() != nil {
+			return core.ToolResult{}, fmt.Errorf("%s of %s stopped: %w", o.ReadName, loc.abs, context.Cause(ctx))
+		}
+	}
+	if showsMoments {
+		sessionOf(env).saw(loc.real, sighting{info: info, sum: &sum, lines: -1, whole: true})
+		said = fmt.Sprintf("[%s: a GIF image, %s, %dx%d, of %d frames over %.2f s. Shown are %d moments of it in one picture (%dx%d, %s, %s), from left to right and from the top down, each with its time under it: %s.]",
+			loc.abs, byteSize(int64(len(data))), moving.fromW, moving.fromH, moving.frames, moving.length, len(moving.times), moving.width, moving.height,
+			strings.ToUpper(strings.TrimPrefix(moving.media, "image/")), byteSize(int64(len(moving.data))), momentTimes(moving.times))
+		res := core.ToolResult{Content: []core.Block{
+			core.Text(said),
+			{Type: core.BlockImage, MediaType: moving.media, Data: moving.data},
+		}}
+		about := map[string]any{"filePath": loc.abs, "type": moving.media, "originalSize": len(data), "frames": moving.frames, "moments": len(moving.times),
+			"dimensions": map[string]any{"originalWidth": moving.fromW, "originalHeight": moving.fromH, "displayWidth": moving.width, "displayHeight": moving.height}}
+		res.Meta = map[string]any{"type": "image", "file": about}
+		if loc.real != loc.abs {
+			res.Meta["realPath"] = loc.real
+		}
+		return res, nil
+	}
 	// Larger than a model takes, or than a model is shown: shrunk
 	// (shrink.go), as Claude Code shrinks it.
 	small, shrank, err := shrinkImage(ctx, data, media, imageEdge, o.ReadMaxImageBytes)
@@ -404,13 +436,18 @@ func (t *readTool) readImage(ctx context.Context, env *core.ToolEnv, loc *locati
 		}
 		said = fmt.Sprintf("[%s: a %s image, %s, %dx%d, shown %s %dx%d (%s, %s).]", loc.abs, kind, byteSize(int64(len(data))),
 			small.fromW, small.fromH, how, small.width, small.height, strings.ToUpper(strings.TrimPrefix(small.media, "image/")), byteSize(int64(len(small.data))))
-		if media == "image/gif" {
-			said = strings.TrimSuffix(said, ".]") + "; of a GIF, the first frame only.]"
-		}
 	case int64(len(data)) > o.ReadMaxImageBytes && err != nil:
 		return tooBig("it could not be shrunk: " + err.Error())
 	case int64(len(data)) > o.ReadMaxImageBytes:
 		return tooBig(o.ReadName + " does not shrink a " + kind + " image")
+	}
+	// A model's server reads the first frame of a moving picture, and so
+	// does Go: the model is told that it sees no more of it.
+	switch {
+	case media == "image/gif" && moving.frames > 1:
+		said = strings.TrimSuffix(said, ".]") + fmt.Sprintf("; it has %d frames, which could not be shown as moments here, so only its first frame is shown.]", moving.frames)
+	case animatedStill(data, media):
+		said = strings.TrimSuffix(said, ".]") + "; it is animated, and only its first frame is shown.]"
 	}
 	sessionOf(env).saw(loc.real, sighting{info: info, sum: &sum, lines: -1, whole: true})
 	res := core.ToolResult{Content: []core.Block{

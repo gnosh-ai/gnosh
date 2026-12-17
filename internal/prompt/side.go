@@ -310,6 +310,26 @@ type AskShown struct {
 	// Mem is what mem shows of its todo: its todos, their results and
 	// thoughts. These are the agent's claims.
 	Mem string
+	// Pictures is how many pictures the agent's tools showed it since the
+	// message was typed, and PicturesAfter how many of them came after its
+	// last command, edit or write: gnosh counts them itself, so they are no
+	// claim (spec/DECISIONS.md item 450). Blind says the agent's model takes
+	// no pictures, so that it was shown none.
+	Pictures, PicturesAfter int
+	Blind                   bool
+}
+
+// seen is what the check is told the agent looked at since a message.
+func (a AskShown) seen() string {
+	switch {
+	case a.Blind:
+		return "none: its model takes no pictures"
+	case a.Pictures == 0:
+		return "none"
+	case a.PicturesAfter == 0:
+		return strconv.Itoa(a.Pictures) + ", none of them after its last command or edit"
+	}
+	return strconv.Itoa(a.Pictures) + ", " + strconv.Itoa(a.PicturesAfter) + " of them after its last command or edit"
 }
 
 // AskCheckInput is what the check of the person's open messages is shown
@@ -353,6 +373,7 @@ func (s *Set) AskCheck(in AskCheckInput) SideRequest {
 		if mem := Indented(clipChars(strings.TrimSpace(a.Mem), maxAskCheckMem)); mem != "" {
 			item += "\nWhat the agent's memory says of it:\n" + mem
 		}
+		item += "\nPictures the agent's tools showed it since, which gnosh counted: " + a.seen()
 		list = append(list, item)
 	}
 	var beside []string

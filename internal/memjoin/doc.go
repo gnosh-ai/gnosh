@@ -177,8 +177,12 @@
 // the work ends), none when it touched none. Answered and done are closed;
 // in progress stays open; not done sends the agent back to it, at most
 // twice in a row, and the third time since the person last typed sets it
-// aside with a line for them. A prompt the person typed that waits for its
-// turn comes first. In plan mode none of them sends anything.
+// aside with a line for them. With each ask the check is told how many
+// pictures the agent's tools showed it since, and how many after its last
+// change, which gnosh counts itself (sight.go): an ask about how something
+// looks or moves is not done while nobody has looked at the result. A
+// prompt the person typed that waits for its turn comes first. In plan
+// mode none of them sends anything.
 //
 // RepeatKey and RepeatNudge (IC 8.6). The loop's guard against a model
 // repeating itself compares mem's answers with their numbers blanked, and
