@@ -568,25 +568,30 @@ you cannot open a file of the far machine. So when a turn of yours ends that
 delivered pictures (the `Deliver` tool), gnosh there sends the pictures
 themselves through the terminal, and `gnosh ssh` opens them together with
 your machine's own program (Preview on macOS): nothing is put on a server,
-no port is forwarded, and no key is asked for. They open in front of your
+no port is forwarded, and no key is asked for. An animation plays: Preview
+would show its frames as stills, so on macOS it opens in your browser, on a
+page with the turn's other pictures. All of them open in front of your
 windows when you pressed a key in that session within the last minute and
 have nothing half typed there, and otherwise behind them, with a desktop
 notice. `/show` sends them again, or at
 once while a turn still runs; where none was delivered, it sends those the
-model looked at last. `/show all` sends the newest twenty, and `/show` with a
+model looked at last (an animation as it moves, where the model was shown
+stills of it). `/show all` sends the newest twenty, and `/show` with a
 name or a path that one. Turns that a schedule, a `/loop` or something in the
 background began send nothing by themselves, and with
 `"options": {"showPictures": false}` only `/show` does. A picture of more
-than 2560 pixels on a side or 2 MB is made smaller first (a GIF and a WebP go
-as they are, up to 8 MB). Inside tmux they come through only while gnosh's
-pane is on your screen; gnosh says so when it is not, and `/show` sends them
-once you are back.
+than 2560 pixels on a side or 2 MB is made smaller first. A WebP and an
+animation go as they are, up to 8 MB; a larger GIF goes as its first frame,
+and gnosh says so, with the address that plays it. Inside tmux pictures come
+through only while gnosh's pane is on your screen; gnosh says so when it is
+not, and `/show` sends them once you are back.
 
 `gnosh ssh` keeps what comes for a day, in a folder of its own that only you
 can read (`~/Library/Caches/gnosh/pictures`, or `~/.cache/gnosh/pictures`).
 It opens only what is a PNG, JPEG, GIF or WebP by its contents, of 268
 million pixels at most, under a name and an ending it gives the file itself,
-and no more than sixty in a minute.
+and no more than sixty in a minute. The page an animation plays on is its own
+too: there is no script on it, and it loads nothing but those files.
 What runs on the far side can put pictures on your screen this way, as it can
 put words in your terminal, and nothing else; it is not told whether they
 were opened. Where you do not want that of a machine, reach it with plain ssh

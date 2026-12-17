@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -38,6 +39,9 @@ import (
 // which also opens what the model has only looked at. Where gnosh runs on
 // the person's own machine, /show opens them with the same viewer, and
 // nothing goes by itself: the file is theirs to open.
+//
+// An animation goes whole, so that it moves there too (item 451), and where
+// it is too large for that the person is told that they see a still of it.
 //
 // The far side never learns whether they were opened: gnosh ssh has no way
 // to say so, and an older one, or plain ssh, passes the sequence on to a
@@ -81,6 +85,9 @@ type sessionPicture struct {
 	// path is empty for one that came without a file.
 	path string
 	data []byte
+	// moments says that data is moments of an animation, side by side, as
+	// Read shows a model one (item 450). The file at path is the animation.
+	moments bool
 	// delivered says the agent handed it over, under a label.
 	delivered bool
 	// turn is the turn it belongs to, and at its place in the session.
@@ -189,9 +196,10 @@ func (l *live) pictures() (delivered, looked []sessionPicture) {
 					if path, _ := file["filePath"].(string); path != "" {
 						p.name, p.path = filepath.Base(path), path
 					}
+					_, p.moments = file["moments"]
 				}
 				if n > 1 {
-					p.name, p.path = fmt.Sprintf("%s %d", p.name, n), ""
+					p.name, p.path, p.moments = fmt.Sprintf("%s %d", p.name, n), "", false
 				}
 				looked = append(looked, p)
 			}
@@ -257,41 +265,95 @@ func ofTurn(ps []sessionPicture, turn string) []sessionPicture {
 	return once(out)
 }
 
-// load reads the picture, if the model's copy of it is not at hand.
-func (p *sessionPicture) load() error {
+// load reads the picture, if the model's copy of it is not at hand. Of an
+// animation the model's copy is a still, and the person gets the animation
+// while they can (whole). still says of one they cannot get what they get
+// in its place, and why; it is empty for everything else.
+func (p *sessionPicture) load(most int) (still string, err error) {
 	if p.data == nil {
-		info, err := os.Stat(p.path)
-		switch {
-		case errors.Is(err, fs.ErrNotExist):
-			return errors.New("its file is gone")
-		case err != nil:
-			return err
-		case !info.Mode().IsRegular():
-			return errors.New("it is not a file")
-		case info.Size() > showFileMost:
-			return fmt.Errorf("its file is larger than %d MiB", showFileMost>>20)
-		}
-		if p.data, err = os.ReadFile(p.path); err != nil {
-			return err
-		}
+		p.data, err = readPicture(p.path)
+	} else if p.path != "" {
+		still = p.whole(most)
+	}
+	if err != nil {
+		return "", err
 	}
 	if _, ok := picture.Kind(p.data); !ok {
-		return errors.New("it is " + picture.NotTaken)
+		return "", errors.New("it is " + picture.NotTaken)
 	}
-	return nil
+	return still, nil
+}
+
+// readPicture reads the file at path for the person to see.
+func readPicture(path string) ([]byte, error) {
+	info, err := os.Stat(path)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil, errors.New("its file is gone")
+	case err != nil:
+		return nil, err
+	case !info.Mode().IsRegular():
+		return nil, errors.New("it is not a file")
+	case info.Size() > showFileMost:
+		return nil, fmt.Errorf("its file is larger than %d MiB", showFileMost>>20)
+	}
+	return os.ReadFile(path)
+}
+
+// whole puts an animation in the place of what the model was shown of it.
+// That is a still, moments of it side by side or its first frame (Read,
+// item 450): enough for a model to judge the motion by, while a person who
+// asks to see it wants to see it move. It is the file that moves, as it is
+// now, while it is an animation still and of at most most bytes. Otherwise
+// what the model was shown stays, and still says so.
+func (p *sessionPicture) whole(most int) (still string) {
+	data, err := readPicture(p.path)
+	moves := err == nil && picture.Moves(data)
+	switch {
+	case moves && len(data) <= most:
+		p.data = data
+		return ""
+	case moves:
+		err = tooLarge(len(data), most)
+	case !p.moments:
+		return "" // (A still, for all that is known of it.)
+	case err == nil:
+		err = errors.New("its file holds another picture now")
+	}
+	if p.moments {
+		return "the moments of it that the model was shown: " + err.Error()
+	}
+	return "its first frame: " + err.Error()
+}
+
+// tooLarge says why an animation of size bytes does not go as it is.
+func tooLarge(size, most int) error {
+	return fmt.Errorf("whole it is %.1f MiB, and the most that goes through is %d MiB", math.Ceil(float64(size)/(1<<20)*10)/10, most>>20)
+}
+
+// playedAt says where the file at path can be seen to move, for an
+// animation that went as a still: the address it was delivered at.
+func (l *live) playedAt(path string) string {
+	for _, d := range l.deliverables() {
+		if path != "" && d.URL != "" && (d.Copy == path || d.Host == "" && d.Path == path) {
+			return " Its address plays it: " + d.URL
+		}
+	}
+	return ""
 }
 
 // fitPicture makes a picture small enough to go through the terminal, when
 // it is not: at most showEdge on a side and showBytes. A WebP, which Go
-// does not decode, goes as it is, and so does a GIF, of which the first
-// frame alone would be left; each up to the most that is taken at the other
-// end. One that cannot be made smaller goes as it is too, if it may.
+// does not decode, goes as it is, and so do a GIF and what else moves, of
+// which the first frame alone would be left; each up to the most that is
+// taken at the other end. One that cannot be made smaller goes as it is too,
+// if it may.
 func fitPicture(ctx context.Context, data []byte) ([]byte, error) {
 	media := picture.Type(data)
 	fits := len(data) <= picture.Most
 	w, h := picture.Size(data)
 	switch {
-	case fits && (media == "image/webp" || media == "image/gif"):
+	case fits && (media == "image/webp" || media == "image/gif" || picture.Moves(data)):
 		return data, nil
 	case media == "image/webp":
 		return nil, fmt.Errorf("a WebP is not made smaller here, and the most that goes through is %d MiB", picture.Most>>20)
@@ -319,10 +381,12 @@ func fitPicture(ctx context.Context, data []byte) ([]byte, error) {
 }
 
 // sendPictures makes pictures ready to go through the terminal, as many as
-// go at once, and says which of them go. left says of each of the others
-// why it does not. An error means that none goes.
-func (l *live) sendPictures(ctx context.Context, ps []sessionPicture, front bool) (show *PictureShow, names, left []string, err error) {
+// go at once, and says which of them go. rest is what else the person is to
+// be told, each on a line of its own: why the others do not go, and which
+// animation went as a still. An error means that none goes.
+func (l *live) sendPictures(ctx context.Context, ps []sessionPicture, front bool) (show *PictureShow, names []string, rest string, err error) {
 	b := picture.Batch{Front: front}
+	var left, stills []string
 	total := 0
 	for _, p := range ps {
 		name := oneLine(p.name, 80)
@@ -330,9 +394,13 @@ func (l *live) sendPictures(ctx context.Context, ps []sessionPicture, front bool
 			left = append(left, name+" (no more than "+fmt.Sprint(picture.MostCount)+" go at once)")
 			continue
 		}
-		err := p.load()
+		still, err := p.load(picture.Most)
 		if err == nil {
+			size, moved := len(p.data), picture.Moves(p.data)
 			p.data, err = fitPicture(ctx, p.data)
+			if err == nil && moved && !picture.Moves(p.data) {
+				still = "its first frame: " + tooLarge(size, picture.Most).Error()
+			}
 		}
 		if err == nil && total+len(p.data) > picture.MostBatch {
 			err = fmt.Errorf("no more than %d MiB go at once", picture.MostBatch>>20)
@@ -343,18 +411,21 @@ func (l *live) sendPictures(ctx context.Context, ps []sessionPicture, front bool
 		}
 		total += len(p.data)
 		names = append(names, name)
+		if still != "" {
+			stills = append(stills, fmt.Sprintf("\n%s is an animation, and was sent as %s.%s", name, still, l.playedAt(p.path)))
+		}
 		b.Pictures = append(b.Pictures, picture.Picture{Name: p.name, Data: p.data})
 	}
 	if len(b.Pictures) == 0 {
-		return nil, nil, left, fmt.Errorf("no picture could be sent: %s", strings.Join(left, "; "))
+		return nil, nil, "", fmt.Errorf("no picture could be sent: %s", strings.Join(left, "; "))
 	}
 	batch, err := b.Encode()
 	if err != nil {
-		return nil, nil, left, err
+		return nil, nil, "", err
 	}
 	var id [16]byte
 	if _, err := rand.Read(id[:]); err != nil {
-		return nil, nil, left, err
+		return nil, nil, "", err
 	}
 	inTmux := l.p.getenv("TMUX") != ""
 	if inTmux {
@@ -375,7 +446,7 @@ func (l *live) sendPictures(ctx context.Context, ps []sessionPicture, front bool
 	if piece.Len() > 0 {
 		show.Pieces = append(show.Pieces, piece.String())
 	}
-	return show, names, left, nil
+	return show, names, leftOut(left) + strings.Join(stills, ""), nil
 }
 
 // nameList is names as a sentence holds them, the first few of many.
@@ -417,12 +488,12 @@ func (c *controls) ShowTurn(ctx context.Context, turn string, front bool) (*Pict
 		return &PictureShow{Said: fmt.Sprintf("This turn's %s not sent to your machine: nobody has this window of tmux on their screen. /show sends %s once you do.",
 			oneOrMany(n, "picture was", "pictures were"), oneOrMany(n, "it", "them"))}, nil
 	}
-	show, names, left, err := l.sendPictures(ctx, ps, front)
+	show, names, rest, err := l.sendPictures(ctx, ps, front)
 	if err != nil {
 		return nil, err
 	}
 	them := oneOrMany(len(names), "it", "them")
-	show.Said = fmt.Sprintf("Sent to the machine your terminal is on, where gnosh ssh opens %s: %s. /show sends %s again.%s", them, nameList(names), them, leftOut(left))
+	show.Said = fmt.Sprintf("Sent to the machine your terminal is on, where gnosh ssh opens %s: %s. /show sends %s again.%s", them, nameList(names), them, rest)
 	return show, nil
 }
 
@@ -442,13 +513,13 @@ func (l *live) slashShow(ctx context.Context, c *SlashContext) error {
 		return err
 	}
 	if l.overSSH(ctx) {
-		show, names, left, err := l.sendPictures(ctx, ps, true)
+		show, names, rest, err := l.sendPictures(ctx, ps, true)
 		if err != nil {
 			return err
 		}
 		c.Show(show)
 		c.Say("Sent to the machine your terminal is on: %s. gnosh ssh there opens %s. If nothing opens, that gnosh is too old for it, or ssh runs without it (gnosh's README, \"Pictures over ssh\").%s%s",
-			nameList(names), oneOrMany(len(names), "it", "them"), leftOut(left), more)
+			nameList(names), oneOrMany(len(names), "it", "them"), rest, more)
 		return nil
 	}
 	return l.openHere(ctx, c, ps, more)
@@ -468,14 +539,18 @@ func (l *live) openHere(ctx context.Context, c *SlashContext, ps []sessionPictur
 	}
 	v := picture.NewViewer(runtime.GOOS, getenv, l.p.lookPath, l.p.o.Environ)
 	b := picture.Batch{Front: true}
-	var names, left, where []string
+	var names, left, stills, where []string
 	for _, p := range ps {
 		name := oneLine(p.name, 80)
-		if err := p.load(); err != nil {
+		still, err := p.load(showFileMost)
+		if err != nil {
 			left = append(left, name+" ("+err.Error()+")")
 			continue
 		}
 		names = append(names, name)
+		if still != "" {
+			stills = append(stills, fmt.Sprintf("\n%s is an animation, and was opened as %s.", name, still))
+		}
 		if p.path != "" {
 			where = append(where, p.path)
 		}
@@ -493,7 +568,7 @@ func (l *live) openHere(ctx context.Context, c *SlashContext, ps []sessionPictur
 	if _, err := v.Show(ctx, b); err != nil {
 		return err
 	}
-	c.Say("Opened %s.%s%s", nameList(names), leftOut(left), more)
+	c.Say("Opened %s.%s%s%s", nameList(names), leftOut(left), strings.Join(stills, ""), more)
 	return nil
 }
 

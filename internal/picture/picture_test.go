@@ -372,6 +372,9 @@ func TestNewViewer(t *testing.T) {
 		t.Helper()
 		_ = os.Remove(log)
 		v := NewViewer(goos, env("DISPLAY=:0"), look, nil)
+		if v.Stills != (goos == "darwin") {
+			t.Errorf("on %s the program that opens pictures shows an animation as stills: %v", goos, v.Stills)
+		}
 		if err := v.Open(context.Background(), files, front); err != nil {
 			t.Fatal(err)
 		}

@@ -10,12 +10,15 @@
 // gnosh ssh (internal/relay) finds it on its way to the terminal, keeps the
 // pictures in a folder for a day, and opens them with the machine's own
 // program. Where gnosh runs on the person's own machine, /show opens them
-// with the same viewer.
+// with the same viewer. An animation (Moves) is to be seen moving: where the
+// machine's own program shows stills of it, as macOS's Preview does, it is
+// opened as a page that a browser plays (page.go, item 451).
 //
 // What comes from a far machine is not trusted. A picture is what its bytes
 // say it is, never what its name says: the file it is kept in has an ending
 // chosen here from what was found, so that nothing that comes this way is
-// ever opened as a program, a page or a document.
+// ever opened as a program, a page or a document. The one page that is
+// opened is written here, and only shows those files.
 package picture
 
 import (

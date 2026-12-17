@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/gnosh-ai/gnosh/internal/core"
+	pics "github.com/gnosh-ai/gnosh/internal/picture"
 )
 
 // readTool is the Read tool.
@@ -446,7 +447,7 @@ func (t *readTool) readImage(ctx context.Context, env *core.ToolEnv, loc *locati
 	switch {
 	case media == "image/gif" && moving.frames > 1:
 		said = strings.TrimSuffix(said, ".]") + fmt.Sprintf("; it has %d frames, which could not be shown as moments here, so only its first frame is shown.]", moving.frames)
-	case animatedStill(data, media):
+	case pics.Moves(data):
 		said = strings.TrimSuffix(said, ".]") + "; it is animated, and only its first frame is shown.]"
 	}
 	sessionOf(env).saw(loc.real, sighting{info: info, sum: &sum, lines: -1, whole: true})

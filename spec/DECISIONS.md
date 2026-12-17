@@ -8603,7 +8603,8 @@ or kept with the reason said (27).
       machine's cache folder, under names made safe and with the ending of
       what was found, never the one that was sent; and is opened in one go
       with the machine's own program (`open` on macOS, so that Preview shows
-      them in one window; xdg-open on Linux, for several the folder).
+      them in one window, or the browser what moves, item 451; xdg-open on
+      Linux, for several the folder).
     - *When.* As a turn ends that the person caused (they typed its prompt,
       or joined it, or a command of theirs sent it, such as a skill) and that
       delivered pictures: all of them together. In front of their windows
@@ -8617,13 +8618,15 @@ or kept with the reason said (27).
     - */show*, at once also while a turn runs: the pictures of the last turn
       that delivered any; in a session that delivered none, those the model
       looked at in the last turn that has any, as it was given them, so that
-      the person can see what it saw without its help; all for the newest 20
+      the person can see what it saw without its help (an animation as it
+      moves, item 451); all for the newest 20
       of both; and a label, a path or a file's name for that one. At the
       machine itself it opens them with the same viewer, or says where they
       are when there is no desktop.
     - *Size.* Over 2560 pixels on a side or 2 MiB a picture is made smaller
       first, by the shrinking Read has. A WebP, which Go does not decode, and
-      a GIF, of which one frame would be left, go as they are while they may.
+      a GIF, of which one frame would be left, go as they are while they may
+      (and item 451 says what becomes of one that may not).
     - *The model is told with a result.* The first picture it reads in a run
       of the program comes with a line: the user does not see it, Deliver
       shows them one, and nothing has to be published for that. A delivered
@@ -8851,3 +8854,72 @@ or kept with the reason said (27).
     quote; a TypeScript file in UTF-16). Two other sessions read the change
     before it went in, and found the frames that cost the whole picture and
     the TypeScript file.
+
+451. **An animation opens so that it moves, and a still of one says that it
+    is one.** Found on 16 December 2026, beside item 450, which came of a
+    chat that makes animations. The pictures of a session open on the
+    person's machine with that machine's own program (item 448). On macOS
+    that is Preview, and of an animated GIF it shows the frames, each as a
+    still, and plays none of it; Apple's guide to it says so for macOS 27,
+    and sends whoever wants to see one play to Quick Look. So a person who
+    was handed an animation would have seen pictures of one. Two more would
+    have misled them. /show opened what the model was given of a picture it
+    had only looked at, and of a GIF that is, since item 450, moments of it
+    side by side. And a GIF of more than 8 MiB went as its first frame, with
+    no word that this was not all of it. The rulings:
+    - *A page, for the browser to play.* Where the machine's own program
+      shows an animation as stills, which is macOS, a batch with one in it (a
+      GIF of two frames or more, an animated PNG, an animated WebP) is opened
+      as one page with all of the batch's pictures on it, the stills too:
+      each at its own size, or as large as fits the window, with its name
+      under it. The page is written into the batch's folder, for the person
+      alone as the pictures are, and `open` hands it to their browser, in
+      front or behind as before. A batch of stills opens in Preview as it
+      did, and on Linux nothing changes.
+    - *The page is gnosh's own.* From the far side come the pictures, told by
+      their bytes, and their names, of which the page shows what the name of
+      a file keeps of them (item 448), written as words. It holds no script,
+      and its policy (Content-Security-Policy) allows it pictures from files,
+      its own style and nothing else, so that it asks nothing of a network.
+      A page that comes from the far side is still never opened.
+    - *The model gets moments, the person the animation.* Of a picture the
+      model only looked at, /show and /show all send the file itself, as it
+      is now, when that is an animation of at most 8 MiB; also where the model
+      was shown its first frame alone. A model is shown one picture at a time
+      and judges the motion by its moments; a person who asks to see an
+      animation asks to see it move. A still is sent as the model was given
+      it, as before.
+    - *A still of one says so.* When an animation is too large to go whole,
+      the line that says what was sent says that this is its first frame, how
+      large it is and what the most is, and gives the address it was
+      delivered at, which plays it. The same goes for the moments, sent when
+      the file is gone or too large. No limit was raised for it: the gnosh
+      ssh at the other end may be older, and holds what comes to its own.
+    - *One place knows what moves* (internal/picture's Moves), by how the
+      file is laid out and with nothing of it decoded: the viewer, /show and
+      Read ask it.
+    Weighed against: Quick Look from the command line (`qlmanage -p` plays a
+    GIF, but its manual calls it a "debug and management tool", for trying
+    out what makes the previews); Safari by name (it is on every Mac, and it
+    is not the browser the person has chosen; each picture would be a tab of
+    its own); Preview as it is, with a line that says to press the space bar
+    in the Finder; a page that holds the pictures in itself (a third larger,
+    and nothing to keep under its own name); and the sheet of moments for an
+    animation too large to go (nine stills say no more of the motion than the
+    address, which plays it).
+    What it costs: an animation opens in the browser, a tab each time, and
+    when the batch's folder goes after a day a tab still open has nothing to
+    load again; and where a program other than a browser opens pages, it gets
+    this one.
+    Tried by hand on Linux, with the page opened from its file in Chromium
+    and Firefox: a GIF, an animated PNG and an animated WebP, as ffmpeg
+    writes them, play there, a GIF of 3000 by 2000 is fitted to the window,
+    and the policy stops none of it. Not tried: Safari, and macOS's own
+    `open`.
+    Tests: internal/picture/page_test.go (what moves, cut at every byte; the
+    page with its files, its names and its policy; stills and Linux as
+    before; a fuzz test of names), internal/app/show_test.go (what the person
+    gets of an animation that is there, gone, too large, or another picture
+    by now; an animated PNG that goes as it is), internal/deliver/show_test.go
+    (a GIF that Read showed as moments comes out of /show whole; one of ten
+    megabytes goes as its first frame, and is said to, with its address).

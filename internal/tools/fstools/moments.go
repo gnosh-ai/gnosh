@@ -445,32 +445,6 @@ func momentTimes(times []float64) string {
 	return strings.Join(parts[:len(parts)-1], ", ") + " and " + parts[len(parts)-1] + " s"
 }
 
-// animatedStill reports whether a PNG or a WebP is an animated one, of
-// which a model's server, and Go, read the first frame only: a PNG with
-// an animation chunk (acTL) before its picture data, a WebP whose header
-// says it holds an animation.
-func animatedStill(data []byte, media string) bool {
-	switch media {
-	case "image/png":
-		for p := 8; p+8 <= len(data); {
-			n := int(data[p])<<24 | int(data[p+1])<<16 | int(data[p+2])<<8 | int(data[p+3])
-			switch string(data[p+4 : p+8]) {
-			case "acTL":
-				return true
-			case "IDAT", "IEND":
-				return false
-			}
-			if n < 0 || n > len(data) {
-				return false
-			}
-			p += 12 + n
-		}
-	case "image/webp":
-		return len(data) >= 21 && string(data[12:16]) == "VP8X" && data[20]&0x02 != 0
-	}
-	return false
-}
-
 // videoKind says what kind of video a file is: "MP4", "QuickTime", "WebM
 // or Matroska", "AVI", "MPEG". It goes by how the file begins; by the
 // ending of its name only for the kinds whose beginning does not tell, or

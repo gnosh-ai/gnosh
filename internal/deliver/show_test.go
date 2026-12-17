@@ -6,7 +6,9 @@ import (
 	"encoding/base64"
 	"image"
 	"image/color"
+	"image/gif"
 	"image/png"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -473,4 +475,111 @@ func TestTheModelIsToldHowToShowAPicture(t *testing.T) {
 	if n, _ := told(w); n != 0 {
 		t.Errorf("a run is told %d times", n)
 	}
+}
+
+// walking is a GIF of n frames of noise, w by h, that no encoder makes small.
+func walking(t *testing.T, n, w, h int) string {
+	t.Helper()
+	var pal color.Palette
+	for i := range 256 {
+		pal = append(pal, color.Gray{Y: uint8(i)})
+	}
+	rnd := rand.New(rand.NewPCG(7, 8))
+	g := &gif.GIF{}
+	for range n {
+		f := image.NewPaletted(image.Rect(0, 0, w, h), pal)
+		for i := range f.Pix {
+			f.Pix[i] = uint8(rnd.Uint32())
+		}
+		g.Image, g.Delay = append(g.Image, f), append(g.Delay, 10)
+	}
+	var b bytes.Buffer
+	if err := gif.EncodeAll(&b, g); err != nil {
+		t.Fatal(err)
+	}
+	return b.String()
+}
+
+// The model reads an animation as a still, moments of it side by side. The
+// person who asks to see it gets the animation, from /show and from /show
+// all; once its file is gone they get what the model saw, and are told.
+func TestShowSendsTheAnimation(t *testing.T) {
+	w := newWorld(t, read("1", "walk.gif"), says("It walks."))
+	walk := walking(t, 4, 60, 40)
+	w.Write("walk.gif", walk)
+	_, r := w.attachWith([]string{overSSH}, func(ctx context.Context, c app.SessionControls, f *front) int {
+		f.say(ctx, c, "does it walk?")
+		for _, line := range []string{"/show", "/show all", "/show walk.gif"} {
+			res, err := c.Command(ctx, line)
+			if err != nil {
+				t.Fatalf("%s: %v", line, err)
+			}
+			if b := arrives(t, res.Show, false); !slices.Equal(names(b), []string{"walk.gif"}) || string(b.Pictures[0].Data) != walk {
+				t.Errorf("%s sends %q, %s of %d bytes, and the animation has %d", line, names(b), picture.Type(b.Pictures[0].Data), len(b.Pictures[0].Data), len(walk))
+			}
+			if strings.Contains(res.Text, "is an animation") {
+				t.Errorf("%s says of one that went whole: %s", line, res.Text)
+			}
+		}
+		if err := os.Remove(filepath.Join(w.Dir, "walk.gif")); err != nil {
+			t.Fatal(err)
+		}
+		res, err := c.Command(ctx, "/show")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if b := arrives(t, res.Show, false); picture.Type(b.Pictures[0].Data) != "image/png" || picture.Moves(b.Pictures[0].Data) {
+			t.Errorf("with its file gone /show sends %s", picture.Type(b.Pictures[0].Data))
+		}
+		has(t, "/show", res.Text, "\nwalk.gif is an animation, and was sent as the moments of it that the model was shown: its file is gone.")
+		return 0
+	})
+	r.wantCode(t, 0)
+}
+
+// An animation that is too large to go whole goes as its first frame, as a
+// turn ends and with /show; and the person, who would take that for all of
+// it, is told why and where it plays.
+func TestALargeAnimationIsSaidToBeAStill(t *testing.T) {
+	w := newWorld(t, apptest.Reply{Calls: []apptest.Call{
+		call("1", "Deliver", map[string]any{"label": "the long walk", "target": "long.gif"}),
+		call("2", "Deliver", map[string]any{"label": "the chart", "target": "chart.png"}),
+	}}, says("There it is."))
+	w.Settings(`{"options": {"deliverablesServer": "127.0.0.1:0"}}`)
+	long := walking(t, 40, 500, 500)
+	if len(long) <= picture.Most {
+		t.Fatalf("the GIF has %d bytes: too few to test with", len(long))
+	}
+	w.Write("long.gif", long)
+	w.Write("chart.png", square(t, 30, 10))
+	_, r := w.attachWith([]string{overSSH}, func(ctx context.Context, c app.SessionControls, f *front) int {
+		f.say(ctx, c, "make it walk")
+		address := regexp.MustCompile(`http://127\.0\.0\.1:\S+/long\.gif`).FindString(text(f.ends()[0]))
+		if address == "" {
+			t.Fatalf("it was delivered at no address: %s", text(f.ends()[0]))
+		}
+		want := regexp.MustCompile(`\nthe long walk is an animation, and was sent as its first frame: whole it is 1[0-9]\.[0-9] MiB, and the most that goes through is 8 MiB\. Its address plays it: ` + regexp.QuoteMeta(address) + `$`)
+		show, err := c.ShowTurn(ctx, f.lastTurn(), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b := arrives(t, show, false)
+		if !slices.Equal(names(b), []string{"the long walk", "the chart"}) || picture.Moves(b.Pictures[0].Data) {
+			t.Errorf("sent were %q, the first a %s that moves: %v", names(b), picture.Type(b.Pictures[0].Data), picture.Moves(b.Pictures[0].Data))
+		}
+		if !want.MatchString(show.Said) || strings.Count(show.Said, "is an animation") != 1 {
+			t.Errorf("as the turn ends the person is told %q", show.Said)
+		}
+		for _, line := range []string{"/show", "/show the long walk", "/show long.gif"} {
+			res, err := c.Command(ctx, line)
+			if err != nil {
+				t.Fatalf("%s: %v", line, err)
+			}
+			if !strings.Contains(res.Text, "is an animation, and was sent as its first frame: ") || !strings.HasSuffix(res.Text, " Its address plays it: "+address) {
+				t.Errorf("%s says %q", line, res.Text)
+			}
+		}
+		return 0
+	})
+	r.wantCode(t, 0)
 }

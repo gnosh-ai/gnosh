@@ -27,6 +27,10 @@ type Viewer struct {
 	// Open opens files, which lie in one folder, together: in front of
 	// the person's windows, or behind them.
 	Open func(ctx context.Context, files []string, front bool) error
+	// Stills says that the program Open starts shows an animation as stills,
+	// as macOS's Preview does. A batch with one in it is then opened as a
+	// page of its pictures, for the person's browser to play (page.go).
+	Stills bool
 	// Now reads the clock; nil is time.Now.
 	Now func() time.Time
 }
@@ -59,6 +63,7 @@ func NewViewer(goos string, getenv func(string) string, look func(string) (strin
 		if err != nil {
 			return nil
 		}
+		v.Stills = true
 		v.Open = func(ctx context.Context, files []string, front bool) error {
 			// (All in one go: Preview shows files it is handed together
 			// in one window. They are whole paths, which begin with a
@@ -182,6 +187,7 @@ func (v *Viewer) Show(ctx context.Context, b Batch) ([]string, error) {
 	var left []string
 	var dir string
 	var files []string
+	moves := false
 	used := map[string]bool{}
 	for _, p := range b.Pictures {
 		ending, ok := Kind(p.Data)
@@ -208,6 +214,7 @@ func (v *Viewer) Show(ctx context.Context, b Batch) ([]string, error) {
 			return nil, err
 		}
 		files = append(files, path)
+		moves = moves || Moves(p.Data)
 	}
 	var bad error
 	if len(left) > 0 {
@@ -216,7 +223,14 @@ func (v *Viewer) Show(ctx context.Context, b Batch) ([]string, error) {
 	if len(files) == 0 {
 		return nil, bad
 	}
-	if err := v.Open(ctx, files, b.Front); err != nil {
+	open := files
+	if v.Stills && moves {
+		open = []string{filepath.Join(dir, pageName)}
+		if err := writeNew(open[0], page(files)); err != nil {
+			return files, errors.Join(err, bad)
+		}
+	}
+	if err := v.Open(ctx, open, b.Front); err != nil {
 		return files, errors.Join(err, bad)
 	}
 	return files, bad

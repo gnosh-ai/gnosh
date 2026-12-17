@@ -1246,6 +1246,15 @@ order and the times under them; that a video is refused with a command and
 not decoded inside Read; and the tests, with the trial of the wording on
 invented conversations.
 
+The same day, with no order of his for it: an animation opens so that it
+moves, and a still of one says that it is one (`spec/DECISIONS.md` item 451).
+It follows from the two before it, that he sees the pictures of a session
+(item 448) and that his chats make animations (item 450). Claude's own, all
+of it: the finding, that the Mac's Preview shows a GIF's frames and plays
+none; the page in the browser, what is on it and what it may load; that
+`/show` sends an animation itself where the model was shown moments; the
+words for one that is too large to go whole; and the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

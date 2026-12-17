@@ -4,12 +4,17 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"fmt"
+	"hash/crc32"
 	"image"
 	"image/color"
 	"image/gif"
 	"image/jpeg"
 	"image/png"
+	"math"
 	"math/rand/v2"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -77,7 +82,7 @@ func webp(n int) []byte {
 }
 
 // A picture goes as it is when it is small enough to; a larger one is made
-// smaller, and stays a picture; a GIF keeps its frames and a WebP its
+// smaller, and stays a picture; what moves keeps its frames and a WebP its
 // bytes, up to the most that goes; and one that cannot go says why.
 func TestFitPicture(t *testing.T) {
 	ctx := context.Background()
@@ -87,9 +92,10 @@ func TestFitPicture(t *testing.T) {
 		"a JPEG of a megabyte and more": fileOf(t, "jpeg", noise(800, 600)),
 		"a GIF that moves":              moving(t, 12, 500, 500),
 		"a WebP":                        webp(3 << 20),
+		"a PNG that moves":              animatedPNG(t, 900, 900),
 	} {
-		if what == "a GIF that moves" && len(data) <= showBytes {
-			t.Fatalf("the GIF has %d bytes: too few to test with", len(data))
+		if strings.HasSuffix(what, "that moves") && len(data) <= showBytes {
+			t.Fatalf("%s has %d bytes: too few to test with", what, len(data))
 		}
 		if got, err := fitPicture(ctx, data); err != nil || !bytes.Equal(got, data) {
 			t.Errorf("%s of %d bytes goes as %d (%v), want as it is", what, len(data), len(got), err)
@@ -151,6 +157,69 @@ func TestNameList(t *testing.T) {
 	} {
 		if got := nameList(strings.Fields(c.names)); got != c.want {
 			t.Errorf("%s: %q, want %q", c.names, got, c.want)
+		}
+	}
+}
+
+// animatedPNG is a PNG of noise, w by h, that says it is an animation.
+func animatedPNG(t *testing.T, w, h int) []byte {
+	t.Helper()
+	raw := fileOf(t, "png", noise(w, h))
+	// (The chunk goes after the header, which ends at byte 33: two frames,
+	// played without end.)
+	body := append([]byte("acTL"), 0, 0, 0, 2, 0, 0, 0, 0)
+	chunk := append(binary.BigEndian.AppendUint32(nil, 8), body...)
+	chunk = binary.BigEndian.AppendUint32(chunk, crc32.ChecksumIEEE(body))
+	return slices.Concat(raw[:33], chunk, raw[33:])
+}
+
+// The model is shown a still of an animation: moments of it, or its first
+// frame. The person who asks to see it gets the animation, as its file is
+// now, while there is one that may go; and otherwise what the model was
+// shown, with the word of it. A still stays what the model was shown, also
+// when its file is another by now.
+func TestLoadGivesTheAnimation(t *testing.T) {
+	const most = 1 << 20
+	dir := t.TempDir()
+	shown := fileOf(t, "png", image.NewGray(image.Rect(0, 0, 30, 20)))
+	walk, other, large := moving(t, 3, 40, 30), fileOf(t, "png", image.NewGray(image.Rect(0, 0, 9, 9))), moving(t, 6, 500, 500)
+	if len(large) <= most {
+		t.Fatalf("the large GIF has %d bytes: too few to test with", len(large))
+	}
+	for name, data := range map[string][]byte{"walk.gif": walk, "other.gif": other, "large.gif": large, "words.gif": []byte("words")} {
+		if err := os.WriteFile(filepath.Join(dir, name), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tooMuch := fmt.Sprintf("whole it is %.1f MiB, and the most that goes through is 1 MiB", math.Ceil(float64(len(large))/(1<<20)*10)/10)
+	for _, c := range []struct {
+		what, file string
+		moments    bool
+		data       []byte
+		want       []byte
+		still      string
+	}{
+		{"moments of one that is there", "walk.gif", true, shown, walk, ""},
+		{"its first frame", "walk.gif", false, shown, walk, ""},
+		{"one that nothing is at hand of", "walk.gif", false, nil, walk, ""},
+		{"moments of one that is gone", "gone.gif", true, shown, shown, "the moments of it that the model was shown: its file is gone"},
+		{"moments of one that is too large", "large.gif", true, shown, shown, "the moments of it that the model was shown: " + tooMuch},
+		{"the first frame of one that is too large", "large.gif", false, shown, shown, "its first frame: " + tooMuch},
+		{"moments of one whose file holds a still now", "other.gif", true, shown, shown, "the moments of it that the model was shown: its file holds another picture now"},
+		{"a still whose file is another now", "other.gif", false, shown, shown, ""},
+		{"a still whose file is gone", "gone.gif", false, shown, shown, ""},
+		{"a still whose file holds words now", "words.gif", false, shown, shown, ""},
+	} {
+		p := sessionPicture{name: c.file, path: filepath.Join(dir, c.file), moments: c.moments, data: c.data}
+		still, err := p.load(most)
+		if err != nil || still != c.still || !bytes.Equal(p.data, c.want) {
+			t.Errorf("%s: %d bytes, want %d; says %q, want %q (%v)", c.what, len(p.data), len(c.want), still, c.still, err)
+		}
+	}
+	// One that came without a file is what the model was given.
+	if p := (sessionPicture{name: "shot", data: shown}); true {
+		if still, err := p.load(most); still != "" || err != nil || !bytes.Equal(p.data, shown) {
+			t.Errorf("one without a file: %q, %v", still, err)
 		}
 	}
 }

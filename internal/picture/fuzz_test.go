@@ -51,14 +51,16 @@ func FuzzFileName(f *testing.F) {
 	})
 }
 
-// Kind and Size read whatever they are given without a panic, and what is a
-// picture has an ending of one.
+// Kind, Size and Moves read whatever they are given without a panic, and what
+// is a picture has an ending of one.
 func FuzzKind(f *testing.F) {
 	f.Add([]byte("\x89PNG\r\n\x1a\n"))
 	f.Add([]byte("GIF89a\x01\x00\x01\x00\x80\x00\x00"))
 	f.Add([]byte("RIFF\x14\x00\x00\x00WEBPVP8L\x08\x00\x00\x0012345678"))
+	f.Add([]byte("GIF89a\x01\x00\x01\x00\x00\x00\x00\x21\xf9\x04\x00\x00\x00\x00\x00\x2c\x00\x00\x00\x00\x01\x00\x01\x00\x80"))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		Size(data)
+		Moves(data)
 		if ending, ok := Kind(data); ok && !strings.HasPrefix(ending, ".") {
 			t.Fatalf("a picture with the ending %q", ending)
 		}
