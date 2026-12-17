@@ -1274,6 +1274,25 @@ goes at once, with its words on the line; how a place is found among the rows
 tmux keeps; and the tests, one of them with the real program in a real tmux
 at a hand's speed.
 
+On 17 December 2026, from his MacBook, after two looks of his own at a
+machine at home (counts only, no word of a chat) had shown that the check of
+his messages could not run in 185 of 192 turns there, and when told that the
+machine was still on an older release:
+
+> uh but [...] /update says 1.8.0
+
+Set: gnosh's short checks fit a model that thinks whatever it is asked
+(`spec/DECISIONS.md` item 453). His: the two looks, which he ran himself; the
+question behind them, of 16 December, whether gnosh or the model was at
+fault; and that the new release did not mend it, which was so. Claude's own:
+the finding (his model has no switch that turns thinking off, gnosh asked it
+for no other, and the checks' answers were cut off mid-thought); that gnosh
+asks the model's server how its thinking is steered and does not go by the
+model's name alone; the low effort and the budget for the thought of a short
+check, the room for it, and the one wider try; that a question about the
+conversation keeps the session's own level, so that nothing is read again;
+and the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

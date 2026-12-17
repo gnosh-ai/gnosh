@@ -320,7 +320,13 @@ func (l *live) buildModel(ctx context.Context, ref config.ModelRef, slot config.
 		}
 	}
 
-	levels := thinkingLevels(pu.cfg, cm, registered, ref.ID)
+	levels, sure := thinkingLevels(pu.cfg, cm, registered, ref.ID)
+	thinks := false
+	if !sure {
+		// Neither the settings nor the model's name say how it is told to
+		// think: its server is asked, where it can tell (item 453).
+		levels, thinks = steeredLevels(ctx, pu.prov, levels)
+	}
 	level, note := thinkingLevel(levels, slot.Thinking)
 	if note != "" {
 		l.notice(agent.LevelWarning, "model", note)
@@ -332,6 +338,7 @@ func (l *live) buildModel(ctx context.Context, ref config.ModelRef, slot config.
 		Local:    pu.endpoint.Local,
 		Levels:   levels,
 		Level:    level,
+		Thinks:   thinks,
 	}
 	if len(pu.cfg.SideExtraBody) > 0 {
 		// Side requests have a place of their own on the server
@@ -422,33 +429,79 @@ func thinkingBudget(pc config.Provider, cm config.Model, registered bool, env co
 	return 0
 }
 
+// steerWait is how long a model server is given to say how its model's
+// thinking is steered, as a session starts.
+const steerWait = 3 * time.Second
+
+// steeredLevels asks a provider that can tell (core.ThinkingTeller) how
+// its model's thinking is steered, and returns the levels gnosh works
+// with for it, and whether the model thinks with no switch that stops
+// it. A provider that cannot tell, or does not answer, leaves assumed.
+func steeredLevels(ctx context.Context, prov core.Provider, assumed []string) (levels []string, thinks bool) {
+	teller, ok := prov.(core.ThinkingTeller)
+	if !ok {
+		return assumed, false
+	}
+	ctx, cancel := context.WithTimeout(ctx, steerWait)
+	defer cancel()
+	steer, known, err := teller.ThinkingSteer(ctx)
+	if err != nil || !known {
+		return assumed, false
+	}
+	return levelsOfSteer(steer)
+}
+
+// levelsOfSteer turns what a server's chat template says of thinking into
+// the levels gnosh works with. A template with an off switch has off and
+// on. One with none that holds the effort against low and more is a dial
+// with those levels, the least first: a side request asks for low, and
+// the session's own requests are left at the server's own level. One
+// that only writes a thought has no switch, and thinks.
+func levelsOfSteer(s core.ThinkingSteer) (levels []string, thinks bool) {
+	switch {
+	case s.Off:
+		return []string{"off", "on"}, false
+	case len(s.Efforts) > 1 && s.Efforts[0] == "low":
+		return slices.Clone(s.Efforts), false
+	}
+	return nil, s.Thinks
+}
+
 // thinkingLevels returns a model's thinking levels, the least thinking
-// first. The config's own list wins, an empty one saying the model has no
-// switch; without one the provider's type and the model's name decide. A
-// model with no known switch has none, and the thinking commands then say
-// so.
-func thinkingLevels(pc config.Provider, cm config.Model, registered bool, id string) []string {
+// first, and whether they are sure. The config's own list wins, an empty
+// one saying the model has no switch; without one the provider's type and
+// the model's name decide. A model neither speaks of is taken for one with
+// an on/off switch, and that is not sure: its server may know better
+// (steeredLevels).
+func thinkingLevels(pc config.Provider, cm config.Model, registered bool, id string) (levels []string, sure bool) {
 	if registered && cm.ThinkingLevels.Set {
 		// What the config says of the model is the last word: its levels,
 		// or, with an empty list, that it has no switch.
 		if len(cm.ThinkingLevels.V) == 0 {
-			return nil
+			return nil, true
 		}
-		return slices.Clone(cm.ThinkingLevels.V)
+		return slices.Clone(cm.ThinkingLevels.V), true
 	}
 	name := strings.ToLower(id)
 	switch {
 	case strings.Contains(name, "gpt-oss"):
-		return []string{"low", "medium", "high"}
+		return []string{"low", "medium", "high"}, true
+	case strings.Contains(name, "glm-5.3"):
+		// Its template opens a thought before every answer and has no
+		// switch against it: it reads reasoning_effort, low or high, and
+		// takes anything else for its most (item 453). Named here as well
+		// as learned from its server, since a session may start before
+		// the server is up, and keeps what it learned then.
+		return []string{"low", "high"}, true
 	case pc.Type == "openai":
 		for _, prefix := range []string{"o1", "o3", "o4", "gpt-5"} {
 			if strings.HasPrefix(name, prefix) {
-				return []string{"low", "medium", "high"}
+				return []string{"low", "medium", "high"}, true
 			}
 		}
-		return nil
+		return nil, true
 	}
-	return []string{"off", "on"}
+	return []string{"off", "on"}, false
 }
 
 // thinkingLevel turns the level the config holds ("on", "off", or one of

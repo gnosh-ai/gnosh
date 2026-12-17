@@ -76,6 +76,12 @@ type Model struct {
 	// asked beside the session's own (SideRequest.Beside).
 	SideExtra map[string]any
 
+	// Thinks says the model thinks before every answer and has no switch
+	// gnosh knows that stops it (core.ThinkingSteer): a request cannot ask
+	// it not to, only leave room for the thought and, where the server
+	// takes one, give it a budget.
+	Thinks bool
+
 	// ResendsThinking says the provider sends the thinking of earlier
 	// replies back to the model, so that the loop counts it when it
 	// estimates how long a request is.
@@ -118,6 +124,54 @@ func thinkingFor(level string) core.Thinking {
 		return core.Thinking{Mode: "on"}
 	}
 	return core.Thinking{Effort: level}
+}
+
+// sideThought is the most tokens a side request lets a model think that
+// thinks even at its least: some seconds on a person's own machine, and
+// enough for a verdict or a name. A model that cannot be told not to
+// think was given none: it thought at its server's own effort inside the
+// room a side request leaves for its answer, a few dozen to a thousand
+// tokens, and four in five of the checks of a person's messages were cut
+// off before a word of the answer (spec/DECISIONS.md item 453).
+const sideThought = 256
+
+// sideThinking is the thinking a side request asks of m, and how many
+// tokens more than its answer the request may take for it: the least
+// thinking the model has, and, where that is still some (a level of a
+// dial, or a model with no switch at all), a budget for the thought,
+// which a server that takes one ends it at, and as much room on top of
+// the answer's. wide makes both four times as large, for a model whose
+// answer was cut off all the same.
+//
+// about says the request is about the conversation
+// (SideRequest.Session). It is then the session's own next request with a
+// question after it, and must begin as that request does, or the server
+// reads the whole conversation again: a level of effort is written at the
+// top of the prompt, so the level stays the session's own, and only the
+// budget, which is no part of the prompt, is the side request's. So it is
+// on a llama.cpp server, where the level reaches the model through the chat
+// template (BudgetFree); a hosted service takes the level beside the
+// prompt, and is asked for the least as before.
+func (m Model) sideThinking(about, wide bool) (t core.Thinking, room int) {
+	t = m.lowestThinking()
+	if about && t.Effort != "" && m.BudgetFree {
+		t = thinkingFor(m.Level)
+	}
+	switch {
+	case t.Mode == "off" && !m.Thinks:
+		return t, 0
+	case t.Mode == "off":
+		// (A switch the model does not have is not asked for.)
+		t = core.Thinking{}
+	}
+	room = sideThought
+	if wide {
+		room *= 4
+	}
+	if m.BudgetFree {
+		t.BudgetTokens, t.BudgetNote = room, m.BudgetNote
+	}
+	return t, room
 }
 
 // lowestThinking is what a side request asks for: the least thinking the

@@ -229,6 +229,7 @@ type Agent struct {
 
 	modelLock  chan struct{} // holds a token while a request to a model is in flight
 	imagesTold sync.Map      // the models the person was told cannot take images
+	sideWide   sync.Map      // the models whose side answers were cut off mid-thought: wide room from then on
 	yieldMu    sync.Mutex
 	yielders   map[*context.CancelCauseFunc]struct{} // side requests that give way to the session's own
 	logMu      sync.Mutex                            // serialises calls to the Log; let go with unlockLog

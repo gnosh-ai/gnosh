@@ -732,7 +732,8 @@ func (l *live) listModelsFor(ctx context.Context, c *SlashContext) error {
 // thinkingLevelsOf returns the thinking levels of a model of a provider.
 func thinkingLevelsOf(cfg *config.Config, pc config.Provider, id string) []string {
 	cm, registered := cfg.Model(config.ModelRef{Provider: pc.ID, ID: id})
-	return thinkingLevels(pc, cm, registered, id)
+	levels, _ := thinkingLevels(pc, cm, registered, id)
+	return levels
 }
 
 // slashStatus is /status: what the session is and what it is doing right

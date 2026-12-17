@@ -319,7 +319,8 @@ type Model struct {
 	// means none is sent to a local server.
 	MaxOutputTokens Value[int]
 	// ThinkingLevels are the model's thinking levels, the least thinking
-	// first. Not set means the model's ID decides; set and empty means the
+	// first. Not set means the model's ID decides, and for a model it does
+	// not name, what its server says of its chat template; set and empty means the
 	// model has no thinking switch.
 	ThinkingLevels Value[[]string]
 	// ThinkingBudget is the most tokens the model may think before a

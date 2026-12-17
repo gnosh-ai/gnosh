@@ -135,13 +135,25 @@ func (a *Agent) Side(ctx context.Context, sr SideRequest) (SideResult, error) {
 // left to ask (last is false): that model is asked instead.
 func (a *Agent) sideTries(ctx context.Context, sr SideRequest, purpose string, m Model, timeout time.Duration, fallback, last bool) (SideResult, error) {
 	var failed time.Time
+	// A model whose side answer was cut off before is given the wide room
+	// at once (sideThinking); one that is cut off now is given it, once.
+	_, wide := a.sideWide.Load(modelKey(m))
 	for n := 0; ; n++ {
-		res, err := a.sideOnce(ctx, sr, purpose, m, timeout)
+		res, err := a.sideOnce(ctx, sr, purpose, m, timeout, wide)
 		res.Fallback = fallback
 		a.emit(&SideEvent{
 			Purpose: purpose, Provider: res.Provider, Model: res.Model,
 			Usage: res.Usage, Duration: res.Duration, Fallback: res.Fallback, Err: err,
 		})
+		if _, room := m.sideThinking(sr.Session, false); errors.Is(err, ErrCutOff) && !wide && room > 0 && sr.MaxTokens > 1 && !sr.Yield && ctx.Err() == nil && a.root.Err() == nil {
+			// The model thinks even at its least, and its thought took the
+			// room: a server that keeps no budget for it, or a thought the
+			// budget's note did not end. It is asked again with four times
+			// the room, and so are this model's side requests from now on.
+			wide = true
+			a.sideWide.Store(modelKey(m), true)
+			continue
+		}
 		var pe *core.ProviderError
 		if err == nil || !last || sr.Yield || ctx.Err() != nil || a.root.Err() != nil || !errors.As(err, &pe) || !pe.Retryable() {
 			return res, err
@@ -220,7 +232,7 @@ func (a *Agent) makeWay() {
 const sideWaitMost = 10 * time.Minute
 
 // sideOnce asks one model.
-func (a *Agent) sideOnce(ctx context.Context, sr SideRequest, purpose string, m Model, timeout time.Duration) (SideResult, error) {
+func (a *Agent) sideOnce(ctx context.Context, sr SideRequest, purpose string, m Model, timeout time.Duration, wide bool) (SideResult, error) {
 	res := SideResult{Provider: m.Provider.Name(), Model: m.Info.ID}
 	if sr.Yield {
 		yctx, done := a.giveWay(ctx)
@@ -288,7 +300,7 @@ func (a *Agent) sideOnce(ctx context.Context, sr SideRequest, purpose string, m 
 
 	var req *core.Request
 	if sr.Session {
-		r, err := a.asideRequest(sr, m)
+		r, err := a.asideRequest(sr, m, wide)
 		if err != nil {
 			return res, fail("could not be sent", err)
 		}
@@ -306,12 +318,19 @@ func (a *Agent) sideOnce(ctx context.Context, sr SideRequest, purpose string, m 
 			}
 			maps.Copy(extra, m.SideExtra)
 		}
+		// The least thinking the model has, and room for it where that is
+		// still some (sideThinking). A request that wants no answer, only
+		// that the server has read it (one token), gets none.
+		thinking, thought := m.sideThinking(false, wide)
+		if sr.MaxTokens <= 1 {
+			thought = 0
+		}
 		req = &core.Request{
 			Model:       m.Info.ID,
 			Messages:    msgs,
-			MaxTokens:   sr.MaxTokens,
+			MaxTokens:   sr.MaxTokens + thought,
 			Temperature: sr.Temperature,
-			Thinking:    m.lowestThinking(),
+			Thinking:    thinking,
 			Extra:       extra,
 		}
 		if sr.System != "" {
@@ -400,7 +419,7 @@ func withQuestion(msgs []core.Message, blocks ...core.Block) []core.Message {
 // result yet is answered as still running, so that the conversation reads
 // as one a model can be sent; the session's own request, later, holds the
 // real result in that place.
-func (a *Agent) asideRequest(sr SideRequest, m Model) (*core.Request, error) {
+func (a *Agent) asideRequest(sr SideRequest, m Model, wide bool) (*core.Request, error) {
 	su := a.setup()
 	v, err := a.view()
 	if err != nil {
@@ -453,9 +472,15 @@ func (a *Agent) asideRequest(sr SideRequest, m Model) (*core.Request, error) {
 	}
 	req := a.assemble(su, msgs)
 	req.Model = m.Info.ID
-	req.Thinking = m.lowestThinking()
+	thinking, thought := m.sideThinking(true, wide)
+	req.Thinking = thinking
 	if sr.MaxTokens > 0 {
 		req.MaxTokens = sr.MaxTokens
+		if sr.MaxTokens > 1 {
+			// (Room for the thought of a model that thinks at its least; a
+			// request of one token only has the server read the conversation.)
+			req.MaxTokens += thought
+		}
 	}
 	if sr.Temperature != nil {
 		req.Temperature = sr.Temperature

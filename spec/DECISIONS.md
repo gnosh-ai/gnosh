@@ -9000,3 +9000,104 @@ or kept with the reason said (27).
     internal/term/select_test.go (a view that holds its place). Each of the
     old faults was put back and seen to fail one of them. Run on tmux 3.4 and
     3.6b.
+
+453. **gnosh's short checks fit a model that thinks whatever it is asked.**
+    Jae, 16 December 2026, of a chat on a machine at home: "figure out what
+    is wrong with gnosh or is it the model?"; and on the 17th, having run two
+    looks at that machine himself (counts only, no word of a chat), when told
+    it was still on an older release: "uh but [it] says 1.8.0". It was, and
+    that mended nothing. What the looks showed, over four days: the check of
+    his messages (item 435) could not run in 185 of the 192 turns of one chat
+    in which it was due, each time because its answer "was cut off at its
+    length limit"; of 265 such checks 213 failed, of 149 names for todos 145,
+    of 32 goal judgements 20, of 717 looks at the pace 87; eighteen of his
+    messages stood open, never judged; and the side requests had taken eleven
+    hours of the model. So nothing had held the model to what he asked, each
+    turn ended with fifty seconds of a check that failed, and the session's
+    own work took up the same open messages again and again. Why: a side
+    request asks for "as little thinking as the model has", and gnosh took
+    every model it did not know by name for one with an on/off switch (the
+    wrong shape once before, on 25 October, for a model of three levels and no
+    off: spec/gnosh/harness-agent-loop.md). His model has none. Its chat
+    template opens a thought before every answer and reads only
+    an effort, low or high, anything else being its most; its server, asked to
+    format a prompt with thinking "off", wrote "Reasoning Effort: High", and
+    with the effort low, "Low". So each check thought at the server's own
+    effort inside the room left for an answer alone, 24 tokens for a name and
+    300 to 1,300 for a verdict. The rulings:
+    - *The server is asked how its model's thinking is steered.* A llama.cpp
+      server shows the chat template it runs its model with (/props), and the
+      template says what a request can set: an off switch (it reads
+      enable_thinking), a dial (it holds reasoning_effort against low, medium
+      or high), or neither. gnosh reads that for a model whose levels neither
+      the settings nor its own table of names give (core.ThinkingTeller,
+      internal/llm/llamacpp.go ThinkingSteer, internal/app/model.go
+      steeredLevels): an off switch gives off and on, as was assumed; a dial
+      with no off switch gives its levels, the least first; a template that
+      only writes a thought gives no switch, and a model that thinks. A
+      server that holds several models is not asked, since it could speak for
+      one only, and one that does not answer leaves the assumption. GLM-5.3
+      is in the table of names as well, with low and high: a session may
+      start before its server is up, and keeps what it learned then.
+    - *A side request to a model that thinks at its least* asks for that
+      least (the low effort), gives the thought a budget of 256 tokens where
+      the server keeps one (llama.cpp's reasoning_budget_tokens, as the
+      session's own requests have had since item 73), and has that much room
+      on top of its answer's (agent.Model.sideThinking). So has a model with
+      no switch at all, and a hosted model with a dial, whose thought counts
+      against the same cap.
+    - *Cut off all the same*, on a server that keeps no budget or with a
+      thought the budget did not end, the request is made once more with four
+      times the room, and that model's side requests have it from then on in
+      the session. A third time the caller is told, as before.
+    - *A question about the conversation keeps the session's own level.* It
+      is the session's next request with a question after it (/btw, a
+      suggestion, the reading of a conversation to a server), and a level of
+      effort is written at the top of the prompt by such a template: asked for
+      the low one, the server would read the whole conversation again for the
+      question, and again for the session's next request. Only the budget is
+      the question's own, which is no part of the prompt. A request of one
+      token, which wants nothing but that the server has read, stays one
+      token.
+    - *The session's own requests are as they were.* A dial that nothing
+      chose a level for is left at its server's own, as a dial has been since
+      October, so no level and no switch is sent where "thinking on" was sent
+      and ignored: the
+      prompt the server renders is the same, and no open conversation is read
+      again for this.
+    Weighed against: another name in the table alone (the third model would
+    fail as silently as the second); a setting for the person to make
+    (thinkingLevels has been there, and nothing said it was needed); a longer
+    cap for every side request (a model that does not think gains nothing, and
+    one that thinks at its most still runs out); switching the server itself
+    to its low effort (the session's own work would think less); and asking
+    the model once more at every cut-off with no memory of it (each short
+    check would then cost two).
+    What it costs: one question to the model server as a session starts, for a
+    model nothing else names; up to 256 tokens of thought in a side request
+    where there was meant to be none, some eight seconds on that machine,
+    against the fifty a failed check took; and the first side request of each
+    purpose reads its instructions again, since their prompt now begins with
+    another effort.
+    Not tried on his machine, which is not to be reached: his third look, once
+    a release carries this, will say how many side requests still fail, and
+    the look now also says what the server's template names. Not covered: a
+    model nothing names whose server is not up when the session starts keeps
+    the assumption until the session starts again; the eighteen messages that
+    stand open are judged eight at a time from the first check that runs, and
+    the agent may be sent back to old ones (the person's word that they are
+    done or dropped closes them); and a check that fails for another reason is
+    still tried again as every turn ends. Tests: internal/llm/steer_test.go
+    (the three kinds of template, and one that names a single level; a server
+    with one model, with several, with no /props and with no template; the
+    words a request carries), internal/agent/sidethought_test.go (what each
+    kind of model is asked and the room it gets; his case; a cut-off asked
+    again wide, and the request after it wide at once, and no third try; a
+    question about the conversation at the session's level with its own
+    budget; a request of one token), internal/app/thinksteer_test.go (who
+    names the levels; what is made of a server's answer and of none; the
+    whole program against a server that shows a dial), internal/memjoin/
+    thinker_test.go (the whole program's check of a message against such a
+    server: low effort, the budget, the room, the session's own requests
+    untouched, the message closed; and a server with an off switch as
+    before).

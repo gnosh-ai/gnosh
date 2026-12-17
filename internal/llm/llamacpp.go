@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/gnosh-ai/gnosh/internal/core"
 	"github.com/gnosh-ai/gnosh/internal/prompt"
@@ -245,6 +246,59 @@ func (l *llamaCpp) contextSize(ctx context.Context) (int, error) {
 		return 0, nil
 	}
 	return countOf(props.Settings.NCtx), nil
+}
+
+// ThinkingSteer asks the server how its model's thinking is steered
+// (core.ThinkingTeller): it reads the chat template the server runs the
+// model with, chat_template in its /props, for the names a request can set
+// through chat_template_kwargs. gnosh took every model it did not know by
+// name for one with an on/off switch; a model whose template has none
+// (GLM-5: it opens a thought before every answer, and reads only
+// reasoning_effort) then thought at its server's own effort inside the few
+// tokens a side request leaves for its answer, and was cut off
+// (spec/DECISIONS.md item 453). A server that holds several models is not
+// asked: its /props could only speak for one of them.
+func (l *llamaCpp) ThinkingSteer(ctx context.Context) (core.ThinkingSteer, bool, error) {
+	list, err := l.modelList(ctx)
+	if err != nil {
+		return core.ThinkingSteer{}, false, err
+	}
+	if len(list.Data) != 1 || list.Data[0].Status != nil {
+		return core.ThinkingSteer{}, false, nil
+	}
+	body, err := l.call(ctx, http.MethodGet, l.rootEndpoint("/props", nil), nil)
+	if err != nil {
+		var pe *core.ProviderError
+		if errors.As(err, &pe) && (pe.Kind == core.ErrInvalidRequest || pe.Kind == core.ErrBadResponse) {
+			return core.ThinkingSteer{}, false, nil // The server has no /props.
+		}
+		return core.ThinkingSteer{}, false, err
+	}
+	var props struct {
+		Template string `json:"chat_template"`
+	}
+	if json.Unmarshal(body, &props) != nil || strings.TrimSpace(props.Template) == "" {
+		return core.ThinkingSteer{}, false, nil
+	}
+	return steerOfTemplate(props.Template), true, nil
+}
+
+// steerOfTemplate reads a chat template for how it steers thinking: whether
+// it reads enable_thinking, which of the levels low, medium and high it
+// holds reasoning_effort against (as words in quotes), and whether it
+// writes or reads a thought at all.
+func steerOfTemplate(template string) core.ThinkingSteer {
+	s := core.ThinkingSteer{Off: strings.Contains(template, "enable_thinking")}
+	if strings.Contains(template, "reasoning_effort") {
+		for _, level := range []string{"low", "medium", "high"} {
+			if strings.Contains(template, "'"+level+"'") || strings.Contains(template, `"`+level+`"`) {
+				s.Efforts = append(s.Efforts, level)
+			}
+		}
+	}
+	s.Thinks = s.Off || strings.Contains(template, "reasoning_effort") ||
+		strings.Contains(template, "<think>") || strings.Contains(template, "reasoning_content")
+	return s
 }
 
 // CountTokens asks the server how many tokens req's prompt takes, without

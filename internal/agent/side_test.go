@@ -51,7 +51,9 @@ func TestSideRequest(t *testing.T) {
 		t.Fatalf("%d requests to the small model, %d to the large", len(reqs), r.model.count())
 	}
 	req := reqs[0]
-	if req.Model != "tiny" || len(req.Tools) != 0 || req.MaxTokens != 24 || req.Temperature == nil || *req.Temperature != 0 {
+	// (The small model is a dial, which thinks even at its least: the cap
+	// has room for the thought on top of the answer's 24, item 453.)
+	if req.Model != "tiny" || len(req.Tools) != 0 || req.MaxTokens != 24+sideThought || req.Temperature == nil || *req.Temperature != 0 {
 		t.Errorf("request = %+v", req)
 	}
 	if len(req.System) != 1 || req.System[0] != "Name the text." {
@@ -80,7 +82,8 @@ func TestSideRequest(t *testing.T) {
 }
 
 // When the small model fails, answers with nothing or is cut off, the
-// large one is asked.
+// large one is asked. One that thinks even at its least and is cut off is
+// first asked again itself, with four times the room for its thought.
 func TestSideFallsBackToTheLargeModel(t *testing.T) {
 	cases := map[string]step{
 		"fails":                broken(core.ErrServer, 500),
@@ -92,6 +95,11 @@ func TestSideFallsBackToTheLargeModel(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			r, small := sideRig(t)
 			small.push(st)
+			tries := 1
+			if name == "is cut off" {
+				small.push(st)
+				tries = 2
+			}
 			r.model.push(say("release-notes"))
 			res, err := r.a.Side(context.Background(), SideRequest{Purpose: "name", Prompt: "write the release notes", MaxTokens: 24})
 			if err != nil {
@@ -110,11 +118,15 @@ func TestSideFallsBackToTheLargeModel(t *testing.T) {
 			}
 			r.drain()
 			evs := eventsOf[*SideEvent](r.rec)
-			if len(evs) != 2 || evs[0].Err == nil || evs[0].Fallback || evs[1].Err != nil || !evs[1].Fallback {
+			last := len(evs) - 1
+			if len(evs) != tries+1 || evs[0].Err == nil || evs[0].Fallback || evs[last].Err != nil || !evs[last].Fallback {
 				t.Errorf("side events = %+v", evs)
 			}
-			if u := r.a.Usage(); u.Side.Requests != 2 || u.Requests != 0 {
+			if u := r.a.Usage(); u.Side.Requests != tries+1 || u.Requests != 0 {
 				t.Errorf("totals = %+v", u)
+			}
+			if asked := small.requests(); len(asked) != tries || asked[tries-1].MaxTokens != 24+sideThought*(1+3*(tries-1)) {
+				t.Errorf("the small model was asked %d times, the last with room for %d tokens", len(asked), asked[len(asked)-1].MaxTokens)
 			}
 		})
 	}

@@ -112,19 +112,20 @@ type Model struct {
 	t   testing.TB
 	srv *httptest.Server
 
-	mu      sync.Mutex
-	respond func(n int, r Request) *Reply
-	script  []Reply
-	next    int
-	reqs    []Request
-	paths   []string
-	overrun int
-	window  int
-	models  []string
-	slots   func() []Slot
-	states  map[string]string
-	files   func(SlotCall) (int, map[string]any)
-	fileOps []SlotCall
+	mu       sync.Mutex
+	respond  func(n int, r Request) *Reply
+	script   []Reply
+	next     int
+	reqs     []Request
+	paths    []string
+	overrun  int
+	window   int
+	template string
+	models   []string
+	slots    func() []Slot
+	states   map[string]string
+	files    func(SlotCall) (int, map[string]any)
+	fileOps  []SlotCall
 }
 
 // Slot is one slot of the model server, as its /slots answers: whether a
@@ -181,6 +182,15 @@ func (m *Model) SetWindow(tokens int) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.window = tokens
+}
+
+// SetTemplate sets the chat template the server says it runs its model
+// with (chat_template in its /props), by which a client learns how the
+// model's thinking is steered. Until it is set, /props shows none.
+func (m *Model) SetTemplate(template string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.template = template
 }
 
 // SetModels sets the models the server lists.
@@ -270,6 +280,7 @@ func (m *Model) serve(w http.ResponseWriter, r *http.Request) {
 	m.mu.Lock()
 	m.paths = append(m.paths, r.Method+" "+r.URL.Path)
 	window, models := m.window, append([]string(nil), m.models...)
+	template := m.template
 	slots, states := m.slots, m.states
 	m.mu.Unlock()
 	switch {
@@ -318,7 +329,11 @@ func (m *Model) serve(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusNotFound, map[string]any{"error": map[string]any{"message": "not found", "code": 404}})
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"default_generation_settings": map[string]any{"n_ctx": window}})
+		props := map[string]any{"default_generation_settings": map[string]any{"n_ctx": window}}
+		if template != "" {
+			props["chat_template"] = template
+		}
+		writeJSON(w, http.StatusOK, props)
 	case r.Method == http.MethodPost && r.URL.Path == "/v1/chat/completions":
 		m.chat(w, r)
 	default:

@@ -372,7 +372,9 @@ Jae ran, which has three levels and no "off".
 
 - Each model has its own ordered list of thinking levels: `off, on` for a
   Qwen; `low, medium, high` for gpt-oss; whatever `--reasoning-levels`
-  declares (CFG-13). With nothing declared the model's ID decides. A model
+  declares (CFG-13). With nothing declared the model's ID decides, and for a
+  model it does not name, what a llama.cpp server's chat template can be told
+  (`spec/DECISIONS.md` item 453). A model
   with no known axis ignores the commands.
 - The level is stored **per provider and model**.
 - `/think` moves the current model to the top of its axis, `/no_think` to

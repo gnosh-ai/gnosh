@@ -254,6 +254,30 @@ type ImageDropper interface {
 	LeavesOutImages(model string) bool
 }
 
+// ThinkingSteer says how a model's thinking is steered, as its server can
+// tell from the chat template it runs the model with.
+type ThinkingSteer struct {
+	// Off says the template has a switch that turns thinking off: it reads
+	// enable_thinking.
+	Off bool
+	// Efforts are the levels of effort the template names, the least first:
+	// those of low, medium and high that it holds reasoning_effort against.
+	Efforts []string
+	// Thinks says the template writes or reads a thought at all. With no
+	// switch that turns it off, such a model thinks before every answer.
+	Thinks bool
+}
+
+// ThinkingTeller is a Provider that can say how its model's thinking is
+// steered (spec/DECISIONS.md item 453). A model that has no switch for it
+// thinks whatever a request says, inside whatever room the request leaves
+// for the answer.
+type ThinkingTeller interface {
+	// ThinkingSteer asks. ok is false when the server cannot say: one that
+	// holds several models, or one that shows no template.
+	ThinkingSteer(ctx context.Context) (steer ThinkingSteer, ok bool, err error)
+}
+
 // TokenCounter is a Provider that can count a request's prompt tokens
 // without running it.
 type TokenCounter interface {

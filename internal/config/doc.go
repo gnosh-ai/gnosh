@@ -135,7 +135,9 @@
 //	  name            the name shown to the person
 //	  contextWindow   the model's window, in tokens
 //	  maxOutputTokens the reply limit sent with a request
-//	  thinkingLevels  its thinking levels, the least thinking first; an
+//	  thinkingLevels  its thinking levels, the least thinking first (not set:
+//	                  gnosh goes by the model's name, and else asks a llama.cpp
+//	                  server what its chat template can be told); an
 //	                  empty list says the model has no thinking switch
 //	  thinkingBudget  the most tokens it may think before a reply, 0 for
 //	                  no cap (a llama.cpp server's model: 4096 unless set)
