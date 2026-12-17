@@ -73,10 +73,10 @@ type rig struct {
 	// editedFiles are the files opened in the editor, in order.
 	editedFiles []string
 	// tmux says the session runs in a stand-in for tmux, whose history is
-	// the emulated terminal's; backs are how far back each Ctrl+Q
-	// scrolled it, and muxNote what it said last.
+	// the emulated terminal's; jumps are the rows of it the answers view
+	// went to, and muxNote what it said last.
 	tmux    bool
-	backs   []int
+	jumps   []jumped
 	muxNote string
 	files   map[string][]fileEntry
 }
@@ -1059,17 +1059,29 @@ func (g *rig) mux() muxPane {
 // scrollback and then its screen, as tmux keeps a pane's.
 type rigMux struct{ g *rig }
 
-func (m rigMux) history() ([]string, int, error) {
-	above := m.g.scr.Scrollback()
-	rows := append(append([]string(nil), above...), m.g.scr.Lines()...)
+// rows are the rows tmux keeps of the pane, the oldest first.
+func (m rigMux) rows() []string {
+	rows := append(append([]string(nil), m.g.scr.Scrollback()...), m.g.scr.Lines()...)
 	for i, l := range rows {
 		rows[i] = seen(l)
 	}
-	return rows, len(above), nil
+	return rows
 }
 
-func (m rigMux) scrollBack(back int, note string) error {
-	m.g.backs = append(m.g.backs, back)
+func (m rigMux) jump(pick func(rows []string) int, note string) (bool, error) {
+	rows := m.rows()
+	row := pick(rows)
+	if row < 0 {
+		return false, nil
+	}
+	m.g.jumps = append(m.g.jumps, jumped{row, rows[row]})
 	m.g.muxNote = note
-	return nil
+	return true, nil
+}
+
+// jumped is a row of the conversation that the stand-in for tmux was
+// scrolled back to, and where it was among the rows it keeps.
+type jumped struct {
+	row  int
+	text string
 }

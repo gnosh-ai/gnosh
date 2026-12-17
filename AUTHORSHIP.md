@@ -1255,6 +1255,25 @@ none; the page in the browser, what is on it and what it may load; that
 `/show` sends an animation itself where the model was shown moments; the
 words for one that is too large to go whole; and the tests.
 
+On 17 December 2026, of Ctrl+Q as released the day before (item 446), in his
+chats on a machine at home:
+
+> i still can't copy paste or jump to location from ctrl-q in gnosh
+
+Set: the answers view holds still while it is read and marked, also with the
+session at work; shows what the model answered in passing; and goes, with
+Enter or a click on the line over a prompt, to the very line in the thread
+(`spec/DECISIONS.md` item 452). His: copying from it and going from it to the
+place in the thread, asked for the third time. Claude's own: the finding, by
+running the release as he uses it, on a session at work and at the speed of a
+hand, which item 446 had not been (most drags copied nothing, the jump went to
+the end of the thread, and an answer given in passing was not on the page);
+that what the page shows stays on it and is added to at its end; the line the
+page is at, underlined, and that a click sets it; Enter, and the click that
+goes at once, with its words on the line; how a place is found among the rows
+tmux keeps; and the tests, one of them with the real program in a real tmux
+at a hand's speed.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

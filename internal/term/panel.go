@@ -63,7 +63,11 @@ type Panel struct {
 	// in either order.
 	sel            bool
 	selFrom, selTo place
-	buf            []byte // what must go out first: a whole clear of the screen
+	// still says the view holds its place (SetStill), and point is the line
+	// shown underlined (Point), counted from 1; 0 is none.
+	still bool
+	point int
+	buf   []byte // what must go out first: a whole clear of the screen
 }
 
 // The panel's size, and how much of the past it keeps.
@@ -283,9 +287,15 @@ func (p *Panel) setLinesLocked(lines []string, top int) {
 			break
 		}
 	}
-	if p.back > 0 {
-		p.back = min(max(len(p.hist)-p.viewRows()-top, 0), p.maxBack())
+	if p.back > 0 || p.still {
+		p.topAtLocked(top)
 	}
+}
+
+// topAtLocked scrolls so that line top of what was committed is at the top
+// of the view, or as near as its end lets it be.
+func (p *Panel) topAtLocked(top int) {
+	p.back = min(max(len(p.hist)-p.viewRows()-top, 0), p.maxBack())
 }
 
 // SetView is SetLines and SetLive at once, drawn once: a view that lays
@@ -307,7 +317,57 @@ func (p *Panel) Top() int {
 	return p.topLocked()
 }
 
-func (p *Panel) topLocked() int { return max(len(p.hist)-p.back-p.viewRows(), 0) }
+func (p *Panel) topLocked() int { return max(p.startLocked(), 0) }
+
+// startLocked is the line of what was committed that the first row of
+// the screen shows. It is below 0 when there are fewer lines than rows and
+// they stand at the bottom, over the live region.
+func (p *Panel) startLocked() int {
+	start := len(p.hist) - p.back - p.viewRows()
+	if p.still {
+		return max(start, 0)
+	}
+	return start
+}
+
+// SetStill makes the view hold its place, or let it go again: lines added
+// at the end go below the ones on the screen also when the last of them
+// showed, and fewer lines than rows stand at the top of the screen. So
+// nothing a person reads or marks in a view moves because it grew at its
+// end.
+func (p *Panel) SetStill(on bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	top := p.topLocked()
+	p.still = on
+	if on {
+		p.topAtLocked(top)
+	}
+}
+
+// Point shows a line of what was committed underlined: the one the person
+// clicked, or the interface is at. Below 0 no line is.
+func (p *Panel) Point(line int) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if line = max(line, -1) + 1; line == p.point {
+		return nil
+	}
+	p.point = line
+	return p.paintLocked()
+}
+
+// Shows reports whether the screen shows a line of what was committed.
+func (p *Panel) Shows(line int) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	top := p.topLocked()
+	rows := p.viewRows()
+	if p.back > 0 {
+		rows-- // (The row that says how much is below.)
+	}
+	return line >= top && line < min(top+rows, len(p.hist))
+}
 
 // ScrollTo moves the view so that row of what was committed is at its
 // top, or as near as the end lets it be, and reports whether it moved.
@@ -315,7 +375,7 @@ func (p *Panel) ScrollTo(row int) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	was := p.back
-	p.back = min(max(len(p.hist)-p.viewRows()-row, 0), p.maxBack())
+	p.topAtLocked(row)
 	if p.back == was {
 		return false
 	}
@@ -332,9 +392,13 @@ func (p *Panel) SetLive(lines []string, cursorRow, cursorCol int) error {
 }
 
 func (p *Panel) setLiveLocked(lines []string, cursorRow, cursorCol int) {
+	top := p.topLocked()
 	p.live = p.live[:0]
 	for _, l := range lines {
 		p.live = append(p.live, p.left.prepare(l))
+	}
+	if p.still {
+		p.topAtLocked(top)
 	}
 	p.wantShown = cursorRow >= 0
 	p.wantRow, p.wantCol = max(cursorRow, 0), max(cursorCol, 0)
@@ -386,6 +450,7 @@ func (p *Panel) Back() int {
 func (p *Panel) Resize(cols, rows int) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	top := p.topLocked()
 	p.size(cols, rows)
 	for i, l := range p.hist {
 		p.hist[i] = p.left.prepare(l.raw)
@@ -397,6 +462,9 @@ func (p *Panel) Resize(cols, rows int) error {
 		p.side[i] = p.right.prepare(l.raw)
 	}
 	p.back = min(p.back, p.maxBack())
+	if p.still {
+		p.topAtLocked(top)
+	}
 	// (Its lines are cut to another width now, and a view lays them out
 	// again.)
 	p.sel = false
@@ -470,7 +538,7 @@ func (p *Panel) paintLocked() error {
 	liveN := p.liveRows()
 	live := p.live[len(p.live)-liveN:]
 	view := p.rows - liveN
-	start := len(p.hist) - p.back - view
+	start := p.startLocked()
 	if len(p.shown) != p.rows {
 		p.shown = make([]string, p.rows)
 		for i := range p.shown {
@@ -489,6 +557,9 @@ func (p *Panel) paintLocked() error {
 			l = p.left.prepare(panelFaint + "↓ " + strconv.Itoa(p.back) + " more rows below: PageDown, or the wheel" + StyleReset)
 		case start+y >= 0 && start+y < len(p.hist):
 			l = p.hist[start+y]
+			if start+y == p.point-1 {
+				l.text = underlined(l.text)
+			}
 			if from, to, any := p.selCells(start+y, selA, selB); any {
 				l.text, l.width = p.marked(l, from, to)
 			}

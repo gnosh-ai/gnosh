@@ -1246,69 +1246,63 @@ func (p tmuxPane) run(args ...string) (string, error) {
 	return string(out), err
 }
 
-// history is every row the pane keeps, its history and then its screen,
-// with how many are history. It is asked for when a view of gnosh's own
-// has just given the whole screen back and the conversation was drawn
-// again (the answers view's t), which tmux may not have read yet: so the
-// pane is read until it is off the whole screen and two reads in a row
-// find its history as long, for a quarter of a second at most.
-func (p tmuxPane) history() (rows []string, above int, err error) {
-	was := -1
-	for try := 0; try < 10; try++ {
-		var whole bool
-		rows, above, whole, err = p.read()
+// jump is muxPane's. A view of gnosh's own has just given the whole screen
+// back, which tmux may not have read yet, so it waits for that first. Then
+// the rows are read and copy mode begins in one command: what copy mode
+// shows is the pane as it was when it began, so that with the session at
+// work, writing all the time, the rows that were read are still the ones it
+// counts (goto-line counts back from the end of them). The row goes second
+// on the screen, as tmux writes where it is in the history over the end of
+// the first, and tmux's cursor on it. Copy mode ends by itself when the
+// person scrolls back down to the end (-e).
+func (p tmuxPane) jump(pick func(rows []string) int, note string) (bool, error) {
+	for until := time.Now().Add(time.Second); ; time.Sleep(15 * time.Millisecond) {
+		on, err := p.run("display-message", "-p", "-t", p.pane, "#{alternate_on}")
 		if err != nil {
-			return nil, 0, err
+			return false, err
 		}
-		if !whole && above == was {
-			return rows, above, nil
+		if strings.TrimSpace(on) == "0" {
+			break
 		}
-		was = above
-		if whole {
-			was = -1
+		if time.Now().After(until) {
+			return false, errors.New("the pane shows a whole screen of a program's, not the conversation")
 		}
-		time.Sleep(25 * time.Millisecond)
 	}
-	if was < 0 {
-		return nil, 0, errors.New("the pane shows a whole screen of a program's, not the conversation")
-	}
-	return rows, above, nil
-}
-
-// read is one reading of the pane: its history and then its screen, how
-// many rows are history, and whether a program has its whole screen (the
-// alternate one), all in one command so that they agree.
-func (p tmuxPane) read() (rows []string, above int, whole bool, err error) {
 	out, err := p.run("capture-pane", "-p", "-t", p.pane, "-S", "-", "-E", "-", ";",
-		"display-message", "-p", "-t", p.pane, "#{history_size} #{alternate_on}")
+		"display-message", "-p", "-t", p.pane, "#{history_size}", ";",
+		"copy-mode", "-e", "-t", p.pane)
 	if err != nil {
-		return nil, 0, false, err
+		return false, err
 	}
-	rows = strings.Split(strings.TrimSuffix(out, "\n"), "\n")
-	says := strings.Fields(rows[len(rows)-1])
-	if len(rows) < 2 || len(says) != 2 {
-		return nil, 0, false, fmt.Errorf("tmux did not say how long the pane's history is: %q", rows[len(rows)-1])
+	keys := func(args ...string) []string {
+		return append([]string{"send-keys", "-t", p.pane, "-X"}, args...)
 	}
-	if above, err = strconv.Atoi(says[0]); err != nil {
-		return nil, 0, false, fmt.Errorf("tmux did not say how long the pane's history is: %q", rows[len(rows)-1])
+	rows := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+	above, err := strconv.Atoi(strings.TrimSpace(rows[len(rows)-1]))
+	row := -1
+	if err != nil {
+		err = fmt.Errorf("tmux did not say how long the pane's history is: %q", rows[len(rows)-1])
+	} else {
+		row = pick(rows[:len(rows)-1])
 	}
-	return rows[:len(rows)-1], above, says[1] == "1", nil
-}
-
-// scrollBack puts the pane in tmux's copy mode, back rows from the end of
-// its history (goto-line counts back from there), says note on tmux's
-// status line, and leaves copy mode when the person scrolls back down to
-// the end (-e). A tmux without display-message -d (before 3.2) is asked
-// again without the note.
-func (p tmuxPane) scrollBack(back int, note string) error {
-	args := []string{"copy-mode", "-e", "-t", p.pane, ";", "send-keys", "-t", p.pane, "-X", "goto-line", strconv.Itoa(back)}
-	if note != "" {
-		if _, err := p.run(append(args, ";", "display-message", "-d", "6000", "-t", p.pane, note)...); err == nil {
-			return nil
-		}
+	if row < 0 {
+		_, _ = p.run(keys("cancel")...)
+		return false, err
 	}
-	_, err := p.run(args...)
-	return err
+	top := min(max(row-1, 0), above)
+	args := append(keys("goto-line", strconv.Itoa(above-top)), ";")
+	args = append(append(args, keys("top-line")...), ";")
+	args = append(args, keys("start-of-line")...)
+	if n := row - top; n > 0 {
+		args = append(append(args, ";"), keys("-N", strconv.Itoa(n), "cursor-down")...)
+	}
+	// (A tmux before 3.2 has no display-message -d: the place counts, not
+	// the note.)
+	if _, err := p.run(append(args, ";", "display-message", "-d", "6000", "-t", p.pane, note)...); err == nil {
+		return true, nil
+	}
+	_, err = p.run(args...)
+	return err == nil, err
 }
 
 func (u *UI) size() (cols, rows int, ok bool) {

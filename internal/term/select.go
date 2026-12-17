@@ -22,11 +22,42 @@ import (
 // included, whichever comes first; between them it takes each line to its
 // end.
 
-// reverse video, on and off, for the cells of the selection.
+// Reverse video, on and off, for the cells of the selection, and an
+// underline for the line a view points at.
 const (
-	reverseOn  = "\x1b[7m"
-	reverseOff = "\x1b[27m"
+	reverseOn    = "\x1b[7m"
+	reverseOff   = "\x1b[27m"
+	underlineOn  = "\x1b[4m"
+	underlineOff = "\x1b[24m"
 )
+
+// underlined is a line's text as it is drawn when the view points at it
+// (Panel.Point): underlined from end to end, its own colours and styles
+// kept.
+func underlined(text string) string {
+	var b strings.Builder
+	b.WriteString(underlineOn)
+	for i := 0; i < len(text); {
+		if text[i] != 0x1b {
+			j := strings.IndexByte(text[i:], 0x1b)
+			if j < 0 {
+				j = len(text) - i
+			}
+			b.WriteString(text[i : i+j])
+			i += j
+			continue
+		}
+		seq, kind := scanEscape(text[i:])
+		i += len(seq)
+		b.WriteString(seq)
+		if kind == seqStyle {
+			// (A style that resets the rest would end the underline.)
+			b.WriteString(underlineOn)
+		}
+	}
+	b.WriteString(underlineOff)
+	return b.String()
+}
 
 // Spot is the place the screen's cell at col, row (both from 1, as a mouse
 // report counts) shows. A cell above, below or beside what was committed
@@ -41,7 +72,7 @@ func (p *Panel) Spot(col, row int) (line, cell, edge int, ok bool) {
 		return 0, 0, 0, false
 	}
 	view := p.viewRows()
-	start := len(p.hist) - p.back - view
+	start := p.startLocked()
 	y := min(max(row-1, 0), p.rows-1)
 	switch {
 	case y >= view-1 && p.back > 0:

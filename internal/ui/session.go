@@ -787,6 +787,7 @@ func (s *session) resize(cols, rows int) {
 	if s.view != nil {
 		// The view is laid out again for the new size; what the session
 		// says meanwhile is laid out for the scrollback's.
+		s.view.resized = s.view.drag
 		s.keep(s.view.p.Resize(cols, rows))
 		s.refreshView(true)
 		s.relayout(cols)

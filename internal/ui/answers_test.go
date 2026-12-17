@@ -83,7 +83,7 @@ func TestAnswersView(t *testing.T) {
 	}
 	g.viewLacks("> fix the test")
 	g.viewHas("your prompt 2 of 2", "> and the docs?", "▸ Read 1 file · 2m 00s", "The docs said nothing of it, so I added a line.",
-		"on its own, while you were away", "Kept at it: nothing more to do.", "answers · q goes back · c copies the answer · t in the thread")
+		"on its own, while you were away", "Kept at it: nothing more to do.", "Enter goes to it in the thread · q goes back · c copies the answer")
 	g.viewLacks("Reading the docs.", "README.md", "# The project")
 	// It leaves the mouse to the terminal, so that its own selection (and
 	// tmux's) works there (Jae, 13 December 2026: "i can't select..").
@@ -249,11 +249,11 @@ func TestAnswerAsksPromptReadMidTurn(t *testing.T) {
 		t.Fatalf("asks: %+v", asks)
 	}
 	th := DefaultTheme(text.NoColor)
-	lines, prompts, at := layAnswers(&th, text.Metrics{}, entries, 80, false, true, time.Time{}, "Ctrl+E")
-	if len(prompts) != 2 || at[0] != 0 || at[1] != 3 {
-		t.Fatalf("prompts %v at %v", prompts, at)
+	pg := layAnswers(&th, text.Metrics{}, entries, pageLook{width: 80, working: true, place: placeNow(asks, true), showAll: "Ctrl+E"})
+	if len(pg.prompts) != 2 || pg.at[0] != 0 || pg.at[1] != 3 {
+		t.Fatalf("prompts %v at %v", pg.prompts, pg.at)
 	}
-	got := text.Strip(strings.Join(lines, "\n"))
+	got := text.Strip(strings.Join(pg.lines, "\n"))
 	if !strings.Contains(got, "… the session is still at work on it") || !strings.Contains(got, "(no words from the model)") {
 		t.Errorf("the view:\n%s", got)
 	}
@@ -369,13 +369,13 @@ func TestCtrlQOpensTheAnswersViewInTmux(t *testing.T) {
 	jumpTurn(g, false)
 	g.keys(`<Ctrl+Q>`)
 	v := g.s.view
-	if v == nil || !v.answers || len(g.backs) != 0 {
-		t.Fatalf("Ctrl+Q in tmux: answers view open %v, tmux scrolled back %v", v != nil && v.answers, g.backs)
+	if v == nil || !v.answers || len(g.jumps) != 0 {
+		t.Fatalf("Ctrl+Q in tmux: answers view open %v, tmux went to %v", v != nil && v.answers, g.jumps)
 	}
 	if !g.scr.Mode(1000) || !g.scr.Mode(1002) {
 		t.Fatal("in tmux the answers view does not have the terminal report the mouse and its drags")
 	}
-	g.viewHas("> fix the test", "The test passes now: the fixture was stale.", "drag to copy", "t in the thread")
+	g.viewHas("> fix the test", "The test passes now: the fixture was stale.", "Enter goes to it in the thread", "drag to copy")
 
 	// A drag over part of the answer marks it, and letting go copies it.
 	row := g.rowOf("The test passes now")
@@ -467,49 +467,86 @@ func TestDragScrollsTheView(t *testing.T) {
 	}
 }
 
-// The answers view's t leaves it for the conversation itself, at the
-// prompt the view is at (Jae, 13 December 2026: "i should be able to
-// scroll to that part of the thread"): in tmux it closes the view and
-// scrolls tmux's own history back, in its copy mode, the prompt at the
-// top when the answer is close under it; tmux's status line says how to
-// go back.
-func TestTInTheAnswersViewScrollsTmuxToTheThread(t *testing.T) {
-	g := newRig(t, 80, 24, text.NoColor)
-	g.free = true
-	g.tmux = true
-	jumpTurn(g, false)
-	g.keys(`<Ctrl+Q> "t"`)
-	if g.s.view != nil || len(g.backs) != 1 {
-		t.Fatalf("t in the answers view, in tmux: view open %v, scrolled back %v", g.s.view != nil, g.backs)
-	}
-	rows, above, _ := rigMux{g}.history()
-	top := above - g.backs[0]
-	if top < 0 || top >= len(rows) || !strings.HasPrefix(rows[top], "> fix the test") {
-		t.Fatalf("the top row is %d of %d, want the prompt's:\n%s", top, len(rows), strings.Join(rows, "\n"))
-	}
-	if g.muxNote != jumpNote {
-		t.Errorf("tmux was told %q", g.muxNote)
-	}
-	if g.scr.Mode(1000) || g.scr.Mode(1049) {
-		t.Error("the view's whole screen or its mouse reports are still on")
+// Enter in the answers view leaves it for the conversation itself, at the
+// line the view is at (Jae, 13 December 2026: "i should be able to scroll
+// to that part of the thread"; 17 December: "i still can't ... jump to
+// location from ctrl-q"): the prompt it opened at, or the line that was
+// clicked since. t does as Enter does. In tmux it closes the view and shows
+// tmux's own history there, in its copy mode; tmux's status line says how
+// to go back.
+func TestEnterInTheAnswersViewGoesToTheThread(t *testing.T) {
+	for _, c := range []struct {
+		name, keys, click, want string
+	}{
+		{"the prompt it opened at", `<Enter>`, "", "> fix the test"},
+		{"the same with t", `"t"`, "", "> fix the test"},
+		{"an answer that was clicked", `<Enter>`, "The test passes now", "The test passes now: the fixture was stale."},
+		{"a line inside an answer", `<Enter>`, "build step 2", "build step 2"},
+		{"the line of a turn's calls: the prompt it is under", `<Enter>`, "▸ Read 1 file", "> fix the test"},
+	} {
+		for _, far := range []bool{false, true} {
+			g := newRig(t, 80, 24, text.NoColor)
+			g.free = true
+			g.tmux = true
+			jumpTurn(g, far)
+			g.keys(`<Ctrl+Q>`)
+			if c.click != "" {
+				g.click(g.rowOf(c.click))
+				g.viewHas("Enter goes to this line in the thread.")
+				if len(g.jumps) != 0 {
+					t.Fatalf("%s: a click went to %v by itself", c.name, g.jumps)
+				}
+			}
+			g.keys(c.keys)
+			if g.s.view != nil || len(g.jumps) != 1 || g.jumps[0].text != c.want {
+				t.Fatalf("%s (far %v): view open %v, went to %v, want %q", c.name, far, g.s.view != nil, g.jumps, c.want)
+			}
+			if g.muxNote != jumpNote {
+				t.Errorf("tmux was told %q", g.muxNote)
+			}
+			if g.scr.Mode(1000) || g.scr.Mode(1049) {
+				t.Error("the view's whole screen or its mouse reports are still on")
+			}
+		}
 	}
 }
 
-// With the answer far under the prompt, the row over the answer goes to
-// the top, so that the answer is what shows.
-func TestTScrollsTmuxToAFarAnswer(t *testing.T) {
-	g := newRig(t, 80, 12, text.NoColor)
-	g.free = true
-	g.tmux = true
-	jumpTurn(g, true)
-	g.keys(`<Ctrl+Q> "t"`)
-	if len(g.backs) != 1 {
-		t.Fatalf("t in tmux scrolled back %v", g.backs)
+// click presses and lets go at the start of the screen's row.
+func (g *rig) click(row int) *rig {
+	g.t.Helper()
+	g.wait(time.Second)
+	return g.mouse(term.MousePress, 4, row).mouse(term.MouseRelease, 4, row)
+}
+
+// A click on the line over a prompt or an answer goes there at once, and
+// the line over a prompt says so. A click that takes a marking away does
+// only that, and one under the last line nothing.
+func TestAClickOnAHeadingGoesToTheThread(t *testing.T) {
+	open := func() *rig {
+		g := newRig(t, 100, 24, text.NoColor)
+		g.free = true
+		g.tmux = true
+		jumpTurn(g, false)
+		return g.keys(`<Ctrl+Q>`)
 	}
-	rows, above, _ := rigMux{g}.history()
-	top := above - g.backs[0]
-	if top+1 >= len(rows) || !strings.HasPrefix(rows[top+1], "The test passes now") {
-		t.Fatalf("the top row is %d, want the row over the answer:\n%s", top, strings.Join(rows, "\n"))
+	g := open()
+	g.viewHas("your prompt · " + clickHint)
+	g.click(g.rowOf("─ Dec 14 06:40 · your prompt"))
+	if g.s.view != nil || len(g.jumps) != 1 || g.jumps[0].text != "> fix the test" {
+		t.Fatalf("a click on the line over the prompt: view open %v, went to %v", g.s.view != nil, g.jumps)
+	}
+	g = open()
+	g.click(g.rowOf("─ Dec 14 06:40 · A background command has ended"))
+	if g.s.view != nil || len(g.jumps) != 1 || g.jumps[0].text != "build step 0" {
+		t.Fatalf("a click on the line over the second answer: view open %v, went to %v", g.s.view != nil, g.jumps)
+	}
+
+	g = open()
+	row := g.rowOf("The test passes now")
+	g.mouse(term.MousePress, 5, row).mouse(term.MouseMotion, 15, row).mouse(term.MouseRelease, 15, row)
+	g.click(g.rowOf("─ Dec 14 06:40 · your prompt"))
+	if g.s.view == nil || len(g.jumps) != 0 || g.scr.Cell(row-1, 6).Attr.Reverse {
+		t.Fatalf("a click with something marked: view open %v, went to %v", g.s.view != nil, g.jumps)
 	}
 }
 
@@ -525,11 +562,11 @@ func TestTWithoutTheThread(t *testing.T) {
 	g.c.mu.Lock()
 	g.c.trans[0].Message = core.UserText("a prompt the screen never showed")
 	g.c.mu.Unlock()
-	g.keys(`<Ctrl+Q> "t"`)
-	if v := g.s.view; len(g.backs) != 0 || v == nil || v.answers {
-		t.Fatalf("scrolled back %v, transcript open %v", g.backs, g.s.view != nil && !g.s.view.answers)
+	g.keys(`<Ctrl+Q> <Enter>`)
+	if v := g.s.view; len(g.jumps) != 0 || v == nil || v.answers {
+		t.Fatalf("went to %v, transcript open %v", g.jumps, g.s.view != nil && !g.s.view.answers)
 	}
-	g.viewHas("> a prompt the screen never showed", "have left tmux's history")
+	g.viewHas("> a prompt the screen never showed", "tmux's history no longer holds that place")
 
 	g = newRig(t, 80, 12, text.NoColor)
 	g.free = true
@@ -539,9 +576,9 @@ func TestTWithoutTheThread(t *testing.T) {
 		t.Error("outside tmux the answers view has the terminal report the mouse")
 	}
 	g.viewLacks("drag to copy")
-	g.keys(`"t"`)
-	if v := g.s.view; len(g.backs) != 0 || v == nil || v.answers {
-		t.Fatalf("outside tmux: scrolled back %v, transcript open %v", g.backs, g.s.view != nil && !g.s.view.answers)
+	g.keys(`<Enter>`)
+	if v := g.s.view; len(g.jumps) != 0 || v == nil || v.answers {
+		t.Fatalf("outside tmux: went to %v, transcript open %v", g.jumps, g.s.view != nil && !g.s.view.answers)
 	}
 	g.viewHas("> fix the test", "gnosh cannot scroll this terminal for you")
 }

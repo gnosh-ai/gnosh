@@ -264,14 +264,18 @@
 //	                       Ctrl+E shows what is cut, or cuts it again; [ writes it all into the
 //	                       scrollback, where the terminal's own search reaches it; v opens it in
 //	                       your editor; q, Esc, Ctrl+C or Ctrl+O go back. A question closes it
-//	Ctrl+Q                 the answer to your last prompt (own, items 442, 445 and 446): the
+//	Ctrl+Q                 the answer to your last prompt (own, items 442, 446 and 452): the
 //	                       answers view, which is the transcript view at your last prompt, with
 //	                       under each of your prompts each turn until the next, as one line for
-//	                       its calls and time and the model's last words. { and } go between
-//	                       your prompts; c copies the answer whole; t leaves it for the thread
-//	                       itself at that prompt (in tmux, tmux's own history scrolled back to
-//	                       it in its copy mode, where q or Esc goes back; elsewhere the whole
-//	                       transcript there); Ctrl+E shows all the model's words; Ctrl+O the
+//	                       its calls and time and the model's last words, and its first too
+//	                       where you asked while it worked or it works still. What it shows
+//	                       stays where it is while the session works on. It is at one line,
+//	                       underlined: { and } go to your other prompts, and a click to the line
+//	                       that was clicked. Enter (or t) leaves it for that line in the thread
+//	                       itself, as a click on the line over a prompt or an answer does at
+//	                       once (in tmux, tmux's own history in its copy mode, where q or Esc
+//	                       goes back; elsewhere the whole transcript at that prompt); c copies
+//	                       the answer whole; Ctrl+E shows all the model's words; Ctrl+O the
 //	                       whole transcript at the same prompt, where Ctrl+Q comes back; q, Esc,
 //	                       Ctrl+C or Ctrl+Q go back. In tmux the wheel scrolls it and a drag
 //	                       marks and copies, as in the transcript view; elsewhere the mouse is

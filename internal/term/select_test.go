@@ -162,3 +162,93 @@ func TestPanelSpotEdges(t *testing.T) {
 		t.Errorf("at the top, the first row is edge %d", edge)
 	}
 }
+
+// A view that holds its place (SetStill) does not move what it shows when it
+// grows at its end: fewer lines than rows stand at the top of the screen,
+// and the last of them do not scroll up for more. The line it points at
+// (Point) is underlined, its own styles and a marking over it kept.
+func TestPanelHoldsItsPlace(t *testing.T) {
+	scr := vtest.New(20, 6)
+	p, err := OpenView(scr, 20, 6, vtest.Width, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	p.SetStill(true)
+	set := func(n int) {
+		t.Helper()
+		lines := make([]string, n)
+		for i := range lines {
+			lines[i] = "line \x1b[1m" + string(rune('a'+i)) + "\x1b[0m end"
+		}
+		if err := p.SetLines(lines...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	shows := func(row int, want string) {
+		t.Helper()
+		if got := strings.TrimRight(scr.Lines()[row], " "); got != want {
+			t.Fatalf("row %d is %q, want %q:\n%s", row, got, want, strings.Join(scr.Lines(), "\n"))
+		}
+	}
+	set(3)
+	if err := p.SetLive([]string{"keys"}, -1, 0); err != nil {
+		t.Fatal(err)
+	}
+	shows(0, "line a end")
+	shows(3, "")
+	shows(5, "keys")
+	if line, _, edge, ok := p.Spot(1, 2); !ok || line != 1 || edge != 0 {
+		t.Errorf("Spot(1, 2) = line %d, edge %d, %v", line, edge, ok)
+	}
+	if !p.Shows(2) || p.Shows(3) {
+		t.Error("Shows does not go by the lines there are")
+	}
+
+	if err := p.Point(1); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Select(1, 0, 1, 3); err != nil {
+		t.Fatal(err)
+	}
+	for col := range len("line b end") {
+		c := scr.Cell(1, col)
+		if !c.Attr.Underline || c.Attr.Bold != (col == 5) || c.Attr.Reverse != (col < 4) {
+			t.Fatalf("cell %d of the line pointed at: %+v", col, c.Attr)
+		}
+	}
+	if scr.Cell(0, 0).Attr.Underline || scr.Cell(2, 0).Attr.Underline {
+		t.Error("another line is underlined too")
+	}
+
+	// More lines than rows now: the first stays at the top.
+	set(12)
+	shows(0, "line a end")
+	shows(4, "↓ 7 more rows below:")
+	if got := p.Selected(); got != "line" {
+		t.Errorf("the marking is %q, want it still on its line", got)
+	}
+	if p.Shows(4) {
+		t.Error("the line under \"more rows below\" counts as shown")
+	}
+	// Scrolled to its end, it stays there too when it grows.
+	p.Scroll(-100)
+	shows(0, "line h end")
+	set(15)
+	shows(0, "line h end")
+	if err := p.Resize(20, 8); err != nil {
+		t.Fatal(err)
+	}
+	shows(0, "line h end")
+	if err := p.Point(-1); err != nil {
+		t.Fatal(err)
+	}
+	p.ScrollTo(0)
+	if scr.Cell(1, 0).Attr.Underline {
+		t.Error("a line is underlined after Point(-1)")
+	}
+	// Let go, fewer lines than rows stand at the bottom again.
+	p.SetStill(false)
+	set(3)
+	shows(4, "line a end")
+}

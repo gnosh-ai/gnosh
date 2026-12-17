@@ -53,6 +53,12 @@ type transcriptView struct {
 	// prompts are the rows the prompts start at, for { and }, and at
 	// where each of those prompts is in the conversation's entries.
 	prompts, at []int
+	// spots are the parts of the answers view, in the order of their rows;
+	// point the row it is at, shown underlined, or -1 (pointAt); and place
+	// where the conversation stood when it was opened.
+	spots []pageSpot
+	point int
+	place pagePlace
 	// busy is whether the session was at work when the view was laid
 	// out: the answers view says so under the last turn.
 	busy bool
@@ -73,14 +79,30 @@ type transcriptView struct {
 	// screen). moved says the mouse has left the cell it was pressed in,
 	// which is when there is something marked. clicks counts the presses
 	// at one cell in quick succession: two mark a word, three a line.
+	// resized says the view was laid out for another size since the press,
+	// and cleared that the press took a marking away. onLine says the press
+	// was on a line of the answers view: pressed and pressedOff are its part
+	// and how far down that it is, and pressLine is what it reads.
 	drag                   bool
 	moved                  bool
+	resized, cleared       bool
 	anchorLine, anchorCell int
 	pointCol, pointRow     int
 	clicks                 int
 	pressAt                time.Time
 	pressCol, pressRow     int
+	pressed                pageSpot
+	pressedOff             int
+	pressLine              string
+	onLine                 bool
+	// heldAt is when the mouse last did something: while its button is held
+	// the view is not laid out anew (refreshView).
+	heldAt time.Time
 }
+
+// heldMost is how long a button that is held and does not move keeps the
+// view from being laid out anew: a terminal may not say it was let go.
+const heldMost = 30 * time.Second
 
 // multiClick is how soon after a press another at the same cell counts
 // with it.
@@ -134,7 +156,9 @@ func (s *session) openViewAs(answers bool) {
 		}
 		return
 	}
-	s.view = &transcriptView{p: p, panel: panel, answers: answers}
+	s.view = &transcriptView{p: p, panel: panel, answers: answers, point: -1}
+	p.SetStill(answers)
+	s.setPlace()
 	// (Outside tmux the answers view leaves the mouse to the terminal,
 	// whose own selection then works on it: viewReportsMouse.)
 	s.keep(p.SetMouse(s.viewReportsMouse(answers)))
@@ -198,8 +222,8 @@ func (s *session) viewInput(ev term.Event) {
 			s.toggleAnswers()
 		case v.answers && typedRune(k, 'c'):
 			s.copyAnswer()
-		case v.answers && typedRune(k, 't'):
-			s.threadAtPrompt()
+		case v.answers && (k.IsKey(term.KeyEnter, 0) || typedRune(k, 't')):
+			s.toThread(s.viewRow())
 		case k.IsKey(term.KeyUp, 0), typedRune(k, 'k'):
 			v.p.Scroll(1)
 		case k.IsKey(term.KeyDown, 0), typedRune(k, 'j'), k.IsKey(term.KeyEnter, 0):
@@ -220,23 +244,34 @@ func (s *session) viewInput(ev term.Event) {
 		case typedRune(k, 'v'):
 			s.viewInEditor()
 		case typedRune(k, '{'):
-			top := v.p.Top()
+			at := s.pageRow()
 			for i := len(v.prompts) - 1; i >= 0; i-- {
-				if v.prompts[i] < top {
+				if v.prompts[i] < at {
 					v.p.ScrollTo(v.prompts[i])
+					s.pointAt(v.prompts[i])
 					break
 				}
 			}
 		case typedRune(k, '}'):
-			top := v.p.Top()
+			at := s.pageRow()
 			for _, row := range v.prompts {
-				if row > top {
+				if row > at {
 					v.p.ScrollTo(row)
+					s.pointAt(row)
 					break
 				}
 			}
 		}
 	}
+}
+
+// pageRow is the row { and } go on from: the one the answers view is at, or
+// the top row of the transcript.
+func (s *session) pageRow() int {
+	if v := s.view; v.answers && v.point >= 0 && v.p.Shows(v.point) {
+		return v.point
+	}
+	return s.view.p.Top()
 }
 
 // viewMouse takes in what the mouse did over the view: the wheel scrolls
@@ -247,9 +282,11 @@ func (s *session) viewInput(ev term.Event) {
 // reaches the top or the bottom row scrolls the view on, and so does the
 // wheel while the button is held, so that more than a screen can be
 // marked. Two presses at one cell mark a word, three a line; one press
-// alone takes the marking away.
+// alone takes the marking away, and one where nothing was marked is a click
+// (viewClick).
 func (s *session) viewMouse(ev term.Mouse) {
 	v := s.view
+	v.heldAt = s.now()
 	switch ev.Action {
 	case term.MouseWheelUp:
 		v.p.Scroll(3)
@@ -274,9 +311,15 @@ func (s *session) viewMouse(ev term.Mouse) {
 		v.pressAt, v.pressCol, v.pressRow = now, ev.Col, ev.Row
 		v.pointCol, v.pointRow = ev.Col, ev.Row
 		v.drag, v.moved, v.anchorLine, v.anchorCell = true, false, line, cell
+		v.resized = false
+		v.pressed, v.pressedOff, v.onLine = v.where(line)
+		v.onLine = v.onLine && v.p.Shows(line) && line-v.p.Top() == ev.Row-1 && line < len(v.base)
+		if v.onLine {
+			v.pressLine = v.base[line]
+		}
 		switch v.clicks {
 		case 1:
-			v.p.ClearSelection()
+			v.cleared = v.p.ClearSelection()
 		case 2:
 			_, _, err := v.p.SelectWord(line, cell)
 			s.keep(err)
@@ -292,8 +335,40 @@ func (s *session) viewMouse(ev term.Mouse) {
 			return
 		}
 		v.drag = false
-		s.copySelection()
+		if v.moved || v.clicks > 1 {
+			s.copySelection()
+			return
+		}
+		s.viewClick()
 	}
+}
+
+// viewClick takes in a click on the answers view, a press and a release at
+// one cell: on the line over a prompt or an answer it goes to that prompt or
+// answer in the conversation itself, and on any other line the view is at
+// that line from then on, which Enter goes to. A click that took a marking
+// away does nothing else, and neither does one where there is no line.
+func (s *session) viewClick() {
+	v := s.view
+	if !v.answers || v.cleared || !v.onLine {
+		return
+	}
+	// (By its part, not by its row: the view may have been laid out for
+	// another size since the press.)
+	line := v.rowAt(v.pressed, v.pressedOff)
+	if line < 0 {
+		return
+	}
+	if v.pressed.head && v.pressedOff == 0 {
+		s.toThread(line)
+		return
+	}
+	// (A blank line is of the words over it.)
+	for line > 0 && line < len(v.base) && strings.TrimSpace(text.Strip(v.base[line])) == "" {
+		line--
+	}
+	s.pointAt(line)
+	s.flash("Enter goes to this line in the thread.")
 }
 
 // viewDragTo takes the marking on to the screen's cell at col, row, where
@@ -308,6 +383,20 @@ func (s *session) viewDragTo(col, row int, scroll bool) {
 	line, cell, edge, ok := v.p.Spot(col, row)
 	if !ok {
 		return
+	}
+	if v.resized {
+		// The view was laid out for another size since the press: tmux gives
+		// a session the size of the terminal that is used, so in another
+		// window the press itself may change it. The marking begins at the
+		// line pressed at where the screen still shows it there, and else
+		// where the mouse is: what is under the mouse counts.
+		v.resized = false
+		was := v.rowAt(v.pressed, v.pressedOff)
+		if !v.onLine || was < 0 || was-v.p.Top() != v.pressRow-1 || v.base[was] != v.pressLine {
+			v.anchorLine, v.anchorCell = line, cell
+			return
+		}
+		v.anchorLine = was
 	}
 	if scroll && edge != 0 && v.p.Scroll(-edge) {
 		line, cell, _, _ = v.p.Spot(col, row)
@@ -326,6 +415,7 @@ func (s *session) viewDragTo(col, row int, scroll bool) {
 func (s *session) copySelection() {
 	words := s.view.p.Selected()
 	if strings.TrimSpace(words) == "" {
+		s.flash("Nothing was copied: there are no words in what was marked.")
 		return
 	}
 	if err := s.host.copy(words); err != nil {
@@ -346,9 +436,8 @@ func (s *session) viewToScrollback() {
 	entries := tr.Transcript()
 	answers := s.view != nil && s.view.answers
 	s.closeView()
-	lines, _, _ := s.layView(answers, entries, s.cols, true)
 	s.begin(blkText)
-	s.put(lines...)
+	s.put(s.layView(answers, entries, s.cols, true).lines...)
 	if answers {
 		s.flash("Your prompts and their answers are in the scrollback now, where the terminal can search them.")
 		return
@@ -357,15 +446,25 @@ func (s *session) viewToScrollback() {
 }
 
 // layView lays the conversation out as a view shows it: the whole
-// transcript, or with answers the answers view. The prompts' rows come
-// with where each prompt is in the entries.
-func (s *session) layView(answers bool, entries []app.TranscriptEntry, width int, all bool) (lines []string, prompts, at []int) {
+// transcript, or with answers the answers view.
+func (s *session) layView(answers bool, entries []app.TranscriptEntry, width int, all bool) page {
 	if answers {
-		return layAnswers(&s.th, s.m, entries, width, all, s.busy, s.now(), s.keyHint("transcript:toggleShowAll", "Ctrl+E"))
+		o := pageLook{width: width, all: all, working: s.busy, now: s.now(), showAll: s.keyHint("transcript:toggleShowAll", "Ctrl+E")}
+		if v := s.view; v != nil && v.answers {
+			o.place = v.place
+			if s.viewReportsMouse(true) {
+				o.click = clickHint
+			}
+		}
+		return layAnswers(&s.th, s.m, entries, o)
 	}
-	lines, prompts = s.transcriptLines(entries, width, all)
-	return lines, prompts, promptsAt(entries)
+	lines, prompts := s.transcriptLines(entries, width, all)
+	return page{lines: lines, prompts: prompts, at: promptsAt(entries)}
 }
+
+// clickHint is what the line over a prompt says, in the answers view, where
+// the mouse is reported to it.
+const clickHint = "click here to go to it in the thread"
 
 // viewInEditor closes the view and opens the whole conversation, as plain
 // text, in the person's own editor (VISUAL, EDITOR): Claude Code's v.
@@ -375,7 +474,7 @@ func (s *session) viewInEditor() {
 	if !ok {
 		return
 	}
-	lines, _, _ := s.layView(s.view != nil && s.view.answers, tr.Transcript(), 100, true)
+	lines := s.layView(s.view != nil && s.view.answers, tr.Transcript(), 100, true).lines
 	for i, l := range lines {
 		lines[i] = strings.TrimRight(text.Strip(l), " ")
 	}
@@ -408,6 +507,10 @@ func typedRune(k term.Key, r rune) bool {
 func (s *session) viewFrame() {
 	s.refreshView(false)
 	v := s.view
+	if v.answers && v.point >= 0 && !v.p.Shows(v.point) {
+		// Scrolled away: the view is at what it shows now.
+		s.pointAt(-1)
+	}
 	th := &s.th
 	cols, _ := v.p.Size()
 	if s.hint != "" && s.now().Before(s.hintUntil) {
@@ -445,22 +548,19 @@ func (s *session) viewFrame() {
 	s.keep(v.p.SetLive([]string{fit(s.m, th.Quiet.Render(strings.Join(parts, th.Sep)), cols)}, -1, 0))
 }
 
-// answersKeys are the parts of the answers view's last row: what it is,
-// and the keys it takes, the most wanted first, since the row is cut to
-// the screen's width.
+// answersKeys are the parts of the answers view's last row: the keys it
+// takes, the most wanted first, since the row is cut to the screen's width.
+// (That the session is at work is said under its last turn.)
 func (s *session) answersKeys() []string {
-	parts := []string{"answers"}
-	if s.busy {
-		parts = append(parts, "the session is working")
-	}
-	if k := s.keyHint("transcript:exit", "q"); k != "" {
-		parts = append(parts, k+" goes back")
-	}
+	parts := []string{"Enter goes to it in the thread"}
 	if s.viewReportsMouse(true) {
 		// (gnosh's own selection: viewMouse.)
 		parts = append(parts, "drag to copy")
 	}
-	parts = append(parts, "c copies the answer", "t in the thread", "{ } your prompts")
+	if k := s.keyHint("transcript:exit", "q"); k != "" {
+		parts = append(parts, k+" goes back")
+	}
+	parts = append(parts, "c copies the answer", "{ } your prompts")
 	if k := s.keyHint("app:toggleTranscript", "Ctrl+O"); k != "" {
 		parts = append(parts, k+" everything")
 	}
@@ -476,7 +576,9 @@ func (s *session) answersKeys() []string {
 
 // refreshView lays the session's conversation out in the view again: at
 // once with force, and otherwise when viewEvery has gone by and the
-// conversation has more in it.
+// conversation has more in it. While the mouse's button is held it waits:
+// with the session at work the rows being marked were drawn anew under the
+// mouse, which took the marking away, and nothing was copied.
 func (s *session) refreshView(force bool) {
 	v := s.view
 	tr, ok := s.c.(transcriber)
@@ -484,15 +586,31 @@ func (s *session) refreshView(force bool) {
 		return
 	}
 	now := s.now()
-	if !force && now.Sub(v.looked) < viewEvery {
+	if !force && (now.Sub(v.looked) < viewEvery || v.drag && now.Sub(v.heldAt) < heldMost) {
 		return
 	}
 	v.looked = now
 	cols, _ := v.p.Size()
 	changed := force
+	// Laid out anew for another size, or with more or less in it, the
+	// answers view stays at the lines it was at.
+	at := func() {}
 	if entries := tr.Transcript(); force || len(entries) != v.shown || v.answers && s.busy != v.busy {
+		if v.answers && force {
+			point, off, pointed := v.where(v.point)
+			top, below, topped := v.where(v.p.Top())
+			at = func() {
+				if topped {
+					v.p.ScrollTo(v.rowAt(top, below))
+				}
+				if pointed {
+					s.pointAt(v.rowAt(point, off))
+				}
+			}
+		}
 		v.shown, v.busy = len(entries), s.busy
-		v.base, v.prompts, v.at = s.layView(v.answers, entries, cols, v.all)
+		pg := s.layView(v.answers, entries, cols, v.all)
+		v.base, v.prompts, v.at, v.spots = pg.lines, pg.prompts, pg.at, pg.spots
 		changed = true
 	}
 	tail := s.viewTail(cols)
@@ -503,6 +621,7 @@ func (s *session) refreshView(force bool) {
 	if changed || !slices.Equal(tail, v.tail) {
 		v.tail = tail
 		s.keep(v.p.SetLines(append(v.base[:len(v.base):len(v.base)], tail...)...))
+		at()
 	}
 }
 

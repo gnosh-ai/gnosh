@@ -8923,3 +8923,80 @@ or kept with the reason said (27).
     by now; an animated PNG that goes as it is), internal/deliver/show_test.go
     (a GIF that Read showed as moments comes out of /show whole; one of ten
     megabytes goes as its first frame, and is said to, with its address).
+
+452. **The answers view holds still while it is read, shows what was
+    answered in passing, and goes to the very line in the thread.** Jae, 17
+    December 2026, of gnosh 1.7.0 in his chats on a machine at home: "i still
+    can't copy paste or jump to location from ctrl-q in gnosh". Item 446 had
+    been tried on a session that was idle, with drags of a tenth of a second.
+    A chat of his is at work most of the time, and a hand takes a second or
+    two. Run so, in a tmux of the version and the settings his machine has:
+    - Of eight drags seven copied nothing, and said nothing; the eighth
+      copied other words than it began on. Each time the model wrote, the
+      view was laid out anew with its newest words in the place of the ones
+      being marked, and the marking went with them.
+    - t went to the model's last words to the prompt (item 445's rule for an
+      answer that stands far under it). At work those are its newest, at the
+      end of the thread, where he was already: t seemed to do nothing.
+    - A question asked while the session works was not answered on the page.
+      The model answers it in passing, with its first words after it, and
+      works on; the page showed the words it wrote last.
+    The rulings:
+    - *What the page shows stays where it is.* The turn under way when the
+      view opens, and those after it, are added to at their end: the text that
+      was the last then, and each that comes, stay on the page. A page
+      shorter than the screen stands at its top, and one that is longer does
+      not follow its end. While the mouse's button is held the view is not
+      laid out at all (for half a minute at most: a terminal may not say that
+      it was let go). So a drag copies what was under it. One that marked no
+      words says so.
+    - *What was answered in passing is on it.* Of a turn the prompt came in
+      the middle of, and of one that is under way or began since the view was
+      opened, the model's first words after the prompt are shown as well as
+      its last, with the line for its calls between them, which also says how
+      many texts were left out there. c copies both. A turn that the prompt
+      began and that is over shows its last words alone, as before.
+    - *The page is at one line*, shown underlined: the prompt it opened at,
+      the one { or } went to (also when the whole page fits on the screen,
+      where they did nothing), or the line that was clicked. c and Enter are
+      about that line; once it has been scrolled off the screen, about the top
+      row.
+    - *Enter goes to that line in the conversation itself*, and t still does.
+      A click on the line over a prompt or an answer goes there at once, and
+      the line over a prompt says so. The view's last row begins with Enter.
+      In tmux the line stands second on the screen, under tmux's own counter,
+      with tmux's cursor on it, also when it is the prompt and the answer
+      stands far below: the answer has its own line to click.
+    - *The place is found by what it is*, not by its words alone: the prompts
+      from the last to the first, each above the one after it, so that a
+      "continue" typed four times is found at its own place; under the prompt,
+      the model's texts in their order; and in the text, the same row. A
+      paste that was drawn folded ("[pasted 120 lines]") is known by what
+      stood before it and by its size. A command's output that reads as the
+      model's words do is told by its indent. The copy of the last prompt that
+      a session taken up again shows is passed over for the prompt itself.
+    - *tmux's rows are read and its copy mode opened in one command.* Copy
+      mode shows the pane as it stood when it began, so the rows that were
+      read are the ones it counts, whatever the session writes meanwhile. The
+      wait for two readings that agree (item 446), which a session at work
+      never gives, is gone.
+    - *A press that changes the size of the pane* (two terminals on one
+      session, each of its own size: tmux gives it the size of the one that
+      is used) keeps its place: it had marked a screenful.
+    Weighed against: a page that is a picture of the moment it was opened,
+    with a key for what is new (nothing could move, but a person who waits for
+    an answer would have to ask for it again and again); every text of a turn
+    under way (the noise the page is there to leave out); a click on any line
+    going to the thread at once (a click also takes a marking away, begins a
+    double click, and brings a window to the front); and marks in the
+    terminal's own way (OSC 133), which tmux can go between (what was drawn
+    before them has none, and neither do the model's texts).
+    What it costs: a page left open over a long turn grows; opened again it is
+    short. And tmux's copy mode has the keys until q, as before.
+    Tests: internal/ui/answers_atwork_test.go (the view of a session at
+    work), answers_tmux_test.go (TestAnswersViewAtWorkInTmux: the real program
+    in a real tmux, with drags at a hand's speed, GNOSH_UI_TMUX=1),
+    tmux_unix_test.go (the jump, in a pane that is written to all the while),
+    internal/term/select_test.go (a view that holds its place). Each of the
+    old faults was put back and seen to fail one of them. Run on tmux 3.4 and
+    3.6b.

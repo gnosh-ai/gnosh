@@ -32,6 +32,25 @@ import (
 // calls themselves are left out: Ctrl+E shows all the model's words,
 // and Ctrl+O shows the whole transcript at the same prompt. { and } go
 // between the person's prompts, and Ctrl+Q, q or Esc go back.
+//
+// Most of the time the session is at work while the view is read, and then
+// the view did none of what it is for (Jae, 17 December 2026, of gnosh
+// 1.7.0: "i still can't copy paste or jump to location from ctrl-q in
+// gnosh"; spec/DECISIONS.md item 452). So:
+//
+//   - A question asked while the session works has its answer in the
+//     model's first words after it, not in its last: the first are shown
+//     too (answerTurn.texts).
+//   - What the view shows stays where it is. The turn under way and those
+//     after it are added to at their end, nothing above changes, and while
+//     the mouse's button is held nothing is drawn anew (refreshView): the
+//     model's newest words took the place of the ones being marked, and the
+//     marking with them, so that a drag at a hand's speed copied nothing.
+//   - The view is at one line, shown underlined: the prompt it opened at,
+//     the one { or } went to, or the line that was clicked. c copies the
+//     answer it belongs to, and Enter goes to it in the conversation itself
+//     (inthread.go), as a click on the line that heads a prompt or an
+//     answer does.
 
 // typedPrompt reports whether e is a prompt the person typed: not one gnosh
 // sent for itself, nor one a schedule, a loop or a run's first prompt
@@ -58,6 +77,35 @@ type answerTurn struct {
 	warnings []app.TranscriptEntry
 	// ended says its last reply made no call: the model had finished.
 	ended bool
+	// mid says the prompt came while the turn ran: the model's first words
+	// after it are what it answered in passing, before it worked on.
+	mid bool
+}
+
+// texts are the places in words of the texts the view shows of the turn.
+// The last is its answer. Two kinds of turn show their first as well: one
+// the prompt came in the middle of, and one that is live, which was under
+// way when the view was opened or began after that. Of a live turn the
+// texts from the one that was its last then are shown, so that what was on
+// the page stays on it; seen is how many it had then. With all, every text
+// is shown.
+func (t *answerTurn) texts(all, live bool, seen int) []int {
+	n := len(t.words)
+	from := n - 1
+	switch {
+	case all:
+		from = 0
+	case live:
+		from = min(max(seen-1, 0), n-1)
+	}
+	var out []int
+	if from > 0 && (t.mid || live) {
+		out = append(out, 0)
+	}
+	for i := max(from, 0); i < n; i++ {
+		out = append(out, i)
+	}
+	return out
 }
 
 // onItsOwn is why a turn began when nothing the session file holds says.
@@ -68,6 +116,84 @@ type answerAsk struct {
 	// at is the prompt's place in the entries.
 	at    int
 	turns []answerTurn
+}
+
+// pagePlace is where the conversation stood when the answers view was
+// opened: the turn that was under way, or else the one that comes next,
+// under which prompt, and how many texts the model had written in it.
+type pagePlace struct{ ask, turn, texts int }
+
+// placeNow is where the conversation stands: working says the session is at
+// work.
+func placeNow(asks []answerAsk, working bool) pagePlace {
+	if len(asks) == 0 {
+		return pagePlace{}
+	}
+	a := len(asks) - 1
+	turns := asks[a].turns
+	if j := len(turns) - 1; working && !turns[j].ended {
+		return pagePlace{a, j, len(turns[j].words)}
+	}
+	return pagePlace{a, len(turns), 0}
+}
+
+// live says whether the nth ask's jth turn was under way at the place or
+// came after it, and how many texts it had there.
+func (p pagePlace) live(n, j int) (live bool, seen int) {
+	switch {
+	case n == p.ask && j == p.turn:
+		return true, p.texts
+	case n > p.ask || n == p.ask && j > p.turn:
+		return true, 0
+	}
+	return false, 0
+}
+
+// pageSpot is a part of the answers view: a prompt of the person's or one of
+// the model's texts after it, or the line that heads either.
+type pageSpot struct {
+	// row is the view's row the part starts at.
+	row int
+	// entry is the prompt's place in the conversation's entries, and text
+	// which of the model's texts since that prompt the part is, from 0; -1
+	// for the prompt itself.
+	entry, text int
+	// head says the part is the line over the prompt or over the text.
+	head bool
+}
+
+// where is the part of the answers view that shows row, and how many rows
+// below the part's first it is.
+func (v *transcriptView) where(row int) (spot pageSpot, off int, ok bool) {
+	for _, s := range v.spots {
+		if s.row > row {
+			break
+		}
+		spot, off, ok = s, row-s.row, true
+	}
+	return spot, off, ok
+}
+
+// rowAt is the row that shows what row off of spot showed before the view
+// was laid out anew, or as near to it as the part still reaches.
+func (v *transcriptView) rowAt(spot pageSpot, off int) int {
+	for i, s := range v.spots {
+		if s.entry != spot.entry || s.text != spot.text || s.head != spot.head {
+			continue
+		}
+		end := len(v.base)
+		if i+1 < len(v.spots) {
+			end = v.spots[i+1].row
+		}
+		return min(s.row+off, max(end-1, s.row))
+	}
+	// (Its text is not shown any more: its prompt is the nearest.)
+	for _, s := range v.spots {
+		if s.entry == spot.entry {
+			return s.row
+		}
+	}
+	return -1
 }
 
 // answerAsks reads the conversation as the answers view shows it: a prompt
@@ -99,7 +225,10 @@ func answerAsks(entries []app.TranscriptEntry) []answerAsk {
 	turn, why := "", ""
 	for i, e := range entries {
 		if typedPrompt(e) {
-			asks = append(asks, answerAsk{at: i, turns: []answerTurn{{from: e.Time, to: e.Time}}})
+			// (In a file without ids, a turn whose last reply made a call was
+			// still under way.)
+			mid := cur != nil && (e.Turn != "" && e.Turn == turn || e.Turn == "" && !cur.ended)
+			asks = append(asks, answerAsk{at: i, turns: []answerTurn{{from: e.Time, to: e.Time, mid: mid}}})
 			a := &asks[len(asks)-1]
 			cur, pend, turn, why = &a.turns[0], nil, e.Turn, ""
 			continue
@@ -212,24 +341,53 @@ func editedPath(input json.RawMessage) string {
 	return in.Nb
 }
 
-// layAnswers lays out the answers view at width: its lines, the rows the
-// person's prompts start at, and where each of those prompts is in the
-// entries. With all, every word the model wrote is shown, and nothing is
-// cut. working says the session is at work now: the last turn may not
-// have its answer yet. now is the time the view is drawn at, to give a
-// day with the times of other days.
-func layAnswers(th *Theme, m text.Metrics, entries []app.TranscriptEntry, width int, all, working bool, now time.Time, showAll string) (lines []string, prompts, at []int) {
-	width = max(width, 10)
-	add := func(rows ...string) { lines = append(lines, rows...) }
+// pageLook is how the answers view is laid out.
+type pageLook struct {
+	// width is the screen's. all shows every word the model wrote and cuts
+	// nothing.
+	width int
+	all   bool
+	// working says the session is at work now: the last turn may not have
+	// its answer yet. place is where the conversation stood when the view
+	// was opened.
+	working bool
+	place   pagePlace
+	// now is the time the view is drawn at, to give a day with the times of
+	// other days.
+	now time.Time
+	// showAll is the key that shows everything, "" for none, and click what
+	// the line over each prompt says of a click on it, "" where the mouse
+	// is not reported.
+	showAll, click string
+}
+
+// page is a view as it is laid out: its lines, the rows the person's prompts
+// start at, where each of those prompts is in the entries, and, of the
+// answers view, its parts in the order of their rows.
+type page struct {
+	lines       []string
+	prompts, at []int
+	spots       []pageSpot
+}
+
+// layAnswers lays out the answers view.
+func layAnswers(th *Theme, m text.Metrics, entries []app.TranscriptEntry, o pageLook) page {
+	var pg page
+	width, all := max(o.width, 10), o.all
+	add := func(rows ...string) { pg.lines = append(pg.lines, rows...) }
 	gap := func() {
-		if len(lines) > 0 && lines[len(lines)-1] != "" {
+		if n := len(pg.lines); n > 0 && pg.lines[n-1] != "" {
 			add("")
 		}
+	}
+	// spot says that a part begins at the next row.
+	spot := func(entry, text int, head bool) {
+		pg.spots = append(pg.spots, pageSpot{row: len(pg.lines), entry: entry, text: text, head: head})
 	}
 	quiet := func(l string) string { return th.Quiet.Render(l) }
 	when := func(t time.Time) string {
 		t = t.Local()
-		if y, mo, d := t.Date(); now.IsZero() || !sameDay(now.Local(), y, mo, d) {
+		if y, mo, d := t.Date(); o.now.IsZero() || !sameDay(o.now.Local(), y, mo, d) {
 			return t.Format("Jan 2 15:04")
 		}
 		return t.Format("15:04")
@@ -248,13 +406,18 @@ func layAnswers(th *Theme, m text.Metrics, entries []app.TranscriptEntry, width 
 	asks := answerAsks(entries)
 	for n, a := range asks {
 		gap()
-		prompts = append(prompts, len(lines))
-		at = append(at, a.at)
+		pg.prompts = append(pg.prompts, len(pg.lines))
+		pg.at = append(pg.at, a.at)
 		head := when(entries[a.at].Time) + th.Sep + "your prompt"
 		if len(asks) > 1 {
 			head += " " + grouped(n+1) + " of " + grouped(len(asks))
 		}
+		if o.click != "" {
+			head += th.Sep + o.click
+		}
+		spot(a.at, -1, true)
 		add(quiet(fit(m, "─ "+head+" ─", width)))
+		spot(a.at, -1, false)
 		mark := th.Prompt.Render(th.PromptMark)
 		indent := strings.Repeat(" ", m.Width(th.PromptMark))
 		typed := ""
@@ -278,35 +441,61 @@ func layAnswers(th *Theme, m text.Metrics, entries []app.TranscriptEntry, width 
 		}
 		if cut > 0 {
 			more := "… " + count(cut, "more line", "more lines")
-			if showAll != "" {
-				more += ": " + showAll + " shows all"
+			if o.showAll != "" {
+				more += ": " + o.showAll + " shows all"
 			}
 			add(wrap(m, quiet(more), width, indent, indent)...)
 		}
+		// (texts counts the model's texts since the prompt, over its turns.)
+		texts := 0
 		for j, t := range a.turns {
 			last := n == len(asks)-1 && j == len(a.turns)-1
+			live, seen := o.place.live(n, j)
+			shown := t.texts(all, live, seen)
 			if j > 0 {
 				gap()
+				if len(shown) > 0 {
+					spot(a.at, texts+shown[0], true)
+				}
 				add(quiet(fit(m, "─ "+when(t.from)+th.Sep+oneLine(t.why)+" ─", width)))
 			}
-			if !t.calls.empty() {
-				if j == 0 {
+			word := func(i int) {
+				gap()
+				spot(a.at, texts+i, false)
+				answer(t.words[i])
+			}
+			// The calls are summed up where they were made: before the
+			// answer, or after the first words where those are shown too.
+			first := !all && (t.mid || live) && len(shown) > 0
+			if first {
+				word(shown[0])
+				shown = shown[1:]
+			}
+			left := 0
+			if first && len(shown) > 0 {
+				left = shown[0] - 1
+			}
+			if !t.calls.empty() || left > 0 {
+				if j == 0 || first {
 					gap()
 				}
 				line := foldWords(th, &t.calls, false)
 				if d := t.to.Sub(t.from); d >= time.Second {
 					line += quiet(th.Sep + span(d))
 				}
+				if left > 0 {
+					more := count(left, "more text", "more texts") + " in between"
+					if o.showAll != "" {
+						more += " (" + o.showAll + ")"
+					}
+					line += quiet(th.Sep + more)
+				}
 				add(wrap(m, line, width, "", "  ")...)
 			}
-			shown := t.words
-			if !all && len(shown) > 1 {
-				shown = shown[len(shown)-1:]
+			for _, i := range shown {
+				word(i)
 			}
-			for _, w := range shown {
-				gap()
-				answer(w)
-			}
+			texts += len(t.words)
 			for _, w := range t.warnings {
 				label := th.WarnLabel.Render("warning:")
 				if w.Level == agent.LevelError {
@@ -316,7 +505,7 @@ func layAnswers(th *Theme, m text.Metrics, entries []app.TranscriptEntry, width 
 				add(wrap(m, label+" "+oneLine(w.Text), width, "", "  ")...)
 			}
 			switch {
-			case last && working:
+			case last && o.working:
 				gap()
 				add(quiet("… the session is still at work on it"))
 			case len(t.words) == 0:
@@ -325,7 +514,7 @@ func layAnswers(th *Theme, m text.Metrics, entries []app.TranscriptEntry, width 
 			}
 		}
 	}
-	return lines, prompts, at
+	return pg
 }
 
 // sameDay reports whether t falls on the day y, mo, d.
@@ -362,20 +551,48 @@ func (s *session) toggleAnswers() {
 	}
 }
 
+// pointAt makes row the line the answers view is at: Enter goes to it in
+// the conversation, c copies the answer it belongs to, and { and } go on
+// from it. It is shown underlined. With -1 the view is at no line but at
+// what its top row shows.
+func (s *session) pointAt(row int) {
+	v := s.view
+	if v == nil || !v.answers {
+		return
+	}
+	v.point = row
+	s.keep(v.p.Point(row))
+	s.dirty = true
+}
+
+// viewRow is the row the open view is at: the one it points at while the
+// screen shows it, else the last prompt's when the view is at its end,
+// where that prompt may stand lower than the top, else its top row.
+func (s *session) viewRow() int {
+	v := s.view
+	if v.answers && v.point >= 0 && v.p.Shows(v.point) {
+		return v.point
+	}
+	top := v.p.Top()
+	if n := len(v.prompts); n > 0 && v.p.Back() == 0 {
+		return max(v.prompts[n-1], top)
+	}
+	return top
+}
+
 // viewEntry is where the prompt the open view is at is in the
-// conversation's entries: the last prompt at or above its top row, or the
-// last prompt of all when the view is at its end, where the last prompt
-// may stand lower than the top; the first prompt when the view is above
-// them all, and -1 when it shows none.
+// conversation's entries: the last prompt at or above the row it is at;
+// the first prompt when the view is above them all, and -1 when it shows
+// none.
 func (s *session) viewEntry() int {
 	v := s.view
 	if v == nil {
 		return -1
 	}
 	entry := -1
-	top, end := v.p.Top(), v.p.Back() == 0
+	at := s.viewRow()
 	for i, row := range v.prompts {
-		if (row <= top || end) && i < len(v.at) {
+		if row <= at && i < len(v.at) {
 			entry = v.at[i]
 		}
 	}
@@ -400,28 +617,32 @@ func (s *session) viewTo(entry int) {
 		}
 	}
 	v.p.ScrollTo(row)
+	s.pointAt(row)
 	s.dirty = true
 }
 
 // copyAnswer puts the answer to the prompt the answers view is at on the
 // person's clipboard, as the model wrote it: the last words of each turn
-// under that prompt, the turn it began first. It is for an answer longer
-// than the screen, and for one wanted without the line breaks the screen
-// puts in it.
+// under that prompt, after its first where the view shows those too, the
+// turn it began first. It is for an answer longer than the screen, and for
+// one wanted without the line breaks the screen puts in it.
 func (s *session) copyAnswer() {
 	tr, ok := s.c.(transcriber)
 	if s.view == nil || !ok {
 		return
 	}
 	entry := s.viewEntry()
-	for _, a := range answerAsks(tr.Transcript()) {
+	for n, a := range answerAsks(tr.Transcript()) {
 		if a.at != entry {
 			continue
 		}
 		var parts []string
-		for _, t := range a.turns {
-			if len(t.words) > 0 {
-				parts = append(parts, t.words[len(t.words)-1])
+		for j, t := range a.turns {
+			// (Of a turn still under way, its newest words alone with the
+			// first: not all that came since the view was opened.)
+			live, _ := s.view.place.live(n, j)
+			for _, i := range t.texts(false, live, len(t.words)) {
+				parts = append(parts, t.words[i])
 			}
 		}
 		if len(parts) == 0 {
@@ -436,176 +657,6 @@ func (s *session) copyAnswer() {
 		s.flash("Copied the answer: " + count(len([]rune(words)), "character", "characters") + ".")
 		return
 	}
-}
-
-// muxPane is the pane of the terminal multiplexer gnosh runs in (tmux).
-// It keeps the conversation's rows as gnosh drew them, and shows them
-// scrolled back in its own copy mode, where the person selects, copies
-// and scrolls as they do anywhere in it (Jae, 13 December 2026, of the
-// answers view on a machine at home: "i can't select.. and i should be
-// able to scroll to that part of the thread... and i should also be able
-// to copy paste from ctrl-q").
-type muxPane interface {
-	// history is every row the pane keeps, oldest first and the rows of
-	// its screen last, and how many of them are above the screen.
-	history() (rows []string, above int, err error)
-	// scrollBack shows the pane in its copy mode, back rows from the end
-	// of its history, with note on the multiplexer's status line.
-	scrollBack(back int, note string) error
-}
-
-// jumpNote is what tmux's status line says when the answers view's t has
-// scrolled the conversation itself back to a prompt and its answer.
-const jumpNote = "Your prompt and its answer, in the thread. q or Esc goes back to gnosh."
-
-// threadAtPrompt leaves the answers view for the conversation itself, at
-// the prompt the view is at: the answers view's t ("i should be able to
-// scroll to that part of the thread"). Where gnosh runs in tmux, the view
-// closes and tmux's own history is scrolled back to the prompt
-// (jumpToAsk), where selecting, copying and scrolling are tmux's. Outside
-// tmux gnosh cannot scroll the terminal, and when the rows have left
-// tmux's history there is nothing to scroll to: then the whole transcript
-// is shown at the same prompt, which is the conversation with nothing
-// left out.
-func (s *session) threadAtPrompt() {
-	tr, ok := s.c.(transcriber)
-	if s.view == nil || !ok {
-		return
-	}
-	entry := s.viewEntry()
-	entries := tr.Transcript()
-	var ask *answerAsk
-	for _, a := range answerAsks(entries) {
-		if a.at == entry {
-			ask = &a
-			break
-		}
-	}
-	if ask == nil {
-		return
-	}
-	if s.host.mux() == nil || s.view.panel {
-		s.switchView(false)
-		s.flash("gnosh cannot scroll this terminal for you: this is the whole conversation at that prompt.")
-		return
-	}
-	s.closeView()
-	// (The conversation is drawn again first: tmux reads its rows.)
-	s.frame()
-	if s.jumpToAsk(*ask, entries) {
-		return
-	}
-	s.openViewAs(false)
-	s.viewTo(entry)
-	s.flash("That prompt's rows have left tmux's history: this is the whole conversation at it.")
-}
-
-// jumpToAsk scrolls the multiplexer gnosh runs in back to a prompt of the
-// person's and the answer to it, in the conversation itself, and reports
-// whether it did. The prompt is found as gnosh drew it, its first row
-// starting with the prompt mark and its first words; the answer, the
-// first row after it that starts with the first words of the model's
-// last words to it. The prompt goes to the top when the answer starts in
-// the top third of the screen under it, else the row over the answer
-// does. Outside a multiplexer, or when the rows have left its history, it
-// does nothing.
-func (s *session) jumpToAsk(a answerAsk, entries []app.TranscriptEntry) bool {
-	mp := s.host.mux()
-	if mp == nil || a.at < 0 || a.at >= len(entries) {
-		return false
-	}
-	typed := ""
-	if texts := blockTexts(entries[a.at].Message); len(texts) > 0 {
-		typed = texts[0]
-	}
-	rows, above, err := mp.history()
-	if err != nil || len(rows) == 0 {
-		return false
-	}
-	// The live region's rows, at the bottom, are not the conversation.
-	end := max(len(rows)-s.liveHeight, 0)
-	p := promptRow(rows[:end], s.th.PromptMark, typed)
-	if p < 0 {
-		return false
-	}
-	top := p
-	if words := answerWords(a); words != "" {
-		if r := answerRow(rows[:end], p+1, s.answerKey(words)); r >= 0 && r-p > s.rows/3 {
-			top = max(p, r-1)
-		}
-	}
-	if err := mp.scrollBack(max(above-top, 0), jumpNote); err != nil {
-		return false
-	}
-	return true
-}
-
-// answerWords are the model's last words to a prompt of the person's: of
-// the turn their prompt began, or of the first turn after it that has
-// any.
-func answerWords(a answerAsk) string {
-	for _, t := range a.turns {
-		if len(t.words) > 0 {
-			return t.words[len(t.words)-1]
-		}
-	}
-	return ""
-}
-
-// answerKey is what the first row of words starts with as gnosh draws
-// them: their first line laid out as the answer is, without its look.
-func (s *session) answerKey(words string) string {
-	md := markdown.New(markdown.Options{Width: max(s.cols, 20), Profile: s.th.Profile, Theme: s.th.Markdown, Metrics: s.m})
-	for _, l := range append(md.Write(words), md.Close()...) {
-		if k := squeeze(text.Strip(l)); k != "" {
-			return k
-		}
-	}
-	return ""
-}
-
-// squeeze is a row as rows are matched: its runs of blanks made one space,
-// and none at either end.
-func squeeze(row string) string { return strings.Join(strings.Fields(row), " ") }
-
-// keyRunes is how much of a row's start is matched: enough to tell rows
-// apart, little enough to fit on the first row however the terminal's
-// width has changed since.
-const keyRunes = 24
-
-// startsWith reports whether row starts with the first keyRunes
-// characters of key, both squeezed.
-func startsWith(row, key string) bool {
-	if r := []rune(key); len(r) > keyRunes {
-		key = string(r[:keyRunes])
-	}
-	return key != "" && strings.HasPrefix(squeeze(row), key)
-}
-
-// promptRow is the last row that starts as a prompt of typed was drawn:
-// the prompt mark, then the first words of its first line; or -1.
-func promptRow(rows []string, mark, typed string) int {
-	first, _ := firstLine(typed)
-	key := squeeze(mark + first)
-	if first == "" {
-		return -1
-	}
-	for i := len(rows) - 1; i >= 0; i-- {
-		if startsWith(rows[i], key) {
-			return i
-		}
-	}
-	return -1
-}
-
-// answerRow is the first row from from on that starts with key, or -1.
-func answerRow(rows []string, from int, key string) int {
-	for i := from; i < len(rows); i++ {
-		if startsWith(rows[i], key) {
-			return i
-		}
-	}
-	return -1
 }
 
 // openAnswers takes the screen for the answers view, at the last prompt
@@ -629,8 +680,8 @@ func (s *session) openAnswers() {
 		return
 	}
 	s.openViewAs(true)
-	if v := s.view; v != nil && len(v.prompts) > 0 {
-		v.p.ScrollTo(v.prompts[len(v.prompts)-1])
+	if v := s.view; v != nil && len(v.at) > 0 {
+		s.viewTo(v.at[len(v.at)-1])
 	}
 }
 
@@ -644,15 +695,29 @@ func (s *session) switchView(answers bool) {
 		return
 	}
 	entry := s.viewEntry()
+	s.pointAt(-1)
 	v.answers = answers
 	v.drag = false
 	v.p.ClearSelection()
+	v.p.SetStill(answers)
 	s.keep(v.p.SetMouse(s.viewReportsMouse(answers)))
+	s.setPlace()
 	s.refreshView(true)
 	// The same prompt, or the last of the person's before it; the first
 	// when the view was above every prompt.
 	s.viewTo(entry)
 	s.dirty = true
+}
+
+// setPlace notes where the conversation stands as the answers view opens, so
+// that what the view shows then stays on it while the session works on.
+func (s *session) setPlace() {
+	v := s.view
+	tr, ok := s.c.(transcriber)
+	if v == nil || !v.answers || !ok {
+		return
+	}
+	v.place = placeNow(answerAsks(tr.Transcript()), s.busy)
 }
 
 // viewReportsMouse says whether the terminal reports the mouse to a view:
