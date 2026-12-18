@@ -117,6 +117,11 @@ exec env TERM=xterm-256color script -qfec "tmux -S %s attach -t main" /dev/null
 	case <-time.After(20 * time.Second):
 		t.Fatal("gnosh ssh did not end when its client left")
 	}
+	// gnosh itself ends, and is waited for, before the test's folders are
+	// taken away: it writes its mem store as it ends, and a folder taken
+	// from under that failed the test now and then.
+	p.send("", "C-d", "C-d")
+	p.see("gnosh ended with ")
 }
 
 // The pictures of a session on the person's own screen, through every piece
@@ -241,6 +246,11 @@ func TestPicturesOpenOverSSHInTmux(t *testing.T) {
 	case <-time.After(20 * time.Second):
 		t.Fatal("gnosh ssh did not end when its client left")
 	}
+	// gnosh itself ends, and is waited for, before the test's folders are
+	// taken away: it writes its mem store as it ends, and a folder taken
+	// from under that failed the test now and then.
+	p.send("", "C-d", "C-d")
+	p.see("gnosh ended with ")
 }
 
 // noisePNG is a PNG of n by n pixels of noise, which no encoder makes
