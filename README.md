@@ -671,13 +671,17 @@ gnosh inbox key                         # on box2: its inbox key, made the first
 gnosh inbox allow box2 '<that key>' --write   # on desk: let it in, as box2
 ```
 
-To move the key from one machine to the other without copying it by hand,
-pipe it: `ssh box2 gnosh inbox key | gnosh inbox allow box2 - --write`, run on
-desk. Never put what one machine printed into a command another machine's
-shell reads (`ssh desk "gnosh inbox allow box2 '$(ssh box2 gnosh inbox key)'"`):
-the text would be read as shell there. On a gnosh older than the inbox,
-`gnosh inbox key` with its output going to a pipe is not a command but a
-prompt for the model, which answers it.
+Only gnosh 1.11.0 and later have the inbox. On an older gnosh, `gnosh inbox`,
+`gnosh inbox key`, `send`, `senders`, and `allow` without `--write` are not
+commands but a prompt for its model, which answers it, and may run things to
+do it. So by hand, ask each machine `gnosh --version` first, and never
+anything with `inbox` in it before that says 1.11.0 or later; `gnosh inbox
+pair` asks itself, and goes no further with an older gnosh. A pipe such as
+`ssh box2 gnosh inbox key | gnosh inbox allow box2 - --write` is safe only
+once box2 is known to be new enough: the key travels on standard input, and
+`allow` takes nothing but one key. Never put what one machine printed into a
+command another machine's shell reads (`ssh desk "gnosh inbox allow box2
+'$(ssh box2 gnosh inbox key)'"`): the text would be read as shell there.
 
 `gnosh inbox allow`, and pair through it, adds one line to
 `~/.ssh/authorized_keys`:
@@ -709,7 +713,33 @@ run nothing at all (`exit 97`), so a key let in as an ordinary login runs
 nothing there and the message is not delivered, and it counts a message as
 sent only when the far side's `gnosh inbox take` says it kept it. What the far
 side says on its standard error is shown as its words, with whatever would act
-on a terminal written as escapes.
+on a terminal written as escapes. When a send fails, exit 255 is ssh's own (the
+host was not reached, its key is not known, or the inbox key was not let in),
+97 a login that was no inbox line's, and 127 a line whose gnosh is not there.
+
+What the key line does not stop, so that you can judge it for your machines:
+
+- sshd runs the line's command through your login shell, so what that shell
+  reads first runs first: `~/.zshenv`, `~/.bashrc` (bash on Debian and Ubuntu
+  reads it for commands over ssh), fish's `config.fish`. Keep them quiet, and
+  keep them from reading standard input, where the message waits. The sender
+  may set `LANG` and the `LC_*` variables (sshd's `AcceptEnv`, on by default on
+  Ubuntu and macOS).
+- `restrict` stops `~/.ssh/rc`, not `/etc/ssh/sshrc`, which runs for every
+  login. A `ForceCommand` in `sshd_config`, in a `Match` block too, runs in
+  place of the line's command: an `internal-sftp` there gives the inbox key
+  your files.
+- Every message is a whole login: PAM's session, the login records, the
+  shell's startup. On a Mac, turning on Remote Login for this also turns on
+  logins by password, unless you turn those off in `sshd_config`.
+- sshd may read keys from more than `~/.ssh/authorized_keys` (see above), and
+  `gnosh inbox senders` lists only that file.
+
+The safest way, not built: a user of its own, say `gnosh-inbox`, that only
+takes messages (an sshd `Match User gnosh-inbox` block with its own
+`ForceCommand` and `AuthorizedKeysFile`, no shell startup files), and hands
+them on to your gnosh. Each machine then lets only that user in for messages,
+and a key that leaks can do nothing as you.
 
 A message is UTF-8 text of 16 KiB at most, with no control characters but
 line ends and tabs, and none a terminal draws as nothing (zero-width

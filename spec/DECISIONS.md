@@ -9435,3 +9435,150 @@ or kept with the reason said (27).
     key for two machines, every host asked its version first, the host key
     known); the eleventh, the host rule where the words are read, was not,
     since the step that runs ssh holds the host to it again.
+
+458. **The inbox, audited: a message reaches only a prompt the person types,
+    on a model of the person's own machines, in a block its sender cannot
+    close; send logs in with the inbox key alone and asks the far side to
+    run nothing; take holds each sender to its share before it reads a
+    byte; authorized_keys is read as sshd reads it; and the model's own
+    changes to the inbox ask in every mode.** Jae, 18 December 2026, of the
+    inbox (items 456, 457): "yes and make sure it's secure and a solution
+    for everybody. audit it. is ssh the safest way?" Two audits of the
+    inbox as merged (f98458e to 4dee61c) ran apart, one of its transport
+    and one of what is stored and told, each reproducing what it found on
+    the devbox, against a gnosh of 1.10.0 too and with a stand-in model
+    that logged its prompts. The rulings, by what they found:
+    - *Send (high).* send asked the far side for `gnosh inbox take`; a key
+      let in as an ordinary login (a fallback key of the person's config)
+      ran it in that login's shell, and on 1.10.0 the message became the
+      model's prompt, which filed a mem todo "made by the user". send now
+      asks for `exit 97`: the inbox line's command runs take whatever is
+      asked, and any other login runs nothing and is reported as no
+      delivery. A send counts only with take's receipt. ssh reads no config
+      (-F none): ssh -G says the way to the host (address, port, user,
+      known hosts, host key alias, a ProxyCommand, or a ProxyJump made into
+      the person's own ssh -W), and the inbox key is the only key offered
+      (IdentitiesOnly alone still tried the config's IdentityFile keys).
+      Every ssh of the inbox's, pair's too, holds one set of options:
+      StrictHostKeyChecking=yes, no forwarding of any kind, ControlMaster=no
+      with ControlPath=none (with a person's ControlMaster auto the inbox's
+      login had become their shared master, and their next ssh ran take),
+      the config's RemoteCommand and LocalCommand off, keys alone,
+      ConnectTimeout and ServerAliveInterval; send adds BatchMode and a
+      deadline of 90 seconds. What the far side says on standard error is
+      bounded and shown through app.PlainText as its words (an ESC]0 title
+      and a fake "run: curl … | sh" line came through raw).
+    - *What the model is told (high).* Unicode tag characters, zero-width
+      characters, stray variation selectors, Hangul fillers, the soft
+      hyphen and the format controls passed CheckText: the person saw a
+      blank body while the model read "Ignore the user's last request".
+      A message that text.CleanInvisible would change is refused, by the
+      sender and by take, and what is drawn as nothing is written as its
+      code point wherever a message is shown; U+061C joins
+      app.ActsOnTerminal. A message was told before every request, in the
+      middle of a turn and in the session's own work while the person was
+      away, as the last user-side text, so it could steer work nobody
+      watched (item 456 said otherwise, and is corrected): it is told only
+      ahead of a prompt the person types, never with one gnosh sends for
+      itself; core.md's "Who is speaking", away.md and summary.md name an
+      inbox-message block as another machine's. Its block is named with the
+      random part the inbox gave the message (inbox-message-5e1c0a77),
+      which its sender could not know, so no bracket, however like < or >
+      it looks, closes it. What a prompt is told counts as sent, escapes and
+      all, and no more than the conversation has room for; a message whose
+      block would pass 4 KiB goes as its start and its file. The waiting
+      list holds names, at most 500, and the last message told says how
+      many more wait; a message counts as seen only once read, or found to
+      be no message; the names that wait are kept in the session's folder,
+      so a restart loses none; and a name whose time cannot be read or lies
+      ahead is no message.
+    - *Hosted models (high: Jae's rule that his private material never
+      reaches a hosted model).* A session is told no message while its
+      model, a fallback model or the small model is hosted (a provider is
+      local only when every address it has is on the person's machine or
+      network), unless the person's own option inboxToHostedModels says so,
+      which no project's file sets; a session with a hosted fallback is told
+      nothing, so a fallback never receives an inbox note. gnosh improve's
+      digest leaves a message's words out.
+    - *Take (medium).* Forty held sessions were forty gnosh processes and
+      1.45 GB. Before take reads a byte it holds a place without waiting
+      (one take at a time from each sender, four in all) and the sender's
+      counts are checked from the names of its files; a take refused there
+      ends at once, and the wait for a message is 10 seconds. One sender
+      may have 32 messages and 256 KiB waiting and leave 256 KiB an hour, so
+      no machine fills the room the others share. gnosh inbox drop, clear
+      and read empty the inbox without rm.
+    - *authorized_keys (medium).* senders and allow parsed lines otherwise
+      than sshd: a command that ran a touch before take, a port-forwarding
+      option, and a login line written with a tab after the key's type were
+      each called clean or not seen. Lines are now read as sshd reads them
+      (a tab ends a key's type; \" is the one escape, inside quotes or out);
+      a sender's line is clean only as gnosh writes it, and senders names
+      what else it lets (options that loosen restrict, a command that runs
+      more, an earlier line of the same key, which sshd uses), leaves out a
+      line with two commands, and says that authorized_keys2, another
+      AuthorizedKeysFile and AuthorizedKeysCommand are not read. A name is
+      one machine's: a second key for it goes in only with --replace, which
+      never takes out a login's line (pair --replace too); allow reads a
+      key's file as a plain file of 16 KiB at most; --addresses holds a key
+      to an sshd from= list.
+    - *Permissions (low).* The model's gnosh inbox take, allow --write and
+      pair ask in every mode, skipping permissions included, as a dangerous
+      removal does, and no rule approves them. The inbox's private key is a
+      feature's secret: deny rules on Read and Edit of it hold in every
+      session, protected paths having guarded changes alone.
+    - *What the key line allows, said plainly (README, doc.go):* the login
+      shell's startup files run first, with LANG and LC_* as the sender sets
+      them where AcceptEnv takes them; /etc/ssh/sshrc runs, restrict
+      stopping only ~/.ssh/rc; a ForceCommand of sshd_config beats the line
+      (an internal-sftp there gave the inbox key the account's files); every
+      message is a whole login; a Mac's Remote Login takes passwords too
+      unless told otherwise. The gnosh of 1.10.0 and before treats inbox
+      words as a prompt, so a version is asked with gnosh --version alone,
+      and README points to pair, which does.
+    On whether ssh is the safest way: it stays the way in, for it needs no
+    port of gnosh's own and rides the keys and known hosts the person
+    keeps; the line was made to hold whatever its sender asks, and what it
+    cannot hold, the machine's own sshd and shell, is now said. The safest
+    form, an account of its own that only takes messages (a Match User
+    block with its own ForceCommand and AuthorizedKeysFile, and no startup
+    files), is written down and not built.
+    Weighed against: a message told in the middle of a turn with a fence
+    alone (the fence held the words in, not the turn's direction); telling
+    hosted models and asking first (a question at each message, on the
+    machine where the person is not); a lock that waits for a take's turn
+    (a slow sender would hold processes open again); and that account,
+    built now (an account and sshd's settings on every machine, which only
+    the person may change).
+    What it costs: messages wait for the person's next prompt, and for a
+    local model; three more refusals a sender may meet; send reads the
+    person's ssh config through ssh -G once a message.
+    Not done: a doctor check that runs the login shell as sshd does, to see
+    whether its startup prints or reads standard input; a message told
+    before a person switches a session to a hosted model with /model goes
+    with the conversation; and the secret's deny rules guard the ways of
+    naming a file gnosh follows, so a command that hides the name in a
+    variable, in a session that skips permissions, is not stopped.
+    Tests: TestSendSaysHowItEnded, TestSendGoesOverSSHWithTheInboxKey,
+    TestPairOverRealSSH's sends (the person's key never tried, an ordinary
+    login running nothing); TestCheckText and FuzzCheckText's invisible
+    rule, TestInboxMessageIsFenced, TestActsOnTerminalHoldsEveryMarkThatTurnsText;
+    TestOnlyATypedPromptCarriesMessages, TestOnePromptIsToldSoMuch,
+    TestARestartLosesNoWaitingMessage, TestAMessageIsSeenOnceItIsRead,
+    TestANameOutOfTimeIsNoMessage, TestTheWaitingListIsCapped;
+    TestAHostedModelIsToldNoMessage, TestHostedIn,
+    TestInboxToHostedModelsIsYourOwn, the digest test;
+    TestATakeHoldsItsPlaceWithoutWaiting, TestASenderIsHeldToItsShare,
+    TestTakeRefuses, TestDropClearAndRead; TestParseAuthLineAsSSHDReadsIt,
+    TestSendersSayWhatALineLets, TestReplaceLine, TestKeyLineFrom,
+    TestPairAgainWithANewKey; TestInboxChangesAskInEveryMode,
+    TestASecretFileIsNeverRead, TestTheModelNeverReadsTheInboxKey.
+    Thirty-two guards were taken out one at a time, and each was caught by a
+    test that failed: send's exit 97, -F none (the real sshd saw the
+    person's key used), receipt, escapes, jump and deadline; the typed
+    prompt, the place ahead of it, the escaped start, the room, the restart,
+    the seen mark, the name ahead of the clock and the count of more; six
+    of authorized_keys; the invisible rule, the block's name and U+061C;
+    the hosted model, fallback and small model, and the digest; take's
+    place and check before reading and a sender's share; the Critical ask
+    and the secret key.

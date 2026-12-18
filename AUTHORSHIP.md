@@ -1371,6 +1371,28 @@ checked against its file before any machine is changed; one key for two
 machines refused; the wording; and the tests, one of them through a real
 sshd and the system's ssh.
 
+Of the same words, "audit it": two audits of the inbox as merged ran in
+sessions of their own, one of its transport and one of what it stores and
+tells, and the fixes of what they found came to the same branch
+(`spec/DECISIONS.md` item 458). His: that it be audited and secure, and,
+standing, that his private material never reach a hosted model. The
+auditors' (Claude, in those sessions, from the code and experiments on the
+devbox): each finding, and the fix each proposed: exit 97 and the receipt,
+ssh -G with -F none and the option set, the far side's words through
+PlainText, take's checks before it reads and the per-sender share, drop,
+clear and read, authorized_keys read as sshd reads it with --replace and a
+bounded read, text.CleanInvisible, telling only with a typed prompt, the
+size and room, ids that wait, seen only once read, names out of time, a
+block name the sender cannot guess, local models alone, the Critical ask,
+the key denied to Read, and the plain statement of what the key line
+allows. Claude's own in building them: the forms (askNothing, sendSSH and
+sshWay, Box.TakePlace and Admit, ReplaceLine, KeyLineFrom and --addresses,
+prompt.InboxBlock, the waiting file in the session's folder, hostedIn with
+the small model counted, the option inboxToHostedModels taken from the
+person's own files alone, Feature.Secrets for every session, the start of
+a long message shortened while its escapes are too long), the wording, and
+the tests, with each guard taken out to see its test fail.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

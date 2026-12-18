@@ -37,6 +37,20 @@
 // ~/.ssh/authorized_keys is read: sshd may read authorized_keys2, another
 // AuthorizedKeysFile, or an AuthorizedKeysCommand too, and senders says so.
 //
+// What the line does not stop (item 458): sshd runs its command through
+// the account's login shell, so the shell's startup files run first
+// (~/.zshenv; ~/.bashrc, which bash on Debian and Ubuntu reads for a
+// command over ssh; fish's config.fish), with LANG and LC_* as the sender
+// sets them where sshd's AcceptEnv takes them; /etc/ssh/sshrc runs, as
+// restrict stops only ~/.ssh/rc; a ForceCommand of sshd_config, a Match
+// block's too, runs in place of the line's command (an internal-sftp there
+// gives the inbox key the account's files); every message is a whole
+// login, PAM's session included; and a Mac whose Remote Login is turned on
+// for the inbox takes passwords too, unless sshd_config says otherwise.
+// The safest way, not built, is an account of its own that only takes
+// messages (a Match User block with its own ForceCommand and
+// AuthorizedKeysFile, and no startup files) and hands them on.
+//
 // A sender logs in with a key of its own for the inbox (gnosh inbox key),
 // kept in gnosh's data folder: sshd takes the first line of a key, so a
 // key that already opens a login on the other machine could never be the
