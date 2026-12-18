@@ -532,6 +532,20 @@ func settingsFiles(cfg *config.Config) []string {
 	return out
 }
 
+// secretLayer holds the features' secret files (Feature.Secrets) to deny
+// rules on Read and Edit of each absolute path ("//" and the path), which
+// no allow rule, no hook and no mode passes: the model reads none of them,
+// with a file tool or a command that names it.
+func secretLayer(paths []string) permission.Layer {
+	l := permission.Layer{Scope: permission.ScopeCLI, Name: "gnosh's own secret files"}
+	for _, p := range paths {
+		if p = filepath.Clean(p); filepath.IsAbs(p) {
+			l.Deny = append(l.Deny, "Read(/"+p+")", "Edit(/"+p+")")
+		}
+	}
+	return l
+}
+
 // ruleLayer turns one source of rules of the configuration into the
 // permission engine's.
 func ruleLayer(l config.RuleLayer) permission.Layer {

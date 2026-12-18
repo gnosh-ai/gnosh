@@ -629,7 +629,12 @@ nobody watches. What your machines say to each other stays on your machines:
 a session is told no message while its model, a fallback model or the small
 model is hosted rather than on your own machine or network (it shows you that
 messages came, and `/inbox` lists them), unless the option
-`inboxToHostedModels`, in your own settings, says otherwise.
+`inboxToHostedModels`, in your own settings, says otherwise. A model's own
+`gnosh inbox take` (a message as another machine's), `gnosh inbox allow …
+--write` and `gnosh inbox pair` (another machine let in for good) ask you in
+every mode, permissions skipped too, and no rule approves them; and the model
+reads the inbox's private key neither with Read nor with a command that names
+it.
 
 To set two of your machines (call them `desk` and `box2`) up to send each
 other messages, run one command on one of them, with the other as your ssh

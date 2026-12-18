@@ -557,6 +557,14 @@
 // sweep however they are written: "rm -rf [!.]*", "rm -rf [a-m]*
 // [n-z]*", a list of every name.
 //
+// A command that changes whose words a session is told as another
+// machine's asks in every mode in the same way, with Decision.Critical
+// set: gnosh inbox take, gnosh inbox allow with --write, gnosh inbox pair,
+// and gnosh inbox with a word after it known only when the line runs
+// (inboxChange; spec/DECISIONS.md item 458). It harms no file, but a model
+// that could run it on its own could have its own words told to its
+// sessions as another machine's, or let in a machine nobody chose.
+//
 // The other commands that destroy such a directory as surely as rm are
 // asked about in the same way, with the same reading of their targets:
 // mv of one (mv ~ /tmp/x, mv .git old, mv * elsewhere in the project;

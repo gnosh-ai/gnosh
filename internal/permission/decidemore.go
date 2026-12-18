@@ -67,6 +67,10 @@ func (e *Engine) safety(req *request) (Decision, bool) {
 				return Decision{Behavior: Ask, Stage: StageSafety, Critical: true,
 					Reason: dangerWhat(why) + " (" + why + "). No rule approves it; a person decides."}, true
 			}
+			if why := inboxChange(u.cmd); why != "" {
+				return Decision{Behavior: Ask, Stage: StageSafety, Critical: true,
+					Reason: why + " No rule approves it; a person decides."}, true
+			}
 		}
 		if v.manyNames != "" {
 			// What runs is one of more programs than gnosh follows, each
@@ -116,6 +120,10 @@ func (e *Engine) safety(req *request) (Decision, bool) {
 					return Decision{Behavior: Ask, Stage: StageSafety, Critical: true,
 						Reason: "A dangerous removal cannot be ruled out: gnosh could not read the whole command (" + why + "), and the shell may read it differently."}, true
 				}
+			}
+			if inboxChangeIn(fields) {
+				return Decision{Behavior: Ask, Stage: StageSafety, Critical: true,
+					Reason: "A change to which machines may message this one cannot be ruled out: gnosh could not read the whole command (" + why + "), and a piece of it runs gnosh inbox take, allow or pair. No rule approves it; a person decides."}, true
 			}
 			// The other commands that destroy a directory which has to be
 			// kept are judged by what the piece says they are handed, when

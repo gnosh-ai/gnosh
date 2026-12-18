@@ -55,6 +55,14 @@ func New(o Options) app.Feature {
 		Built:    []string{string(cli.CmdInbox), "inbox --from", "inbox --write", "inbox --as", "inbox --name", "inbox --replace", "inbox --addresses"},
 		Commands: []app.Command{{Command: cli.CmdInbox, Run: f.command}},
 		Session:  f.session,
+		// The inbox's private key: with it, the model could leave messages
+		// in the other machines' inboxes as this machine.
+		Secrets: func(d app.Dirs) []string {
+			if d.State == "" {
+				return nil
+			}
+			return []string{f.box(d.State).KeyPath()}
+		},
 	}
 }
 

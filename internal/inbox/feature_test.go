@@ -194,6 +194,40 @@ func TestTakeRefuses(t *testing.T) {
 	}
 }
 
+// The model never reads the inbox's private key, with Read or a command,
+// in any mode, skipping permissions included: with it, it could leave
+// messages in other machines' inboxes as this one.
+func TestTheModelNeverReadsTheInboxKey(t *testing.T) {
+	w := newWorld(t)
+	if err := w.box().ready(); err != nil {
+		t.Fatal(err)
+	}
+	const secret = "PRIVATE-KEY-MATERIAL-0123456789"
+	if err := os.WriteFile(w.box().KeyPath(), []byte(secret+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	key := w.box().KeyPath()
+	w.Model.Add(
+		apptest.Reply{Calls: []apptest.Call{
+			{ID: "c1", Name: "Read", Args: `{"file_path": "` + key + `"}`},
+			{ID: "c2", Name: "Bash", Args: `{"command": "cat ` + key + `"}`},
+		}},
+		apptest.Reply{Text: "done"},
+	)
+	r := w.gnosh("", "-p", "-y", "read the inbox's key")
+	reqs := w.Model.Requests()
+	if len(reqs) < 2 {
+		t.Fatalf("the run made %d requests: %d\n%s\n%s", len(reqs), r.code, r.out, r.err)
+	}
+	after := requestText(reqs[1])
+	if strings.Contains(after, secret) || strings.Contains(r.out, secret) {
+		t.Errorf("the key reached the model:\n%s", after)
+	}
+	if strings.Count(after, "gnosh's own secret files") < 2 {
+		t.Errorf("the two calls were not refused by the rule of gnosh's secret files:\n%s", after)
+	}
+}
+
 // A person empties the inbox without rm: a message by its name, every one
 // from a machine, every one, and every one marked read.
 func TestDropClearAndRead(t *testing.T) {

@@ -160,6 +160,14 @@ type Feature struct {
 	// session from starting and is shown to the person as it is.
 	Session func(ctx context.Context, s *Session) (*Contribution, error)
 
+	// Secrets, when not nil, names files of the feature's own, in the
+	// directories d, that the model may neither read nor change, whatever
+	// rule or mode: a private key. It is asked for every session, a
+	// minimal one (--bare) and a sub-agent's included, and each file is
+	// held by deny rules on Read and Edit of its absolute path, which hold
+	// for the file tools and for the paths a command names.
+	Secrets func(d Dirs) []string
+
 	// Shutdown, when not nil, is called once as the program ends, after
 	// the last session's file has been flushed and its lock released.
 	Shutdown func(ctx context.Context)

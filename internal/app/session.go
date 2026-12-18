@@ -487,7 +487,13 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 		return l, fmt.Errorf("the permission rules cannot be applied:\n%w", err)
 	}
 	l.facts = l.sessionFacts()
-	var protected []string
+	var protected, secrets []string
+	for _, f := range p.o.Features {
+		// A feature's secrets hold in every session, a minimal one too.
+		if f.Secrets != nil {
+			secrets = append(secrets, f.Secrets(l.facts.Dirs)...)
+		}
+	}
 	for _, f := range p.o.Features {
 		if f.Session == nil || l.inv.Bare {
 			// (Minimal mode has none of the features: no mem.)
@@ -503,8 +509,12 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 		l.contribs = append(l.contribs, joined{f: f, c: c})
 		protected = append(protected, c.Protected...)
 	}
-	if len(protected) > 0 {
-		if l.engine, err = permission.New(st.permissionOptions(l.cfg, protected)); err != nil {
+	if len(protected) > 0 || len(secrets) > 0 {
+		o := st.permissionOptions(l.cfg, protected)
+		if len(secrets) > 0 {
+			o.Layers = append(o.Layers, secretLayer(secrets))
+		}
+		if l.engine, err = permission.New(o); err != nil {
 			return l, fmt.Errorf("the permission rules cannot be applied:\n%w", err)
 		}
 	}

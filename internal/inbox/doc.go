@@ -143,6 +143,18 @@
 // set it. gnosh improve's digest of the sessions leaves a message's words
 // out.
 //
+// The model's own gnosh inbox take, which would keep its words as another
+// machine's, and gnosh inbox allow --write and pair, which let a machine in
+// for good, ask the person in every mode, skipping permissions included,
+// and no rule approves them (permission's inboxChange, a Critical ask as a
+// dangerous removal is). The inbox's private key is a secret of the
+// feature's (app.Feature.Secrets): deny rules on Read and Edit of its path
+// hold in every session, a minimal one too, for the file tools and for a
+// command that names the file, a pattern gnosh expands included. As every
+// rule on paths, they are a guard against the ways of naming a file gnosh
+// can follow; a command that hides the name in a variable, in a session
+// that skips permissions, is not stopped by them.
+//
 // # The run inbox
 //
 // gnosh has one other inbox: the words a person types to a run in the
