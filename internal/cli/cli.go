@@ -51,7 +51,7 @@ const (
 	// merge, log).
 	CmdImprove Command = "improve"
 	// CmdInbox is short messages between a person's machines
-	// (spec/DECISIONS.md items 456 to 458): Invocation.Args holds the
+	// (spec/DECISIONS.md items 456, 457 and 459): Invocation.Args holds the
 	// words after `inbox` (none, which lists the messages that came; send,
 	// take, allow, pair, key, senders, drop, clear, read), Invocation.From
 	// the sender `take` names and whose messages `clear` takes out,

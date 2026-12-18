@@ -31,13 +31,16 @@
 // do (an option that loosens restrict, a command that runs more than gnosh
 // inbox take), and an earlier line of the same key, which sshd uses
 // instead; a line with two commands, which sshd lets no key in by, is no
-// sender. A name is one machine's: a second key for it goes in only with
-// --replace (ReplaceLine), which never takes out a line that opens a
-// login. --addresses holds a key to sshd's from= list. Only
+// sender. A sender is found wherever inbox take stands in a line's command
+// ("take --from late; touch x" is late's, and runs more), and a line
+// whose command names gnosh or inbox take with no name gnosh can read is
+// listed as "?" (item 460). A name is one machine's: a second key for it
+// goes in only with --replace (ReplaceLine), which never takes out a line
+// that opens a login. --addresses holds a key to sshd's from= list. Only
 // ~/.ssh/authorized_keys is read: sshd may read authorized_keys2, another
 // AuthorizedKeysFile, or an AuthorizedKeysCommand too, and senders says so.
 //
-// What the line does not stop (item 458): sshd runs its command through
+// What the line does not stop (item 459): sshd runs its command through
 // the account's login shell, so the shell's startup files run first
 // (~/.zshenv; ~/.bashrc, which bash on Debian and Ubuntu reads for a
 // command over ssh; fish's config.fish), with LANG and LC_* as the sender
@@ -57,11 +60,19 @@
 // inbox's there. gnosh inbox send offers that key and no other: it reads no
 // ssh config (-F none), and takes from the person's only the way to the
 // host, as ssh -G says it (sendSSH), since ssh tries the keys a config
-// names for a host whatever IdentitiesOnly says. It asks the far side to
-// run nothing (askNothing, exit 97): the line's command runs gnosh inbox
-// take whatever is asked, and a login that is no inbox line's runs nothing,
-// so a message never reaches an ordinary login's shell, nor an older
-// gnosh's model as a prompt. A send counts only with take's receipt.
+// names for a host whatever IdentitiesOnly says: the address, port and
+// user (a % of the address doubled, as ssh reads tokens there), every
+// setting of how the host's key is checked (known hosts files, none
+// included, RevokedHostKeys, KnownHostsCommand, VerifyHostKeyDNS and the
+// rest: carried), the connection's own (key exchange, ciphers, MACs,
+// AddressFamily, BindAddress, BindInterface, ProxyUseFdpass), and a jump,
+// whose last hop goes as an ssh:// URI (hopURI). A setting it does not
+// carry is not read, so a host that needs one fails closed. It asks the
+// far side to run nothing (askNothing, exit 97): the line's command runs
+// gnosh inbox take whatever is asked, and a login that is no inbox
+// line's runs nothing, so a message never reaches an ordinary login's
+// shell, nor an older gnosh's model as a prompt. A send counts only with
+// take's receipt.
 //
 // # Pairing
 //
@@ -146,28 +157,50 @@
 // and all, and eight at most, and no more than the conversation has room
 // for; the rest go with the prompts after it, and the last one told says
 // how many wait. A message whose block would pass 4 KiB is given by its
-// start and the path of its file, which Read shows.
+// start and, in a session with a folder of its own, a copy of its whole
+// text there (inbox/<id>.txt), which Read shows: the inbox's own folder is
+// closed to the model. A prompt the person typed while a turn ran is put
+// in line, and goes out when the turn has room for it: it is told only the
+// messages this session had found before it was typed (afterStored marks
+// it as it is queued), so a message that came after waits for the next.
 //
 // A session is told no message while a model of its is hosted: its model,
 // a fallback model, or the small model gnosh's side requests read the
 // conversation with, unless every address of its provider is on the
-// person's own machine or network (chat.hosted). Such a session only shows
-// the person that messages came. The person's own option
+// person's own machine or network (chat.hosted, config's ProviderLocal: it
+// is the address that counts, so a server here that passes requests on to
+// a hosted model is local). Such a session only shows the person that
+// messages came, and keeps no copy of a long one. The person's own option
 // inboxToHostedModels lets hosted models be told; a project's file cannot
-// set it. gnosh improve's digest of the sessions leaves a message's words
-// out.
+// set it. A conversation that was told messages and goes on with a hosted
+// model (/model, a session resumed or forked with another model, a
+// fallback) has each message's words withheld from every request to it,
+// its block left with a line in their place (app's withholdInbox,
+// prompt.WithholdInbox); a summary of the conversation is the model's own
+// writing and goes as it is, which the person is warned of once
+// (warnSummary). gnosh improve's digest of the sessions leaves a message's
+// words out, and the line the person was shown of one.
 //
-// The model's own gnosh inbox take, which would keep its words as another
-// machine's, and gnosh inbox allow --write and pair, which let a machine in
-// for good, ask the person in every mode, skipping permissions included,
-// and no rule approves them (permission's inboxChange, a Critical ask as a
-// dangerous removal is). The inbox's private key is a secret of the
-// feature's (app.Feature.Secrets): deny rules on Read and Edit of its path
-// hold in every session, a minimal one too, for the file tools and for a
-// command that names the file, a pattern gnosh expands included. As every
-// rule on paths, they are a guard against the ways of naming a file gnosh
-// can follow; a command that hides the name in a variable, in a session
-// that skips permissions, is not stopped by them.
+// The model does not change the inbox: gnosh inbox take, which would keep
+// its words as another machine's; allow --write and pair, which let a
+// machine in for good; and drop, clear and read, which keep messages from
+// sessions. Run by gnosh's own shell tool (its marks GNOSH=1, AGENT=gnosh,
+// AI_AGENT=gnosh, which sshd's forced command never sets), they refuse,
+// and tell the model to ask the person to run them in their own terminal.
+// The permission engine asks the person about them in every mode,
+// skipping permissions included, by any name gnosh runs under, and no rule
+// approves them (permission's inboxChange, a Critical ask as a dangerous
+// removal is); so does a change to authorized_keys, and a command that
+// takes the shell tool's marks away. The inbox's folder, its private key in
+// it, is a secret of the feature's (app.Feature.Secrets): deny rules on
+// Read and Edit of it hold in every session, a minimal one too, for the
+// file tools, for a command that names a file in it whatever it does with
+// it (ssh -i), and for one that reads a folder above it whole (grep -r,
+// rg, find -exec, tar, cp -r). In a session that skips permissions, the
+// model has what the person's account has: a command that hides what it
+// runs (a script it wrote, a copy of gnosh under another name, a name
+// built when it runs) gets past these, as past every other check. They
+// slow a model down, and are no wall.
 //
 // # The run inbox
 //

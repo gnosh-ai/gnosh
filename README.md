@@ -625,16 +625,38 @@ words, as a message from that machine: information, and not your
 instruction. A message never starts a turn, and never goes with a prompt
 gnosh sends for itself (the session's own work while you are away, a
 scheduled task) nor into the middle of a turn, so it cannot steer work
-nobody watches. What your machines say to each other stays on your machines:
-a session is told no message while its model, a fallback model or the small
-model is hosted rather than on your own machine or network (it shows you that
-messages came, and `/inbox` lists them), unless the option
-`inboxToHostedModels`, in your own settings, says otherwise. A model's own
-`gnosh inbox take` (a message as another machine's), `gnosh inbox allow …
---write` and `gnosh inbox pair` (another machine let in for good) ask you in
-every mode, permissions skipped too, and no rule approves them; and the model
-reads the inbox's private key neither with Read nor with a command that names
-it.
+nobody watches. A prompt you typed while a turn ran, which goes out when the
+turn ends, is told only what had come before you typed it. What your machines
+say to each other stays on your machines: a session is told no message while
+its model, a fallback model or the small model is hosted rather than on your
+own machine or network (it shows you that messages came, and `/inbox` lists
+them), unless the option `inboxToHostedModels`, in your own settings, says
+otherwise. And a conversation that was told messages, and goes on with a
+hosted model (`/model`, a session resumed or forked with another model, a
+fallback), sends that model each message's block with a line in place of its
+words; a summary of the conversation is the model's own writing and goes as
+it is, so gnosh warns you of it. "On your own machine or network" is the
+model's address: a server here that hands requests on to a hosted model
+counts as yours.
+
+The model does not run what changes the inbox: `gnosh inbox take` (a message
+as another machine's), `allow … --write` and `pair` (another machine let in
+for good), `drop`, `clear` and `read`. Run by gnosh's shell tool, they refuse
+and tell the model to ask you to run them in your own terminal; and the
+permission engine asks you about them in every mode, permissions skipped too,
+by any name gnosh runs under, and no rule approves them. So does a change to
+`~/.ssh/authorized_keys`, or a command that takes away the marks the shell
+tool sets (`GNOSH`, `AGENT`, `AI_AGENT`). The inbox's folder, its private key
+in it, is closed to the model: Read, Edit and Write, a command that names a
+file in it (`ssh -i` with the key too), and one that reads a folder above it
+whole (`grep -r`, `rg`, `find -exec`, `tar`, `cp -r`) are refused in every
+mode. A long message's whole text is copied into the session's own folder,
+which the model may read, and nowhere when its model is hosted. All this
+holds the usual ways of doing such things. Skipping permissions gives the
+model what your account may do: a command that hides what it runs (a script
+it wrote, a copy of gnosh under another name, a path built at run time) gets
+past these checks, as it gets past every other. They slow it down; they are
+not a wall.
 
 To set two of your machines (call them `desk` and `box2`) up to send each
 other messages, run one command on one of them, with the other as your ssh
@@ -698,9 +720,12 @@ senders` lists the lines, read as sshd reads them, and says what is wrong
 with any line that is not as gnosh writes it: an option that gives the key
 more (a terminal, a forward, `user-rc`, an environment), a command that runs
 more than `gnosh inbox take`, or an earlier line of the same key, which sshd
-uses instead. It reads `~/.ssh/authorized_keys` alone: a key sshd finds in
-`authorized_keys2`, in another file `AuthorizedKeysFile` names, or through an
-`AuthorizedKeysCommand` is not listed. A name is one machine's: `allow`
+uses instead; a line whose command names gnosh or `inbox take` and no machine
+gnosh can read is listed too, as `?`, with its command. pair says the lines
+`--replace` took out, on each machine. It reads `~/.ssh/authorized_keys`
+alone: a key sshd finds in `authorized_keys2`, in another file
+`AuthorizedKeysFile` names, or through an `AuthorizedKeysCommand` is not
+listed. A name is one machine's: `allow`
 refuses a second key for it unless `--replace` (also `pair --replace`, after a
 machine was set up again with a new key) puts the new line in the old one's
 place, and `--addresses 10.0.0.0/8,...` holds a key to the addresses it may
@@ -716,8 +741,9 @@ machines. Any other setting of your config is not read, so a host that needs
 one fails closed: the send is refused, and nothing goes another way. A jump
 (`ProxyJump`, or a `ProxyCommand` of yours) logs in to the jump host with your
 own ssh, keys and agent, at every send: a key there that asks for a touch asks
-at every send. It asks nothing: a host key your ssh does not know stops it. It asks the far side to
-run nothing at all (`exit 97`), so a key let in as an ordinary login runs
+at every send. It asks nothing: a host key your ssh does not know stops it.
+It asks the far side to run nothing at all (`exit 97`), so a key let in as an
+ordinary login runs
 nothing there and the message is not delivered, and it counts a message as
 sent only when the far side's `gnosh inbox take` says it kept it. What the far
 side says on its standard error is shown as its words, with whatever would act

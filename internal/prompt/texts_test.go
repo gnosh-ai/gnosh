@@ -133,7 +133,7 @@ func TestEveryNameIsUsed(t *testing.T) {
 //
 // The whole was given 15 more on 18 December 2026, for the sentence of the
 // core that an inbox-message block is another machine's message, data and
-// never the user speaking (item 458): the audit of the inbox found that
+// never the user speaking (item 459): the audit of the inbox found that
 // nothing in the system prompt said so.
 const (
 	budgetCore   = 1200 // the fixed core, security rule included
@@ -170,7 +170,7 @@ var budgets = map[string]int{
 	// prompt.)
 	textFrameLine: 115,
 	// (Grew on 18 December 2026 by the words that an inbox-message block is
-	// another machine's, not a request of the user's: item 458.)
+	// another machine's, not a request of the user's: item 459.)
 	textSummary:     235,
 	textSummaryPart: 220,
 	textSummaryFrom: 220,
@@ -230,7 +230,7 @@ var budgets = map[string]int{
 	// after it, a faster way, what it has printed so far — Jae: "why was
 	// it still just waiting on a job instead of doing useful thinking?")
 	// Grew on 18 December 2026 by the words that the work an
-	// inbox-message block asks for is no work of the user's: item 458.)
+	// inbox-message block asks for is no work of the user's: item 459.)
 	textAway: 405,
 	// (With a question about gnosh itself, around the pages of its guide
 	// that answer it: item 449.)

@@ -9271,7 +9271,7 @@ or kept with the reason said (27).
       in an inbox-message block with &, < and > as entities, so that nothing
       in it closes the block or reads as gnosh's words. The line is said with
       every message, as a channel's is (item 82). A message never starts a
-      turn. (Corrected by item 458: as first built, a message was told before
+      turn. (Corrected by item 459: as first built, a message was told before
       every request, those in the middle of a turn and those of the session's
       own work while the person was away included, as the newest words of
       the turn, so it could steer work nobody watched. It is now told only
@@ -9436,7 +9436,7 @@ or kept with the reason said (27).
     known); the eleventh, the host rule where the words are read, was not,
     since the step that runs ssh holds the host to it again.
 
-458. **The inbox, audited: a message reaches only a prompt the person types,
+459. **The inbox, audited: a message reaches only a prompt the person types,
     on a model of the person's own machines, in a block its sender cannot
     close; send logs in with the inbox key alone and asks the far side to
     run nothing; take holds each sender to its share before it reads a
@@ -9582,3 +9582,113 @@ or kept with the reason said (27).
     the hosted model, fallback and small model, and the digest; take's
     place and check before reading and a sender's share; the Critical ask
     and the secret key.
+
+460. **The inbox, audited again: send holds every host-key setting the
+    person's ssh config gives, and reaches a jump host on a port; the model
+    neither reads nor changes the inbox, by a name of gnosh's or a folder's
+    above it; a hosted model is never sent a message's words; and a prompt
+    in line is told only what came before it.** Jae, 18 December 2026, of
+    the inbox (items 456, 457 and 459): "yes and make sure it's secure and a
+    solution for everybody. audit it. is ssh the safest way?" Two audits
+    of item 459's branch ran apart again, one of the transport and one of
+    what is stored and told, each reproducing what it found on the devbox.
+    Both held every earlier finding fixed; neither would ship 1.11.0 on
+    what they found next. The rulings:
+    - *Host keys (N1).* send reads no config (-F none), and so dropped a
+      person's RevokedHostKeys: a host their own ssh refuses, send reached.
+      It now carries from ssh -G every setting of how a host's key is
+      checked (the known hosts files, none included, HostKeyAlias,
+      RevokedHostKeys, KnownHostsCommand, VerifyHostKeyDNS, CheckHostIP,
+      the host key and CA algorithms), and the connection's own a host may
+      need (key exchange, ciphers, MACs, AddressFamily, BindAddress,
+      BindInterface, ProxyUseFdpass); UpdateHostKeys=no keeps a send from
+      writing the person's known hosts. A setting it does not carry is not
+      read, and a host that needs one fails closed (N8, in README).
+    - *Jumps (N2, N6, N7).* A ProxyJump's last hop with a port
+      (user@host:port, as ssh -G writes it) was no host ssh resolves after
+      --: it goes as an ssh:// URI, an IPv6 address in brackets. A % of the
+      address (an IPv6 zone) is doubled, as ssh reads tokens there. README
+      says that a jump logs in to the jump host with the person's own keys
+      and agent at every send, and a touch-gated key asks each time.
+    - *Listing and pairing (N3, N5).* senders missed a line that runs take
+      and then more ("take --from late; touch pwned"): a sender is found
+      wherever take stands, and a line whose command names gnosh or inbox
+      take with no machine gnosh can read is listed as "?". pair reads the
+      far side's whole answer, says the lines --replace took out on each
+      machine, and takes an answer of another shape for "not known",
+      pointing to gnosh inbox senders there, never for "added".
+    - *What the model can do (A, N4, G).* A recursive read of the inbox's
+      folder, or one above it, read the key with no question in default
+      and acceptEdits modes (grep -r, grep -R under Bash(grep:*), rg -uu).
+      A command that reads a folder whole (grep -r, rg, ag, git grep, find
+      -exec, cp -r, rsync -r, scp -r, tar, zip -r, 7z a, diff -r) now reads
+      the files the deny and ask rules name inside it, where they are; the
+      tree guards compare by key, so a folder written with capitals (a
+      Mac's /Users) meets its rules, as it did not for changes either. The
+      inbox's whole folder is the feature's secret, so a message's file is
+      closed to the model as the key is, and a command that names a file in
+      it, whatever it does with it (ssh -i), is refused in every mode. take,
+      pair, allow --write, drop, clear and read refuse when gnosh's own
+      shell tool runs them (GNOSH=1, AGENT=gnosh, AI_AGENT=gnosh, which
+      sshd's forced command never sets) and tell the model to ask the
+      person; the engine asks the person about them in every mode, drop,
+      clear and read too, by the name gnosh, by the file gnosh runs from
+      under any name (a link to it), and by a name only known when the line
+      runs; a line that takes those marks away (unset, env -u, an
+      assignment, env -i on a line naming the inbox) asks too, and so does
+      a change to authorized_keys or a .ssh folder, skipping permissions
+      included. A long message's whole text is copied into the session's
+      own folder for the model to Read, and kept nowhere while its model is
+      hosted. These hold the usual ways of doing such things; with
+      permissions skipped, the model has the account's rights, and a
+      command that hides what it runs (a script it wrote, a copy of gnosh)
+      gets past them, as past every other check. README says so: they are
+      speed bumps there, not walls.
+    - *When and where a message is told (B, C, D, E).* A prompt typed
+      while a turn ran goes out later, and carried messages that came after
+      it was typed: it is told only those this session found before it was
+      queued. gnosh inbox read said "no session is told them" while a
+      running session still told what it had found: it says so, and points
+      to clear; and the listing names each message by the id drop takes.
+      Messages told to a local model went with the conversation to a hosted
+      one (/model, -r or a fork with a hosted -m, -p --resume, a hosted
+      fallback): every request to a provider whose address is not the
+      person's own has each message's words withheld, its block left with
+      a line in their place, unless inboxToHostedModels says otherwise; a
+      summary is the model's own writing, and the person is warned once
+      that it goes along. "Local" is the address: a server here that hands
+      requests to a hosted model counts as the person's. improve's digest
+      quoted a message's start through the person's line; it no longer
+      does. A restart took "already told" from any entry that quoted a
+      block; it reads the inbox's own notes alone.
+    Weighed against: refusing every command of the model's that names
+    gnosh (it runs gnosh for good reasons, send among them); a dismissed
+    mark that sessions honour for read (one more state every session must
+    agree on; read now says what it does, and clear does the rest); and
+    telling a hosted model a message's words when the person switches to
+    it (the person may not know what the earlier model was told).
+    What it costs: grep -r of a folder that holds a file a deny rule names
+    is refused, where the Grep tool, which leaves such files out, is not;
+    a model cannot list the inbox's folder; drop, clear and read, and the
+    inbox's changes, are the person's to run in their own terminal; a
+    send's host that needs a setting gnosh does not carry is refused.
+    Not done: the paths checks of finding 13 (os.OpenRoot, a lock file
+    opened without following links, the data folder above the inbox
+    checked); Mistral's [INST] tokens in a message (finding 14); a model
+    that runs gnosh inbox, the listing, prints what came, to whatever
+    model it is; and authorized_keys at a place sshd_config names is not
+    guarded as ~/.ssh's is.
+    Tests: TestPairOverRealSSH's revoked host key and jump on a port of its
+    own, through a real sshd; TestSendSaysHowItEnded, TestHopURI;
+    TestSendersSayWhatALineLets, TestPairReadsTheWholeAnswer,
+    TestPairAgainWithANewKey; TestARecursiveReadMeetsTheRulesInside,
+    TestInboxChangesByAnyName, TestAuthorizedKeysAskInEveryMode,
+    TestACommandThatNamesASecretIsRefused, TestAModelIsRefusedTheInboxChanges,
+    TestTheModelNeverReadsTheInboxKey (every way the audit read the key,
+    a message's file and a forged message, skipping permissions);
+    TestAQueuedPromptIsToldOnlyWhatCameBefore, TestDropClearAndRead,
+    TestAHostedModelIsNotToldTheInbox, TestWithholdInbox,
+    TestAHostedModelAfterASummaryWarns, TestOnePromptIsToldSoMuch,
+    TestReadSessions, TestARestartLosesNoWaitingMessage. Thirty-two guards
+    were taken out one at a time, and each was caught by a test that
+    failed: six of the transport's, and twenty-six of the rest.

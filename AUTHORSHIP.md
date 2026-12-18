@@ -1374,7 +1374,7 @@ sshd and the system's ssh.
 Of the same words, "audit it": two audits of the inbox as merged ran in
 sessions of their own, one of its transport and one of what it stores and
 tells, and the fixes of what they found came to the same branch
-(`spec/DECISIONS.md` item 458). His: that it be audited and secure, and,
+(`spec/DECISIONS.md` item 459). His: that it be audited and secure, and,
 standing, that his private material never reach a hosted model. The
 auditors' (Claude, in those sessions, from the code and experiments on the
 devbox): each finding, and the fix each proposed: exit 97 and the receipt,
@@ -1392,6 +1392,30 @@ the small model counted, the option inboxToHostedModels taken from the
 person's own files alone, Feature.Secrets for every session, the start of
 a long message shortened while its escapes are too long), the wording, and
 the tests, with each guard taken out to see its test fail.
+
+Of the same words again: the branch, fixed, was audited a second time by two
+sessions of its own, and what they found was fixed on it too
+(`spec/DECISIONS.md` item 460). His: that it be secure and a solution for
+everybody, and that his private material never reach a hosted model. The
+auditors' (Claude, in those sessions, from experiments on the devbox): each
+finding and the fix each proposed: the host-key settings carried from ssh -G
+and a refusal of what is not, the last hop as an ssh:// URI, the % doubled,
+senders listing every line that is not plainly a login's or gnosh's, pair
+reading the whole answer, the tree guards for recursive reads, gnosh known
+by its file, the refusal under GNOSH=1 and AGENT=gnosh, the marks' removal
+and authorized_keys as Critical, the whole inbox folder denied and a named
+key refused, drop, clear and read asking, the found and queued times, read's
+wording and the ids in the listing, the words withheld in outgoing with a
+warning about summaries, the digest's notices and the inbox's own notes on
+a restart, and saying plainly that skipping permissions gives the model the
+account's rights. Claude's own in building them: carrying the settings
+rather than refusing them; any word that names a secret, after an = or a
+one-letter flag too; the tree guards compared by key, which also mended
+them for folders with capitals; a read meeting a rule only where its file
+is; the marks' removal asking on its own, and env -i only on a line that
+names the inbox; the long message's copy in the session's folder, dropped
+while the model is hosted; the forms, the wording, and the tests, with each
+guard taken out to see its test fail.
 
 ## Standing rules of his that shaped the build
 
