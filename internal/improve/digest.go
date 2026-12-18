@@ -198,6 +198,10 @@ func readSession(ctx context.Context, path string, since time.Time) (lines, priv
 				text = strings.TrimSpace(text + " [calls " + strings.Join(called, ", ") + "]")
 			}
 			add(e.Timestamp, "MODEL", text)
+		case e.Type == "notice" && f.Source == "inbox":
+			// The person's line of a message from another machine quotes
+			// its start: left out, as its block is.
+			add(e.Timestamp, "GNOSH TOLD THE PERSON ("+firstNonEmpty(f.Level, "info")+")", "a line of the inbox; its words are left out")
 		case e.Type == "notice":
 			add(e.Timestamp, "GNOSH TOLD THE PERSON ("+firstNonEmpty(f.Level, "info")+")", f.Text)
 		case e.Type == "turn":

@@ -2,6 +2,7 @@ package inbox
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -331,13 +332,25 @@ func TestARestartLosesNoWaitingMessage(t *testing.T) {
 		t.Fatal(err)
 	}
 	again := mustPut(t, b, "box2", "told before the restart")
+	quoted := mustPut(t, b, "box2", "only quoted by the model")
 	block := prompt.Builtin().InboxMessage(prompt.InboxNews{ID: again.ID, From: "box2", At: again.At, Text: again.Text})
-	if _, err := sess.Append(transcript.Entry{Type: transcript.TypeUser, Message: core.UserText(block)}); err != nil {
-		t.Fatal(err)
+	note := transcript.UserEntry(core.UserText(block), transcript.SourceNotice)
+	note.Extra = map[string]json.RawMessage{"loop": json.RawMessage(`{"kind":"note","src":"inbox"}`)}
+	// A reply of the model's that quotes a block's start is no note of the
+	// inbox's: it tells nothing, and its message is told all the same.
+	reply := transcript.AssistantEntry(core.Message{Role: core.RoleAssistant, Blocks: []core.Block{core.Text("I saw <" + prompt.InboxBlock(quoted.ID) + ` id="` + quoted.ID + `" from="box2">`)}}, "")
+	for _, e := range []transcript.Entry{note, reply} {
+		if _, err := sess.Append(e); err != nil {
+			t.Fatal(err)
+		}
 	}
 	a = joinChat(t, &feature{o: Options{Look: time.Hour}}, &app.Session{ID: "s1", Interactive: true, Dirs: app.Dirs{State: data, Session: dir}, Transcript: sess}, c)
-	if told := a.told(); strings.Contains(told, again.ID) {
+	told := a.told()
+	if strings.Contains(told, again.ID) {
 		t.Errorf("a message the session's own file holds was told again:\n%s", told)
+	}
+	if !strings.Contains(told, quoted.ID) {
+		t.Errorf("a message the model only quoted was kept from the session:\n%s", told)
 	}
 }
 

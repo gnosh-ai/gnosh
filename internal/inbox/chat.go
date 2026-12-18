@@ -2,6 +2,7 @@ package inbox
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -118,6 +119,11 @@ func (c *chat) now() time.Time {
 func (c *chat) remember() {
 	if c.s.Transcript != nil {
 		for _, e := range c.s.Transcript.Entries() {
+			// Only the inbox's own notes: a reply of the model's, or any
+			// other entry, that quotes a block's start tells nothing.
+			if !inboxNote(e) {
+				continue
+			}
 			for _, m := range toldRule.FindAllStringSubmatch(e.Message.Text(), -1) {
 				c.told[m[1]] = true
 				c.seen[m[1]] = true
@@ -136,6 +142,20 @@ func (c *chat) remember() {
 			}
 		}
 	}
+}
+
+// inboxNote reports whether the entry of a session's file is a note of the
+// inbox's: what gnosh put in front of the model with a prompt, as the
+// session's log writes it (a note of gnosh's, its source the inbox's).
+func inboxNote(e transcript.Entry) bool {
+	if e.Type != transcript.TypeUser || e.Source != transcript.SourceNotice {
+		return false
+	}
+	var f struct {
+		Source string `json:"src"`
+	}
+	raw, ok := e.Extra["loop"]
+	return ok && json.Unmarshal(raw, &f) == nil && f.Source == partSource
 }
 
 // waitingPath is the session's waitingFile, or "" when the session has no
