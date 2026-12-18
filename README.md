@@ -632,6 +632,14 @@ gnosh inbox allow box2 '<that key>' --write   # on desk: let it in, as box2
 gnosh inbox send desk "the nightly backup is done"   # on box2
 ```
 
+To move the key from one machine to the other without copying it by hand,
+pipe it: `ssh box2 gnosh inbox key | gnosh inbox allow box2 - --write`, run on
+desk. Never put what one machine printed into a command another machine's
+shell reads (`ssh desk "gnosh inbox allow box2 '$(ssh box2 gnosh inbox key)'"`):
+the text would be read as shell there. On a gnosh older than the inbox,
+`gnosh inbox key` with its output going to a pipe is not a command but a
+prompt for the model, which answers it.
+
 `gnosh inbox allow` adds one line to `~/.ssh/authorized_keys`:
 
 ```
