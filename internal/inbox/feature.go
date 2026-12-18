@@ -1,7 +1,6 @@
 package inbox
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -42,8 +41,9 @@ type Options struct {
 	// Look is how often a session looks at the inbox; zero means
 	// lookEvery.
 	Look time.Duration
-	// TakeWait stands in for takeWait when not zero.
-	TakeWait time.Duration
+	// TakeWait stands in for takeWait when not zero, and SendWait for
+	// sendDeadline.
+	TakeWait, SendWait time.Duration
 }
 
 // New is the feature.
@@ -298,48 +298,62 @@ func (f *feature) send(ctx context.Context, c *app.CommandContext) int {
 	}
 	b := f.box(c.Dirs.State)
 	if !b.HasKey() {
-		return fail(c, "send", errors.New("this machine has no inbox key yet. gnosh inbox key makes it and prints its public half, and on "+host+", gnosh inbox allow <a name for this machine> '<that public key>' --write lets it in"))
+		return fail(c, "send", errors.New("this machine has no inbox key yet: gnosh inbox pair "+host+" sets this machine and "+host+" up to message each other, and nothing was sent"))
 	}
 	ssh := f.o.SSH
 	if ssh == "" {
 		ssh = "ssh"
 	}
-	// -T: no terminal; BatchMode: no question (a password, a host key
-	// not seen before) that nobody may be there to answer; the inbox's key
-	// first, and none of the agent's. What runs there is the line's
-	// command, whatever is asked for here; gnosh inbox take is asked for,
-	// so that a login with no such line says what it was for.
-	cmd := exec.CommandContext(ctx, ssh, "-T", "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes", "-i", b.KeyPath(), "--", host, "gnosh", "inbox", "take")
+	wait := sendDeadline
+	if f.o.SendWait > 0 {
+		wait = f.o.SendWait
+	}
+	ctx, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	args, err := sendSSH(ctx, ssh, host, b.KeyPath())
+	if err != nil {
+		return fail(c, "send", fmt.Errorf("%w; nothing was sent", err))
+	}
+	// What runs there is the line's command, gnosh inbox take, whatever is
+	// asked for here; what is asked for is askNothing, so that a login that
+	// is no inbox line's runs nothing, and says so.
+	cmd := exec.CommandContext(ctx, ssh, append(args, askNothing)...)
 	cmd.Stdin = strings.NewReader(text)
-	var out bytes.Buffer
-	cmd.Stdout = &out
-	cmd.Stderr = c.Stderr
-	err := cmd.Run()
-	if err == nil {
-		fmt.Fprintf(c.Stdout, "Sent to %s's inbox (%d bytes)%s.\n", host, len(text), receipt(out.String()))
-		return cli.ExitOK
-	}
-	var exit *exec.ExitError
-	if errors.As(err, &exit) {
-		switch exit.ExitCode() {
-		case 255:
-			fmt.Fprintf(c.Stderr, "gnosh inbox send: ssh could not reach %s, or %s did not let this machine's inbox key in. There, gnosh inbox allow <a name for this machine> '<the key gnosh inbox key prints here>' --write lets it in.\n", host, host)
-		case 127:
-			fmt.Fprintf(c.Stderr, "gnosh inbox send: %s let the key in without the inbox's line (its command), and found no gnosh to run. gnosh inbox allow on %s prints the line that lets the key in for the inbox alone.\n", host, host)
+	out, said := &capped{max: 4 << 10}, &capped{max: 4 << 10}
+	cmd.Stdout, cmd.Stderr = out, said
+	cmd.WaitDelay = 2 * time.Second
+	runErr := cmd.Run()
+	theirs := theirWords(host+" (or ssh)", said.b.String())
+	code, ran := exitCode(runErr)
+	switch {
+	case ctx.Err() != nil:
+		return fail(c, "send", fmt.Errorf("ssh did not end within %s, and was stopped: whether %s kept the message is not known%s", wait, host, theirs))
+	case !ran:
+		return fail(c, "send", fmt.Errorf("ssh could not be run: %v; nothing was sent", runErr))
+	case code == 0:
+		id, ok := receipt(out.b.String())
+		if !ok {
+			return fail(c, "send", fmt.Errorf("%s ended well but did not say that it kept the message (no receipt came back from gnosh inbox take), so it may not have: gnosh inbox there lists what came%s", host, theirs))
 		}
-		return max(exit.ExitCode(), cli.ExitFailure)
+		fmt.Fprintf(c.Stdout, "Sent to %s's inbox (%d bytes), kept there as %s.\n", host, len(text), id)
+		return cli.ExitOK
+	case code == notInbox:
+		fmt.Fprintf(c.Stderr, "gnosh inbox send: not delivered: %s let this machine in as an ordinary login, not through an inbox line for its key, and nothing ran there. gnosh inbox pair %s sets the line up.\n", host, host)
+	case code == 255:
+		fmt.Fprintf(c.Stderr, "gnosh inbox send: not delivered: ssh could not reach %s, or does not know its host key, or %s did not let this machine's inbox key in (gnosh inbox pair %s sets that up)%s.\n", host, host, host, theirs)
+	case code == 127:
+		fmt.Fprintf(c.Stderr, "gnosh inbox send: not delivered: the line %s lets this machine's key in with runs a gnosh that is not there (gnosh inbox senders, there, says so)%s.\n", host, theirs)
+	default:
+		fmt.Fprintf(c.Stderr, "gnosh inbox send: %s did not keep the message (exit %d)%s.\n", host, code, theirs)
 	}
-	return fail(c, "send", err)
+	return max(code, cli.ExitFailure)
 }
 
-// receipt is what gnosh inbox take printed, as the end of the line that
-// says the message was sent.
-func receipt(out string) string {
-	id, ok := strings.CutPrefix(strings.TrimSpace(out), "taken ")
-	if !ok || !idRule.MatchString(id) {
-		return ""
-	}
-	return ", kept there as " + id
+// receipt is the name gnosh inbox take gave the message it kept, from what
+// it printed: "taken" and the name, and nothing else.
+func receipt(out string) (string, bool) {
+	id, ok := strings.CutPrefix(strings.TrimSuffix(out, "\n"), "taken ")
+	return id, ok && idRule.MatchString(id)
 }
 
 // key is `gnosh inbox key`: this machine's key for sending, made the first

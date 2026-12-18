@@ -678,9 +678,16 @@ sshd runs that command whatever box2 asks to run, and `restrict` takes away
 the terminal and every forwarding: the key can do nothing on desk but leave a
 message, and the name it comes under is the line's, never the message's. No
 port is opened. Take the line out to let box2 in no more; `gnosh inbox
-senders` lists the lines. `gnosh inbox send` logs in with the inbox key alone,
-through your ssh config's host names and known hosts, and asks nothing: a host
-key it has not seen stops it.
+senders` lists the lines. `gnosh inbox send` logs in with the inbox key
+alone: of your ssh config it takes only the way to the host, as `ssh -G` says
+it (the address, port and user, the known host keys, a jump through another
+machine), and never your keys, your agent or a connection you share. It asks
+nothing: a host key your ssh does not know stops it. It asks the far side to
+run nothing at all (`exit 97`), so a key let in as an ordinary login runs
+nothing there and the message is not delivered, and it counts a message as
+sent only when the far side's `gnosh inbox take` says it kept it. What the far
+side says on its standard error is shown as its words, with whatever would act
+on a terminal written as escapes.
 
 A message is UTF-8 text of 16 KiB at most, with no control characters but
 line ends and tabs. A machine may send 10 a minute and 60 an hour; an inbox

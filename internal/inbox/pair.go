@@ -1,7 +1,6 @@
 package inbox
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -10,6 +9,7 @@ import (
 	"os/exec"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/cli"
@@ -24,55 +24,6 @@ import (
 // (the first setup by hand, on 18 December 2026, took that model's answer
 // for the key). It is read as internal/update reads a release's version.
 const inboxSince = "1.11.0"
-
-// sshOptions are the options every ssh of the inbox's is run with, before
-// the host and the command, whatever the person's ssh config says:
-//
-//	-T, RequestTTY=no                     no terminal on the other machine
-//	StrictHostKeyChecking=yes             a machine whose host key this account's ssh
-//	                                      does not know already, or whose key changed,
-//	                                      is not logged in to: ssh to it by hand first,
-//	                                      to see and take its key. The config's
-//	                                      accept-new or no would let a machine that
-//	                                      stands in for it answer
-//	ClearAllForwardings=yes               no port is forwarded either way, and no agent,
-//	ForwardAgent=no, ForwardX11=no,       X display or tunnel is lent to the other
-//	Tunnel=no                             machine; a forward the config gives the host
-//	                                      would also clash with a session of the
-//	                                      person's that holds it already
-//	ControlMaster=no, ControlPath=none    no connection the person shares is used, and
-//	                                      none is made: with the config's ControlMaster
-//	                                      auto, the inbox's login would become the
-//	                                      master the person's next ssh rides, and that
-//	                                      one would run the line's command too
-//	RemoteCommand=none                    the command is the inbox's, whatever the
-//	                                      config runs there
-//	PermitLocalCommand=no                 nothing runs here after the login
-//	PreferredAuthentications=publickey,   keys alone: no password is asked for, nor
-//	PasswordAuthentication=no,            any other answer typed at a prompt of the
-//	KbdInteractiveAuthentication=no,      other machine's
-//	NumberOfPasswordPrompts=0
-//	ConnectTimeout=15,                    a machine that does not answer, or a
-//	ServerAliveInterval=10                connection that died, is given up on
-var sshOptions = []string{
-	"-T",
-	"-o", "RequestTTY=no",
-	"-o", "StrictHostKeyChecking=yes",
-	"-o", "ClearAllForwardings=yes",
-	"-o", "ForwardAgent=no",
-	"-o", "ForwardX11=no",
-	"-o", "Tunnel=no",
-	"-o", "ControlMaster=no",
-	"-o", "ControlPath=none",
-	"-o", "RemoteCommand=none",
-	"-o", "PermitLocalCommand=no",
-	"-o", "PreferredAuthentications=publickey",
-	"-o", "PasswordAuthentication=no",
-	"-o", "KbdInteractiveAuthentication=no",
-	"-o", "NumberOfPasswordPrompts=0",
-	"-o", "ConnectTimeout=15",
-	"-o", "ServerAliveInterval=10",
-}
 
 // pairSSH is what ssh is run with for each step of gnosh inbox pair, before
 // "--", the host and the command: sshOptions, and otherwise the person's own
@@ -503,18 +454,17 @@ func (f *feature) onHost(ctx context.Context, host, command, stdin string) (ther
 	}
 	out, errOut := &capped{max: maxThere}, &capped{max: maxThere}
 	cmd.Stdout, cmd.Stderr = out, errOut
+	cmd.WaitDelay = 2 * time.Second
 	runErr := cmd.Run()
 	r := there{out: out.b.String(), err: errOut.b.String(), long: out.over}
-	var exit *exec.ExitError
+	code, ran := exitCode(runErr)
 	switch {
-	case runErr == nil:
 	case ctx.Err() != nil:
 		return r, ctx.Err()
-	case errors.As(runErr, &exit) && exit.ExitCode() >= 0:
-		r.code = exit.ExitCode()
-	default:
+	case !ran:
 		return r, fmt.Errorf("ssh could not be run: %w", runErr)
 	}
+	r.code = code
 	return r, nil
 }
 
@@ -542,22 +492,4 @@ func printed(out string) string {
 		return "nothing"
 	}
 	return oneLine(out, 200)
-}
-
-// capped keeps what is written to it, up to max bytes, and notes that more
-// came.
-type capped struct {
-	b    bytes.Buffer
-	max  int
-	over bool
-}
-
-func (w *capped) Write(p []byte) (int, error) {
-	n := len(p)
-	if room := w.max - w.b.Len(); n > room {
-		w.over = true
-		p = p[:max(room, 0)]
-	}
-	w.b.Write(p)
-	return n, nil
 }

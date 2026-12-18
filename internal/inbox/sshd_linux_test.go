@@ -406,6 +406,35 @@ func TestPairOverRealSSH(t *testing.T) {
 		t.Errorf("the old gnosh was run with %q, want --version alone", ran)
 	}
 
+	// gnosh inbox send offers the inbox key alone: the person's own key, which
+	// their ssh config names for the host and which opens a login there, is
+	// never tried, even when the inbox key is not let in.
+	ordinary := func(k PublicKey, comment string) string {
+		return `command="touch ` + at("login-used") + `; HOME=` + farHome + ` PATH=` + filepath.Dir(farGnosh) + `:/usr/bin:/bin exec /bin/sh -c \"$SSH_ORIGINAL_COMMAND\"" ` + k.Type + " " + k.Data + " " + comment
+	}
+	write(farKeys, ordinary(login, "login")+"\n", 0o600)
+	os.Remove(farGnosh + ".ran")
+	code, out, said = runAt(nearHome, Options{SSH: wrapper}, "inbox", "send", "box", "with the inbox key not let in")
+	if code != 255 || !strings.Contains(said, "not delivered: ssh could not reach box") {
+		t.Errorf("a send with the inbox key not let in: exit %d, %q, %q", code, out, said)
+	}
+	if _, err := os.Stat(at("login-used")); err == nil {
+		t.Error("send logged in with the person's own key")
+	}
+	// A login that is no inbox line's runs nothing, and the message goes
+	// nowhere: not to a shell there, nor to an old gnosh's model.
+	write(farKeys, ordinary(login, "login")+"\n"+ordinary(nearKey, "an-ordinary-login")+"\n", 0o600)
+	code, out, said = runAt(nearHome, Options{SSH: wrapper}, "inbox", "send", "box", "to an ordinary login")
+	if code != notInbox || !strings.Contains(said, "not delivered: box let this machine in as an ordinary login") {
+		t.Errorf("a send through an ordinary login: exit %d, %q, %q", code, out, said)
+	}
+	if ran, err := os.ReadFile(farGnosh + ".ran"); err == nil {
+		t.Errorf("the far gnosh ran for a send that was no inbox line's: %q", ran)
+	}
+	if all, _, _ := inbox(farHome).List(); len(all) != 1 {
+		t.Errorf("the far inbox holds %d messages, want the one from before", len(all))
+	}
+
 	// The home of the account the test runs as is as it was.
 	ownKeysAfter, err := os.ReadFile(ownKeys)
 	if string(ownKeysAfter) != string(ownKeysBefore) || (err == nil) != (ownKeysErr == nil) {

@@ -27,7 +27,14 @@
 // A sender logs in with a key of its own for the inbox (gnosh inbox key),
 // kept in gnosh's data folder: sshd takes the first line of a key, so a
 // key that already opens a login on the other machine could never be the
-// inbox's there.
+// inbox's there. gnosh inbox send offers that key and no other: it reads no
+// ssh config (-F none), and takes from the person's only the way to the
+// host, as ssh -G says it (sendSSH), since ssh tries the keys a config
+// names for a host whatever IdentitiesOnly says. It asks the far side to
+// run nothing (askNothing, exit 97): the line's command runs gnosh inbox
+// take whatever is asked, and a login that is no inbox line's runs nothing,
+// so a message never reaches an ordinary login's shell, nor an older
+// gnosh's model as a prompt. A send counts only with take's receipt.
 //
 // # Pairing
 //
