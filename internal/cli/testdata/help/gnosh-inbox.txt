@@ -2,10 +2,11 @@ gnosh inbox
 
   Messages between your machines: list what came, send one, or pair two
   machines. With nothing after it, lists the messages that came to this
-  machine, the newest last. A gnosh session that runs here is told each
-  message before its next reply, as a message from the machine that sent it
-  and never as your words, and shows you a line as it comes (spec/DECISIONS.md
-  item 456). send <host> sends one, the words after the host or else standard
+  machine, the newest last. A gnosh session that runs here shows you a line as
+  each message comes, and tells the model with your next prompt, as a message
+  from the machine that sent it and never as your words: never with a prompt
+  gnosh sends for itself, nor in the middle of a turn (spec/DECISIONS.md item
+  456). send <host> sends one, the words after the host or else standard
   input: text of 16 KiB at most, with no control characters but line ends and
   tabs, and none drawn as nothing. It goes over ssh to the host as your ssh
   config names it, logged in with this machine's inbox key and no key, agent

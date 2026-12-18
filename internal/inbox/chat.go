@@ -3,6 +3,8 @@ package inbox
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -15,34 +17,54 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
 
-// lookEvery is how often a session looks at the inbox between requests.
+// lookEvery is how often a session looks at the inbox.
 const lookEvery = 2 * time.Second
 
-// What one request is told at most: tellBytes of messages' text and
-// tellCount messages, but always the oldest one waiting. The rest go with
-// the requests after it.
+// What one prompt is told at most: tellBytes of messages, as they are sent
+// (their blocks, escapes and all), and tellCount messages, but always the
+// oldest one waiting that fits the room the conversation has left. The
+// rest go with the prompts after it.
 const (
 	tellBytes = 16 << 10
 	tellCount = 8
 )
 
+// A message whose block would be longer than inlineMax is given by its
+// start, startBytes of its text, and the path of its file, which Read
+// shows: a message can be 16 KiB, and its block, with every character
+// written as an entity, five times that.
+const (
+	inlineMax  = 4 << 10
+	startBytes = 1 << 10
+)
+
+// maxWaiting is the most messages a session keeps in mind to tell; past
+// it, the newest are left to /inbox, and the model is told how many.
+var maxWaiting = 500
+
 // partSource is the source of what a session is told of the inbox.
 const partSource = "inbox"
 
+// waitingFile is the file, in the session's own folder, that holds the
+// names of the messages the session found and has not told yet, so that a
+// restart of the program (an update, /restart) loses none of them.
+const waitingFile = "inbox-waiting"
+
 // session joins a session a person attends: the look at the inbox, the
 // line for the person as a message comes, the messages told to the model
-// before its next request, and /inbox. A sub-agent is told nothing (the
-// session that started it is), nor is a run nobody attends.
+// with the next prompt the person types, and /inbox. A sub-agent is told
+// nothing (the session that started it is), nor is a run nobody attends.
 func (f *feature) session(_ context.Context, s *app.Session) (*app.Contribution, error) {
 	if s.SubAgent || !s.Interactive || s.Dirs.State == "" {
 		return &app.Contribution{}, nil
 	}
-	c := &chat{f: f, s: s, box: f.box(s.Dirs.State), stop: make(chan struct{}), seen: map[string]bool{}}
+	c := &chat{f: f, s: s, box: f.box(s.Dirs.State), stop: make(chan struct{}), seen: map[string]bool{}, told: map[string]bool{}}
 	c.box.Now = s.Now
 	c.since = c.now()
+	c.remember()
 	return &app.Contribution{
-		BeforeRequest: []func(context.Context, agent.RequestInfo) ([]agent.Part, error){c.beforeRequest},
-		AfterStored:   c.afterStored,
+		PromptLines: []func(context.Context, agent.LineInfo) ([]agent.Part, error){c.promptLines},
+		AfterStored: c.afterStored,
 		Slash: []app.SlashCommand{{
 			Name:    "inbox",
 			Summary: "The messages your other machines sent to this one's inbox: who sent each, when, and what it says.",
@@ -63,14 +85,19 @@ type chat struct {
 	once sync.Once
 
 	// since is when this process began to look: a message some other
-	// session was told already is told here only when it came after.
+	// session was told already is told here only when it came after, or
+	// when this session found it before a restart (waitingFile).
 	since time.Time
 
 	mu sync.Mutex
-	// seen are the messages this process has found, by their names, and
-	// waiting the ones it found and has not told yet, oldest first.
+	// seen are the messages this session has found, by their names;
+	// waiting the ones it found and has not told yet, oldest first; told
+	// the ones its own conversation holds; and more how many it found past
+	// maxWaiting and left to /inbox.
 	seen    map[string]bool
-	waiting []Message
+	waiting []string
+	told    map[string]bool
+	more    int
 	// broken is the last reason the inbox could not be read, said to the
 	// person once.
 	broken string
@@ -81,6 +108,65 @@ func (c *chat) now() time.Time {
 		return c.s.Now()
 	}
 	return time.Now()
+}
+
+// remember takes up what the session knew before the program started:
+// the messages its conversation was told already, and the ones it had
+// found and not told yet when the program was last stopped.
+func (c *chat) remember() {
+	if c.s.Transcript != nil {
+		for _, e := range c.s.Transcript.Entries() {
+			for _, m := range toldRule.FindAllStringSubmatch(e.Message.Text(), -1) {
+				c.told[m[1]] = true
+				c.seen[m[1]] = true
+			}
+		}
+	}
+	if path := c.waitingPath(); path != "" {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return
+		}
+		for _, id := range strings.Fields(string(data)) {
+			if idRule.MatchString(id) && !c.seen[id] && len(c.waiting) < maxWaiting {
+				c.seen[id] = true
+				c.waiting = append(c.waiting, id)
+			}
+		}
+	}
+}
+
+// waitingPath is the session's waitingFile, or "" when the session has no
+// folder of its own.
+func (c *chat) waitingPath() string {
+	if c.s.Dirs.Session == "" {
+		return ""
+	}
+	return filepath.Join(c.s.Dirs.Session, waitingFile)
+}
+
+// keepWaiting writes the names that wait to the session's waitingFile, in
+// a file of its own renamed into place. It is called with mu held. A file
+// that cannot be written costs only a restart's memory of them.
+func (c *chat) keepWaiting() {
+	path := c.waitingPath()
+	if path == "" {
+		return
+	}
+	if len(c.waiting) == 0 {
+		os.Remove(path)
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, []byte(strings.Join(c.waiting, "\n")+"\n"), 0o600); err != nil {
+		return
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		os.Remove(tmp)
+	}
 }
 
 // ready begins the look at the inbox.
@@ -107,10 +193,12 @@ func (c *chat) ready(*agent.Agent) {
 // close ends the look.
 func (c *chat) close(context.Context) { c.once.Do(func() { close(c.stop) }) }
 
-// look finds the messages this process has not seen: every one no session
+// look finds the messages this session has not seen: every one no session
 // was told, and every one that came since it began to look. Each waits to
-// be told before the next request, and the person is shown a line of it as
-// it is found.
+// be told with the person's next prompt, and the person is shown a line of
+// it as it is found. A message is seen once it is read, or found to be no
+// message: one that moved or went while it was looked at is looked for
+// again.
 func (c *chat) look() {
 	all, err := c.box.entries()
 	c.mu.Lock()
@@ -123,19 +211,30 @@ func (c *chat) look() {
 		return
 	}
 	c.broken = ""
+	found := false
 	for _, e := range all {
 		if e.id == "" || c.seen[e.id] || e.told && e.at.Before(c.since) {
 			continue
 		}
-		c.seen[e.id] = true
 		m, err := readEntry(e)
+		if !seenAfter(err) {
+			continue // looked at again next time
+		}
+		c.seen[e.id] = true
 		if err != nil {
-			// Not a message's file, or gone: it is looked at no more.
+			continue // no message: it is looked at no more
+		}
+		if len(c.waiting) >= maxWaiting {
+			c.more++
 			continue
 		}
-		c.waiting = append(c.waiting, m)
-		c.notice(agent.LevelInfo, fmt.Sprintf("A message from %s came to this machine's inbox: “%s” The model is told it before its next reply, as a message from %s and not your words. /inbox lists them.",
+		c.waiting = append(c.waiting, e.id)
+		found = true
+		c.notice(agent.LevelInfo, fmt.Sprintf("A message from %s came to this machine's inbox: “%s” The model is told it with your next prompt, as a message from %s and not your words. /inbox lists them.",
 			m.From, oneLine(m.Text, 160), m.From))
+	}
+	if found {
+		c.keepWaiting()
 	}
 }
 
@@ -146,32 +245,108 @@ func (c *chat) notice(level agent.Level, text string) {
 	}
 }
 
-// beforeRequest is the moment before each request: the messages that wait
-// are put in front of the model, as many as one request takes. They wait on
-// until the request's notes are in the session's file (afterStored): a
-// request the person stopped first stores none, and its messages go with
-// the next one.
-func (c *chat) beforeRequest(context.Context, agent.RequestInfo) ([]agent.Part, error) {
+// promptLines tells the model the messages that wait, ahead of a prompt
+// the person typed, and with no other: not with a prompt gnosh sends for
+// itself (the session's own work while they are away, a scheduled task, a
+// background command's news), and never in the middle of a turn. So a
+// message never reads as the newest words of a turn nobody watches, and
+// what another machine says reaches the model only beside the person's
+// own words. As many go as one prompt takes (tellCount, tellBytes as
+// sent) and as fit the room the conversation has left; the rest wait for
+// the prompts after it, and the last one told says how many. They wait on
+// until the prompt's notes are in the session's file (afterStored).
+func (c *chat) promptLines(_ context.Context, info agent.LineInfo) ([]agent.Part, error) {
+	if info.Prompt.Hidden || info.Prompt.Source != "" {
+		return nil, nil
+	}
 	c.look()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if len(c.waiting) == 0 {
+	if len(c.waiting) == 0 && c.more == 0 {
 		return nil, nil
 	}
 	texts := c.s.Texts
 	if texts == nil {
 		texts = prompt.Builtin()
 	}
+	room := c.room()
 	var parts []agent.Part
-	size := 0
-	for i, m := range c.waiting {
-		if i == tellCount || i > 0 && size+len(m.Text) > tellBytes {
+	var news []prompt.InboxNews
+	size, tokens, gone := 0, 0, false
+	for _, id := range c.waiting {
+		if len(parts) == tellCount {
 			break
 		}
-		size += len(m.Text)
-		parts = append(parts, agent.Part{Source: partSource, Text: texts.InboxMessage(prompt.InboxNews{ID: m.ID, From: m.From, At: m.At, Text: m.Text})})
+		n, text, ok := c.news(texts, id)
+		if !ok {
+			gone = true
+			continue
+		}
+		cost := prompt.EstimateTokens(text)
+		if len(parts) > 0 && size+len(text) > tellBytes || room >= 0 && tokens+cost > room {
+			break
+		}
+		size, tokens = size+len(text), tokens+cost
+		news = append(news, n)
+		parts = append(parts, agent.Part{Source: partSource, Text: text, Before: true})
+	}
+	if gone {
+		c.waiting = slices.DeleteFunc(c.waiting, func(id string) bool { _, err := c.box.find(id); return err != nil })
+		c.keepWaiting()
+	}
+	if len(parts) > 0 {
+		if left := len(c.waiting) - len(parts) + c.more; left > 0 {
+			last := &news[len(news)-1]
+			last.More = left
+			parts[len(parts)-1].Text = texts.InboxMessage(*last)
+		}
 	}
 	return parts, nil
+}
+
+// room is how many tokens the conversation has left before room is made
+// for it, as the last count found, or -1 when it was not counted yet.
+func (c *chat) room() int {
+	if c.f.roomLeft != nil {
+		return c.f.roomLeft()
+	}
+	if c.s.Agent == nil {
+		return -1
+	}
+	a := c.s.Agent()
+	if a == nil {
+		return -1
+	}
+	cs := a.Context()
+	if cs.Point <= 0 || cs.Used <= 0 {
+		return -1
+	}
+	return cs.Room()
+}
+
+// news is the message id as the model is told it, read from its file now:
+// whole, or, when its block would pass inlineMax, its start and the path of
+// its file. It is false for a message that is no longer there.
+func (c *chat) news(texts *prompt.Set, id string) (prompt.InboxNews, string, bool) {
+	e, err := c.box.find(id)
+	if err != nil {
+		return prompt.InboxNews{}, "", false
+	}
+	m, err := readEntry(e)
+	if err != nil {
+		return prompt.InboxNews{}, "", false
+	}
+	n := prompt.InboxNews{ID: m.ID, From: m.From, At: m.At, Text: m.Text}
+	text := texts.InboxMessage(n)
+	// The start is cut shorter while its block, escapes and all, is still
+	// too long: a kilobyte of & is five as it is sent.
+	for start := startBytes; len(text) > inlineMax && start >= 16; start /= 2 {
+		n.Text = clipBytes(m.Text, start)
+		n.File = filepath.Join(c.box.readDir(), m.ID+".json")
+		n.Bytes = len(m.Text)
+		text = texts.InboxMessage(n)
+	}
+	return n, text, true
 }
 
 // toldRule finds the messages a stored note tells, by the id of each
@@ -196,7 +371,12 @@ func (c *chat) afterStored(_ context.Context, e agent.Entry, _ []transcript.Entr
 		return
 	}
 	c.mu.Lock()
-	c.waiting = slices.DeleteFunc(c.waiting, func(m Message) bool { return slices.Contains(told, m.ID) })
+	c.waiting = slices.DeleteFunc(c.waiting, func(id string) bool { return slices.Contains(told, id) })
+	for _, id := range told {
+		c.told[id] = true
+	}
+	c.more = 0
+	c.keepWaiting()
 	c.mu.Unlock()
 	for _, id := range told {
 		if err := c.box.Told(id); err != nil {

@@ -9271,9 +9271,11 @@ or kept with the reason said (27).
       in an inbox-message block with &, < and > as entities, so that nothing
       in it closes the block or reads as gnosh's words. The line is said with
       every message, as a channel's is (item 82). A message never starts a
-      turn: one that came while the person was away waits for them, or for
-      the session's own work while they are away, and so cannot set work
-      going on another machine's word.
+      turn. (Corrected by item 458: as first built, a message was told before
+      every request, those in the middle of a turn and those of the session's
+      own work while the person was away included, as the newest words of
+      the turn, so it could steer work nobody watched. It is now told only
+      ahead of a prompt the person types.)
     - *Told once to each session that runs.* A message is marked told (moved
       to read) once the request's note holding it is in the session's file,
       not when it is put in front of the model: a turn the person stopped

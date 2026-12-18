@@ -683,8 +683,15 @@ type InboxNews struct {
 	From string
 	// At is when it came, by this machine's clock.
 	At time.Time
-	// Text is the message as it came.
+	// Text is the message as it came, or, when File is given, its start.
 	Text string
+	// File is the file that holds the whole message, Bytes long, for one
+	// too long to be given whole: the model reads it with Read.
+	File  string
+	Bytes int
+	// More is how many other messages wait to be told with the prompts
+	// after this one.
+	More int
 }
 
 // inboxTag begins the name of the block a message from another machine is
@@ -722,6 +729,12 @@ func (s *Set) InboxMessage(m InboxNews) string {
 	at := m.At.UTC()
 	block := InboxBlock(m.ID)
 	vals := values{"from": oneLine(m.From, maxName), "at": at.Format("2006-01-02 15:04 UTC"), "block": block}
+	if m.File != "" {
+		vals["file"], vals["bytes"] = oneLine(m.File, maxName), strconv.Itoa(m.Bytes)
+	}
+	if m.More > 0 {
+		vals["more"] = strconv.Itoa(m.More)
+	}
 	var b strings.Builder
 	b.WriteString(s.fill(textInboxMessage, vals))
 	fmt.Fprintf(&b, "\n<%s id=\"%s\" from=\"%s\" at=\"%s\">\n", block, inboxAttr.Replace(clip(m.ID, maxName)), inboxAttr.Replace(clip(m.From, maxName)), at.Format(time.RFC3339))

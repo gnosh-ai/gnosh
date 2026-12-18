@@ -357,10 +357,7 @@ func (b *Box) entries() ([]entry, error) {
 			}
 			e := entry{path: filepath.Join(folder.dir, d.Name()), size: info.Size(), told: folder.told}
 			if id, ok := cutJSON(d.Name()); ok {
-				if m := idRule.FindStringSubmatch(id); m != nil {
-					ns, _ := strconv.ParseInt(m[1], 10, 64)
-					e.id, e.from, e.at = id, m[2], time.Unix(0, ns).UTC()
-				}
+				e.id, e.from, e.at = b.named(id)
 			}
 			out = append(out, e)
 		}
@@ -375,6 +372,54 @@ func (b *Box) entries() ([]entry, error) {
 		return 0
 	})
 	return out, nil
+}
+
+// errNotMessage says a file in the inbox is no message: not a plain file,
+// too long, or not what gnosh inbox take writes.
+var errNotMessage = errors.New("is not a message's file")
+
+// seenAfter says whether a message whose read ended with err is looked at
+// no more: one that was read, or that is no message, is; one that could
+// not be read for now (it moved or went meanwhile) is looked at again.
+func seenAfter(err error) bool { return err == nil || errors.Is(err, errNotMessage) }
+
+// aheadAllowed is how far past this machine's clock the time a message's
+// name gives may be, for a clock set back a little since it came.
+const aheadAllowed = 10 * time.Minute
+
+// named reads a message's name: its id, its sender and when it came. A
+// name that is no message's, or whose time cannot be read or lies ahead of
+// the clock, gives no id: such a file is no message, since the names are
+// what the inbox sorts, counts a sender's messages and tells them by.
+func (b *Box) named(id string) (string, string, time.Time) {
+	m := idRule.FindStringSubmatch(id)
+	if m == nil {
+		return "", "", time.Time{}
+	}
+	ns, err := strconv.ParseInt(m[1], 10, 64)
+	at := time.Unix(0, ns).UTC()
+	if err != nil || ns <= 0 || at.After(b.now().Add(aheadAllowed)) {
+		return "", "", time.Time{}
+	}
+	return id, m[2], at
+}
+
+// find is the message named id, in new or in read, as entries lists it.
+func (b *Box) find(id string) (entry, error) {
+	name, from, at := b.named(id)
+	if name == "" {
+		return entry{}, fmt.Errorf("%s is not a message's name", oneLine(id, 80))
+	}
+	for _, folder := range []struct {
+		dir  string
+		told bool
+	}{{b.newDir(), false}, {b.readDir(), true}} {
+		path := filepath.Join(folder.dir, name+".json")
+		if info, err := os.Lstat(path); err == nil {
+			return entry{id: name, from: from, path: path, at: at, size: info.Size(), told: folder.told}, nil
+		}
+	}
+	return entry{}, fs.ErrNotExist
 }
 
 // cutJSON is name without its ".json", and whether it had one.
@@ -437,7 +482,8 @@ func (b *Box) strays() (int, error) {
 // link and must be a plain file of maxFile bytes at most, and what it holds
 // must be a message from the sender its name says, as CheckText would take
 // it: a file that came in some other way than gnosh inbox take is held to
-// the same rules.
+// the same rules. A file that is no message gives errNotMessage; any other
+// error is one of reading it now, which may pass (it moved or went).
 func readEntry(e entry) (Message, error) {
 	f, err := os.OpenFile(e.path, os.O_RDONLY|noFollow|noWait, 0)
 	if err != nil && !e.told && errors.Is(err, fs.ErrNotExist) {
@@ -455,21 +501,21 @@ func readEntry(e entry) (Message, error) {
 		return Message{}, err
 	}
 	if !info.Mode().IsRegular() || info.Size() > maxFile {
-		return Message{}, fmt.Errorf("%s is not a message's file", e.path)
+		return Message{}, fmt.Errorf("%s %w", e.path, errNotMessage)
 	}
 	data, err := io.ReadAll(io.LimitReader(f, maxFile+1))
 	if err != nil {
 		return Message{}, err
 	}
 	if len(data) > maxFile {
-		return Message{}, fmt.Errorf("%s is not a message's file", e.path)
+		return Message{}, fmt.Errorf("%s %w", e.path, errNotMessage)
 	}
 	var s stored
 	if err := json.Unmarshal(data, &s); err != nil {
-		return Message{}, fmt.Errorf("%s is not a message's file: %w", e.path, err)
+		return Message{}, fmt.Errorf("%s %w: %v", e.path, errNotMessage, err)
 	}
 	if s.From != e.from || CheckText(s.Text) != nil {
-		return Message{}, fmt.Errorf("%s is not a message's file", e.path)
+		return Message{}, fmt.Errorf("%s %w", e.path, errNotMessage)
 	}
 	return Message{ID: e.id, From: s.From, At: e.at, Text: s.Text, Told: e.told}, nil
 }

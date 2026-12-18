@@ -57,7 +57,12 @@ func New(o Options) app.Feature {
 	}
 }
 
-type feature struct{ o Options }
+type feature struct {
+	o Options
+	// roomLeft, in tests, stands in for the room the conversation has left
+	// (chat.room).
+	roomLeft func() int
+}
 
 // command is `gnosh inbox [send|take|pair|allow|key|senders]`: the word
 // after inbox says which, and the words after it are that one's. A flag

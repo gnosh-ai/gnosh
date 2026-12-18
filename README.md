@@ -620,9 +620,12 @@ picture for a minute, and Esc stops the wait.
 
 Every machine that runs gnosh has an inbox. Another of your machines leaves a
 short message in it over ssh; a gnosh session that runs there shows you a
-line as it comes, and tells the model before its next reply, as a message
-from that machine: information, and not your instruction. A message never
-starts a turn.
+line as it comes, and tells the model with your next prompt, ahead of your
+words, as a message from that machine: information, and not your
+instruction. A message never starts a turn, and never goes with a prompt
+gnosh sends for itself (the session's own work while you are away, a
+scheduled task) nor into the middle of a turn, so it cannot steer work
+nobody watches.
 
 To set two of your machines (call them `desk` and `box2`) up to send each
 other messages, run one command on one of them, with the other as your ssh

@@ -87,21 +87,31 @@
 //
 // # In a session
 //
-// A session a person attends looks at the inbox every two seconds and
-// before each request. Each message it has not seen is shown to the person
-// in one line as it comes, and told to the model before the next request
-// (a BeforeRequest moment, as a skill that came is told: item 418): gnosh's
-// line that it is a message from another machine, information and no
-// order of the user's, and then the message in a block of its own
-// (prompt.InboxMessage). A message never starts a turn. It counts as told,
-// and moves from new to read, once the request's note that holds it is in
-// the session's file (an AfterStored moment): a turn stopped before its
-// request stores nothing, and the message goes with the next. A session
-// tells the messages in new, and those in read that came after it began to
-// look, so every session that runs when a message comes is told it once,
-// and one that comes while none runs is told by the next to start. One
-// request takes 16 KiB of messages and eight at most; the rest go with the
-// requests after it.
+// A session a person attends looks at the inbox every two seconds and as
+// each prompt goes out. Each message it has not seen is shown to the
+// person in one line as it comes, and told to the model with the next
+// prompt the person types, ahead of the prompt's own words (a PromptLines
+// part, Before): gnosh's line that it is a message from another machine,
+// information and no order of the user's, and then the message in a block
+// of its own (prompt.InboxMessage). It is never told with a prompt gnosh
+// sends for itself, the session's own work while the person is away
+// among them, nor in the middle of a turn, so it never reads as the
+// newest words of a turn nobody watches, and it never starts a turn. The
+// system prompt, the away prompt and the summary's request say that an
+// inbox-message block is another machine's words, never the user's. It
+// counts as told, and moves from new to read, once the prompt's note that
+// holds it is in the session's file (an AfterStored moment): a prompt whose
+// notes were not stored leaves it waiting, for the next. A session tells
+// the messages in new, those in read that came after it began to look,
+// and those it had found and not told when the program was last stopped
+// (an update, /restart: the file inbox-waiting in its folder), but none its
+// own conversation holds, so every session that runs when a message comes
+// is told it once, and one that comes while none runs is told by the next
+// to start. One prompt takes 16 KiB of messages as they are sent, escapes
+// and all, and eight at most, and no more than the conversation has room
+// for; the rest go with the prompts after it, and the last one told says
+// how many wait. A message whose block would pass 4 KiB is given by its
+// start and the path of its file, which Read shows.
 //
 // # The run inbox
 //

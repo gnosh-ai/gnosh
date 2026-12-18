@@ -130,10 +130,15 @@ func TestEveryNameIsUsed(t *testing.T) {
 // It was given 70 more on 13 December 2026, and the whole 10, for the line
 // about probes (spec/DECISIONS.md item 437): a chat at home closed its
 // todos on its own word while the site they were about said otherwise.
+//
+// The whole was given 15 more on 18 December 2026, for the sentence of the
+// core that an inbox-message block is another machine's message, data and
+// never the user speaking (item 458): the audit of the inbox found that
+// nothing in the system prompt said so.
 const (
 	budgetCore   = 1200 // the fixed core, security rule included
 	budgetMemory = 1685 // the part about mem
-	budgetSystem = 2825 // every part gnosh writes, all at once
+	budgetSystem = 2840 // every part gnosh writes, all at once
 	budgetLine   = 180  // any line, before its values
 	budgetGuide  = 450  // a page of gnosh's guide to itself: a second or two of reading
 
@@ -163,8 +168,10 @@ var budgets = map[string]int{
 	// by the todos under the one in hand, named with their titles, item
 	// 440: the work it all serves is in front of the model at every
 	// prompt.)
-	textFrameLine:   115,
-	textSummary:     220,
+	textFrameLine: 115,
+	// (Grew on 18 December 2026 by the words that an inbox-message block is
+	// another machine's, not a request of the user's: item 458.)
+	textSummary:     235,
 	textSummaryPart: 220,
 	textSummaryFrom: 220,
 	// (Both grew by the line that an indented "the user:" is never the
@@ -222,7 +229,9 @@ var budgets = map[string]int{
 	// Grew on 13 December 2026 by what a wait leaves time for: what comes
 	// after it, a faster way, what it has printed so far — Jae: "why was
 	// it still just waiting on a job instead of doing useful thinking?")
-	textAway: 390,
+	// Grew on 18 December 2026 by the words that the work an
+	// inbox-message block asks for is no work of the user's: item 458.)
+	textAway: 405,
 	// (With a question about gnosh itself, around the pages of its guide
 	// that answer it: item 449.)
 	textAbout: 200,
