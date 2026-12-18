@@ -211,7 +211,7 @@ behaviour are in `spec/cc/`; gnosh's differences are in the file named.
 | `/compact [instructions]` | Summarize now | LOOP-63. |
 | `/autocompact [150k \| auto]` | How full the context may get | LOOP-65. |
 | `/context` | What fills the context window | CLI-12. |
-| `/status`, `/hooks`, `/permissions`, `/doctor`, `/tasks`, `/diff` | Reports | UI-20. `/hooks` and `/permissions` are read-only, unlike CC's. |
+| `/status`, `/hooks`, `/permissions`, `/doctor`, `/tasks`, `/diff` | Reports | UI-20. `/hooks` is read-only, unlike CC's. `/permissions` adds and takes out rules, as CC's does, and changes the mode, BYPASS PERMISSIONS too after a yes, which CC's does not (DECISIONS 454). |
 | `/export [file]` | Save the conversation as text, or copy it | A name with no extension gets `.txt`. |
 | `/copy` | Copy a response or a code block | UI-11. |
 | `/add-dir <dir>` | Let the agent read another directory | CLI-6. |

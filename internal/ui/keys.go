@@ -1096,9 +1096,9 @@ func (s *session) external() {
 }
 
 // modeOrder is the order Shift+Tab goes through the permission modes in.
-// Skipping permissions is part of it only in a session that was started
-// with it within reach: the session refuses it otherwise, and it is
-// passed over.
+// Skipping permissions is part of it only in a session that has it within
+// reach, started with it so or put there by a yes in /permissions: the
+// session refuses it otherwise, and it is passed over.
 var modeOrder = []string{"default", "acceptEdits", "plan", "bypassPermissions"}
 
 // cycleMode moves to the next permission mode.
@@ -1118,20 +1118,26 @@ func (s *session) cycleMode() {
 		if err := s.c.SetMode(next); err != nil {
 			continue
 		}
-		s.mode = next
-		if next == "bypassPermissions" {
-			s.notice(agent.LevelWarning, "The permission mode is now BYPASS PERMISSIONS: nothing asks before it runs, except what a deny rule or an ask rule names and the removals gnosh always asks about. Shift+Tab leaves it.")
-		} else {
-			if k := s.keyHint("chat:cycleMode", "Shift+Tab"); k != "" {
-				s.flash("Permission mode: " + modeNames[next] + ". " + k + " goes on to the next.")
-			} else {
-				s.flash("Permission mode: " + modeNames[next] + ".")
-			}
-		}
-		s.dirty = true
+		s.modeSwitched(next)
 		return
 	}
 	s.flash("The permission mode stays " + firstNonEmpty(modeNames[cur], cur) + ": there is no other to go to.")
+}
+
+// modeSwitched says that the permission mode is now mode, by Shift+Tab or
+// the /permissions picker: skipping permissions as a warning that stays in
+// the scrollback, any other mode as a flash.
+func (s *session) modeSwitched(mode string) {
+	s.mode = mode
+	switch k := s.keyHint("chat:cycleMode", "Shift+Tab"); {
+	case mode == "bypassPermissions":
+		s.notice(agent.LevelWarning, "The permission mode is now BYPASS PERMISSIONS: nothing asks before it runs, except what a deny rule or an ask rule names and the removals gnosh always asks about. Shift+Tab leaves it.")
+	case k != "":
+		s.flash("Permission mode: " + modeNames[mode] + ". " + k + " goes on to the next.")
+	default:
+		s.flash("Permission mode: " + modeNames[mode] + ".")
+	}
+	s.dirty = true
 }
 
 // allowEdits is Shift+Tab on a question about an edit: it answers yes and

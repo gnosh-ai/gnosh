@@ -1293,6 +1293,26 @@ check, the room for it, and the one wider try; that a question about the
 conversation keeps the session's own level, so that nothing is read again;
 and the tests.
 
+On 17 December 2026, from his MacBook:
+
+> I thought gnosh had a yolo mode in /permissions.
+
+and, told that skipping permissions is reached with Shift+Tab, and only in a
+session started with it within reach (`gnosh -y`):
+
+> uh, i run '[...]'. make it possible from /permissions
+
+Set: /permissions changes the permission mode, and BYPASS PERMISSIONS is in
+its list in every session (`spec/DECISIONS.md` item 454). His: that the mode
+be reached from /permissions, in the sessions his login starts without -y.
+Claude's own: the row at the top of the picker and the list of modes; the
+question before the mode where it is out of reach, with no where the cursor
+starts; that the yes puts the mode within reach for the rest of the run, a
+/clear and a restart included, and not for a gnosh started anew; that a
+setting that forbids the mode still does; that there is no typed form of the
+switch; and the tests, one of them with the real program in a real tmux, at
+work on a turn and switched at a hand's pace.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

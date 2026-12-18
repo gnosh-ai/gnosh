@@ -547,6 +547,8 @@ type controls struct {
 	queue     []agent.QueuedPrompt
 	mode      string
 	bypass    bool
+	noBypass  bool // a setting forbids skipping permissions
+	skips     int  // how often SkipPermissions was called
 	commands  []string
 	command   func(ctx context.Context, line string) (app.CommandResult, error)
 	state     agent.State
@@ -657,11 +659,25 @@ func (c *controls) SkillChoices() []app.SkillChoice {
 	return slices.Clone(c.skills)
 }
 
-// PermissionRules is the rules a test set, in the default mode.
+// PermissionRules is the rules a test set, in the mode the session is in.
 func (c *controls) PermissionRules() (string, []app.PermissionRule) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return "default", slices.Clone(c.rules)
+	return c.mode, slices.Clone(c.rules)
+}
+
+// SkipPermissions is the person's yes to skipping permissions in
+// /permissions: the mode is switched and within reach from then on, unless
+// the test forbade it, as disableBypassPermissionsMode does.
+func (c *controls) SkipPermissions() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.skips++
+	if c.noBypass {
+		return errors.New("permissions cannot be skipped here: disableBypassPermissionsMode is set in /etc/gnosh.json")
+	}
+	c.mode, c.bypass = "bypassPermissions", true
+	return nil
 }
 
 // MemoryFiles is the context files a test set.
@@ -784,8 +800,11 @@ func (c *controls) SetVimMode(mode string) {
 func (c *controls) SetMode(mode string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if mode == "bypassPermissions" && !c.bypass {
-		return errors.New("skipping permissions can only be switched to in a session that was started with it within reach")
+	switch {
+	case mode == "bypassPermissions" && c.noBypass:
+		return errors.New("permissions cannot be skipped here: disableBypassPermissionsMode is set in /etc/gnosh.json")
+	case mode == "bypassPermissions" && !c.bypass:
+		return app.ErrBypassOutOfReach
 	}
 	c.mode = mode
 	return nil

@@ -38,6 +38,15 @@ func TestRelaunchArgs(t *testing.T) {
 		// asking: the new start can still go back, as after -y.
 		{`--permission-mode bypassPermissions`, Relaunch{Session: id, Mode: ModeDefault},
 			[]string{"--permission-mode=default", "--allow-dangerously-skip-permissions", "--resume=" + id}},
+		// Put within reach by a yes in /permissions: the new start has it
+		// within reach too, in it or out of it, and the flag that does so
+		// is written once.
+		{`-c`, Relaunch{Session: id, Mode: ModeDefault, SkipWithin: true},
+			[]string{"--permission-mode=default", "--allow-dangerously-skip-permissions", "--resume=" + id}},
+		{`--allow-dangerously-skip-permissions -c`, Relaunch{Session: id, Mode: ModeAcceptEdits, SkipWithin: true},
+			[]string{"--allow-dangerously-skip-permissions", "--permission-mode=acceptEdits", "--resume=" + id}},
+		{`-c`, Relaunch{Session: id, Mode: ModeBypassPermissions, SkipWithin: true},
+			[]string{"--dangerously-skip-permissions", "--resume=" + id}},
 		// A model picked as the session started, named by no flag, goes
 		// along; -m given twice is written once.
 		{`-c`, Relaunch{Session: id, Model: "qwen/b"}, []string{"--model=qwen/b", "--resume=" + id}},

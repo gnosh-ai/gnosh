@@ -1760,6 +1760,11 @@ func (c *controls) TakeQueued() []agent.Prompt { return c.cur().agent.TakeQueued
 // Mode returns the permission mode in force.
 func (c *controls) Mode() string { return string(c.cur().engine.Mode()) }
 
+// ErrBypassOutOfReach is SetMode's refusal of bypassPermissions in a
+// session that does not have it within reach. Only the person's yes in the
+// /permissions picker puts it there then (SkipPermissions).
+var ErrBypassOutOfReach = errors.New("skipping permissions can only be switched to in a session that was started with it (-y) or with it within reach (--allow-dangerously-skip-permissions), or after a yes in /permissions")
+
 // SetMode changes the permission mode.
 func (c *controls) SetMode(mode string) error {
 	l := c.cur()
@@ -1769,10 +1774,50 @@ func (c *controls) SetMode(mode string) error {
 		return err
 	case fell:
 		return errors.New("gnosh has no auto mode: it needs a second model to review each action")
-	case m == permission.ModeBypass && !l.cfg.Permissions.BypassAvailable:
-		return errors.New("skipping permissions can only be switched to in a session that was started with it (-y) or with it within reach (--allow-dangerously-skip-permissions)")
+	case m == permission.ModeBypass && l.cfg.Permissions.BypassDisabled.V:
+		return bypassForbidden(l.cfg)
+	case m == permission.ModeBypass && !l.bypassWithin():
+		return ErrBypassOutOfReach
 	}
 	return l.setMode(m)
+}
+
+// SkipPermissions switches the session to skipping permissions
+// (bypassPermissions) once the person has said yes to it in the
+// /permissions picker, also in a session that was not started with it
+// within reach, as one that a login starts with flags of its own is not.
+// From then on it is within reach for the rest of the run, and over a
+// restart, as after --allow-dangerously-skip-permissions: Shift+Tab goes
+// on to it. A setting that forbids the mode still does. Only the picker
+// calls this, on the person's own keys: the model has no way to it.
+func (c *controls) SkipPermissions() error {
+	l := c.cur()
+	switch {
+	case !l.st.attended:
+		return errors.New("skipping permissions is switched on only by a person's yes in /permissions, and nobody is here to give it")
+	case l.cfg.Permissions.BypassDisabled.V:
+		return bypassForbidden(l.cfg)
+	}
+	if err := l.setMode(permission.ModeBypass); err != nil {
+		return err
+	}
+	if !l.st.skipReached.Swap(true) {
+		l.flog.logf("permission", "skipping permissions is within reach for the rest of the run: the person said yes to it in /permissions")
+	}
+	return nil
+}
+
+// bypassWithin says the session may switch to skipping permissions: it
+// was started with it within reach, or the person said yes to it in
+// /permissions since this gnosh started.
+func (l *live) bypassWithin() bool {
+	return l.cfg.Permissions.BypassAvailable || l.st.skipReached.Load()
+}
+
+// bypassForbidden is the refusal of skipping permissions where a settings
+// file forbids it.
+func bypassForbidden(cfg *config.Config) error {
+	return fmt.Errorf("permissions cannot be skipped here: disableBypassPermissionsMode is set in %s", cfg.Permissions.BypassDisabled.Origin)
 }
 
 // Command runs a line that begins with a slash as a command.

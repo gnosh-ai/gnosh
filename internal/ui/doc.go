@@ -310,7 +310,8 @@
 //	                       tmux leave alone. The chord is for a terminal that does not send Alt+Up
 //	Up, Down, Ctrl+R       history, as in the editor (cc 2.4)
 //	Shift+Tab              the next permission mode: default, acceptEdits, plan, and
-//	                       bypassPermissions when the session was started with it in reach (cc 3; perm 2.1)
+//	                       bypassPermissions when the session has it in reach: started with it, or
+//	                       since a yes in /permissions (cc 3; perm 2.1; DECISIONS 454)
 //	/ at the start         a command; its name is completed from the session's list (cc 2.2; ui UI-30)
 //	@                      a file to mention, completed a directory at a time, leaving out what
 //	                       the ignore rules leave out (cc 2.5)
@@ -458,7 +459,9 @@
 //   - /permissions with nothing after it, the picker: a method
 //     PermissionRules() (mode, []app.PermissionRule); adding a rule is the
 //     command /permissions allow, ask or deny and the rule, and taking one
-//     out /permissions remove and the rule.
+//     out /permissions remove and the rule. Its first row changes the
+//     mode with SetMode, and BYPASS PERMISSIONS out of reach with a
+//     method SkipPermissions() error, after the person's yes.
 //   - Ctrl+O, the transcript view: a method Transcript()
 //     []app.TranscriptEntry.
 //   - /resume with nothing after it: a method ResumeChoices()

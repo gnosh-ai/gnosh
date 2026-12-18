@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app/agentdef"
@@ -37,6 +38,10 @@ type startup struct {
 	// attended says a person is there to be asked: the session is an
 	// interactive one, and its front end can be typed into.
 	attended bool
+	// skipReached says the person said yes to skipping permissions in the
+	// /permissions picker: from then on the mode is within reach, for every
+	// session of the run and over a restart (controls.SkipPermissions).
+	skipReached atomic.Bool
 	// agents are the kinds of sub-agent --agents defines, over the files'
 	// and gnosh's own.
 	agents []agentdef.Def

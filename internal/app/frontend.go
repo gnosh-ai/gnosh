@@ -113,8 +113,10 @@ type Controls interface {
 
 	// Mode returns the permission mode in force, and SetMode changes it:
 	// default, acceptEdits, plan, dontAsk or bypassPermissions. Skipping
-	// permissions can only be switched to in a session that was started
-	// with it within reach.
+	// permissions can only be switched to in a session that has it within
+	// reach: started with it or with --allow-dangerously-skip-permissions,
+	// or since the person's yes in /permissions (SkipPermissions); the
+	// answer is otherwise ErrBypassOutOfReach.
 	Mode() string
 	SetMode(mode string) error
 
@@ -312,6 +314,11 @@ type SessionControls interface {
 	// adding and taking out a rule are the commands /permissions allow,
 	// ask, deny and remove.
 	PermissionRules() (mode string, rules []PermissionRule)
+	// SkipPermissions switches to bypassPermissions once the person has
+	// said yes to it in the /permissions picker, also in a session that
+	// did not have it within reach; from then on it is, for the rest of
+	// the run. A setting that forbids the mode still does.
+	SkipPermissions() error
 	// SkillChoices lists the skills, for the picker that /skills with
 	// nothing after it opens; how far one is seen is the command /skills
 	// <name> on|name-only|user-invocable-only|off.

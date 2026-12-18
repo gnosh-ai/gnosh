@@ -9101,3 +9101,51 @@ or kept with the reason said (27).
     server: low effort, the budget, the room, the session's own requests
     untouched, the message closed; and a server with an off switch as
     before).
+454. **/permissions changes the permission mode, and skipping permissions
+    is in its list in every session.** Jae, 17 December 2026, told that the
+    mode is reached with Shift+Tab, and only in a session started with it
+    within reach: "uh, i run '[...]'. make it possible from /permissions".
+    The login he uses starts gnosh with flags of its own and without -y, so no
+    key of his could reach the mode: Shift+Tab passed over it without a word,
+    and /permissions only showed which mode it was. Claude Code is the same
+    (spec/cc/permissions.md 2.1: "It cannot be entered from a session started
+    without it"); his word goes past it here. The rulings:
+    - *The picker's first row changes the mode.* It lists the modes Shift+Tab
+      goes through, manual mode, accept edits, plan mode and BYPASS
+      PERMISSIONS, with what each does, the one in use marked and the cursor
+      on it. dontAsk, which is never in Shift+Tab's round, is not listed
+      either.
+    - *Skipping permissions out of reach is asked about first*, with "No, keep
+      asking" where the cursor starts and Up not going round to the yes, as
+      Claude Code's warning about the mode puts its no first. The yes takes
+      the place of the flag: it is given on the person's own keys, in a
+      picker of the interface. The model has no way to it: SetMode refuses
+      the mode out of reach as before (ErrBypassOutOfReach), a hook changes no
+      permissions, and a run or a client of stream-json has no picker.
+    - *After the yes the mode is within reach for the rest of the run*, as
+      after --allow-dangerously-skip-permissions: Shift+Tab goes on to it, the
+      picker switches with no question, a /clear keeps that, and a restart
+      (/restart, an update) is started with
+      --allow-dangerously-skip-permissions. A gnosh started anew asks again.
+    - *Within reach already* (-y, --allow-dangerously-skip-permissions, the
+      person's own defaultMode), the picker switches as Shift+Tab does, with
+      no question; *disableBypassPermissionsMode* still forbids the mode, and
+      the picker says so, with the file, and asks nothing.
+    Weighed against: the mode always within reach with no question (the flag
+    was one deliberate step, and Claude Code warns before the mode too);
+    asking at every switch (once stands for the flag, and Shift+Tab would ask
+    each time round); a typed command, /permissions mode bypassPermissions (a
+    run or a client could then switch with nobody's yes, and the flag is there
+    for them); and a setting written by the yes for later sessions (the next
+    login would start with the mode in reach without anyone choosing it that
+    day).
+    What it costs: one more row at the top of /permissions, which moves the
+    rows that add a rule down by one, and one question per gnosh started.
+    Tests: internal/ui/permissionspick_test.go (TestPermissionsPickerMode:
+    the modes, the question, no, Up, yes, Shift+Tab after it, a setting that
+    forbids the mode), permissions_tmux_test.go (the whole program in a real
+    tmux, started without -y and at work on a turn, switched at a hand's pace;
+    the model's write then runs with no question; GNOSH_UI_TMUX=1),
+    internal/app/flags_test.go (TestSkippingFromPermissions: the refusal, the
+    yes, leaving the mode and going back, a /clear, a restart's flags, the
+    setting), internal/cli/relaunch_test.go (the flag, written once).

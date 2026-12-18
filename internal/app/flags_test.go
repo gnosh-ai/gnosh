@@ -2,8 +2,11 @@ package app
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -88,6 +91,68 @@ func TestSkippingWithinReach(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A yes in /permissions switches to skipping permissions in a session that
+// was started without it within reach, as one a login starts with its own
+// flags is (Jae: "make it possible from /permissions").
+// From then on the mode is within reach: the session can leave it and go
+// back to it, a /clear keeps that, and a restart is started with
+// --allow-dangerously-skip-permissions. A setting that forbids the mode
+// still does, the yes or not.
+func TestSkippingFromPermissions(t *testing.T) {
+	w := apptest.NewWorld(t)
+	var steps []string
+	note := func(what string, err error, c SessionControls) {
+		steps = append(steps, fmt.Sprintf("%s: %v, %s", what, err, c.Mode()))
+	}
+	_, r := attach(t, w, nil, func(ctx context.Context, c SessionControls, f *scripted) int {
+		err := c.SetMode("bypassPermissions")
+		if !errors.Is(err, ErrBypassOutOfReach) {
+			t.Errorf("out of reach, the switch came to %v", err)
+		}
+		note("switch", err, c)
+		note("yes", c.SkipPermissions(), c)
+		note("leave", c.SetMode("default"), c)
+		args, err := c.(*controls).cur().relaunchFor("s1", false)
+		if err != nil || !slices.Contains(args, "--allow-dangerously-skip-permissions") || slices.Contains(args, "--dangerously-skip-permissions") {
+			t.Errorf("a restart after the yes, out of the mode, is started with %q (%v)", args, err)
+		}
+		note("back", c.SetMode("bypassPermissions"), c)
+		if res, err := c.Command(ctx, "/clear"); err != nil || !res.Handled {
+			t.Errorf("/clear came to %+v, %v", res, err)
+		}
+		note("cleared", nil, c)
+		note("back again", c.SetMode("bypassPermissions"), c)
+		return 0
+	})
+	r.wantCode(t, 0)
+	want := []string{
+		"switch: " + ErrBypassOutOfReach.Error() + ", default",
+		"yes: <nil>, bypassPermissions",
+		"leave: <nil>, default",
+		"back: <nil>, bypassPermissions",
+		"cleared: <nil>, default",
+		"back again: <nil>, bypassPermissions",
+	}
+	if !slices.Equal(steps, want) {
+		t.Errorf("the steps came to\n%s\nwant\n%s", strings.Join(steps, "\n"), strings.Join(want, "\n"))
+	}
+
+	w = apptest.NewWorld(t)
+	w.Settings(`{"permissions": {"disableBypassPermissionsMode": "disable"}}`)
+	_, r = attach(t, w, nil, func(ctx context.Context, c SessionControls, f *scripted) int {
+		for what, err := range map[string]error{"the yes": c.SkipPermissions(), "the switch": c.SetMode("bypassPermissions")} {
+			if err == nil || !strings.Contains(err.Error(), "disableBypassPermissionsMode") || errors.Is(err, ErrBypassOutOfReach) {
+				t.Errorf("with the mode forbidden, %s came to %v", what, err)
+			}
+		}
+		if m := c.Mode(); m != "default" {
+			t.Errorf("with the mode forbidden, the session is in %s", m)
+		}
+		return 0
+	})
+	r.wantCode(t, 0)
 }
 
 // In acceptEdits a cp inside the project runs without a question, onto a

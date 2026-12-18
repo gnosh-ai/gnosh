@@ -208,7 +208,7 @@ func (l *live) goOnWith(adjust ...func(*cli.Relaunch)) ([]string, error) {
 // the session has no file yet.
 func (l *live) relaunchFor(session string, fresh bool, adjust ...func(*cli.Relaunch)) ([]string, error) {
 	p := l.p
-	r := cli.Relaunch{Session: session, Fresh: fresh, Mode: string(l.engine.Mode()), Effort: firstOf(l.agent.Model().Level, cli.EffortDefault)}
+	r := cli.Relaunch{Session: session, Fresh: fresh, Mode: string(l.engine.Mode()), Effort: firstOf(l.agent.Model().Level, cli.EffortDefault), SkipWithin: l.st.skipReached.Load()}
 	for _, d := range l.addedDirs {
 		// (A folder gone since would stop the new start: --add-dir takes
 		// folders that are there.)

@@ -38,6 +38,10 @@ type Relaunch struct {
 	// new folder was trusted for the session only, which no record keeps.
 	Cwd         string
 	TrustFolder bool
+	// SkipWithin says the person put skipping permissions within reach
+	// in the session, with a yes in /permissions: the new start has it
+	// within reach too (--allow-dangerously-skip-permissions).
+	SkipWithin bool
 }
 
 // EffortDefault is Relaunch.Effort for a session whose thinking level is
@@ -53,7 +57,8 @@ const EffortDefault = "auto"
 // as they are now, a work tree whose name was made up is named, and the
 // folders /add-dir added, and the one /cd moved the session to, go too. A
 // session that started skipping permissions (-y, or --permission-mode
-// bypassPermissions) and has since left that mode can go back to it.
+// bypassPermissions), or was switched to it after a yes in /permissions,
+// and has since left that mode can go back to it.
 func (t *Table) RelaunchArgs(args []string, r Relaunch) ([]string, error) {
 	if r.Session == "" {
 		return nil, fmt.Errorf("there is no session to resume")
@@ -126,9 +131,10 @@ func (t *Table) RelaunchArgs(args []string, r Relaunch) ([]string, error) {
 		out = append(out, "--dangerously-skip-permissions")
 	case r.Mode != "":
 		out = append(out, "--permission-mode="+r.Mode)
-		if skipped && !within {
-			// Started skipping permissions, the session could go back to
-			// it; the new start can too.
+		if (skipped || r.SkipWithin) && !within {
+			// Started skipping permissions, or put it within reach with a
+			// yes in /permissions, the session could go back to it; the new
+			// start can too.
 			out = append(out, "--allow-dangerously-skip-permissions")
 		}
 	}
