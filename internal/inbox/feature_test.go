@@ -246,6 +246,10 @@ func TestDropClearAndRead(t *testing.T) {
 	put("desk", "three")
 	put("desk", "four")
 
+	// The listing names each message, by the id drop takes.
+	if r := w.gnosh("", "inbox"); r.code != 0 || !strings.Contains(r.out, "from box2  (new)  "+one.ID+"\n") {
+		t.Errorf("the listing does not name the message: %d %q", r.code, r.out)
+	}
 	if r := w.gnosh("", "inbox", "drop", one.ID); r.code != 0 || r.out != "Took "+one.ID+" out of the inbox.\n" {
 		t.Errorf("drop: %d %q %q", r.code, r.out, r.err)
 	}
@@ -255,7 +259,7 @@ func TestDropClearAndRead(t *testing.T) {
 	if r := w.gnosh("", "inbox", "drop", "../../x"); r.code == 0 || !strings.Contains(r.err, "is not a message's name") {
 		t.Errorf("drop of a name that is none: %d %q", r.code, r.err)
 	}
-	if r := w.gnosh("", "inbox", "read"); r.code != 0 || r.out != "Marked 3 messages as read: no session is told them.\n" {
+	if r := w.gnosh("", "inbox", "read"); r.code != 0 || r.out != "Marked 3 messages as read: a session that starts from now on is not told them, while one that runs now may still tell what it found with its next prompt. gnosh inbox clear takes messages out for every session.\n" {
 		t.Errorf("read: %d %q %q", r.code, r.out, r.err)
 	}
 	if got := files(t, b.newDir()); len(got) != 0 {

@@ -762,7 +762,9 @@ Each message is a file only you can read, in the `inbox` folder of gnosh's
 data folder (`~/.local/share/gnosh/inbox`). `gnosh inbox`, and `/inbox` in a
 session, list them; `gnosh inbox drop <id>` takes one out, `gnosh inbox clear`
 takes out every one (or with `--from <name>` every one from a machine), and
-`gnosh inbox read` marks them all as told, so that no session is told them.
+`gnosh inbox read` marks them all as told: a session that starts later is not
+told them, while one that runs now may still tell those it found with your
+next prompt (`clear` takes them out for every session).
 
 ## Reading on
 

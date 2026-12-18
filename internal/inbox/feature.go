@@ -215,7 +215,7 @@ func Listing(b *Box, told int) (string, error) {
 		if !m.Told {
 			state = "  (new)"
 		}
-		fmt.Fprintf(&w, "\n%s  from %s%s\n", m.At.Local().Format("Jan 2 15:04:05 MST"), m.From, state)
+		fmt.Fprintf(&w, "\n%s  from %s%s  %s\n", m.At.Local().Format("Jan 2 15:04:05 MST"), m.From, state, m.ID)
 		for _, line := range strings.Split(strings.TrimRight(m.Text, "\n"), "\n") {
 			fmt.Fprintf(&w, "    %s\n", shown(line))
 		}
@@ -636,6 +636,6 @@ func (f *feature) read(ctx context.Context, c *app.CommandContext) int {
 	if err != nil {
 		return fail(c, "read", err)
 	}
-	fmt.Fprintf(c.Stdout, "Marked %d %s as read: no session is told %s.\n", n, plural(n, "message", "messages"), plural(n, "it", "them"))
+	fmt.Fprintf(c.Stdout, "Marked %d %s as read: a session that starts from now on is not told %s, while one that runs now may still tell what it found with its next prompt. gnosh inbox clear takes messages out for every session.\n", n, plural(n, "message", "messages"), plural(n, "it", "them"))
 	return cli.ExitOK
 }
