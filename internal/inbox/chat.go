@@ -13,6 +13,7 @@ import (
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app"
+	"github.com/gnosh-ai/gnosh/internal/config"
 	"github.com/gnosh-ai/gnosh/internal/prompt"
 	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
@@ -99,8 +100,9 @@ type chat struct {
 	told    map[string]bool
 	more    int
 	// broken is the last reason the inbox could not be read, said to the
-	// person once.
-	broken string
+	// person once, and heldFor the last reason messages were kept from the
+	// model (hosted).
+	broken, heldFor string
 }
 
 func (c *chat) now() time.Time {
@@ -265,6 +267,14 @@ func (c *chat) promptLines(_ context.Context, info agent.LineInfo) ([]agent.Part
 	if len(c.waiting) == 0 && c.more == 0 {
 		return nil, nil
 	}
+	if who := c.hosted(); who != "" {
+		if c.heldFor != who {
+			c.heldFor = who
+			c.notice(agent.LevelInfo, fmt.Sprintf("Messages from your other machines are not told to the model of this session: %s is hosted, not on your own machine or network, and they stay off it unless the option inboxToHostedModels says otherwise. /inbox lists them.", who))
+		}
+		return nil, nil
+	}
+	c.heldFor = ""
 	texts := c.s.Texts
 	if texts == nil {
 		texts = prompt.Builtin()
@@ -302,6 +312,70 @@ func (c *chat) promptLines(_ context.Context, info agent.LineInfo) ([]agent.Part
 		}
 	}
 	return parts, nil
+}
+
+// hosted names a model of this session's that is not on the person's own
+// machine or network: its model, a fallback model, or the small model that
+// reads the conversation for gnosh's side requests; "" when every one is
+// local, or the person's own option inboxToHostedModels lets hosted models
+// be told. What the person's machines say to each other stays on their
+// machines unless they say otherwise (Jae's rule: his private material
+// never reaches hosted models). A model not known yet counts as hosted.
+func (c *chat) hosted() string {
+	if c.f.hostedModel != nil {
+		return c.f.hostedModel()
+	}
+	var model *agent.Model
+	if c.s.Agent != nil {
+		if a := c.s.Agent(); a != nil {
+			m := a.Model()
+			model = &m
+		}
+	}
+	return hostedIn(c.s.Config, model)
+}
+
+// hostedIn is hosted for the configuration cfg and the session's model,
+// nil when it is not known yet.
+func hostedIn(cfg *config.Config, model *agent.Model) string {
+	if cfg != nil && cfg.Options.InboxToHostedModels.V {
+		return ""
+	}
+	if model == nil {
+		return "the session's model, not known yet,"
+	}
+	if !model.Local {
+		return "the session's model, " + oneLine(model.Info.ID, 80) + ","
+	}
+	if cfg == nil {
+		return "the session's configuration, not known,"
+	}
+	for _, ref := range cfg.Fallback.V {
+		if !localProvider(cfg, ref.Provider) {
+			return "the fallback model " + oneLine(ref.String(), 80) + ","
+		}
+	}
+	if ref := cfg.Small.Model.V; ref.ID != "" && !localProvider(cfg, ref.Provider) {
+		return "the small model, " + oneLine(ref.String(), 80) + ","
+	}
+	return ""
+}
+
+// localProvider reports whether every address of the provider id is on the
+// person's own machine or network; a provider not known is not.
+func localProvider(cfg *config.Config, id string) bool {
+	for _, p := range cfg.Providers {
+		if p.ID != id {
+			continue
+		}
+		for _, e := range p.Endpoints {
+			if !e.Local {
+				return false
+			}
+		}
+		return len(p.Endpoints) > 0
+	}
+	return false
 }
 
 // room is how many tokens the conversation has left before room is made

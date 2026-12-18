@@ -315,6 +315,7 @@ func TestOptions(t *testing.T) {
     "promptSuggestionEnabled": true,
     "respondToBashCommands": false,
     "noLocalBuilds": true,
+    "inboxToHostedModels": true,
     "fileCheckpointingEnabled": false,
     "askUserQuestionTimeout": "5m",
     "theme": "light",
@@ -392,6 +393,7 @@ func TestOptions(t *testing.T) {
 	check("promptSuggestionEnabled", o.PromptSuggestionEnabled.V, true)
 	check("respondToBashCommands", o.RespondToBashCommands.V, false)
 	check("noLocalBuilds", o.NoLocalBuilds.V, true)
+	check("inboxToHostedModels", o.InboxToHostedModels.V, true)
 	check("fileCheckpointingEnabled", o.FileCheckpointingEnabled.V, false)
 	check("askUserQuestionTimeout", o.AskUserQuestionTimeout.V, "5m")
 	check("theme", o.Theme.V, "light")

@@ -14,6 +14,7 @@ import (
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app"
+	"github.com/gnosh-ai/gnosh/internal/config"
 	"github.com/gnosh-ai/gnosh/internal/core"
 	"github.com/gnosh-ai/gnosh/internal/prompt"
 	"github.com/gnosh-ai/gnosh/internal/transcript"
@@ -39,6 +40,9 @@ func newChat(t *testing.T, data string, c *clock) *aChat {
 // joinChat joins the session s, as the feature f does, on the clock c.
 func joinChat(t *testing.T, f *feature, s *app.Session, c *clock) *aChat {
 	t.Helper()
+	if f.hostedModel == nil {
+		f.hostedModel = func() string { return "" } // a model on the person's own machine
+	}
 	a := &aChat{t: t}
 	s.Texts = prompt.Builtin()
 	s.Now = c.Now
@@ -448,5 +452,71 @@ func TestTheWaitingListIsCapped(t *testing.T) {
 	parts := a.request()
 	if len(parts) != 3 || !strings.Contains(parts[2].Text, "2 more wait in the inbox") {
 		t.Errorf("told %d parts, the last %q; want three, and that 2 more wait", len(parts), parts[len(parts)-1].Text)
+	}
+}
+
+// A session whose model, a fallback or the small model is hosted is told
+// no message, unless the person's own option says so; the person is shown
+// why, once, and the messages wait.
+func TestAHostedModelIsToldNoMessage(t *testing.T) {
+	data, b, c := chatBox(t)
+	who := "the session's model, claude-opus-5-5,"
+	a := joinChat(t, &feature{o: Options{Look: time.Hour}, hostedModel: func() string { return who }}, &app.Session{ID: "s1", Interactive: true, Dirs: app.Dirs{State: data}}, c)
+	m := mustPut(t, b, "box2", "words for this machine alone")
+	for range 2 {
+		if parts := a.request(); len(parts) != 0 {
+			t.Fatalf("a hosted model was told %d messages", len(parts))
+		}
+	}
+	held := 0
+	for _, line := range a.lines() {
+		if strings.Contains(line, "are not told to the model of this session: the session's model, claude-opus-5-5, is hosted") {
+			held++
+		}
+	}
+	if held != 1 {
+		t.Errorf("the person was shown why %d times, want once: %q", held, a.lines())
+	}
+	who = ""
+	if told := a.told(); !strings.Contains(told, m.ID) {
+		t.Errorf("once the models were local, the message was not told: %q", told)
+	}
+}
+
+func TestHostedIn(t *testing.T) {
+	providers := []config.Provider{
+		{ID: "box", Endpoints: []config.Endpoint{{Local: true}}},
+		{ID: "cloud", Endpoints: []config.Endpoint{{Local: false}}},
+		{ID: "mixed", Endpoints: []config.Endpoint{{Local: true}, {Local: false}}},
+		{ID: "empty"},
+	}
+	cfg := func(fallbacks []config.ModelRef, small config.ModelRef, allow bool) *config.Config {
+		c := &config.Config{Providers: providers}
+		c.Fallback.V = fallbacks
+		c.Small.Model.V = small
+		c.Options.InboxToHostedModels.V = allow
+		return c
+	}
+	local := &agent.Model{Local: true, Info: core.ModelInfo{ID: "qwen3.8-27b"}}
+	cloud := &agent.Model{Local: false, Info: core.ModelInfo{ID: "claude-opus-5-5"}}
+	for _, c := range []struct {
+		name  string
+		cfg   *config.Config
+		model *agent.Model
+		says  string
+	}{
+		{"all local", cfg([]config.ModelRef{{Provider: "box", ID: "glm"}}, config.ModelRef{Provider: "box", ID: "small"}, false), local, ""},
+		{"a hosted model", cfg(nil, config.ModelRef{}, false), cloud, "the session's model, claude-opus-5-5,"},
+		{"a hosted fallback", cfg([]config.ModelRef{{Provider: "box", ID: "glm"}, {Provider: "cloud", ID: "x"}}, config.ModelRef{}, false), local, "the fallback model cloud/x,"},
+		{"a fallback with a hosted address", cfg([]config.ModelRef{{Provider: "mixed", ID: "y"}}, config.ModelRef{}, false), local, "the fallback model mixed/y,"},
+		{"a fallback of no provider known", cfg([]config.ModelRef{{ID: "z"}}, config.ModelRef{}, false), local, "the fallback model z,"},
+		{"a provider with no address", cfg([]config.ModelRef{{Provider: "empty", ID: "w"}}, config.ModelRef{}, false), local, "the fallback model empty/w,"},
+		{"a hosted small model", cfg(nil, config.ModelRef{Provider: "cloud", ID: "haiku"}, false), local, "the small model, cloud/haiku,"},
+		{"a model not known yet", cfg(nil, config.ModelRef{}, false), nil, "the session's model, not known yet,"},
+		{"the person's option lets hosted models be told", cfg([]config.ModelRef{{Provider: "cloud", ID: "x"}}, config.ModelRef{}, true), cloud, ""},
+	} {
+		if got := hostedIn(c.cfg, c.model); got != c.says {
+			t.Errorf("%s: hostedIn = %q, want %q", c.name, got, c.says)
+		}
 	}
 }

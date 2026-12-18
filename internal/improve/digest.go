@@ -173,6 +173,11 @@ func readSession(ctx context.Context, path string, since time.Time) (lines, priv
 			add(e.Timestamp, "PERSON", textOf(e.Message))
 		case e.Type == transcript.TypeUser && e.Source == transcript.SourcePrompt:
 			add(e.Timestamp, "PROMPT SENT FOR THE PERSON ("+f.Source+")", textOf(e.Message))
+		case e.Type == transcript.TypeUser && e.Source == transcript.SourceNotice && f.Source == "inbox":
+			// A message from another of the person's machines (item 456):
+			// its words are neither the person's nor gnosh's, and the
+			// digest goes to other models, so they are left out.
+			add(e.Timestamp, "A MESSAGE FROM ANOTHER MACHINE WAS TOLD TO THE MODEL", "its words are left out")
 		case e.Type == transcript.TypeUser && e.Source == transcript.SourceNotice:
 			add(e.Timestamp, "GNOSH TO THE MODEL ("+firstNonEmpty(f.Source, "note")+")", textOf(e.Message))
 		case e.Type == transcript.TypeUser && e.Source == transcript.SourceToolResults:

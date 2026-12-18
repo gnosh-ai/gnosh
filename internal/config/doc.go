@@ -160,6 +160,10 @@
 //	                           not from a project's file)
 //	  noLocalBuilds            true refuses builds and tests of the model's
 //	                           on this machine; another machine runs them
+//	  inboxToHostedModels      true tells messages from the person's other
+//	                           machines to a session whose model, or a
+//	                           fallback, is hosted (false; not from a
+//	                           project's file)
 //	  autoUpdates              look for a newer release of gnosh and ask
 //	                           whether to install it (true; not from a
 //	                           project's file)

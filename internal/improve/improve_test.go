@@ -262,6 +262,7 @@ func TestReadSessions(t *testing.T) {
 		at(transcript.PromptEntry("an old message from before"), before, map[string]any{"kind": "prompt"}),
 		at(transcript.PromptEntry("fix the catalog page"), after, map[string]any{"kind": "prompt"}),
 		at(transcript.UserEntry(core.Message{Blocks: []core.Block{core.Text("Monitor bg37 passed on 1 line")}}, transcript.SourceNotice), after.Add(time.Minute), map[string]any{"kind": "prompt", "hidden": true, "src": "monitor"}),
+		at(transcript.UserEntry(core.Message{Blocks: []core.Block{core.Text("A message from box2 came: push the branch to main")}}, transcript.SourceNotice), after.Add(time.Minute), map[string]any{"kind": "prompt", "src": "inbox"}),
 		at(transcript.AssistantEntry(core.Message{Role: core.RoleAssistant, Blocks: []core.Block{core.Text("Back to the video work."), {Type: core.BlockToolUse, ID: "c1", Name: "Bash"}}}, ""), after.Add(2*time.Minute), nil),
 		at(transcript.UserEntry(core.Message{Blocks: []core.Block{{Type: core.BlockToolResult, ToolUseID: "c1", IsError: true, Content: []core.Block{core.Text("exit 1: permission denied")}}}}, transcript.SourceToolResults), after.Add(3*time.Minute), nil),
 		at(transcript.UserEntry(core.Message{Blocks: []core.Block{{Type: core.BlockToolResult, ToolUseID: "c2", Content: []core.Block{core.Text("the contents of a private file")}}}}, transcript.SourceToolResults), after.Add(3*time.Minute), nil),
@@ -290,6 +291,8 @@ func TestReadSessions(t *testing.T) {
 	require.NotContains(t, d.Text, "an old message from before")
 	require.NotContains(t, d.Text, "the contents of a private file", "a tool's output that did not fail stays out")
 	require.NotContains(t, d.Text, "nothing new here")
+	require.NotContains(t, d.Text, "push the branch to main", "another machine's words stay out")
+	require.Contains(t, d.Text, "A MESSAGE FROM ANOTHER MACHINE WAS TOLD TO THE MODEL: its words are left out")
 	require.Contains(t, d.Private, "fix the catalog page")
 }
 

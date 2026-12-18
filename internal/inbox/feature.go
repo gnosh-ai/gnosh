@@ -62,6 +62,8 @@ type feature struct {
 	// roomLeft, in tests, stands in for the room the conversation has left
 	// (chat.room).
 	roomLeft func() int
+	// hostedModel, in tests, stands in for chat.hosted.
+	hostedModel func() string
 }
 
 // command is `gnosh inbox [send|take|pair|allow|key|senders]`: the word

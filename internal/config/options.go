@@ -108,6 +108,12 @@ type Options struct {
 	// the model's that builds, tests or runs a project's code here: that
 	// work has a machine of its own. False, the default, refuses none.
 	NoLocalBuilds Value[bool]
+	// InboxToHostedModels says a message from the person's other machines
+	// (gnosh inbox) may be told to a session whose model, or a fallback
+	// model, is hosted: not on the person's own machine or network. False,
+	// the default, keeps such messages from such a session, which only
+	// shows the person that they came.
+	InboxToHostedModels Value[bool]
 	// RespondToBashCommands says the model answers what a command the
 	// person ran behind "!" printed, as soon as it has ended. Off, the
 	// command and its output wait for the person's next prompt.
@@ -410,6 +416,10 @@ var optionDefs = []optionDef{
 		what:  "nothing is built, tested or run from source on this machine: a command of the model's that would (go build, test, run, vet, install or generate; cargo build, test, run, bench, check or install; make, ninja, cmake; npm, pnpm, yarn or bun run, test, build, start, install or ci; pytest; python -m pytest or unittest) is refused here and sent to the machine your instructions name for such work, while the same command on another machine, through ssh or a declared host, runs as ever; a command you type behind ! is yours",
 		from:  fromPlain,
 		truth: func(o *Options) *Value[bool] { return &o.NoLocalBuilds }},
+	{key: "inboxToHostedModels", kind: oBool, def: "false",
+		what: "messages from your other machines (gnosh inbox) are told to a session whose model, or a fallback model, is hosted rather than on your own machine or network; false keeps them from such a session, which only shows you that they came; not from a project's file",
+		from: fromPlain, ownOnly: true,
+		truth: func(o *Options) *Value[bool] { return &o.InboxToHostedModels }},
 	{key: "respondToBashCommands", kind: oBool, def: "true",
 		what:  "the model answers what a command you ran behind ! printed, as soon as it ends; false puts the command and its output in front of the model with your next prompt instead",
 		from:  fromClaudeCode + ": the settings key",

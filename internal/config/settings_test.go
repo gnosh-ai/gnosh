@@ -788,3 +788,18 @@ func TestSettingsSandboxLoosenings(t *testing.T) {
 	wantProblem(t, problems, Warning, userJSON, 0, "is a pattern, and only a path")
 	wantProblem(t, problems, Warning, userJSON, 0, "PATH is not hidden from sandboxed commands")
 }
+
+// Whether messages from the person's other machines may be told to a
+// hosted model is the person's own choice: a project's file that says so is
+// said and left out (DECISIONS item 458).
+func TestInboxToHostedModelsIsYourOwn(t *testing.T) {
+	cfg, problems := load(t, inputs(newFS().put(projJSON, `{"options": {"inboxToHostedModels": true}}`)))
+	if cfg == nil || cfg.Options.InboxToHostedModels.V {
+		t.Fatalf("a project's inboxToHostedModels must not be in force: %+v", cfg)
+	}
+	wantProblem(t, problems, Warning, projJSON, 1, "options.inboxToHostedModels", "not taken from a project's file")
+	cfg = mustLoad(t, inputs(newFS().put(userJSON, `{"options": {"inboxToHostedModels": true}}`)))
+	if !cfg.Options.InboxToHostedModels.V {
+		t.Errorf("your own inboxToHostedModels is not in force: %+v", cfg.Options.InboxToHostedModels)
+	}
+}

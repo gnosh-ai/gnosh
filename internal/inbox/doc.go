@@ -113,6 +113,15 @@
 // how many wait. A message whose block would pass 4 KiB is given by its
 // start and the path of its file, which Read shows.
 //
+// A session is told no message while a model of its is hosted: its model,
+// a fallback model, or the small model gnosh's side requests read the
+// conversation with, unless every address of its provider is on the
+// person's own machine or network (chat.hosted). Such a session only shows
+// the person that messages came. The person's own option
+// inboxToHostedModels lets hosted models be told; a project's file cannot
+// set it. gnosh improve's digest of the sessions leaves a message's words
+// out.
+//
 // # The run inbox
 //
 // gnosh has one other inbox: the words a person types to a run in the
