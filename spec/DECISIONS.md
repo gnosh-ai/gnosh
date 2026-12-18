@@ -9334,3 +9334,40 @@ or kept with the reason said (27).
     minute, the note's source, an old told message told again); the eighth,
     O_NOFOLLOW on the temporary file, was not, since O_EXCL already refuses
     a link there.
+
+458. **A question is answered first and looked into after.** Jae, 18
+    December 2026, of his standing rule for the Claude sessions that work
+    for him, kept since 19 September 2026 as "Answer first, from what is
+    already known, then dig: give the likely answer right away before any
+    long investigation, and the full answer after": "add that as a rule in
+    gnosh or something". It began as his word to a Claude session that read
+    code and started a test before saying anything to a one-line question:
+    "what is taking so long" (20 October 2026). On a
+    model server of the person's own, a question that needs three look-ups
+    takes four replies, each thought about first (the guide's page on
+    speed), so the answer can come minutes after the question. The rulings:
+    - *A line in the core,* after "Check before you claim": when the user
+      asks something that takes looking into, the first reply opens with the
+      likely answer from what the model already knows, a line or two, marked
+      as a guess when it is one, and the turn ends with the checked answer,
+      saying if it changed.
+    - *The calls that check it go in the same reply as the guess,* so the
+      guess costs no round of its own.
+    - *In the core, not in mem or a file of the person's:* it is how gnosh
+      speaks to the person on every machine and in every project, and a rule
+      in mem holds for one project on one machine. Every output style keeps
+      it, as it keeps the rest of the core; --system-prompt takes it away
+      with the rest of gnosh's own words.
+    Weighed against: a line sent with each typed prompt that reads as a
+    question, told by its words as the guide's pages are (a guess at what is
+    a question, made at every prompt, where the core says it once and the
+    model judges); the guide's page on speed saying it too (the page is at
+    its budget, and the model reads the core itself); and a reply held back
+    until something is found, which is what the rule is against.
+    What it costs: about 76 tokens in the system prompt of every request
+    (the budget of the whole goes from 2,825 to 2,901), and once, when a
+    release with it is installed, a model server of the person's own reads
+    each open conversation again, since its start changed.
+    Tests: internal/prompt (the golden system prompt and output styles,
+    which hold the line; TestBudgets with the new whole). Not yet tried on a
+    model.

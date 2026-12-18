@@ -130,10 +130,14 @@ func TestEveryNameIsUsed(t *testing.T) {
 // It was given 70 more on 13 December 2026, and the whole 10, for the line
 // about probes (spec/DECISIONS.md item 437): a chat at home closed its
 // todos on its own word while the site they were about said otherwise.
+//
+// The whole was given 76 more on 18 December 2026, for the core's line that
+// a question is answered first and then looked into (spec/DECISIONS.md item
+// 458).
 const (
 	budgetCore   = 1200 // the fixed core, security rule included
 	budgetMemory = 1685 // the part about mem
-	budgetSystem = 2825 // every part gnosh writes, all at once
+	budgetSystem = 2901 // every part gnosh writes, all at once
 	budgetLine   = 180  // any line, before its values
 	budgetGuide  = 450  // a page of gnosh's guide to itself: a second or two of reading
 
