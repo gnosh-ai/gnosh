@@ -432,6 +432,7 @@ func (st *startup) permissionOptions(cfg *config.Config, protected []string) per
 		Glob:            globPaths,
 		GitRunsPrograms: !cfg.Trusted && len(st.gitPrograms) > 0,
 		RepoOf:          repoGitDir,
+		Self:            selfFile(),
 	}
 	// gnosh's own files are never changed without a question: its config,
 	// the data it keeps for the person (sessions among it), and whatever
@@ -539,11 +540,26 @@ func settingsFiles(cfg *config.Config) []string {
 func secretLayer(paths []string) permission.Layer {
 	l := permission.Layer{Scope: permission.ScopeCLI, Name: "gnosh's own secret files"}
 	for _, p := range paths {
+		// (A deny rule on a folder holds all that is in it.)
 		if p = filepath.Clean(p); filepath.IsAbs(p) {
 			l.Deny = append(l.Deny, "Read(/"+p+")", "Edit(/"+p+")")
 		}
 	}
 	return l
+}
+
+// selfFile is the file this gnosh runs from, with its links followed, or
+// "" when it cannot be told: a command that runs it under another name is
+// gnosh all the same to the permission engine.
+func selfFile() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	if real, err := filepath.EvalSymlinks(exe); err == nil {
+		return real
+	}
+	return exe
 }
 
 // ruleLayer turns one source of rules of the configuration into the

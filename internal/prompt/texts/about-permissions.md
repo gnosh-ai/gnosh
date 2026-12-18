@@ -3,7 +3,7 @@ Permissions. Before a tool call runs, gnosh's own code decides whether it runs, 
 1. a hook that runs before the call: a block always wins;
 2. `deny` rules, from any settings file; no allow rule makes an exception to one;
 3. `ask` rules;
-4. checks no allow rule passes: a change to a protected path (`.git`, `.ssh`, shell startup files, gnosh's own settings), a removal that would destroy much;
+4. checks no allow rule passes: a change to a protected path (`.git`, `.ssh`, shell startup files, gnosh's own settings), a removal that would destroy much; and, in every mode, a change to `authorized_keys` or to the inbox;
 5. `allow` rules;
 6. the permission mode.
 

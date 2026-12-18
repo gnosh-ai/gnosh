@@ -55,13 +55,15 @@ func New(o Options) app.Feature {
 		Built:    []string{string(cli.CmdInbox), "inbox --from", "inbox --write", "inbox --as", "inbox --name", "inbox --replace", "inbox --addresses"},
 		Commands: []app.Command{{Command: cli.CmdInbox, Run: f.command}},
 		Session:  f.session,
-		// The inbox's private key: with it, the model could leave messages
-		// in the other machines' inboxes as this machine.
+		// The inbox's folder, its private key in it: with the key, the
+		// model could leave messages in the other machines' inboxes as
+		// this machine; with the rest, it could read what a hosted model
+		// is not told, or write a message in as another machine's.
 		Secrets: func(d app.Dirs) []string {
 			if d.State == "" {
 				return nil
 			}
-			return []string{f.box(d.State).KeyPath()}
+			return []string{f.box(d.State).Dir}
 		},
 	}
 }
@@ -105,6 +107,10 @@ func (f *feature) command(ctx context.Context, c *app.CommandContext) int {
 		fmt.Fprintln(c.Stderr, "gnosh inbox: --addresses belongs to allow alone")
 		return cli.ExitFailure
 	}
+	if changes(what, c.Invocation.Write) && byModel(c.Getenv) {
+		fmt.Fprintf(c.Stderr, "gnosh inbox %s: refused, since gnosh's own shell tool runs this (GNOSH=1, AGENT=gnosh): a model asked for it. It changes what this machine's sessions are told, or which machines may message it, and only the person does that. Ask the person to run it in their own terminal.\n", what)
+		return cli.ExitFailure
+	}
 	switch what {
 	case "", "list":
 		return f.list(ctx, c)
@@ -129,6 +135,30 @@ func (f *feature) command(ctx context.Context, c *app.CommandContext) int {
 	}
 	fmt.Fprintf(c.Stderr, "gnosh inbox: %q is not one of send, take, pair, allow, key, senders, drop, clear, read\n", app.PlainText(what))
 	return cli.ExitFailure
+}
+
+// changes says whether gnosh inbox what changes what this machine's
+// sessions are told, or which machines may message it: take, pair, drop,
+// clear, read, and allow with --write.
+func changes(what string, write bool) bool {
+	switch what {
+	case "take", "pair", "drop", "clear", "read":
+		return true
+	case "allow":
+		return write
+	}
+	return false
+}
+
+// byModel says whether gnosh's own shell tool runs this gnosh, by the marks
+// it sets on every command (shelltool's fixedEnv): a model asked for it.
+// sshd's forced command, which runs take, sets none of them, and neither
+// does the person's own terminal.
+func byModel(getenv func(string) string) bool {
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	return getenv("GNOSH") == "1" || getenv("AGENT") == "gnosh" || getenv("AI_AGENT") == "gnosh"
 }
 
 // box is the inbox kept in the data folder dir.

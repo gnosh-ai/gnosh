@@ -513,6 +513,7 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 		o := st.permissionOptions(l.cfg, protected)
 		if len(secrets) > 0 {
 			o.Layers = append(o.Layers, secretLayer(secrets))
+			o.Secrets = secrets
 		}
 		if l.engine, err = permission.New(o); err != nil {
 			return l, fmt.Errorf("the permission rules cannot be applied:\n%w", err)
