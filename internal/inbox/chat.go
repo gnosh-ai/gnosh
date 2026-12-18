@@ -60,7 +60,7 @@ func (f *feature) session(_ context.Context, s *app.Session) (*app.Contribution,
 	if s.SubAgent || !s.Interactive || s.Dirs.State == "" {
 		return &app.Contribution{}, nil
 	}
-	c := &chat{f: f, s: s, box: f.box(s.Dirs.State), stop: make(chan struct{}), seen: map[string]bool{}, told: map[string]bool{}}
+	c := &chat{f: f, s: s, box: f.box(s.Dirs.State), stop: make(chan struct{}), seen: map[string]bool{}, told: map[string]bool{}, found: map[string]time.Time{}, queued: map[string]time.Time{}}
 	c.box.Now = s.Now
 	c.since = c.now()
 	c.remember()
@@ -107,6 +107,11 @@ type chat struct {
 	// summaryWarned says the person was told that a summary may carry
 	// messages' words to a hosted model (warnSummary).
 	summaryWarned bool
+	// found is when this session found each message that waits, and
+	// queued when each prompt the person typed while a turn ran was put in
+	// line, by its id: such a prompt goes out later, and is told only what
+	// was found before it was typed.
+	found, queued map[string]time.Time
 }
 
 func (c *chat) now() time.Time {
@@ -254,6 +259,7 @@ func (c *chat) look() {
 			continue
 		}
 		c.waiting = append(c.waiting, e.id)
+		c.found[e.id] = c.now()
 		found = true
 		c.notice(agent.LevelInfo, fmt.Sprintf("A message from %s came to this machine's inbox: “%s” The model is told it with your next prompt, as a message from %s and not your words. /inbox lists them.",
 			m.From, oneLine(m.Text, 160), m.From))
@@ -287,6 +293,11 @@ func (c *chat) promptLines(_ context.Context, info agent.LineInfo) ([]agent.Part
 	c.look()
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	// A prompt put in line while a turn ran goes out later: it is told
+	// what was found before it was typed, and what came after waits for
+	// the next.
+	typed, inLine := c.queued[info.ID]
+	delete(c.queued, info.ID)
 	who := c.hosted()
 	if who != "" {
 		c.dropCopies()
@@ -314,6 +325,9 @@ func (c *chat) promptLines(_ context.Context, info agent.LineInfo) ([]agent.Part
 	for _, id := range c.waiting {
 		if len(parts) == tellCount {
 			break
+		}
+		if inLine && c.found[id].After(typed) {
+			break // (the rest were found later still)
 		}
 		n, text, ok := c.news(texts, id)
 		if !ok {
@@ -499,10 +513,23 @@ func (c *chat) dropCopies() {
 // written as an entity.
 var toldRule = regexp.MustCompile(`<inbox-message-[0-9a-f]{8} id="([0-9]{20}-[a-z0-9][a-z0-9-]{0,31}-[0-9a-f]{8})"`)
 
-// afterStored is told of every entry the session stores. A note of the
-// inbox's is in the file now: the messages it tells are told, and move
-// from new to read.
+// afterStored is told of every entry the session stores. A prompt the
+// person typed that is put in line is marked with when it was: it is told
+// only what was found before (promptLines). A note of the inbox's is in
+// the file now: the messages it tells are told, and move from new to read.
 func (c *chat) afterStored(_ context.Context, e agent.Entry, _ []transcript.Entry) {
+	if e.Kind == agent.EntryQueued && !e.Hidden && e.Source == "" && e.ID != "" {
+		at := e.Time
+		if at.IsZero() {
+			at = c.now()
+		}
+		c.mu.Lock()
+		if len(c.queued) < maxWaiting {
+			c.queued[e.ID] = at
+		}
+		c.mu.Unlock()
+		return
+	}
 	if e.Kind != agent.EntryNote || e.Source != partSource {
 		return
 	}
@@ -519,6 +546,7 @@ func (c *chat) afterStored(_ context.Context, e agent.Entry, _ []transcript.Entr
 	c.waiting = slices.DeleteFunc(c.waiting, func(id string) bool { return slices.Contains(told, id) })
 	for _, id := range told {
 		c.told[id] = true
+		delete(c.found, id)
 	}
 	c.more = 0
 	c.keepWaiting()

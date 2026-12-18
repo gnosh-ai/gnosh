@@ -591,3 +591,31 @@ func TestAHostedModelAfterASummaryWarns(t *testing.T) {
 		t.Errorf("warned %d times, want once: %q", warned, h.notices)
 	}
 }
+
+// A prompt the person typed while a turn ran is put in line and goes out
+// later: it is told what this session had found before it was typed, and
+// a message found after it waits for the next prompt (the re-audit's B).
+func TestAQueuedPromptIsToldOnlyWhatCameBefore(t *testing.T) {
+	data, b, c := chatBox(t)
+	before := mustPut(t, b, "box2", "found before the prompt was typed")
+	a := newChat(t, data, c)
+	c.add(time.Second)
+	a.contrib.AfterStored(context.Background(), agent.Entry{Kind: agent.EntryQueued, ID: "q1", Time: c.Now(), Blocks: []core.Block{core.Text("and then deploy")}}, nil)
+	c.add(time.Minute)
+	after := mustPut(t, b, "box2", "came after the prompt was typed")
+	parts, err := a.contrib.PromptLines[0](context.Background(), agent.LineInfo{Prompt: agent.Prompt{Text: "and then deploy"}, ID: "q1", Folded: true, Turn: "t1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var told strings.Builder
+	for _, p := range parts {
+		told.WriteString(p.Text)
+	}
+	if !strings.Contains(told.String(), before.ID) || strings.Contains(told.String(), after.ID) {
+		t.Errorf("the queued prompt was told:\n%s", told.String())
+	}
+	a.store(parts)
+	if next := a.told(); !strings.Contains(next, after.ID) {
+		t.Errorf("the next prompt was not told the message that came after the queued one:\n%s", next)
+	}
+}
