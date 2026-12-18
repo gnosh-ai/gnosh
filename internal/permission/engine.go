@@ -135,6 +135,16 @@ type Options struct {
 	// programs that git would run (a file-system monitor, filters, diff
 	// drivers) and the folder is not trusted: git commands then ask.
 	GitRunsPrograms bool
+	// Secrets are files and folders of gnosh's own that no command may use
+	// (an inbox's private key): a command that names one, or a path inside
+	// one, is refused in every mode, whatever it does with it ("ssh -i").
+	// The Read and Edit rules that hold them for the file tools are the
+	// program's to add (app's secretLayer). Each covers itself and
+	// everything under it.
+	Secrets []string
+	// Self is the file this gnosh runs from: a command that runs that file
+	// under another name (a link to it) is gnosh all the same.
+	Self string
 	// RepoOf returns the git directory of the repository a folder is in
 	// (its .git, or where a .git file points), cleaned and with its links
 	// followed, or "" for none. With it, git commands ask while the
@@ -181,11 +191,15 @@ type Engine struct {
 	blockReads, blockWrites bool
 	ownReads, settingsFiles []string
 	settingsNames           []string
-	links                   *sync.Map // a folder's links, looked up once (block.go linked)
-	layers                  []*layer
-	session                 *layer
-	saved                   *layer
-	notes                   []string
+	// secrets are Options.Secrets as guardPath keys them, each as given and
+	// with its links followed; self is Options.Self.
+	secrets []string
+	self    string
+	links   *sync.Map // a folder's links, looked up once (block.go linked)
+	layers  []*layer
+	session *layer
+	saved   *layer
+	notes   []string
 }
 
 // RuleError is a rule that cannot be applied. It names the rule and where
@@ -261,6 +275,19 @@ func New(o Options) (*Engine, error) {
 			}
 		}
 	}
+	for _, p := range o.Secrets {
+		if !strings.HasPrefix(p, "/") {
+			continue
+		}
+		p = path.Clean(p)
+		e.secrets = append(e.secrets, guardPath(p))
+		if o.Resolve != nil {
+			if r, err := o.Resolve(p); err == nil && r != p {
+				e.secrets = append(e.secrets, guardPath(r))
+			}
+		}
+	}
+	e.self = o.Self
 	for _, trees := range o.WorkTrees {
 		if trees = path.Clean(trees); !strings.HasPrefix(trees, "/") {
 			continue

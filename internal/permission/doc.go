@@ -560,10 +560,31 @@
 // A command that changes whose words a session is told as another
 // machine's asks in every mode in the same way, with Decision.Critical
 // set: gnosh inbox take, gnosh inbox allow with --write, gnosh inbox pair,
-// and gnosh inbox with a word after it known only when the line runs
-// (inboxChange; spec/DECISIONS.md item 458). It harms no file, but a model
-// that could run it on its own could have its own words told to its
-// sessions as another machine's, or let in a machine nobody chose.
+// drop, clear and read, and gnosh inbox with a word after it known only
+// when the line runs (inboxChange; spec/DECISIONS.md items 458 and 459).
+// gnosh is the program by that name, the file this gnosh runs from under
+// any name (Options.Self, a link to it), and a program only known when the
+// line runs. It harms no file, but a model that could run it on its own
+// could have its own words told to its sessions as another machine's, let
+// in a machine nobody chose, or keep a message from the person. So does a
+// command that takes away the marks gnosh's shell tool sets (GNOSH, AGENT,
+// AI_AGENT: unset, env -u, an assignment, and env -i on a line that names
+// the inbox), by which gnosh's own inbox commands refuse a model; and a
+// change to who may log in over ssh (authorized_keys, authorized_keys2,
+// a .ssh folder itself: sshDoor). A command that names a file of
+// Options.Secrets, or one inside such a folder, is refused in every mode,
+// whatever it does with it ("ssh -i <key>": namedSecret). These hold the
+// usual ways of writing such a command; with permissions skipped, a
+// command that hides what it runs (a script it wrote, a copy of gnosh
+// under another name) gets past them as past every other check.
+//
+// A command that reads a folder with all that is in it (grep -r, rg, ag,
+// git grep, find with -exec, cp -r, rsync -r, scp -r, tar, zip -r, 7z a,
+// diff -r: readsDown) reads the files the Read rules name inside it, as a
+// command that changes a folder changes them: a rule's file that is there
+// is a file the command reads. Names are compared by their keys (a folder
+// /Users/x meets a rule written /users/x), and a file is looked for by the
+// rule's path as written.
 //
 // The other commands that destroy such a directory as surely as rm are
 // asked about in the same way, with the same reading of their targets:

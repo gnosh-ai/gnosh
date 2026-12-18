@@ -67,9 +67,13 @@ func (e *Engine) safety(req *request) (Decision, bool) {
 				return Decision{Behavior: Ask, Stage: StageSafety, Critical: true,
 					Reason: dangerWhat(why) + " (" + why + "). No rule approves it; a person decides."}, true
 			}
-			if why := inboxChange(u.cmd); why != "" {
+			if why := e.inboxChange(u.cmd); why != "" {
 				return Decision{Behavior: Ask, Stage: StageSafety, Critical: true,
 					Reason: why + " No rule approves it; a person decides."}, true
+			}
+			if how := markGone(u.cmd, strings.Contains(v.text, "inbox")); how != "" {
+				return Decision{Behavior: Ask, Stage: StageSafety, Critical: true,
+					Reason: "This takes away gnosh's mark on what its shell tool runs (" + how + "): GNOSH, AGENT and AI_AGENT, by which gnosh's own inbox commands refuse a model. No rule approves it; a person decides."}, true
 			}
 		}
 		if v.manyNames != "" {
@@ -123,7 +127,7 @@ func (e *Engine) safety(req *request) (Decision, bool) {
 			}
 			if inboxChangeIn(fields) {
 				return Decision{Behavior: Ask, Stage: StageSafety, Critical: true,
-					Reason: "A change to which machines may message this one cannot be ruled out: gnosh could not read the whole command (" + why + "), and a piece of it runs gnosh inbox take, allow or pair. No rule approves it; a person decides."}, true
+					Reason: "A change to this machine's inbox cannot be ruled out: gnosh could not read the whole command (" + why + "), and a piece of it runs inbox take, allow, pair, drop, clear or read. No rule approves it; a person decides."}, true
 			}
 			// The other commands that destroy a directory which has to be
 			// kept are judged by what the piece says they are handed, when
@@ -166,6 +170,14 @@ func (e *Engine) safety(req *request) (Decision, bool) {
 	}
 	if req.info.class == classFetch && req.host == "" && e.hasGuards(kindDomain) {
 		return ask("The URL has no host gnosh can read, so the rules about hosts could not be checked against it.")
+	}
+	// Who may log in to this account is not changed without a person, in
+	// any mode: a key let in there is let in for good.
+	for _, p := range req.writes {
+		if why := sshDoor(p); why != "" {
+			return Decision{Behavior: Ask, Stage: StageSafety, Critical: true,
+				Reason: "This would change " + p + ": " + why + ". No rule approves it; a person decides."}, true
+		}
 	}
 	if bypass {
 		return Decision{}, false

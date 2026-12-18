@@ -105,6 +105,83 @@ func treeOps(words []word) (trees []word, copies []treeCopy) {
 	return trees, copies
 }
 
+// readsDown says whether a command reads what is in the folders it is
+// handed, and in the folders below them: a search that goes down (grep -r,
+// rg, ag, ack, git grep), a find that hands what it finds to a command, a
+// copy of a folder (cp -r, rsync -r, scp -r), an archive made of one (tar,
+// zip -r, 7z a), a comparison of two (diff -r). here says that with no
+// folder named it reads the one it is in. The folders are those the
+// command reads (facts), so a pattern or an archive's own name is none.
+func readsDown(words []word) (down, here bool) {
+	if len(words) == 0 || !words[0].static() {
+		return false, false
+	}
+	name := progKey(baseName(words[0].joined()))
+	args := words[1:]
+	var flags, ops []string
+	for _, a := range args {
+		if l := a.lit(); strings.HasPrefix(l, "-") && len(l) > 1 {
+			flags = append(flags, l)
+		} else {
+			ops = append(ops, l)
+		}
+	}
+	has := func(letters string, long ...string) bool {
+		for _, f := range flags {
+			if !strings.HasPrefix(f, "--") {
+				if strings.ContainsAny(f[1:], letters) {
+					return true
+				}
+				continue
+			}
+			for _, l := range long {
+				if f == l || strings.HasPrefix(f, l+"=") {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	switch name {
+	case "grep", "egrep", "fgrep", "zgrep":
+		r := has("rR", "--recursive", "--dereference-recursive", "--directories=recurse")
+		for i, a := range args {
+			if a.lit() == "-drecurse" || a.lit() == "-d" && i+1 < len(args) && args[i+1].lit() == "recurse" {
+				r = true
+			}
+		}
+		return r, r
+	case "rg", "ag", "ack", "ack-grep", "pt", "sift", "ugrep":
+		return true, true
+	case "git":
+		return len(ops) > 0 && ops[0] == "grep", false
+	case "find":
+		for _, a := range args {
+			switch a.lit() {
+			case "-exec", "-execdir", "-ok", "-okdir":
+				return true, true
+			}
+		}
+	case "cp", "scp":
+		return has("rRa", "--recursive", "--archive"), false
+	case "rsync":
+		return has("ra", "--recursive", "--archive"), false
+	case "tar", "bsdtar", "gtar":
+		c := has("cru", "--create", "--append", "--update")
+		if len(args) > 0 && !strings.HasPrefix(args[0].lit(), "-") && strings.ContainsAny(args[0].lit(), "cru") {
+			c = true // (the old way: tar czf x.tgz dir)
+		}
+		return c, false
+	case "zip":
+		return has("r", "--recurse-paths"), false
+	case "7z", "7za", "7zr":
+		return len(ops) > 0 && ops[0] == "a", false
+	case "diff", "colordiff":
+		return has("r", "--recursive"), false
+	}
+	return false, false
+}
+
 // shallowDepth is how many folders below a folder a command changes with
 // all that is in it a name that matches at any depth is looked for.
 const shallowDepth = 2
@@ -128,6 +205,24 @@ func (p pathPattern) anyDepth() (start, tail string, ok bool) {
 	return "/" + strings.Join(p.segs[:n], "/"), strings.Join(p.segs[n+1:], "/"), true
 }
 
+// tailWritten is anyDepth's tail as the rule wrote it, letter case and
+// all, or "" when it cannot be told (a name written with escapes).
+func (p pathPattern) tailWritten() string {
+	for i, s := range p.segs {
+		if s == "**" {
+			if len(p.orig) != len(p.segs) {
+				return ""
+			}
+			t := strings.Join(p.orig[i+1:], "/")
+			if strings.Contains(t, `\`) {
+				return ""
+			}
+			return t
+		}
+	}
+	return ""
+}
+
 // literal is the pattern's path as far as it is written out: its
 // segments before the first that is a pattern. whole says that is all
 // of it.
@@ -142,8 +237,10 @@ func (p pathPattern) literal() (string, bool) {
 // treeGuards holds the Read and Edit rules that name files inside the
 // folders a command changes with all that is in them to it (see the top
 // of this file): a file the command changes is added to writes, and a
-// rule's pattern that cannot be told is said in req.pathOpaque.
-func (e *Engine) treeGuards(trees []word, copies []treeCopy, dirs []string, req *request, writes *[]string) {
+// rule's pattern that cannot be told is said in req.pathOpaque. With
+// reading, the folders are those a command reads with all that is in
+// them, and what it reads is added to writes, which is then the reads.
+func (e *Engine) treeGuards(trees []word, copies []treeCopy, dirs []string, req *request, writes *[]string, reading bool) {
 	var guards []*crule
 	for _, list := range []List{ListDeny, ListAsk} {
 		for _, c := range e.rules(list) {
@@ -155,21 +252,34 @@ func (e *Engine) treeGuards(trees []word, copies []treeCopy, dirs []string, req 
 	if len(guards) == 0 {
 		return
 	}
-	// (With no way to look, a file may be there.)
+	// (With no way to look, a file may be there, for a change. A read
+	// meets a rule only where the file is: grep -r of a folder is an
+	// ordinary line.)
 	there := func(p string) bool {
 		ms, err := e.expandGlob(p)
+		if reading {
+			return err == nil && len(ms) > 0
+		}
 		return err != nil || len(ms) > 0
 	}
 	// hit holds the rules to the folder root, where the command changes
 	// all that is in it; from is the folder a copy brings it from.
 	hit := func(root, from string) {
+		// The rules' paths are keys (guardKey: no letter case, among
+		// others), and so is the folder as it is compared with them; a
+		// file is looked for by the rule's path as it was written.
+		key := guardPath(root)
+		keyN := len(splitPath(key))
 		for _, c := range guards {
-			if start, tail, ok := c.path.anyDepth(); ok && inside(start, root) {
+			if start, tail, ok := c.path.anyDepth(); ok && inside(start, key) {
 				// Looked for in what the command changes: the folder, or
 				// for a copy the folder it brings, as it lands there.
 				in := root
 				if from != "" {
 					in = from
+				}
+				if written := c.path.tailWritten(); written != "" {
+					tail = written
 				}
 				for d := 0; d <= shallowDepth; d++ {
 					ms, _ := e.expandGlob(in + strings.Repeat("/*", d) + "/" + tail)
@@ -180,20 +290,32 @@ func (e *Engine) treeGuards(trees []word, copies []treeCopy, dirs []string, req 
 				continue
 			}
 			lit, whole := c.path.literal()
-			if lit == root || !inside(root, lit) || hasPathMagic(lit) {
+			if lit == key || !inside(key, lit) || hasPathMagic(lit) {
 				continue // (one that names the folder itself is held to it already)
 			}
-			brought := lit
+			n := len(splitPath(lit))
+			if keyN >= n || n > len(c.path.orig) {
+				continue
+			}
+			below := strings.Join(c.path.orig[keyN:n], "/")
+			if strings.Contains(below, `\`) {
+				below = lit[len(key)+1:] // (a name written with escapes: its key)
+			}
+			at, brought := root+"/"+below, root+"/"+below
 			if from != "" {
-				brought = from + lit[len(root):]
+				brought = from + "/" + below
 			}
 			if !there(brought) {
 				continue
 			}
 			if whole {
-				*writes = append(*writes, lit)
+				*writes = append(*writes, at)
 			} else if req.pathOpaque == "" {
-				req.pathOpaque = "it changes all that is in " + root + ", and the rule " + c.Rule.String() + " names files there by a pattern"
+				verb := "changes"
+				if reading {
+					verb = "reads"
+				}
+				req.pathOpaque = "it " + verb + " all that is in " + root + ", and the rule " + c.Rule.String() + " names files there by a pattern"
 			}
 		}
 	}

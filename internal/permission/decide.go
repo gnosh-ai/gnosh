@@ -112,6 +112,10 @@ type request struct {
 	// reads and writes are the cleaned absolute paths the call would
 	// read and change, each as written and as resolved.
 	reads, writes []string
+	// names are the cleaned absolute paths a shell command names in its
+	// words, whatever it does with them: held to the secrets
+	// (Options.Secrets).
+	names []string
 	// unresolved is set when a path's links could not be followed.
 	unresolved bool
 	// writeOpaque is not empty when a command names a file to write by
@@ -748,6 +752,12 @@ func (e *Engine) decideSteps(canon string, call core.ToolCall, action core.Actio
 	if c := e.match(ListDeny, req); c != nil {
 		return Decision{Behavior: Deny, Stage: StageDeny, Rule: c.Rule.String(), Source: c.layer.Name,
 			Reason: "The deny rule " + c.Rule.String() + " from " + c.layer.Name + " refuses this."}
+	}
+	// 1a. A command that names one of gnosh's own secret files uses it,
+	// whatever it does with it ("ssh -i <key>"): refused in every mode.
+	if p := e.namedSecret(req); p != "" {
+		return Decision{Behavior: Deny, Stage: StageDeny,
+			Reason: "This command names " + p + ", one of gnosh's own secret files (a private key): no command may use it, whatever rule or mode."}
 	}
 	// 1b. The blocks of the file tools outside the working directories
 	// (block.go), which no ask rule turns into a question and no mode or

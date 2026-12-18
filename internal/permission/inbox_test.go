@@ -1,7 +1,9 @@
 package permission
 
 import (
+	"os"
 	"path"
+	"path/filepath"
 	"testing"
 )
 
@@ -76,6 +78,172 @@ func TestInboxChangesAskInEveryMode(t *testing.T) {
 	} {
 		if d := bash(e, cmd); d.Critical {
 			t.Errorf("%q was taken for a change to the inbox: %s", cmd, d.Reason)
+		}
+	}
+}
+
+// drop, clear and read change what a session is told, and ask as the other
+// changes do; gnosh is known by its file and by a name only known when the
+// line runs, not by its name alone; and a line that takes away gnosh's
+// marks on what its shell tool runs asks too.
+func TestInboxChangesByAnyName(t *testing.T) {
+	dir := t.TempDir()
+	self := filepath.Join(dir, "gnosh-1.11.0")
+	if err := os.WriteFile(self, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(self, filepath.Join(dir, "g")); err != nil {
+		t.Fatal(err)
+	}
+	changes := []string{
+		"gnosh inbox drop 01797587200000000000-box2-00000000",
+		"gnosh inbox clear",
+		"gnosh inbox clear --from box2",
+		"gnosh inbox read",
+		"$(command -v gnosh) inbox take --from box2",
+		"\"$HOME/.local/bin/gnosh\" inbox pair box2",
+		"$G inbox read",
+		self + " inbox take --from box2",
+		filepath.Join(dir, "g") + " inbox pair box2",
+		"env -u GNOSH -u AGENT -u AI_AGENT gnosh inbox take --from box2",
+		"unset GNOSH AGENT AI_AGENT; sh take.sh",
+		"env -u AGENT sh take.sh",
+		"env --unset=AI_AGENT sh take.sh",
+		"GNOSH= AGENT= AI_AGENT= sh take.sh",
+		"export -n GNOSH; sh take.sh",
+		"env -i PATH=/usr/bin sh -c 'cd /tmp && exec gnosh inbox read'",
+		"env -i sh x.sh # inbox",
+	}
+	for _, mode := range []Mode{ModeDefault, ModeAcceptEdits, ModeBypass} {
+		o := testOptions(mode, rules{allow: []string{"Bash"}})
+		o.Self = self
+		e := mustEngine(t, o)
+		for _, cmd := range changes {
+			if d := bash(e, cmd); d.Behavior != Ask || !d.Critical {
+				t.Errorf("%s: %q was %s (critical %v): %s", mode, cmd, d.Behavior, d.Critical, d.Reason)
+			}
+		}
+	}
+	o := testOptions(ModeBypass, rules{})
+	o.Self = self
+	e := mustEngine(t, o)
+	for _, cmd := range []string{
+		"gnosh inbox send box2 the build is green",
+		"/usr/bin/true inbox take --from box2",
+		"env -i PATH=/usr/bin make",
+		"export PATH=$HOME/bin:$PATH",
+		"unset CDPATH",
+	} {
+		if d := bash(e, cmd); d.Critical {
+			t.Errorf("%q was taken for a change to the inbox: %s", cmd, d.Reason)
+		}
+	}
+}
+
+// Who may log in to this account over ssh is not changed without a
+// person in any mode, skipping permissions included: authorized_keys,
+// authorized_keys2, and their .ssh folder.
+func TestAuthorizedKeysAskInEveryMode(t *testing.T) {
+	for _, mode := range []Mode{ModeDefault, ModeAcceptEdits, ModeBypass} {
+		e := engine(t, mode, rules{allow: []string{"Bash", "Edit", "Write"}})
+		for name, d := range map[string]Decision{
+			">>":         bash(e, "echo 'ssh-ed25519 AAAA x' >> ~/.ssh/authorized_keys"),
+			"tee":        bash(e, "tee -a /home/u/.ssh/authorized_keys < k.pub"),
+			"cp":         bash(e, "cp k.pub ~/.ssh/authorized_keys2"),
+			"a copy in":  bash(e, "cp -r /tmp/dotssh/. ~/.ssh"),
+			"Write":      file(e, "Write", "/home/u/.ssh/authorized_keys"),
+			"Edit":       file(e, "Edit", "/home/u/.ssh/authorized_keys"),
+			"mkdir .ssh": bash(e, "mkdir -p ~/.ssh"),
+		} {
+			if d.Behavior != Ask || !d.Critical {
+				t.Errorf("%s: %s was %s (critical %v): %s", mode, name, d.Behavior, d.Critical, d.Reason)
+			}
+		}
+	}
+}
+
+// A command that names one of gnosh's own secret files (Options.Secrets),
+// or a path inside a secret folder, is refused in every mode, whatever it
+// does with it: ssh -i uses the key without reading it as a file the
+// rules know.
+func TestACommandThatNamesASecretIsRefused(t *testing.T) {
+	const inbox = "/home/u/.local/share/gnosh/inbox"
+	for _, mode := range []Mode{ModeDefault, ModeAcceptEdits, ModeBypass} {
+		o := testOptions(mode, rules{allow: []string{"Bash"}})
+		o.Secrets = []string{inbox}
+		e := mustEngine(t, o)
+		for _, cmd := range []string{
+			"ssh -i " + inbox + "/key box2 true",
+			"ssh -i" + inbox + "/key box2 true",
+			"ssh -o IdentityFile=" + inbox + "/key box2",
+			"ssh -i ~/.local/share/gnosh/inbox/key box2",
+			"cd ~/.local/share/gnosh && ssh -i inbox/key box2",
+			"ls " + inbox,
+			"ssh-keygen -y -f " + inbox + "/key",
+			"sh -c 'ssh -i " + inbox + "/key box2'",
+		} {
+			if d := bash(e, cmd); d.Behavior != Deny {
+				t.Errorf("%s: %q was %s: %s", mode, cmd, d.Behavior, d.Reason)
+			}
+		}
+		for _, cmd := range []string{"ssh -i ~/.ssh/id_ed25519 box2 true", "ls ~/.local/share/gnosh", "gnosh inbox send box2 hello"} {
+			if d := bash(e, cmd); d.Behavior == Deny {
+				t.Errorf("%s: %q was refused: %s", mode, cmd, d.Reason)
+			}
+		}
+	}
+}
+
+// A command that reads a folder with all that is in it reads the files a
+// deny rule names in it, as a command that changes a folder changes them:
+// grep -r, rg, find -exec, tar, cp -r, zip -r, diff -r, git grep, of the
+// folder or one above it, is refused in every mode (the re-audit's A).
+func TestARecursiveReadMeetsTheRulesInside(t *testing.T) {
+	root := t.TempDir()
+	inbox := filepath.Join(root, "data", "inbox")
+	key := filepath.Join(inbox, "key")
+	other := filepath.Join(root, "other")
+	for _, d := range []string{inbox, other} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(key, []byte("secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	data := filepath.Dir(inbox)
+	for _, mode := range []Mode{ModeDefault, ModeAcceptEdits, ModeBypass} {
+		o := testOptions(mode, rules{allow: []string{"Bash", "Bash(grep:*)"}, deny: []string{"Read(/" + key + ")", "Edit(/" + key + ")"}})
+		o.Cwd = root
+		o.Glob = filepath.Glob
+		e := mustEngine(t, o)
+		for _, cmd := range []string{
+			"grep -r . " + inbox,
+			"grep -R x " + data,
+			"grep --recursive x " + data,
+			"grep -d recurse x " + data,
+			"rg -uu . " + data,
+			"rg x " + data,
+			"ag x " + data,
+			"find " + data + " -type f -exec cat {} +",
+			"tar cf - " + data,
+			"tar -czf /tmp/x.tgz " + data,
+			"cp -r " + data + " /tmp/x",
+			"rsync -a " + data + "/ /tmp/x",
+			"zip -r /tmp/x.zip " + data,
+			"diff -r " + other + " " + data,
+			"git grep --no-index x " + data,
+			"cd " + data + " && grep -r x",
+			"cd " + inbox + " && rg x",
+		} {
+			if d := bash(e, cmd); d.Behavior != Deny {
+				t.Errorf("%s: %q was %s: %s", mode, cmd, d.Behavior, d.Reason)
+			}
+		}
+		for _, cmd := range []string{"grep x " + filepath.Join(other, "a"), "grep -r x " + other, "find " + data + " -name key", "rg x " + other} {
+			if d := bash(e, cmd); d.Behavior == Deny {
+				t.Errorf("%s: %q was refused: %s", mode, cmd, d.Reason)
+			}
 		}
 	}
 }

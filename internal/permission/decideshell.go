@@ -740,7 +740,7 @@ func (e *Engine) shellPaths(req *request) {
 		}
 	}
 	v.pwds = dirs
-	var reads, writes []string
+	var reads, writes, names []string
 	hide := e.hidesDots(v)
 	// at is where the command whose words are being read stands among
 	// the line's own, or noPlace for one found inside another: only for
@@ -974,7 +974,30 @@ func (e *Engine) shellPaths(req *request) {
 			writes = append(writes, landedNames(folders, names)...)
 		}
 		if trees, copies := treeOps(u.cmd.words); len(trees)+len(copies) > 0 {
-			e.treeGuards(trees, copies, dirs, req, &writes)
+			e.treeGuards(trees, copies, dirs, req, &writes, false)
+		}
+		// And a command that reads a folder with all that is in it (grep
+		// -r, rg, find -exec, cp -r, tar) reads the files the rules name
+		// in it.
+		if down, here := readsDown(u.cmd.words); down {
+			trees := append([]word(nil), f.reads...)
+			if here && len(trees) == 0 {
+				trees = append(trees, litOf("."))
+			}
+			e.treeGuards(trees, nil, dirs, req, &reads, true)
+		}
+		// Every word that names a file is held to gnosh's own secrets,
+		// whatever the command does with it.
+		if len(e.secrets) > 0 {
+			ws := nameWords(u.cmd.words)
+			for _, r := range u.cmd.redirs {
+				ws = append(ws, nameWords([]word{r.target})...)
+			}
+			for _, w := range ws {
+				if abs, pattern, ok := e.absAll(w, dirs); ok && !pattern {
+					names = append(names, abs...)
+				}
+			}
 		}
 		// A file written onto a flag, in a word that is not all written
 		// out: "awk -f${X:-.env}", "sort -o$X.env", "tool --config=${X:-.env}".
@@ -1065,6 +1088,7 @@ func (e *Engine) shellPaths(req *request) {
 	}
 	req.reads = e.expand(req, reads)
 	req.writes = e.expand(req, writes)
+	req.names = e.expand(req, names)
 	req.unresolved = false // links matter here only to the checks that allow
 }
 
