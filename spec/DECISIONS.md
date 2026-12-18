@@ -9281,7 +9281,10 @@ or kept with the reason said (27).
       Every session that runs when a message comes is told it once; one that
       comes while none runs is told by the next to start. One request takes
       16 KiB of messages and eight at most; the rest go with the requests
-      after it. A sub-agent and a run nobody attends are told nothing.
+      after it. A sub-agent and a run nobody attends are told nothing. A
+      message told inside a todo leaves the model's view when the todo is
+      popped, as every note does, and is not told again; `gnosh inbox` and
+      `/inbox` still list it.
     - *The run inbox stays as it is.* gnosh's other inbox, the words a person
       sends a run in the background from the agent view (runasks.go), carries
       the person's own words, which become their prompts. This one carries
