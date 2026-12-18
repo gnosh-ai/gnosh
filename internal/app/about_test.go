@@ -194,7 +194,7 @@ func TestGuideNamesWhatThereIs(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				for _, n := range []string{"mem", "improve", "inbox", "inbox --from", "inbox --write", "inbox --as", "inbox --name"} {
+				for _, n := range []string{"mem", "improve", "inbox", "inbox --from", "inbox --write", "inbox --as", "inbox --name", "inbox --replace", "inbox --addresses"} {
 					if err := table.SetStatus(n, cli.Built); err != nil { // the features' own
 						t.Fatal(err)
 					}

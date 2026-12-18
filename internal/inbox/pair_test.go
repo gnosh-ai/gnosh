@@ -423,6 +423,41 @@ func TestPairNamesTheMachines(t *testing.T) {
 	}
 }
 
+// A host set up again with a new inbox key is paired again only with
+// --replace, whose new line takes the place of the old one.
+func TestPairAgainWithANewKey(t *testing.T) {
+	p := newPairWorld(t)
+	box2 := p.host("box2", "1.11.0", false)
+	if r := p.gnosh("", "inbox", "pair", "box2"); r.code != 0 {
+		t.Fatalf("pair: %d\n%s\n%s", r.code, r.out, r.err)
+	}
+	old := box2.key()
+	for _, f := range []string{box2.box().KeyPath(), box2.box().KeyPath() + ".pub"} {
+		if err := os.Remove(f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := p.gnosh("", "inbox", "pair", "box2")
+	if r.code == 0 || !strings.Contains(r.err, "already lets another key ("+old.Fingerprint()+") in as box2") || !strings.Contains(r.err, "Nothing was let in on any machine") {
+		t.Errorf("pair with box2's new key: %d\n%s\n%s", r.code, r.out, r.err)
+	}
+	r = p.gnosh("", "inbox", "pair", "box2", "--replace")
+	if r.code != 0 {
+		t.Fatalf("pair --replace: %d\n%s\n%s", r.code, r.out, r.err)
+	}
+	fresh := box2.key()
+	want, _ := KeyLine("/opt/bin/gnosh", "", "box2", fresh)
+	if got := read(t, p.ownKeysFile()); got != want+"\n" {
+		t.Errorf("this machine's authorized_keys holds\n%s\nwant only\n%s", got, want)
+	}
+	if !strings.Contains(r.out, "lets desk's inbox key") || !strings.Contains(r.out, "already") {
+		t.Errorf("box2's line for desk should have been there already:\n%s", r.out)
+	}
+	if ran := box2.ran(); ran[len(ran)-1] != "inbox allow desk - --write --replace" {
+		t.Errorf("box2's gnosh was last run with %q", ran[len(ran)-1])
+	}
+}
+
 // Nothing but gnosh --version goes to a machine before its gnosh is known
 // to have the inbox, and a gnosh without it is sent nothing more: there,
 // gnosh inbox would be a prompt for its model.
@@ -581,7 +616,7 @@ func TestPairStopsAtTheFirstFailure(t *testing.T) {
 		old, _ := KeyLine("/usr/local/bin/gnosh", "", "desk", mustParse(t, line))
 		box2.write(box2.keysFile(), old+"\n", 0o600)
 		r := p.gnosh("", "inbox", "pair", "box2")
-		if r.code == 0 || !strings.Contains(r.err, "already lets this key in as desk, with another command") || !strings.Contains(r.err, "Nothing was let in on any machine") {
+		if r.code == 0 || !strings.Contains(r.err, "already lets this key in as desk, with another line") || !strings.Contains(r.err, "Nothing was let in on any machine") {
 			t.Errorf("pair: %d\n%s\n%s", r.code, r.out, r.err)
 		}
 		if got := read(t, box2.keysFile()); got != old+"\n" {

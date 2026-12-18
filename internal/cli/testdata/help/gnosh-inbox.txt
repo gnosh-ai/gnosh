@@ -29,15 +29,19 @@ gnosh inbox
   and run again it changes nothing (spec/DECISIONS.md item 457). allow <name>
   <public key> prints the line of ~/.ssh/authorized_keys that lets another
   machine's inbox key in as <name>, the key as words, a .pub file, or - for
-  standard input; --write adds it. The key can then do nothing here but leave
-  a message: restrict takes away the terminal and every forwarding, and its
-  command runs gnosh inbox take --from <name> whatever the sender asks. Take
-  the line out to let the machine in no more. key prints this machine's inbox
-  key, an Ed25519 key of its own kept in gnosh's data folder, made the first
-  time. senders lists the machines let in, with what is wrong with a line that
-  lets its key do more. drop <id>... takes those messages out of the inbox;
-  clear takes every message out, or with --from <name> every one from that
-  machine; read marks every message as told, so that no session is told it.
+  standard input; --write adds it, --replace in the place of the inbox's line
+  for the same name or key, and --addresses holds the key to the addresses it
+  may come from. The key can then do nothing here but leave a message:
+  restrict takes away the terminal and every forwarding, and its command runs
+  gnosh inbox take --from <name> whatever the sender asks. Take the line out
+  to let the machine in no more. key prints this machine's inbox key, an
+  Ed25519 key of its own kept in gnosh's data folder, made the first time.
+  senders lists the machines let in, read as sshd reads
+  ~/.ssh/authorized_keys, with what is wrong with a line that is not as gnosh
+  writes it: a key let do more, a command that runs more, a line of the same
+  key before it. drop <id>... takes those messages out of the inbox; clear
+  takes every message out, or with --from <name> every one from that machine;
+  read marks every message as told, so that no session is told it.
 
   Not built yet in this build of gnosh: typing it stops with a message that
   says so.
@@ -62,5 +66,14 @@ Flags
       With pair: the name the host is let in under here, in place of the one
       made of its host name; with two hosts, the second host's, under which
       the first lets it in. (Not built yet.)
+  --replace
+      With allow and pair: the line takes the place of an inbox line there
+      that lets in the same name or the same key, as after a machine is set up
+      again with a new key. A line that opens a login is never taken out. (Not
+      built yet.)
+  --addresses <list>
+      With allow: the key may come only from these addresses, host names or
+      ranges, joined by commas (10.0.0.5,192.168.1.0/24), as sshd's from=
+      option says; ! before one refuses it. (Not built yet.)
   -h, --help
       Show help: gnosh's, or after a command's name that command's.

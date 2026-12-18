@@ -523,7 +523,7 @@ func TestAllowPrintsAndWritesTheLine(t *testing.T) {
 		t.Errorf("allow --write again: %d %q; the file holds %q", r.code, r.out, data)
 	}
 	r = w.gnosh("", "inbox", "senders")
-	if r.code != 0 || !strings.Contains(r.out, "box2") || !strings.Contains(r.out, k.Fingerprint()) || !strings.Contains(r.out, "is not there") {
+	if r.code != 0 || !strings.Contains(r.out, "box2") || !strings.Contains(r.out, k.Fingerprint()) || !strings.Contains(r.out, "is not there") || !strings.Contains(r.out, "a key in ~/.ssh/authorized_keys2, in another file sshd_config's AuthorizedKeysFile names, or given by its AuthorizedKeysCommand is not listed here") {
 		t.Errorf("senders: %d %q", r.code, r.out)
 	}
 
@@ -531,9 +531,45 @@ func TestAllowPrintsAndWritesTheLine(t *testing.T) {
 		{"inbox", "allow", "AI2", key},
 		{"inbox", "allow", "box2", `command="sh" ` + key},
 		{"inbox", "allow", "box2", "ssh-ed25519"},
+		{"inbox", "allow", "box2", key, "--addresses", "a b"},
+		{"inbox", "send", "box2", "hi", "--replace"},
+		{"inbox", "pair", "box2", "--addresses", "10.0.0.1"},
 	} {
 		if r := w.gnosh("", args...); r.code == 0 {
 			t.Errorf("%q: printed %q", args, r.out)
+		}
+	}
+
+	// A name is one machine's: another key for box2 goes in only with
+	// --replace, in the place of the old line.
+	k2 := mustParse(t, testKey(t, 8))
+	r = w.gnosh("", "inbox", "allow", "box2", testKey(t, 8), "--write")
+	if r.code == 0 || !strings.Contains(r.err, "already lets another key ("+k.Fingerprint()+") in as box2") || !strings.Contains(r.err, "--replace") {
+		t.Errorf("allow of another key for box2: %d %q", r.code, r.err)
+	}
+	r = w.gnosh("", "inbox", "allow", "box2", testKey(t, 8), "--write", "--replace")
+	want2 := `restrict,command="/opt/bin/gnosh inbox take --from box2" ` + k2.Type + " " + k2.Data + " gnosh-inbox-from-box2\n"
+	if data, _ := os.ReadFile(path); r.code != 0 || string(data) != want2 || !strings.Contains(r.out, "It took the place of 1 line that let box2 or this key in before.") {
+		t.Errorf("allow --replace: %d %q %q; the file holds %q", r.code, r.out, r.err, data)
+	}
+
+	// The addresses a key may come from.
+	r = w.gnosh("", "inbox", "allow", "desk", testKey(t, 9), "--addresses", "10.0.0.0/8,!10.0.0.5")
+	if r.code != 0 || !strings.HasPrefix(r.out, `restrict,from="10.0.0.0/8,!10.0.0.5",command="/opt/bin/gnosh inbox take --from desk" `) {
+		t.Errorf("allow --addresses: %d %q %q", r.code, r.out, r.err)
+	}
+
+	// A key's file is read as a plain file of 16 KiB at most: not a device
+	// that never ends, nor a file too long to be a key.
+	big := filepath.Join(t.TempDir(), "big.pub")
+	if err := os.WriteFile(big, []byte(strings.Repeat("x", maxKeyFile+1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{"/dev/zero", big} {
+		start := time.Now()
+		r := w.gnosh("", "inbox", "allow", "box2", file)
+		if r.code == 0 || !strings.Contains(r.err, "no public key's file") || time.Since(start) > 5*time.Second {
+			t.Errorf("allow of %s: %d %q after %s", file, r.code, r.err, time.Since(start))
 		}
 	}
 }

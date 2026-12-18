@@ -685,7 +685,17 @@ sshd runs that command whatever box2 asks to run, and `restrict` takes away
 the terminal and every forwarding: the key can do nothing on desk but leave a
 message, and the name it comes under is the line's, never the message's. No
 port is opened. Take the line out to let box2 in no more; `gnosh inbox
-senders` lists the lines. `gnosh inbox send` logs in with the inbox key
+senders` lists the lines, read as sshd reads them, and says what is wrong
+with any line that is not as gnosh writes it: an option that gives the key
+more (a terminal, a forward, `user-rc`, an environment), a command that runs
+more than `gnosh inbox take`, or an earlier line of the same key, which sshd
+uses instead. It reads `~/.ssh/authorized_keys` alone: a key sshd finds in
+`authorized_keys2`, in another file `AuthorizedKeysFile` names, or through an
+`AuthorizedKeysCommand` is not listed. A name is one machine's: `allow`
+refuses a second key for it unless `--replace` (also `pair --replace`, after a
+machine was set up again with a new key) puts the new line in the old one's
+place, and `--addresses 10.0.0.0/8,...` holds a key to the addresses it may
+come from (sshd's `from=`). `gnosh inbox send` logs in with the inbox key
 alone: of your ssh config it takes only the way to the host, as `ssh -G` says
 it (the address, port and user, the known host keys, a jump through another
 machine), and never your keys, your agent or a connection you share. It asks

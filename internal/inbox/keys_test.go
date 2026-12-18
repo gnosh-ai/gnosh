@@ -214,6 +214,158 @@ func TestSenders(t *testing.T) {
 	}
 }
 
+// A line is read as sshd reads it (sshkey_advance_past_options,
+// opt_dequote): a tab ends a key's type as a blank does, \" is a quote that
+// neither opens nor closes, inside quotes or out, any other backslash is
+// itself, and a quote left open is no line.
+func TestParseAuthLineAsSSHDReadsIt(t *testing.T) {
+	k := mustParse(t, testKey(t, 1))
+	for _, c := range []struct {
+		name, line    string
+		ok            bool
+		options       int
+		command, from string
+	}{
+		{"a tab after the type", k.Type + "\t" + k.Data + " laptop", true, 0, "", ""},
+		{"tabs around the options", "restrict,command=\"/opt/gnosh inbox take --from box2\"\t" + k.Type + "\t" + k.Data, true, 2, "/opt/gnosh inbox take --from box2", ""},
+		{"an escaped quote in a command", `restrict,command="echo \"a, b\" done" ` + k.Type + " " + k.Data, true, 2, `echo "a, b" done`, ""},
+		{"a backslash before something else", `command="a\b" ` + k.Type + " " + k.Data, true, 1, `a\b`, ""},
+		{"an escaped quote outside quotes", `no-pty,x=\" ` + k.Type + " " + k.Data, true, 2, "", ""},
+		{"a from list", `restrict,from="10.0.0.0/8,!10.0.0.5",command="/opt/gnosh inbox take --from box2" ` + k.Type + " " + k.Data, true, 3, "/opt/gnosh inbox take --from box2", "10.0.0.0/8,!10.0.0.5"},
+		{"a quote left open", `restrict,command="/opt/gnosh inbox take ` + k.Type + " " + k.Data, false, 0, "", ""},
+	} {
+		l, ok := parseAuthLine(1, c.line)
+		if ok != c.ok || ok && (len(l.options) != c.options || l.command != c.command || l.from != c.from || l.key.Data != k.Data) {
+			t.Errorf("%s: %v, %+v", c.name, ok, l)
+		}
+	}
+}
+
+// What sshd lets a key do by a line is read from its options as sshd reads
+// them, and a sender's line is clean only as gnosh writes it: the cases
+// the audit of 18 December 2026 reproduced, each listed with what is wrong.
+func TestSendersSayWhatALineLets(t *testing.T) {
+	dir := t.TempDir()
+	gnosh := filepath.Join(dir, "gnosh")
+	if err := os.WriteFile(gnosh, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	keys := make([]PublicKey, 8)
+	for i := range keys {
+		keys[i] = mustParse(t, testKey(t, byte(20+i)))
+	}
+	at := func(k PublicKey) string { return k.Type + " " + k.Data }
+	clean, _ := KeyLine(gnosh, "", "box2", keys[0])
+	text := strings.Join([]string{
+		clean,
+		`restrict,command="touch ` + dir + `/pwned; ` + gnosh + ` inbox take --from desk" ` + at(keys[1]),
+		`restrict,port-forwarding,command="` + gnosh + ` inbox take --from ai" ` + at(keys[2]),
+		`restrict,command="` + gnosh + ` inbox take --from two",command="` + gnosh + ` inbox take --from two" ` + at(keys[3]),
+		keys[4].Type + "\t" + keys[4].Data + " a-login",
+		`restrict,command="` + gnosh + ` inbox take --from late" ` + at(keys[4]),
+		`restrict,pty,user-rc,environment="X=1",command="` + gnosh + ` inbox take --from loose" ` + at(keys[5]),
+	}, "\n")
+	path := filepath.Join(dir, "authorized_keys")
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	list, err := Senders(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string][]string{}
+	for _, s := range list {
+		got[s.Name] = s.Problems
+	}
+	want := map[string][]string{
+		"box2":  nil,
+		"desk":  {"its command runs more than gnosh inbox take"},
+		"ai":    {"it gives the key ports forwarded (port-forwarding)"},
+		"late":  {"line 5 holds the same key first, and sshd lets the key in by that line"},
+		"loose": {"a terminal (pty)", "~/.ssh/rc run first (user-rc)", "variables of its own"},
+	}
+	if _, ok := got["two"]; ok {
+		t.Error("a line with two commands, which sshd lets no key in by, was listed as a sender")
+	}
+	for name, says := range want {
+		problems, ok := got[name]
+		if !ok {
+			t.Errorf("%s is not listed", name)
+			continue
+		}
+		if len(says) == 0 && len(problems) != 0 {
+			t.Errorf("%s's clean line has problems: %q", name, problems)
+		}
+		all := strings.Join(problems, "; ")
+		for _, s := range says {
+			if !strings.Contains(all, s) {
+				t.Errorf("%s: %q does not say %q", name, all, s)
+			}
+		}
+	}
+
+	// The login line written with a tab is seen: its key is no inbox key.
+	line, _ := KeyLine(gnosh, "", "k5", keys[4])
+	if _, err := AddLine(path, line, "k5", keys[4]); err == nil || !strings.Contains(err.Error(), "line 5") {
+		t.Errorf("AddLine of a key a login line holds, written with a tab: %v", err)
+	}
+}
+
+// --replace puts a line in the place of the inbox's lines for the same name
+// or key, and never of a login's; done again, it changes nothing.
+func TestReplaceLine(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "authorized_keys")
+	old, fresh, login := mustParse(t, testKey(t, 30)), mustParse(t, testKey(t, 31)), mustParse(t, testKey(t, 32))
+	oldLine, _ := KeyLine("/opt/gnosh", "", "box2", old)
+	freshLine, _ := KeyLine("/opt/gnosh", "", "box2", fresh)
+	loginLine := "no-pty " + login.Type + " " + login.Data + " laptop"
+	if err := os.WriteFile(path, []byte(loginLine+"\n"+oldLine+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := AddLine(path, freshLine, "box2", fresh); err == nil || !strings.Contains(err.Error(), "--replace") {
+		t.Errorf("AddLine of a second key for box2: %v, want a refusal that names --replace", err)
+	}
+	removed, added, err := ReplaceLine(path, freshLine, "box2", fresh)
+	if err != nil || removed != 1 || !added {
+		t.Fatalf("ReplaceLine: %d, %v, %v", removed, added, err)
+	}
+	if data, _ := os.ReadFile(path); string(data) != loginLine+"\n"+freshLine+"\n" {
+		t.Errorf("the file holds\n%s", data)
+	}
+	if info, _ := os.Stat(path); info.Mode().Perm() != 0o600 {
+		t.Errorf("the file is %v", info.Mode().Perm())
+	}
+	if removed, added, err := ReplaceLine(path, freshLine, "box2", fresh); err != nil || removed != 0 || added {
+		t.Errorf("ReplaceLine again: %d, %v, %v; want nothing changed", removed, added, err)
+	}
+	loginInbox, _ := KeyLine("/opt/gnosh", "", "laptop", login)
+	if _, _, err := ReplaceLine(path, loginInbox, "laptop", login); err == nil || !strings.Contains(err.Error(), "for a login") {
+		t.Errorf("ReplaceLine of a login's key: %v", err)
+	}
+	if data, _ := os.ReadFile(path); !strings.HasPrefix(string(data), loginLine+"\n") {
+		t.Errorf("the login line went: %s", data)
+	}
+}
+
+// A key may be held to the addresses it comes from: a from= list gnosh
+// writes only as sshd reads it, and refuses anything else.
+func TestKeyLineFrom(t *testing.T) {
+	k := mustParse(t, testKey(t, 1))
+	line, err := KeyLineFrom("/opt/gnosh", "", "box2", "10.0.0.0/8,!10.0.0.5,*.lan,box2", k)
+	if err != nil || !strings.HasPrefix(line, `restrict,from="10.0.0.0/8,!10.0.0.5,*.lan,box2",command="/opt/gnosh inbox take --from box2" `) {
+		t.Fatalf("KeyLineFrom = %s, %v", line, err)
+	}
+	if l, ok := parseAuthLine(1, line); !ok || l.sender != "box2" || l.from != "10.0.0.0/8,!10.0.0.5,*.lan,box2" || len(l.problems(0)) != 0 {
+		t.Errorf("the line reads back as %+v, problems %q", l, l.problems(0))
+	}
+	for _, bad := range []string{"", "10.0.0.0/99", `a"b`, "a b", "a,,b", "10.0.0.1\n", "a\\b", strings.Repeat("a,", 300)} {
+		if err := CheckAddresses(bad); err == nil {
+			t.Errorf("CheckAddresses(%q) took it", bad)
+		}
+	}
+}
+
 func TestKeyIsMadeOnceAndKeptPrivate(t *testing.T) {
 	keygen, err := exec.LookPath("ssh-keygen")
 	if err != nil {

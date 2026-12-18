@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -51,7 +52,7 @@ func New(o Options) app.Feature {
 	f := &feature{o: o}
 	return app.Feature{
 		Name:     "inbox",
-		Built:    []string{string(cli.CmdInbox), "inbox --from", "inbox --write", "inbox --as", "inbox --name"},
+		Built:    []string{string(cli.CmdInbox), "inbox --from", "inbox --write", "inbox --as", "inbox --name", "inbox --replace", "inbox --addresses"},
 		Commands: []app.Command{{Command: cli.CmdInbox, Run: f.command}},
 		Session:  f.session,
 	}
@@ -86,6 +87,14 @@ func (f *feature) command(ctx context.Context, c *app.CommandContext) int {
 	}
 	if (c.Invocation.As != "" || c.Invocation.PairName != "") && what != "pair" {
 		fmt.Fprintln(c.Stderr, "gnosh inbox: --as and --name belong to pair alone")
+		return cli.ExitFailure
+	}
+	if c.Invocation.Replace && what != "allow" && what != "pair" {
+		fmt.Fprintln(c.Stderr, "gnosh inbox: --replace belongs to allow and pair alone")
+		return cli.ExitFailure
+	}
+	if c.Invocation.Addresses != "" && what != "allow" {
+		fmt.Fprintln(c.Stderr, "gnosh inbox: --addresses belongs to allow alone")
 		return cli.ExitFailure
 	}
 	switch what {
@@ -421,21 +430,25 @@ func (f *feature) allow(_ context.Context, c *app.CommandContext) int {
 	keyText := strings.Join(args[1:], " ")
 	switch {
 	case len(args) == 2 && args[1] == "-":
-		data, err := readLimited(c.Stdin, 16<<10, sendWait)
+		data, err := readLimited(c.Stdin, maxKeyFile, sendWait)
 		if err != nil {
 			return fail(c, "allow", err)
 		}
 		keyText = data
 	case len(args) == 2 && !strings.Contains(args[1], " "):
-		if data, err := os.ReadFile(args[1]); err == nil {
-			keyText = string(data)
+		data, err := readKeyFile(args[1])
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fail(c, "allow", err)
+		}
+		if err == nil {
+			keyText = data
 		}
 	}
 	k, err := ParsePublicKey(keyText)
 	if err != nil {
 		return fail(c, "allow", err)
 	}
-	line, err := f.keyLine(c, name, k)
+	line, err := f.keyLine(c, name, c.Invocation.Addresses, k)
 	if err != nil {
 		return fail(c, "allow", err)
 	}
@@ -448,23 +461,60 @@ func (f *feature) allow(_ context.Context, c *app.CommandContext) int {
 	if err != nil {
 		return fail(c, "allow", err)
 	}
-	added, err := AddLine(path, line, name, k)
+	added, removed := false, 0
+	if c.Invocation.Replace {
+		removed, added, err = ReplaceLine(path, line, name, k)
+	} else {
+		added, err = AddLine(path, line, name, k)
+	}
 	if err != nil {
 		return fail(c, "allow", err)
 	}
 	if added {
 		fmt.Fprintf(c.Stdout, "Added to %s: the key %s may now leave messages here as %s, and do nothing else. Take the line out to let it in no more.\n", path, k.Fingerprint(), name)
+		if removed > 0 {
+			fmt.Fprintf(c.Stdout, "It took the place of %d %s that let %s or this key in before.\n", removed, plural(removed, "line", "lines"), name)
+		}
 	} else {
 		fmt.Fprintf(c.Stdout, "%s lets the key %s in as %s already: nothing was changed.\n", path, k.Fingerprint(), name)
 	}
 	return cli.ExitOK
 }
 
+// maxKeyFile is the most of a public key's file, or standard input, that
+// gnosh inbox allow reads: a .pub file is a line.
+const maxKeyFile = 16 << 10
+
+// readKeyFile reads a public key's file, a plain file of maxKeyFile bytes
+// at most: not a device such as /dev/zero, which would never end.
+func readKeyFile(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return "", err
+	}
+	if !info.Mode().IsRegular() || info.Size() > maxKeyFile {
+		return "", fmt.Errorf("%s is no public key's file: a plain file of a line, %d KiB at most", oneLine(path, 200), maxKeyFile>>10)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxKeyFile+1))
+	if err != nil {
+		return "", err
+	}
+	if len(data) > maxKeyFile {
+		return "", fmt.Errorf("%s is more than %d KiB, and no public key's file", oneLine(path, 200), maxKeyFile>>10)
+	}
+	return string(data), nil
+}
+
 // keyLine is the line of authorized_keys that lets k leave messages here as
 // name (KeyLine): its command runs this program, or the gnosh the options
 // name, with gnosh's data folder when that is not where gnosh looks by
 // itself. gnosh inbox allow prints it, and it and gnosh inbox pair add it.
-func (f *feature) keyLine(c *app.CommandContext, name string, k PublicKey) (string, error) {
+func (f *feature) keyLine(c *app.CommandContext, name, addresses string, k PublicKey) (string, error) {
 	gnosh := f.o.Gnosh
 	if gnosh == "" {
 		var err error
@@ -476,7 +526,7 @@ func (f *feature) keyLine(c *app.CommandContext, name string, k PublicKey) (stri
 	if c.Dirs.Home != "" && filepath.Clean(c.Dirs.State) != filepath.Join(c.Dirs.Home, ".local", "share", "gnosh") {
 		data = c.Dirs.State
 	}
-	return KeyLine(gnosh, data, name, k)
+	return KeyLineFrom(gnosh, data, name, addresses, k)
 }
 
 // authorizedKeys is the path of the person's ~/.ssh/authorized_keys.
@@ -500,17 +550,27 @@ func (f *feature) senders(_ context.Context, c *app.CommandContext) int {
 	if err != nil {
 		return fail(c, "senders", err)
 	}
+	// sshd reads more than this file in some setups, and gnosh cannot.
+	const elsewhere = "gnosh reads ~/.ssh/authorized_keys alone: a key in ~/.ssh/authorized_keys2, in another file sshd_config's AuthorizedKeysFile names, or given by its AuthorizedKeysCommand is not listed here, and sshd may let it in all the same."
 	if len(list) == 0 {
-		fmt.Fprintf(c.Stdout, "No machine may send to this inbox: no line of %s runs gnosh inbox take. gnosh inbox allow <name> '<its key>' prints the line that lets one in.\n", path)
+		fmt.Fprintf(c.Stdout, "No machine may send to this inbox: no line of %s runs gnosh inbox take. gnosh inbox pair <host> sets one up.\n%s\n", path, elsewhere)
 		return cli.ExitOK
 	}
 	fmt.Fprintf(c.Stdout, "The machines %s lets send to this inbox:\n", path)
 	for _, s := range list {
 		fmt.Fprintf(c.Stdout, "  %-16s %s  line %d\n", s.Name, s.Fingerprint, s.Line)
-		for _, p := range s.Problems {
+		problems := s.Problems
+		// A line is the inbox's own only as this gnosh writes it, byte for
+		// byte: what else it holds is said above, and a line that differs
+		// in no way named there names another gnosh or data folder.
+		if want, err := f.keyLine(c, s.Name, s.From, s.Key); err == nil && want != s.Text && len(problems) == 0 {
+			problems = append(problems, "it is not the line this gnosh writes for it ("+oneLine(want, 300)+")")
+		}
+		for _, p := range problems {
 			fmt.Fprintf(c.Stdout, "      but %s\n", p)
 		}
 	}
+	fmt.Fprintln(c.Stdout, elsewhere)
 	return cli.ExitOK
 }
 

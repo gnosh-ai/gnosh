@@ -151,7 +151,7 @@ func (f *feature) pair(ctx context.Context, c *app.CommandContext) int {
 	// now: what would refuse it here refuses before any machine is changed.
 	var line string
 	if a.host == "" {
-		if line, err = f.keyLine(c, b.name, b.key); err == nil {
+		if line, err = f.keyLine(c, b.name, "", b.key); err == nil && !c.Invocation.Replace {
 			_, err = hasLine(path, line, b.name, b.key)
 		}
 		if err != nil {
@@ -159,7 +159,7 @@ func (f *feature) pair(ctx context.Context, c *app.CommandContext) int {
 		}
 	}
 
-	first, err := f.letIn(ctx, b, a, "", "")
+	first, err := f.letIn(ctx, b, a, "", "", c.Invocation.Replace)
 	if err != nil {
 		var lost lostError
 		if errors.As(err, &lost) {
@@ -168,7 +168,7 @@ func (f *feature) pair(ctx context.Context, c *app.CommandContext) int {
 		return fail(c, "pair", fmt.Errorf("%w. Nothing was let in on any machine", err))
 	}
 	fmt.Fprintln(c.Stdout, first.text)
-	second, err := f.letIn(ctx, a, b, path, line)
+	second, err := f.letIn(ctx, a, b, path, line, c.Invocation.Replace)
 	if err != nil {
 		whether := "it does not let " + b.name + "'s in"
 		var lost lostError
@@ -283,6 +283,9 @@ func rerun(c *app.CommandContext) string {
 	if c.Invocation.PairName != "" {
 		words = append(words, "--name", c.Invocation.PairName)
 	}
+	if c.Invocation.Replace {
+		words = append(words, "--replace")
+	}
 	return shellquote.Words(words)
 }
 
@@ -376,15 +379,25 @@ func (e lostError) Unwrap() error { return e.error }
 // letIn lets from's inbox key in on to, as from.name. On this machine it
 // adds line, made and held against the file at path before; on another,
 // gnosh inbox allow there adds its own, with the key on its standard input.
-func (f *feature) letIn(ctx context.Context, to, from *side, path, line string) (letDone, error) {
+func (f *feature) letIn(ctx context.Context, to, from *side, path, line string, replace bool) (letDone, error) {
 	if to.host == "" {
-		added, err := AddLine(path, line, from.name, from.key)
+		var added bool
+		var err error
+		if replace {
+			_, added, err = ReplaceLine(path, line, from.name, from.key)
+		} else {
+			added, err = AddLine(path, line, from.name, from.key)
+		}
 		if err != nil {
 			return letDone{}, err
 		}
 		return letDone{text: letInText(to, from, path, added), added: added}, nil
 	}
-	r, err := f.onHost(ctx, to.host, remoteInbox("allow", from.name, "-", "--write"), from.line+"\n")
+	words := []string{"allow", from.name, "-", "--write"}
+	if replace {
+		words = append(words, "--replace")
+	}
+	r, err := f.onHost(ctx, to.host, remoteInbox(words...), from.line+"\n")
 	if err != nil {
 		return letDone{}, err
 	}
@@ -394,7 +407,7 @@ func (f *feature) letIn(ctx context.Context, to, from *side, path, line string) 
 	if r.code != 0 {
 		return letDone{}, failedThere(to, "asked to let "+from.name+"'s inbox key in", r)
 	}
-	out := strings.TrimSuffix(r.out, "\n")
+	out, _, _ := strings.Cut(strings.TrimSuffix(r.out, "\n"), "\n")
 	var m []string
 	added := false
 	if m = allowAdded.FindStringSubmatch(out); m != nil {

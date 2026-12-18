@@ -333,6 +333,12 @@ type Invocation struct {
 	// "" means the name is made of the machine's own name or the host's.
 	As       string
 	PairName string
+	// Replace belongs to `inbox allow` and `inbox pair`: a line for the
+	// same name or key takes the place of the inbox's line there before.
+	// Addresses belongs to `inbox allow`: the addresses the key may come
+	// from, an sshd from= list, as typed.
+	Replace   bool
+	Addresses string
 	// MCPScope, MCPTransport, MCPEnv and MCPHeaders belong to `mcp`: where
 	// a server is kept ("local", "user" or "project"; "" when the command
 	// line did not say), how it is reached ("stdio" or "http"; "" means

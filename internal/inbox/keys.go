@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -147,11 +148,26 @@ func lineComment(name string) string { return "gnosh-inbox-from-" + name }
 // dataDir, when it is not "", the data folder the command is to use, for
 // one that is not where gnosh looks by itself.
 func KeyLine(gnosh, dataDir, name string, k PublicKey) (string, error) {
+	return KeyLineFrom(gnosh, dataDir, name, "", k)
+}
+
+// KeyLineFrom is KeyLine for a key that may come only from the addresses
+// given (sshd's from= option: patterns of addresses and host names, CIDR
+// ranges, and ! for a pattern refused), or from anywhere when addresses is
+// "". CheckAddresses holds them first.
+func KeyLineFrom(gnosh, dataDir, name, addresses string, k PublicKey) (string, error) {
 	if err := CheckName(name); err != nil {
 		return "", err
 	}
 	if !filepath.IsAbs(gnosh) {
 		return "", fmt.Errorf("gnosh's path %q is not absolute", gnosh)
+	}
+	from := ""
+	if addresses != "" {
+		if err := CheckAddresses(addresses); err != nil {
+			return "", err
+		}
+		from = `from="` + addresses + `",`
 	}
 	command := shellquote.Word(gnosh) + " inbox take --from " + name
 	if dataDir != "" {
@@ -162,7 +178,33 @@ func KeyLine(gnosh, dataDir, name string, k PublicKey) (string, error) {
 			return "", fmt.Errorf("the command %s holds a quote, a backslash or a control character, which an authorized_keys line cannot carry: run it from gnosh at a plain path", oneLine(command, 200))
 		}
 	}
-	return `restrict,command="` + command + `" ` + k.Type + " " + k.Data + " " + lineComment(name), nil
+	return `restrict,` + from + `command="` + command + `" ` + k.Type + " " + k.Data + " " + lineComment(name), nil
+}
+
+// addressRule is one pattern of a from= list as gnosh writes one: an
+// address or a host name, with * and ? for any characters, or a CIDR range,
+// and ! before it for one refused.
+var addressRule = regexp.MustCompile(`^!?[A-Za-z0-9.:*?-]+(/[0-9]{1,3})?$`)
+
+// CheckAddresses says what is wrong with addresses as the places a key may
+// come from (a from= list), or nil: patterns joined by commas, each an
+// address, a host name or a CIDR range, * and ? for any characters, ! for
+// one refused, and nothing a line of authorized_keys could read otherwise.
+func CheckAddresses(addresses string) error {
+	if addresses == "" || len(addresses) > 512 {
+		return fmt.Errorf("%q is no list of addresses: give one to a few addresses, host names or ranges (10.0.0.0/8), joined by commas", app.PlainText(clipBytes(addresses, 80)))
+	}
+	for _, p := range strings.Split(addresses, ",") {
+		ok := addressRule.MatchString(p)
+		if ok && strings.Contains(p, "/") {
+			_, err := netip.ParsePrefix(strings.TrimPrefix(p, "!"))
+			ok = err == nil
+		}
+		if !ok {
+			return fmt.Errorf("%q is no address, host name or range (10.0.0.0/8) a key may come from", app.PlainText(clipBytes(p, 80)))
+		}
+	}
+	return nil
 }
 
 // authLine is a line of authorized_keys, taken apart.
@@ -173,10 +215,12 @@ type authLine struct {
 	// options are its options as they were written, each a word.
 	options []string
 	key     PublicKey
-	// command is the command its command= option names, unquoted, and
-	// sender the name gnosh inbox take --from gives in it, if it is such a
-	// line.
-	command, sender string
+	// command is the command its command= option names, unquoted, from
+	// its from= option, unquoted, and sender the name gnosh inbox take
+	// --from gives in the command, if it is such a line. commands counts
+	// its command= options: sshd lets no key in by a line with two.
+	command, from, sender string
+	commands              int
 }
 
 // restricted reports whether the line has the option restrict.
@@ -187,11 +231,13 @@ func (l authLine) restricted() bool {
 // takeRule finds the sender in a command that runs gnosh inbox take.
 var takeRule = regexp.MustCompile(`(?:^|\s)inbox take --from ([a-z0-9][a-z0-9-]{0,31})$`)
 
-// parseAuthLine takes a line of authorized_keys apart, as sshd reads one:
-// options first when the line does not begin with a key's type, up to the
-// first blank outside double quotes, then the key and a comment. A line
-// that is blank, a comment, or not a key line of a type the inbox knows
-// gives false.
+// parseAuthLine takes a line of authorized_keys apart, as sshd reads one
+// (sshkey_advance_past_options, opt_dequote): the key first when the line
+// begins with a key's type, ended by a blank or a tab; else options first,
+// up to the first blank or tab outside double quotes, where \" is a quote
+// that neither opens nor closes, inside quotes or out; then the key and a
+// comment. A line that is blank, a comment, has a quote left open, or is
+// no key line of a type the inbox knows gives false.
 func parseAuthLine(n int, text string) (authLine, bool) {
 	line := strings.TrimSpace(text)
 	if line == "" || strings.HasPrefix(line, "#") {
@@ -199,20 +245,24 @@ func parseAuthLine(n int, text string) (authLine, bool) {
 	}
 	l := authLine{n: n, text: line}
 	rest := line
-	if first, _, _ := strings.Cut(rest, " "); !slices.Contains(keyTypes, first) {
+	first := rest
+	if i := strings.IndexAny(rest, " \t"); i >= 0 {
+		first = rest[:i]
+	}
+	if !slices.Contains(keyTypes, first) {
 		end, quoted := 0, false
-		for end < len(rest) {
-			c := rest[end]
-			if c == '\\' && quoted && end+1 < len(rest) {
+		for end < len(rest) && (quoted || rest[end] != ' ' && rest[end] != '\t') {
+			if rest[end] == '\\' && end+1 < len(rest) && rest[end+1] == '"' {
 				end += 2
 				continue
 			}
-			if c == '"' {
+			if rest[end] == '"' {
 				quoted = !quoted
-			} else if !quoted && (c == ' ' || c == '\t') {
-				break
 			}
 			end++
+		}
+		if quoted {
+			return authLine{}, false
 		}
 		l.options = splitOptions(rest[:end])
 		rest = strings.TrimLeft(rest[end:], " \t")
@@ -227,24 +277,31 @@ func parseAuthLine(n int, text string) (authLine, bool) {
 	}
 	l.key = k
 	for _, o := range l.options {
-		if name, value, ok := strings.Cut(o, "="); ok && strings.EqualFold(name, "command") {
+		name, value, ok := strings.Cut(o, "=")
+		switch {
+		case ok && strings.EqualFold(name, "command"):
+			l.commands++
 			l.command = unquote(value)
-			if m := takeRule.FindStringSubmatch(l.command); m != nil {
-				l.sender = m[1]
-			}
+		case ok && strings.EqualFold(name, "from"):
+			l.from = unquote(value)
+		}
+	}
+	if l.commands == 1 {
+		if m := takeRule.FindStringSubmatch(l.command); m != nil {
+			l.sender = m[1]
 		}
 	}
 	return l, true
 }
 
 // splitOptions splits an options field at the commas outside double
-// quotes.
+// quotes, where \" is a quote that neither opens nor closes.
 func splitOptions(s string) []string {
 	var out []string
 	start, quoted := 0, false
 	for i := 0; i < len(s); i++ {
 		switch c := s[i]; {
-		case c == '\\' && quoted:
+		case c == '\\' && i+1 < len(s) && s[i+1] == '"':
 			i++
 		case c == '"':
 			quoted = !quoted
@@ -257,12 +314,68 @@ func splitOptions(s string) []string {
 }
 
 // unquote is an option's value without its double quotes, with \" read
-// as a quote, as sshd reads it.
+// as a quote and every other backslash as itself, as sshd reads it.
 func unquote(v string) string {
 	if len(v) >= 2 && v[0] == '"' && v[len(v)-1] == '"' {
 		v = v[1 : len(v)-1]
 	}
 	return strings.ReplaceAll(v, `\"`, `"`)
+}
+
+// loosening are the options of an authorized_keys line that give a key
+// more than restrict leaves it, each with what it gives, as sshd reads
+// them (auth-options.c): a line with any of these is no inbox line.
+var loosening = map[string]string{
+	"pty":               "a terminal (pty)",
+	"port-forwarding":   "ports forwarded (port-forwarding)",
+	"agent-forwarding":  "the agent of the machine that sends (agent-forwarding)",
+	"x11-forwarding":    "an X display (x11-forwarding)",
+	"user-rc":           "~/.ssh/rc run first (user-rc)",
+	"permitopen":        "ports forwarded (permitopen)",
+	"permitlisten":      "ports listened on (permitlisten)",
+	"environment":       "variables of its own in the command's environment (environment)",
+	"tunnel":            "a tunnel (tunnel)",
+	"cert-authority":    "any certificate it signs taken for a key of its own (cert-authority)",
+	"principals":        "certificates of the names given (principals)",
+	"no-touch-required": "its touch not asked for (no-touch-required)",
+}
+
+// inboxCommand reports whether command is what KeyLine writes for the
+// sender name: this program's path, maybe after GNOSH_DATA_DIR, and gnosh
+// inbox take --from name, with nothing before or after it.
+func inboxCommand(command, name string) bool {
+	words, err := shellquote.Split(command)
+	if err != nil || shellquote.Words(words) != command {
+		return false
+	}
+	if len(words) == 7 && words[0] == "/usr/bin/env" && strings.HasPrefix(words[1], "GNOSH_DATA_DIR=") {
+		words = words[2:]
+	}
+	return len(words) == 5 && filepath.IsAbs(words[0]) && slices.Equal(words[1:], []string{"inbox", "take", "--from", name})
+}
+
+// problems says what is wrong with the line l of a sender as a line of
+// the inbox's, whose key earlier holds first (0 when no earlier line holds
+// it): anything that lets its key do more than leave a message, or keeps
+// sshd from using the line.
+func (l authLine) problems(earlier int) []string {
+	var out []string
+	if earlier > 0 {
+		out = append(out, fmt.Sprintf("line %d holds the same key first, and sshd lets the key in by that line, not this one", earlier))
+	}
+	if !l.restricted() {
+		out = append(out, "it has no restrict option, so the key may also forward ports and have a terminal")
+	}
+	for _, o := range l.options {
+		name, _, _ := strings.Cut(o, "=")
+		if what, ok := loosening[strings.ToLower(name)]; ok {
+			out = append(out, "it gives the key "+what)
+		}
+	}
+	if !inboxCommand(l.command, l.sender) {
+		out = append(out, "its command runs more than gnosh inbox take: "+oneLine(l.command, 200))
+	}
+	return out
 }
 
 // readAuthLines reads the key lines of the authorized_keys file at path. A
@@ -339,18 +452,88 @@ func hasLine(path, line, name string, k PublicKey) (bool, error) {
 		return false, err
 	}
 	for _, l := range lines {
-		if l.key.Type != k.Type || l.key.Data != k.Data {
-			continue
-		}
-		if l.text == line {
+		same := l.key.Type == k.Type && l.key.Data == k.Data
+		switch {
+		case same && l.text == line:
 			return true, nil
+		case same && l.sender != "":
+			return false, fmt.Errorf("line %d of %s already lets this key in as %s, with another line (%s): --replace puts this line in its place", l.n, path, l.sender, oneLine(l.text, 200))
+		case same:
+			return false, fmt.Errorf("line %d of %s already holds this key: sshd takes the first line of a key, so a line for the inbox after it would never be used. The inbox wants a key of its own: gnosh inbox key, on the machine that sends, makes one", l.n, path)
+		case l.sender == name:
+			return false, fmt.Errorf("line %d of %s already lets another key (%s) in as %s, and a name is one machine's: --replace takes that line out and puts this one in its place", l.n, path, l.key.Fingerprint(), name)
 		}
-		if l.sender == name {
-			return false, fmt.Errorf("line %d of %s already lets this key in as %s, with another command (%s): take that line out, and run this again", l.n, path, name, oneLine(l.command, 200))
-		}
-		return false, fmt.Errorf("line %d of %s already holds this key: sshd takes the first line of a key, so a line for the inbox after it would never be used. The inbox wants a key of its own: gnosh inbox key, on the machine that sends, makes one", l.n, path)
 	}
 	return false, nil
+}
+
+// ReplaceLine puts line, which lets k in as the sender name, in the
+// authorized_keys file at path in the place of every line of the inbox's
+// (one whose command runs gnosh inbox take) that lets k or the name in, and
+// says how many it took out, and whether it added line: when line is there
+// already and no other line is to go, nothing is written. A line that lets
+// k in some other way, for a login, is never taken out: ReplaceLine
+// refuses then, as AddLine does. The file is written anew beside itself
+// and renamed into place, 0600; one that is a link is not written through.
+func ReplaceLine(path, line, name string, k PublicKey) (removed int, added bool, err error) {
+	info, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		added, err := AddLine(path, line, name, k)
+		return 0, added, err
+	}
+	if err != nil {
+		return 0, false, err
+	}
+	if !info.Mode().IsRegular() {
+		return 0, false, fmt.Errorf("%s is not a plain file, and is not written through", path)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return 0, false, err
+	}
+	var kept []string
+	there := false
+	for i, text := range strings.Split(strings.TrimSuffix(string(data), "\n"), "\n") {
+		l, ok := parseAuthLine(i+1, text)
+		same := ok && l.key.Type == k.Type && l.key.Data == k.Data
+		switch {
+		case ok && l.text == line && !there:
+			there = true
+		case ok && l.sender != "" && (same || l.sender == name):
+			removed++
+			continue
+		case same:
+			return 0, false, fmt.Errorf("line %d of %s holds this key for a login, which --replace does not take out. The inbox wants a key of its own: gnosh inbox key, on the machine that sends, makes one", l.n, path)
+		}
+		kept = append(kept, text)
+	}
+	if there && removed == 0 {
+		return 0, false, nil
+	}
+	if !there {
+		kept = append(kept, line)
+	}
+	tmp := path + ".gnosh-inbox"
+	os.Remove(tmp)
+	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL|noFollow, 0o600)
+	if err != nil {
+		return 0, false, err
+	}
+	_, err = f.WriteString(strings.Join(kept, "\n") + "\n")
+	if err == nil {
+		err = f.Sync()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(tmp, path)
+	}
+	if err != nil {
+		os.Remove(tmp)
+		return 0, false, err
+	}
+	return removed, !there, nil
 }
 
 // inboxKey reads an inbox key as gnosh inbox key prints it, and nothing
@@ -390,26 +573,35 @@ type Sender struct {
 	Name        string
 	Line        int
 	Fingerprint string
+	// Text is the line, Key its key, and From the addresses its from=
+	// option lets the key come from ("" for anywhere).
+	Text, From string
+	Key        PublicKey
 	// Problems says what is wrong with the line: a key it lets do more than
-	// leave a message, or a command that is not there.
+	// leave a message, a command that runs more or is not there, a line of
+	// the same key before it.
 	Problems []string
 }
 
-// Senders reads the senders out of the authorized_keys file at path.
+// Senders reads the senders out of the authorized_keys file at path, as
+// sshd reads its lines: a line whose command runs gnosh inbox take, and
+// not one with two commands, which sshd lets no key in by.
 func Senders(path string) ([]Sender, error) {
 	lines, err := readAuthLines(path)
 	if err != nil {
 		return nil, err
 	}
+	first := map[string]int{}
 	var out []Sender
 	for _, l := range lines {
+		earlier := first[l.key.Data]
+		if earlier == 0 {
+			first[l.key.Data] = l.n
+		}
 		if l.sender == "" {
 			continue
 		}
-		s := Sender{Name: l.sender, Line: l.n, Fingerprint: l.key.Fingerprint()}
-		if !l.restricted() {
-			s.Problems = append(s.Problems, "it has no restrict option, so the key may also forward ports and have a terminal")
-		}
+		s := Sender{Name: l.sender, Line: l.n, Fingerprint: l.key.Fingerprint(), Text: l.text, From: l.from, Key: l.key, Problems: l.problems(earlier)}
 		if words, err := shellquote.Split(l.command); err == nil {
 			for i, w := range words {
 				if i+1 < len(words) && words[i+1] == "inbox" {

@@ -24,6 +24,19 @@
 // never from the message, and SSH_ORIGINAL_COMMAND, what the sender asked
 // for, is not read. To let a machine in no more, its line is taken out.
 //
+// gnosh reads authorized_keys as sshd reads it (parseAuthLine: a tab ends
+// a key's type as a blank does; \" is the one escape, inside quotes or
+// out), and a sender's line is the inbox's own only as gnosh writes it,
+// byte for byte: gnosh inbox senders names what else a line lets its key
+// do (an option that loosens restrict, a command that runs more than gnosh
+// inbox take), and an earlier line of the same key, which sshd uses
+// instead; a line with two commands, which sshd lets no key in by, is no
+// sender. A name is one machine's: a second key for it goes in only with
+// --replace (ReplaceLine), which never takes out a line that opens a
+// login. --addresses holds a key to sshd's from= list. Only
+// ~/.ssh/authorized_keys is read: sshd may read authorized_keys2, another
+// AuthorizedKeysFile, or an AuthorizedKeysCommand too, and senders says so.
+//
 // A sender logs in with a key of its own for the inbox (gnosh inbox key),
 // kept in gnosh's data folder: sshd takes the first line of a key, so a
 // key that already opens a login on the other machine could never be the
