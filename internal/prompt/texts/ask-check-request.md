@@ -7,4 +7,4 @@ What runs beside the conversation, and goes on by itself:
 The end of the conversation:
 [[{{conversation}}]][[{{no_conversation?}}(nothing)]]
 
-For each message: answered, done, in progress or not done? And does the agent's last reply say that the agent works on after it, and what on the list is doing that?
+For each message: answered, done, in progress (waiting on what?) or not done? And does the agent's last reply say that the agent works on after it, and what on the list is doing that?

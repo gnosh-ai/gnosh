@@ -64,17 +64,19 @@ func (w *world) askBookOf(path string) []map[string]any {
 }
 
 // verdictsInTurn is the check's answer that gives the asks it was shown the
-// verdicts given, in the order shown: each a verdict and its reason.
+// verdicts given, in the order shown: each a verdict and its reason, and
+// what one in progress waits on as a careful check names it (askWaitsOn).
 func verdictsInTurn(r apptest.Request, each ...[2]string) *apptest.Reply {
 	type entry struct {
 		Name    string `json:"name"`
 		Verdict string `json:"verdict"`
+		WaitsOn string `json:"waits_on,omitempty"`
 		Reason  string `json:"reason"`
 	}
 	var list []entry
 	for i, name := range checked(r) {
 		if i < len(each) {
-			list = append(list, entry{name, each[i][0], each[i][1]})
+			list = append(list, entry{name, each[i][0], askWaitsOn(r, each[i][0]), each[i][1]})
 		}
 	}
 	raw, _ := json.Marshal(map[string]any{"asks": list})
@@ -588,11 +590,13 @@ func TestAskOutlivesThePopOfItsTodo(t *testing.T) {
 		case 1:
 			return verdicts(r, "answered", "the conversation shows it")
 		case 2:
-			return verdicts(r, "in progress", "the agent will do it once the todo in hand is done")
+			// (It waits on the person's answer to where the line goes. Work
+			// the agent will do itself is no wait, but not done: item 455.)
+			return verdicts(r, "in progress", "it waits on the user's word on where the line goes")
 		}
 		// The order, which waits and so is looked at again whenever the
 		// person types, then the message of the turn.
-		return verdictsInTurn(r, [2]string{"in progress", "it waits for the todo in hand"}, [2]string{"answered", "the conversation shows it"})
+		return verdictsInTurn(r, [2]string{"in progress", "it still waits on the user's word on where the line goes"}, [2]string{"answered", "the conversation shows it"})
 	}
 	w.script.add(
 		reply(memCall("c1", `mem.Todo("rename the greeting", "change hello to hi in greet.txt").Push()`)),
@@ -600,7 +604,7 @@ func TestAskOutlivesThePopOfItsTodo(t *testing.T) {
 		says("I stand in the first todo."),
 	)
 	w.run("-y", "-p", "rename the greeting to hi").wantCode(t, 0)
-	w.script.add(says("Noted: once this todo is done."))
+	w.script.add(says("Noted, for once this todo is done: at the top of notes.txt, or at its end?"))
 	w.run("-y", "-c", "-p", order).wantCode(t, 0)
 	asked := w.asksChecked()
 	if len(asked) != 2 || len(asked[1]) != 1 {

@@ -55,13 +55,13 @@ Do what is missing, then close it again: `mem.Done("release-v2", "<command> → 
 === a message of the person's the check found not done ===
 <gnosh>Not done yet, the check of the user's messages found:
 - `fix-typo-readme` "fix the typo in the README": the agent said it would fix it, and no edit of README.md was made
-Do what is missing now, and show it with what your tools return. If it is theirs to do or decide, or it waits on something, tell them so and stop.</gnosh>
+Do what is missing now, and show it with what your tools return. If it is theirs to do or decide, ask them and stop. If it has to wait for something outside, start a command in the background that waits for it, whose end brings you back, and stop.</gnosh>
 
 === two of them ===
 <gnosh>Not done yet, the check of the user's messages found:
 - `fix-typo-readme` "fix the typo in the README": no edit of README.md was made
 - `rename-port-flag` "and rename the --port flag to --listen in the docs too": the docs still say --port
-Do what is missing now, and show it with what your tools return. If it is theirs to do or decide, or it waits on something, tell them so and stop.</gnosh>
+Do what is missing now, and show it with what your tools return. If it is theirs to do or decide, ask them and stop. If it has to wait for something outside, start a command in the background that waits for it, whose end brings you back, and stop.</gnosh>
 
 === a reply that says work goes on, with nothing doing it ===
 <gnosh>Your reply tells the user that work goes on: "The benchmark goes on meanwhile: the second round next.". Nothing is doing it: the turn ends with your reply, and your work stops there. Go on with that work now, in this turn; what is to come later by itself, set up now. If it waits for the user, or they did not ask for it, tell them plainly that it has stopped instead.</gnosh>

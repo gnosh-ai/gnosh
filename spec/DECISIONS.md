@@ -9149,3 +9149,57 @@ or kept with the reason said (27).
     internal/app/flags_test.go (TestSkippingFromPermissions: the refusal, the
     yes, leaving the mode and going back, a /clear, a restart's flags, the
     setting), internal/cli/relaunch_test.go (the flag, written once).
+
+455. **A message in progress waits on something that is there, or it is not
+    done.** Jae, 17 December 2026, of a chat on a machine at home: "it was
+    doing something but it didn't finish its task. what's wrong with gnosh?
+    fix it. also, don't look too deep into what it's doing." Read from the
+    session's own record, words left out: his prompt began an hour of work,
+    33 replies with 34 calls; halfway the conversation filled the model's
+    window and a slide made room; five replies later the model wrote what it
+    would do next, called nothing, and the turn ended. The check of his
+    messages (item 435) found his message "in progress": waiting. Nothing ran
+    for it to wait on but a watch on the inbox, which watches something else.
+    That machine's sessions do not work on by themselves (the awayAfter
+    option is off, as it is by default), so nothing ever came back to it,
+    and two of his messages there had stood "in progress" so for two days.
+    (The turn ran on 1.5.0: the newer gnosh he had said yes to was installed
+    three minutes before his prompt and took over only once the session was
+    quiet, so item 447 did not hold the reply to its word either.)
+    The ruling: the check names what a message in progress waits on, in a
+    field of its own ("waits_on"): the first word of a thing on the list of
+    what runs beside the conversation (a command in the background, a watch,
+    a schedule), whose end or news brings the work back, or "user", an answer
+    the agent asked them for. gnosh holds the name against that list: a
+    message that names neither waits on nothing, and is not done. The agent
+    is sent back to it, as for any message not done (at most twice in a row,
+    set aside with a line to the person the third time), and the send-back
+    now tells it how to wait: what is the person's to do or decide, it asks
+    them; what has to wait for something outside, it watches with a command
+    in the background, whose end brings it back. Work the agent says it will
+    do itself is no wait. The message about how something looks or moves
+    that nobody could look at (item 450) waits on "user".
+    Weighed against: trusting the verdict as before (a judge as small as the
+    one on that machine let the message wait on nothing); turning the
+    session's own work on by default (it acts with nobody asking, and the
+    option is the person's choice; with it on, the work would have gone on,
+    but the message would still have counted as waiting); and a time after
+    which a waiting message is checked again (a wait on nothing is no less
+    empty for being looked at an hour later).
+    What it costs: about sixty tokens more in the check's instructions, read
+    once by a server that keeps them; and a model that waits on something
+    outside without watching it is sent back to start the watch, or to say
+    that it cannot.
+    Tried on a small hosted model with sixteen invented cases, each twice:
+    all 32 as wanted (six that waited on nothing found not done, four on the
+    job, schedule or download that runs named by it, three on the user, the
+    rest as before). With the old wording the same model already found 11 of
+    12 of those waits not done; what is new is that gnosh no longer takes
+    the word of a judge that does not.
+    Tests: internal/memjoin/waitson_test.go (his case, with nothing named,
+    "none", a made-up name and a job that is not running: sent back, told
+    that nothing is waited on and how to wait, and done; a job by its first
+    word or as a check copies it, and the user in two wordings: no send-back;
+    what is named, as small models write it), asksunit_test.go (the verdict
+    read), asks_test.go (a message typed in a todo now waits on a question to
+    the user). Each was seen to fail with its part of the change put back.

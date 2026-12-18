@@ -1313,6 +1313,23 @@ setting that forbids the mode still does; that there is no typed form of the
 switch; and the tests, one of them with the real program in a real tmux, at
 work on a turn and switched at a hand's pace.
 
+On 17 December 2026, from his MacBook, of a chat on a machine at home:
+
+> release it. and then check [a machine at home].... it was doing something but it didn't finish its task. what's wrong with gnosh? fix it. also, don't look too deep into what it's doing.
+
+Set: a message the check finds in progress names what it waits on, a thing
+that runs beside the conversation or the person's answer, and one that waits
+on neither is not done, so the agent is sent back to it and told how to wait
+(`spec/DECISIONS.md` item 455). His: that the task be finished, and that the
+cause be found without reading what the chat was doing. Claude's own: reading
+only the session's record of kinds, times, stop reasons and verdicts, and
+the reply's words only for whether they promise more work; the finding (an
+hour of work, a slide, a reply that said what it would do, his message left
+"in progress" with nothing running, and on that machine nothing that comes
+back to it); the field the check gives and gnosh holds against the list; the
+send-back's new last sentences; and the tests, with the trial on invented
+cases.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

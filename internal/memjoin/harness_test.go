@@ -227,19 +227,53 @@ func checked(r apptest.Request) []string {
 }
 
 // verdicts is the check's answer that gives every ask it was shown the
-// same verdict, by name.
+// same verdict, by name. An ask in progress waits on what a careful check
+// names (askWaitsOn).
 func verdicts(r apptest.Request, verdict, reason string) *apptest.Reply {
+	return verdictsWaiting(r, verdict, reason, askWaitsOn(r, verdict))
+}
+
+// verdictsWaiting is verdicts with what an ask in progress waits on, as
+// the check gives it.
+func verdictsWaiting(r apptest.Request, verdict, reason, waitsOn string) *apptest.Reply {
 	type entry struct {
 		Name    string `json:"name"`
 		Verdict string `json:"verdict"`
+		WaitsOn string `json:"waits_on,omitempty"`
 		Reason  string `json:"reason"`
 	}
 	var list []entry
 	for _, name := range checked(r) {
-		list = append(list, entry{name, verdict, reason})
+		list = append(list, entry{name, verdict, waitsOn, reason})
 	}
 	raw, _ := json.Marshal(map[string]any{"asks": list})
 	return &apptest.Reply{Text: string(raw)}
+}
+
+// besideHead is the line over what the check is told runs beside the
+// conversation.
+const besideHead = "What runs beside the conversation, and goes on by itself:\n"
+
+// askWaitsOn is what a careful check names as what an ask in progress waits
+// on (spec/DECISIONS.md item 455): the first thing it was told runs beside
+// the conversation, or else the user. Of any other verdict, nothing.
+func askWaitsOn(r apptest.Request, verdict string) string {
+	if verdict != "in progress" {
+		return ""
+	}
+	for _, m := range r.Messages() {
+		if m["role"] != "user" {
+			continue
+		}
+		_, rest, ok := strings.Cut(apptest.Text(m), besideHead)
+		if !ok {
+			continue
+		}
+		if first, _, _ := strings.Cut(rest, "\n"); first != "" && first != "(nothing)" {
+			return firstWord(first)
+		}
+	}
+	return "user"
 }
 
 func sideKind(r apptest.Request) string {

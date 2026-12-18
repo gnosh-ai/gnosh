@@ -523,7 +523,7 @@ func (j *join) checkAsks(ctx context.Context, a *agent.Agent, judged []askJudged
 	if len(judged) == 0 {
 		return nil, words, nil
 	}
-	verdicts, err := readVerdicts(res.Text, judged)
+	verdicts, err := readVerdicts(res.Text, judged, beside)
 	return verdicts, words, err
 }
 
@@ -536,8 +536,9 @@ type askVerdict struct {
 // readVerdicts reads the check's answer. An entry is matched to its ask by
 // name, or by its place when the answer has one entry for each ask and the
 // name does not match: a small model copies a name loosely. An ask with no
-// verdict that can be read stays due.
-func readVerdicts(text string, judged []askJudged) (map[string]askVerdict, error) {
+// verdict that can be read stays due. An ask in progress waits on something
+// that is there (waitsOnSomething), or it is not done.
+func readVerdicts(text string, judged []askJudged, beside []string) (map[string]askVerdict, error) {
 	obj, ok := agent.JSONObject(text)
 	if !ok {
 		return nil, fmt.Errorf("the check's answer could not be read: %s", clipText(text, 200))
@@ -545,6 +546,7 @@ func readVerdicts(text string, judged []askJudged) (map[string]askVerdict, error
 	type entry struct {
 		Name    string `json:"name"`
 		Verdict string `json:"verdict"`
+		WaitsOn string `json:"waits_on"`
 		Reason  string `json:"reason"`
 	}
 	var v struct {
@@ -571,12 +573,55 @@ func readVerdicts(text string, judged []askJudged) (map[string]askVerdict, error
 			}
 			name = judged[i].rec.Name
 		}
-		out[name] = askVerdict{verdict: word, reason: strings.TrimSpace(e.Reason)}
+		v := askVerdict{verdict: word, reason: strings.TrimSpace(e.Reason)}
+		if word == verdictWaits && !waitsOnSomething(e.WaitsOn, beside) {
+			v = askVerdict{verdict: verdictNotDone, reason: waitsOnNothing + strings.TrimRight(v.reason, ". ") + ")"}
+		}
+		out[name] = v
 	}
 	if len(out) == 0 {
 		return nil, fmt.Errorf("the check's answer gave no verdict that can be read: %s", clipText(text, 200))
 	}
 	return out, nil
+}
+
+// An ask in progress waits on something, and the session goes back to it
+// when that brings it back (spec/DECISIONS.md item 455). Jae, 17 December
+// 2026, of a chat on a machine at home: "it was doing something but it
+// didn't finish its task. what's wrong with gnosh? fix it". After an hour of
+// work the model's reply said what it would do next, and the check found his
+// message in progress: waiting, with nothing running for it to wait on. On
+// that machine the session does not work on by itself (the awayAfter option
+// is off), so nothing ever came back to it; two of his messages there had
+// waited so for two days. The check now says what an ask in progress waits
+// on: a thing on the list of what runs beside the conversation, whose end or
+// news makes the ask due again (wakes.go), or "user", an answer the agent
+// asked them for. One that names neither waits on nothing, and is not done:
+// the agent is sent back to it and told how to wait for something outside
+// (a command in the background that waits for it), as a reply that says the
+// work goes on is held to it (goeson.go).
+
+// waitsOnNothing begins the reason given for an ask the check found in
+// progress that waits on nothing that is there: its own reason follows.
+const waitsOnNothing = "it is not waiting on anything: nothing running beside the conversation is named for it, and it asks no answer of the user (the check said: "
+
+// waitsOnSomething reports whether what the check says an ask in progress
+// waits on is there: the user, or a thing on the list of what runs beside
+// the conversation, by its first word.
+func waitsOnSomething(on string, beside []string) bool {
+	switch strings.ToLower(strings.Trim(strings.TrimSpace(on), "`\"'.")) {
+	case "user", "the user", "you":
+		return true
+	case "", "none", "nothing", "null":
+		return false
+	}
+	first := firstWord(on)
+	for _, b := range beside {
+		if first != "" && strings.EqualFold(first, firstWord(b)) {
+			return true
+		}
+	}
+	return false
 }
 
 // verdictWord reads a verdict as one of the four, or "".

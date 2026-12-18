@@ -103,19 +103,30 @@ func TestTypingPressesTheAsksAgain(t *testing.T) {
 // ask to be checked again.
 func TestAskVerdictsAreRead(t *testing.T) {
 	judged := []askJudged{{rec: askRecord{Name: "asked-fix-typo"}}, {rec: askRecord{Name: "asked-why-ci-red"}}}
-	got, err := readVerdicts(`Here: {"asks": [{"name": "asked-fix-typo", "verdict": "Not_Done", "reason": "no edit"}, {"name": "why ci red", "verdict": "answered", "reason": "it says why"}]}`, judged)
+	got, err := readVerdicts(`Here: {"asks": [{"name": "asked-fix-typo", "verdict": "Not_Done", "reason": "no edit"}, {"name": "why ci red", "verdict": "answered", "reason": "it says why"}]}`, judged, nil)
 	if err != nil || got["asked-fix-typo"] != (askVerdict{verdictNotDone, "no edit"}) || got["asked-why-ci-red"] != (askVerdict{verdictAnswered, "it says why"}) {
 		t.Errorf("two entries, one by name and one by place: %+v, %v", got, err)
 	}
-	got, err = readVerdicts(`{"name": "x", "verdict": "waiting", "reason": "the build runs"}`, judged[:1])
+	beside := []string{"bg2 (the build)"}
+	got, err = readVerdicts(`{"name": "x", "verdict": "waiting", "waits_on": "bg2", "reason": "the build runs"}`, judged[:1], beside)
 	if err != nil || got["asked-fix-typo"] != (askVerdict{verdictWaits, "the build runs"}) {
 		t.Errorf("one entry, without the list: %+v, %v", got, err)
 	}
-	got, err = readVerdicts(`{"asks": [{"name": "asked-fix-typo", "verdict": "maybe"}, {"name": "asked-why-ci-red", "verdict": "done", "reason": "shown"}]}`, judged)
+	got, err = readVerdicts(`{"asks": [{"name": "asked-fix-typo", "verdict": "maybe"}, {"name": "asked-why-ci-red", "verdict": "done", "reason": "shown"}]}`, judged, nil)
 	if err != nil || len(got) != 1 || got["asked-why-ci-red"].verdict != verdictDone {
 		t.Errorf("a verdict that is none of the four: %+v, %v", got, err)
 	}
-	if _, err := readVerdicts(`I think both are fine.`, judged); err == nil {
+	if _, err := readVerdicts(`I think both are fine.`, judged, nil); err == nil {
 		t.Error("an answer with no JSON was read")
+	}
+	// In progress, waiting on nothing that is there, is not done
+	// (spec/DECISIONS.md item 455); on the user, it is in progress.
+	got, err = readVerdicts(`{"asks": [{"name": "asked-fix-typo", "verdict": "in progress", "waits_on": "bg7", "reason": "the build runs."}, {"name": "asked-why-ci-red", "verdict": "in progress", "waits_on": "user", "reason": "it asked which job"}]}`, judged, beside)
+	if want := (askVerdict{verdictNotDone, waitsOnNothing + "the build runs)"}); err != nil || got["asked-fix-typo"] != want || got["asked-why-ci-red"] != (askVerdict{verdictWaits, "it asked which job"}) {
+		t.Errorf("in progress on what is not running, and on the user: %+v, %v", got, err)
+	}
+	got, err = readVerdicts(`{"asks": [{"name": "asked-fix-typo", "verdict": "in progress", "reason": "it will do it next"}]}`, judged[:1], beside)
+	if err != nil || got["asked-fix-typo"].verdict != verdictNotDone {
+		t.Errorf("in progress, naming nothing it waits on: %+v, %v", got, err)
 	}
 }

@@ -183,8 +183,14 @@ var budgets = map[string]int{
 	// change, which gnosh counts. Of ten invented conversations in which
 	// nobody had looked, two small models found nine done with the old
 	// wording; with this one they found seventeen of eighteen such messages
-	// rightly, and held no other message to the pictures.)
-	textAskCheck: 980,
+	// rightly, and held no other message to the pictures. Grew on 17
+	// December by what a message in progress waits on, item 455: a thing on
+	// the list of what runs beside the conversation, or the user, which gnosh
+	// holds against the list. Of sixteen invented cases, each judged twice
+	// by a small model, all 32 came out as wanted: six that waited on
+	// nothing not done, four on the job, schedule or download that runs,
+	// three on the user, and the rest as before.)
+	textAskCheck: 1040,
 	// (Sent with every look, on the side requests' own slot, where a
 	// server that keeps it reads it once. Grew by the session that only
 	// waits: 8 December 2026. On 13 December its own "next" gave way to
