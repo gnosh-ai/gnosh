@@ -9334,3 +9334,102 @@ or kept with the reason said (27).
     minute, the note's source, an old told message told again); the eighth,
     O_NOFOLLOW on the temporary file, was not, since O_EXCL already refuses
     a link there.
+
+457. **Two machines are set up to message each other by one command, gnosh
+    inbox pair, which carries each one's inbox key to the other over the
+    person's own ssh, on standard input, and sends a gnosh that has no
+    inbox nothing but gnosh --version.** Jae, 18 December 2026, after the
+    inbox (item 456) had been set up by hand between two machines of his,
+    wrongly twice that day: "yes and make sure it's secure and a solution
+    for everybody. audit it. is ssh the safest way?" The lines run by hand
+    were of the form `k=$(ssh A 'gnosh inbox key') && ssh B "gnosh inbox
+    allow A '$k' --write"`, which goes wrong two ways: what one machine
+    printed went into a command the other machine's shell reads, where a
+    quote in it would have been shell there; and on a gnosh of 1.10.0 or
+    before, `gnosh inbox key` with its output going elsewhere than a
+    terminal is no command but a prompt, so that machine's model answered
+    "inbox key", tried to run Bash, and its answer was taken for the key.
+    The rulings:
+    - *One command, both ways.* `gnosh inbox pair <host>` lets this
+      machine's inbox key in on the host under this machine's name, and the
+      host's in here under the host's. `gnosh inbox pair <host> <host>`,
+      from a third machine that reaches both, does the same between the two
+      and leaves the third out: its key is not made and its authorized_keys
+      not touched. A name is made of the machine's own name, or of the host
+      as typed (what comes after a user@, before the first dot, an address
+      whole), to the name rule of item 456; --as gives the first machine's
+      and --name the second's.
+    - *The person's own logins, held tight.* Each step is a login of the
+      system's ssh with the person's config, keys and agent, so that a key
+      that asks for a touch asks for it, and with options that hold whatever
+      the config says: keys alone, no password nor any other prompt of the
+      far machine's; a host key ssh knows already (StrictHostKeyChecking=yes:
+      a machine never reached by hand is not reached by pair); no
+      forwarding of any kind; no shared connection used or made; the
+      config's RemoteCommand and LocalCommand off; and the host after --, as
+      the host rule of item 456 takes it.
+    - *Nothing but --version first.* The gnosh on each host is found by a
+      fixed sh, on the PATH a login with no terminal gets and then in
+      ~/.local/bin, where a release is put, and asked `gnosh --version`
+      before anything else goes to any host. One older than 1.11.0, the
+      first release with the inbox, or one that is no release, is sent
+      nothing more, and nothing is changed on any machine.
+    - *A key travels on standard input alone.* The commands sent are fixed
+      text and names the name rule took, quoted with shellquote; nothing a
+      machine printed goes into a command. Each key is held, before it goes
+      anywhere, to be exactly what gnosh inbox key prints: one line, one
+      Ed25519 key with the inbox's comment, and nothing around it. Two
+      machines with one key are one machine, and are not paired.
+    - *What was done is said, and the first failure stops it.* The far
+      machine's own gnosh inbox allow --write lets a key in there; this
+      machine's line is made, and held against its file, before any machine
+      is changed, and added last. pair says what it added on each machine,
+      by the key's fingerprint, or that it was there already, and run again
+      it changes nothing. A failure stops it, saying what was done and what
+      was not; when one half is done, it says which, and that the same
+      command again finishes the other and leaves the first as it is.
+    Weighed against: the pipe by hand that README gave (two commands each
+    way, and on an old gnosh the pipe still hands "inbox key" to its
+    model); a key in the command, quoted (the quoting would be all that
+    stood between a machine's output and the other's shell); a code typed
+    on both machines, as devices pair over Bluetooth (it needs a way between
+    them other than the person's ssh, a port or a relay, which item 456 has
+    none of); a connection of pair's own that every step shares (one touch a
+    host instead of three, at the price of a connection that outlives the
+    command and the person's own sharing to step around); and the path of
+    the far gnosh, as one step printed it, put in the next step's command
+    (one machine's output in another command). On whether ssh is the
+    safest way: pair adds no way in, and uses only logins the person has
+    already; the way in stays item 456's.
+    What it costs: three logins of each host, so a key that asks for a
+    touch asks three times a host; a host ssh has not met is refused until
+    the person reaches it by hand; and every machine it reaches, and the one
+    it runs on, needs 1.11.0.
+    Not done: pair takes no line out; it finds the far gnosh on the PATH or
+    in ~/.local/bin only; and a host whose login prints something of its
+    own is refused, since its answers are no longer what gnosh printed.
+    Tests: internal/inbox/pair_test.go, with a stand-in ssh that runs each
+    command as the made-up machine's login shell would and this test
+    program as each machine's gnosh: both forms, both ways and nothing else,
+    the exact words and standard input of every login and no key in any
+    word, again changing nothing, the names; a release older than the inbox,
+    no release, another program, a login that prints, an escape: --version
+    alone and nothing changed, and with two hosts no key asked of the first
+    when the second is old; a host not there, refusing, or with no gnosh; a
+    key that is two, has options, is of another type or comment, has an
+    escape, is a model's answer, is nothing or too long, or is this
+    machine's own: nothing let in; a host that refuses its line, this
+    machine that would refuse its own, the second half failing on either
+    side, ssh lost once the line is there; words that are no pairing,
+    refused before ssh runs. sshd_linux_test.go with GNOSH_SSHD=1
+    (TestPairOverRealSSH): pair through a real sshd and the system's ssh
+    with a login key of the test's, each side then messaging the other with
+    its own inbox key through the line pair added, again changing nothing,
+    an old far gnosh asked --version alone, and the home of the account the
+    test runs as left as it was. Eleven guards were taken out one at a
+    time: ten were caught (the version's floor, no release taken, the key's
+    comment and its type, the key on standard input, the -- before the
+    host, the check of this machine's line before anything is changed, one
+    key for two machines, every host asked its version first, the host key
+    known); the eleventh, the host rule where the words are read, was not,
+    since the step that runs ssh holds the host to it again.

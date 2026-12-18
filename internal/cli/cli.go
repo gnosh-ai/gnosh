@@ -51,10 +51,11 @@ const (
 	// merge, log).
 	CmdImprove Command = "improve"
 	// CmdInbox is short messages between a person's machines
-	// (spec/DECISIONS.md item 456): Invocation.Args holds the words after
-	// `inbox` (none, which lists the messages that came; send, take,
-	// allow, key, senders), Invocation.From the sender `take` names, and
-	// Invocation.Write asks `allow` to add its line.
+	// (spec/DECISIONS.md items 456 and 457): Invocation.Args holds the
+	// words after `inbox` (none, which lists the messages that came; send,
+	// take, allow, pair, key, senders), Invocation.From the sender `take`
+	// names, Invocation.Write asks `allow` to add its line, and
+	// Invocation.As and Invocation.PairName are the names `pair` gives.
 	CmdInbox Command = "inbox"
 	// CmdPromptShow and the two after it are `gnosh prompt ...`: gnosh's
 	// texts to the model listed or printed, the folder of the person's own,
@@ -323,6 +324,13 @@ type Invocation struct {
 	// to authorized_keys instead of printing it.
 	From  string
 	Write bool
+	// As and PairName belong to `inbox pair`, as they were typed: the name
+	// the first machine of the pair is let in under on the second (this
+	// machine, or the first host when two are given), and the name the
+	// second is let in under on the first (the host, or the second host).
+	// "" means the name is made of the machine's own name or the host's.
+	As       string
+	PairName string
 	// MCPScope, MCPTransport, MCPEnv and MCPHeaders belong to `mcp`: where
 	// a server is kept ("local", "user" or "project"; "" when the command
 	// line did not say), how it is reached ("stdio" or "http"; "" means

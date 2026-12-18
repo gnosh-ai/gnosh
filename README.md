@@ -624,12 +624,39 @@ line as it comes, and tells the model before its next reply, as a message
 from that machine: information, and not your instruction. A message never
 starts a turn.
 
-To let one machine (call it `box2`) send to another (`desk`):
+To set two of your machines (call them `desk` and `box2`) up to send each
+other messages, run one command on one of them, with the other as your ssh
+config names it:
+
+```sh
+gnosh inbox pair box2                                # on desk: both ways
+gnosh inbox send box2 "the nightly backup is done"   # on desk
+gnosh inbox send desk "the restore test passed"      # on box2
+```
+
+From a third machine that reaches both, `gnosh inbox pair desk box2` pairs
+the two and leaves the third out. Each machine's inbox key is let in on the
+other under a name made of its own: this machine's name and the host's
+(`desk.local` makes `desk`, `jae@box2` makes `box2`), or what `--as` gives the
+first machine and `--name` the second. pair logs in to each host with your
+own ssh, by key alone and with no password, three times a host: a key that
+asks for a touch asks at each login. A host whose key your ssh does not
+know yet is not logged in to: ssh to it once by hand first, to see and
+accept its key. It first asks the gnosh there for its
+version, and goes no further with one older than 1.11.0, the first with the
+inbox: to an older gnosh, `gnosh inbox ...` is not a command but a prompt for
+its model. Each key travels on ssh's standard input, never inside a command,
+and must be exactly one inbox key, as `gnosh inbox key` prints it, before it
+goes anywhere. pair says what it added on each machine, by the key's
+fingerprint; it stops at the first step that fails, saying what was done and
+what was not; and run again it says "already" and changes nothing. Every
+machine it reaches, and the one it runs on, needs gnosh 1.11.0 or later.
+
+By hand, each direction is two steps, which pair takes for you:
 
 ```sh
 gnosh inbox key                         # on box2: its inbox key, made the first time
 gnosh inbox allow box2 '<that key>' --write   # on desk: let it in, as box2
-gnosh inbox send desk "the nightly backup is done"   # on box2
 ```
 
 To move the key from one machine to the other without copying it by hand,
@@ -640,7 +667,8 @@ the text would be read as shell there. On a gnosh older than the inbox,
 `gnosh inbox key` with its output going to a pipe is not a command but a
 prompt for the model, which answers it.
 
-`gnosh inbox allow` adds one line to `~/.ssh/authorized_keys`:
+`gnosh inbox allow`, and pair through it, adds one line to
+`~/.ssh/authorized_keys`:
 
 ```
 restrict,command="/home/you/.local/bin/gnosh inbox take --from box2" ssh-ed25519 AAAA... gnosh-inbox-from-box2

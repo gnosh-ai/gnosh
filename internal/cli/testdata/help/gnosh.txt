@@ -22,9 +22,9 @@ Commands
   improve [status|run|log|set]
                           gnosh's work on itself: its state, or a run now.
                           (Not built yet.)
-  inbox [send|allow|key|senders]
-                          Messages between your machines: list what came, or
-                          send one. (Not built yet.)
+  inbox [send|pair|allow|key|senders]
+                          Messages between your machines: list what came, send
+                          one, or pair two machines. (Not built yet.)
   prompt <command>        Read gnosh's own words to the model, and make any of
                           them yours. (Not built yet.)
   agents                  The sessions that run in the background, and those

@@ -17,59 +17,17 @@ import (
 
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/cli"
+	"github.com/gnosh-ai/gnosh/internal/shellquote"
 )
 
-// helperEnv marks the test program run as gnosh by an sshd's forced
-// command, and helperHome is the home folder it is to use.
-const (
-	helperEnv  = "INBOX_TEST_HELPER"
-	helperHome = "INBOX_TEST_HOME"
-)
-
-// TestInboxHelperProcess is not a test: it is gnosh, with the inbox, as
-// the line of a sender's key runs it, when the test program is started so
-// (helperEnv). The words after "--" are gnosh's; SSH_ORIGINAL_COMMAND, what
-// the sender asked for, is passed on, for gnosh to leave alone.
-func TestInboxHelperProcess(t *testing.T) {
-	if os.Getenv(helperEnv) != "1" {
-		t.Skip("run by the real-sshd test only")
-	}
-	at := slices.Index(os.Args, "--")
-	home := os.Getenv(helperHome)
-	code := app.Main(context.Background(), app.Options{
-		Args:   os.Args[at+1:],
-		Stdin:  os.Stdin,
-		Stdout: os.Stdout,
-		Stderr: os.Stderr,
-		Environ: []string{
-			"HOME=" + home,
-			"XDG_CONFIG_HOME=" + filepath.Join(home, ".config"),
-			"XDG_DATA_HOME=" + filepath.Join(home, ".local", "share"),
-			"XDG_CACHE_HOME=" + filepath.Join(home, ".cache"),
-			"PATH=" + os.Getenv("PATH"),
-			"SSH_ORIGINAL_COMMAND=" + os.Getenv("SSH_ORIGINAL_COMMAND"),
-		},
-		Cwd:      home,
-		Features: []app.Feature{New(Options{})},
-		Build:    cli.Build{Commit: "0123456789ab", Time: time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC)},
-		BuildID:  "test-build",
-	})
-	os.Exit(code)
-}
-
-// The inbox through a real sshd: the line gnosh inbox allow makes lets a
-// key leave a message and do nothing else, whatever its sender asks for (a
-// command, a terminal, a forwarded port); gnosh inbox send, with the key
-// gnosh inbox key made, reaches gnosh inbox take on the far side; and a key
-// that was not let in leaves nothing. It runs only with GNOSH_SSHD=1, where
-// sshd, ssh and ssh-keygen are installed; the sshd listens on 127.0.0.1
-// only, with keys made for the test.
-func TestInboxOverRealSSH(t *testing.T) {
+// needSSHD skips a test unless it is to go through a real sshd: with
+// GNOSH_SSHD=1, where sshd, ssh and ssh-keygen are installed.
+func needSSHD(t *testing.T) {
+	t.Helper()
 	if os.Getenv("GNOSH_SSHD") != "1" {
 		t.Skip("set GNOSH_SSHD=1 to send messages through a real sshd")
 	}
-	sshd := "/usr/sbin/sshd"
-	if _, err := os.Stat(sshd); err != nil {
+	if _, err := os.Stat("/usr/sbin/sshd"); err != nil {
 		t.Skip("no sshd")
 	}
 	for _, tool := range []string{"ssh", "ssh-keygen"} {
@@ -77,53 +35,46 @@ func TestInboxOverRealSSH(t *testing.T) {
 			t.Skip(tool + " is not installed")
 		}
 	}
+}
+
+// sshKey makes an Ed25519 key named name in dir, with no passphrase, and
+// returns its public half.
+func sshKey(t *testing.T, dir, name string) PublicKey {
+	t.Helper()
+	path := filepath.Join(dir, name)
+	if out, err := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name, "-f", path).CombinedOutput(); err != nil {
+		t.Fatalf("ssh-keygen: %v %s", err, out)
+	}
+	pub, _ := os.ReadFile(path + ".pub")
+	return mustParse(t, string(pub))
+}
+
+// startSSHD starts an sshd for a test, with its files in dir: it listens
+// on 127.0.0.1 alone, with a host key made for it, and reads the
+// authorized_keys files given. It returns its port, and the ssh config in
+// dir that names it box: a login as this account that knows the sshd's
+// host key alone, lends no agent, and, when identity is not "", logs in
+// with that key and no other.
+func startSSHD(t *testing.T, dir, identity string, authorized ...string) (port int, config string) {
+	t.Helper()
 	me, err := user.Current()
 	if err != nil {
 		t.Fatal(err)
 	}
-	self, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := t.TempDir()
 	at := func(name string) string { return filepath.Join(dir, name) }
-	write := func(name, content string, mode os.FileMode) {
+	write := func(name, content string) {
 		t.Helper()
-		if err := os.WriteFile(at(name), []byte(content), mode); err != nil {
+		if err := os.WriteFile(at(name), []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	keygen := func(name string) PublicKey {
-		t.Helper()
-		if out, err := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name, "-f", at(name)).CombinedOutput(); err != nil {
-			t.Fatalf("ssh-keygen: %v %s", err, out)
-		}
-		pub, _ := os.ReadFile(at(name + ".pub"))
-		return mustParse(t, string(pub))
-	}
-	keygen("host_key")
+	sshKey(t, dir, "host_key")
 	hostPub, _ := os.ReadFile(at("host_key.pub"))
-	box2Key := keygen("box2_key")
-	keygen("stranger_key")
-
-	// The far side's home, and the gnosh its lines run: this test program,
-	// as TestInboxHelperProcess.
-	farHome := at("far-home")
-	if err := os.MkdirAll(farHome, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	write("gnosh", fmt.Sprintf("#!/bin/sh\nexec env %s=1 %s=%s %s -test.run='^TestInboxHelperProcess$' -- \"$@\"\n", helperEnv, helperHome, farHome, self), 0o755)
-	line, err := KeyLine(at("gnosh"), "", "box2", box2Key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	write("authorized_keys", line+"\n", 0o600)
-
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	port := l.Addr().(*net.TCPAddr).Port
+	port = l.Addr().(*net.TCPAddr).Port
 	l.Close()
 	// Forwarding is allowed by the server as a whole: what refuses it to
 	// an inbox key is the line's restrict.
@@ -142,19 +93,23 @@ AllowTcpForwarding yes
 PermitTTY yes
 X11Forwarding no
 LogLevel ERROR
-`, port, at("host_key"), at("sshd.pid"), at("authorized_keys")), 0o600)
-	write("known_hosts", fmt.Sprintf("[127.0.0.1]:%d %s", port, hostPub), 0o600)
+`, port, at("host_key"), at("sshd.pid"), strings.Join(authorized, " ")))
+	write("known_hosts", fmt.Sprintf("[127.0.0.1]:%d %s", port, hostPub))
+	login := ""
+	if identity != "" {
+		login = fmt.Sprintf("  IdentityFile %s\n  IdentitiesOnly yes\n", identity)
+	}
 	write("ssh_config", fmt.Sprintf(`Host box
   HostName 127.0.0.1
   Port %d
   User %s
   IdentityAgent none
-  UserKnownHostsFile %s
+%s  UserKnownHostsFile %s
   StrictHostKeyChecking yes
   LogLevel ERROR
-`, port, me.Username, at("known_hosts")), 0o600)
+`, port, me.Username, login, at("known_hosts")))
 
-	server := exec.Command(sshd, "-D", "-e", "-f", at("sshd_config"))
+	server := exec.Command("/usr/sbin/sshd", "-D", "-e", "-f", at("sshd_config"))
 	var serverSaid strings.Builder
 	server.Stderr = &serverSaid
 	if err := server.Start(); err != nil {
@@ -177,13 +132,53 @@ LogLevel ERROR
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
+	return port, at("ssh_config")
+}
+
+// The inbox through a real sshd: the line gnosh inbox allow makes lets a
+// key leave a message and do nothing else, whatever its sender asks for (a
+// command, a terminal, a forwarded port); gnosh inbox send, with the key
+// gnosh inbox key made, reaches gnosh inbox take on the far side; and a key
+// that was not let in leaves nothing. It runs only with GNOSH_SSHD=1, where
+// sshd, ssh and ssh-keygen are installed; the sshd listens on 127.0.0.1
+// only, with keys made for the test.
+func TestInboxOverRealSSH(t *testing.T) {
+	needSSHD(t)
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	at := func(name string) string { return filepath.Join(dir, name) }
+	write := func(name, content string, mode os.FileMode) {
+		t.Helper()
+		if err := os.WriteFile(at(name), []byte(content), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	box2Key := sshKey(t, dir, "box2_key")
+	sshKey(t, dir, "stranger_key")
+
+	// The far side's home, and the gnosh its lines run: this test program,
+	// as TestInboxHelperProcess.
+	farHome := at("far-home")
+	if err := os.MkdirAll(farHome, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write("gnosh", fmt.Sprintf("#!/bin/sh\nexec env %s=1 %s=%s %s -test.run='^TestInboxHelperProcess$' -- \"$@\"\n", helperEnv, helperHome, farHome, self), 0o755)
+	line, err := KeyLine(at("gnosh"), "", "box2", box2Key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write("authorized_keys", line+"\n", 0o600)
+	port, config := startSSHD(t, dir, "", at("authorized_keys"))
 
 	far := Open(filepath.Join(farHome, ".local", "share", "gnosh"))
 	// ssh runs ssh with the test's config and key, the words given, and
 	// stdin; it returns the exit code and what was said.
 	ssh := func(key, stdin string, args ...string) (int, string, string) {
 		t.Helper()
-		all := append([]string{"-F", at("ssh_config"), "-i", at(key), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes"}, args...)
+		all := append([]string{"-F", config, "-i", at(key), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes"}, args...)
 		cmd := exec.Command("ssh", all...)
 		cmd.Stdin = strings.NewReader(stdin)
 		var out, errb strings.Builder
@@ -255,30 +250,168 @@ LogLevel ERROR
 	if added, err := AddLine(at("authorized_keys"), desk, "desk", mustParse(t, keyLine)); err != nil || !added {
 		t.Fatalf("AddLine: %v %v", added, err)
 	}
-	write("ssh-wrapper", fmt.Sprintf("#!/bin/sh\nexec ssh -F %s \"$@\"\n", at("ssh_config")), 0o755)
-	var nearOut, nearErr strings.Builder
-	code = app.Main(context.Background(), app.Options{
-		Args:   []string{"inbox", "send", "box", "hello", "over", "real", "ssh"},
-		Stdin:  strings.NewReader(""),
-		Stdout: &nearOut,
-		Stderr: &nearErr,
-		Environ: []string{
-			"HOME=" + nearHome,
-			"XDG_CONFIG_HOME=" + filepath.Join(nearHome, ".config"),
-			"XDG_DATA_HOME=" + filepath.Join(nearHome, ".local", "share"),
-			"XDG_CACHE_HOME=" + filepath.Join(nearHome, ".cache"),
-			"PATH=" + os.Getenv("PATH"),
-		},
-		Cwd:      dir,
-		Features: []app.Feature{New(Options{SSH: at("ssh-wrapper")})},
-		Build:    cli.Build{Commit: "0123456789ab", Time: time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC)},
-		BuildID:  "test-build",
-	})
-	if code != 0 || !strings.Contains(nearOut.String(), "Sent to box's inbox (19 bytes), kept there as ") {
-		t.Fatalf("gnosh inbox send: exit %d, %q, %q", code, nearOut.String(), nearErr.String())
+	write("ssh-wrapper", fmt.Sprintf("#!/bin/sh\nexec ssh -F %s \"$@\"\n", config), 0o755)
+	code, nearOut, nearErr := runAt(nearHome, Options{SSH: at("ssh-wrapper")}, "inbox", "send", "box", "hello", "over", "real", "ssh")
+	if code != 0 || !strings.Contains(nearOut, "Sent to box's inbox (19 bytes), kept there as ") {
+		t.Fatalf("gnosh inbox send: exit %d, %q, %q", code, nearOut, nearErr)
 	}
 	all := messages()
 	if last := all[len(all)-1]; last.From != "desk" || last.Text != "hello over real ssh" {
 		t.Errorf("the far inbox's last message is %+v, want desk's", last)
+	}
+}
+
+// runAt runs gnosh, with the inbox and the options given, in this test
+// program, as the person whose home is home: it returns the exit code and
+// what was printed on standard output and standard error.
+func runAt(home string, o Options, args ...string) (int, string, string) {
+	var out, errb strings.Builder
+	code := app.Main(context.Background(), app.Options{
+		Args:   args,
+		Stdin:  strings.NewReader(""),
+		Stdout: &out,
+		Stderr: &errb,
+		Environ: []string{
+			"HOME=" + home,
+			"XDG_CONFIG_HOME=" + filepath.Join(home, ".config"),
+			"XDG_DATA_HOME=" + filepath.Join(home, ".local", "share"),
+			"XDG_CACHE_HOME=" + filepath.Join(home, ".cache"),
+			"PATH=" + os.Getenv("PATH"),
+		},
+		Cwd:      home,
+		Features: []app.Feature{New(o)},
+		Build:    cli.Build{Commit: "0123456789ab", Time: time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC), Release: "1.11.0"},
+		BuildID:  "test-build",
+	})
+	return code, out.String(), errb.String()
+}
+
+// gnosh inbox pair through a real sshd and the system's ssh, logged in as
+// a person logs in, with a key of their own: this machine (near) and the
+// far side are paired; each then leaves the other a message with its own
+// inbox key, through the line pair added on the other; pair again changes
+// nothing; and a far gnosh older than the inbox is asked its version and
+// nothing more. The person's key logs in to a home of the test's own: its
+// line's command runs what was asked for with /bin/sh, with that home and
+// the far side's gnosh on the PATH, so that nothing pair does there reaches
+// the home of the account the test runs as, which is held as it was.
+func TestPairOverRealSSH(t *testing.T) {
+	needSSHD(t)
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	me, err := user.Current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ownKeys := filepath.Join(me.HomeDir, ".ssh", "authorized_keys")
+	ownKeysBefore, ownKeysErr := os.ReadFile(ownKeys)
+	ownInbox := filepath.Join(me.HomeDir, ".local", "share", "gnosh", "inbox")
+	_, ownInboxErr := os.Stat(ownInbox)
+
+	dir := t.TempDir()
+	at := func(name string) string { return filepath.Join(dir, name) }
+	write := func(path, content string, mode os.FileMode) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	login := sshKey(t, dir, "login_key")
+	farHome, nearHome := at("far-home"), at("near-home")
+	// Each side's gnosh is this test program, as TestInboxHelperProcess, in
+	// that side's home, as the release given; it writes down its words.
+	gnoshAt := func(path, home, release string) {
+		write(path, "#!/bin/sh\n"+
+			"printf '%s\\n' \"$*\" >> "+shellquote.Word(path+".ran")+"\n"+
+			"exec env "+helperEnv+"=1 "+helperHome+"="+shellquote.Word(home)+" "+helperRelease+"="+shellquote.Word(release)+" "+
+			helperGnosh+"="+shellquote.Word(path)+" "+shellquote.Word(self)+" -test.run='^TestInboxHelperProcess$' -- \"$@\"\n", 0o755)
+	}
+	farGnosh, nearGnosh := at("far-bin/gnosh"), at("near-bin/gnosh")
+	gnoshAt(farGnosh, farHome, "1.11.0")
+	gnoshAt(nearGnosh, nearHome, "1.11.0")
+	farKeys, nearKeys := filepath.Join(farHome, ".ssh", "authorized_keys"), filepath.Join(nearHome, ".ssh", "authorized_keys")
+	loginLine := `command="HOME=` + farHome + ` PATH=` + filepath.Dir(farGnosh) + `:/usr/bin:/bin exec /bin/sh -c \"$SSH_ORIGINAL_COMMAND\"" ` + login.Type + " " + login.Data + " login"
+	write(farKeys, loginLine+"\n", 0o600)
+	if err := os.MkdirAll(nearHome, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	_, config := startSSHD(t, dir, at("login_key"), farKeys, nearKeys)
+	wrapper := at("ssh-wrapper")
+	write(wrapper, fmt.Sprintf("#!/bin/sh\nexec ssh -F %s \"$@\"\n", config), 0o755)
+	inbox := func(home string) *Box { return Open(filepath.Join(home, ".local", "share", "gnosh")) }
+	keyOf := func(home string) PublicKey {
+		t.Helper()
+		data, err := os.ReadFile(inbox(home).KeyPath() + ".pub")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return mustParse(t, string(data))
+	}
+	files := func() string {
+		t.Helper()
+		far, _ := os.ReadFile(farKeys)
+		near, _ := os.ReadFile(nearKeys)
+		return string(far) + "--\n" + string(near)
+	}
+
+	pair := Options{SSH: wrapper, Gnosh: nearGnosh, Hostname: "near.example"}
+	code, out, said := runAt(nearHome, pair, "inbox", "pair", "box")
+	if code != 0 {
+		t.Fatalf("pair: exit %d\n%s\n%s", code, out, said)
+	}
+	nearKey, farKey := keyOf(nearHome), keyOf(farHome)
+	onFar, _ := KeyLine(farGnosh, "", "near", nearKey)
+	onNear, _ := KeyLine(nearGnosh, "", "box", farKey)
+	if got, want := files(), loginLine+"\n"+onFar+"\n--\n"+onNear+"\n"; got != want {
+		t.Errorf("the authorized_keys files are\n%s\nwant\n%s", got, want)
+	}
+	if !strings.Contains(out, "box runs gnosh 1.11.0 ("+farGnosh+").") || strings.Count(out, ": added to ") != 2 {
+		t.Errorf("pair said:\n%s", out)
+	}
+	if ran, _ := os.ReadFile(farGnosh + ".ran"); string(ran) != "--version\ninbox key\ninbox allow near - --write\n" {
+		t.Errorf("the far gnosh was run with %q", ran)
+	}
+
+	// Each leaves the other a message with its own inbox key.
+	code, out, said = runAt(nearHome, Options{SSH: wrapper}, "inbox", "send", "box", "hello from near")
+	if all, _, _ := inbox(farHome).List(); code != 0 || len(all) != 1 || all[0].From != "near" || all[0].Text != "hello from near" {
+		t.Errorf("near to far: exit %d, %q, %q; the far inbox holds %+v", code, out, said, all)
+	}
+	code, out, said = runAt(farHome, Options{SSH: wrapper}, "inbox", "send", "box", "hello from far")
+	if all, _, _ := inbox(nearHome).List(); code != 0 || len(all) != 1 || all[0].From != "box" || all[0].Text != "hello from far" {
+		t.Errorf("far to near: exit %d, %q, %q; the near inbox holds %+v", code, out, said, all)
+	}
+
+	// Again: nothing changes.
+	before := files()
+	code, out, said = runAt(nearHome, pair, "inbox", "pair", "box")
+	if code != 0 || !strings.Contains(out, "Nothing was changed: near and box were paired already.") || files() != before {
+		t.Errorf("pair again: exit %d\n%s\n%s", code, out, said)
+	}
+
+	// A far gnosh older than the inbox is asked its version, and nothing
+	// more.
+	os.Remove(farGnosh + ".ran")
+	gnoshAt(farGnosh, farHome, "1.10.0")
+	code, out, said = runAt(nearHome, pair, "inbox", "pair", "box")
+	if code == 0 || !strings.Contains(said, "is 1.10.0, and the inbox came in 1.11.0") || files() != before {
+		t.Errorf("pair with an old gnosh: exit %d\n%s\n%s", code, out, said)
+	}
+	if ran, _ := os.ReadFile(farGnosh + ".ran"); !slices.Equal(strings.Fields(string(ran)), []string{"--version"}) {
+		t.Errorf("the old gnosh was run with %q, want --version alone", ran)
+	}
+
+	// The home of the account the test runs as is as it was.
+	ownKeysAfter, err := os.ReadFile(ownKeys)
+	if string(ownKeysAfter) != string(ownKeysBefore) || (err == nil) != (ownKeysErr == nil) {
+		t.Errorf("%s changed", ownKeys)
+	}
+	if _, err := os.Stat(ownInbox); (err == nil) != (ownInboxErr == nil) {
+		t.Errorf("%s was made or taken away", ownInbox)
 	}
 }

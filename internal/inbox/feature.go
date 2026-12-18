@@ -34,6 +34,9 @@ type Options struct {
 	// Gnosh is the path the line gnosh inbox allow prints names; empty
 	// means this program's own.
 	Gnosh string
+	// Hostname is this machine's name, of which gnosh inbox pair makes the
+	// name it is let in under; empty means the one the system gives.
+	Hostname string
 	// Limits stand in for DefaultLimits when not zero.
 	Limits Limits
 	// Look is how often a session looks at the inbox; zero means
@@ -48,7 +51,7 @@ func New(o Options) app.Feature {
 	f := &feature{o: o}
 	return app.Feature{
 		Name:     "inbox",
-		Built:    []string{string(cli.CmdInbox), "inbox --from", "inbox --write"},
+		Built:    []string{string(cli.CmdInbox), "inbox --from", "inbox --write", "inbox --as", "inbox --name"},
 		Commands: []app.Command{{Command: cli.CmdInbox, Run: f.command}},
 		Session:  f.session,
 	}
@@ -56,10 +59,10 @@ func New(o Options) app.Feature {
 
 type feature struct{ o Options }
 
-// command is `gnosh inbox [send|take|allow|key|senders]`: the word after
-// inbox says which, and the words after it are that one's. A flag that
-// belongs to another of them is refused, so that --from is never taken
-// anywhere but in take.
+// command is `gnosh inbox [send|take|pair|allow|key|senders]`: the word
+// after inbox says which, and the words after it are that one's. A flag
+// that belongs to another of them is refused, so that --from is never
+// taken anywhere but in take.
 func (f *feature) command(ctx context.Context, c *app.CommandContext) int {
 	what := ""
 	if len(c.Invocation.Args) > 0 {
@@ -74,6 +77,10 @@ func (f *feature) command(ctx context.Context, c *app.CommandContext) int {
 		fmt.Fprintln(c.Stderr, "gnosh inbox: --write belongs to allow alone")
 		return cli.ExitFailure
 	}
+	if (c.Invocation.As != "" || c.Invocation.PairName != "") && what != "pair" {
+		fmt.Fprintln(c.Stderr, "gnosh inbox: --as and --name belong to pair alone")
+		return cli.ExitFailure
+	}
 	switch what {
 	case "", "list":
 		return f.list(ctx, c)
@@ -81,6 +88,8 @@ func (f *feature) command(ctx context.Context, c *app.CommandContext) int {
 		return f.send(ctx, c)
 	case "take":
 		return f.take(ctx, c)
+	case "pair":
+		return f.pair(ctx, c)
 	case "allow":
 		return f.allow(ctx, c)
 	case "key":
@@ -88,7 +97,7 @@ func (f *feature) command(ctx context.Context, c *app.CommandContext) int {
 	case "senders":
 		return f.senders(ctx, c)
 	}
-	fmt.Fprintf(c.Stderr, "gnosh inbox: %q is not one of send, take, allow, key, senders\n", app.PlainText(what))
+	fmt.Fprintf(c.Stderr, "gnosh inbox: %q is not one of send, take, pair, allow, key, senders\n", app.PlainText(what))
 	return cli.ExitFailure
 }
 
@@ -386,17 +395,7 @@ func (f *feature) allow(_ context.Context, c *app.CommandContext) int {
 	if err != nil {
 		return fail(c, "allow", err)
 	}
-	gnosh := f.o.Gnosh
-	if gnosh == "" {
-		if gnosh, err = os.Executable(); err != nil {
-			return fail(c, "allow", fmt.Errorf("this program's path is not known: %w", err))
-		}
-	}
-	data := ""
-	if c.Dirs.Home != "" && filepath.Clean(c.Dirs.State) != filepath.Join(c.Dirs.Home, ".local", "share", "gnosh") {
-		data = c.Dirs.State
-	}
-	line, err := KeyLine(gnosh, data, name, k)
+	line, err := f.keyLine(c, name, k)
 	if err != nil {
 		return fail(c, "allow", err)
 	}
@@ -405,10 +404,10 @@ func (f *feature) allow(_ context.Context, c *app.CommandContext) int {
 		fmt.Fprintf(c.Stderr, "This line, at the end of ~/.ssh/authorized_keys, lets the key %s leave messages here as %s, and do nothing else. --write adds it.\n", k.Fingerprint(), name)
 		return cli.ExitOK
 	}
-	if c.Dirs.Home == "" {
-		return fail(c, "allow", errors.New("the home folder is not known"))
+	path, err := authorizedKeys(c)
+	if err != nil {
+		return fail(c, "allow", err)
 	}
-	path := filepath.Join(c.Dirs.Home, ".ssh", "authorized_keys")
 	added, err := AddLine(path, line, name, k)
 	if err != nil {
 		return fail(c, "allow", err)
@@ -421,15 +420,42 @@ func (f *feature) allow(_ context.Context, c *app.CommandContext) int {
 	return cli.ExitOK
 }
 
+// keyLine is the line of authorized_keys that lets k leave messages here as
+// name (KeyLine): its command runs this program, or the gnosh the options
+// name, with gnosh's data folder when that is not where gnosh looks by
+// itself. gnosh inbox allow prints it, and it and gnosh inbox pair add it.
+func (f *feature) keyLine(c *app.CommandContext, name string, k PublicKey) (string, error) {
+	gnosh := f.o.Gnosh
+	if gnosh == "" {
+		var err error
+		if gnosh, err = os.Executable(); err != nil {
+			return "", fmt.Errorf("this program's path is not known: %w", err)
+		}
+	}
+	data := ""
+	if c.Dirs.Home != "" && filepath.Clean(c.Dirs.State) != filepath.Join(c.Dirs.Home, ".local", "share", "gnosh") {
+		data = c.Dirs.State
+	}
+	return KeyLine(gnosh, data, name, k)
+}
+
+// authorizedKeys is the path of the person's ~/.ssh/authorized_keys.
+func authorizedKeys(c *app.CommandContext) (string, error) {
+	if c.Dirs.Home == "" {
+		return "", errors.New("the home folder is not known")
+	}
+	return filepath.Join(c.Dirs.Home, ".ssh", "authorized_keys"), nil
+}
+
 // senders is `gnosh inbox senders`: the machines let in to send here.
 func (f *feature) senders(_ context.Context, c *app.CommandContext) int {
 	if !noWords(c, "senders") {
 		return cli.ExitFailure
 	}
-	if c.Dirs.Home == "" {
-		return fail(c, "senders", errors.New("the home folder is not known"))
+	path, err := authorizedKeys(c)
+	if err != nil {
+		return fail(c, "senders", err)
 	}
-	path := filepath.Join(c.Dirs.Home, ".ssh", "authorized_keys")
 	list, err := Senders(path)
 	if err != nil {
 		return fail(c, "senders", err)

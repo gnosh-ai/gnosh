@@ -29,6 +29,23 @@
 // key that already opens a login on the other machine could never be the
 // inbox's there.
 //
+// # Pairing
+//
+// gnosh inbox pair sets two machines up to send each other messages, so
+// that no key is copied around by hand (item 457): this machine and a host,
+// or, from a third machine that reaches both, two hosts. It logs in to each
+// host with the person's own ssh, by key alone, and runs fixed commands
+// there through /bin/sh, which finds gnosh on the PATH or in
+// ~/.local/bin: first gnosh --version, and nothing more where that gnosh is
+// older than the inbox (inboxSince) or no release, since to such a gnosh
+// the words gnosh inbox are a prompt for its model; then gnosh inbox key,
+// whose answer must be exactly one inbox key (inboxKey); then gnosh inbox
+// allow <name> - --write, with the other machine's key on its standard
+// input. No key is ever in a command line, and nothing a machine printed
+// goes into a command another machine's shell reads. It stops at the first
+// step that fails, saying what was done and what was not; run again, it
+// finds every line in place and changes nothing.
+//
 // # What a message may be, and how many
 //
 // A message is UTF-8 text of 16 KiB at most, with no control character

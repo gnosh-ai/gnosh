@@ -294,21 +294,9 @@ func readAuthLines(path string) ([]authLine, error) {
 // file 0600, when they are not there; a file that is a link is not written
 // through.
 func AddLine(path, line, name string, k PublicKey) (added bool, err error) {
-	lines, err := readAuthLines(path)
-	if err != nil {
+	present, err := hasLine(path, line, name, k)
+	if err != nil || present {
 		return false, err
-	}
-	for _, l := range lines {
-		if l.key.Type != k.Type || l.key.Data != k.Data {
-			continue
-		}
-		if l.text == line {
-			return false, nil
-		}
-		if l.sender == name {
-			return false, fmt.Errorf("line %d of %s already lets this key in as %s, with another command (%s): take that line out, and run this again", l.n, path, name, oneLine(l.command, 200))
-		}
-		return false, fmt.Errorf("line %d of %s already holds this key: sshd takes the first line of a key, so a line for the inbox after it would never be used. The inbox wants a key of its own: gnosh inbox key, on the machine that sends, makes one", l.n, path)
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return false, err
@@ -339,6 +327,59 @@ func AddLine(path, line, name string, k PublicKey) (added bool, err error) {
 		return false, err
 	}
 	return true, f.Sync()
+}
+
+// hasLine reports whether the authorized_keys file at path holds line
+// already, and refuses as AddLine does when another line holds its key. It
+// writes nothing: AddLine asks it first, and gnosh inbox pair asks it
+// before any machine is changed, for the line it will add here last.
+func hasLine(path, line, name string, k PublicKey) (bool, error) {
+	lines, err := readAuthLines(path)
+	if err != nil {
+		return false, err
+	}
+	for _, l := range lines {
+		if l.key.Type != k.Type || l.key.Data != k.Data {
+			continue
+		}
+		if l.text == line {
+			return true, nil
+		}
+		if l.sender == name {
+			return false, fmt.Errorf("line %d of %s already lets this key in as %s, with another command (%s): take that line out, and run this again", l.n, path, name, oneLine(l.command, 200))
+		}
+		return false, fmt.Errorf("line %d of %s already holds this key: sshd takes the first line of a key, so a line for the inbox after it would never be used. The inbox wants a key of its own: gnosh inbox key, on the machine that sends, makes one", l.n, path)
+	}
+	return false, nil
+}
+
+// inboxKey reads an inbox key as gnosh inbox key prints it, and nothing
+// else: one line, with one line end after it at most, holding an Ed25519
+// key (ParsePublicKey) with the comment an inbox key is made with
+// (keyComment), and nothing before, between or after. It is how gnosh
+// inbox pair holds every key before it goes anywhere: a key with options,
+// a second key, a key of another type or with another comment (the
+// person's own login key, say), or anything a machine printed around it is
+// refused, with what was wrong.
+func inboxKey(text string) (PublicKey, error) {
+	line := strings.TrimSuffix(text, "\n")
+	switch {
+	case strings.TrimSpace(line) == "":
+		return PublicKey{}, errors.New("nothing was printed")
+	case strings.Contains(line, "\n"):
+		return PublicKey{}, fmt.Errorf("%d lines were printed, and an inbox key is one", strings.Count(line, "\n")+1)
+	}
+	k, err := ParsePublicKey(line)
+	if err != nil {
+		return PublicKey{}, err
+	}
+	if k.Type != "ssh-ed25519" {
+		return PublicKey{}, fmt.Errorf("it is a key of the type %s, and an inbox key is an Ed25519 key (ssh-ed25519)", k.Type)
+	}
+	if line != k.Type+" "+k.Data+" "+keyComment {
+		return PublicKey{}, fmt.Errorf("it is not written as gnosh inbox key writes an inbox key, the type, the key and %s, with one blank between them (%s)", keyComment, oneLine(line, 120))
+	}
+	return k, nil
 }
 
 // Sender is a machine let in to send to this inbox: a line of

@@ -1351,6 +1351,26 @@ and that every session that runs is told it once; keeping it apart from the
 run inbox; one command whose words the feature reads; and the tests, one of
 them through a real sshd.
 
+Later on 18 December 2026, after the inbox had been set up by hand between
+two machines of his, wrongly twice (one machine's output put inside the other
+machine's command, and an older gnosh's model answering `gnosh inbox key`):
+
+> yes and make sure it's secure and a solution for everybody. audit it. is ssh the safest way?
+
+Set: `gnosh inbox pair`, one command that sets two machines up to message each
+other, both ways, this machine and a host or two hosts from a third
+(`spec/DECISIONS.md` item 457). His: that it be secure, and a solution for
+everybody. Claude's own, from the brief of the session that coordinated the
+work: keys on standard input alone, every key checked to be one inbox key,
+the gate on the far gnosh's version (1.11.0), the fixed sh that finds gnosh
+there, the person's own ssh with forwarding and shared connections off and
+keys alone, stopping at the first failure and saying what was done. Claude's
+own beyond the brief: the names made of the machine's own name and of the
+host, with --as and --name; a known host key required; this machine's line
+checked against its file before any machine is changed; one key for two
+machines refused; the wording; and the tests, one of them through a real
+sshd and the system's ssh.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude
