@@ -588,7 +588,7 @@ func TestASessionHearsAMessageAndIsNotWokenByIt(t *testing.T) {
 	if r := w.runWith(o); r.code != 0 {
 		t.Fatalf("the session: %d\n%s\n%s", r.code, r.out, r.err)
 	}
-	for _, want := range []string{`<inbox-message id="`, `from="box2"`, "the nightly backup is done: ~/backups/today.tar", "It comes from another machine."} {
+	for _, want := range []string{`<inbox-message-`, `from="box2"`, "the nightly backup is done: ~/backups/today.tar", "It comes from another machine."} {
 		if !strings.Contains(told, want) {
 			t.Errorf("the request does not hold %q:\n%s", want, told)
 		}

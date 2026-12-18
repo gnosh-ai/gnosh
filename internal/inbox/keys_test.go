@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	gtext "github.com/gnosh-ai/gnosh/internal/text"
 )
 
 // testKey is a made-up Ed25519 public key, as a .pub file's line.
@@ -267,7 +269,7 @@ func FuzzParseAuthLine(f *testing.F) {
 
 // FuzzCheckText holds every text CheckText takes to what a message may be.
 func FuzzCheckText(f *testing.F) {
-	for _, s := range []string{"hello", "a\nb", "\x1b[2J", ch(0x202e), "é"} {
+	for _, s := range []string{"hello", "a\nb", "\x1b[2J", ch(0x202e), "é", "a" + ch(0xe0041), ch(0x1F469) + ch(0x200D) + ch(0x1F4BB)} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
@@ -281,6 +283,9 @@ func FuzzCheckText(f *testing.F) {
 			if r < 0x20 && r != '\n' && r != '\t' || r == 0x7f || r >= 0x80 && r < 0xa0 || r >= 0x202a && r <= 0x202e {
 				t.Errorf("took %q with %U", s, r)
 			}
+		}
+		if clean, found := gtext.CleanInvisible(s); found.Removed > 0 || found.Hiding || clean != s {
+			t.Errorf("took %q, which holds characters a terminal draws as nothing", s)
 		}
 	})
 }

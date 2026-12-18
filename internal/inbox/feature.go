@@ -187,7 +187,7 @@ func Listing(b *Box, told int) (string, error) {
 		}
 		fmt.Fprintf(&w, "\n%s  from %s%s\n", m.At.Local().Format("Jan 2 15:04:05 MST"), m.From, state)
 		for _, line := range strings.Split(strings.TrimRight(m.Text, "\n"), "\n") {
-			fmt.Fprintf(&w, "    %s\n", app.PlainText(line))
+			fmt.Fprintf(&w, "    %s\n", shown(line))
 		}
 	}
 	if skipped > 0 {

@@ -177,7 +177,7 @@ func (c *chat) beforeRequest(context.Context, agent.RequestInfo) ([]agent.Part, 
 // toldRule finds the messages a stored note tells, by the id of each
 // block. A message's own words cannot hold a block's start: its < is
 // written as an entity.
-var toldRule = regexp.MustCompile(`<inbox-message id="([0-9]{20}-[a-z0-9][a-z0-9-]{0,31}-[0-9a-f]{8})"`)
+var toldRule = regexp.MustCompile(`<inbox-message-[0-9a-f]{8} id="([0-9]{20}-[a-z0-9][a-z0-9-]{0,31}-[0-9a-f]{8})"`)
 
 // afterStored is told of every entry the session stores. A note of the
 // inbox's is in the file now: the messages it tells are told, and move

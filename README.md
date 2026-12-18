@@ -690,7 +690,9 @@ side says on its standard error is shown as its words, with whatever would act
 on a terminal written as escapes.
 
 A message is UTF-8 text of 16 KiB at most, with no control characters but
-line ends and tabs. A machine may send 10 a minute and 60 an hour; an inbox
+line ends and tabs, and none a terminal draws as nothing (zero-width
+characters, Unicode tag characters and the like, which could spell words you
+never see but the model reads). A machine may send 10 a minute and 60 an hour; an inbox
 keeps 500 messages and 4 MiB, and makes room by dropping the oldest a session
 was told. Each message is a file only you can read, in the `inbox` folder of
 gnosh's data folder (`~/.local/share/gnosh/inbox`). `gnosh inbox`, and

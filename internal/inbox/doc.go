@@ -56,8 +56,15 @@
 // # What a message may be, and how many
 //
 // A message is UTF-8 text of 16 KiB at most, with no control character
-// but the line end and the tab, and none of the marks that turn the order
-// text is drawn in (app.ActsOnTerminal). A sender may leave 10 a minute
+// but the line end and the tab, none of the marks that turn the order
+// text is drawn in (app.ActsOnTerminal), and none that a terminal draws
+// as nothing (text.CleanInvisible, the rule a person's own prompt is
+// cleaned by): tag characters and zero-width ones could spell words the
+// person never sees and the model reads. Wherever a message is shown, to
+// the person or the model, such characters are written as their code
+// points (text.ShowInvisible), and the model is given each message in a
+// block named with the message's own random part (prompt.InboxBlock),
+// which its sender could not know. A sender may leave 10 a minute
 // and 60 an hour, and the inbox keeps 500 messages and 4 MiB at most: the
 // oldest messages a session was told make room first, and a message that
 // would need the room of one no session was told is refused. A refusal is

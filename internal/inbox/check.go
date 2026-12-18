@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/gnosh-ai/gnosh/internal/app"
+	"github.com/gnosh-ai/gnosh/internal/text"
 )
 
 // MaxText is the most bytes one message may hold.
@@ -30,26 +31,41 @@ func CheckName(name string) error {
 // CheckText says what is wrong with text as a message, or nil: a message
 // is UTF-8 text of MaxText bytes at most, not blank, with no character
 // that would act on a terminal or turn the order text is drawn in, but the
-// line end and the tab.
-func CheckText(text string) error {
-	if len(text) > MaxText {
-		return fmt.Errorf("the message is %d bytes, and one may be %d (16 KiB) at most", len(text), MaxText)
+// line end and the tab, and none that a terminal draws as nothing
+// (text.CleanInvisible, the rule a person's own prompt is cleaned by): tag
+// characters, zero-width characters, stray variation selectors, the soft
+// hyphen and the like can spell words the person reading the message
+// never sees and the model reads.
+func CheckText(t string) error {
+	if len(t) > MaxText {
+		return fmt.Errorf("the message is %d bytes, and one may be %d (16 KiB) at most", len(t), MaxText)
 	}
-	if strings.TrimSpace(text) == "" {
+	if strings.TrimSpace(t) == "" {
 		return errors.New("the message is empty")
 	}
-	for i := 0; i < len(text); {
-		r, size := utf8.DecodeRuneInString(text[i:])
+	for i := 0; i < len(t); {
+		r, size := utf8.DecodeRuneInString(t[i:])
 		if r == utf8.RuneError && size == 1 {
-			return fmt.Errorf("the message is not UTF-8 text: byte %d is \\x%02x", i, text[i])
+			return fmt.Errorf("the message is not UTF-8 text: byte %d is \\x%02x", i, t[i])
 		}
 		if app.ActsOnTerminal(r) {
 			return fmt.Errorf("the message holds %s at byte %d: a message is text with no control characters but line ends and tabs", app.PlainText(string(r)), i)
 		}
 		i += size
 	}
+	if clean, found := text.CleanInvisible(t); found.Removed > 0 || found.Hiding || clean != t {
+		shown := invisibleRule.FindAllString(text.ShowInvisible(t), 4)
+		if len(shown) == 4 {
+			shown[3] = "…"
+		}
+		return fmt.Errorf("the message holds %d %s a terminal draws as nothing (%s), which can spell words the person who reads it never sees", found.Removed, plural(found.Removed, "character", "characters"), strings.Join(shown, " "))
+	}
 	return nil
 }
+
+// invisibleRule finds a character text.ShowInvisible wrote as its code
+// point.
+var invisibleRule = regexp.MustCompile(`<U\+[0-9A-F]{4,6}>`)
 
 // Normal makes text that is meant as a message plain: line ends written
 // \r\n or \r become \n, as an editor on another system may have written
@@ -85,8 +101,13 @@ func clipBytes(s string, n int) string {
 }
 
 // oneLine is s in one line of at most n bytes: every run of blanks and
-// line ends is one space, and whatever would act on a terminal is written
-// as its escape.
+// line ends is one space, and the rest as shown writes it.
 func oneLine(s string, n int) string {
-	return app.PlainText(clipBytes(strings.Join(strings.Fields(s), " "), n))
+	return shown(clipBytes(strings.Join(strings.Fields(s), " "), n))
 }
+
+// shown is text that came from outside gnosh, as a person is shown it:
+// what a terminal draws as nothing written as its code point, <U+E0041>
+// (text.ShowInvisible), and whatever would act on a terminal as its
+// escape (app.PlainText).
+func shown(s string) string { return app.PlainText(text.ShowInvisible(s)) }

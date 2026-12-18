@@ -1,10 +1,14 @@
 package prompt
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"strconv"
 	"strings"
 	"time"
+
+	gtext "github.com/gnosh-ai/gnosh/internal/text"
 )
 
 // A value put into a text is cut when it is longer than its kind allows,
@@ -683,9 +687,22 @@ type InboxNews struct {
 	Text string
 }
 
-// inboxTag is the name of the block a message from another machine is
+// inboxTag begins the name of the block a message from another machine is
 // given in.
 const inboxTag = "inbox-message"
+
+// InboxBlock is the name of the block the message id is given in: the
+// inbox's tag and the eight hexadecimal digits that end the id, which the
+// inbox chose at random as it kept the message. Whoever wrote the message
+// could not know them, so nothing in it can close its block by name, even
+// in brackets that only look like < and >.
+func InboxBlock(id string) string {
+	if i := strings.LastIndexByte(id, '-'); i >= 0 && len(id)-i-1 == 8 && strings.Trim(id[i+1:], "0123456789abcdef") == "" {
+		return inboxTag + "-" + id[i+1:]
+	}
+	sum := sha256.Sum256([]byte(id))
+	return inboxTag + "-" + hex.EncodeToString(sum[:4])
+}
 
 // inboxText makes a message harmless inside its block: what could start or
 // end a tag is written as an entity, so that nothing in it can close the
@@ -703,12 +720,13 @@ var inboxAttr = strings.NewReplacer("&", "&amp;", `"`, "&quot;", "<", "&lt;", ">
 // could drop a word said once.
 func (s *Set) InboxMessage(m InboxNews) string {
 	at := m.At.UTC()
-	vals := values{"from": oneLine(m.From, maxName), "at": at.Format("2006-01-02 15:04 UTC")}
+	block := InboxBlock(m.ID)
+	vals := values{"from": oneLine(m.From, maxName), "at": at.Format("2006-01-02 15:04 UTC"), "block": block}
 	var b strings.Builder
 	b.WriteString(s.fill(textInboxMessage, vals))
-	fmt.Fprintf(&b, "\n<%s id=\"%s\" from=\"%s\" at=\"%s\">\n", inboxTag, inboxAttr.Replace(clip(m.ID, maxName)), inboxAttr.Replace(clip(m.From, maxName)), at.Format(time.RFC3339))
-	b.WriteString(inboxText.Replace(clip(Lines(m.Text), maxBlock)))
-	b.WriteString("\n</" + inboxTag + ">")
+	fmt.Fprintf(&b, "\n<%s id=\"%s\" from=\"%s\" at=\"%s\">\n", block, inboxAttr.Replace(clip(m.ID, maxName)), inboxAttr.Replace(clip(m.From, maxName)), at.Format(time.RFC3339))
+	b.WriteString(inboxText.Replace(clip(gtext.ShowInvisible(Lines(m.Text)), maxBlock)))
+	b.WriteString("\n</" + block + ">")
 	return b.String()
 }
 

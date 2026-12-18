@@ -369,3 +369,18 @@ func TestVisible(t *testing.T) {
 		}
 	}
 }
+
+// ActsOnTerminal, the one rule a feature escapes and refuses what comes
+// from outside by (PlainText), holds every mark that turns text around
+// that visible and the ui hold, the Arabic letter mark among them (the
+// inbox audit of 2026-12-18).
+func TestActsOnTerminalHoldsEveryMarkThatTurnsText(t *testing.T) {
+	for r := rune(0); r <= 0x10FFFF; r++ {
+		if turnsText(r) && !ActsOnTerminal(r) {
+			t.Errorf("ActsOnTerminal(%U) is false, and %U turns text around", r, r)
+		}
+	}
+	if got := PlainText("a\u061cb"); got != `a\u061cb` {
+		t.Errorf("PlainText of the Arabic letter mark = %q", got)
+	}
+}
