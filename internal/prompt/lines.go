@@ -668,6 +668,50 @@ func (s *Set) MonitorLines(n MonitorNews) string {
 	return s.fill(textMonitorLines, vals)
 }
 
+// InboxNews is a message that came to this machine's inbox from another
+// machine (spec/DECISIONS.md item 456).
+type InboxNews struct {
+	// ID names the message in the inbox: what the block's id says, by
+	// which gnosh knows the message was told once the block is stored.
+	ID string
+	// From is the machine it came from, by the name the line of that
+	// machine's key gives it here.
+	From string
+	// At is when it came, by this machine's clock.
+	At time.Time
+	// Text is the message as it came.
+	Text string
+}
+
+// inboxTag is the name of the block a message from another machine is
+// given in.
+const inboxTag = "inbox-message"
+
+// inboxText makes a message harmless inside its block: what could start or
+// end a tag is written as an entity, so that nothing in it can close the
+// block, open another, or read as gnosh's own words.
+var inboxText = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
+
+// inboxAttr makes a value harmless inside a quoted attribute of the block,
+// on one line.
+var inboxAttr = strings.NewReplacer("&", "&amp;", `"`, "&quot;", "<", "&lt;", ">", "&gt;", "\n", " ", "\r", " ")
+
+// InboxMessage returns what a session is told of a message from another
+// machine: gnosh's line on what it is and that it asks nothing of the
+// session, and then the message in a block of its own. Nobody typed it, and
+// the line says so with every message, since a summary of the conversation
+// could drop a word said once.
+func (s *Set) InboxMessage(m InboxNews) string {
+	at := m.At.UTC()
+	vals := values{"from": oneLine(m.From, maxName), "at": at.Format("2006-01-02 15:04 UTC")}
+	var b strings.Builder
+	b.WriteString(s.fill(textInboxMessage, vals))
+	fmt.Fprintf(&b, "\n<%s id=\"%s\" from=\"%s\" at=\"%s\">\n", inboxTag, inboxAttr.Replace(clip(m.ID, maxName)), inboxAttr.Replace(clip(m.From, maxName)), at.Format(time.RFC3339))
+	b.WriteString(inboxText.Replace(clip(Lines(m.Text), maxBlock)))
+	b.WriteString("\n</" + inboxTag + ">")
+	return b.String()
+}
+
 // AgentState says how a background sub-agent ended.
 type AgentState int
 

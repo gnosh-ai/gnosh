@@ -154,7 +154,7 @@ func TestGuideNamesWhatThereIs(t *testing.T) {
 			commands[a] = true
 		}
 	}
-	for _, c := range []string{"mem", "goal", "deliverables", "improve"} {
+	for _, c := range []string{"mem", "goal", "deliverables", "improve", "inbox"} {
 		commands[c] = true // the features' own, whose tests run them
 	}
 	settings := map[string]bool{}
@@ -189,12 +189,12 @@ func TestGuideNamesWhatThereIs(t *testing.T) {
 				}
 			}
 			if line, ok := strings.CutPrefix(code, "gnosh "); ok {
-				args := strings.Fields(strings.NewReplacer(`"…"`, "x", "<name>", "x").Replace(line))
+				args := strings.Fields(strings.NewReplacer(`"…"`, "x", "<name>", "x", "<host>", "x", "<key>", "x").Replace(line))
 				table, err := (&program{}).buildTable()
 				if err != nil {
 					t.Fatal(err)
 				}
-				for _, n := range []string{"mem", "improve"} {
+				for _, n := range []string{"mem", "improve", "inbox", "inbox --from", "inbox --write"} {
 					if err := table.SetStatus(n, cli.Built); err != nil { // the features' own
 						t.Fatal(err)
 					}

@@ -1,0 +1,85 @@
+// Package inbox is short messages between a person's machines
+// (spec/DECISIONS.md item 456): every machine that runs gnosh has an inbox,
+// another of the person's machines leaves a message in it over ssh, and a
+// gnosh session that runs there is told the message before its next reply,
+// as a message from the machine that sent it and never as the person's
+// words.
+//
+// Jae, 18 December 2026, of the inbox one of his machines had built for
+// itself as a program apart from gnosh, which only that machine had: "why
+// doesn't [a machine of his] have it? it should be part of gnosh. and of
+// course it should be secure..."
+//
+// # The way in
+//
+// There is no port of its own. A message comes over ssh, from a key that
+// the person let in with one line of ~/.ssh/authorized_keys, which gnosh
+// inbox allow prints:
+//
+//	restrict,command="/home/u/.local/bin/gnosh inbox take --from box2" ssh-ed25519 AAAA... gnosh-inbox-from-box2
+//
+// sshd runs that command whatever the other side asked to run, and restrict
+// takes away the terminal and every forwarding: the key can do nothing on
+// this machine but leave a message. The sender's name comes from the line,
+// never from the message, and SSH_ORIGINAL_COMMAND, what the sender asked
+// for, is not read. To let a machine in no more, its line is taken out.
+//
+// A sender logs in with a key of its own for the inbox (gnosh inbox key),
+// kept in gnosh's data folder: sshd takes the first line of a key, so a
+// key that already opens a login on the other machine could never be the
+// inbox's there.
+//
+// # What a message may be, and how many
+//
+// A message is UTF-8 text of 16 KiB at most, with no control character
+// but the line end and the tab, and none of the marks that turn the order
+// text is drawn in (app.ActsOnTerminal). A sender may leave 10 a minute
+// and 60 an hour, and the inbox keeps 500 messages and 4 MiB at most: the
+// oldest messages a session was told make room first, and a message that
+// would need the room of one no session was told is refused. A refusal is
+// a line on the sender's standard error and an exit code that is not
+// zero. The message is read from standard input within 30 seconds.
+//
+// # On disk
+//
+// The inbox is the folder inbox in gnosh's data folder, which only its
+// person can open (0700): new holds the messages no session was told yet,
+// read the ones some session was, tmp what is being written, and key and
+// key.pub this machine's key for sending. A message is a file of its own
+// (0600), named by the time it came, its sender and a random part, so that
+// the names sort as the messages came. It is written in tmp, with
+// O_EXCL and O_NOFOLLOW, and renamed into new once whole, under a lock that
+// keeps two takes from counting the same room. A folder that is a link, or
+// another account's, is refused; one that others may open is made the
+// person's alone. A file in the inbox that is not a plain file is never
+// read.
+//
+// # In a session
+//
+// A session a person attends looks at the inbox every two seconds and
+// before each request. Each message it has not seen is shown to the person
+// in one line as it comes, and told to the model before the next request
+// (a BeforeRequest moment, as a skill that came is told: item 418): gnosh's
+// line that it is a message from another machine, information and no
+// order of the user's, and then the message in a block of its own
+// (prompt.InboxMessage). A message never starts a turn. It counts as told,
+// and moves from new to read, once the request's note that holds it is in
+// the session's file (an AfterStored moment): a turn stopped before its
+// request stores nothing, and the message goes with the next. A session
+// tells the messages in new, and those in read that came after it began to
+// look, so every session that runs when a message comes is told it once,
+// and one that comes while none runs is told by the next to start. One
+// request takes 16 KiB of messages and eight at most; the rest go with the
+// requests after it.
+//
+// # The run inbox
+//
+// gnosh has one other inbox: the words a person types to a run in the
+// background from the agent view (internal/app, runasks.go). That one
+// carries the person's own words, which become prompts of theirs; this one
+// carries another machine's, which become information and never a prompt.
+// They share their shape (a file to a message, named by its time, written
+// whole and then moved, read by a look every second or two) and not their
+// road: words from another machine on the road that treats words as the
+// person's would be the one thing this package must never do.
+package inbox

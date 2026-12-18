@@ -314,6 +314,12 @@ func Default() *Table {
 	sessionJSON := t.add(&flag{names: "--json", id: "session --json", pri: 1,
 		help: "Print JSON instead of text.",
 		set:  func(i *Invocation, _ flagValue) { i.JSON = true }})
+	inboxFrom := t.add(&flag{names: "--from", id: "inbox --from", kind: kindText, arg: "name", pri: 1,
+		help: "With take: the machine the message comes from, small letters, digits and dashes, 32 at most. The line of that machine's key in authorized_keys names it; nothing the message says does.",
+		set:  func(i *Invocation, v flagValue) { i.From = v.text }})
+	inboxWrite := t.add(&flag{names: "--write", id: "inbox --write", pri: 1,
+		help: "With allow: add the line to ~/.ssh/authorized_keys, unless it is there already, instead of printing it.",
+		set:  func(i *Invocation, _ flagValue) { i.Write = true }})
 	promptForce := t.add(&flag{names: "--force", id: "prompt export --force", pri: 1,
 		help: "Write over a file of that name that is there already.",
 		set:  func(i *Invocation, _ flagValue) { i.Force = true }})
@@ -413,6 +419,17 @@ func Default() *Table {
 		flags:   []*flag{help},
 		summary: "gnosh's work on itself: its state, or a run now.",
 		about:   "With nothing after it, or status, says whether gnosh's work on itself is on, when it last ran and what its audits spent today. run does a run now: a fix proposed by this machine's own model, then the open improve pull requests audited and merged where this machine may. propose and merge do one part. log lists the last runs. set saves improve options as key=value, a list as a,b,c, as /config does. It is set with the improve options of gnosh.json (spec/DECISIONS.md item 443)."})
+
+	t.command(root, &command{name: "inbox", cmd: CmdInbox, pri: 1, maxArgs: -1,
+		argsUsage: "[send|take|allow|key|senders] [arguments...]", argsShort: "[send|allow|key|senders]",
+		passes: true, dashHint: "a message that begins with a dash goes after --, or on standard input", dashIsStdin: true,
+		flags:   []*flag{inboxFrom, inboxWrite, help},
+		summary: "Messages between your machines: list what came, or send one.",
+		about: "With nothing after it, lists the messages that came to this machine, the newest last. A gnosh session that runs here is told each message before its next reply, as a message from the machine that sent it and never as your words, and shows you a line as it comes (spec/DECISIONS.md item 456). " +
+			"send <host> sends one, the words after the host or else standard input: text of 16 KiB at most, with no control characters but line ends and tabs. It goes with ssh -T to the host as your ssh config names it, logged in with this machine's inbox key, and gnosh inbox take there takes it in. " +
+			"take --from <name> is what a sender's key runs: one message from standard input within 30 seconds, refused past the sender's limit (10 a minute, 60 an hour) or when the inbox is full. " +
+			"allow <name> <public key> prints the line of ~/.ssh/authorized_keys that lets another machine's inbox key in as <name>, the key as words, a .pub file, or - for standard input; --write adds it. The key can then do nothing here but leave a message: restrict takes away the terminal and every forwarding, and its command runs gnosh inbox take --from <name> whatever the sender asks. Take the line out to let the machine in no more. " +
+			"key prints this machine's inbox key, an Ed25519 key of its own kept in gnosh's data folder, made the first time. senders lists the machines let in, with what is wrong with a line that lets its key do more."})
 
 	prm := t.command(root, &command{name: "prompt", needSub: true, pri: 1,
 		argsUsage: "<command>", flags: []*flag{help},

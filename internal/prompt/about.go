@@ -62,7 +62,7 @@ var guidePages = []guidePage{
 	{"about-hooks", "hooks", []string{
 		"hook", "hooks"}},
 	{"about-tools", "the tools, other machines, the web and MCP servers", []string{
-		"tool", "tools", "bash", "shell", "mcp", "web", "search", "host", "hosts", "ssh", "deliver", "deliverable", "deliverables"}},
+		"tool", "tools", "bash", "shell", "mcp", "web", "search", "host", "hosts", "ssh", "deliver", "deliverable", "deliverables", "inbox", "inboxes"}},
 	{"about-gno", "Gno and its machines inside gnosh", []string{
 		"gno", "gnovm", "machine", "machines", "realm", "realms", "chain", "gno.land", "interpreter", "gas", "gnokey"}},
 	{"about-releases", "releases, updates, and gnosh at work on itself", []string{

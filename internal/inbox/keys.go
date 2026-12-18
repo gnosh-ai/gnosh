@@ -1,0 +1,385 @@
+package inbox
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/gnosh-ai/gnosh/internal/app"
+	"github.com/gnosh-ai/gnosh/internal/shellquote"
+)
+
+// KeyPath is where this machine's key for sending to other inboxes is
+// kept, and its public half beside it with ".pub".
+func (b *Box) KeyPath() string { return filepath.Join(b.Dir, "key") }
+
+// keyComment is the comment the key is made with.
+const keyComment = "gnosh-inbox"
+
+// Key returns this machine's key for sending, as one line of a .pub file,
+// and makes it first when there is none (made reports that it was made
+// now): an Ed25519 key with no passphrase, of its own, which only gnosh
+// inbox send uses. keygen is the program that makes it, ssh-keygen.
+func (b *Box) Key(ctx context.Context, keygen string) (line string, made bool, err error) {
+	if err := b.ready(); err != nil {
+		return "", false, err
+	}
+	private := b.KeyPath()
+	if _, err := os.Lstat(private); errors.Is(err, fs.ErrNotExist) {
+		cmd := exec.CommandContext(ctx, keygen, "-q", "-t", "ed25519", "-N", "", "-C", keyComment, "-f", private)
+		var out bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &out, &out
+		if err := cmd.Run(); err != nil {
+			os.Remove(private)
+			os.Remove(private + ".pub")
+			return "", false, fmt.Errorf("the key could not be made with %s: %v: %s", keygen, err, strings.TrimSpace(out.String()))
+		}
+		made = true
+	} else if err != nil {
+		return "", false, err
+	}
+	info, err := os.Lstat(private)
+	if err != nil {
+		return "", false, err
+	}
+	if !info.Mode().IsRegular() || !mine(info) {
+		return "", false, fmt.Errorf("%s is not a plain file of this account's, so it is not used as the inbox's key", private)
+	}
+	if info.Mode().Perm()&0o077 != 0 {
+		if err := os.Chmod(private, 0o600); err != nil {
+			return "", false, err
+		}
+	}
+	data, err := os.ReadFile(private + ".pub")
+	if err != nil {
+		return "", false, fmt.Errorf("the public half of the inbox's key could not be read: %w", err)
+	}
+	k, err := ParsePublicKey(string(data))
+	if err != nil {
+		return "", false, fmt.Errorf("%s.pub: %w", private, err)
+	}
+	return k.Type + " " + k.Data + " " + keyComment, made, nil
+}
+
+// HasKey reports whether this machine has its key for sending.
+func (b *Box) HasKey() bool {
+	info, err := os.Lstat(b.KeyPath())
+	return err == nil && info.Mode().IsRegular()
+}
+
+// PublicKey is an ssh public key, as an authorized_keys line or a .pub
+// file holds it.
+type PublicKey struct {
+	// Type is its type, as ssh-ed25519, and Data its base64.
+	Type, Data string
+	blob       []byte
+}
+
+// keyTypes are the types of key an inbox lets in.
+var keyTypes = []string{
+	"ssh-ed25519", "sk-ssh-ed25519@openssh.com",
+	"ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521", "sk-ecdsa-sha2-nistp256@openssh.com",
+	"ssh-rsa",
+}
+
+// ParsePublicKey reads a public key: its type, its base64 and maybe a
+// comment, as gnosh inbox key prints it and a .pub file holds it. Options
+// before it, more than one key, and characters that would act on a
+// terminal are refused, so that nothing but the key itself can come into a
+// line made of it.
+func ParsePublicKey(text string) (PublicKey, error) {
+	text = strings.TrimSpace(text)
+	for _, r := range text {
+		if app.ActsOnTerminal(r) || r == '\n' {
+			return PublicKey{}, errors.New("a public key is one line, with no control characters")
+		}
+	}
+	fields := strings.Fields(text)
+	if len(fields) < 2 {
+		return PublicKey{}, errors.New("a public key is its type and its base64, as a .pub file holds it (ssh-ed25519 AAAA...)")
+	}
+	if !slices.Contains(keyTypes, fields[0]) {
+		if strings.ContainsAny(fields[0], `=,"`) {
+			return PublicKey{}, fmt.Errorf("the key begins with options (%s): give the public key alone, as gnosh inbox key prints it", oneLine(fields[0], 60))
+		}
+		return PublicKey{}, fmt.Errorf("%s is not a type of key the inbox takes (%s)", oneLine(fields[0], 60), strings.Join(keyTypes, ", "))
+	}
+	blob, err := base64.StdEncoding.DecodeString(fields[1])
+	if err != nil {
+		return PublicKey{}, fmt.Errorf("the key's base64 does not read: %v", err)
+	}
+	if len(blob) < 4 {
+		return PublicKey{}, errors.New("the key is too short to be one")
+	}
+	n := binary.BigEndian.Uint32(blob)
+	if uint64(n) > uint64(len(blob)-4) || string(blob[4:4+n]) != fields[0] {
+		return PublicKey{}, fmt.Errorf("the key's base64 does not hold a key of the type %s", fields[0])
+	}
+	return PublicKey{Type: fields[0], Data: fields[1], blob: blob}, nil
+}
+
+// Fingerprint is the key's SHA-256 fingerprint, as ssh-keygen -l writes
+// it.
+func (k PublicKey) Fingerprint() string {
+	sum := sha256.Sum256(k.blob)
+	return "SHA256:" + base64.RawStdEncoding.EncodeToString(sum[:])
+}
+
+// lineComment is the comment of the line that lets the sender name in.
+func lineComment(name string) string { return "gnosh-inbox-from-" + name }
+
+// KeyLine is the authorized_keys line that lets k leave messages here as
+// the machine name, and do nothing else: restrict takes away the terminal
+// and every forwarding, and command= runs gnosh inbox take --from name in
+// place of whatever the sender asks for. gnosh is this program's path, and
+// dataDir, when it is not "", the data folder the command is to use, for
+// one that is not where gnosh looks by itself.
+func KeyLine(gnosh, dataDir, name string, k PublicKey) (string, error) {
+	if err := CheckName(name); err != nil {
+		return "", err
+	}
+	if !filepath.IsAbs(gnosh) {
+		return "", fmt.Errorf("gnosh's path %q is not absolute", gnosh)
+	}
+	command := shellquote.Word(gnosh) + " inbox take --from " + name
+	if dataDir != "" {
+		command = "/usr/bin/env GNOSH_DATA_DIR=" + shellquote.Word(dataDir) + " " + command
+	}
+	for _, r := range command {
+		if r == '"' || r == '\\' || app.ActsOnTerminal(r) || r == '\n' || r == '\t' {
+			return "", fmt.Errorf("the command %s holds a quote, a backslash or a control character, which an authorized_keys line cannot carry: run it from gnosh at a plain path", oneLine(command, 200))
+		}
+	}
+	return `restrict,command="` + command + `" ` + k.Type + " " + k.Data + " " + lineComment(name), nil
+}
+
+// authLine is a line of authorized_keys, taken apart.
+type authLine struct {
+	// n is the line's number, from 1, and text the line.
+	n    int
+	text string
+	// options are its options as they were written, each a word.
+	options []string
+	key     PublicKey
+	// command is the command its command= option names, unquoted, and
+	// sender the name gnosh inbox take --from gives in it, if it is such a
+	// line.
+	command, sender string
+}
+
+// restricted reports whether the line has the option restrict.
+func (l authLine) restricted() bool {
+	return slices.ContainsFunc(l.options, func(o string) bool { return strings.EqualFold(o, "restrict") })
+}
+
+// takeRule finds the sender in a command that runs gnosh inbox take.
+var takeRule = regexp.MustCompile(`(?:^|\s)inbox take --from ([a-z0-9][a-z0-9-]{0,31})$`)
+
+// parseAuthLine takes a line of authorized_keys apart, as sshd reads one:
+// options first when the line does not begin with a key's type, up to the
+// first blank outside double quotes, then the key and a comment. A line
+// that is blank, a comment, or not a key line of a type the inbox knows
+// gives false.
+func parseAuthLine(n int, text string) (authLine, bool) {
+	line := strings.TrimSpace(text)
+	if line == "" || strings.HasPrefix(line, "#") {
+		return authLine{}, false
+	}
+	l := authLine{n: n, text: line}
+	rest := line
+	if first, _, _ := strings.Cut(rest, " "); !slices.Contains(keyTypes, first) {
+		end, quoted := 0, false
+		for end < len(rest) {
+			c := rest[end]
+			if c == '\\' && quoted && end+1 < len(rest) {
+				end += 2
+				continue
+			}
+			if c == '"' {
+				quoted = !quoted
+			} else if !quoted && (c == ' ' || c == '\t') {
+				break
+			}
+			end++
+		}
+		l.options = splitOptions(rest[:end])
+		rest = strings.TrimLeft(rest[end:], " \t")
+	}
+	fields := strings.Fields(rest)
+	if len(fields) < 2 {
+		return authLine{}, false
+	}
+	k, err := ParsePublicKey(fields[0] + " " + fields[1])
+	if err != nil {
+		return authLine{}, false
+	}
+	l.key = k
+	for _, o := range l.options {
+		if name, value, ok := strings.Cut(o, "="); ok && strings.EqualFold(name, "command") {
+			l.command = unquote(value)
+			if m := takeRule.FindStringSubmatch(l.command); m != nil {
+				l.sender = m[1]
+			}
+		}
+	}
+	return l, true
+}
+
+// splitOptions splits an options field at the commas outside double
+// quotes.
+func splitOptions(s string) []string {
+	var out []string
+	start, quoted := 0, false
+	for i := 0; i < len(s); i++ {
+		switch c := s[i]; {
+		case c == '\\' && quoted:
+			i++
+		case c == '"':
+			quoted = !quoted
+		case c == ',' && !quoted:
+			out = append(out, s[start:i])
+			start = i + 1
+		}
+	}
+	return append(out, s[start:])
+}
+
+// unquote is an option's value without its double quotes, with \" read
+// as a quote, as sshd reads it.
+func unquote(v string) string {
+	if len(v) >= 2 && v[0] == '"' && v[len(v)-1] == '"' {
+		v = v[1 : len(v)-1]
+	}
+	return strings.ReplaceAll(v, `\"`, `"`)
+}
+
+// readAuthLines reads the key lines of the authorized_keys file at path. A
+// file that is not there holds none.
+func readAuthLines(path string) ([]authLine, error) {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []authLine
+	sc := bufio.NewScanner(bytes.NewReader(data))
+	sc.Buffer(make([]byte, 0, 64<<10), 1<<20)
+	for n := 1; sc.Scan(); n++ {
+		if l, ok := parseAuthLine(n, sc.Text()); ok {
+			out = append(out, l)
+		}
+	}
+	return out, sc.Err()
+}
+
+// AddLine puts line, which lets k in as the sender name, at the end of the
+// authorized_keys file at path, unless it is there already (added is then
+// false). It refuses when another line holds the same key: sshd takes the
+// first line of a key, so a second would never be used, and a key that
+// opens a login is no key for the inbox. The folder is made, 0700, and the
+// file 0600, when they are not there; a file that is a link is not written
+// through.
+func AddLine(path, line, name string, k PublicKey) (added bool, err error) {
+	lines, err := readAuthLines(path)
+	if err != nil {
+		return false, err
+	}
+	for _, l := range lines {
+		if l.key.Type != k.Type || l.key.Data != k.Data {
+			continue
+		}
+		if l.text == line {
+			return false, nil
+		}
+		if l.sender == name {
+			return false, fmt.Errorf("line %d of %s already lets this key in as %s, with another command (%s): take that line out, and run this again", l.n, path, name, oneLine(l.command, 200))
+		}
+		return false, fmt.Errorf("line %d of %s already holds this key: sshd takes the first line of a key, so a line for the inbox after it would never be used. The inbox wants a key of its own: gnosh inbox key, on the machine that sends, makes one", l.n, path)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return false, err
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE|noFollow, 0o600)
+	if err != nil {
+		return false, fmt.Errorf("%s could not be opened to add the line (a link is not written through): %w", path, err)
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return false, err
+	}
+	if !info.Mode().IsRegular() {
+		return false, fmt.Errorf("%s is not a plain file", path)
+	}
+	text := line + "\n"
+	if info.Size() > 0 {
+		last := make([]byte, 1)
+		if r, err := os.Open(path); err == nil {
+			if _, err := r.ReadAt(last, info.Size()-1); err == nil && last[0] != '\n' {
+				text = "\n" + text
+			}
+			r.Close()
+		}
+	}
+	if _, err := f.WriteString(text); err != nil {
+		return false, err
+	}
+	return true, f.Sync()
+}
+
+// Sender is a machine let in to send to this inbox: a line of
+// authorized_keys whose command is gnosh inbox take.
+type Sender struct {
+	// Name is the name the line gives it, Line the line's number, and
+	// Fingerprint its key's.
+	Name        string
+	Line        int
+	Fingerprint string
+	// Problems says what is wrong with the line: a key it lets do more than
+	// leave a message, or a command that is not there.
+	Problems []string
+}
+
+// Senders reads the senders out of the authorized_keys file at path.
+func Senders(path string) ([]Sender, error) {
+	lines, err := readAuthLines(path)
+	if err != nil {
+		return nil, err
+	}
+	var out []Sender
+	for _, l := range lines {
+		if l.sender == "" {
+			continue
+		}
+		s := Sender{Name: l.sender, Line: l.n, Fingerprint: l.key.Fingerprint()}
+		if !l.restricted() {
+			s.Problems = append(s.Problems, "it has no restrict option, so the key may also forward ports and have a terminal")
+		}
+		if words, err := shellquote.Split(l.command); err == nil {
+			for i, w := range words {
+				if i+1 < len(words) && words[i+1] == "inbox" {
+					if _, err := os.Stat(w); err != nil {
+						s.Problems = append(s.Problems, "its command names "+oneLine(w, 200)+", which is not there")
+					}
+					break
+				}
+			}
+		}
+		out = append(out, s)
+	}
+	return out, nil
+}

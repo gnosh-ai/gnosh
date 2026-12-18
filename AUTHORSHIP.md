@@ -1330,6 +1330,27 @@ back to it); the field the check gives and gnosh holds against the list; the
 send-back's new last sentences; and the tests, with the trial on invented
 cases.
 
+On 18 December 2026, from his MacBook, of the inbox one machine of his had
+built for itself apart from gnosh, which only that machine had:
+
+> why doesn't [a machine of his] have it? it should be part of gnosh. and of course it should be secure...
+
+Set: every machine that runs gnosh has an inbox; another of his machines
+leaves a short message there over ssh, and the sessions that run there are
+told it before their next reply, as that machine's words, never his
+(`spec/DECISIONS.md` item 456). His: that it be part of gnosh, on every
+machine, and secure (and, of that machine's program six days before, that it
+go in the gnosh repository and use no Python). Claude's own: ssh and a forced
+command in the sender's key line instead of a port, with restrict; the name
+taken from the line and never from the message; a key of its own for sending;
+the limits (16 KiB, no control characters, 10 a minute and 60 an hour, 500
+messages and 4 MiB); the folder's layout and the writes through no link; the
+line gnosh says with each message and the block the message stands in; that a
+message never starts a turn; that it counts as told once its note is stored,
+and that every session that runs is told it once; keeping it apart from the
+run inbox; one command whose words the feature reads; and the tests, one of
+them through a real sshd.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

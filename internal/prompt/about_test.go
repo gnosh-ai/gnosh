@@ -49,6 +49,7 @@ func TestAboutGnosh(t *testing.T) {
 		{"what does gnosh do when i'm away?", "about-own-work", true},
 		{"should i put this in GNOSH.md or in a rule", "about-rules", true},
 		{"can gnosh use tools on another machine", "about-tools about-gno", true},
+		{"how does the gnosh inbox work?", "about-tools", true},
 		{"do gnosh sub-agents follow the same rules", "about-skills about-rules", true},
 		{"how does your memory work?", "about-mem", true},
 		{"how do your permission rules work", "about-permissions about-rules", true},

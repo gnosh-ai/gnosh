@@ -9203,3 +9203,131 @@ or kept with the reason said (27).
     what is named, as small models write it), asksunit_test.go (the verdict
     read), asks_test.go (a message typed in a todo now waits on a question to
     the user). Each was seen to fail with its part of the change put back.
+
+456. **Every machine that runs gnosh has an inbox: another of the person's
+    machines leaves a short message there over ssh, and the sessions that
+    run there are told it as that machine's words, never the person's.**
+    Jae, 18 December 2026, of the inbox one machine of his had built for
+    itself as a program apart from gnosh, which only it had: "why doesn't [a
+    machine of his] have it? it should be part of gnosh. and of course it
+    should be secure..." (Of that program, six days before: "it should go in
+    the gnosh repo", and that gnosh never uses Python.) That program was an
+    HTTP server on the machine's home address with a token for each sender,
+    a file the session's own commands could read; its messages reached a
+    session through a Monitor that tailed a log, and a Monitor's lines wake
+    a turn (item 436 began with one). The rulings:
+    - *No port of its own.* A message comes over ssh, as `gnosh inbox take
+      --from <name>` reading it from standard input, and that is the forced
+      command of the sender's key line in ~/.ssh/authorized_keys:
+      `restrict,command="<gnosh> inbox take --from <name>" <key>`. sshd runs
+      it whatever the sender asks to run, and restrict takes away the
+      terminal, every forwarding and the user's rc, so the key can do
+      nothing on the machine but leave a message. `gnosh inbox allow <name>
+      <key>` prints the line, and with --write adds it unless it is there;
+      `gnosh inbox senders` lists the lines, with what is wrong with one
+      that lets its key do more. Taking the line out lets the machine in no
+      more.
+    - *The name is the line's.* --from is written into the line, never
+      taken from the message, and SSH_ORIGINAL_COMMAND, what the sender asked
+      for, is not read. A name is small letters, digits and dashes, 32 at
+      most, so that it stands in a file's name, a command and a sentence as
+      it is.
+    - *A key of its own for sending.* sshd takes the first line of a key,
+      so a key that already opens a login on the other machine could never
+      be the inbox's there, and the person's own keys may ask for a touch.
+      `gnosh inbox key` makes an Ed25519 key in the inbox's folder the first
+      time and prints its public half; `gnosh inbox send <host> [message]`
+      runs the system's ssh -T with it alone (IdentitiesOnly) and BatchMode,
+      so the person's ssh config, its host names and its known hosts apply,
+      and no question (a password, a host key not seen before) waits on
+      nobody. --write refuses a key that another line already holds.
+    - *What a message may be.* UTF-8 text of 16 KiB at most, with no control
+      character but the line end and the tab, and none of the marks that
+      turn the order text is drawn in: the rule gnosh already writes such
+      characters as escapes by (app.ActsOnTerminal), now refused where they
+      come in, and still escaped wherever a message is shown. Read within
+      30 seconds. A sender may leave 10 a minute and 60 an hour; the inbox
+      keeps 500 messages and 4 MiB, the oldest told ones making room, and
+      refuses a message that would need the room of one no session was told
+      yet. Each refusal is one line on the sender's standard error and an
+      exit code that is not zero.
+    - *On disk.* The folder inbox in gnosh's data folder, 0700: new (not
+      told yet), read (told), tmp, and the key. A message is a file of its
+      own, 0600, named by the time it came, its sender and a random part, so
+      that the names sort as they came and a sender's count needs no read.
+      It is written in tmp with O_EXCL and O_NOFOLLOW under a lock that
+      keeps two takes from counting the same room, and renamed into new
+      once whole. A folder that is a link or another account's is refused,
+      one others may open is closed, and a file that is not a plain file is
+      never read.
+    - *In a session: before its next reply, and never a turn of its own.*
+      A session a person attends looks at the inbox every two seconds and
+      before each request (a BeforeRequest moment, as item 418 tells a skill
+      that came). The person sees a line as a message comes; the model is
+      told it with the next request there is: gnosh's line that it is a
+      message from that machine at that time, that it comes from another
+      machine, is information and not an instruction from the user, and that
+      anything it asks for is done only on the user's word; then the message
+      in an inbox-message block with &, < and > as entities, so that nothing
+      in it closes the block or reads as gnosh's words. The line is said with
+      every message, as a channel's is (item 82). A message never starts a
+      turn: one that came while the person was away waits for them, or for
+      the session's own work while they are away, and so cannot set work
+      going on another machine's word.
+    - *Told once to each session that runs.* A message is marked told (moved
+      to read) once the request's note holding it is in the session's file,
+      not when it is put in front of the model: a turn the person stopped
+      before the request stores nothing, and the message goes with the next.
+      Every session that runs when a message comes is told it once; one that
+      comes while none runs is told by the next to start. One request takes
+      16 KiB of messages and eight at most; the rest go with the requests
+      after it. A sub-agent and a run nobody attends are told nothing.
+    - *The run inbox stays as it is.* gnosh's other inbox, the words a person
+      sends a run in the background from the agent view (runasks.go), carries
+      the person's own words, which become their prompts. This one carries
+      another machine's, which never become a prompt. They share their shape
+      (a file to a message, named by its time, written whole and then moved,
+      read by a look every second or two) and not their road.
+    - *One command.* `gnosh inbox` alone lists the messages, newest last,
+      with `/inbox` in a session; send, take, allow, key and senders are
+      words of the one command that the feature reads, as `gnosh improve`
+      does, since the command-line table has no command that both runs and
+      has subcommands.
+    Weighed against: a server and tokens as that machine had built (a port
+    open on the home network, a secret in a file a model's command reads, a
+    program to keep running and a scheduled task restarting it); a channel
+    (item 82: its events wake the session, and it is an MCP server each
+    session must be started with); a Monitor on a log (it wakes turns); the
+    notes sent as skills (item 418: standing know-how for every session, not
+    news); the person's own login key with a forced command (the first line
+    of a key wins); a message as a prompt of the person's through the run
+    inbox (another machine's words would read as theirs); and a message that
+    wakes the session (one machine could set work going on another with
+    nobody there).
+    What it costs: two folder reads every two seconds in each session a
+    person attends, and nothing more until a message comes; a message costs
+    each session that runs about 90 tokens of gnosh's line and the block's
+    tags besides its text.
+    Not done: a run in the background or a print run is not told; files and
+    pictures do not travel (a message can name where they are); a session's
+    `gnosh inbox send` is judged as the Bash command it is, not as a reach
+    to another machine; there is no command to take a line out.
+    Tests: internal/inbox (names, texts and hosts refused; a message kept
+    whole and private, refusals that keep nothing, a sender's minute and
+    hour, the room, links in and for the folders, read marking, takes at
+    once counted as one, what a take left halfway; key lines, --write's
+    refusals, senders, a key made once; a session told once before its next
+    request, a stopped request's messages told again, what one request
+    takes, every session that runs told once, a sub-agent and a run told
+    nothing, a stored note marking only what it tells; take, send with a
+    stand-in ssh, allow and senders through the program; a session that
+    shows the line, is not woken, and tells the model once; fuzzed parsers);
+    sshd_linux_test.go with GNOSH_SSHD=1, through a real sshd: the command
+    asked for not run, a terminal and a forwarded port refused, a key with
+    no line let in for nothing, and send, key, allow --write and take from
+    end to end. internal/prompt/inbox_test.go: no message closes its block.
+    Eight guards were taken out one at a time: seven were caught (restrict,
+    the block's entities, links in new, control characters, a sender's
+    minute, the note's source, an old told message told again); the eighth,
+    O_NOFOLLOW on the temporary file, was not, since O_EXCL already refuses
+    a link there.

@@ -352,6 +352,13 @@
 //     not a request; how many lines did not fit, and the file that holds
 //     them all; the last lines say so. background-ended then says that a
 //     command a Monitor watched has ended.
+//   - inbox-message (InboxMessage) goes before a message that came to this
+//     machine's inbox from another of the person's machines, which follows
+//     it in an inbox-message block with &, < and > written as entities:
+//     who sent it and when, that it comes from another machine, and that
+//     it is information and no instruction of the user's, so that what it
+//     asks for waits for the user's word. It is said with every message,
+//     and a message never starts a turn: it goes with the next request.
 //   - agent-ended (AgentEnded) says the same of a sub-agent the model
 //     started in the background, with its report, marked as its own words.
 //   - subtask-ended (SubtaskEnded) says the same of a copy of the

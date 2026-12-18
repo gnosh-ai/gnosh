@@ -616,6 +616,43 @@ Nothing it says reaches the screen; when the picture does not go, or the
 clipboard holds none, a desktop notice says so. gnosh waits for the
 picture for a minute, and Esc stops the wait.
 
+## Messages between machines
+
+Every machine that runs gnosh has an inbox. Another of your machines leaves a
+short message in it over ssh; a gnosh session that runs there shows you a
+line as it comes, and tells the model before its next reply, as a message
+from that machine: information, and not your instruction. A message never
+starts a turn.
+
+To let one machine (call it `box2`) send to another (`desk`):
+
+```sh
+gnosh inbox key                         # on box2: its inbox key, made the first time
+gnosh inbox allow box2 '<that key>' --write   # on desk: let it in, as box2
+gnosh inbox send desk "the nightly backup is done"   # on box2
+```
+
+`gnosh inbox allow` adds one line to `~/.ssh/authorized_keys`:
+
+```
+restrict,command="/home/you/.local/bin/gnosh inbox take --from box2" ssh-ed25519 AAAA... gnosh-inbox-from-box2
+```
+
+sshd runs that command whatever box2 asks to run, and `restrict` takes away
+the terminal and every forwarding: the key can do nothing on desk but leave a
+message, and the name it comes under is the line's, never the message's. No
+port is opened. Take the line out to let box2 in no more; `gnosh inbox
+senders` lists the lines. `gnosh inbox send` logs in with the inbox key alone,
+through your ssh config's host names and known hosts, and asks nothing: a host
+key it has not seen stops it.
+
+A message is UTF-8 text of 16 KiB at most, with no control characters but
+line ends and tabs. A machine may send 10 a minute and 60 an hour; an inbox
+keeps 500 messages and 4 MiB, and makes room by dropping the oldest a session
+was told. Each message is a file only you can read, in the `inbox` folder of
+gnosh's data folder (`~/.local/share/gnosh/inbox`). `gnosh inbox`, and
+`/inbox` in a session, list them.
+
 ## Reading on
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): how it is put together.

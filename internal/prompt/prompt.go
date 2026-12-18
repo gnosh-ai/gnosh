@@ -81,6 +81,7 @@ const (
 	textAgentEnded       = "agent-ended"
 	textSubtaskEnded     = "subtask-ended"
 	textMonitorLines     = "monitor-lines"
+	textInboxMessage     = "inbox-message"
 	textBtw              = "btw"
 	textRecap            = "recap"
 	textNextPrompt       = "next-prompt"
@@ -250,6 +251,8 @@ func specs() []spec {
 			when: "When a background command ends, between rounds or as a turn of its own."},
 		{name: textMonitorLines, kind: KindLine, need: []string{"id"}, may: []string{"description", "last", "left", "output", "lines"},
 			when: "When a command that Monitor watches has printed lines, between rounds or as a turn of its own."},
+		{name: textInboxMessage, kind: KindLine, need: []string{"from", "at"},
+			when: "Before the next reply of every session that runs when a message comes to this machine's inbox from another machine, ahead of the message in a block of its own: never as a turn of its own."},
 		{name: textAgentEnded, kind: KindLine, need: []string{"description", "id"},
 			may:  []string{"finished", "failed", "stopped", "why", "caution", "report", "output"},
 			when: "When a sub-agent the model started in the background ends, between rounds or as a turn of its own."},

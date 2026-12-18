@@ -50,6 +50,12 @@ const (
 	// Invocation.Args holds the words after `improve` (status, run, propose,
 	// merge, log).
 	CmdImprove Command = "improve"
+	// CmdInbox is short messages between a person's machines
+	// (spec/DECISIONS.md item 456): Invocation.Args holds the words after
+	// `inbox` (none, which lists the messages that came; send, take,
+	// allow, key, senders), Invocation.From the sender `take` names, and
+	// Invocation.Write asks `allow` to add its line.
+	CmdInbox Command = "inbox"
 	// CmdPromptShow and the two after it are `gnosh prompt ...`: gnosh's
 	// texts to the model listed or printed, the folder of the person's own,
 	// and gnosh's written there to edit (Invocation.Force writes over a
@@ -311,6 +317,12 @@ type Invocation struct {
 	// how many lines to print (zero means the command line did not say).
 	Follow bool
 	Tail   int
+	// From belongs to `inbox take`: the name of the machine a message comes
+	// from, which the line of that machine's key in authorized_keys gives,
+	// as it was typed there. Write belongs to `inbox allow`: add the line
+	// to authorized_keys instead of printing it.
+	From  string
+	Write bool
 	// MCPScope, MCPTransport, MCPEnv and MCPHeaders belong to `mcp`: where
 	// a server is kept ("local", "user" or "project"; "" when the command
 	// line did not say), how it is reached ("stdio" or "http"; "" means

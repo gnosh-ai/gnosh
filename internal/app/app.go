@@ -327,6 +327,19 @@ func plainText(s string) string {
 	return b.String()
 }
 
+// PlainText is s with whatever would act on a terminal written as its
+// escape, as gnosh prints what comes from outside it: for a feature that
+// shows such text itself, a message from another machine in a session's
+// line or a listing piped elsewhere than a terminal.
+func PlainText(s string) string { return plainText(s) }
+
+// ActsOnTerminal reports whether r, printed, could act on a terminal or
+// change how the text around it is drawn: every control character but the
+// line break and the tab, every C1 control, and the marks that turn the
+// order text is drawn in. It is the one rule of what gnosh writes as an
+// escape, for a feature that refuses such characters where they come in.
+func ActsOnTerminal(r rune) bool { return actsOnTerminal(r) }
+
 // actsOnTerminal reports whether r, printed, could act on a terminal or
 // change how the text around it is drawn.
 func actsOnTerminal(r rune) bool {
