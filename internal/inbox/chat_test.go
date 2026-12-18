@@ -233,24 +233,49 @@ func TestOnePromptIsToldSoMuch(t *testing.T) {
 	}
 
 	// A long message, and one that is long only once it is escaped, go by
-	// their start and their file; what follows them goes along.
+	// their start and a copy of the whole in the session's own folder (the
+	// inbox's is closed to the model); what follows them goes along.
 	c.add(time.Hour)
 	long := mustPut(t, b, "box2", strings.Repeat("y", MaxText))
 	amps := mustPut(t, b, "box2", strings.Repeat("&", 3000))
 	mustPut(t, b, "box2", "after them")
+	sessDir := t.TempDir()
+	a = joinChat(t, &feature{o: Options{Look: time.Hour}}, &app.Session{ID: "s1", Interactive: true, Dirs: app.Dirs{State: data, Session: sessDir}}, c)
 	parts := a.request()
 	if len(parts) != 3 {
 		t.Fatalf("told %d parts, want the two long ones and the one after them", len(parts))
 	}
 	for i, m := range []Message{long, amps} {
 		text := parts[i].Text
-		if len(text) > inlineMax || !strings.Contains(text, fmt.Sprintf("It is long (%d bytes): the block holds only its start, and the whole is in %s", len(m.Text), filepath.Join(b.readDir(), m.ID+".json"))) {
+		copied := filepath.Join(sessDir, copiesDir, m.ID+".txt")
+		if len(text) > inlineMax || !strings.Contains(text, fmt.Sprintf("It is long (%d bytes): the block holds only its start. The whole is in %s, which Read shows.", len(m.Text), copied)) {
 			t.Errorf("a long message was told as %d bytes:\n%.600s", len(text), text)
+		}
+		if got, err := os.ReadFile(copied); err != nil || string(got) != m.Text {
+			t.Errorf("the copy the model was pointed to does not hold the message: %v", err)
+		}
+		if strings.Contains(text, b.Dir) {
+			t.Errorf("the model was pointed into the inbox's own folder:\n%.600s", text)
 		}
 	}
 	a.store(parts)
-	if _, err := os.Stat(filepath.Join(b.readDir(), long.ID+".json")); err != nil {
-		t.Errorf("the file the model was pointed to is not there: %v", err)
+
+	// With no folder of the session's, the start goes alone.
+	c.add(time.Hour)
+	alone := mustPut(t, b, "box2", strings.Repeat("z", MaxText))
+	a = newChat(t, data, c)
+	parts = a.request()
+	if len(parts) != 1 || !strings.Contains(parts[0].Text, fmt.Sprintf("It is long (%d bytes): the block holds only its start. It comes", len(alone.Text))) {
+		t.Errorf("a long message with no session folder was told as:\n%.600v", parts)
+	}
+	a.store(parts)
+
+	// And a session whose model is hosted keeps no copy the model could
+	// find.
+	h := joinChat(t, &feature{o: Options{Look: time.Hour}, hostedModel: func() string { return "a hosted model" }}, &app.Session{ID: "s1", Interactive: true, Dirs: app.Dirs{State: data, Session: sessDir}}, c)
+	h.request()
+	if _, err := os.Stat(filepath.Join(sessDir, copiesDir)); err == nil {
+		t.Error("the copies of long messages stayed in the folder of a session whose model is hosted")
 	}
 
 	// Past the room the conversation has left, a message waits.
@@ -531,5 +556,38 @@ func TestHostedIn(t *testing.T) {
 		if got := hostedIn(c.cfg, c.model); got != c.says {
 			t.Errorf("%s: hostedIn = %q, want %q", c.name, got, c.says)
 		}
+	}
+}
+
+// When a session that told messages goes on with a hosted model, and its
+// conversation holds a summary, the person is told once that the summary
+// may carry what the messages said: their blocks are withheld (app's
+// withholdInbox), the model's own writing about them is not.
+func TestAHostedModelAfterASummaryWarns(t *testing.T) {
+	data, b, c := chatBox(t)
+	store := transcript.New(filepath.Join(t.TempDir(), "store"))
+	sess, err := store.Create(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := mustPut(t, b, "box2", "the deploy key rotates friday")
+	note := transcript.UserEntry(core.UserText(prompt.Builtin().InboxMessage(prompt.InboxNews{ID: m.ID, From: "box2", At: m.At, Text: m.Text})), transcript.SourceNotice)
+	note.Extra = map[string]json.RawMessage{"loop": json.RawMessage(`{"kind":"note","src":"inbox"}`)}
+	for _, e := range []transcript.Entry{note, transcript.SummaryEntry("We fixed the build; box2 said the deploy key rotates friday.", "")} {
+		if _, err := sess.Append(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := joinChat(t, &feature{o: Options{Look: time.Hour}, hostedModel: func() string { return "the session's model, cloud-1," }}, &app.Session{ID: "s1", Interactive: true, Dirs: app.Dirs{State: data, Session: t.TempDir()}, Transcript: sess}, c)
+	h.request()
+	h.request()
+	warned := 0
+	for _, n := range h.notices {
+		if strings.Contains(n, "a summary of the conversation, which goes along, may say what they said") {
+			warned++
+		}
+	}
+	if warned != 1 {
+		t.Errorf("warned %d times, want once: %q", warned, h.notices)
 	}
 }

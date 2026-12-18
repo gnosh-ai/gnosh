@@ -16,6 +16,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/config"
 	"github.com/gnosh-ai/gnosh/internal/core"
 	"github.com/gnosh-ai/gnosh/internal/llm"
+	"github.com/gnosh-ai/gnosh/internal/prompt"
 )
 
 // providerUse is a configured provider as a session uses it: the address
@@ -588,10 +589,16 @@ func (l *live) setupModels(ctx context.Context, pick func(models []string) (stri
 	return nil
 }
 
-// outgoing is the loop's last look at every request before it is sent: the
-// conversation is made harmless, and for the servers that take the
-// thinking switch in a field of their own, the switch is put there.
+// outgoing is the loop's last look at every request before it is sent: for
+// a model that is not on the person's own machine or network, the words
+// of the messages from their other machines are withheld (unless the
+// option inboxToHostedModels lets them go); the conversation is made
+// harmless; and for the servers that take the thinking switch in a field
+// of their own, the switch is put there.
 func (l *live) outgoing(provider string, req *core.Request) {
+	if l.cfg != nil && !l.cfg.Options.InboxToHostedModels.V && !l.cfg.ProviderLocal(provider) {
+		withholdInbox(req)
+	}
 	defuseRequest(req)
 	l.typeMu.Lock()
 	typ := l.types[provider+"/"+req.Model]
@@ -614,6 +621,32 @@ func (l *live) outgoing(provider string, req *core.Request) {
 		}
 	}
 	l.nameSlot(provider, req)
+}
+
+// withholdInbox takes the words of the messages from the person's other
+// machines out of a request to a model that is not on the person's own
+// machine or network (prompt.WithholdInbox): a conversation that told
+// them to a local model may go on with a hosted one, by /model, a session
+// resumed or forked with another model, or a fallback. Their blocks stay,
+// named, with a line in place of the words. (What a summary of the
+// conversation says of them is the model's own writing, and goes as it
+// is: the inbox warns of it.)
+func withholdInbox(req *core.Request) {
+	var hold func(blocks []core.Block)
+	hold = func(blocks []core.Block) {
+		for i := range blocks {
+			b := &blocks[i]
+			switch b.Type {
+			case core.BlockText, core.BlockThinking:
+				b.Text, _ = prompt.WithholdInbox(b.Text)
+			case core.BlockToolResult:
+				hold(b.Content)
+			}
+		}
+	}
+	for i := range req.Messages {
+		hold(req.Messages[i].Blocks)
+	}
 }
 
 // addExtra sets a field of a request's body, leaving a value the config

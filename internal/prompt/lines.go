@@ -683,10 +683,11 @@ type InboxNews struct {
 	From string
 	// At is when it came, by this machine's clock.
 	At time.Time
-	// Text is the message as it came, or, when File is given, its start.
+	// Text is the message as it came, or, when Bytes is given, its start.
 	Text string
-	// File is the file that holds the whole message, Bytes long, for one
-	// too long to be given whole: the model reads it with Read.
+	// Bytes is how long the whole message is, for one too long to be given
+	// whole, and File the file that holds it all, which the model reads
+	// with Read; "" when there is none.
 	File  string
 	Bytes int
 	// More is how many other messages wait to be told with the prompts
@@ -729,8 +730,11 @@ func (s *Set) InboxMessage(m InboxNews) string {
 	at := m.At.UTC()
 	block := InboxBlock(m.ID)
 	vals := values{"from": oneLine(m.From, maxName), "at": at.Format("2006-01-02 15:04 UTC"), "block": block}
+	if m.Bytes > 0 {
+		vals["bytes"] = strconv.Itoa(m.Bytes)
+	}
 	if m.File != "" {
-		vals["file"], vals["bytes"] = oneLine(m.File, maxName), strconv.Itoa(m.Bytes)
+		vals["file"] = oneLine(m.File, maxName)
 	}
 	if m.More > 0 {
 		vals["more"] = strconv.Itoa(m.More)
@@ -741,6 +745,57 @@ func (s *Set) InboxMessage(m InboxNews) string {
 	b.WriteString(inboxText.Replace(clip(gtext.ShowInvisible(Lines(m.Text)), maxBlock)))
 	b.WriteString("\n</" + block + ">")
 	return b.String()
+}
+
+// InboxWithheld stands for the words of a message from another machine in
+// a request to a hosted model (WithholdInbox).
+const InboxWithheld = "[withheld from a hosted model; /inbox shows it]"
+
+// WithholdInbox returns text with the words of every block of a message
+// from another machine (InboxMessage) replaced by InboxWithheld, and ok
+// set when there was one: for a request to a model that is not on the
+// person's own machine or network, of a conversation that told them to
+// one that is. A block is known by its name and its end, which its words
+// cannot hold (their < is an entity).
+func WithholdInbox(text string) (string, bool) {
+	open := "<" + inboxTag + "-"
+	if !strings.Contains(text, open) {
+		return text, false
+	}
+	var b strings.Builder
+	changed := false
+	for {
+		i := strings.Index(text, open)
+		if i < 0 {
+			break
+		}
+		name := text[i+1:]
+		if len(name) < len(inboxTag)+9 || strings.Trim(name[len(inboxTag)+1:len(inboxTag)+9], "0123456789abcdef") != "" {
+			b.WriteString(text[:i+len(open)])
+			text = text[i+len(open):]
+			continue
+		}
+		name = name[:len(inboxTag)+9]
+		end := strings.IndexByte(text[i:], '>')
+		closing := "</" + name + ">"
+		j := -1
+		if end >= 0 {
+			j = strings.Index(text[i+end+1:], closing)
+		}
+		if j < 0 {
+			b.WriteString(text[:i+len(open)])
+			text = text[i+len(open):]
+			continue
+		}
+		head := i + end + 1
+		b.WriteString(text[:head])
+		b.WriteString("\n" + InboxWithheld + "\n")
+		b.WriteString(closing)
+		text = text[head+j+len(closing):]
+		changed = true
+	}
+	b.WriteString(text)
+	return b.String(), changed
 }
 
 // AgentState says how a background sub-agent ended.

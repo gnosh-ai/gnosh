@@ -104,6 +104,9 @@ type chat struct {
 	// person once, and heldFor the last reason messages were kept from the
 	// model (hosted).
 	broken, heldFor string
+	// summaryWarned says the person was told that a summary may carry
+	// messages' words to a hosted model (warnSummary).
+	summaryWarned bool
 }
 
 func (c *chat) now() time.Time {
@@ -284,10 +287,15 @@ func (c *chat) promptLines(_ context.Context, info agent.LineInfo) ([]agent.Part
 	c.look()
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	who := c.hosted()
+	if who != "" {
+		c.dropCopies()
+		c.warnSummary(who)
+	}
 	if len(c.waiting) == 0 && c.more == 0 {
 		return nil, nil
 	}
-	if who := c.hosted(); who != "" {
+	if who != "" {
 		if c.heldFor != who {
 			c.heldFor = who
 			c.notice(agent.LevelInfo, fmt.Sprintf("Messages from your other machines are not told to the model of this session: %s is hosted, not on your own machine or network, and they stay off it unless the option inboxToHostedModels says otherwise. /inbox lists them.", who))
@@ -371,31 +379,14 @@ func hostedIn(cfg *config.Config, model *agent.Model) string {
 		return "the session's configuration, not known,"
 	}
 	for _, ref := range cfg.Fallback.V {
-		if !localProvider(cfg, ref.Provider) {
+		if !cfg.ProviderLocal(ref.Provider) {
 			return "the fallback model " + oneLine(ref.String(), 80) + ","
 		}
 	}
-	if ref := cfg.Small.Model.V; ref.ID != "" && !localProvider(cfg, ref.Provider) {
+	if ref := cfg.Small.Model.V; ref.ID != "" && !cfg.ProviderLocal(ref.Provider) {
 		return "the small model, " + oneLine(ref.String(), 80) + ","
 	}
 	return ""
-}
-
-// localProvider reports whether every address of the provider id is on the
-// person's own machine or network; a provider not known is not.
-func localProvider(cfg *config.Config, id string) bool {
-	for _, p := range cfg.Providers {
-		if p.ID != id {
-			continue
-		}
-		for _, e := range p.Endpoints {
-			if !e.Local {
-				return false
-			}
-		}
-		return len(p.Endpoints) > 0
-	}
-	return false
 }
 
 // room is how many tokens the conversation has left before room is made
@@ -432,15 +423,75 @@ func (c *chat) news(texts *prompt.Set, id string) (prompt.InboxNews, string, boo
 	}
 	n := prompt.InboxNews{ID: m.ID, From: m.From, At: m.At, Text: m.Text}
 	text := texts.InboxMessage(n)
+	if len(text) > inlineMax {
+		n.File, n.Bytes = c.copyOf(m), len(m.Text)
+	}
 	// The start is cut shorter while its block, escapes and all, is still
 	// too long: a kilobyte of & is five as it is sent.
 	for start := startBytes; len(text) > inlineMax && start >= 16; start /= 2 {
 		n.Text = clipBytes(m.Text, start)
-		n.File = filepath.Join(c.box.readDir(), m.ID+".json")
-		n.Bytes = len(m.Text)
 		text = texts.InboxMessage(n)
 	}
 	return n, text, true
+}
+
+// copiesDir is the folder, in the session's own, of the long messages'
+// whole texts the model may Read: the inbox's own folder is closed to it.
+const copiesDir = "inbox"
+
+// copyOf writes the whole text of a long message where the model can Read
+// it, a file of its own in the session's folder, and returns that file; ""
+// when the session has no folder, or the file could not be written. (A
+// link put where the file goes is replaced, not written through.)
+func (c *chat) copyOf(m Message) string {
+	if c.s.Dirs.Session == "" {
+		return ""
+	}
+	dir := filepath.Join(c.s.Dirs.Session, copiesDir)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return ""
+	}
+	if fi, err := os.Lstat(dir); err != nil || !fi.IsDir() {
+		return ""
+	}
+	tmp, err := os.CreateTemp(dir, ".part-*")
+	if err != nil {
+		return ""
+	}
+	path := filepath.Join(dir, m.ID+".txt")
+	_, werr := tmp.WriteString(m.Text)
+	if cerr := tmp.Close(); werr != nil || cerr != nil || os.Rename(tmp.Name(), path) != nil {
+		_ = os.Remove(tmp.Name())
+		return ""
+	}
+	return path
+}
+
+// warnSummary tells the person, once, when the model of a session that told
+// messages from their other machines is now hosted, and the conversation
+// holds a summary: the blocks of the messages are withheld from it (app's
+// withholdInbox), but the summary is the model's own writing, and may say
+// what they said.
+func (c *chat) warnSummary(who string) {
+	if c.summaryWarned || len(c.told) == 0 || c.s.Transcript == nil {
+		return
+	}
+	for _, e := range c.s.Transcript.Entries() {
+		if e.Type == transcript.TypeSummary {
+			c.summaryWarned = true
+			c.notice(agent.LevelWarning, fmt.Sprintf("Messages from your other machines were told to this session's model before, and %s is hosted: their blocks are withheld from it, but a summary of the conversation, which goes along, may say what they said.", who))
+			return
+		}
+	}
+}
+
+// dropCopies takes the long messages' copies out of the session's folder,
+// for a session whose model is hosted: what it is not told, it does not
+// find there either.
+func (c *chat) dropCopies() {
+	if c.s.Dirs.Session != "" {
+		_ = os.RemoveAll(filepath.Join(c.s.Dirs.Session, copiesDir))
+	}
 }
 
 // toldRule finds the messages a stored note tells, by the id of each

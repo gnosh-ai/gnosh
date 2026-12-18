@@ -260,6 +260,25 @@ type Provider struct {
 // configuration can tell.
 func (p Provider) Usable() bool { return !p.Disabled && p.LeftOut == "" }
 
+// ProviderLocal reports whether every address of the provider id is on the
+// person's own machine or network (Endpoint.Local); a provider not known
+// is not. It is the address that counts: a server on this machine that
+// passes requests on to a hosted model counts as local.
+func (c *Config) ProviderLocal(id string) bool {
+	for _, p := range c.Providers {
+		if p.ID != id {
+			continue
+		}
+		for _, e := range p.Endpoints {
+			if !e.Local {
+				return false
+			}
+		}
+		return len(p.Endpoints) > 0
+	}
+	return false
+}
+
 // Endpoint is one address of a provider.
 type Endpoint struct {
 	// Given is the address as it was configured, with its variables filled
