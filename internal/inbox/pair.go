@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -65,8 +66,9 @@ var versionRule = regexp.MustCompile(`^\S+ \S+ \(gnosh(?: (\S+))?\)$`)
 // pair reads them from another machine: the file, the key's fingerprint and
 // the name.
 var (
-	allowAdded   = regexp.MustCompile(`^Added to (.+): the key (SHA256:[A-Za-z0-9+/]{43}) may now leave messages here as ([a-z0-9][a-z0-9-]{0,31}), and do nothing else\. Take the line out to let it in no more\.$`)
-	allowAlready = regexp.MustCompile(`^(.+) lets the key (SHA256:[A-Za-z0-9+/]{43}) in as ([a-z0-9][a-z0-9-]{0,31}) already: nothing was changed\.$`)
+	allowAdded    = regexp.MustCompile(`^Added to (.+): the key (SHA256:[A-Za-z0-9+/]{43}) may now leave messages here as ([a-z0-9][a-z0-9-]{0,31}), and do nothing else\. Take the line out to let it in no more\.$`)
+	allowAlready  = regexp.MustCompile(`^(.+) lets the key (SHA256:[A-Za-z0-9+/]{43}) in as ([a-z0-9][a-z0-9-]{0,31}) already: nothing was changed\.$`)
+	allowReplaced = regexp.MustCompile(`^It took the place of ([0-9]+) lines? that let ([a-z0-9][a-z0-9-]{0,31}) or this key in before\.$`)
 )
 
 // side is one of the two machines gnosh inbox pair sets up: this one, when
@@ -382,16 +384,17 @@ func (e lostError) Unwrap() error { return e.error }
 func (f *feature) letIn(ctx context.Context, to, from *side, path, line string, replace bool) (letDone, error) {
 	if to.host == "" {
 		var added bool
+		var removed int
 		var err error
 		if replace {
-			_, added, err = ReplaceLine(path, line, from.name, from.key)
+			removed, added, err = ReplaceLine(path, line, from.name, from.key)
 		} else {
 			added, err = AddLine(path, line, from.name, from.key)
 		}
 		if err != nil {
 			return letDone{}, err
 		}
-		return letDone{text: letInText(to, from, path, added), added: added}, nil
+		return letDone{text: letInText(to, from, path, added, removed), added: added}, nil
 	}
 	words := []string{"allow", from.name, "-", "--write"}
 	if replace {
@@ -407,23 +410,38 @@ func (f *feature) letIn(ctx context.Context, to, from *side, path, line string, 
 	if r.code != 0 {
 		return letDone{}, failedThere(to, "asked to let "+from.name+"'s inbox key in", r)
 	}
-	out, _, _ := strings.Cut(strings.TrimSuffix(r.out, "\n"), "\n")
+	// The whole answer is read: its first line says what was done, and a
+	// second, after --replace, how many lines the new one took the place
+	// of. An answer of any other shape says nothing gnosh can count on.
+	lines := strings.Split(strings.TrimSuffix(r.out, "\n"), "\n")
+	unread := lostError{fmt.Errorf("%s ended well, and its answer is not one gnosh inbox pair reads (%s), so whether it lets %s's inbox key %s in is not known", to.where(), printed(r.out), from.name, from.key.Fingerprint())}
 	var m []string
-	added := false
-	if m = allowAdded.FindStringSubmatch(out); m != nil {
+	added, removed := false, 0
+	if m = allowAdded.FindStringSubmatch(lines[0]); m != nil {
 		added = true
-	} else if m = allowAlready.FindStringSubmatch(out); m == nil {
-		return letDone{text: fmt.Sprintf("On %s: gnosh inbox allow, asked to let %s's inbox key %s in as %s, ended well and said: %s", to.where(), from.name, from.key.Fingerprint(), from.name, printed(r.out)), added: true}, nil
+	} else if m = allowAlready.FindStringSubmatch(lines[0]); m == nil {
+		return letDone{}, unread
+	}
+	switch {
+	case len(lines) == 1:
+	case len(lines) == 2 && added:
+		n := allowReplaced.FindStringSubmatch(lines[1])
+		if n == nil || n[2] != from.name {
+			return letDone{}, unread
+		}
+		removed, _ = strconv.Atoi(n[1])
+	default:
+		return letDone{}, unread
 	}
 	if m[2] != from.key.Fingerprint() || m[3] != from.name {
 		return letDone{}, fmt.Errorf("%s said it let in the key %s as %s, and the key sent was %s, for %s", to.where(), m[2], m[3], from.key.Fingerprint(), from.name)
 	}
-	return letDone{text: letInText(to, from, oneLine(m[1], 300), added), added: added}, nil
+	return letDone{text: letInText(to, from, oneLine(m[1], 300), added, removed), added: added}, nil
 }
 
 // letInText says that to lets from's key in: by a line added to file now,
 // or one there already.
-func letInText(to, from *side, file string, added bool) string {
+func letInText(to, from *side, file string, added bool, removed int) string {
 	if !added {
 		return fmt.Sprintf("On %s: %s lets %s's inbox key %s in as %s already; nothing was changed.", to.where(), file, from.name, from.key.Fingerprint(), from.name)
 	}
@@ -431,7 +449,11 @@ func letInText(to, from *side, file string, added bool) string {
 	if to.host == "" {
 		place = "here"
 	}
-	return fmt.Sprintf("On %s: added to %s the line that lets %s's inbox key %s leave messages %s as %s, and do nothing else.", to.where(), file, from.name, from.key.Fingerprint(), place, from.name)
+	text := fmt.Sprintf("On %s: added to %s the line that lets %s's inbox key %s leave messages %s as %s, and do nothing else.", to.where(), file, from.name, from.key.Fingerprint(), place, from.name)
+	if removed > 0 {
+		text += fmt.Sprintf(" It took the place of %d %s that let %s or this key in before.", removed, plural(removed, "line", "lines"), from.name)
+	}
+	return text
 }
 
 // maxThere is the most that is kept of what a command on another machine

@@ -90,18 +90,52 @@ func sendSSH(ctx context.Context, ssh, host, key string) ([]string, error) {
 		return nil, err
 	}
 	args := append([]string{"-F", "none"}, sshOptions...)
-	args = append(args, "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none", "-i", key)
+	args = append(args, "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none", "-o", "UpdateHostKeys=no", "-i", key)
 	args = append(args, way...)
 	return append(args, "--", host), nil
 }
 
+// carried are the settings of the person's config that ssh -G says for a
+// host and that send carries to its ssh, which reads no config, each as
+// -o and its value: everything about how the host's key is checked, so
+// that a check the person set (a revoked key, a command that gives known
+// keys, DNS, no file of known keys at all: none) is not dropped and their
+// own ssh would refuse a host that send reaches; and how the connection
+// is made (its algorithms, the address family, the address it leaves
+// from, a ProxyCommand). keepNone marks those whose none is a setting
+// (no such file) and not their being unset.
+var carried = []struct {
+	name, option string
+	keepNone     bool
+}{
+	{"userknownhostsfile", "UserKnownHostsFile", true},
+	{"globalknownhostsfile", "GlobalKnownHostsFile", true},
+	{"hostkeyalias", "HostKeyAlias", false},
+	{"revokedhostkeys", "RevokedHostKeys", false},
+	{"knownhostscommand", "KnownHostsCommand", false},
+	{"verifyhostkeydns", "VerifyHostKeyDNS", false},
+	{"checkhostip", "CheckHostIP", false},
+	{"hostkeyalgorithms", "HostKeyAlgorithms", false},
+	{"casignaturealgorithms", "CASignatureAlgorithms", false},
+	{"kexalgorithms", "KexAlgorithms", false},
+	{"ciphers", "Ciphers", false},
+	{"macs", "MACs", false},
+	{"addressfamily", "AddressFamily", false},
+	{"bindaddress", "BindAddress", false},
+	{"bindinterface", "BindInterface", false},
+	{"proxyusefdpass", "ProxyUseFdpass", false},
+	{"proxycommand", "ProxyCommand", false},
+}
+
 // sshWay asks ssh how the person's config reaches host (ssh -G), and
 // returns that as options for an ssh that reads no config: the address,
-// the port and the user; the files of known host keys, and the alias its
-// key is kept under; and the way through other machines, a ProxyCommand,
-// or a ProxyJump made into one (jumpCommand). Nothing else of the config
-// is taken. IdentitiesOnly would not do instead: ssh still tries the keys
-// the config names for the host.
+// the port and the user, with each % doubled, as ssh -G wrote out what
+// the config's tokens stood for (an IPv6 zone, fe80::1%lo, would read as
+// one); the settings carried; and the way through other machines, a
+// ProxyCommand, or a ProxyJump made into one (jumpCommand). Nothing else of
+// the config is taken: no key, no agent, no shared connection, no command.
+// IdentitiesOnly would not do instead: ssh still tries the keys the config
+// names for the host.
 func sshWay(ctx context.Context, ssh, host string) ([]string, error) {
 	cmd := exec.CommandContext(ctx, ssh, "-G", "--", host)
 	out, said := &capped{max: 64 << 10}, &capped{max: 4 << 10}
@@ -122,14 +156,10 @@ func sshWay(ctx context.Context, ssh, host string) ([]string, error) {
 			return nil, fmt.Errorf("ssh -G did not say the %s it reaches %s with", need, host)
 		}
 	}
-	way := []string{"-o", "HostName=" + got["hostname"], "-o", "Port=" + got["port"], "-o", "User=" + got["user"]}
-	for _, o := range []struct{ name, option string }{
-		{"userknownhostsfile", "UserKnownHostsFile"},
-		{"globalknownhostsfile", "GlobalKnownHostsFile"},
-		{"hostkeyalias", "HostKeyAlias"},
-		{"proxycommand", "ProxyCommand"},
-	} {
-		if v := got[o.name]; v != "" && v != "none" {
+	doubled := strings.NewReplacer("%", "%%")
+	way := []string{"-o", "HostName=" + doubled.Replace(got["hostname"]), "-o", "Port=" + got["port"], "-o", "User=" + doubled.Replace(got["user"])}
+	for _, o := range carried {
+		if v := got[o.name]; v != "" && (v != "none" || o.keepNone) {
 			way = append(way, "-o", o.option+"="+v)
 		}
 	}
@@ -143,7 +173,8 @@ func sshWay(ctx context.Context, ssh, host string) ([]string, error) {
 // person's own ssh, with their config, to the last machine of the jump
 // (through the ones before it), there to pass the connection on (-W). The
 // jump is the person's login as any ssh of theirs would make it, held to
-// sshOptions and asking nothing.
+// sshOptions and asking nothing; so it uses their keys and agent, and a
+// key of theirs that asks for a touch asks at every send.
 func jumpCommand(ssh, jump string) string {
 	hops := strings.Split(jump, ",")
 	words := append([]string{ssh}, sshOptions...)
@@ -151,7 +182,7 @@ func jumpCommand(ssh, jump string) string {
 	if len(hops) > 1 {
 		words = append(words, "-J", strings.Join(hops[:len(hops)-1], ","))
 	}
-	words = append(words, "-W", "[%h]:%p", "--", hops[len(hops)-1])
+	words = append(words, "-W", "[%h]:%p", "--", hopURI(hops[len(hops)-1]))
 	for i, w := range words {
 		if w != "[%h]:%p" {
 			w = strings.ReplaceAll(w, "%", "%%")
@@ -159,6 +190,35 @@ func jumpCommand(ssh, jump string) string {
 		words[i] = shellquote.Word(w)
 	}
 	return strings.Join(words, " ")
+}
+
+// hopURI is a hop of a ProxyJump, [user@]host[:port] as ssh -G writes it,
+// as a destination ssh takes after --: an ssh:// URI, the host in brackets
+// when it is an IPv6 address. Written as it is, a hop with a port is no
+// host ssh can resolve.
+func hopURI(hop string) string {
+	if strings.HasPrefix(hop, "ssh://") {
+		return hop
+	}
+	user, rest := "", hop
+	if i := strings.LastIndexByte(hop, '@'); i >= 0 {
+		user, rest = hop[:i+1], hop[i+1:]
+	}
+	host, port := rest, ""
+	switch {
+	case strings.HasPrefix(rest, "["):
+		if i := strings.IndexByte(rest, ']'); i >= 0 {
+			host, port = rest[:i+1], strings.TrimPrefix(rest[i+1:], ":")
+		}
+	case strings.Count(rest, ":") == 1:
+		host, port, _ = strings.Cut(rest, ":")
+	case strings.Count(rest, ":") > 1:
+		host = "[" + rest + "]"
+	}
+	if port != "" {
+		host += ":" + port
+	}
+	return "ssh://" + user + host
 }
 
 // theirWords is what another program or machine said on its standard

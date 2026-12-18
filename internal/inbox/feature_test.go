@@ -344,7 +344,7 @@ func sendWorld(t *testing.T) (*world, string) {
 // key at key, when ssh -G says standInConfig, and then way.
 func sendArgs(host, key string, way ...string) string {
 	words := append([]string{"-F", "none"}, sshOptions...)
-	words = append(words, "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none", "-i", key,
+	words = append(words, "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none", "-o", "UpdateHostKeys=no", "-i", key,
 		"-o", "HostName=198.51.100.7", "-o", "Port=22", "-o", "User=me",
 		"-o", "UserKnownHostsFile=/home/me/.ssh/known_hosts /home/me/.ssh/known_hosts2",
 		"-o", "GlobalKnownHostsFile=/etc/ssh/ssh_known_hosts")
@@ -500,9 +500,37 @@ func TestSendSaysHowItEnded(t *testing.T) {
 		t.Fatalf("send through a ProxyJump: %d %q", r.code, r.err)
 	}
 	args, _ = os.ReadFile(filepath.Join(dir, "args"))
-	jump := shellquote.Words(append(append([]string{w.o.SSH}, sshOptions...), "-o", "BatchMode=yes", "-J", "j1", "-W")) + " '[%h]:%p' -- ju2@j2:2222"
+	// The last hop goes as an ssh:// URI: written as ssh -G writes it, with
+	// its port, it is no host ssh can resolve.
+	jump := shellquote.Words(append(append([]string{w.o.SSH}, sshOptions...), "-o", "BatchMode=yes", "-J", "j1", "-W")) + " '[%h]:%p' -- ssh://ju2@j2:2222"
 	if want := sendArgs("box2", w.box().KeyPath(), "-o", "ProxyCommand="+jump); string(args) != want {
 		t.Errorf("ssh ran with\n%s\nwant\n%s", args, want)
+	}
+
+	// Every setting of how the host's key is checked is carried, a file of
+	// known keys that is none too; and a % of the address (an IPv6 zone) is
+	// doubled, as ssh reads tokens there.
+	hostKeys := "revokedhostkeys /etc/ssh/revoked_keys\nknownhostscommand /usr/local/bin/known %H\nverifyhostkeydns true\ncheckhostip yes\nhostkeyalgorithms ssh-ed25519\n"
+	none := strings.NewReplacer(
+		"userknownhostsfile /home/me/.ssh/known_hosts /home/me/.ssh/known_hosts2", "userknownhostsfile none",
+		"globalknownhostsfile /etc/ssh/ssh_known_hosts", "globalknownhostsfile none",
+		"hostname 198.51.100.7", "hostname fe80::1%lo",
+	).Replace(standInConfig)
+	if err := os.WriteFile(filepath.Join(dir, "config"), []byte(none+hostKeys), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if r := w.gnosh("", "inbox", "send", "box2", "hello"); r.code != 0 {
+		t.Fatalf("send with the host key settings: %d %q", r.code, r.err)
+	}
+	args, _ = os.ReadFile(filepath.Join(dir, "args"))
+	for _, want := range []string{
+		"HostName=fe80::1%%lo", "UserKnownHostsFile=none", "GlobalKnownHostsFile=none",
+		"RevokedHostKeys=/etc/ssh/revoked_keys", "KnownHostsCommand=/usr/local/bin/known %H",
+		"VerifyHostKeyDNS=true", "CheckHostIP=yes", "HostKeyAlgorithms=ssh-ed25519",
+	} {
+		if !strings.Contains(string(args), "\n"+want+"\n") {
+			t.Errorf("ssh ran without -o %s:\n%s", want, args)
+		}
 	}
 
 	// A send that does not end is stopped, and says so.

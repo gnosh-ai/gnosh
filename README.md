@@ -706,9 +706,17 @@ machine was set up again with a new key) puts the new line in the old one's
 place, and `--addresses 10.0.0.0/8,...` holds a key to the addresses it may
 come from (sshd's `from=`). `gnosh inbox send` logs in with the inbox key
 alone: of your ssh config it takes only the way to the host, as `ssh -G` says
-it (the address, port and user, the known host keys, a jump through another
-machine), and never your keys, your agent or a connection you share. It asks
-nothing: a host key your ssh does not know stops it. It asks the far side to
+it, and never your keys, your agent or a connection you share. It takes the
+address, port and user; every setting of how the host's key is checked (known
+hosts files, none included, `HostKeyAlias`, `RevokedHostKeys`,
+`KnownHostsCommand`, `VerifyHostKeyDNS`, `CheckHostIP`, the host key and CA
+algorithms); the key exchange, cipher and MAC lists, `AddressFamily`,
+`BindAddress`, `BindInterface` and `ProxyUseFdpass`; and a jump through other
+machines. Any other setting of your config is not read, so a host that needs
+one fails closed: the send is refused, and nothing goes another way. A jump
+(`ProxyJump`, or a `ProxyCommand` of yours) logs in to the jump host with your
+own ssh, keys and agent, at every send: a key there that asks for a touch asks
+at every send. It asks nothing: a host key your ssh does not know stops it. It asks the far side to
 run nothing at all (`exit 97`), so a key let in as an ordinary login runs
 nothing there and the message is not delivered, and it counts a message as
 sent only when the far side's `gnosh inbox take` says it kept it. What the far

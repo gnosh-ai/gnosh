@@ -340,7 +340,7 @@ func TestPairOverRealSSH(t *testing.T) {
 	if err := os.MkdirAll(nearHome, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	_, config := startSSHD(t, dir, at("login_key"), farKeys, nearKeys)
+	port, config := startSSHD(t, dir, at("login_key"), farKeys, nearKeys)
 	wrapper := at("ssh-wrapper")
 	write(wrapper, fmt.Sprintf("#!/bin/sh\nexec ssh -F %s \"$@\"\n", config), 0o755)
 	inbox := func(home string) *Box { return Open(filepath.Join(home, ".local", "share", "gnosh")) }
@@ -433,6 +433,67 @@ func TestPairOverRealSSH(t *testing.T) {
 	}
 	if all, _, _ := inbox(farHome).List(); len(all) != 1 {
 		t.Errorf("the far inbox holds %d messages, want the one from before", len(all))
+	}
+
+	// What the person's config says of host keys holds for send too: a host
+	// whose key it revokes is refused, as their own ssh refuses it. And a
+	// jump through another machine on a port of its own (ProxyJump
+	// user@host:port) reaches the host.
+	write(farKeys, ordinary(login, "login")+"\n"+onFar+"\n", 0o600)
+	hostPub, err := os.ReadFile(at("host_key.pub"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(at("revoked"), string(hostPub), 0o600)
+	// (The jump's far end is named localhost, so that ssh sees two machines
+	// and no loop; its key is known under that name too.)
+	knownHosts, err := os.ReadFile(at("known_hosts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(at("known_hosts"), string(knownHosts)+fmt.Sprintf("\n[localhost]:%d %s", port, hostPub), 0o600)
+	more := fmt.Sprintf(`Host revoked
+  HostName 127.0.0.1
+  Port %[1]d
+  User %[2]s
+  IdentityAgent none
+  UserKnownHostsFile %[3]s
+  RevokedHostKeys %[4]s
+  StrictHostKeyChecking yes
+Host viajump
+  HostName localhost
+  Port %[1]d
+  User %[2]s
+  IdentityAgent none
+  UserKnownHostsFile %[3]s
+  StrictHostKeyChecking yes
+  ProxyJump %[2]s@127.0.0.1:%[1]d
+Host 127.0.0.1
+  Port %[1]d
+  User %[2]s
+  IdentityFile %[5]s
+  IdentitiesOnly yes
+  IdentityAgent none
+  UserKnownHostsFile %[3]s
+  StrictHostKeyChecking yes
+`, port, me.Username, at("known_hosts"), at("revoked"), at("login_key"))
+	conf, err := os.ReadFile(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(config, string(conf)+more, 0o600)
+	farMessages := func() []Message {
+		all, _, _ := inbox(farHome).List()
+		return all
+	}
+	kept := len(farMessages())
+	code, out, said = runAt(nearHome, Options{SSH: wrapper}, "inbox", "send", "revoked", "to a host whose key is revoked")
+	if code != 255 || !strings.Contains(said, "not delivered") || len(farMessages()) != kept {
+		t.Errorf("a send to a host whose key the person's config revokes: exit %d, %q, %q", code, out, said)
+	}
+	code, out, said = runAt(nearHome, Options{SSH: wrapper}, "inbox", "send", "viajump", "through a jump on a port of its own")
+	if all := farMessages(); code != 0 || len(all) != kept+1 || all[len(all)-1].Text != "through a jump on a port of its own" {
+		t.Errorf("a send through a ProxyJump with a port: exit %d, %q, %q", code, out, said)
 	}
 
 	// The home of the account the test runs as is as it was.

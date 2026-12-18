@@ -228,8 +228,11 @@ func (l authLine) restricted() bool {
 	return slices.ContainsFunc(l.options, func(o string) bool { return strings.EqualFold(o, "restrict") })
 }
 
-// takeRule finds the sender in a command that runs gnosh inbox take.
-var takeRule = regexp.MustCompile(`(?:^|\s)inbox take --from ([a-z0-9][a-z0-9-]{0,31})$`)
+// takeRule finds the sender in a command that runs gnosh inbox take,
+// wherever it stands in the command: a line whose command runs more after
+// it (take; touch x) is a sender's line too, and is listed with what is
+// wrong with it.
+var takeRule = regexp.MustCompile(`(?:^|\s)inbox take --from ([a-z0-9][a-z0-9-]{0,31})(?:[^a-z0-9-]|$)`)
 
 // parseAuthLine takes a line of authorized_keys apart, as sshd reads one
 // (sshkey_advance_past_options, opt_dequote): the key first when the line
@@ -584,8 +587,11 @@ type Sender struct {
 }
 
 // Senders reads the senders out of the authorized_keys file at path, as
-// sshd reads its lines: a line whose command runs gnosh inbox take, and
-// not one with two commands, which sshd lets no key in by.
+// sshd reads its lines: a line whose command runs gnosh inbox take,
+// wherever in the command it stands, and not one with two commands, which
+// sshd lets no key in by. A line whose command names gnosh, or inbox take,
+// with no sender's name gnosh can read in it is listed too, under the name
+// "?", with its command: whatever it lets, it is no line gnosh writes.
 func Senders(path string) ([]Sender, error) {
 	lines, err := readAuthLines(path)
 	if err != nil {
@@ -599,6 +605,10 @@ func Senders(path string) ([]Sender, error) {
 			first[l.key.Data] = l.n
 		}
 		if l.sender == "" {
+			if l.commands == 1 && (strings.Contains(l.command, "inbox take") || strings.Contains(l.command, "gnosh")) {
+				out = append(out, Sender{Name: "?", Line: l.n, Fingerprint: l.key.Fingerprint(), Text: l.text, Key: l.key,
+					Problems: []string{"its command is no line gnosh writes, and names no machine gnosh can read: " + oneLine(l.command, 200)}})
+			}
 			continue
 		}
 		s := Sender{Name: l.sender, Line: l.n, Fingerprint: l.key.Fingerprint(), Text: l.text, From: l.from, Key: l.key, Problems: l.problems(earlier)}

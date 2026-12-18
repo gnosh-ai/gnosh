@@ -264,6 +264,8 @@ func TestSendersSayWhatALineLets(t *testing.T) {
 		keys[4].Type + "\t" + keys[4].Data + " a-login",
 		`restrict,command="` + gnosh + ` inbox take --from late" ` + at(keys[4]),
 		`restrict,pty,user-rc,environment="X=1",command="` + gnosh + ` inbox take --from loose" ` + at(keys[5]),
+		`restrict,command="` + gnosh + ` inbox take --from after; touch ` + dir + `/pwned2" ` + at(keys[6]),
+		`restrict,command="` + gnosh + ` inbox allow x - --write" ` + at(keys[7]),
 	}, "\n")
 	path := filepath.Join(dir, "authorized_keys")
 	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
@@ -283,6 +285,11 @@ func TestSendersSayWhatALineLets(t *testing.T) {
 		"ai":    {"it gives the key ports forwarded (port-forwarding)"},
 		"late":  {"line 5 holds the same key first, and sshd lets the key in by that line"},
 		"loose": {"a terminal (pty)", "~/.ssh/rc run first (user-rc)", "variables of its own"},
+		// A command that runs more after take is seen too.
+		"after": {"its command runs more than gnosh inbox take", "pwned2"},
+		// And a line that runs gnosh for something else is no sender's, and
+		// is listed all the same.
+		"?": {"its command is no line gnosh writes, and names no machine gnosh can read", "inbox allow x - --write"},
 	}
 	if _, ok := got["two"]; ok {
 		t.Error("a line with two commands, which sshd lets no key in by, was listed as a sender")

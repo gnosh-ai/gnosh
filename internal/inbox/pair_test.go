@@ -453,6 +453,9 @@ func TestPairAgainWithANewKey(t *testing.T) {
 	if !strings.Contains(r.out, "lets desk's inbox key") || !strings.Contains(r.out, "already") {
 		t.Errorf("box2's line for desk should have been there already:\n%s", r.out)
 	}
+	if !strings.Contains(r.out, "It took the place of 1 line that let box2 or this key in before.") {
+		t.Errorf("pair --replace does not say the line it took the place of here:\n%s", r.out)
+	}
 	if ran := box2.ran(); ran[len(ran)-1] != "inbox allow desk - --write --replace" {
 		t.Errorf("box2's gnosh was last run with %q", ran[len(ran)-1])
 	}
@@ -793,6 +796,41 @@ func TestNameOf(t *testing.T) {
 		if got := nameOf(host); got != want {
 			t.Errorf("nameOf(%q) = %q, want %q", host, got, want)
 		}
+	}
+}
+
+// A ProxyJump's last hop, as ssh -G writes it, goes as an ssh:// URI, which
+// ssh takes after -- with a user and a port, an IPv6 address in brackets.
+func TestHopURI(t *testing.T) {
+	for hop, want := range map[string]string{
+		"j2":                  "ssh://j2",
+		"ju2@j2":              "ssh://ju2@j2",
+		"ju2@j2:2222":         "ssh://ju2@j2:2222",
+		"me@[fe80::1]:2222":   "ssh://me@[fe80::1]:2222",
+		"[2001:db8::1]":       "ssh://[2001:db8::1]",
+		"2001:db8::1":         "ssh://[2001:db8::1]",
+		"ssh://u@j3:22":       "ssh://u@j3:22",
+		"u@x@j4:9":            "ssh://u@x@j4:9",
+		"198.51.100.65:10022": "ssh://198.51.100.65:10022",
+	} {
+		if got := hopURI(hop); got != want {
+			t.Errorf("hopURI(%q) = %q, want %q", hop, got, want)
+		}
+	}
+}
+
+// What the far side's gnosh inbox allow answers is read whole: lines a
+// --replace took the place of are said, and an answer of another shape is
+// no "added": whether the key is let in there is not known.
+func TestPairReadsTheWholeAnswer(t *testing.T) {
+	p := newPairWorld(t)
+	p.scriptHost("odd", version1110+"\n", testKey(t, 40)+"\n")
+	r := p.gnosh("", "inbox", "pair", "odd")
+	if r.code == 0 || !strings.Contains(r.err, "its answer is not one gnosh inbox pair reads") || !strings.Contains(r.err, "is not known") || !strings.Contains(r.err, "gnosh inbox senders, there") || strings.Contains(r.out, "added") {
+		t.Errorf("pair with an answer it cannot read: %d\n%s\n%s", r.code, r.out, r.err)
+	}
+	if _, err := os.Stat(p.ownKeysFile()); err == nil {
+		t.Error("this machine let odd's key in after an answer it could not read")
 	}
 }
 
