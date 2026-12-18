@@ -315,7 +315,7 @@ func Default() *Table {
 		help: "Print JSON instead of text.",
 		set:  func(i *Invocation, _ flagValue) { i.JSON = true }})
 	inboxFrom := t.add(&flag{names: "--from", id: "inbox --from", kind: kindText, arg: "name", pri: 1,
-		help: "With take: the machine the message comes from, small letters, digits and dashes, 32 at most. The line of that machine's key in authorized_keys names it; nothing the message says does.",
+		help: "With take: the machine the message comes from, small letters, digits and dashes, 32 at most. The line of that machine's key in authorized_keys names it; nothing the message says does. With clear: the machine whose messages are taken out.",
 		set:  func(i *Invocation, v flagValue) { i.From = v.text }})
 	inboxWrite := t.add(&flag{names: "--write", id: "inbox --write", pri: 1,
 		help: "With allow: add the line to ~/.ssh/authorized_keys, unless it is there already, instead of printing it.",
@@ -427,16 +427,17 @@ func Default() *Table {
 		about:   "With nothing after it, or status, says whether gnosh's work on itself is on, when it last ran and what its audits spent today. run does a run now: a fix proposed by this machine's own model, then the open improve pull requests audited and merged where this machine may. propose and merge do one part. log lists the last runs. set saves improve options as key=value, a list as a,b,c, as /config does. It is set with the improve options of gnosh.json (spec/DECISIONS.md item 443)."})
 
 	t.command(root, &command{name: "inbox", cmd: CmdInbox, pri: 1, maxArgs: -1,
-		argsUsage: "[send|take|pair|allow|key|senders] [arguments...]", argsShort: "[send|pair|allow|key|senders]",
+		argsUsage: "[send|take|pair|allow|key|senders|drop|clear|read] [args]", argsShort: "[send|pair|allow|key|senders|clear]",
 		passes: true, dashHint: "a message that begins with a dash goes after --, or on standard input", dashIsStdin: true,
 		flags:   []*flag{inboxFrom, inboxWrite, inboxAs, inboxName, help},
 		summary: "Messages between your machines: list what came, send one, or pair two machines.",
 		about: "With nothing after it, lists the messages that came to this machine, the newest last. A gnosh session that runs here shows you a line as each message comes, and tells the model with your next prompt, as a message from the machine that sent it and never as your words: never with a prompt gnosh sends for itself, nor in the middle of a turn (spec/DECISIONS.md item 456). " +
 			"send <host> sends one, the words after the host or else standard input: text of 16 KiB at most, with no control characters but line ends and tabs, and none drawn as nothing. It goes over ssh to the host as your ssh config names it, logged in with this machine's inbox key and no key, agent or shared connection of yours, and is sent only when gnosh inbox take there says it kept it; a login there that is not the inbox line's runs nothing. " +
-			"take --from <name> is what a sender's key runs: one message from standard input within 30 seconds, refused past the sender's limit (10 a minute, 60 an hour) or when the inbox is full. " +
+			"take --from <name> is what a sender's key runs: one message from standard input within 10 seconds, refused before it reads a byte when another message from that machine is being taken, or 4 are, or past the sender's limits (10 messages a minute, 60 and 256 KiB an hour, 32 messages and 256 KiB that no session was told yet), and refused when the inbox is full. " +
 			"pair <host> sets this machine and the host up to send each other messages: each one's inbox key is let in on the other, under a name made of this machine's name and of the host's, or the names --as and --name give. pair <host> <host> sets two other machines up with each other, and leaves this one out. It logs in to each host with your own ssh, keys alone, and first asks the gnosh there for its version: it goes no further with a gnosh older than 1.11.0, whose inbox commands would be words for its model. Each key travels on ssh's standard input, never in a command, and is checked to be one inbox key before it goes anywhere. It says what it added on each machine, by the key's fingerprint, and run again it changes nothing (spec/DECISIONS.md item 457). " +
 			"allow <name> <public key> prints the line of ~/.ssh/authorized_keys that lets another machine's inbox key in as <name>, the key as words, a .pub file, or - for standard input; --write adds it. The key can then do nothing here but leave a message: restrict takes away the terminal and every forwarding, and its command runs gnosh inbox take --from <name> whatever the sender asks. Take the line out to let the machine in no more. " +
-			"key prints this machine's inbox key, an Ed25519 key of its own kept in gnosh's data folder, made the first time. senders lists the machines let in, with what is wrong with a line that lets its key do more."})
+			"key prints this machine's inbox key, an Ed25519 key of its own kept in gnosh's data folder, made the first time. senders lists the machines let in, with what is wrong with a line that lets its key do more. " +
+			"drop <id>... takes those messages out of the inbox; clear takes every message out, or with --from <name> every one from that machine; read marks every message as told, so that no session is told it."})
 
 	prm := t.command(root, &command{name: "prompt", needSub: true, pri: 1,
 		argsUsage: "<command>", flags: []*flag{help},

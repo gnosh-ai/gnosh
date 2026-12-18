@@ -125,6 +125,7 @@ func TestPutRefusesWhatIsNoMessage(t *testing.T) {
 
 func TestASenderIsHeldToItsRate(t *testing.T) {
 	b, c := testBox(t)
+	b.Limits.SenderWaiting = 100 // the rate alone, here
 	for i := range 10 {
 		mustPut(t, b, "box2", "message "+string(rune('a'+i)))
 	}
@@ -150,6 +151,88 @@ func TestASenderIsHeldToItsRate(t *testing.T) {
 	}
 	c.add(time.Hour)
 	mustPut(t, b, "box2", "an hour later it goes in")
+}
+
+// One sender may have so much waiting that no session was told, and leave
+// so many bytes an hour: one machine cannot fill the room every sender
+// shares, and the others still get in.
+func TestASenderIsHeldToItsShare(t *testing.T) {
+	b, _ := testBox(t)
+	b.Limits.PerMinute, b.Limits.PerHour = 1000, 1000
+	b.Limits.SenderWaiting = 3
+	var limit *LimitError
+	var first Message
+	for i := range 3 {
+		m := mustPut(t, b, "box2", "waiting")
+		if i == 0 {
+			first = m
+		}
+	}
+	if _, err := b.Put(context.Background(), "box2", "a fourth waiting"); !errors.As(err, &limit) || !strings.Contains(err.Error(), "3 messages here that no session was told yet") {
+		t.Fatalf("a fourth waiting from one machine: %v", err)
+	}
+	if err := b.Admit("box2"); !errors.As(err, &limit) {
+		t.Errorf("Admit lets in a sender whose share is full: %v", err)
+	}
+	mustPut(t, b, "desk", "another machine still gets in")
+	if err := b.Told(first.ID); err != nil {
+		t.Fatal(err)
+	}
+	mustPut(t, b, "box2", "one more, once one was read")
+
+	// The bytes that wait, and the bytes of an hour.
+	b2, _ := testBox(t)
+	b2.Limits.SenderWaitingBytes = 5000
+	mustPut(t, b2, "box2", strings.Repeat("x", 3000))
+	if _, err := b2.Put(context.Background(), "box2", strings.Repeat("y", 3000)); !errors.As(err, &limit) || !strings.Contains(err.Error(), "KiB here that no session was told yet") {
+		t.Fatalf("past the bytes one machine may have waiting: %v", err)
+	}
+	b3, c3 := testBox(t)
+	b3.Limits.BytesPerHour = 5000
+	m := mustPut(t, b3, "box2", strings.Repeat("x", 3000))
+	if err := b3.Told(m.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b3.Put(context.Background(), "box2", strings.Repeat("y", 3000)); !errors.As(err, &limit) || !strings.Contains(err.Error(), "KiB in the last hour") {
+		t.Fatalf("past the bytes of an hour: %v", err)
+	}
+	c3.add(time.Hour)
+	mustPut(t, b3, "box2", strings.Repeat("y", 3000))
+}
+
+// A take holds its place without waiting: one at a time from each machine,
+// takeAtOnce in all, and a refusal at once when there is none.
+func TestATakeHoldsItsPlaceWithoutWaiting(t *testing.T) {
+	b, _ := testBox(t)
+	release, err := b.TakePlace("box2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var limit *LimitError
+	if _, err := b.TakePlace("box2"); !errors.As(err, &limit) || !strings.Contains(err.Error(), "a message from box2 is being taken now") {
+		t.Errorf("a second take from box2 at once: %v", err)
+	}
+	var held []func()
+	for _, from := range []string{"desk", "ai", "ai2"} {
+		r, err := b.TakePlace(from)
+		if err != nil {
+			t.Fatalf("%s: %v", from, err)
+		}
+		held = append(held, r)
+	}
+	if _, err := b.TakePlace("studio"); !errors.As(err, &limit) || !strings.Contains(err.Error(), "taking 4 messages now") {
+		t.Errorf("a fifth take at once: %v", err)
+	}
+	release()
+	r, err := b.TakePlace("studio")
+	if err != nil {
+		t.Errorf("a take once a place came free: %v", err)
+	} else {
+		r()
+	}
+	for _, r := range held {
+		r()
+	}
 }
 
 func TestTheInboxHasRoomForSoMuch(t *testing.T) {

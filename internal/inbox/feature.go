@@ -21,7 +21,7 @@ import (
 // standard input, and sendWait how long gnosh inbox send waits for one
 // piped to it.
 const (
-	takeWait = 30 * time.Second
+	takeWait = 10 * time.Second
 	sendWait = time.Minute
 )
 
@@ -76,8 +76,8 @@ func (f *feature) command(ctx context.Context, c *app.CommandContext) int {
 		what = c.Invocation.Args[0]
 		c.Invocation.Args = c.Invocation.Args[1:]
 	}
-	if c.Invocation.From != "" && what != "take" {
-		fmt.Fprintln(c.Stderr, "gnosh inbox: --from belongs to take alone")
+	if c.Invocation.From != "" && what != "take" && what != "clear" {
+		fmt.Fprintln(c.Stderr, "gnosh inbox: --from belongs to take and clear alone")
 		return cli.ExitFailure
 	}
 	if c.Invocation.Write && what != "allow" {
@@ -103,8 +103,14 @@ func (f *feature) command(ctx context.Context, c *app.CommandContext) int {
 		return f.key(ctx, c)
 	case "senders":
 		return f.senders(ctx, c)
+	case "drop":
+		return f.drop(ctx, c)
+	case "clear":
+		return f.clear(ctx, c)
+	case "read":
+		return f.read(ctx, c)
 	}
-	fmt.Fprintf(c.Stderr, "gnosh inbox: %q is not one of send, take, pair, allow, key, senders\n", app.PlainText(what))
+	fmt.Fprintf(c.Stderr, "gnosh inbox: %q is not one of send, take, pair, allow, key, senders, drop, clear, read\n", app.PlainText(what))
 	return cli.ExitFailure
 }
 
@@ -229,6 +235,19 @@ func (f *feature) take(ctx context.Context, c *app.CommandContext) int {
 	if c.Dirs.State == "" {
 		return fail(c, "take", errors.New("gnosh's data folder is not known, so nothing was taken"))
 	}
+	// Before a byte is read: a place among the takes (one at a time from
+	// each machine, takeAtOnce in all), and the sender's counts and room as
+	// the names of its files say. A take that is refused ends at once, so
+	// that no sender can hold processes open here by sending slowly.
+	b := f.box(c.Dirs.State)
+	release, err := b.TakePlace(from)
+	if err != nil {
+		return fail(c, "take", fmt.Errorf("%w; nothing was read", err))
+	}
+	defer release()
+	if err := b.Admit(from); err != nil {
+		return fail(c, "take", fmt.Errorf("%w; nothing was read", err))
+	}
 	wait := takeWait
 	if f.o.TakeWait > 0 {
 		wait = f.o.TakeWait
@@ -237,7 +256,7 @@ func (f *feature) take(ctx context.Context, c *app.CommandContext) int {
 	if err != nil {
 		return fail(c, "take", err)
 	}
-	m, err := f.box(c.Dirs.State).Put(ctx, from, text)
+	m, err := b.Put(ctx, from, text)
 	if err != nil {
 		return fail(c, "take", fmt.Errorf("%w; the message was not kept", err))
 	}
@@ -492,5 +511,63 @@ func (f *feature) senders(_ context.Context, c *app.CommandContext) int {
 			fmt.Fprintf(c.Stdout, "      but %s\n", p)
 		}
 	}
+	return cli.ExitOK
+}
+
+// drop is `gnosh inbox drop ID...`: those messages taken out of the inbox,
+// told or not.
+func (f *feature) drop(ctx context.Context, c *app.CommandContext) int {
+	if len(c.Invocation.Args) == 0 {
+		return fail(c, "drop", errors.New("name the messages to take out, as gnosh inbox lists them"))
+	}
+	if c.Dirs.State == "" {
+		return fail(c, "drop", errors.New("gnosh's data folder is not known"))
+	}
+	b := f.box(c.Dirs.State)
+	for _, id := range c.Invocation.Args {
+		if err := b.Drop(ctx, id); err != nil {
+			return fail(c, "drop", err)
+		}
+		fmt.Fprintf(c.Stdout, "Took %s out of the inbox.\n", id)
+	}
+	return cli.ExitOK
+}
+
+// clear is `gnosh inbox clear [--from NAME]`: every message taken out of
+// the inbox, or every one from that machine.
+func (f *feature) clear(ctx context.Context, c *app.CommandContext) int {
+	if !noWords(c, "clear") {
+		return cli.ExitFailure
+	}
+	if c.Dirs.State == "" {
+		return fail(c, "clear", errors.New("gnosh's data folder is not known"))
+	}
+	from := c.Invocation.From
+	n, err := f.box(c.Dirs.State).Clear(ctx, from)
+	if err != nil {
+		return fail(c, "clear", fmt.Errorf("%w (%d taken out before it)", err, n))
+	}
+	whose := ""
+	if from != "" {
+		whose = " from " + from
+	}
+	fmt.Fprintf(c.Stdout, "Took %d %s%s out of the inbox.\n", n, plural(n, "message", "messages"), whose)
+	return cli.ExitOK
+}
+
+// read is `gnosh inbox read`: every message no session was told yet marked
+// as told, so that none is told it.
+func (f *feature) read(ctx context.Context, c *app.CommandContext) int {
+	if !noWords(c, "read") {
+		return cli.ExitFailure
+	}
+	if c.Dirs.State == "" {
+		return fail(c, "read", errors.New("gnosh's data folder is not known"))
+	}
+	n, err := f.box(c.Dirs.State).ReadAll(ctx)
+	if err != nil {
+		return fail(c, "read", err)
+	}
+	fmt.Fprintf(c.Stdout, "Marked %d %s as read: no session is told %s.\n", n, plural(n, "message", "messages"), plural(n, "it", "them"))
 	return cli.ExitOK
 }

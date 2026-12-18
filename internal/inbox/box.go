@@ -23,8 +23,16 @@ import (
 // Limits are how much an inbox takes.
 type Limits struct {
 	// PerMinute and PerHour are the most messages one sender may leave in
-	// the minute and in the hour before a new one.
+	// the minute and in the hour before a new one, and BytesPerHour the
+	// most bytes its messages of that hour may take.
 	PerMinute, PerHour int
+	BytesPerHour       int64
+	// SenderWaiting and SenderWaitingBytes are the most messages, and
+	// bytes, that one sender may have in the inbox that no session was
+	// told yet: so that one machine cannot fill the room every sender
+	// shares, and shut the others out.
+	SenderWaiting      int
+	SenderWaitingBytes int64
 	// MaxCount and MaxBytes are the most messages the inbox keeps, and the
 	// most bytes their files take, in all.
 	MaxCount int
@@ -32,7 +40,198 @@ type Limits struct {
 }
 
 // DefaultLimits are an inbox's limits unless a test says otherwise.
-var DefaultLimits = Limits{PerMinute: 10, PerHour: 60, MaxCount: 500, MaxBytes: 4 << 20}
+var DefaultLimits = Limits{
+	PerMinute: 10, PerHour: 60, BytesPerHour: 256 << 10,
+	SenderWaiting: 32, SenderWaitingBytes: 256 << 10,
+	MaxCount: 500, MaxBytes: 4 << 20,
+}
+
+// senderUse is what one sender has in the inbox, as the names and sizes of
+// its files say: no file is read.
+type senderUse struct {
+	minute, hour int
+	hourBytes    int64
+	waiting      int
+	waitingBytes int64
+}
+
+// use is what the sender from has among the files all, at the time now.
+func use(all []entry, from string, now time.Time) senderUse {
+	var u senderUse
+	for _, e := range all {
+		if e.from != from {
+			continue
+		}
+		age := now.Sub(e.at)
+		if age < time.Minute {
+			u.minute++
+		}
+		if age < time.Hour {
+			u.hour++
+			u.hourBytes += e.size
+		}
+		if !e.told {
+			u.waiting++
+			u.waitingBytes += e.size
+		}
+	}
+	return u
+}
+
+// over says which of the sender's limits a message of size bytes more
+// would pass, as a *LimitError, or nil.
+func (b *Box) over(from string, u senderUse, size int64) error {
+	switch {
+	case u.minute >= b.Limits.PerMinute:
+		return &LimitError{fmt.Sprintf("%s has left %d messages in the last minute, the most it may: try again in a minute", from, u.minute)}
+	case u.hour >= b.Limits.PerHour:
+		return &LimitError{fmt.Sprintf("%s has left %d messages in the last hour, the most it may: try again later", from, u.hour)}
+	case u.hourBytes+size > b.Limits.BytesPerHour:
+		return &LimitError{fmt.Sprintf("%s has left %d KiB in the last hour, and may leave %d KiB an hour at most: try again later", from, u.hourBytes>>10, b.Limits.BytesPerHour>>10)}
+	case u.waiting >= b.Limits.SenderWaiting:
+		return &LimitError{fmt.Sprintf("%s has %d messages here that no session was told yet, the most one machine may have waiting: try again once they are read", from, u.waiting)}
+	case u.waitingBytes+size > b.Limits.SenderWaitingBytes:
+		return &LimitError{fmt.Sprintf("%s has %d KiB here that no session was told yet, and one machine may have %d KiB waiting at most: try again once they are read", from, u.waitingBytes>>10, b.Limits.SenderWaitingBytes>>10)}
+	}
+	return nil
+}
+
+// Admit says, before a message from from is read, whether one could be
+// kept now, by the sender's counts and the room it may take as the names
+// and sizes of the files say. It reads no message and takes no lock: Put
+// holds the message to the same limits again under the inbox's lock.
+func (b *Box) Admit(from string) error {
+	if err := CheckName(from); err != nil {
+		return err
+	}
+	all, err := b.entries()
+	if err != nil {
+		return err
+	}
+	return b.over(from, use(all, from, b.now()), 1)
+}
+
+// takeAtOnce is the most messages the inbox takes at once, from every
+// sender together. Each take is a process of its own, started by sshd for
+// a connection, and holds its place while the message comes in.
+const takeAtOnce = 4
+
+// TakePlace holds a place for a message from from while it is read and
+// kept, and refuses at once, never waiting, when the sender has another
+// message being taken (one at a time from each machine) or when
+// takeAtOnce messages are being taken. release gives the place up.
+func (b *Box) TakePlace(from string) (release func(), err error) {
+	if err := CheckName(from); err != nil {
+		return nil, err
+	}
+	if err := b.ready(); err != nil {
+		return nil, err
+	}
+	mine, err := filelock.TryFile(filepath.Join(b.Dir, "take-from-"+from+".lock"))
+	if errors.Is(err, filelock.ErrContended) {
+		return nil, &LimitError{fmt.Sprintf("a message from %s is being taken now, and one is taken at a time from each machine: try again in a moment", from)}
+	}
+	if err != nil {
+		return nil, err
+	}
+	for i := range takeAtOnce {
+		slot, err := filelock.TryFile(filepath.Join(b.Dir, fmt.Sprintf("take-slot-%d.lock", i)))
+		if err == nil {
+			return func() { slot(); mine() }, nil
+		}
+		if !errors.Is(err, filelock.ErrContended) {
+			mine()
+			return nil, err
+		}
+	}
+	mine()
+	return nil, &LimitError{fmt.Sprintf("the inbox is taking %d messages now, the most it takes at once: try again in a moment", takeAtOnce)}
+}
+
+// Drop takes the message id out of the inbox, told or not.
+func (b *Box) Drop(ctx context.Context, id string) error {
+	release, err := b.lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	e, err := b.find(id)
+	if errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("no message %s is in the inbox", oneLine(id, 80))
+	}
+	if err != nil {
+		return err
+	}
+	return os.Remove(e.path)
+}
+
+// Clear takes every message out of the inbox, or every one from the
+// sender from when from is not "", and says how many it took out.
+func (b *Box) Clear(ctx context.Context, from string) (int, error) {
+	if from != "" {
+		if err := CheckName(from); err != nil {
+			return 0, err
+		}
+	}
+	release, err := b.lock(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer release()
+	all, err := b.entries()
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, e := range all {
+		if e.id == "" || from != "" && e.from != from {
+			continue
+		}
+		if err := os.Remove(e.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
+}
+
+// ReadAll marks every message no session was told yet as told, so that no
+// session is told it, and says how many it marked.
+func (b *Box) ReadAll(ctx context.Context) (int, error) {
+	release, err := b.lock(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer release()
+	all, err := b.entries()
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, e := range all {
+		if e.id == "" || e.told {
+			continue
+		}
+		if err := b.Told(e.id); err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
+}
+
+// lock takes the inbox's lock, which keeps two changes from counting the
+// same room.
+func (b *Box) lock(ctx context.Context) (func(), error) {
+	if err := b.ready(); err != nil {
+		return nil, err
+	}
+	release, err := filelock.File(ctx, filepath.Join(b.Dir, "lock"))
+	if err != nil {
+		return nil, fmt.Errorf("the inbox could not be locked: %w", err)
+	}
+	return release, nil
+}
 
 // Box is a machine's inbox: the folder in gnosh's data folder that the
 // messages from the person's other machines come to.
@@ -115,12 +314,9 @@ func (b *Box) Put(ctx context.Context, from, text string) (Message, error) {
 	if err := CheckText(text); err != nil {
 		return Message{}, err
 	}
-	if err := b.ready(); err != nil {
-		return Message{}, err
-	}
-	release, err := filelock.File(ctx, filepath.Join(b.Dir, "lock"))
+	release, err := b.lock(ctx)
 	if err != nil {
-		return Message{}, fmt.Errorf("the inbox could not be locked: %w", err)
+		return Message{}, err
 	}
 	defer release()
 	b.sweepTmp()
@@ -138,24 +334,8 @@ func (b *Box) Put(ctx context.Context, from, text string) (Message, error) {
 	if err != nil {
 		return Message{}, err
 	}
-	var minute, hour int
-	for _, e := range all {
-		if e.from != from {
-			continue
-		}
-		age := now.Sub(e.at)
-		if age < time.Minute {
-			minute++
-		}
-		if age < time.Hour {
-			hour++
-		}
-	}
-	switch {
-	case minute >= b.Limits.PerMinute:
-		return Message{}, &LimitError{fmt.Sprintf("%s has left %d messages in the last minute, the most it may: try again in a minute", from, minute)}
-	case hour >= b.Limits.PerHour:
-		return Message{}, &LimitError{fmt.Sprintf("%s has left %d messages in the last hour, the most it may: try again later", from, hour)}
+	if err := b.over(from, use(all, from, now), int64(data.Len())); err != nil {
+		return Message{}, err
 	}
 	if err := b.makeRoom(all, int64(data.Len())); err != nil {
 		return Message{}, err

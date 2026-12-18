@@ -64,12 +64,20 @@
 // the person or the model, such characters are written as their code
 // points (text.ShowInvisible), and the model is given each message in a
 // block named with the message's own random part (prompt.InboxBlock),
-// which its sender could not know. A sender may leave 10 a minute
-// and 60 an hour, and the inbox keeps 500 messages and 4 MiB at most: the
-// oldest messages a session was told make room first, and a message that
-// would need the room of one no session was told is refused. A refusal is
-// a line on the sender's standard error and an exit code that is not
-// zero. The message is read from standard input within 30 seconds.
+// which its sender could not know. A sender may leave 10 a minute, and 60
+// and 256 KiB an hour, and have 32 messages and 256 KiB that no session was
+// told yet (Limits): so one machine cannot fill the room every sender
+// shares. The inbox keeps 500 messages and 4 MiB at most: the oldest
+// messages a session was told make room first, and a message that would
+// need the room of one no session was told is refused. Before a take reads
+// a byte, it holds a place (TakePlace: one take at a time from each
+// sender, takeAtOnce in all) and the sender's counts are checked from the
+// names of its files (Admit); a take refused there ends at once, so no
+// sender can hold processes open by sending slowly. A refusal is a line on
+// the sender's standard error and an exit code that is not zero. The
+// message is read from standard input within 10 seconds. A person takes
+// messages out with gnosh inbox drop and clear, and marks them all told
+// with gnosh inbox read.
 //
 // # On disk
 //

@@ -51,11 +51,12 @@ const (
 	// merge, log).
 	CmdImprove Command = "improve"
 	// CmdInbox is short messages between a person's machines
-	// (spec/DECISIONS.md items 456 and 457): Invocation.Args holds the
+	// (spec/DECISIONS.md items 456 to 458): Invocation.Args holds the
 	// words after `inbox` (none, which lists the messages that came; send,
-	// take, allow, pair, key, senders), Invocation.From the sender `take`
-	// names, Invocation.Write asks `allow` to add its line, and
-	// Invocation.As and Invocation.PairName are the names `pair` gives.
+	// take, allow, pair, key, senders, drop, clear, read), Invocation.From
+	// the sender `take` names and whose messages `clear` takes out,
+	// Invocation.Write asks `allow` to add its line, and Invocation.As and
+	// Invocation.PairName are the names `pair` gives.
 	CmdInbox Command = "inbox"
 	// CmdPromptShow and the two after it are `gnosh prompt ...`: gnosh's
 	// texts to the model listed or printed, the folder of the person's own,
@@ -320,7 +321,8 @@ type Invocation struct {
 	Tail   int
 	// From belongs to `inbox take`: the name of the machine a message comes
 	// from, which the line of that machine's key in authorized_keys gives,
-	// as it was typed there. Write belongs to `inbox allow`: add the line
+	// as it was typed there; and to `inbox clear`: the machine whose
+	// messages are taken out. Write belongs to `inbox allow`: add the line
 	// to authorized_keys instead of printing it.
 	From  string
 	Write bool

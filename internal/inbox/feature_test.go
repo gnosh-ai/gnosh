@@ -169,11 +169,82 @@ func TestTakeRefuses(t *testing.T) {
 		t.Errorf("a message that never ends: exit %d after %s, %q", r.code, time.Since(start), r.err)
 	}
 
+	// A take that has no place, or a sender past its limits, is refused
+	// before a byte is read, at once: a stdin that never ends is not
+	// waited on.
+	release, err := w.box().TakePlace("box2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slow, never := io.Pipe()
+	defer never.Close()
+	start = time.Now()
+	r = w.runWith(w.options(slow, nil, "inbox", "take", "--from", "box2"))
+	if r.code == 0 || !strings.Contains(r.err, "a message from box2 is being taken now") || !strings.Contains(r.err, "nothing was read") || time.Since(start) > 5*time.Second {
+		t.Errorf("a take with no place: exit %d after %s, %q", r.code, time.Since(start), r.err)
+	}
+	release()
+
 	// Past the sender's limit.
 	for i := range 11 {
 		r := w.gnosh("again", "inbox", "take", "--from", "box2")
-		if i < 10 && r.code != 0 || i == 10 && (r.code == 0 || !strings.Contains(r.err, "the most it may")) {
+		if i < 10 && r.code != 0 || i == 10 && (r.code == 0 || !strings.Contains(r.err, "the most it may") || !strings.Contains(r.err, "nothing was read")) {
 			t.Errorf("take %d: exit %d, %q", i+1, r.code, r.err)
+		}
+	}
+}
+
+// A person empties the inbox without rm: a message by its name, every one
+// from a machine, every one, and every one marked read.
+func TestDropClearAndRead(t *testing.T) {
+	w := newWorld(t)
+	b := w.box()
+	put := func(from, text string) Message {
+		t.Helper()
+		m, err := b.Put(context.Background(), from, text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	one := put("box2", "one")
+	put("box2", "two")
+	put("desk", "three")
+	put("desk", "four")
+
+	if r := w.gnosh("", "inbox", "drop", one.ID); r.code != 0 || r.out != "Took "+one.ID+" out of the inbox.\n" {
+		t.Errorf("drop: %d %q %q", r.code, r.out, r.err)
+	}
+	if r := w.gnosh("", "inbox", "drop", one.ID); r.code == 0 || !strings.Contains(r.err, "no message "+one.ID+" is in the inbox") {
+		t.Errorf("drop of one gone: %d %q", r.code, r.err)
+	}
+	if r := w.gnosh("", "inbox", "drop", "../../x"); r.code == 0 || !strings.Contains(r.err, "is not a message's name") {
+		t.Errorf("drop of a name that is none: %d %q", r.code, r.err)
+	}
+	if r := w.gnosh("", "inbox", "read"); r.code != 0 || r.out != "Marked 3 messages as read: no session is told them.\n" {
+		t.Errorf("read: %d %q %q", r.code, r.out, r.err)
+	}
+	if got := files(t, b.newDir()); len(got) != 0 {
+		t.Errorf("new holds %v after read", got)
+	}
+	if r := w.gnosh("", "inbox", "clear", "--from", "desk"); r.code != 0 || r.out != "Took 2 messages from desk out of the inbox.\n" {
+		t.Errorf("clear --from desk: %d %q %q", r.code, r.out, r.err)
+	}
+	if r := w.gnosh("", "inbox", "clear"); r.code != 0 || r.out != "Took 1 message out of the inbox.\n" {
+		t.Errorf("clear: %d %q %q", r.code, r.out, r.err)
+	}
+	if all, _, _ := b.List(); len(all) != 0 {
+		t.Errorf("the inbox holds %v after clear", all)
+	}
+	for _, args := range [][]string{
+		{"inbox", "clear", "--from", "AI2"},
+		{"inbox", "clear", "all"},
+		{"inbox", "read", "all"},
+		{"inbox", "drop"},
+		{"inbox", "send", "box2", "hi", "--from", "desk"},
+	} {
+		if r := w.gnosh("", args...); r.code == 0 {
+			t.Errorf("%q: %q", args, r.out)
 		}
 	}
 }
