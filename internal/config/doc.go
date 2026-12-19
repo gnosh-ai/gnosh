@@ -229,6 +229,8 @@
 //	                           a project's file)
 //	  debug                    write more to the log
 //	  sidePanel                start with the side panel on (/panel)
+//	  autoSidePanel            in tmux, open the side panel by itself at the
+//	                           session's first deliverable (true)
 //	  verbose                  reasoning and whole outputs in the conversation
 //	                           as they come (Claude Code's verbose)
 //	  viewMode                 "default", "verbose" or "focus": how the

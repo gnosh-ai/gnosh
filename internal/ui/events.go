@@ -251,6 +251,7 @@ func (s *session) handle(ev any) {
 	case *app.DeliverablesEvent:
 		s.deliv = ev.List
 		s.dirty = true
+		s.sideNews()
 	case *app.PaceEvent:
 		// What a pace check found: "on pace" for a moment under the
 		// status line; a faster way, work found stuck, or work sent to be

@@ -32,7 +32,7 @@ func TestSidePanel(t *testing.T) {
 		t.Fatalf("/panel did not take the whole screen")
 	}
 	screen := strings.Join(g.scr.Lines(), "\n")
-	for _, want := range []string{"│ Files changed", "main.go +2 -0", "│ Deliverables", "demo video", "http://127.0.0.1:7777/tok", "/root/out/demo.mp4", "The side panel is on", "hold Fn to"} {
+	for _, want := range []string{"│ Files changed", "main.go +2 -0", "│ Artifacts", "demo video", "http://127.0.0.1:7777/tok", "/root/out/demo.mp4", "The side panel is on", "hold Fn to"} {
 		if !strings.Contains(screen, want) {
 			t.Errorf("the screen does not show %q:\n%s", want, screen)
 		}

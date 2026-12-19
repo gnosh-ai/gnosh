@@ -1483,6 +1483,25 @@ the tools); ScheduleWakeup left in every interactive session, since a list
 that changed as each loop began and ended would have the person's own model
 server read the whole conversation again; and the tests.
 
+On 19 December 2026, from his MacBook, of gnosh on his machines:
+
+> ok now, when i ask gnosh to do something, i want to see the artifacts i asked for on a side panel. it used to be there before charm crush was removed. also, ctrl-q shows spam.
+
+Set: in tmux the side panel is a pane of tmux's own beside gnosh's that
+lists the session's artifacts and opens by itself at the first one
+(`spec/DECISIONS.md` item 464); Ctrl+Q folds the turns gnosh began on its
+own into one line under each prompt (item 463). His: the artifacts he asked
+for, on a side panel, when he asks gnosh to do something; less in Ctrl+Q.
+Claude's own: reading "spam" as the turns gnosh began itself (an inbox or a
+command it watches, pace checks, work while he is away), since he was not
+asked and his machine's chats could not be looked at; keeping the newest of
+those turns on the page, as where the work stands now; a pane of tmux's
+rather than the whole-screen panel, so that the conversation, its copying
+and Ctrl+Q's way to the thread stay as they are; the pane's look, its
+width, a click that copies an address and gives the keys back, q, the
+option that turns the opening by itself off, closed staying closed in that
+pane until /panel; and the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

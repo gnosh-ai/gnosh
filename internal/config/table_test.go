@@ -130,6 +130,14 @@ func TestOptionTable(t *testing.T) {
 		if d.what == "" || d.def == "" || d.from == "" {
 			t.Errorf("option %s lacks its meaning, its default or where its name comes from", d.key)
 		}
+		// A switch is what the table says it is when nothing sets it: the
+		// default the table names is the one defaultOptions gives (an
+		// option said to be on was off, 19 December 2026).
+		if d.truth != nil && (d.def == "true" || d.def == "false") {
+			if base := defaultOptions(); d.truth(&base).V != (d.def == "true") {
+				t.Errorf("option %s is %v when nothing sets it, and the table says %s", d.key, d.truth(&base).V, d.def)
+			}
+		}
 		// Changed and put back, it is as it was when nothing set it.
 		opts, def := defaultOptions(), defaultOptions()
 		o := Origin{Layer: LayerUser, File: userJSON, Line: 1}

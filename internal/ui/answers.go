@@ -33,6 +33,16 @@ import (
 // and Ctrl+O shows the whole transcript at the same prompt. { and } go
 // between the person's prompts, and Ctrl+Q, q or Esc go back.
 //
+// The turns something else woke were the spam on the page (Jae, 19
+// December 2026: "ctrl-q shows spam"; spec/DECISIONS.md item 463): a
+// session that watches an inbox or a command, or works on while its person
+// is away, starts dozens of them between two prompts of theirs, and the
+// answer was lost among them again. So under each prompt the view shows
+// the turn the prompt began and the newest turn after it, and the turns in
+// between are one line that counts them and says when they were (Ctrl+E
+// shows them). Turns under way as the view opens, or begun since, are
+// added at its end as before.
+//
 // Most of the time the session is at work while the view is read, and then
 // the view did none of what it is for (Jae, 17 December 2026, of gnosh
 // 1.7.0: "i still can't copy paste or jump to location from ctrl-q in
@@ -121,7 +131,11 @@ type answerAsk struct {
 // pagePlace is where the conversation stood when the answers view was
 // opened: the turn that was under way, or else the one that comes next,
 // under which prompt, and how many texts the model had written in it.
-type pagePlace struct{ ask, turn, texts int }
+// under says a turn was under way.
+type pagePlace struct {
+	ask, turn, texts int
+	under            bool
+}
 
 // placeNow is where the conversation stands: working says the session is at
 // work.
@@ -132,9 +146,38 @@ func placeNow(asks []answerAsk, working bool) pagePlace {
 	a := len(asks) - 1
 	turns := asks[a].turns
 	if j := len(turns) - 1; working && !turns[j].ended {
-		return pagePlace{a, j, len(turns[j].words)}
+		return pagePlace{a, j, len(turns[j].words), true}
 	}
-	return pagePlace{a, len(turns), 0}
+	return pagePlace{a, len(turns), 0, false}
+}
+
+// newest is which of the nth ask's turns was its newest at the place: the
+// one under way there, or the last that had ended. turns is how many the
+// ask has now. -1 when the ask came after the place, as all its turns did.
+func (p pagePlace) newest(n, turns int) int {
+	switch {
+	case n < p.ask:
+		return turns - 1
+	case n > p.ask:
+		return -1
+	case p.under:
+		return p.turn
+	}
+	return p.turn - 1
+}
+
+// folds says whether the answers view folds the nth ask's jth turn into the
+// one line that counts the turns gnosh began on its own (spec/DECISIONS.md
+// item 463). It shows the turn the person's prompt began, the newest turn
+// as the conversation stood when the view was opened, and those under way
+// then or begun since, which the view adds at its end; with all, every
+// turn.
+func (p pagePlace) folds(n, j, turns int, all bool) bool {
+	if all || j == 0 || j == p.newest(n, turns) {
+		return false
+	}
+	live, _ := p.live(n, j)
+	return !live
 }
 
 // live says whether the nth ask's jth turn was under way at the place or
@@ -448,7 +491,56 @@ func layAnswers(th *Theme, m text.Metrics, entries []app.TranscriptEntry, o page
 		}
 		// (texts counts the model's texts since the prompt, over its turns.)
 		texts := 0
+		// folded are the turns gnosh began on its own that are left out, in
+		// a row: how many, when the first and the last began, and where the
+		// first text among them is, -1 for none.
+		var folded struct {
+			n           int
+			first, last time.Time
+			text        int
+		}
+		// unfold writes the line that stands for the turns left out.
+		unfold := func() {
+			if folded.n == 0 {
+				return
+			}
+			gap()
+			if folded.text >= 0 {
+				spot(a.at, folded.text, true)
+			}
+			times := when(folded.first)
+			if l := when(folded.last); l != times {
+				if y, mo, d := folded.first.Local().Date(); sameDay(folded.last.Local(), y, mo, d) {
+					// (The day once.)
+					l = folded.last.Local().Format("15:04")
+				}
+				times += " to " + l
+			}
+			line := times + th.Sep + count(folded.n, "turn", "turns") + " gnosh began on its own"
+			if o.showAll != "" {
+				them := "them"
+				if folded.n == 1 {
+					them = "it"
+				}
+				line += th.Sep + o.showAll + " shows " + them
+			}
+			add(quiet(fit(m, "─ "+line+" ─", width)))
+			folded.n = 0
+		}
 		for j, t := range a.turns {
+			if o.place.folds(n, j, len(a.turns), all) {
+				if folded.n == 0 {
+					folded.first, folded.text = t.from, -1
+				}
+				folded.n++
+				folded.last = t.from
+				if folded.text < 0 && len(t.words) > 0 {
+					folded.text = texts
+				}
+				texts += len(t.words)
+				continue
+			}
+			unfold()
 			last := n == len(asks)-1 && j == len(a.turns)-1
 			live, seen := o.place.live(n, j)
 			shown := t.texts(all, live, seen)
@@ -513,6 +605,7 @@ func layAnswers(th *Theme, m text.Metrics, entries []app.TranscriptEntry, o page
 				add(quiet("(no words from the model)"))
 			}
 		}
+		unfold()
 	}
 	return pg
 }
@@ -638,6 +731,11 @@ func (s *session) copyAnswer() {
 		}
 		var parts []string
 		for j, t := range a.turns {
+			// (The turns the view folds stay out, as they are out of sight,
+			// until Ctrl+E shows them.)
+			if s.view.place.folds(n, j, len(a.turns), s.view.all) {
+				continue
+			}
 			// (Of a turn still under way, its newest words alone with the
 			// first: not all that came since the view was opened.)
 			live, _ := s.view.place.live(n, j)

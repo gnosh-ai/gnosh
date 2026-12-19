@@ -976,6 +976,7 @@ func (s *session) ran(line string, res app.CommandResult, err error) {
 		// own or none.
 		s.tasks = s.c.Tasks()
 		s.readDeliverables()
+		s.sideNews()
 		if res.Draft != "" {
 			// The prompt a rewind went back to is in the box again, to be
 			// sent as it was or changed.

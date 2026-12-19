@@ -153,6 +153,9 @@ type Options struct {
 	Debug Value[bool]
 	// SidePanel starts an interactive session with the side panel on.
 	SidePanel Value[bool]
+	// AutoSidePanel opens the side panel by itself, in tmux, when the
+	// session's first deliverable is claimed or delivered.
+	AutoSidePanel Value[bool]
 	// Verbose shows the model's reasoning and the calls' whole output in
 	// the conversation as they come (Claude Code's verbose).
 	Verbose Value[bool]
@@ -247,6 +250,7 @@ func defaultOptions() Options {
 	o.MemoryText.V = "lean"
 	o.DeliverablesServer.V = DefaultDeliverablesServer
 	o.ShowPictures.V = true
+	o.AutoSidePanel.V = true
 	o.ProjectDataDir.V = ".gnosh"
 	return o
 }
@@ -483,8 +487,11 @@ var optionDefs = []optionDef{
 		what: "write more to the log", from: fromClaudeCode + ": the --debug flag",
 		truth: func(o *Options) *Value[bool] { return &o.Debug }},
 	{key: "sidePanel", kind: oBool, def: "false",
-		what: "start the interactive session with the side panel on: the files it changed and its deliverables beside the conversation, on the whole screen (/panel turns it on and off)", from: fromPlain,
+		what: "start the interactive session with the side panel on: its deliverables and the files it changed beside the conversation, in a pane of its own in tmux and on the whole screen elsewhere (/panel opens and closes it)", from: fromPlain,
 		truth: func(o *Options) *Value[bool] { return &o.SidePanel }},
+	{key: "autoSidePanel", kind: oBool, def: "true",
+		what: "in tmux, open the side panel by itself when the session's first deliverable is claimed or delivered; closed by the person, it stays closed in that pane until /panel", from: fromPlain,
+		truth: func(o *Options) *Value[bool] { return &o.AutoSidePanel }},
 	{key: "verbose", kind: oBool, def: "false",
 		what: "show the model's reasoning and every call's whole output in the conversation as they come, not folded or cut short (the transcript view, Ctrl+O, shows them whole either way)", from: fromClaudeCode + ": the settings key",
 		truth: func(o *Options) *Value[bool] { return &o.Verbose }},

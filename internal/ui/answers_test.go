@@ -150,6 +150,72 @@ func TestAnswersView(t *testing.T) {
 	}
 }
 
+// The turns gnosh began on its own between two prompts of the person's are
+// one line on the page (Jae, 19 December 2026: "ctrl-q shows spam"): a
+// session that watches an inbox starts a turn at every message, and the
+// answer to the prompt was lost among them. The page shows the turn the
+// prompt began and the newest turn after it; Ctrl+E shows them all, and c
+// copies what is shown.
+func TestAnswersViewFoldsTheTurnsGnoshBegan(t *testing.T) {
+	g := newRig(t, 130, 40, text.NoColor)
+	g.free = true
+	at := time.Date(2026, 12, 19, 9, 0, 0, 0, time.Local)
+	trans := []app.TranscriptEntry{
+		{Kind: "prompt", Time: at, Turn: "t0", Message: core.UserText("render the demo video")},
+		answerReply(at.Add(time.Minute), "t0", core.Text("Rendered: the demo video is delivered.")),
+	}
+	for i := 1; i <= 25; i++ {
+		when := at.Add(time.Duration(i) * 5 * time.Minute)
+		turn := fmt.Sprintf("m%d", i)
+		trans = append(trans,
+			app.TranscriptEntry{Kind: "notice", Time: when, Turn: turn, Source: "monitor",
+				Message: core.UserText(fmt.Sprintf("<gnosh>Monitor bg42 passed on 1 line: inbox message %d.</gnosh>", i))},
+			answerReply(when.Add(time.Second), turn, core.Text(fmt.Sprintf("Noted inbox message %d.", i))))
+	}
+	trans = append(trans,
+		app.TranscriptEntry{Kind: "prompt", Time: at.Add(3 * time.Hour), Turn: "t1", Message: core.UserText("is it on the site?")},
+		answerReply(at.Add(3*time.Hour+time.Minute), "t1", core.Text("Yes, it is on the site now.")),
+		app.TranscriptEntry{Kind: "notice", Time: at.Add(4 * time.Hour), Turn: "a1", Source: "away", Message: core.UserText("<gnosh>You are on your own for a while.</gnosh>")},
+		answerReply(at.Add(4*time.Hour+time.Minute), "a1", core.Text("Nothing more to do.")))
+	g.c.mu.Lock()
+	g.c.trans = trans
+	g.c.mu.Unlock()
+
+	g.keys(`<Ctrl+Q> "{"`)
+	g.viewHas("your prompt 1 of 2", "> render the demo video", "Rendered: the demo video is delivered.",
+		"─ Dec 19 09:05 to 11:00 · 24 turns gnosh began on its own · Ctrl+E shows them ─",
+		"inbox message 25. ─", "Noted inbox message 25.")
+	g.viewLacks("inbox message 1.", "Noted inbox message 24.")
+	// One woken turn after a prompt is its newest, and nothing is folded.
+	page := strings.Join(g.s.view.base, "\n")
+	second := page[strings.Index(page, "your prompt 2 of 2"):]
+	if strings.Count(page, "gnosh began on its own") != 1 || strings.Contains(second, "gnosh began on its own") ||
+		!strings.Contains(second, "on its own, while you were away") || !strings.Contains(second, "Nothing more to do.") {
+		t.Errorf("the page:\n%s", page)
+	}
+
+	// c copies what the page shows of the answer: the prompt's turn and
+	// the newest.
+	g.keys(`"{" "c"`)
+	if n := len(g.copied); n == 0 || g.copied[n-1] != "Rendered: the demo video is delivered.\n\nNoted inbox message 25." {
+		t.Errorf("c copied %q", g.copied)
+	}
+
+	// Ctrl+E shows every turn, and c then copies them all.
+	g.keys(`<Ctrl+E>`)
+	g.viewLacks("gnosh began on its own")
+	all := strings.Join(g.s.view.base, "\n")
+	for _, w := range []string{"Noted inbox message 1.", "Noted inbox message 12.", "Noted inbox message 24."} {
+		if !strings.Contains(all, w) {
+			t.Errorf("with Ctrl+E the page lacks %q", w)
+		}
+	}
+	g.keys(`"c"`)
+	if n := len(g.copied); n == 0 || strings.Count(g.copied[n-1], "Noted inbox message") != 25 {
+		t.Errorf("with Ctrl+E, c copied %q", g.copied[len(g.copied)-1])
+	}
+}
+
 // With no prompt the person typed there is no answer to show: Ctrl+Q says
 // so and leaves the screen as it is. A prompt a schedule sent is not one
 // of theirs.

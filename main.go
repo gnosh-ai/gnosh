@@ -59,6 +59,12 @@ func main() {
 		// read.
 		os.Exit(shelltool.HandoverCheckMain(os.Args[1:]))
 	}
+	if ui.IsSidePane(os.Args[1:]) {
+		// The same program again, in a pane of tmux's beside a gnosh's, as
+		// that gnosh's side panel (internal/ui, sidepane.go): nothing else
+		// is read.
+		os.Exit(ui.SidePaneMain(os.Args[1:]))
+	}
 	if len(os.Args) > 1 && os.Args[1] == "ssh" && !sshHelp(os.Args[2:]) {
 		// gnosh ssh: every word after ssh is ssh's, so nothing else is
 		// read first (internal/relay).

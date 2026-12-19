@@ -1,0 +1,232 @@
+package ui
+
+import (
+	"encoding/json"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gnosh-ai/gnosh/internal/app"
+	"github.com/gnosh-ai/gnosh/internal/core"
+	"github.com/gnosh-ai/gnosh/internal/text"
+)
+
+// sideRig is a session in the stand-in for tmux, with the autoSidePanel
+// option as set, started as the interface starts one.
+func sideRig(t *testing.T, cols int, auto bool, set ...func(*controls)) *rig {
+	t.Helper()
+	g := newRig(t, cols, 30, text.NoColor, append([]func(*controls){func(c *controls) {
+		c.info.AutoSidePanel = auto
+		c.info.Executable = "/usr/local/bin/gnosh"
+	}}, set...)...)
+	g.tmux = true
+	// (As the interface ends a session: no folder of a pane is left.)
+	t.Cleanup(func() { g.s.closeSide(false) })
+	g.s.startSide()
+	g.frame()
+	return g
+}
+
+// sideShown is what the side pane's file says now.
+func (g *rig) sideShown() sideFile {
+	g.t.Helper()
+	if g.s.side == nil {
+		g.t.Fatal("there is no side pane")
+	}
+	data, err := os.ReadFile(g.s.side.file)
+	if err != nil {
+		g.t.Fatal(err)
+	}
+	var f sideFile
+	if err := json.Unmarshal(data, &f); err != nil {
+		g.t.Fatal(err)
+	}
+	return f
+}
+
+var demo = app.Deliverable{Label: "demo video", Path: "/home/jae/out/demo.mp4", URL: "http://127.0.0.1:7777/tok123/demo.mp4"}
+
+// In tmux the side panel is a pane of tmux's own (Jae, 19 December 2026:
+// "when i ask gnosh to do something, i want to see the artifacts i asked
+// for on a side panel"): it opens by itself at the session's first
+// artifact, to the right of gnosh's pane and a third of its width, and runs
+// gnosh again as the pane; its file holds the artifacts and the files the
+// session changed, and is written anew as they change.
+func TestSidePaneOpensAtTheFirstArtifact(t *testing.T) {
+	g := sideRig(t, 150, true)
+	if len(g.panes) != 0 {
+		t.Fatalf("a session with no artifacts opened a side pane: %+v", g.panes)
+	}
+	claim := app.Deliverable{Label: "demo video", Pending: true}
+	g.ev(&app.DeliverablesEvent{List: []app.Deliverable{claim}})
+	if len(g.panes) != 1 {
+		t.Fatalf("the first artifact opened %d side panes", len(g.panes))
+	}
+	p := g.panes[0]
+	if p.cols != 52 || !slices.Equal(p.argv, []string{"/usr/local/bin/gnosh", SidePaneFlag + "=" + g.s.side.file}) {
+		t.Errorf("the side pane is %d wide and runs %q", p.cols, p.argv)
+	}
+	if !strings.Contains(g.s.hint, "Your artifacts are in the side panel") {
+		t.Errorf("gnosh said %q", g.s.hint)
+	}
+	dir, err := os.Stat(g.s.side.dir)
+	if err != nil || dir.Mode().Perm() != 0o700 {
+		t.Errorf("the side pane's folder: %v, %v", dir.Mode(), err)
+	}
+	f := g.sideShown()
+	if f.Pane != "%0" || f.Owner != os.Getpid() || len(f.Artifacts) != 1 || !f.Artifacts[0].Pending {
+		t.Errorf("the side pane's file: %+v", f)
+	}
+
+	// Delivered, and a file changed: the file says so.
+	g.ev(&app.DeliverablesEvent{List: []app.Deliverable{demo}})
+	edit := map[string]any{"file_path": "/work/main.go"}
+	diff := &core.Display{Kind: "diff", Path: "/work/main.go", Before: "a\n", After: "a\nb\n"}
+	g.ev(toolStart("c1", "Edit", edit), toolEnd("c1", "Edit", edit, core.ToolResult{Content: []core.Block{core.Text("edited")}, Display: diff}, time.Second))
+	f = g.sideShown()
+	if len(f.Artifacts) != 1 || f.Artifacts[0].URL != demo.URL || len(f.Changed) != 1 || f.Changed[0].Path != "/work/main.go" || f.Changed[0].Added != 1 {
+		t.Errorf("the side pane's file after the delivery and the edit: %+v", f)
+	}
+	if len(g.panes) != 1 {
+		t.Errorf("a second artifact opened another pane: %+v", g.panes)
+	}
+
+	// The session ends: the pane closes, and its file goes.
+	side := g.s.side
+	g.s.closeSide(false)
+	if !slices.Equal(g.kills, []string{side.id}) || g.s.side != nil {
+		t.Errorf("at the end the panes closed were %q", g.kills)
+	}
+	if _, err := os.Stat(side.dir); !os.IsNotExist(err) {
+		t.Errorf("the side pane's folder is still there: %v", err)
+	}
+}
+
+// Closed by the person (q in it), the side pane opens by itself no more:
+// not at the next artifact, nor in a gnosh started again in the same pane.
+// /panel opens it again, and closes it.
+func TestSidePaneClosedByThePerson(t *testing.T) {
+	g := sideRig(t, 150, true)
+	g.ev(&app.DeliverablesEvent{List: []app.Deliverable{demo}})
+	if len(g.panes) != 1 {
+		t.Fatalf("no side pane opened")
+	}
+	file := g.s.side.dir
+	g.closePane(g.panes[0].id)
+	more := app.Deliverable{Label: "report", Path: "/home/jae/out/report.pdf"}
+	g.ev(&app.DeliverablesEvent{List: []app.Deliverable{demo, more}})
+	if g.s.side != nil || len(g.panes) != 1 || g.options[sideOffOption] != "1" {
+		t.Fatalf("after the person closed it: side %v, panes %+v, options %v", g.s.side, g.panes, g.options)
+	}
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Errorf("the closed pane's folder is still there: %v", err)
+	}
+	// A gnosh started again in the pane, as /restart does, with the
+	// artifacts it had: tmux kept the mark.
+	again := newRig(t, 150, 30, text.NoColor, func(c *controls) {
+		c.info.AutoSidePanel, c.info.Executable = true, "/usr/local/bin/gnosh"
+		c.deliv = []app.Deliverable{demo, more}
+	})
+	again.tmux, again.options = true, map[string]string{sideOffOption: "1"}
+	again.s.startSide()
+	if again.s.side != nil || len(again.panes) != 0 {
+		again.s.closeSide(false)
+		t.Errorf("a gnosh started again opened the pane the person had closed")
+	}
+	// Without the mark, a gnosh started again with artifacts opens it.
+	fresh := sideRig(t, 150, true, func(c *controls) { c.deliv = []app.Deliverable{demo} })
+	if len(fresh.panes) != 1 {
+		t.Errorf("a gnosh started again with artifacts opened %d side panes", len(fresh.panes))
+	}
+
+	// /panel: open, as asked, and the mark is gone; /panel again: closed.
+	g.keys(`"/panel" <Enter>`)
+	if g.s.side == nil || len(g.panes) != 2 || g.options[sideOffOption] != "" {
+		t.Fatalf("/panel did not open the side pane: %+v %v", g.panes, g.options)
+	}
+	if f := g.sideShown(); len(f.Artifacts) != 2 {
+		t.Errorf("the reopened pane's file: %+v", f)
+	}
+	if !strings.Contains(g.s.hint, "a click on an artifact copies its address") {
+		t.Errorf("/panel said %q", g.s.hint)
+	}
+	g.keys(`"/panel" <Enter>`)
+	if g.s.side != nil || g.options[sideOffOption] != "1" || !strings.Contains(g.s.hint, "/panel opens it again") {
+		t.Errorf("/panel did not close the side pane: %v %v %q", g.s.side, g.options, g.s.hint)
+	}
+	if g.scr.AltScreenEver() {
+		t.Error("in tmux /panel took the whole screen")
+	}
+}
+
+// A pane of gnosh's too narrow for a side pane beside it opens none by
+// itself, and /panel says why; with autoSidePanel off none opens by
+// itself, and /panel still opens one.
+func TestSidePaneNarrowOrOff(t *testing.T) {
+	g := sideRig(t, 90, true)
+	g.ev(&app.DeliverablesEvent{List: []app.Deliverable{demo}})
+	if len(g.panes) != 0 {
+		t.Fatalf("a side pane opened beside a pane 90 wide")
+	}
+	g.keys(`"/panel" <Enter>`)
+	if len(g.panes) != 0 || !strings.Contains(g.s.hint, "at least 96 columns wide, and it has 90") {
+		t.Errorf("/panel in a narrow pane: %+v, %q", g.panes, g.s.hint)
+	}
+
+	off := sideRig(t, 150, false)
+	off.ev(&app.DeliverablesEvent{List: []app.Deliverable{demo}})
+	if len(off.panes) != 0 {
+		t.Fatalf("with autoSidePanel off a side pane opened by itself")
+	}
+	off.keys(`"/panel" <Enter>`)
+	if len(off.panes) != 1 {
+		t.Errorf("with autoSidePanel off /panel opened no side pane")
+	}
+}
+
+// The side panel's lines: the artifacts first, the newest at the top, each
+// with its address whole over as many rows as it takes and its file; then
+// the files changed. Each line says which artifact it shows, for a click.
+func TestSideLines(t *testing.T) {
+	th := DefaultTheme(text.NoColor)
+	deliv := []app.Deliverable{
+		{Label: "old report", Path: "/home/jae/out/report.pdf"},
+		{Label: "demo video", Path: "/home/jae/out/demo.mp4", URL: "http://127.0.0.1:7777/" + strings.Repeat("t", 43) + "/demo.mp4"},
+		{Label: "next video", Pending: true},
+	}
+	changed := []changedFile{{path: "/work/main.go", added: 3, removed: 1}}
+	lines, at := sideLines(&th, text.Metrics{}, "/work", "/home/jae", deliv, changed, 40, 0, paneFiles)
+	if len(lines) != len(at) {
+		t.Fatalf("%d lines and %d places", len(lines), len(at))
+	}
+	got := strings.Join(lines, "\n")
+	want := []string{
+		"Artifacts",
+		"  ✧ next video · pending",
+		"  ✦ demo video",
+		"    http://127.0.0.1:7777/tttttttttttttt",
+		"    ttttttttttttttttttttttttttttt/demo.m",
+		"    p4",
+		"    ~/out/demo.mp4",
+		"  ✦ old report",
+		"    ~/out/report.pdf",
+		"",
+		"Files changed",
+		"  main.go +3 -1",
+	}
+	if got != strings.Join(want, "\n") {
+		t.Errorf("the side panel's lines:\n%s\nwant:\n%s", got, strings.Join(want, "\n"))
+	}
+	wantAt := []int{-1, 2, 1, 1, 1, 1, 1, 0, 0, -1, -1, -1}
+	if !slices.Equal(at, wantAt) {
+		t.Errorf("the lines show the artifacts %v, want %v", at, wantAt)
+	}
+	if c := sideCopy(deliv[1]); c != deliv[1].URL {
+		t.Errorf("a click on the demo copies %q", c)
+	}
+	if c := sideCopy(deliv[0]); c != "/home/jae/out/report.pdf" {
+		t.Errorf("a click on the report copies %q", c)
+	}
+}

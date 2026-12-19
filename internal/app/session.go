@@ -1606,6 +1606,8 @@ func (l *live) info() SessionInfo {
 		Version:          l.p.o.BuildID,
 		Interactive:      l.interactive,
 		SidePanel:        l.cfg.Options.SidePanel.V,
+		AutoSidePanel:    l.cfg.Options.AutoSidePanel.V,
+		Executable:       l.p.o.Executable,
 		Verbose:          l.cfg.Options.Verbose.V,
 		ViewMode:         l.viewModeSet(),
 		HideTurnDuration: !l.liveBool("showTurnDuration", l.cfg.Options.ShowTurnDuration.V),

@@ -691,10 +691,9 @@ func (u *UI) Run(ctx context.Context, c app.Controls) (code int) {
 	s.ed.SetVimRemaps(s.info.VimRemaps)
 	s.ed.SetVim(s.info.Vim)
 	s.reportVim()
-	if s.info.SidePanel {
-		// The sidePanel option: the session starts with the panel on.
-		s.openPanel()
-	}
+	// The sidePanel option, or in tmux the artifacts of a session opened
+	// again: the session starts with the side panel on.
+	s.startSide()
 	for len(u.ahead) > 0 {
 		ev := u.ahead[0]
 		u.ahead = u.ahead[1:]
@@ -963,9 +962,11 @@ func (u *UI) finish(c app.Controls, code int, why string) int {
 	s.endReply()
 	// The transcript view and the side panel give the screen back, and
 	// what was said while they were on goes into the scrollback, where
-	// the rest of the session is.
+	// the rest of the session is. The side pane in tmux closes with the
+	// session (a gnosh started again in its place opens it again).
 	s.closeView()
 	s.closePanel()
+	s.closeSide(false)
 	info := c.Info()
 	if _, err := os.Stat(info.Path); err == nil && info.Resume != "" && !s.restarting {
 		s.begin(blkTurn)
@@ -1149,35 +1150,42 @@ func (u *UI) copy(words string) error {
 	if u.t == nil {
 		return errors.New("there is no terminal to write to")
 	}
-	if u.o.Open == nil {
-		plain := clipboard.Plain(words)
-		env, done := u.env, false
-		if u.env("TMUX") != "" {
-			done = tmuxCopy(plain) == nil
-			if ssh, ok := clipboard.TmuxSSH(context.Background(), "tmux", nil); ok {
-				env = func(name string) string {
-					switch name {
-					case "SSH_CONNECTION":
-						return ssh
-					case "SSH_CLIENT", "SSH_TTY":
-						return ""
-					}
-					return u.env(name)
-				}
-			}
-		}
-		if tool := clipboard.Tool(runtime.GOOS, env, exec.LookPath); tool != nil {
-			ctx, cancel := context.WithTimeout(context.Background(), tmuxWait)
-			err := clipboard.Copy(ctx, tool, nil, plain)
-			cancel()
-			done = done || err == nil
-		}
-		if done {
-			return nil
-		}
+	if u.o.Open == nil && copyHere(words, u.env) {
+		return nil
 	}
 	_, err := io.WriteString(u.t, term.ClipboardWrite(words))
 	return err
+}
+
+// copyHere is UI.copy's way to the clipboard that goes around the
+// terminal: tmux, where gnosh runs in tmux, and the machine's own tool,
+// where the person's terminal is on this machine. It reports whether
+// either took the words. env is the process's environment.
+func copyHere(words string, env func(string) string) bool {
+	plain := clipboard.Plain(words)
+	done := false
+	if env("TMUX") != "" {
+		done = tmuxCopy(plain) == nil
+		if ssh, ok := clipboard.TmuxSSH(context.Background(), "tmux", nil); ok {
+			own := env
+			env = func(name string) string {
+				switch name {
+				case "SSH_CONNECTION":
+					return ssh
+				case "SSH_CLIENT", "SSH_TTY":
+					return ""
+				}
+				return own(name)
+			}
+		}
+	}
+	if tool := clipboard.Tool(runtime.GOOS, env, exec.LookPath); tool != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), tmuxWait)
+		err := clipboard.Copy(ctx, tool, nil, plain)
+		cancel()
+		done = done || err == nil
+	}
+	return done
 }
 
 // tmuxCopy hands words to the tmux gnosh runs in as its newest buffer,
@@ -1303,6 +1311,51 @@ func (p tmuxPane) jump(pick func(rows []string) int, note string) (bool, error) 
 	}
 	_, err = p.run(args...)
 	return err == nil, err
+}
+
+func (p tmuxPane) id() string { return p.pane }
+
+// split is muxPane's. The new pane runs argv itself, with no shell between
+// (tmux 3.0 and later run a command given as several words so), and -d
+// leaves the keys with gnosh's pane.
+func (p tmuxPane) split(cols int, argv []string) (string, error) {
+	args := append([]string{"split-window", "-h", "-d", "-l", strconv.Itoa(cols), "-t", p.pane, "-P", "-F", "#{pane_id}"}, argv...)
+	out, err := p.run(args...)
+	id := strings.TrimSpace(out)
+	switch {
+	case err != nil:
+		return "", fmt.Errorf("tmux could not split the pane: %w", err)
+	case !strings.HasPrefix(id, "%"):
+		return "", fmt.Errorf("tmux named no new pane: %q", id)
+	}
+	return id, nil
+}
+
+func (p tmuxPane) kill(id string) error {
+	_, err := p.run("kill-pane", "-t", id)
+	return err
+}
+
+func (p tmuxPane) alive(id string) bool {
+	out, err := p.run("display-message", "-p", "-t", id, "#{pane_id}")
+	return err == nil && strings.TrimSpace(out) == id
+}
+
+func (p tmuxPane) mark(name, value string) error {
+	if value == "" {
+		_, err := p.run("set-option", "-p", "-u", "-t", p.pane, name)
+		return err
+	}
+	_, err := p.run("set-option", "-p", "-t", p.pane, name, value)
+	return err
+}
+
+func (p tmuxPane) marked(name string) string {
+	out, err := p.run("show-options", "-p", "-v", "-t", p.pane, name)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(out)
 }
 
 func (u *UI) size() (cols, rows int, ok bool) {

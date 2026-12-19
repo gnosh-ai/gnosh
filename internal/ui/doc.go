@@ -5,9 +5,11 @@
 // and no mouse capture, so scrolling back, selecting and copying are the
 // terminal's own and work as they do for any command's output. The screen
 // has two parts, and the whole design is about keeping them apart. (The
-// side panel, panel.go, is the one exception, and only when the person
-// turns it on: then the session is drawn on the whole screen, beside a
-// panel of the files it changed and its deliverables.)
+// side panel outside tmux, panel.go, is the one exception, and only when the
+// person turns it on: then the session is drawn on the whole screen, beside
+// a panel of its artifacts and the files it changed. In tmux the side panel
+// is a pane of tmux's own beside gnosh's, sidepane.go, and the session's
+// screen is as ever.)
 //
 // # What is committed, and when
 //

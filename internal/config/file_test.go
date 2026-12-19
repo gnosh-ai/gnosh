@@ -306,6 +306,7 @@ func TestOptions(t *testing.T) {
     "showPictures": false,
     "debug": true,
     "sidePanel": true,
+    "autoSidePanel": false,
     "verbose": true,
     "projectDataDir": ".agent",
     "outputStyle": "Concise",
@@ -384,6 +385,7 @@ func TestOptions(t *testing.T) {
 	check("showPictures", o.ShowPictures.V, false)
 	check("debug", o.Debug.V, true)
 	check("sidePanel", o.SidePanel.V, true)
+	check("autoSidePanel", o.AutoSidePanel.V, false)
 	check("verbose", o.Verbose.V, true)
 	check("projectDataDir", o.ProjectDataDir.V, ".agent")
 	check("outputStyle", o.OutputStyle.V, "Concise")

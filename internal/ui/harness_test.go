@@ -79,6 +79,21 @@ type rig struct {
 	jumps   []jumped
 	muxNote string
 	files   map[string][]fileEntry
+	// panes are the panes the stand-in for tmux opened beside gnosh's, in
+	// order, and kills the ones it closed; options are the options of
+	// gnosh's pane.
+	panes   []rigPane
+	kills   []string
+	options map[string]string
+}
+
+// rigPane is a pane the stand-in for tmux opened: its id, its width, what
+// it runs, and whether it is still there.
+type rigPane struct {
+	id    string
+	cols  int
+	argv  []string
+	alive bool
 }
 
 // stamp is where every rig's clock starts.
@@ -1096,6 +1111,53 @@ func (m rigMux) jump(pick func(rows []string) int, note string) (bool, error) {
 	m.g.jumps = append(m.g.jumps, jumped{row, rows[row]})
 	m.g.muxNote = note
 	return true, nil
+}
+
+func (m rigMux) id() string { return "%0" }
+
+func (m rigMux) split(cols int, argv []string) (string, error) {
+	id := fmt.Sprintf("%%%d", len(m.g.panes)+1)
+	m.g.panes = append(m.g.panes, rigPane{id: id, cols: cols, argv: argv, alive: true})
+	return id, nil
+}
+
+func (m rigMux) kill(id string) error {
+	m.g.kills = append(m.g.kills, id)
+	m.g.closePane(id)
+	return nil
+}
+
+func (m rigMux) alive(id string) bool {
+	for _, p := range m.g.panes {
+		if p.id == id {
+			return p.alive
+		}
+	}
+	return false
+}
+
+func (m rigMux) mark(name, value string) error {
+	if m.g.options == nil {
+		m.g.options = map[string]string{}
+	}
+	if value == "" {
+		delete(m.g.options, name)
+	} else {
+		m.g.options[name] = value
+	}
+	return nil
+}
+
+func (m rigMux) marked(name string) string { return m.g.options[name] }
+
+// closePane closes a pane of the stand-in for tmux, as a person's q in it
+// does.
+func (g *rig) closePane(id string) {
+	for i := range g.panes {
+		if g.panes[i].id == id {
+			g.panes[i].alive = false
+		}
+	}
 }
 
 // jumped is a row of the conversation that the stand-in for tmux was

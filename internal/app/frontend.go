@@ -428,8 +428,15 @@ type SessionInfo struct {
 	// controls' SuggestFiles runs, in place of the picker's own search.
 	FileSuggestion bool
 	// SidePanel says the session starts with the side panel on (the
-	// sidePanel option).
-	SidePanel bool
+	// sidePanel option), and AutoSidePanel that in tmux it opens by
+	// itself at the session's first deliverable (the autoSidePanel
+	// option).
+	SidePanel     bool
+	AutoSidePanel bool
+	// Executable is the program file gnosh runs from, which the side
+	// panel runs again in a pane of tmux's (gnosh --side-pane), or "" when
+	// it is not known.
+	Executable string
 	// OutputStyle is the name of the output style in force, "default" for
 	// none.
 	OutputStyle string

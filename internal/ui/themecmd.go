@@ -43,12 +43,17 @@ func (s *session) setTheme(name string) {
 	if !s.themed {
 		return
 	}
+	s.themeName = name
 	s.th = themeFor(strings.ToLower(strings.TrimSpace(name)), s.profile, s.light)
 	if s.color != "" {
 		s.th.tintPrompt(s.color)
 	}
 	s.ed.SetTheme(s.th.Editor)
 	s.dirty = true
+	if s.side != nil {
+		// (The side pane takes the look up too.)
+		s.writeSide()
+	}
 }
 
 // themeSet returns the name /theme was given, when it was given one.

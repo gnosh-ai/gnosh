@@ -213,6 +213,13 @@ type session struct {
 	// changed are the files the session's calls changed, the newest
 	// first, for the panel.
 	changed []changedFile
+	// side is the side pane gnosh opened beside its own pane of tmux, nil
+	// while there is none, and sideOff says the person closed it, so that
+	// it opens again only by /panel (sidepane.go).
+	side    *sidePane
+	sideOff bool
+	// themeName is the theme option's value the look was made from.
+	themeName string
 	// selectKey is config's.
 	selectKey string
 

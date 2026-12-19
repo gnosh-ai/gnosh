@@ -36,6 +36,19 @@ type muxPane interface {
 	// returns -1 when the place is not among them: then the pane is left as
 	// it was, and found is false.
 	jump(pick func(rows []string) int, note string) (found bool, err error)
+	// id is the pane's own name in the multiplexer (tmux's %N).
+	id() string
+	// split opens a pane cols wide at the right of this one, which runs
+	// argv, and leaves the keys with this one; it returns the new pane's
+	// id. kill closes a pane, and alive says whether it is still there
+	// (sidepane.go).
+	split(cols int, argv []string) (id string, err error)
+	kill(id string) error
+	alive(id string) bool
+	// mark sets an option of this pane's to value ("" takes it away), and
+	// marked is what it is set to, "" for nothing.
+	mark(name, value string) error
+	marked(name string) string
 }
 
 // jumpNote is what tmux's status line says once the conversation itself

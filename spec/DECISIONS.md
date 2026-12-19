@@ -538,7 +538,8 @@ or kept with the reason said (27).
       project's: the folder of work trees its project lies in counts as
       one of the engine's (`Options.WorkTrees` is a list), so the
       repository's .gnosh above them does not make them gnosh's own.
-44. **The side panel takes the whole screen, and only when asked.** Jae
+44. **The side panel takes the whole screen, and only when asked** (outside
+    tmux; in tmux it is a pane of its own and opens by itself, item 464). Jae
     asked for "a real side panel as an option" (15 November 2026). A
     panel the height of the screen cannot live in the terminal's
     scrollback, where whole rows scroll, so the panel is a second way of
@@ -9901,3 +9902,99 @@ or kept with the reason said (27).
     gnosh never looks, no folder, a look that runs out), sendsfirst_test.go
     (the run's first request, 842 bytes less), more_test.go and
     run_test.go (the tool counts and lists of a project with no notebook).
+
+463. **Ctrl+Q folds the turns gnosh began on its own.** Jae, 19 December
+    2026: "ctrl-q shows spam." Item 442 put under each of the person's
+    prompts every turn until their next, the ones something else woke too,
+    each under a line with its time and why, and said of quieter turns of
+    the session's own that they would still be "noise once there are
+    enough of them". There are enough of them now: a session that watches
+    an inbox or a command (a Monitor wakes it at each line), checks its
+    pace, holds a reply to its word, or works on while its person is away
+    starts dozens of turns between two prompts of theirs, and the answer
+    was lost among them again. The ruling: under each prompt the answers
+    view shows the turn the prompt began, as before, and the newest turn
+    after it as the conversation stood when the view was opened (with the
+    session at work, the one under way). The turns in between are one line
+    that counts them and says when they were, "─ 09:05 to 11:00 · 24 turns
+    gnosh began on its own · Ctrl+E shows them ─", and a click on it in tmux,
+    or Enter there, goes to the first of them in the thread. Turns under way
+    as the view opens or begun since are added at its end, as item 452 has
+    it, so that nothing on the page moves while it is read. Ctrl+E shows
+    every turn with every word, and c copies what the page shows: the
+    prompt's turn and the newest, or with Ctrl+E all of them.
+    Weighed against: leaving every turn the session began out (where the
+    work goes on in turns of its own, in the background or while the person
+    is away, the newest of them is where it stands now, and the answer to a
+    background command's end is in one); folding only some kinds of turn
+    (which kind is noise differs from session to session, and the count
+    line tells what was folded); a key of its own (Ctrl+E already shows all
+    the model's words). What it costs: an answer that came in a turn
+    between the prompt's and the newest is behind Ctrl+E.
+    Tests: internal/ui/answers_test.go TestAnswersViewFoldsTheTurnsGnoshBegan
+    (twenty-five turns an inbox Monitor woke: the prompt's turn, one line
+    for twenty-four, the newest; one woken turn alone folds nothing; c
+    copies the two; Ctrl+E shows and copies all), with TestAnswersView and
+    the answers view's tmux tests as they were.
+
+464. **In tmux the side panel is a pane of tmux's own, and it opens by
+    itself at the session's first artifact.** Jae, 19 December 2026: "when
+    i ask gnosh to do something, i want to see the artifacts i asked for on
+    a side panel. it used to be there before charm crush was removed." The
+    panel of item 44 took the whole screen and the mouse and came only when
+    asked, so on his machines, which run gnosh in tmux, artifacts were a line
+    in the scrollback and /artifacts. The rulings:
+    - *Where gnosh runs in tmux, the side panel is a pane at the right of
+      gnosh's* (split-window -h -d, about a third of gnosh's width, 34 to 64
+      columns, beside a pane of 96 columns or more), which runs the program
+      again as `gnosh --side-pane=<file>`. gnosh writes the file whole
+      (renamed into place, in a folder only the person can read): the
+      session's look, its artifacts (what the model named with Deliver,
+      its deliverables) and the files its edits changed. The pane shows the artifacts first,
+      the newest at the top, each with its address whole and its file, then
+      the files changed (the whole-screen panel lists them in the same order
+      now), and draws anew when the file changes. The conversation stays in
+      the terminal's own scrollback, where selecting, copying and tmux's own
+      history work as they do.
+    - *It opens by itself* the first time the session has an artifact,
+      claimed or delivered, and as a session opened again that has some (the
+      autoSidePanel option, true unless set false). /panel opens and closes
+      it; the sidePanel option opens it as the session starts. Outside tmux
+      /panel is the whole-screen panel, as before.
+    - *In the pane a click on an artifact puts its address on the
+      clipboard* (its file when it has no address), the way gnosh's own
+      copy goes in tmux (load-buffer -w, and the machine's own tool where the
+      person's terminal is on it), says so on its last row, and gives the
+      keys back to gnosh's pane, as a click in the old sidebar copied (the
+      gnosh built on Crush, 30 October 2026); the wheel and the arrows scroll it,
+      and q closes it.
+    - *Closed by the person, it stays closed* in that pane of tmux, across
+      /restart too (the pane's option @gnosh-side-off), until /panel. gnosh
+      closes it as the session ends; the pane's program ends by itself when
+      the gnosh that writes its file, or the file, is gone.
+    Weighed against: the whole-screen panel on by default or at the first
+    artifact (it takes the mouse and the terminal's history, which his
+    copying and Ctrl+Q's way to the thread rely on); the artifacts in the
+    live region under the conversation (rows the region can least spare,
+    item 441); gnosh drawing into another pane's terminal itself (no
+    process there to read its keys and clicks, and nothing to end it when
+    gnosh is killed). What it costs: a second process for each session that
+    has artifacts, which looks at a small file four times a second, and a
+    tmux command to see the pane is still there when the file changes.
+    Tests: internal/ui/sidepane_test.go (opens at the first artifact, as
+    wide as said and running what is said; the file follows deliveries and
+    edits; closed by the person, it stays closed, also for a gnosh started
+    again in the pane, and /panel opens and closes it; a narrow pane and
+    the option off open none by themselves; the lines and what a click on
+    each copies), sidepane_unix_test.go (the pane's program on a screen of
+    the test's own: drawn anew when the file changes, a click copies and
+    gives the keys back, a pending artifact copies nothing, q, and the end
+    when its gnosh or its file is gone), the root's sidepane_tmux_test.go
+    TestSidePaneInTmux (the real program in tmux 3.4 and 3.6b, seen through a
+    terminal joined to it as a person's is: the model claims and delivers,
+    the pane opens at 52 of 150 columns, a click through that terminal puts
+    the address in tmux's buffer and on the terminal's clipboard and the next
+    keys go to gnosh, q closes the pane, /panel opens and closes it, and it
+    closes when gnosh ends), and internal/config's check that a switch's
+    default in the table is the one gnosh starts with (the option was said
+    to be on and was off until this test).
