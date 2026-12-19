@@ -188,7 +188,8 @@
 // AI_AGENT=gnosh, which sshd's forced command never sets), they refuse,
 // and tell the model to ask the person to run them in their own terminal.
 // The permission engine asks the person about them in every mode,
-// skipping permissions included, by any name gnosh runs under, and no rule
+// skipping permissions included, whether gnosh is named as gnosh, by a
+// link to its file or by a name only known when the line runs, and no rule
 // approves them (permission's inboxChange, a Critical ask as a dangerous
 // removal is); so does a change to authorized_keys, and a command that
 // takes the shell tool's marks away. The inbox's folder, its private key in

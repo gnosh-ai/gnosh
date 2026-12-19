@@ -625,8 +625,8 @@ words, as a message from that machine: information, and not your
 instruction. A message never starts a turn, and never goes with a prompt
 gnosh sends for itself (the session's own work while you are away, a
 scheduled task) nor into the middle of a turn, so it cannot steer work
-nobody watches. A prompt you typed while a turn ran, which goes out when the
-turn ends, is told only what had come before you typed it. What your machines
+nobody watches. A prompt you typed while a turn ran goes out later, and is
+told only what the session had found before you typed it. What your machines
 say to each other stays on your machines: a session is told no message while
 its model, a fallback model or the small model is hosted rather than on your
 own machine or network (it shows you that messages came, and `/inbox` lists
@@ -644,7 +644,8 @@ as another machine's), `allow … --write` and `pair` (another machine let in
 for good), `drop`, `clear` and `read`. Run by gnosh's shell tool, they refuse
 and tell the model to ask you to run them in your own terminal; and the
 permission engine asks you about them in every mode, permissions skipped too,
-by any name gnosh runs under, and no rule approves them. So does a change to
+whether gnosh is named as gnosh, by a link to its file or by a name only
+known when the command runs, and no rule approves them. So does a change to
 `~/.ssh/authorized_keys`, or a command that takes away the marks the shell
 tool sets (`GNOSH`, `AGENT`, `AI_AGENT`). The inbox's folder, its private key
 in it, is closed to the model: Read, Edit and Write, a command that names a
