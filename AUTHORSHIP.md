@@ -1502,6 +1502,22 @@ width, a click that copies an address and gives the keys back, q, the
 option that turns the opening by itself off, closed staying closed in that
 pane until /panel; and the tests.
 
+Later on 19 December 2026, of that pane, after gnosh 1.12.0:
+
+> it looks ugly. make it more like a top right dropdown that can be minimized and make it look much better, using ghostty features, gnosh color theme, graceful degredation
+
+Set: in tmux the artifacts are a strip of one row above gnosh's pane, the
+newest and the count at its right, that opens into a card at the top right
+(`spec/DECISIONS.md` item 466). His: a dropdown at the top right that folds
+up, a much better look, Ghostty's features, gnosh's colours, and a look
+that degrades gracefully. Claude's own: a pane of tmux's above gnosh's as
+the way to put a dropdown beside a conversation in the scrollback; what the
+closed row and the card show and in which colours of gnosh's theme; the
+twinkle of an artifact being made; links (OSC 8) as the Ghostty feature,
+and not its progress bar; the card's width and rows; dropping the files
+changed from it; and the tests, with pictures of it taken through a
+terminal joined to the session to look at before it was called done.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

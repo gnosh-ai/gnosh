@@ -9998,3 +9998,65 @@ or kept with the reason said (27).
     closes when gnosh ends), and internal/config's check that a switch's
     default in the table is the one gnosh starts with (the option was said
     to be on and was off until this test).
+
+466. **In tmux the artifacts are a dropdown at the top right: a strip of one
+    row above gnosh's pane that opens into a card.** Jae, 19 December 2026,
+    of item 464's pane: "it looks ugly. make it more like a top right
+    dropdown that can be minimized and make it look much better, using
+    ghostty features, gnosh color theme, graceful degredation". A program
+    in the terminal's scrollback cannot float a box over it, and a pane of
+    tmux's is a rectangle, so the dropdown is a pane above gnosh's, as wide
+    as it, which takes one row while closed and the card's rows while open.
+    The rulings:
+    - *Closed*, the strip's one row shows at its right the newest artifact
+      (its mark, its name and where it is) and how many there are with ▾. A
+      click on the artifact copies its address; a click on the count opens
+      the dropdown.
+    - *Open*, the strip asks tmux for the card's rows (two and one an
+      artifact, at most 14 and half the window) and shows at its right a
+      card with rounded corners, as wide as its artifacts need (44 to 64
+      columns): a head with the GNOSH wordmark, how many and ▴, then a row
+      for each artifact, the newest first (its mark, its name, where it is,
+      its file's size), then what a click does. A click on the head, or q,
+      closes it; q with it closed closes the strip, as before; the wheel
+      and the arrows scroll a longer list.
+    - *gnosh's colours:* the wordmark's fade in the head; the reply's green
+      for a file's mark; the prompt mark's blue-green for a link's mark, an
+      address and the marks that act; the prompt's white for names; grey
+      for the rest, and the frame the blue-green half gone to grey. An
+      artifact being made is "working…", its mark twinkling between ✧ and ✦
+      through the wordmark's colours.
+    - *What the terminal can do:* where an artifact has an address, the
+      place shown (demo.mp4 ↗) is a link to it (OSC 8): Ghostty opens it
+      with a Command click and shows where it goes on hover, as iTerm2,
+      kitty and WezTerm do; tmux passes links on to a terminal it is told
+      takes them (its terminal-features hyperlinks). In full colour the
+      wordmark fades and the frame is a blend; with 256 colours each colour
+      is the nearest; with sixteen they are the terminal's own; with none,
+      the marks and the words carry it all. Everywhere a click copies, the
+      way gnosh's own copy goes in tmux.
+    - The file the strip shows holds the artifacts with their files' sizes,
+      and no longer the files changed, which the whole-screen panel outside
+      tmux still lists; an edit no longer writes it.
+    Weighed against: a box drawn over the conversation (it would be written
+    into the scrollback and copied with it); tmux's popup (it takes the keys
+    while it is open, so it cannot stay); a strip at the right or the left
+    (a column the window's height for what is a few rows); Ghostty's own
+    splits and its progress bar (a program cannot ask for the first, and a
+    terminal that reads OSC 9 as a notice would show the second as one, and
+    gnosh on another machine cannot tell which terminal it is shown in).
+    Tests: internal/ui/sidecard_test.go (the closed row exactly as wide as
+    the pane at every width, what goes first when it is narrow, the hits;
+    the card's rows, the newest first, the size, working…, scrolling, the
+    note, none yet, a narrow pane; colours in full, sixteen and none, and
+    links), sidepane_unix_test.go TestTheStrip (the program: a click on the
+    newest copies and gives the keys back, a click on the count asks tmux
+    for rows and draws the card, a new artifact asks for one more, a click
+    on one being made copies nothing, q and q), sidepane_test.go (gnosh
+    opens the strip one row tall above its pane, the size in the file, an
+    edit writes nothing, a pane too small), and the root's TestSidePaneInTmux
+    (the real program in tmux 3.4 and 3.6b seen through a terminal joined to
+    it: the strip at the top, one row, the artifact at its right; a click
+    copies it to tmux's buffer and the terminal's clipboard and the keys go
+    back; a click on the count drops the card down to three rows; q, q;
+    /panel; the end of gnosh).

@@ -3,6 +3,7 @@ package ui
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -48,12 +49,13 @@ func (g *rig) sideShown() sideFile {
 
 var demo = app.Deliverable{Label: "demo video", Path: "/home/jae/out/demo.mp4", URL: "http://127.0.0.1:7777/tok123/demo.mp4"}
 
-// In tmux the side panel is a pane of tmux's own (Jae, 19 December 2026:
-// "when i ask gnosh to do something, i want to see the artifacts i asked
-// for on a side panel"): it opens by itself at the session's first
-// artifact, to the right of gnosh's pane and a third of its width, and runs
-// gnosh again as the pane; its file holds the artifacts and the files the
-// session changed, and is written anew as they change.
+// In tmux the artifacts are a strip of tmux's own above gnosh's pane (Jae,
+// 19 December 2026: "make it more like a top right dropdown that can be
+// minimized"): it opens by itself at the session's first artifact, one row
+// tall (the dropdown closed), and runs gnosh again in it; its file holds
+// the session's look and the artifacts, with the size of each file gnosh
+// can see, and is written anew as they change. An edit, which the strip
+// does not show, writes nothing.
 func TestSidePaneOpensAtTheFirstArtifact(t *testing.T) {
 	g := sideRig(t, 150, true)
 	if len(g.panes) != 0 {
@@ -65,29 +67,38 @@ func TestSidePaneOpensAtTheFirstArtifact(t *testing.T) {
 		t.Fatalf("the first artifact opened %d side panes", len(g.panes))
 	}
 	p := g.panes[0]
-	if p.cols != 52 || !slices.Equal(p.argv, []string{"/usr/local/bin/gnosh", SidePaneFlag + "=" + g.s.side.file}) {
-		t.Errorf("the side pane is %d wide and runs %q", p.cols, p.argv)
+	if p.rows != 1 || !slices.Equal(p.argv, []string{"/usr/local/bin/gnosh", SidePaneFlag + "=" + g.s.side.file}) {
+		t.Errorf("the strip is %d rows tall and runs %q", p.rows, p.argv)
 	}
-	if !strings.Contains(g.s.hint, "Your artifacts are in the side panel") {
+	if !strings.Contains(g.s.hint, "Your artifacts are at the top right") {
 		t.Errorf("gnosh said %q", g.s.hint)
 	}
 	dir, err := os.Stat(g.s.side.dir)
 	if err != nil || dir.Mode().Perm() != 0o700 {
-		t.Errorf("the side pane's folder: %v, %v", dir.Mode(), err)
+		t.Errorf("the strip's folder: %v, %v", dir.Mode(), err)
 	}
 	f := g.sideShown()
 	if f.Pane != "%0" || f.Owner != os.Getpid() || len(f.Artifacts) != 1 || !f.Artifacts[0].Pending {
-		t.Errorf("the side pane's file: %+v", f)
+		t.Errorf("the strip's file: %+v", f)
 	}
 
-	// Delivered, and a file changed: the file says so.
-	g.ev(&app.DeliverablesEvent{List: []app.Deliverable{demo}})
+	// Delivered: the file says so, with the size of the file.
+	video := filepath.Join(t.TempDir(), "demo.mp4")
+	if err := os.WriteFile(video, make([]byte, 1234), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	done := app.Deliverable{Label: "demo video", Path: video, URL: "http://127.0.0.1:7777/tok123/demo.mp4"}
+	g.ev(&app.DeliverablesEvent{List: []app.Deliverable{done}})
+	f = g.sideShown()
+	if len(f.Artifacts) != 1 || f.Artifacts[0].URL != done.URL || f.Artifacts[0].Size != 1234 {
+		t.Errorf("the strip's file after the delivery: %+v", f)
+	}
+	before := g.s.side.wrote
 	edit := map[string]any{"file_path": "/work/main.go"}
 	diff := &core.Display{Kind: "diff", Path: "/work/main.go", Before: "a\n", After: "a\nb\n"}
 	g.ev(toolStart("c1", "Edit", edit), toolEnd("c1", "Edit", edit, core.ToolResult{Content: []core.Block{core.Text("edited")}, Display: diff}, time.Second))
-	f = g.sideShown()
-	if len(f.Artifacts) != 1 || f.Artifacts[0].URL != demo.URL || len(f.Changed) != 1 || f.Changed[0].Path != "/work/main.go" || f.Changed[0].Added != 1 {
-		t.Errorf("the side pane's file after the delivery and the edit: %+v", f)
+	if !slices.Equal(g.s.side.wrote, before) {
+		t.Errorf("an edit rewrote the strip's file")
 	}
 	if len(g.panes) != 1 {
 		t.Errorf("a second artifact opened another pane: %+v", g.panes)
@@ -149,11 +160,11 @@ func TestSidePaneClosedByThePerson(t *testing.T) {
 	if f := g.sideShown(); len(f.Artifacts) != 2 {
 		t.Errorf("the reopened pane's file: %+v", f)
 	}
-	if !strings.Contains(g.s.hint, "a click on an artifact copies its address") {
+	if !strings.Contains(g.s.hint, "a click on one copies its address") {
 		t.Errorf("/panel said %q", g.s.hint)
 	}
 	g.keys(`"/panel" <Enter>`)
-	if g.s.side != nil || g.options[sideOffOption] != "1" || !strings.Contains(g.s.hint, "/panel opens it again") {
+	if g.s.side != nil || g.options[sideOffOption] != "1" || !strings.Contains(g.s.hint, "/panel shows them again") {
 		t.Errorf("/panel did not close the side pane: %v %v %q", g.s.side, g.options, g.s.hint)
 	}
 	if g.scr.AltScreenEver() {
@@ -161,17 +172,17 @@ func TestSidePaneClosedByThePerson(t *testing.T) {
 	}
 }
 
-// A pane of gnosh's too narrow for a side pane beside it opens none by
+// A pane of gnosh's too narrow for the strip above it opens none by
 // itself, and /panel says why; with autoSidePanel off none opens by
 // itself, and /panel still opens one.
 func TestSidePaneNarrowOrOff(t *testing.T) {
-	g := sideRig(t, 90, true)
+	g := sideRig(t, 30, true)
 	g.ev(&app.DeliverablesEvent{List: []app.Deliverable{demo}})
 	if len(g.panes) != 0 {
-		t.Fatalf("a side pane opened beside a pane 90 wide")
+		t.Fatalf("a strip opened above a pane 30 wide")
 	}
 	g.keys(`"/panel" <Enter>`)
-	if len(g.panes) != 0 || !strings.Contains(g.s.hint, "at least 96 columns wide, and it has 90") {
+	if len(g.panes) != 0 || !strings.Contains(g.s.hint, "at least 40 columns wide and 10 rows tall, and it is 30 by 30") {
 		t.Errorf("/panel in a narrow pane: %+v, %q", g.panes, g.s.hint)
 	}
 
@@ -197,7 +208,7 @@ func TestSideLines(t *testing.T) {
 		{Label: "next video", Pending: true},
 	}
 	changed := []changedFile{{path: "/work/main.go", added: 3, removed: 1}}
-	lines, at := sideLines(&th, text.Metrics{}, "/work", "/home/jae", deliv, changed, 40, 0, paneFiles)
+	lines, at := sideLines(&th, text.Metrics{}, "/work", "/home/jae", deliv, changed, 40, 0, panelFiles)
 	if len(lines) != len(at) {
 		t.Fatalf("%d lines and %d places", len(lines), len(at))
 	}

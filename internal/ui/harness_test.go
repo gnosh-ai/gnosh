@@ -87,11 +87,11 @@ type rig struct {
 	options map[string]string
 }
 
-// rigPane is a pane the stand-in for tmux opened: its id, its width, what
+// rigPane is a pane the stand-in for tmux opened: its id, its height, what
 // it runs, and whether it is still there.
 type rigPane struct {
 	id    string
-	cols  int
+	rows  int
 	argv  []string
 	alive bool
 }
@@ -1115,9 +1115,9 @@ func (m rigMux) jump(pick func(rows []string) int, note string) (bool, error) {
 
 func (m rigMux) id() string { return "%0" }
 
-func (m rigMux) split(cols int, argv []string) (string, error) {
+func (m rigMux) split(rows int, argv []string) (string, error) {
 	id := fmt.Sprintf("%%%d", len(m.g.panes)+1)
-	m.g.panes = append(m.g.panes, rigPane{id: id, cols: cols, argv: argv, alive: true})
+	m.g.panes = append(m.g.panes, rigPane{id: id, rows: rows, argv: argv, alive: true})
 	return id, nil
 }
 

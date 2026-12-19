@@ -1316,10 +1316,10 @@ func (p tmuxPane) jump(pick func(rows []string) int, note string) (bool, error) 
 func (p tmuxPane) id() string { return p.pane }
 
 // split is muxPane's. The new pane runs argv itself, with no shell between
-// (tmux 3.0 and later run a command given as several words so), and -d
-// leaves the keys with gnosh's pane.
-func (p tmuxPane) split(cols int, argv []string) (string, error) {
-	args := append([]string{"split-window", "-h", "-d", "-l", strconv.Itoa(cols), "-t", p.pane, "-P", "-F", "#{pane_id}"}, argv...)
+// (tmux 3.0 and later run a command given as several words so); -b puts it
+// above gnosh's pane, and -d leaves the keys there.
+func (p tmuxPane) split(rows int, argv []string) (string, error) {
+	args := append([]string{"split-window", "-v", "-b", "-d", "-l", strconv.Itoa(rows), "-t", p.pane, "-P", "-F", "#{pane_id}"}, argv...)
 	out, err := p.run(args...)
 	id := strings.TrimSpace(out)
 	switch {

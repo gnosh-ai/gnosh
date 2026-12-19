@@ -16,126 +16,181 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/text"
 )
 
-// The side pane's program, gnosh --side-pane=<file>, on a screen of the
-// test's own: it shows what the file says, and anew when the file
-// changes; a click on an artifact puts its address on the clipboard, says
-// so on the last row and gives the keys back to gnosh's pane; it ends at q,
-// and when the gnosh that writes the file, or the file, is gone.
-func TestSidePaneProgram(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "side.json")
-	write := func(f sideFile) {
-		t.Helper()
-		data, _ := json.Marshal(f)
-		if err := os.WriteFile(file+".next", data, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Rename(file+".next", file); err != nil {
-			t.Fatal(err)
-		}
-	}
-	f := sideFile{Owner: 4242, Pane: "%7", Home: "/home/jae", Artifacts: []app.Deliverable{
-		{Label: "next video", Pending: true},
-		{Label: "demo video", Path: "/home/jae/out/demo.mp4", URL: "http://127.0.0.1:7777/tok/demo.mp4"},
-	}}
-	write(f)
+// stripRig is the artifacts strip's program on a screen of the test's own,
+// with stand-ins for the clipboard and for tmux, which gives the strip the
+// rows it asks for.
+type stripRig struct {
+	t       *testing.T
+	v       *sideView
+	scr     *vtest.Screen
+	file    string
+	copied  []string
+	focused []string
+	asked   []int
+	owner   bool
+}
 
-	scr := vtest.New(50, 20)
-	scr.SetWidth(func(s string) int { return text.Width(s) })
+func newStripRig(t *testing.T, cols int, f sideFile) *stripRig {
+	t.Helper()
+	g := &stripRig{t: t, file: filepath.Join(t.TempDir(), "side.json"), owner: true}
+	g.write(f)
+	g.scr = vtest.New(cols, 1)
+	g.scr.SetWidth(func(s string) int { return text.Width(s) })
 	var m text.Metrics
-	p, err := term.OpenView(scr, 50, 20, m.Width, false)
+	p, err := term.OpenView(g.scr, cols, 1, m.Width, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC)
-	var copied, focused []string
-	owner := true
-	v := &sideView{
-		p: p, m: m, rows: 20, file: file, now: func() time.Time { return now },
-		copy:  func(words string) bool { copied = append(copied, words); return true },
+	g.v = &sideView{
+		p: p, m: m, cols: cols, rows: 1, want: 1, file: g.file, now: func() time.Time { return now },
+		copy:  func(words string) bool { g.copied = append(g.copied, words); return true },
 		osc:   func(string) error { t.Error("the terminal was asked to copy, with the clipboard there"); return nil },
-		focus: func(pane string) { focused = append(focused, pane) },
-		alive: func(pid int) bool { return pid == 4242 && owner },
+		focus: func(pane string) { g.focused = append(g.focused, pane) },
+		alive: func(pid int) bool { return pid == 4242 && g.owner },
+		// tmux gives the strip what it asks for.
+		resize: func(n int) {
+			g.asked = append(g.asked, n)
+			g.scr.Resize(cols, n)
+			g.v.input(term.Resize{Cols: cols, Rows: n})
+		},
+		most: func() int { return 40 },
 	}
-	shown := func() string { return strings.Join(scr.Lines(), "\n") }
-	rowOf := func(piece string) int {
-		t.Helper()
-		for i, l := range scr.Lines() {
-			if strings.Contains(l, piece) {
-				return i + 1
-			}
+	g.v.load()
+	g.v.fit()
+	g.v.draw()
+	return g
+}
+
+// write puts f in the strip's file whole, as gnosh does.
+func (g *stripRig) write(f sideFile) {
+	g.t.Helper()
+	data, _ := json.Marshal(f)
+	if err := os.WriteFile(g.file+".next", data, 0o600); err != nil {
+		g.t.Fatal(err)
+	}
+	if err := os.Rename(g.file+".next", g.file); err != nil {
+		g.t.Fatal(err)
+	}
+}
+
+func (g *stripRig) shown() string { return strings.Join(g.scr.Lines(), "\n") }
+
+// colOf is the screen's column (from 1) where piece begins, on row.
+func (g *stripRig) colOf(row int, piece string) int {
+	g.t.Helper()
+	l := g.scr.Lines()[row-1]
+	i := strings.Index(l, piece)
+	if i < 0 {
+		g.t.Fatalf("row %d does not show %q:\n%s", row, piece, g.shown())
+	}
+	return text.Width(l[:i]) + 1
+}
+
+// rowOf is the screen's row (from 1) that shows piece.
+func (g *stripRig) rowOf(piece string) int {
+	g.t.Helper()
+	for i, l := range g.scr.Lines() {
+		if strings.Contains(l, piece) {
+			return i + 1
 		}
-		t.Fatalf("the pane does not show %q:\n%s", piece, shown())
-		return 0
 	}
-	if !v.load() {
-		t.Fatal("the file was not read")
-	}
-	v.draw()
-	for _, want := range []string{"Artifacts", "✧ next video · pending", "✦ demo video", "http://127.0.0.1:7777/tok/demo.mp4", "~/out/demo.mp4", "Files changed", "click an artifact to copy its address · q closes"} {
-		if !strings.Contains(shown(), want) {
-			t.Errorf("the pane does not show %q:\n%s", want, shown())
-		}
-	}
-	if rowOf("demo video") > rowOf("next video") {
-		t.Errorf("the newest artifact is not at the top:\n%s", shown())
+	g.t.Fatalf("the strip does not show %q:\n%s", piece, g.shown())
+	return 0
+}
+
+func (g *stripRig) click(col, row int) {
+	g.v.input(term.Mouse{Action: term.MousePress, Button: 1, Col: col, Row: row})
+}
+
+// The artifacts strip's program (Jae, 19 December 2026: "make it more like a
+// top right dropdown that can be minimized"): closed, one row with the
+// newest artifact at its right; a click on the count opens the dropdown,
+// for which it asks tmux for rows, and lists them all, the newest first; a
+// click on one copies its address and gives the keys back to gnosh's pane;
+// q closes the dropdown, and q again the strip. A new artifact is shown as
+// soon as the file says so, and the strip ends when its gnosh, or its file,
+// is gone.
+func TestTheStrip(t *testing.T) {
+	f := sideFile{Owner: 4242, Pane: "%7", Home: "/home/jae", Artifacts: []sideItem{
+		{Deliverable: app.Deliverable{Label: "gno.land page", URL: "https://gno.land/r/demo/boards"}},
+		{Deliverable: app.Deliverable{Label: "demo video", Path: "/home/jae/out/demo.mp4", URL: "http://127.0.0.1:7777/tok/demo.mp4"}, Size: 1_100_000},
+	}}
+	g := newStripRig(t, 100, f)
+	if !strings.HasSuffix(g.shown(), "✦ demo video  demo.mp4 ↗   2 artifacts ▾") || len(g.asked) != 0 {
+		t.Fatalf("closed, the strip shows %q (asked for rows %v)", g.shown(), g.asked)
 	}
 
-	// A click on the demo's address: it is copied, and the keys go back.
-	v.input(term.Mouse{Action: term.MousePress, Button: 1, Col: 8, Row: rowOf("127.0.0.1")})
-	if len(copied) != 1 || copied[0] != "http://127.0.0.1:7777/tok/demo.mp4" || len(focused) != 1 || focused[0] != "%7" {
-		t.Fatalf("the click copied %q and gave the keys to %q", copied, focused)
+	// The name copies the newest; the keys go back to gnosh.
+	g.click(g.colOf(1, "demo video"), 1)
+	if len(g.copied) != 1 || g.copied[0] != "http://127.0.0.1:7777/tok/demo.mp4" || len(g.focused) != 1 || g.focused[0] != "%7" {
+		t.Fatalf("a click on the newest copied %q and gave the keys to %q", g.copied, g.focused)
 	}
-	if !strings.Contains(shown(), "Copied the address of “demo video”.") {
-		t.Errorf("the pane does not say what was copied:\n%s", shown())
-	}
-	// A click on what is pending copies nothing, and says why.
-	v.input(term.Mouse{Action: term.MousePress, Button: 1, Col: 8, Row: rowOf("next video")})
-	if len(copied) != 1 || !strings.Contains(shown(), "is pending: nothing to copy yet") {
-		t.Errorf("a click on a pending artifact: copied %q:\n%s", copied, shown())
-	}
-	// A click on the heading copies nothing.
-	v.input(term.Mouse{Action: term.MousePress, Button: 1, Col: 2, Row: rowOf("Artifacts")})
-	if len(copied) != 1 {
-		t.Errorf("a click on the heading copied %q", copied)
+	if !strings.Contains(g.shown(), "copied ✓ demo.mp4   2 artifacts ▾") {
+		t.Errorf("after the copy: %q", g.shown())
 	}
 
-	// The file changes: the pane shows it anew; when it does not, nothing
-	// is read.
-	if v.load() {
-		t.Error("the file was read again though it had not changed")
+	// The count opens the dropdown: tmux is asked for the card's rows.
+	g.click(g.colOf(1, "2 artifacts ▾"), 1)
+	if len(g.asked) != 1 || g.asked[0] != 4 || !g.v.open {
+		t.Fatalf("a click on the count asked for rows %v (open %v)", g.asked, g.v.open)
 	}
-	f.Artifacts[0] = app.Deliverable{Label: "next video", Path: "/home/jae/out/next.mp4", URL: "http://127.0.0.1:7777/tok/next.mp4"}
-	f.Changed = []sideChange{{Path: "/work/main.go", Added: 2}}
-	write(f)
-	if !v.load() {
+	for _, want := range []string{"╭─ GNOSH · artifacts", "2 ▴ ─╮", "│ ✦ demo video", "demo.mp4 ↗", "1.1 MB │", "│ ✦ gno.land page", "gno.land/r/demo/boards ↗", "╰─ copied ✓ demo.mp4"} {
+		if !strings.Contains(g.shown(), want) {
+			t.Errorf("open, the strip lacks %q:\n%s", want, g.shown())
+		}
+	}
+	if g.rowOf("demo video") > g.rowOf("gno.land page") {
+		t.Errorf("the newest is not first:\n%s", g.shown())
+	}
+	// A click on the older one copies it.
+	g.click(80, g.rowOf("gno.land page"))
+	if n := len(g.copied); n != 2 || g.copied[1] != "https://gno.land/r/demo/boards" {
+		t.Errorf("a click on the link copied %q", g.copied)
+	}
+
+	// A third artifact, being made: shown at once at the top, and the card
+	// asks for a row more; its mark twinkles.
+	f.Artifacts = append(f.Artifacts, sideItem{Deliverable: app.Deliverable{Label: "next video", Pending: true}})
+	g.write(f)
+	if !g.v.load() {
 		t.Fatal("the changed file was not read")
 	}
-	v.draw()
-	for _, want := range []string{"http://127.0.0.1:7777/tok/next.mp4", "/work/main.go +2 -0"} {
-		if !strings.Contains(shown(), want) {
-			t.Errorf("after the change the pane does not show %q:\n%s", want, shown())
-		}
+	g.v.fit()
+	g.v.draw()
+	if g.asked[len(g.asked)-1] != 5 || g.rowOf("next video") != 2 || !strings.Contains(g.shown(), "working…") {
+		t.Errorf("with a third: asked %v:\n%s", g.asked, g.shown())
 	}
-	if strings.Contains(shown(), "· pending") {
-		t.Errorf("the pane still shows the claim:\n%s", shown())
+	if !g.v.pending() {
+		t.Error("an artifact being made does not twinkle")
+	}
+	// A click on what is being made copies nothing.
+	g.click(80, g.rowOf("next video"))
+	if len(g.copied) != 2 || !strings.Contains(g.shown(), "is still being made") {
+		t.Errorf("a click on the pending one: copied %q:\n%s", g.copied, g.shown())
 	}
 
-	// It ends at q, and when the gnosh behind it or its file is gone.
-	if v.gone() {
-		t.Fatal("the pane would end with its gnosh still there")
+	// q closes the dropdown: one row again; q again closes the strip.
+	if g.v.input(term.Key{Code: term.KeyRune, Rune: 'q'}) || g.v.open || g.asked[len(g.asked)-1] != 1 {
+		t.Fatalf("q with the dropdown open: open %v, asked %v", g.v.open, g.asked)
 	}
-	if !v.input(term.Key{Code: term.KeyRune, Rune: 'q'}) {
-		t.Error("q did not end the pane")
+	if !g.v.input(term.Key{Code: term.KeyRune, Rune: 'q'}) {
+		t.Error("q with the dropdown closed did not close the strip")
 	}
-	owner = false
-	if !v.gone() {
-		t.Error("the pane would go on after its gnosh was gone")
+
+	// It ends when its gnosh or its file is gone.
+	if g.v.gone() {
+		t.Fatal("the strip would end with its gnosh still there")
 	}
-	owner = true
-	if err := os.Remove(file); err != nil {
+	g.owner = false
+	if !g.v.gone() {
+		t.Error("the strip would go on after its gnosh was gone")
+	}
+	g.owner = true
+	if err := os.Remove(g.file); err != nil {
 		t.Fatal(err)
 	}
-	if !v.gone() {
-		t.Error("the pane would go on after its file was gone")
+	if !g.v.gone() {
+		t.Error("the strip would go on after its file was gone")
 	}
 }

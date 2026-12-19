@@ -13,30 +13,38 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/ui/editor"
 )
 
-// The side panel in tmux (Jae, 19 December 2026: "when i ask gnosh to do
-// something, i want to see the artifacts i asked for on a side panel. it
-// used to be there before charm crush was removed"; spec/DECISIONS.md item
-// 464).
+// The artifacts dropdown in tmux (Jae, 19 December 2026: "when i ask gnosh
+// to do something, i want to see the artifacts i asked for on a side panel.
+// it used to be there before charm crush was removed", spec/DECISIONS.md
+// item 464; and of the pane that came of it: "it looks ugly. make it more
+// like a top right dropdown that can be minimized and make it look much
+// better, using ghostty features, gnosh color theme, graceful degredation",
+// item 466).
 //
-// Where gnosh runs in tmux, as it does on his machines, the side panel is a
-// pane of tmux's own at the right of gnosh's: the program again, as gnosh
+// Where gnosh runs in tmux, as it does on his machines, the artifacts are in
+// a strip of tmux's own above gnosh's pane: the program again, as gnosh
 // --side-pane=<file>, which shows what the file says and shows it anew
-// whenever the file changes. The file holds the session's artifacts (its
-// deliverables, each with its address and its file) and the files the
-// session changed, as gnosh writes them. The conversation stays where it
-// was, in the terminal's own scrollback, where scrolling, selecting and
-// copying are the terminal's and tmux's as ever; the panel of item 44,
-// which takes the whole screen and the mouse, is what /panel shows outside
-// tmux.
+// whenever the file changes. Closed, the strip is one row with the newest
+// artifact and how many there are at its right; open, it drops down into a
+// card at the top right that lists them all, the newest first (sidecard.go).
+// The file holds the session's look and its artifacts, as gnosh writes them.
+// The conversation stays where it was, in the terminal's own scrollback,
+// where scrolling, selecting and copying are the terminal's and tmux's as
+// ever; the panel of item 44, which takes the whole screen and the mouse, is
+// what /panel shows outside tmux.
 //
-// The pane opens by itself the first time the session has an artifact (the
-// autoSidePanel option, on unless set off), and /panel opens and closes it.
-// In the pane a click on an artifact puts its address on the clipboard, or
-// its file when it has no address, and gives the keys back to gnosh's pane;
-// q closes it. Closed by the person, it stays closed in that pane of tmux,
-// across /restart too (the pane's option @gnosh-side-off), until /panel. It
-// closes when the session ends, and the pane's program ends by itself when
-// the gnosh that writes its file is gone.
+// The strip opens by itself, closed, the first time the session has an
+// artifact (the autoSidePanel option, on unless set off), and /panel opens
+// and closes it. A click on the count opens and closes the dropdown; a click
+// on an artifact puts its address on the clipboard, or its file when it has
+// no address; either gives the keys back to gnosh's pane. Where the terminal
+// knows links (Ghostty, iTerm2, kitty, WezTerm; tmux passes them on to
+// those), an artifact's place is a link to its address, which the terminal's
+// own click opens. q closes the dropdown, and the strip when it is closed.
+// Closed by the person, the strip stays closed in that pane of tmux, across
+// /restart too (the pane's option @gnosh-side-off), until /panel. It closes
+// when the session ends, and the program in it ends by itself when the gnosh
+// that writes its file is gone.
 
 // SidePaneFlag makes gnosh the side pane: gnosh --side-pane=<file> shows
 // what the file says.
@@ -52,22 +60,15 @@ func IsSidePane(args []string) bool {
 // closed its side pane.
 const sideOffOption = "@gnosh-side-off"
 
-// sideMinCols is the narrowest pane of gnosh's a side pane opens beside.
-const sideMinCols = 96
-
-// sideWidth is how wide a side pane is beside a pane of gnosh's cols wide:
-// about a third of it. It is 0 where that pane is too narrow for one.
-func sideWidth(cols int) int {
-	if cols < sideMinCols {
-		return 0
-	}
-	return min(max(cols*35/100, 34), 64)
-}
-
-// The most of each the side panels list: in the pane, which scrolls, and on
-// the whole screen's panel, which does not.
+// sideMinCols and sideMinRows are the smallest pane of gnosh's the strip
+// opens above: the strip and its border take two rows of it.
 const (
-	paneFiles         = 40
+	sideMinCols = 40
+	sideMinRows = 10
+)
+
+// The most of each the whole screen's panel lists.
+const (
 	panelFiles        = 12
 	panelDeliverables = 8
 )
@@ -88,23 +89,18 @@ type sideFile struct {
 	Profile int    `json:"profile"`
 	Light   bool   `json:"light,omitempty"`
 	Color   string `json:"color,omitempty"`
-	// Cwd and Home are the session's folder and the person's home, which
-	// paths are shown from.
-	Cwd  string `json:"cwd,omitempty"`
+	// Home is the person's home, which paths are shown from.
 	Home string `json:"home,omitempty"`
 	// Artifacts are the session's deliverables, the oldest first, as the
-	// session keeps them, and Changed the files it changed, the newest
-	// first.
-	Artifacts []app.Deliverable `json:"artifacts"`
-	Changed   []sideChange      `json:"changed"`
+	// session keeps them.
+	Artifacts []sideItem `json:"artifacts"`
 }
 
-// sideChange is a file the session changed, and how many lines its edits
-// added and took out.
-type sideChange struct {
-	Path    string `json:"path"`
-	Added   int    `json:"added"`
-	Removed int    `json:"removed"`
+// sideItem is an artifact as the strip shows it: the deliverable, and the
+// size of its file where gnosh can tell it.
+type sideItem struct {
+	app.Deliverable
+	Size int64 `json:"size,omitempty"`
 }
 
 // look is the theme the file says the session has.
@@ -118,15 +114,6 @@ func (f *sideFile) look() Theme {
 		th.tintPrompt(f.Color)
 	}
 	return th
-}
-
-// changes are the file's changed files as the panel lists them.
-func (f *sideFile) changes() []changedFile {
-	out := make([]changedFile, 0, len(f.Changed))
-	for _, c := range f.Changed {
-		out = append(out, changedFile{path: c.Path, added: c.Added, removed: c.Removed})
-	}
-	return out
 }
 
 // sidePane is the side pane gnosh opened beside its own pane of tmux.
@@ -155,26 +142,33 @@ func (sp *sidePane) write(data []byte) error {
 	return nil
 }
 
-// sideData is what the side pane is to show, as its file holds it.
+// sideData is what the strip is to show, as its file holds it.
 func (s *session) sideData() []byte {
 	f := sideFile{
 		Owner: os.Getpid(), Themed: s.themed, Theme: s.themeName,
 		Profile: int(s.profile), Light: s.light, Color: s.color,
-		Cwd: s.cwd, Home: s.home,
-		Artifacts: append([]app.Deliverable{}, s.deliv...),
-		Changed:   make([]sideChange, 0, len(s.changed)),
+		Home: s.home, Artifacts: make([]sideItem, 0, len(s.deliv)),
 	}
 	if mp := s.host.mux(); mp != nil {
 		f.Pane = mp.id()
 	}
-	for _, c := range s.changed {
-		f.Changed = append(f.Changed, sideChange{Path: c.path, Added: c.added, Removed: c.removed})
+	for _, d := range s.deliv {
+		it := sideItem{Deliverable: d}
+		// (The size of a file on this machine: the file, or gnosh's copy of
+		// one from another.)
+		for _, p := range []string{d.Copy, d.Path} {
+			if fi, err := os.Stat(p); p != "" && (d.Host == "" || p == d.Copy) && err == nil && fi.Mode().IsRegular() {
+				it.Size = fi.Size()
+				break
+			}
+		}
+		f.Artifacts = append(f.Artifacts, it)
 	}
 	data, _ := json.Marshal(f)
 	return data
 }
 
-// startSide opens the side panel as the session starts, where it is to be
+// startSide shows the artifacts as the session starts, where it is to be
 // open then: by the sidePanel option, or in tmux for the session's
 // artifacts when it has some already (a session opened again).
 func (s *session) startSide() {
@@ -205,7 +199,7 @@ func (s *session) sideNews() {
 		return
 	}
 	if s.openSide(false) {
-		s.flash("Your artifacts are in the side panel at the right: a click on one copies its address. /panel closes it.")
+		s.flash("Your artifacts are at the top right: a click on the count lists them all, a click on one copies its address. /panel hides them.")
 	}
 }
 
@@ -224,25 +218,25 @@ func (s *session) openSide(asked bool) bool {
 		return false
 	}
 	if s.info.Executable == "" {
-		return no("The side panel cannot be opened: this gnosh does not know its own program file.")
+		return no("The artifacts cannot be shown: this gnosh does not know its own program file.")
 	}
-	w := sideWidth(s.termCols)
-	if w == 0 {
-		return no(fmt.Sprintf("The side panel needs gnosh's pane to be at least %d columns wide, and it has %d.", sideMinCols, s.termCols))
+	if s.termCols < sideMinCols || s.rows < sideMinRows {
+		return no(fmt.Sprintf("The artifacts need gnosh's pane to be at least %d columns wide and %d rows tall, and it is %d by %d.", sideMinCols, sideMinRows, s.termCols, s.rows))
 	}
 	dir, err := os.MkdirTemp("", "gnosh-side-")
 	if err != nil {
-		return no("The side panel could not be opened: " + err.Error())
+		return no("The artifacts could not be shown: " + err.Error())
 	}
 	sp := &sidePane{dir: dir, file: filepath.Join(dir, "side.json")}
 	if err := sp.write(s.sideData()); err != nil {
 		_ = os.RemoveAll(dir)
-		return no("The side panel could not be opened: " + err.Error())
+		return no("The artifacts could not be shown: " + err.Error())
 	}
-	id, err := mp.split(w, []string{s.info.Executable, SidePaneFlag + "=" + sp.file})
+	// (One row above gnosh's pane: the strip closed, which opens itself.)
+	id, err := mp.split(1, []string{s.info.Executable, SidePaneFlag + "=" + sp.file})
 	if err != nil {
 		_ = os.RemoveAll(dir)
-		return no("The side panel could not be opened: " + err.Error())
+		return no("The artifacts could not be shown: " + err.Error())
 	}
 	sp.id = id
 	s.side = sp
@@ -271,14 +265,14 @@ func (s *session) toggleSide() {
 	mp := s.host.mux()
 	if s.side != nil && mp.alive(s.side.id) {
 		s.closeSide(true)
-		s.flash("The side panel is closed; /panel opens it again.")
+		s.flash("The artifacts are hidden; /panel shows them again.")
 		return
 	}
 	s.dropSide(false)
 	s.sideOff = false
 	s.keep(mp.mark(sideOffOption, ""))
 	if s.openSide(true) {
-		s.flash("The side panel shows this session's artifacts and the files it changed: a click on an artifact copies its address. /panel closes it.")
+		s.flash("The artifacts are at the top right: a click on the count lists them all, a click on one copies its address. /panel hides them.")
 	}
 }
 
