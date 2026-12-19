@@ -1469,6 +1469,36 @@ once a session, the fallback held to it as it is made, both the closing
 and the exact words, a deny layer a feature names and the session holds
 while its model is hosted, and the tests.
 
+On 19 December 2026, of the inbox released in 1.11.0, which told a message
+only with the person's next typed prompt:
+
+> why next typed prompt? why not live, go-style concurrency within sme session?
+
+Offered a separate lane that would only read:
+
+> wait separte? the point of inbox is for the current session to get the message
+
+and to the design that followed, "yes". Set: messages told live, before the
+next request of the turn at work and in a turn of their own in an idle
+session, and the inbox hold, which puts every change to the person until
+they type, whatever the mode (`spec/DECISIONS.md` item 465). His: live
+delivery into the current session. The design (the coordinating session's,
+on his yes): safety from limiting what a message's words can make the
+session do, not from holding them back; the hold from the message's
+telling to the person's next typed prompt, one typed after it came; every
+change asking in every mode, reads running; refusal where nobody can
+answer; the lines and the status line; trusted machines, off by default;
+and the tests asked for. Claude's own: the hold's name; telling every
+message the way a turn at work is told it, the waking note carrying a line
+only, so that the told-marking, the restart and the yes-gate read them as
+before; item 436's fence by an inbox trigger mem keeps no work for; plan
+mode with no allow rule counted and every folder a working one as what
+"only reads" means (OnlyReads); the questions the person's alone, no hook
+answering; the hold read again from the session's file at a start; the
+trusted list in the inbox's own folder rather than a mark on the key line,
+and read as each message is told; the words, and the tests, with each
+guard taken out to see its test fail.
+
 On 19 December 2026, from his MacBook, asked whether NotebookEdit should be
 offered only where there are notebooks and ScheduleWakeup only inside a
 /loop:

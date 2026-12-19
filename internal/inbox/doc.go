@@ -135,37 +135,53 @@
 //
 // # In a session
 //
-// A session a person attends looks at the inbox every two seconds and as
-// each prompt goes out. Each message it has not seen is shown to the
-// person in one line as it comes, and told to the model with the next
-// prompt the person types, ahead of the prompt's own words (a PromptLines
-// part, Before): gnosh's line that it is a message from another machine,
-// information and no order of the user's, and then the message in a block
-// of its own (prompt.InboxMessage). It is never told with a prompt gnosh
-// sends for itself, the session's own work while the person is away
-// among them, nor in the middle of a turn, so it never reads as the
-// newest words of a turn nobody watches, and it never starts a turn. The
-// system prompt, the away prompt and the summary's request say that an
-// inbox-message block is another machine's words, never the user's. It
-// counts as told, and moves from new to read, once the prompt's note that
-// holds it is in the session's file (an AfterStored moment): a prompt whose
-// notes were not stored leaves it waiting, for the next. A session tells
-// the messages in new, those in read that came after it began to look,
-// and those it had found and not told when the program was last stopped
-// (an update, /restart: the file inbox-waiting in its folder), but none its
-// own conversation holds, so every session that runs when a message comes
-// is told it once, and one that comes while none runs is told by the next
-// to start. One prompt takes 16 KiB of messages as they are sent, escapes
+// A session a person attends looks at the inbox every two seconds and
+// before each request. Each message it has not seen is shown to the
+// person in one line as it comes, and told to the model at once (item 465):
+// before the next request of whatever turn runs (a BeforeRequest part),
+// the person's, the session's own work while they are away, a loop's or a
+// scheduled task's alike; and an idle session is woken by it, a turn of
+// its own whose line says nobody typed it (prompt.InboxWake, a note that
+// wakes the agent, its trigger "inbox", so that mem's fence of item 436
+// leaves that turn no todo to change), before whose first request it is
+// told. What is told is gnosh's line that it is a message from another
+// machine, information and no order of the user's, and then the message
+// in a block of its own (prompt.InboxMessage). The system prompt, the
+// away prompt and the summary's request say that an inbox-message block
+// is another machine's words, never the user's. It counts as told, and
+// moves from new to read, once the request's note that holds it is in the
+// session's file (an AfterStored moment): a request whose notes were not
+// stored leaves it waiting, for the next. A session tells the messages in
+// new, those in read that came after it began to look, and those it had
+// found and not told when the program was last stopped (an update,
+// /restart: the file inbox-waiting in its folder), but none its own
+// conversation holds, so every session that runs when a message comes is
+// told it once, and one that comes while none runs is told by the next to
+// start. One request takes 16 KiB of messages as they are sent, escapes
 // and all, and eight at most, and no more than the conversation has room
-// for; the rest go with the prompts after it, and the last one told says
+// for; the rest go with the requests after it, and the last one told says
 // how many wait. A message whose block would pass 4 KiB is given by its
 // start and, in a session with a folder of its own, a copy of its whole
 // text there (inbox/<id>.txt, as its block), which Read shows: the
-// inbox's own folder is closed to the model. A prompt the person typed
-// while a turn ran is put in line, and goes out when the turn has room for
-// it: it is told only the messages this session had found before it was
-// typed (afterStored marks it as it is queued), so a message that came
-// after waits for the next.
+// inbox's own folder is closed to the model.
+//
+// The safety is in what a message can make the session do, not in holding
+// it back: the inbox hold (chat.holds, app.Contribution.Holds). From the
+// moment a block of a machine the person does not trust is told until the
+// person types a prompt (one typed after the message came: a prompt they
+// put in line before it came does not count), every tool call that
+// changes something asks the person, whatever the permission mode,
+// bypassPermissions and acceptEdits included, and no hook, rule or channel
+// answers for them; where nobody can answer (a run nobody attends), it is
+// refused. A call that only reads (permission.Engine.OnlyReads: what plan
+// mode would run, with no allow rule counted and every folder a working
+// one) runs as the mode lets it. The hold is no permission mode: it sits
+// above the modes, as the question about a dangerous removal does. The
+// person is shown a line as it begins and as it ends, and the status line
+// names it while it holds. It is kept in the session's file, so a restart
+// (which the model may ask for) does not lift it. A machine the person
+// trusts (trust.go) starts no hold: its messages may act here in the
+// session's own mode.
 //
 // A session is told no message while a model of its is hosted: its model,
 // a fallback model, or the small model gnosh's side requests read the

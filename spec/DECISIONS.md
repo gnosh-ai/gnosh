@@ -9998,3 +9998,99 @@ or kept with the reason said (27).
     closes when gnosh ends), and internal/config's check that a switch's
     default in the table is the one gnosh starts with (the option was said
     to be on and was off until this test).
+
+465. **A message from another machine is told at once, and holds the
+    session: until the person types, every change asks them, whatever the
+    mode.** Jae, 19 December 2026, of the inbox (items 456, 457, 460 and
+    461), which told a message only with the person's next typed prompt:
+    "why next typed prompt? why not live, go-style concurrency within sme
+    session?" Offered a separate lane that would only read, he answered:
+    "wait separte? the point of inbox is for the current session to get the
+    message"; and to the design below: "yes". The rulings:
+    - *Live.* A turn at work is told each message before its next request,
+      between its steps, whatever started the turn: the person, the
+      session's own work while they are away, a scheduled task, /loop
+      (a BeforeRequest part, in place of the typed prompt's). An idle
+      session a person attends is woken by it: a turn of its own, the note
+      that wakes the agent (Tell with Wake) carrying gnosh's line
+      inbox-wake, that nobody typed it, and the trigger "inbox", which
+      mem's fence of item 436 keeps to no todo of the person's. The
+      messages themselves are told before that turn's first request, the
+      way a turn at work is told them, so that they are stored as the
+      inbox's notes and everything that reads those (told once, the
+      restart, the yes-gate of item 461) holds as before. An idle session
+      on a hosted model is not woken; its messages are withheld as before,
+      and the person sees that they came. Sub-agents and background runs
+      are told nothing, as before. The per-request caps, the room, the
+      waiting list's cap, the withholding and the yes-gate stay.
+    - *The inbox hold.* From the moment a block of a machine the person
+      does not trust is told until the person types a prompt (one typed
+      after the message was found: a prompt they put in line before it
+      came does not count, item 460's B), every tool call that changes
+      something asks the person, whatever the permission mode,
+      bypassPermissions and acceptEdits included, and the question is the
+      person's alone: no PermissionRequest hook, rule or channel answers
+      it. Where nobody can answer, the call is refused as every such call
+      is. A call that only reads runs as the mode lets it: what plan mode
+      would run with no allow rule of anyone's counted and every folder a
+      working one (permission.Engine.OnlyReads), so Read, Grep, Glob and a
+      read-only command run wherever they read, and an edit, a write, a
+      command off the read-only list, a fetch, gnosh inbox send, an MCP
+      tool gnosh knows nothing of and a Critical command ask. It is no
+      permission mode, and is named so that it is not taken for one: it
+      stands above them, as the question about a dangerous removal does,
+      in the gate after the engine's answer (app.Contribution.Holds). The
+      person is told as it begins and as it ends, and the status line
+      names it beside the mode while it holds. It is read again from the
+      session's file as the session starts, so a restart (which the model
+      may ask for) does not lift it.
+    - *Trusted machines, off by default.* A machine the person trusts
+      (gnosh inbox trust <name>; untrust takes it back) starts no hold: its
+      messages act here in the session's own mode, which is what full
+      automation between machines one controls wants, and why a prompt
+      injection on such a machine can then act here (README says so). The
+      list is the receiver's, by name, in the inbox's own folder, which the
+      model can neither read nor change, and read as each message is told,
+      so that taking trust away holds every message told after it, those
+      already waiting too; a name is bound to one key by its line in
+      authorized_keys, and another key for it goes in only with --replace.
+      Weighed against: a --trusted mark on the key line, recorded in each
+      message by take (trust then lives with the audited line and its
+      parsing, and a message taken before trust was taken away would keep
+      it). trust and untrust are changes to the inbox like the others:
+      refused to gnosh's own shell tool, and asked about in every mode by
+      the permission engine. senders marks a trusted machine.
+    Weighed against: a lane of its own that only reads (Jae: the point is
+    that the current session gets the message); holding a message back
+    until the person types (the old rule, which kept it from the session
+    he wanted it in); asking about every call, reads too (a session that
+    cannot look at what a message is about cannot tell the person about
+    it); and a hold that a hidden or queued prompt could end (a prompt
+    gnosh sends, or one typed before the message came, is no sign that the
+    person read it).
+    What it costs: a message may now start a turn that nobody watches, and
+    make the model look things up and answer, all without asking; anything
+    it would change waits for the person, and a session that is away
+    refuses it. A ! line typed in a session is a prompt of its own and
+    does not end the hold.
+    Not done: an MCP tool's own read-only mark is not read, so every MCP
+    tool asks while the session is held.
+    Tests: TestEveryTurnIsToldLive, TestAMessageIsToldOnce,
+    TestAMessageWakesAnIdleSession (once for each message, not at work, not
+    on a hosted model), TestASessionHearsAMessageAndIsWokenByIt (a real
+    session, woken, its request holding the block, the person's prompt
+    after it ending the hold), TestTheInboxHold (a queued prompt from
+    before the message, and a hidden one, do not end it; a typed one does;
+    a trusted machine starts none; taking trust away holds),
+    TestTheHoldOutlivesARestart, TestOnlyReads, TestAHeldRunChangesNothing
+    (with permissions skipped: a Bash write, Write, Edit, gnosh inbox send
+    and a Critical command refused where nobody can answer, and a
+    PermissionRequest hook that approves everything answering for nobody;
+    Read, Grep and ls run), TestAHeldSessionAsks (a person asked, with
+    permissions skipped, and the write running on their yes; a Read not
+    asked), TestInboxHoldOnTheStatusLine, TestAModelIsRefusedTheInboxChanges
+    and TestInboxChangesAskInEveryMode with trust and untrust,
+    TestATurnsEndWakesForWhatCameDuringIt; and every earlier test of the
+    inbox, the hosted model's and the yes-gate's among them. Twenty-one
+    guards were taken out one at a time, and each was caught by a test that
+    failed.

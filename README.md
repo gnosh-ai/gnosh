@@ -626,18 +626,34 @@ picture for a minute, and Esc stops the wait.
 
 Every machine that runs gnosh has an inbox. Another of your machines leaves a
 short message in it over ssh; a gnosh session that runs there shows you a
-line as it comes, and tells the model with your next prompt, ahead of your
-words, as a message from that machine: information, and not your
-instruction. A message never starts a turn, and never goes with a prompt
-gnosh sends for itself (the session's own work while you are away, a
-scheduled task) nor into the middle of a turn, so it cannot steer work
-nobody watches. A prompt you typed while a turn ran goes out later, and is
-told only what the session had found before you typed it. What your machines
-say to each other stays on your machines: a session is told no message while
-its model, a fallback model or the small model is hosted rather than on your
-own machine or network (it shows you that messages came, and `/inbox` lists
-them), unless the option `inboxToHostedModels`, in your own settings, says
-otherwise. And a conversation that was told messages goes on with a hosted
+line as it comes, and tells the model at once, as a message from that
+machine: information, and not your instruction. A turn at work is told it
+before its next request, whatever started the turn (you, the session's own
+work while you are away, a scheduled task, `/loop`); an idle session is
+woken by it, a turn of its own that says nobody typed it.
+
+What keeps that safe is what a message can make the session do, not
+holding it back: **the inbox hold**. From the moment the model is told a
+message until you type a prompt (one typed after the message came; a
+prompt you queued before it does not count), every change the session
+makes asks you first, whatever the permission mode, bypassPermissions and
+acceptEdits included, and no hook or rule answers for you; where nobody can
+answer (a `-p` run, or you are away), it is refused. Reading (Read, Grep,
+Glob, a command that only reads) runs as before. The hold is no permission
+mode: it stands above them, as the question about a dangerous removal
+does. gnosh shows a line as it begins and as it ends, the status line names
+it while it holds, and a restart does not lift it. A machine you trust
+(`gnosh inbox trust <name>`; `untrust` takes it back) starts no hold: its
+messages act here in the session's own mode. Trust a machine only if you
+control it fully and want the two to drive each other unattended: a prompt
+injection on that machine can then act here as this session may.
+
+What your machines say to each other stays on your machines: a session is
+told no message while its model, a fallback model or the small model is
+hosted rather than on your own machine or network (it shows you that
+messages came, and `/inbox` lists them, and it is not woken), unless the
+option `inboxToHostedModels`, in your own settings, says otherwise. And a
+conversation that was told messages goes on with a hosted
 model (`/model`, a session resumed or forked with another model, a hosted
 fallback or small model, `-p --resume`) only on your yes: gnosh asks once a
 session, with No where the cursor starts, and refuses a run nobody can
@@ -646,29 +662,29 @@ go: each message's block goes with a line in place of the words, and the
 long messages' copies are closed to a hosted model and leave the session's
 folder; but what the conversation already holds of the messages otherwise
 goes as it is: the model's own replies, any part of a long message it read
-before, and a summary of the conversation. "On your
-own machine or network" is the model's address: a server here that hands
-requests on to a hosted model counts as yours.
+before, and a summary of the conversation. "On your own machine or network"
+is the model's address: a server here that hands requests on to a hosted
+model counts as yours.
 
 The model does not run what changes the inbox: `gnosh inbox take` (a message
 as another machine's), `allow … --write` and `pair` (another machine let in
-for good), `drop`, `clear` and `read`. Run by gnosh's shell tool, they refuse
-and tell the model to ask you to run them in your own terminal (a `!` line
-you type in a session runs in that tool too, so run them outside gnosh); and
-the
-permission engine asks you about them in every mode, permissions skipped too,
-whether gnosh is named as gnosh, by a link to its file or by a name only
-known when the command runs, and no rule approves them. So does a change to
-`~/.ssh/authorized_keys`, or a command that takes away the marks the shell
-tool sets (`GNOSH`, `AGENT`, `AI_AGENT`). The inbox's folder, its private key
-in it, is closed to the model: Read, Edit and Write, a command that names a
+for good), `drop`, `clear`, `read`, `trust` and `untrust`. Run by gnosh's
+shell tool, they refuse and tell the model to ask you to run them in your
+own terminal (a `!` line you type in a session runs in that tool too, so
+run them outside gnosh); and the permission engine asks you about them in
+every mode, permissions skipped too, whether gnosh is named as gnosh, by a
+link to its file or by a name only known when the command runs, and no rule
+approves them. So does a change to `~/.ssh/authorized_keys`, or a command
+that takes away the marks the shell tool sets (`GNOSH`, `AGENT`,
+`AI_AGENT`). The inbox's folder, its private key in it, is closed to the
+model: Read, Edit and Write, a command that names a
 file in it (`ssh -i` with the key too), and one that reads a folder above it
 whole, through a link too (`grep -r`, `rg`, `find -exec`, `tar`, `cp -r`),
 are refused in every mode. Run by the shell tool, `gnosh inbox` lists what
 came, from whom and when, and not the words. A long message's whole text is
 copied into the session's own folder, as its block, which the model may
-read, and nowhere when its model is hosted. All this
-holds the usual ways of doing such things. Skipping permissions gives the
+read, and nowhere when its model is hosted. All this holds the usual ways
+of doing such things. Skipping permissions gives the
 model what your account may do: a command that hides what it runs (a script
 it wrote, a copy of gnosh under another name, a path built at run time) gets
 past these checks, as it gets past every other. They slow it down; they are
@@ -737,7 +753,8 @@ with any line that is not as gnosh writes it: an option that gives the key
 more (a terminal, a forward, `user-rc`, an environment), a command that runs
 more than `gnosh inbox take`, or an earlier line of the same key, which sshd
 uses instead; a line whose command names gnosh or `inbox take` and no machine
-gnosh can read is listed too, as `?`, with its command. pair says the lines
+gnosh can read is listed too, as `?`, with its command; and a machine you
+trust is marked as trusted. pair says the lines
 `--replace` took out, on each machine. It reads `~/.ssh/authorized_keys`
 alone: a key sshd finds in `authorized_keys2`, in another file
 `AuthorizedKeysFile` names, or through an `AuthorizedKeysCommand` is not
@@ -805,8 +822,8 @@ data folder (`~/.local/share/gnosh/inbox`). `gnosh inbox`, and `/inbox` in a
 session, list them; `gnosh inbox drop <id>` takes one out, `gnosh inbox clear`
 takes out every one (or with `--from <name>` every one from a machine), and
 `gnosh inbox read` marks them all as told: a session that starts later is not
-told them, while one that runs now may still tell those it found with your
-next prompt (`clear` takes them out for every session).
+told them, while one that runs now may still tell those it found (`clear`
+takes them out for every session).
 
 ## Reading on
 
