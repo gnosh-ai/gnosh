@@ -600,6 +600,18 @@ type Contribution struct {
 	// and everything under it.
 	Protected []string
 
+	// Holds, when not nil, says why every change the session makes is put
+	// to the person, whatever the permission mode and the allow rules, or
+	// returns "" when nothing holds it now: the inbox hold, while another
+	// machine's words are in the conversation and the person has not typed
+	// since (spec/DECISIONS.md item 465). It is no permission mode: it
+	// sits above them, as a Critical command's question does. A call that
+	// only reads (permission.Engine.OnlyReads) runs as the mode lets it;
+	// any other asks the person, no hook or rule answering for them, and is
+	// refused where nobody can answer. It is asked at every call of every
+	// agent of the session, so it must return at once.
+	Holds func() string
+
 	// Hooks, when not nil, may change the options the hook runner is made
 	// with, before it is made: the path hooks are given as
 	// GNOSH_MEM_STATUS, the guards of the feature's tools. It must leave

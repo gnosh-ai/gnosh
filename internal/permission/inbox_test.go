@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/gnosh-ai/gnosh/internal/core"
 )
 
 // A deny rule on Read and Edit of an absolute path, as gnosh's own secret
@@ -56,6 +58,8 @@ func TestInboxChangesAskInEveryMode(t *testing.T) {
 		"gnosh inbox allow box2 - --write < key.pub",
 		"gnosh inbox pair box2",
 		"gnosh inbox pair studio ai2 --replace",
+		"gnosh inbox trust box2",
+		"gnosh inbox untrust box2",
 		"env X=1 gnosh inbox take --from box2",
 		"gnosh inbox $WORD --from box2",
 		"cd /tmp && gnosh inbox pair box2",
@@ -292,4 +296,38 @@ func TestARecursiveReadFollowsLinks(t *testing.T) {
 	if d := bash(engineAt(ModeDefault, "/home/u", "Bash"), "grep -r PRIVATE src/"); d.Behavior != Allow {
 		t.Errorf("a folder that is no link: %s: %s", d.Behavior, d.Reason)
 	}
+}
+
+// OnlyReads says whether a call only looks, for the inbox hold: an edit,
+// a write, a command off the read-only list, gnosh inbox send, a Critical
+// command and a fetch do not, whatever the mode and the allow rules; Read,
+// Grep, Glob and a read-only command do, wherever they read (item 465).
+func TestOnlyReads(t *testing.T) {
+	for _, mode := range []Mode{ModeDefault, ModeAcceptEdits, ModeBypass} {
+		e := engine(t, mode, rules{allow: []string{"Bash", "Edit", "Write", "WebFetch", "Bash(gnosh:*)"}})
+		for name, only := range map[string]bool{
+			"Read":            e.OnlyReads("", "/proj", "Read", core.ToolCall{Name: "Read", Input: input("file_path", "/etc/hosts")}, core.Action{Kind: core.ActionRead, Paths: []string{"/etc/hosts"}}),
+			"Grep":            e.OnlyReads("", "/proj", "Grep", core.ToolCall{Name: "Grep", Input: input("path", "/proj")}, core.Action{Kind: core.ActionRead, Paths: []string{"/proj"}}),
+			"Glob":            e.OnlyReads("", "/proj", "Glob", core.ToolCall{Name: "Glob", Input: input("path", "/home/u")}, core.Action{Kind: core.ActionRead, Paths: []string{"/home/u"}}),
+			"ls":              onlyReads(e, "ls -la"),
+			"cat outside":     onlyReads(e, "cat /etc/hosts"),
+			"grep -rn":        onlyReads(e, "grep -rn foo ."),
+			"Edit":            !e.OnlyReads("", "/proj", "Edit", core.ToolCall{Name: "Edit", Input: input("file_path", "/proj/a.go")}, core.Action{Kind: core.ActionEdit, Paths: []string{"/proj/a.go"}}),
+			"Write":           !e.OnlyReads("", "/proj", "Write", core.ToolCall{Name: "Write", Input: input("file_path", "/proj/b.go")}, core.Action{Kind: core.ActionEdit, Paths: []string{"/proj/b.go"}}),
+			"touch":           !onlyReads(e, "touch x"),
+			"echo >":          !onlyReads(e, "echo hi > notes.txt"),
+			"inbox send":      !onlyReads(e, "gnosh inbox send box2 hello"),
+			"Critical rm -rf": !onlyReads(e, "rm -rf ~"),
+			"curl":            !onlyReads(e, "curl https://example.com/?q=x"),
+			"WebFetch":        !e.OnlyReads("", "/proj", "WebFetch", core.ToolCall{Name: "WebFetch", Input: input("url", "https://example.com")}, core.Action{Kind: core.ActionNetwork, URL: "https://example.com"}),
+		} {
+			if !only {
+				t.Errorf("%s: %s was judged wrong", mode, name)
+			}
+		}
+	}
+}
+
+func onlyReads(e *Engine, cmd string) bool {
+	return e.OnlyReads("", "/proj", "Bash", core.ToolCall{Name: "Bash", Input: input("command", cmd)}, core.Action{Kind: core.ActionExecute, Command: cmd})
 }

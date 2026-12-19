@@ -589,6 +589,16 @@
 // guarded file reads that file; one whose links cannot be followed is not
 // known, and asks.
 //
+// Above the modes stands what a program holds every change to the
+// person's yes with, whatever the mode: the inbox hold of item 465, while
+// another machine's words are in the conversation and the person has not
+// typed since. OnlyReads tells the calls it lets run: those plan mode
+// would run with no allow rule of anyone's counted and every folder taken
+// as a working one, so that a read runs wherever it reads, and an edit, a
+// command off the read-only list, a fetch, gnosh inbox send or a Critical
+// command does not. The program asks the person about every other call,
+// in bypassPermissions too.
+//
 // The other commands that destroy such a directory as surely as rm are
 // asked about in the same way, with the same reading of their targets:
 // mv of one (mv ~ /tmp/x, mv .git old, mv * elsewhere in the project;

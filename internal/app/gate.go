@@ -181,6 +181,18 @@ func (g *gate) Check(ctx context.Context, req agent.GateRequest) (dec agent.Deci
 	// always asks.
 	d := l.reach(req.AgentID, cwd, call, action, l.engine.DecideFor(req.AgentID, cwd, call.Name, call, action))
 	d = l.resumeAsStart(ctx, req.AgentID, cwd, call, d).WithHook(verdict, hookReason)
+	// 2b. Above the mode: what holds every change to the person's own yes,
+	// the inbox hold (Contribution.Holds). A call that only reads runs as
+	// the mode lets it; any other the person decides, and no hook, rule or
+	// channel does for them.
+	if d.Behavior != permission.Deny {
+		if why := l.holds(); why != "" && !l.engine.OnlyReads(req.AgentID, cwd, call.Name, call, action) {
+			if d.Behavior == permission.Allow {
+				d = permission.Decision{Behavior: permission.Ask, Stage: permission.StageSafety, Mode: d.Mode, Reason: why}
+			}
+			d.PersonOnly = true
+		}
+	}
 	confirm := action.Confirm && cannot == nil
 	if confirm {
 		// Asked every time: a kept approval would be the rule that this
@@ -317,6 +329,20 @@ func (g *gate) Check(ctx context.Context, req agent.GateRequest) (dec agent.Deci
 		return agent.Decision{Reason: "This call did not run: the user refused it, and said: " + comment}, nil
 	}
 	return agent.Decision{Halt: true, Reason: "This call did not run: the user refused it."}, nil
+}
+
+// holds says why every change of the session's is put to the person now,
+// whatever the mode: the first feature's reason that holds it
+// (Contribution.Holds), or "".
+func (l *live) holds() string {
+	for _, c := range l.contribs {
+		if c.c.Holds != nil {
+			if why := c.c.Holds(); why != "" {
+				return why
+			}
+		}
+	}
+	return ""
 }
 
 // reach judges what a call of a feature's tool reaches beyond the

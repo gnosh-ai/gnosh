@@ -195,11 +195,14 @@ type Engine struct {
 	// with its links followed; self is Options.Self.
 	secrets []string
 	self    string
-	links   *sync.Map // a folder's links, looked up once (block.go linked)
-	layers  []*layer
-	session *layer
-	saved   *layer
-	notes   []string
+	// noAllow and readsAnywhere are set on the view OnlyReads judges a call
+	// with: no allow rule counts, and every folder is a working one.
+	noAllow, readsAnywhere bool
+	links                  *sync.Map // a folder's links, looked up once (block.go linked)
+	layers                 []*layer
+	session                *layer
+	saved                  *layer
+	notes                  []string
 }
 
 // RuleError is a rule that cannot be applied. It names the rule and where
@@ -772,6 +775,9 @@ func (e *Engine) all() []*layer {
 
 // rules returns the rules of one list that are in force.
 func (e *Engine) rules(list List) []*crule {
+	if list == ListAllow && e.noAllow {
+		return nil
+	}
 	var out []*crule
 	for _, ly := range e.all() {
 		switch list {
@@ -791,6 +797,9 @@ func (e *Engine) rules(list List) []*crule {
 // workDirs returns the working directories: the primary one first, then
 // the additional ones that are in force.
 func (e *Engine) workDirs() []string {
+	if e.readsAnywhere {
+		return []string{"/"}
+	}
 	out := []string{e.cwd}
 	for _, ly := range e.all() {
 		if ly.held {
