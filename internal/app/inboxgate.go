@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/config"
+	"github.com/gnosh-ai/gnosh/internal/permission"
 )
 
 // A conversation that was told messages from the person's other machines
@@ -85,10 +87,10 @@ func inboxQuestion(who, no string) agent.Question {
 		Kind:  "inbox-hosted",
 		Title: "Send this conversation to a hosted model?",
 		Text: "This conversation was told messages from your other machines (gnosh inbox), and " + who + " is hosted: not on your own machine or network. " +
-			"gnosh withholds the messages' words from what it sends there, but the model's own replies may say what they said, and those go along with the conversation.",
+			"gnosh holds back each message's block from what it sends there, and the model may not read the messages' copies; but what the conversation already holds of them otherwise goes along: the model's own replies, and any part of a long message it read.",
 		Choices: []agent.Choice{
 			{Key: "no", Label: no},
-			{Key: "yes", Label: "Yes: send it, with what the replies say of the messages"},
+			{Key: "yes", Label: "Yes: send it, with what the conversation holds of the messages"},
 		},
 	}
 }
@@ -145,6 +147,57 @@ func (l *live) inboxBeforeSwitch(ctx context.Context, c *SlashContext, from stri
 	}
 	l.inboxYes.Store(true)
 	return nil
+}
+
+// allowHostedSecrets lets the model read the features' files that a hosted
+// model may not (Feature.HostedSecrets: the long messages' copies the
+// model is pointed at, in the session's own folder) without a question,
+// as it reads its commands' saved output (allowSpool): a deny rule, in
+// force while a model is hosted (holdHostedSecrets), comes before it.
+func (l *live) allowHostedSecrets() {
+	if len(l.hostedSecrets) == 0 || l.engine == nil {
+		return
+	}
+	var rules []string
+	for _, p := range l.hostedSecrets {
+		rules = append(rules, "Read(/"+filepath.ToSlash(p)+"/**)")
+	}
+	if err := l.engine.AddLayer(permission.Layer{Scope: permission.ScopeSession, Name: "the long messages' copies", Allow: rules}); err != nil {
+		l.flog.logf("permission", "the rules %v could not be added (%v); reading a long message's copy will ask", rules, err)
+	}
+}
+
+// hostedSecretsLayer names the layer of deny rules holdHostedSecrets keeps.
+const hostedSecretsLayer = "gnosh's own secret files, while a model is hosted"
+
+// holdHostedSecrets puts in force the deny rules on the features' files a
+// hosted model may not read (Feature.HostedSecrets: the long messages'
+// copies) while a model of the session is hosted, and takes them away when
+// every one is the person's own again; the person's option
+// inboxToHostedModels lets them be read. It is called as the session
+// starts and as /model switches. (A Read of part of a copy holds none of
+// its block's tags, so its words could not be withheld: a hosted model
+// reads no copy at all.)
+func (l *live) holdHostedSecrets() {
+	if len(l.hostedSecrets) == 0 || l.engine == nil || l.cfg == nil {
+		return
+	}
+	var model *agent.Model
+	l.modelMu.Lock()
+	if l.large != nil {
+		m := l.large.model
+		model = &m
+	}
+	l.modelMu.Unlock()
+	l.engine.RemoveLayer(permission.ScopeCLI, hostedSecretsLayer)
+	if l.cfg.Options.InboxToHostedModels.V || HostedModel(l.cfg, model) == "" {
+		return
+	}
+	ly := secretLayer(l.hostedSecrets)
+	ly.Name = hostedSecretsLayer
+	if err := l.engine.AddLayer(ly); err != nil {
+		l.notice(agent.LevelWarning, "inbox", "The long messages' copies could not be closed to the hosted model: "+err.Error())
+	}
 }
 
 // inboxFallback holds a fallback model as it is made: a hosted one is not

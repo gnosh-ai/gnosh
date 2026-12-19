@@ -184,13 +184,16 @@
 // the yes, each message's words are still withheld from every request to
 // it, its block left with a line in their place (app's withholdInbox,
 // prompt.WithholdInbox), a long message's copy is written as its block so
-// that a Read of it is withheld too, and the copies leave the session's
-// folder; what the model's own replies, and a summary, say of the
-// messages goes as it is, which is what the yes is to (warnSummary warns
-// of a summary once). gnosh improve's digest of the sessions leaves a
-// message's words out, and the line the person was shown of one. Run by
-// gnosh's shell tool, gnosh inbox lists each message's time, sender, id
-// and length, and not its words.
+// that a whole Read of it is withheld too, and the copies are closed to a
+// hosted model outright (Feature.HostedSecrets: a Read of part of one
+// holds none of the block's tags) and leave the session's folder; what
+// the conversation already holds of the messages otherwise (the model's
+// own replies, a part of a copy read before, a summary) goes as it is,
+// which is what the yes is to (warnSummary warns of a summary once).
+// gnosh improve's digest of the sessions leaves a message's words out, and
+// the line the person was shown of one. Run by gnosh's shell tool, gnosh
+// inbox lists each message's time, sender, id and length, and not its
+// words.
 //
 // The model does not change the inbox: gnosh inbox take, which would keep
 // its words as another machine's; allow --write and pair, which let a

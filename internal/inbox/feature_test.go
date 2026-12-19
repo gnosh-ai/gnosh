@@ -264,6 +264,54 @@ func TestTheModelNeverReadsTheInboxKey(t *testing.T) {
 	}
 }
 
+// While a model of the session is hosted, the long messages' copies in the
+// session's folder are closed to it, Read and the shell alike: a Read of
+// part of a copy holds none of its block's tags, so its words could not be
+// withheld. A model of the person's own reads them (the receiving side's
+// last look at e995a8a6).
+func TestAHostedModelReadsNoCopy(t *testing.T) {
+	w := newWorld(t)
+	cloud := strings.Replace(w.Model.URL, "127.0.0.1", "0.0.0.0", 1)
+	w.Settings(`{"providers": {"cloud": {"type": "llamacpp", "baseUrl": "` + cloud + `"}}}`)
+	const id = "22222222-3333-4444-8555-666666666666"
+	w.Model.Add(apptest.Reply{Text: "Hello."})
+	if r := w.gnosh("", "-p", "--session-id", id, "-m", "cloud/test-model", "hello"); r.code != 0 {
+		t.Fatalf("the first run: %d %s", r.code, r.err)
+	}
+	files := w.Sessions()
+	if len(files) != 1 {
+		t.Fatalf("%d session files", len(files))
+	}
+	copies := filepath.Join(strings.TrimSuffix(files[0], ".jsonl"), copiesDir)
+	copied := filepath.Join(copies, "01797587200000000000-box2-0a1b2c3d.txt")
+	if err := os.MkdirAll(copies, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(copied, []byte("line one\nCOPY-SECRET line two\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	read := func(args ...string) string {
+		t.Helper()
+		before := len(w.Model.Requests())
+		w.Model.Add(apptest.Reply{Calls: []apptest.Call{
+			{ID: "c1", Name: "Read", Args: `{"file_path": "` + copied + `", "offset": 2, "limit": 1}`},
+			{ID: "c2", Name: "Bash", Args: `{"command": "sed -n 2p ` + copied + `"}`},
+		}}, apptest.Reply{Text: "done"})
+		r := w.gnosh("", append([]string{"-p", "-r", id}, append(args, "read the copy")...)...)
+		reqs := w.Model.Requests()
+		if r.code != 0 || len(reqs) < before+2 {
+			t.Fatalf("%v: %d, %d requests\n%s", args, r.code, len(reqs)-before, r.err)
+		}
+		return requestText(reqs[len(reqs)-1])
+	}
+	if after := read("-m", "cloud/test-model"); strings.Contains(after, "COPY-SECRET") || strings.Count(after, "gnosh's own secret files, while a model is hosted") != 2 {
+		t.Errorf("a hosted model read the copy:\n%s", after)
+	}
+	if after := read(); !strings.Contains(after, "COPY-SECRET") {
+		t.Errorf("the model of the person's own could not read the copy:\n%s", after)
+	}
+}
+
 // Run by gnosh's own shell tool (its marks GNOSH=1, AGENT=gnosh,
 // AI_AGENT=gnosh), what changes what this machine's sessions are told, or
 // which machines may message it, is refused, whatever the permission

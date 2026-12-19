@@ -645,6 +645,8 @@ func (l *live) slashModel(ctx context.Context, c *SlashContext) error {
 	l.modelMu.Lock()
 	l.large = mu
 	l.modelMu.Unlock()
+	// (A hosted model reads no copy of a long message: inboxgate.go.)
+	l.holdHostedSecrets()
 	l.modelSwitched(ctx, from, ref.String(), name)
 	l.saveState(c, func(st *config.State) error {
 		if err := st.SetModel("model", ref); err != nil {

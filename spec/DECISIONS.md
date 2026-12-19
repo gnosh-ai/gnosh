@@ -9798,14 +9798,19 @@ or kept with the reason said (27).
       /model switches to one; a fallback made later is held to the same
       yes; and a run nobody can answer is refused, nothing sent, unless
       inboxToHostedModels says otherwise. A long message's copy is written
-      as its own block, so a Read of it is withheld too, and the copies
-      leave the session's folder while its model is hosted. A summary is
-      the model's own writing as well; the yes covers it, and a session
-      that has one warns once. "Local" is the address: a server here that
-      hands requests to a hosted model counts as the person's. improve's digest
-      quoted a message's start through the person's line; it no longer
-      does. A restart took "already told" from any entry that quoted a
-      block; it reads the inbox's own notes alone.
+      as its own block, so a whole Read of it is withheld too; and since
+      a Read of part of one holds none of the block's tags (the receiving
+      side's last look), the copies are closed to a hosted model outright,
+      a deny layer in force while a model of the session is hosted
+      (Feature.HostedSecrets), and leave the session's folder. What the
+      conversation already holds of a message otherwise (the model's own
+      replies, a part of a copy read before the switch, a summary) goes
+      along: the question says so, and the yes is to it. "Local" is the
+      address: a server here that hands requests to a hosted model counts
+      as the person's. improve's digest quoted a message's start through
+      the person's line; it no longer does. A restart took "already told"
+      from any entry that quoted a block; it reads the inbox's own notes
+      alone.
     - *The final checks, at 545eb1c7.* Run by gnosh's shell tool, gnosh
       inbox printed every message whole, and under Bash(gnosh:*) the words
       went to a hosted model's endpoint: it now lists the time, sender, id
@@ -9834,9 +9839,9 @@ or kept with the reason said (27).
     opened without following links, the data folder above the inbox
     checked); Mistral's [INST] tokens in a message (finding 14);
     authorized_keys at a place sshd_config names is not guarded as
-    ~/.ssh's is; and a Read of part of a long message's copy, which leaves
-    out the block's first line, is not withheld (the person's yes covers
-    it, as it covers the replies).
+    ~/.ssh's is; and what a model of the person's own read of a copy
+    before a switch to a hosted one stays in the conversation, as its
+    replies do (the question names both).
     Tests: TestPairOverRealSSH's revoked host key and jump on a port of its
     own, through a real sshd; TestSendSaysHowItEnded, TestHopParts;
     TestSendersSayWhatALineLets, TestPairReadsTheWholeAnswer,
@@ -9856,6 +9861,10 @@ or kept with the reason said (27).
     on), TestAToldConversationAsksBeforeAHostedModel (at the start and at
     /model, no first, yes once), TestAHostedFallbackWaitsForTheYes,
     TestARecursiveReadFollowsLinks, and a real link in
-    TestTheModelNeverReadsTheInboxKey. Forty-four guards were taken out
-    one at a time, and each was caught by a test that failed: six of the
-    transport's, twenty-six of the rest, and twelve of the final checks.
+    TestTheModelNeverReadsTheInboxKey; and of the last look,
+    TestAHostedModelReadsNoCopy (Read and sed of a copy refused on a hosted
+    model, read without a question on the person's own) and
+    TestHostedSecretsFollowTheModel (refused after /model to a hosted one,
+    read again after the switch back). Forty-nine guards were taken out one
+    at a time, and each was caught by a test that failed: six of the
+    transport's, twenty-six of the rest, and seventeen of the final checks.

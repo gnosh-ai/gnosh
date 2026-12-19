@@ -1462,9 +1462,12 @@ auditors' (Claude, in those sessions): the IPv6 jump and its fix as OpenSSH
 hands a last hop on; the listing without words for the shell tool; the
 question, no first, before a conversation that was told messages goes on
 with a hosted model, and the refusal of a run; the copies written as
-blocks; and links followed in a recursive read. Claude's own: the simpler
-of the two listings, the yes kept once a session, the fallback held to it
-as it is made, the question's words, and the tests.
+blocks; links followed in a recursive read; and, on the last look, the
+copies closed to a hosted model outright, or else the question's words
+made exact. Claude's own: the simpler of the two listings, the yes kept
+once a session, the fallback held to it as it is made, both the closing
+and the exact words, a deny layer a feature names and the session holds
+while its model is hosted, and the tests.
 
 ## Standing rules of his that shaped the build
 

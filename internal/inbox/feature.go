@@ -65,6 +65,15 @@ func New(o Options) app.Feature {
 			}
 			return []string{f.box(d.State).Dir}
 		},
+		// The long messages' copies in the session's folder: a hosted model
+		// reads none, since a Read of part of one holds none of its block's
+		// tags and its words could not be withheld.
+		HostedSecrets: func(d app.Dirs) []string {
+			if d.Session == "" {
+				return nil
+			}
+			return []string{filepath.Join(d.Session, copiesDir)}
+		},
 	}
 }
 

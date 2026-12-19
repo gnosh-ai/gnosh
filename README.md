@@ -636,10 +636,11 @@ model (`/model`, a session resumed or forked with another model, a hosted
 fallback or small model, `-p --resume`) only on your yes: gnosh asks once a
 session, with No where the cursor starts, and refuses a run nobody can
 answer (`-p`), unless `inboxToHostedModels` says otherwise. What a yes lets
-go: each message's block, and a Read of a long message's copy (written as
-the same block), go with a line in place of the words, and the copies leave
-the session's folder; but the model's own replies, which may say what the
-messages said, and a summary of the conversation go as they are. "On your
+go: each message's block goes with a line in place of the words, and the
+long messages' copies are closed to a hosted model and leave the session's
+folder; but what the conversation already holds of the messages otherwise
+goes as it is: the model's own replies, any part of a long message it read
+before, and a summary of the conversation. "On your
 own machine or network" is the model's address: a server here that hands
 requests on to a hosted model counts as yours.
 

@@ -2,7 +2,10 @@ package app
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -171,4 +174,55 @@ func TestAHostedFallbackWaitsForTheYes(t *testing.T) {
 	if err := l.inboxFallback("cloud/x", agent.Model{}); err != nil {
 		t.Errorf("a hosted fallback after the person's yes: %v", err)
 	}
+}
+
+// A feature's files that a hosted model may not read (Feature.HostedSecrets)
+// are read without a question on a model of the person's own, refused once
+// /model switches to a hosted one, and read again after the switch back.
+func TestHostedSecretsFollowTheModel(t *testing.T) {
+	w := apptest.NewWorld(t)
+	cloud := strings.Replace(w.Model.URL, "127.0.0.1", "0.0.0.0", 1)
+	w.Settings(`{"providers": {"cloud": {"type": "llamacpp", "baseUrl": "` + cloud + `"}}}`)
+	var held atomic.Value
+	feature := Feature{Name: "held", HostedSecrets: func(d Dirs) []string {
+		dir := filepath.Join(d.Session, "held")
+		held.Store(dir)
+		return []string{dir}
+	}}
+	s := sitWith(t, w, func(o *Options) { o.Features = append(o.Features, feature) })
+	s.see("Type a prompt and Enter.")
+	dir, _ := held.Load().(string)
+	if dir == "" {
+		t.Fatal("the feature was not asked for its files")
+	}
+	file := filepath.Join(dir, "copy.txt")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("HELD-SECRET\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	read := func(turn string) string {
+		t.Helper()
+		w.Model.Add(apptest.Reply{Calls: []apptest.Call{{ID: "c" + turn, Name: "Read", Args: `{"file_path": "` + file + `"}`}}}, apptest.Reply{Text: "read " + turn})
+		s.typeLine("read it " + turn)
+		s.see("read " + turn)
+		reqs := w.Model.Requests()
+		return string(reqs[len(reqs)-1].Body)
+	}
+	if body := read("one"); strings.Count(body, "HELD-SECRET") != 1 {
+		t.Errorf("on the local model, the file was not read:\n%s", body)
+	}
+	s.typeLine("/model cloud/test-model")
+	s.see("The model is cloud/test-model")
+	if body := read("two"); strings.Count(body, "HELD-SECRET") != 1 || !strings.Contains(body, "while a model is hosted refuses this") {
+		t.Errorf("a hosted model read the file:\n%s", body)
+	}
+	s.typeLine("/model local/test-model")
+	s.see("The model is local/test-model")
+	if body := read("three"); strings.Count(body, "HELD-SECRET") < 2 {
+		t.Errorf("back on the local model, the file was not read again:\n%s", body)
+	}
+	s.typeLine("/exit")
+	s.exit()
 }

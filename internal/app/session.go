@@ -155,6 +155,9 @@ type live struct {
 	// which was told messages from their other machines, going on with a
 	// hosted model (inboxgate.go).
 	inboxYes atomic.Bool
+	// hostedSecrets are the features' files a hosted model may not read
+	// (Feature.HostedSecrets), held while a model of the session is hosted.
+	hostedSecrets []string
 	// offerMu makes taking the list of tools and offering it one step, so
 	// that two servers that connect at once cannot have the older list
 	// offered last, in place of the newer (mcp.go offerMCPTools).
@@ -497,6 +500,9 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 		if f.Secrets != nil {
 			secrets = append(secrets, f.Secrets(l.facts.Dirs)...)
 		}
+		if f.HostedSecrets != nil {
+			l.hostedSecrets = append(l.hostedSecrets, f.HostedSecrets(l.facts.Dirs)...)
+		}
 	}
 	for _, f := range p.o.Features {
 		if f.Session == nil || l.inv.Bare {
@@ -588,6 +594,7 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 		return l, err
 	}
 	l.allowSpool()
+	l.allowHostedSecrets()
 	l.ownSession()
 	if err := l.loadInstructions(ctx); err != nil {
 		return l, err
@@ -635,6 +642,7 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 	if err := l.inboxGateAtStart(front); err != nil {
 		return l, err
 	}
+	l.holdHostedSecrets()
 
 	// The log, and the agent.
 	l.log = newSessionLog(l.ts, l.texts)
