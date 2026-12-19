@@ -9868,3 +9868,36 @@ or kept with the reason said (27).
     read again after the switch back). Forty-nine guards were taken out one
     at a time, and each was caught by a test that failed: six of the
     transport's, twenty-six of the rest, and seventeen of the final checks.
+
+462. **NotebookEdit is offered only in a project that holds a notebook.**
+    Asked whether NotebookEdit should be offered only where there are
+    notebooks and ScheduleWakeup only inside a self-paced /loop (item 459
+    left both, about 1,340 bytes on every interactive request), Jae, 19
+    December 2026: "i don't get it. what do i need to do, can you figure it
+    out on your own". The rulings:
+    - *NotebookEdit*: as a session starts, gnosh looks in the project for a
+      .ipynb file, passing over folders whose names begin with a dot,
+      node_modules, vendor and __pycache__, and stops at the first one or
+      after 20,000 entries. With none found the tool is not in the list
+      (about 840 bytes less on every request); with one found, or a look
+      that ran out, or a --tools list (which names the tools itself), it
+      is. The look is made once, so the list never changes under a
+      conversation; a notebook made later is edited with Edit, or with
+      NotebookEdit in the next session.
+    - *ScheduleWakeup stays in every interactive session.* Offered only
+      inside a self-paced /loop, the tool list would change as each loop
+      began and ended, and a model server of the person's own reads the
+      whole conversation again when the start of a request changes:
+      minutes for a long one, twice a loop, for about 580 bytes.
+    Weighed against: asking the person (he asked gnosh to settle it); a
+    look at every prompt (the list would change mid-conversation, with the
+    same re-read); git's list of files (a project need not be a
+    repository, and the walk is as quick for a small one).
+    What it costs: one bounded look at the project's files as a session
+    starts.
+    Tests: internal/app/notebooks_test.go (a run with no notebook gets no
+    NotebookEdit, a --tools list that names it gets it, the same folder
+    with a notebook gets it; hasNotebook: none, a deep one, only where
+    gnosh never looks, no folder, a look that runs out), sendsfirst_test.go
+    (the run's first request, 842 bytes less), more_test.go and
+    run_test.go (the tool counts and lists of a project with no notebook).

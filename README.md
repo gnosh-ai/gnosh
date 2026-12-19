@@ -63,7 +63,8 @@ Built:
     and says how it ended.
 - **Tools:** the file and shell tools (Read gives a PDF's text page by
   page where poppler is installed, a Jupyter notebook's cells, which
-  NotebookEdit changes one at a time, and a large picture shrunk to fit),
+  NotebookEdit changes one at a time, in a project that holds a notebook,
+  and a large picture shrunk to fit),
   WebFetch (a page read by the small model with the model's request, from
   the open web only; a PDF, a picture or an archive is saved to a file
   instead), WebSearch on a

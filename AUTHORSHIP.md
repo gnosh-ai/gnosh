@@ -1469,6 +1469,20 @@ once a session, the fallback held to it as it is made, both the closing
 and the exact words, a deny layer a feature names and the session holds
 while its model is hosted, and the tests.
 
+On 19 December 2026, from his MacBook, asked whether NotebookEdit should be
+offered only where there are notebooks and ScheduleWakeup only inside a
+/loop:
+
+> i don't get it. what do i need to do, can you figure it out on your own
+
+Set: NotebookEdit is offered only in a project that holds a notebook
+(`spec/DECISIONS.md` item 462). His: that gnosh settle it without him.
+Claude's own: the look once as a session starts and its limits (folders
+passed over, 20,000 entries, yes when it runs out or a --tools list names
+the tools); ScheduleWakeup left in every interactive session, since a list
+that changed as each loop began and ended would have the person's own model
+server read the whole conversation again; and the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

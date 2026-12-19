@@ -3,11 +3,14 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/parser"
+	"io/fs"
 	"os/user"
 	"path"
+	"path/filepath"
 	"regexp"
 	"runtime"
 	"slices"
@@ -237,6 +240,13 @@ func (l *live) buildTools() error {
 		}
 	}
 
+	// NotebookEdit is offered only in a project that holds a notebook, or
+	// where a --tools list names the tools: elsewhere its description and
+	// arguments are about 750 bytes on every request for a tool nobody can
+	// use (spec/DECISIONS.md item 462). The look is made once, as the
+	// session starts, so the list never changes under a conversation.
+	noNotebooks := !l.cfg.Permissions.Tools.Set && !hasNotebook(l.cfg.Paths.ProjectRoot)
+
 	l.tools = l.tools[:0]
 	seen := map[string]bool{}
 	for _, t := range all {
@@ -245,11 +255,53 @@ func (l *live) buildTools() error {
 			return fmt.Errorf("two tools are named %q", name)
 		}
 		seen[name] = true
+		if name == names.NotebookEditName && noNotebooks {
+			continue
+		}
 		if l.engine.ToolEnabled(name) {
 			l.tools = append(l.tools, t)
 		}
 	}
 	return nil
+}
+
+// notebookLook is how many files and folders hasNotebook looks at before it
+// gives up and says yes.
+var notebookLook = 20000
+
+// hasNotebook says whether the project at root holds a Jupyter notebook
+// (a .ipynb file). Folders whose names begin with a dot, node_modules,
+// vendor and __pycache__ are passed over. When it has looked at
+// notebookLook entries without an answer, or root is empty, it says yes:
+// where gnosh cannot tell, the tool stays.
+func hasNotebook(root string) bool {
+	if root == "" {
+		return true
+	}
+	errDone := errors.New("done")
+	found, n := false, 0
+	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if n++; n > notebookLook {
+			found = true
+			return errDone
+		}
+		name := d.Name()
+		if d.IsDir() {
+			if p != root && (strings.HasPrefix(name, ".") || name == "node_modules" || name == "vendor" || name == "__pycache__") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if strings.HasSuffix(name, ".ipynb") {
+			found = true
+			return errDone
+		}
+		return nil
+	})
+	return found
 }
 
 // bashOutputChars is how many characters of a command's output the model

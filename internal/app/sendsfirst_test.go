@@ -19,9 +19,10 @@ import (
 // core, as sent, in bytes. A change that makes it larger says why in the
 // same change, and raises the figure here: the core's sentence that an
 // inbox-message block is another machine's message, never the user
-// speaking (item 460), added 57.
+// speaking (item 460), added 57. NotebookEdit, offered only in a project
+// that holds a notebook (item 462), took 842 away: this world has none.
 func TestWhatARunSendsFirst(t *testing.T) {
-	const budget = 15929 // bytes of system prompt and tool list, as sent
+	const budget = 15087 // bytes of system prompt and tool list, as sent
 
 	w := apptest.NewWorld(t, apptest.Reply{Text: "ok"})
 	run(t, w, "-p", "hi").wantCode(t, 0)
