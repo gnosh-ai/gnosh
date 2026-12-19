@@ -728,8 +728,7 @@ var inboxAttr = strings.NewReplacer("&", "&amp;", `"`, "&quot;", "<", "&lt;", ">
 // could drop a word said once.
 func (s *Set) InboxMessage(m InboxNews) string {
 	at := m.At.UTC()
-	block := InboxBlock(m.ID)
-	vals := values{"from": oneLine(m.From, maxName), "at": at.Format("2006-01-02 15:04 UTC"), "block": block}
+	vals := values{"from": oneLine(m.From, maxName), "at": at.Format("2006-01-02 15:04 UTC"), "block": InboxBlock(m.ID)}
 	if m.Bytes > 0 {
 		vals["bytes"] = strconv.Itoa(m.Bytes)
 	}
@@ -739,10 +738,32 @@ func (s *Set) InboxMessage(m InboxNews) string {
 	if m.More > 0 {
 		vals["more"] = strconv.Itoa(m.More)
 	}
+	return s.fill(textInboxMessage, vals) + "\n" + inboxBlock(m, maxBlock)
+}
+
+// InboxCopy is the whole of a message from another machine as its copy is
+// written for the model to Read: the very block InboxMessage gives it in,
+// named and escaped, its words not cut, and nothing around it. So a Read of
+// the copy that goes to a hosted model has the words withheld, as the
+// block's are (WithholdInbox).
+func InboxCopy(m InboxNews) string {
+	return inboxBlock(m, -1) + "\n"
+}
+
+// inboxBlock is the block a message from another machine is given in: its
+// name, the message's id, sender and time, and its words, cut to most
+// bytes (none when most is below zero), with whatever a terminal draws as
+// nothing shown and every < and > written as an entity, so that the words
+// cannot end the block.
+func inboxBlock(m InboxNews, most int) string {
+	block := InboxBlock(m.ID)
+	words := gtext.ShowInvisible(Lines(m.Text))
+	if most >= 0 {
+		words = clip(words, most)
+	}
 	var b strings.Builder
-	b.WriteString(s.fill(textInboxMessage, vals))
-	fmt.Fprintf(&b, "\n<%s id=\"%s\" from=\"%s\" at=\"%s\">\n", block, inboxAttr.Replace(clip(m.ID, maxName)), inboxAttr.Replace(clip(m.From, maxName)), at.Format(time.RFC3339))
-	b.WriteString(inboxText.Replace(clip(gtext.ShowInvisible(Lines(m.Text)), maxBlock)))
+	fmt.Fprintf(&b, "<%s id=\"%s\" from=\"%s\" at=\"%s\">\n", block, inboxAttr.Replace(clip(m.ID, maxName)), inboxAttr.Replace(clip(m.From, maxName)), m.At.UTC().Format(time.RFC3339))
+	b.WriteString(inboxText.Replace(words))
 	b.WriteString("\n</" + block + ">")
 	return b.String()
 }

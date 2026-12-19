@@ -251,8 +251,14 @@ func TestOnePromptIsToldSoMuch(t *testing.T) {
 		if len(text) > inlineMax || !strings.Contains(text, fmt.Sprintf("It is long (%d bytes): the block holds only its start. The whole is in %s, which Read shows.", len(m.Text), copied)) {
 			t.Errorf("a long message was told as %d bytes:\n%.600s", len(text), text)
 		}
-		if got, err := os.ReadFile(copied); err != nil || string(got) != m.Text {
-			t.Errorf("the copy the model was pointed to does not hold the message: %v", err)
+		// The copy is the message's own block, whole: a Read of it that
+		// goes to a hosted model has its words withheld as the block's are.
+		got, err := os.ReadFile(copied)
+		if want := prompt.InboxCopy(prompt.InboxNews{ID: m.ID, From: m.From, At: m.At, Text: m.Text}); err != nil || string(got) != want {
+			t.Errorf("the copy the model was pointed to is not the message's block: %v", err)
+		}
+		if held, ok := prompt.WithholdInbox("     1\t" + strings.ReplaceAll(string(got), "\n", "\n     2\t")); !ok || strings.Contains(held, "yyyy") || strings.Contains(held, "&amp;&amp;") {
+			t.Errorf("a Read of the copy keeps its words from a hosted model:\n%.300s", held)
 		}
 		if strings.Contains(text, b.Dir) {
 			t.Errorf("the model was pointed into the inbox's own folder:\n%.600s", text)

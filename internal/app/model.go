@@ -399,6 +399,11 @@ func (l *live) fallbacks() []agent.Fallback {
 			if err != nil {
 				return agent.Model{}, err
 			}
+			// (A hosted one, for a conversation that was told messages
+			// from the person's other machines, only on their yes.)
+			if err := l.inboxFallback(ref.String(), u.model); err != nil {
+				return agent.Model{}, err
+			}
 			made = &u.model
 			return u.model, nil
 		}})

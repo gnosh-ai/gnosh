@@ -151,6 +151,10 @@ type live struct {
 	// /model one switch at a time.
 	modelMu  sync.Mutex
 	switchMu sync.Mutex
+	// inboxYes is the person's yes, once a session, to its conversation,
+	// which was told messages from their other machines, going on with a
+	// hosted model (inboxgate.go).
+	inboxYes atomic.Bool
 	// offerMu makes taking the list of tools and offering it one step, so
 	// that two servers that connect at once cannot have the older list
 	// offered last, in place of the newer (mcp.go offerMCPTools).
@@ -624,6 +628,11 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 		return l, err
 	}
 	if err := l.agentModel(ctx); err != nil {
+		return l, err
+	}
+	// A conversation that was told messages from the person's other
+	// machines starts on a hosted model only on their yes (inboxgate.go).
+	if err := l.inboxGateAtStart(front); err != nil {
 		return l, err
 	}
 

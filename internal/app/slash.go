@@ -622,7 +622,12 @@ func (l *live) slashModel(ctx context.Context, c *SlashContext) error {
 	// asking for its own) does not wait on them. A switch made meanwhile
 	// stands, and this one is not made over it.
 	l.switchMu.Unlock()
-	err = l.beforeModelSwitch(ctx, c, from, ref.String(), name)
+	// (A conversation that was told messages from the person's other
+	// machines goes to a hosted model only on their yes: inboxgate.go.)
+	err = l.inboxBeforeSwitch(ctx, c, from, mu.model)
+	if err == nil {
+		err = l.beforeModelSwitch(ctx, c, from, ref.String(), name)
+	}
 	l.switchMu.Lock()
 	if err != nil {
 		return err

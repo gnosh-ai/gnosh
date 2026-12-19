@@ -383,24 +383,7 @@ func hostedIn(cfg *config.Config, model *agent.Model) string {
 	if cfg != nil && cfg.Options.InboxToHostedModels.V {
 		return ""
 	}
-	if model == nil {
-		return "the session's model, not known yet,"
-	}
-	if !model.Local {
-		return "the session's model, " + oneLine(model.Info.ID, 80) + ","
-	}
-	if cfg == nil {
-		return "the session's configuration, not known,"
-	}
-	for _, ref := range cfg.Fallback.V {
-		if !cfg.ProviderLocal(ref.Provider) {
-			return "the fallback model " + oneLine(ref.String(), 80) + ","
-		}
-	}
-	if ref := cfg.Small.Model.V; ref.ID != "" && !cfg.ProviderLocal(ref.Provider) {
-		return "the small model, " + oneLine(ref.String(), 80) + ","
-	}
-	return ""
+	return app.HostedModel(cfg, model)
 }
 
 // room is how many tokens the conversation has left before room is made
@@ -453,10 +436,12 @@ func (c *chat) news(texts *prompt.Set, id string) (prompt.InboxNews, string, boo
 // whole texts the model may Read: the inbox's own folder is closed to it.
 const copiesDir = "inbox"
 
-// copyOf writes the whole text of a long message where the model can Read
-// it, a file of its own in the session's folder, and returns that file; ""
-// when the session has no folder, or the file could not be written. (A
-// link put where the file goes is replaced, not written through.)
+// copyOf writes the whole of a long message where the model can Read it,
+// a file of its own in the session's folder, as the very block it is told
+// in (prompt.InboxCopy), so that a hosted model has its words withheld
+// from a Read of it too, and returns that file: "" when the session has no
+// folder, or the file could not be written. (A link put where the file
+// goes is replaced, not written through.)
 func (c *chat) copyOf(m Message) string {
 	if c.s.Dirs.Session == "" {
 		return ""
@@ -473,7 +458,7 @@ func (c *chat) copyOf(m Message) string {
 		return ""
 	}
 	path := filepath.Join(dir, m.ID+".txt")
-	_, werr := tmp.WriteString(m.Text)
+	_, werr := tmp.WriteString(prompt.InboxCopy(prompt.InboxNews{ID: m.ID, From: m.From, At: m.At, Text: m.Text}))
 	if cerr := tmp.Close(); werr != nil || cerr != nil || os.Rename(tmp.Name(), path) != nil {
 		_ = os.Remove(tmp.Name())
 		return ""
