@@ -43,7 +43,8 @@ gnosh inbox
   takes every message out, or with --from <name> every one from that machine;
   read marks every message as told: a session that starts later is not told
   it, while one that runs now may still tell what it found; clear takes
-  messages out for every session. gnosh inbox lists each message with its id.
+  messages out for every session. gnosh inbox lists each message with its id,
+  and run by gnosh's shell tool, not its words.
 
   Not built yet in this build of gnosh: typing it stops with a message that
   says so.

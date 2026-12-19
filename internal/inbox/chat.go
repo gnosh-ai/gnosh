@@ -560,7 +560,7 @@ func (c *chat) afterStored(_ context.Context, e agent.Entry, _ []transcript.Entr
 
 // slash is /inbox: the messages in the inbox.
 func (c *chat) slash(_ context.Context, sc *app.SlashContext) error {
-	text, err := Listing(c.box, 10)
+	text, err := Listing(c.box, 10, true)
 	if err != nil {
 		return err
 	}

@@ -195,7 +195,10 @@ func (f *feature) list(_ context.Context, c *app.CommandContext) int {
 		fmt.Fprintln(c.Stderr, "gnosh inbox: listing the messages takes no words after it")
 		return cli.ExitFailure
 	}
-	text, err := Listing(f.box(c.Dirs.State), 10)
+	// Run by gnosh's shell tool, it says what came and not what it says:
+	// what that tool prints goes to the session's model, which may be
+	// hosted, and the words are the person's.
+	text, err := Listing(f.box(c.Dirs.State), 10, !byModel(c.Getenv))
 	if err != nil {
 		return fail(c, "", err)
 	}
@@ -205,9 +208,10 @@ func (f *feature) list(_ context.Context, c *app.CommandContext) int {
 
 // Listing is the messages of the inbox b as a person reads them: every
 // message no session was told yet and the last told ones, oldest first,
-// each with whom it came from and when, and its text, indented, with
-// whatever would act on a terminal written as its escape.
-func Listing(b *Box, told int) (string, error) {
+// each with whom it came from and when, its id, and, with words, its
+// text, indented, with whatever would act on a terminal written as its
+// escape. Without words, each says only how long it is.
+func Listing(b *Box, told int, words bool) (string, error) {
 	all, skipped, err := b.List()
 	if err != nil {
 		return "", err
@@ -246,12 +250,19 @@ func Listing(b *Box, told int) (string, error) {
 			state = "  (new)"
 		}
 		fmt.Fprintf(&w, "\n%s  from %s%s  %s\n", m.At.Local().Format("Jan 2 15:04:05 MST"), m.From, state, m.ID)
+		if !words {
+			fmt.Fprintf(&w, "    (%d bytes)\n", len(m.Text))
+			continue
+		}
 		for _, line := range strings.Split(strings.TrimRight(m.Text, "\n"), "\n") {
 			fmt.Fprintf(&w, "    %s\n", shown(line))
 		}
 	}
 	if skipped > 0 {
 		fmt.Fprintf(&w, "\n%d %s in the inbox's folders %s no message's, and %s not read.\n", skipped, plural(skipped, "file", "files"), plural(skipped, "is", "are"), plural(skipped, "was", "were"))
+	}
+	if !words && len(all) > 0 {
+		w.WriteString("\nThe messages' words are not shown here: gnosh's shell tool runs this, and what it prints goes to the session's model, which may be hosted. A session tells a model of the person's own machine or network each message with the person's next prompt; the person reads them all with gnosh inbox in a terminal of their own, or /inbox in a session.\n")
 	}
 	return w.String(), nil
 }

@@ -304,6 +304,27 @@ func TestAModelIsRefusedTheInboxChanges(t *testing.T) {
 	}
 }
 
+// Run by gnosh's shell tool, the listing says what came, from whom, when,
+// its id and its length, and never its words: what that tool prints goes to
+// the session's model, which may be hosted (the receiving side's final
+// check, item 1). Run by the person, it shows them.
+func TestTheShellToolListsNoWords(t *testing.T) {
+	w := newWorld(t)
+	m, err := w.box().Put(context.Background(), "box2", "LISTED-SECRET the studio's private notes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mark := range []string{"GNOSH=1", "AGENT=gnosh", "AI_AGENT=gnosh"} {
+		r := w.runWith(w.options(nil, []string{mark}, "inbox"))
+		if r.code != 0 || strings.Contains(r.out, "LISTED-SECRET") || !strings.Contains(r.out, m.ID) || !strings.Contains(r.out, "(40 bytes)") || !strings.Contains(r.out, "The messages' words are not shown here") {
+			t.Errorf("%s gnosh inbox: %d\n%s", mark, r.code, r.out)
+		}
+	}
+	if r := w.gnosh("", "inbox"); r.code != 0 || !strings.Contains(r.out, "LISTED-SECRET") {
+		t.Errorf("the person's own listing: %d\n%s", r.code, r.out)
+	}
+}
+
 // A person empties the inbox without rm: a message by its name, every one
 // from a machine, every one, and every one marked read.
 func TestDropClearAndRead(t *testing.T) {
