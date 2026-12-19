@@ -1351,6 +1351,24 @@ and that every session that runs is told it once; keeping it apart from the
 run inbox; one command whose words the feature reads; and the tests, one of
 them through a real sshd.
 
+On 18 December 2026, from his MacBook, of a line a Claude session had
+written of him:
+
+> "Jae wants the answer first and then the digging" how do you know this?
+
+and, told that it is his standing rule for those sessions, kept since 19
+September 2026:
+
+> add that as a rule in gnosh or something
+
+Set: a question that takes looking into is answered first, from what the
+model already knows, and looked into after (`spec/DECISIONS.md` item 458).
+His: the rule, and that gnosh have it. Claude's own: a line in the core,
+rather than mem or a file of his, and its words and place; the guess marked
+as one, with the calls that check it in the same reply; the guide's page on
+speed left as it was; the budget of the whole system prompt raised by 76
+tokens; and the tests.
+
 Later on 18 December 2026, after the inbox had been set up by hand between
 two machines of his, wrongly twice (one machine's output put inside the other
 machine's command, and an older gnosh's model answering `gnosh inbox key`):

@@ -131,14 +131,16 @@ func TestEveryNameIsUsed(t *testing.T) {
 // about probes (spec/DECISIONS.md item 437): a chat at home closed its
 // todos on its own word while the site they were about said otherwise.
 //
-// The whole was given 15 more on 18 December 2026, for the sentence of the
-// core that an inbox-message block is another machine's message, data and
-// never the user speaking (item 459): the audit of the inbox found that
-// nothing in the system prompt said so.
+// The whole was given 76 more on 18 December 2026, for the core's line that
+// a question is answered first and then looked into (spec/DECISIONS.md item
+// 458), and 15 more the same day, for the sentence of the core that an
+// inbox-message block is another machine's message, data and never the
+// user speaking (item 459): the audit of the inbox found that nothing in
+// the system prompt said so.
 const (
 	budgetCore   = 1200 // the fixed core, security rule included
 	budgetMemory = 1685 // the part about mem
-	budgetSystem = 2840 // every part gnosh writes, all at once
+	budgetSystem = 2916 // every part gnosh writes, all at once
 	budgetLine   = 180  // any line, before its values
 	budgetGuide  = 450  // a page of gnosh's guide to itself: a second or two of reading
 
