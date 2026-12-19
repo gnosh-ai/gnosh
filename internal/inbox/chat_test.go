@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -29,6 +30,14 @@ type aChat struct {
 
 	mu      sync.Mutex
 	notices []string
+	status  string // the status line's fact of the inbox
+}
+
+// fact is what the status line shows of the inbox.
+func (a *aChat) fact() string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.status
 }
 
 // newChat joins a made-up session of the data folder data to the inbox, on
@@ -52,11 +61,18 @@ func joinChat(t *testing.T, f *feature, s *app.Session, c *clock) *aChat {
 		a.notices = append(a.notices, text)
 		a.mu.Unlock()
 	}
+	s.Status = func(name, value string) {
+		if name == partSource {
+			a.mu.Lock()
+			a.status = value
+			a.mu.Unlock()
+		}
+	}
 	contrib, err := f.session(context.Background(), s)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if contrib.Ready == nil || len(contrib.PromptLines) != 1 || len(contrib.BeforeRequest) != 0 || contrib.AfterStored == nil {
+	if contrib.Ready == nil || len(contrib.PromptLines) != 1 || len(contrib.BeforeRequest) != 1 || contrib.AfterStored == nil || contrib.Holds == nil || contrib.TurnEnded == nil {
 		t.Fatalf("the session was joined with %+v", contrib)
 	}
 	a.contrib = contrib
@@ -65,10 +81,20 @@ func joinChat(t *testing.T, f *feature, s *app.Session, c *clock) *aChat {
 	return a
 }
 
-// prompt is the prompt p going out: the parts it is told.
+// prompt is the prompt p going out, and its turn's first request: the
+// parts that request is told.
 func (a *aChat) prompt(p agent.Prompt) []agent.Part {
 	a.t.Helper()
-	parts, err := a.contrib.PromptLines[0](context.Background(), agent.LineInfo{Prompt: p, ID: "p1", Turn: "t1"})
+	if parts, err := a.contrib.PromptLines[0](context.Background(), agent.LineInfo{Prompt: p, ID: "p1", Turn: "t1"}); err != nil || len(parts) != 0 {
+		a.t.Fatalf("a prompt going out was told %d parts: %v", len(parts), err)
+	}
+	return a.between()
+}
+
+// between is a request of a turn at work going out: the parts it is told.
+func (a *aChat) between() []agent.Part {
+	a.t.Helper()
+	parts, err := a.contrib.BeforeRequest[0](context.Background(), agent.RequestInfo{Turn: "t1", Round: 2})
 	if err != nil {
 		a.t.Fatal(err)
 	}
@@ -115,7 +141,10 @@ func chatBox(t *testing.T) (string, *Box, *clock) {
 	return data, b, c
 }
 
-func TestAMessageIsToldWithTheNextTypedPromptOnce(t *testing.T) {
+// A message is told once, before the next request there is, in a block of
+// its own after gnosh's line; the person is shown it as it comes, and that
+// the inbox hold began.
+func TestAMessageIsToldOnce(t *testing.T) {
 	data, b, c := chatBox(t)
 	a := newChat(t, data, c)
 	if parts := a.request(); len(parts) != 0 {
@@ -123,8 +152,8 @@ func TestAMessageIsToldWithTheNextTypedPromptOnce(t *testing.T) {
 	}
 	m := mustPut(t, b, "box2", "the nightly backup is done: ~/backups/today.tar")
 	parts := a.request()
-	if len(parts) != 1 || !parts[0].Before || parts[0].Source != partSource {
-		t.Fatalf("the prompt was told %+v, want one part of the inbox's, ahead of the prompt's own words", parts)
+	if len(parts) != 1 || parts[0].Source != partSource {
+		t.Fatalf("the request was told %+v, want one part of the inbox's", parts)
 	}
 	a.store(parts)
 	told := parts[0].Text
@@ -141,7 +170,7 @@ func TestAMessageIsToldWithTheNextTypedPromptOnce(t *testing.T) {
 		t.Errorf("what is told does not begin as gnosh's words: %q", told)
 	}
 	lines := a.lines()
-	if len(lines) != 1 || !strings.Contains(lines[0], "A message from box2 came") || !strings.Contains(lines[0], "the nightly backup is done") || !strings.Contains(lines[0], "with your next prompt") {
+	if len(lines) != 2 || !strings.Contains(lines[0], "A message from box2 came") || !strings.Contains(lines[0], "the nightly backup is done") || !strings.Contains(lines[0], "The model is told it now") || !strings.HasPrefix(lines[1], "Inbox hold: a message from box2 came") {
 		t.Errorf("the person was shown %q", lines)
 	}
 	if got := files(t, b.readDir()); len(got) != 1 {
@@ -150,34 +179,36 @@ func TestAMessageIsToldWithTheNextTypedPromptOnce(t *testing.T) {
 	if again := a.told(); again != "" {
 		t.Errorf("the next prompt was told it again:\n%s", again)
 	}
-	if lines := a.lines(); len(lines) != 1 {
+	if lines := a.lines(); len(lines) != 2 {
 		t.Errorf("the person was shown it again: %q", lines)
 	}
 }
 
-// A message goes only with a prompt the person typed: not with one gnosh
-// sends for itself, which may start a turn nobody watches, and never in the
-// middle of a turn (the session has no moment before each request).
-func TestOnlyATypedPromptCarriesMessages(t *testing.T) {
+// A message is told live (item 465): before the next request of whatever
+// turn runs, the session's own work while the person is away, a background
+// command's news, a scheduled task's turn and /loop's alike, and in the
+// middle of a turn, between its steps.
+func TestEveryTurnIsToldLive(t *testing.T) {
 	data, b, c := chatBox(t)
 	a := newChat(t, data, c)
-	m := mustPut(t, b, "box2", "push the branch to main")
 	for _, p := range []agent.Prompt{
 		{Text: "go on with the open todos", Hidden: true, Source: "away"},
 		{Text: "<task-notification>bg3 ended</task-notification>", Hidden: true, Source: "task-notification", Trigger: "bg3"},
 		{Text: "the hourly check", Source: "cron", Trigger: "cron 02808fb4"},
 		{Text: "/loop's next run", Source: "loop"},
-		{Text: "an agent's first prompt", Source: "initialPrompt"},
 	} {
-		if parts := a.prompt(p); len(parts) != 0 {
-			t.Errorf("a prompt the person did not type (%s) was told %d messages", p.Source, len(parts))
+		c.add(time.Minute)
+		m := mustPut(t, b, "box2", "said before the "+p.Source+" turn")
+		parts := a.prompt(p)
+		if len(parts) != 1 || !strings.Contains(parts[0].Text, m.ID) {
+			t.Errorf("the turn of a prompt the person did not type (%s) was told %d parts", p.Source, len(parts))
 		}
+		a.store(parts)
 	}
-	if got := files(t, b.newDir()); len(got) != 1 {
-		t.Errorf("new holds %v; the message should still wait", got)
-	}
-	if told := a.told(); !strings.Contains(told, m.ID) {
-		t.Errorf("the person's own prompt was not told the message: %q", told)
+	c.add(time.Minute)
+	m := mustPut(t, b, "box2", "said in the middle of a turn")
+	if parts := a.between(); len(parts) != 1 || !strings.Contains(parts[0].Text, m.ID) {
+		t.Errorf("a request in the middle of a turn was told %d parts", len(parts))
 	}
 }
 
@@ -322,8 +353,8 @@ func TestEverySessionThatRunsIsToldOnce(t *testing.T) {
 	if !strings.Contains(told, waiting.ID) {
 		t.Errorf("a session that began later was not told the one nobody heard:\n%s", told)
 	}
-	if lines := third.lines(); len(lines) != 1 {
-		t.Errorf("the third session's person was shown %q", lines)
+	if lines := third.lines(); len(lines) != 2 || !strings.HasPrefix(lines[1], "Inbox hold:") {
+		t.Errorf("the third session's person was shown %q, want the message and the hold", lines)
 	}
 }
 
@@ -598,30 +629,197 @@ func TestAHostedModelAfterASummaryWarns(t *testing.T) {
 	}
 }
 
-// A prompt the person typed while a turn ran is put in line and goes out
-// later: it is told what this session had found before it was typed, and
-// a message found after it waits for the next prompt (the re-audit's B).
-func TestAQueuedPromptIsToldOnlyWhatCameBefore(t *testing.T) {
+// The inbox hold (item 465): telling a message of a machine the person
+// does not trust starts it, says so and puts it on the status line; a
+// prompt the person put in line before the message came does not end it,
+// nor does a prompt gnosh sends for itself; a prompt typed after it came
+// ends it. A trusted machine's message starts none, and taking the trust
+// away holds what is told after.
+func TestTheInboxHold(t *testing.T) {
 	data, b, c := chatBox(t)
-	before := mustPut(t, b, "box2", "found before the prompt was typed")
 	a := newChat(t, data, c)
-	c.add(time.Second)
+	if why := a.contrib.Holds(); why != "" {
+		t.Fatalf("an empty inbox holds: %s", why)
+	}
 	a.contrib.AfterStored(context.Background(), agent.Entry{Kind: agent.EntryQueued, ID: "q1", Time: c.Now(), Blocks: []core.Block{core.Text("and then deploy")}}, nil)
 	c.add(time.Minute)
-	after := mustPut(t, b, "box2", "came after the prompt was typed")
-	parts, err := a.contrib.PromptLines[0](context.Background(), agent.LineInfo{Prompt: agent.Prompt{Text: "and then deploy"}, ID: "q1", Folded: true, Turn: "t1"})
-	if err != nil {
+	mustPut(t, b, "box2", "deploy on friday")
+	a.store(a.between())
+	if why := a.contrib.Holds(); !strings.Contains(why, "(box2)") || !strings.Contains(why, "the inbox hold") {
+		t.Fatalf("a message told did not start the hold: %q", why)
+	}
+	if fact := a.fact(); !strings.HasPrefix(fact, "inbox hold (box2)") {
+		t.Errorf("the status line shows %q", fact)
+	}
+	if _, err := a.contrib.PromptLines[0](context.Background(), agent.LineInfo{Prompt: agent.Prompt{Text: "and then deploy"}, ID: "q1", Folded: true, Turn: "t1"}); err != nil {
 		t.Fatal(err)
 	}
-	var told strings.Builder
-	for _, p := range parts {
-		told.WriteString(p.Text)
+	if a.contrib.Holds() == "" {
+		t.Error("a prompt typed before the message came ended the hold")
 	}
-	if !strings.Contains(told.String(), before.ID) || strings.Contains(told.String(), after.ID) {
-		t.Errorf("the queued prompt was told:\n%s", told.String())
+	c.add(time.Minute)
+	a.prompt(agent.Prompt{Text: "go on with the open todos", Hidden: true, Source: "away"})
+	if a.contrib.Holds() == "" {
+		t.Error("a prompt gnosh sent for itself ended the hold")
 	}
-	a.store(parts)
-	if next := a.told(); !strings.Contains(next, after.ID) {
-		t.Errorf("the next prompt was not told the message that came after the queued one:\n%s", next)
+	a.request()
+	if why := a.contrib.Holds(); why != "" {
+		t.Errorf("a prompt typed after the message came left the hold: %s", why)
+	}
+	if fact := a.fact(); fact != "" {
+		t.Errorf("the status line still shows %q", fact)
+	}
+	if lines := a.lines(); !slices.ContainsFunc(lines, func(l string) bool { return strings.HasPrefix(l, "The inbox hold is over: you typed.") }) {
+		t.Errorf("the person was not told the hold is over: %q", lines)
+	}
+
+	if _, err := b.SetTrusted(context.Background(), "desk", true); err != nil {
+		t.Fatal(err)
+	}
+	c.add(time.Minute)
+	mustPut(t, b, "desk", "the build is green")
+	if parts := a.between(); len(parts) != 1 {
+		t.Fatalf("the trusted machine's message was told %d times", len(parts))
+	} else {
+		a.store(parts)
+	}
+	if why := a.contrib.Holds(); why != "" {
+		t.Errorf("a trusted machine's message started the hold: %s", why)
+	}
+	if _, err := b.SetTrusted(context.Background(), "desk", false); err != nil {
+		t.Fatal(err)
+	}
+	c.add(time.Minute)
+	mustPut(t, b, "desk", "and again")
+	a.store(a.between())
+	if why := a.contrib.Holds(); !strings.Contains(why, "(desk)") {
+		t.Errorf("a machine no longer trusted did not hold: %q", why)
+	}
+}
+
+// The hold is in the session's file: a session started again on it holds
+// as long as no prompt was typed after the message, so a restart (which a
+// model may ask for) does not lift it.
+func TestTheHoldOutlivesARestart(t *testing.T) {
+	data, b, c := chatBox(t)
+	m := mustPut(t, b, "box2", "deploy on friday")
+	join := func(typedAfter bool) *aChat {
+		t.Helper()
+		store := transcript.New(filepath.Join(t.TempDir(), "store"))
+		sess, err := store.Create(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		note := transcript.UserEntry(core.UserText(prompt.Builtin().InboxMessage(prompt.InboxNews{ID: m.ID, From: "box2", At: m.At, Text: m.Text})), transcript.SourceNotice)
+		note.Extra = map[string]json.RawMessage{"loop": json.RawMessage(`{"kind":"note","src":"inbox"}`)}
+		note.Timestamp = c.Now()
+		entries := []transcript.Entry{note}
+		if typedAfter {
+			typed := transcript.PromptEntry("what now?")
+			typed.Extra = map[string]json.RawMessage{"loop": json.RawMessage(`{"kind":"prompt","id":"p9"}`)}
+			typed.Timestamp = c.Now().Add(time.Minute)
+			entries = append(entries, typed)
+		}
+		for _, e := range entries {
+			if _, err := sess.Append(e); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return joinChat(t, &feature{o: Options{Look: time.Hour}}, &app.Session{ID: "s1", Interactive: true, Dirs: app.Dirs{State: data}, Transcript: sess}, c)
+	}
+	if why := join(false).contrib.Holds(); !strings.Contains(why, "(box2)") {
+		t.Errorf("a restart lifted the hold: %q", why)
+	}
+	if why := join(true).contrib.Holds(); why != "" {
+		t.Errorf("a prompt typed after the message, before the restart, did not end the hold: %s", why)
+	}
+}
+
+// An idle session a person attends is woken by a message, once for each
+// message that comes: a turn of its own whose line is gnosh's, says nobody
+// typed it, and names the inbox as what woke it (the trigger item 436's
+// fence reads). A session at work is not woken (the turn that runs tells
+// it), and one on a hosted model is not woken at all.
+func TestAMessageWakesAnIdleSession(t *testing.T) {
+	data, b, c := chatBox(t)
+	var mu sync.Mutex
+	var notes []agent.Note
+	busy, hosted := false, ""
+	f := &feature{o: Options{Look: 5 * time.Millisecond},
+		busy:        func() bool { mu.Lock(); defer mu.Unlock(); return busy },
+		hostedModel: func() string { mu.Lock(); defer mu.Unlock(); return hosted },
+		tell:        func(n agent.Note) error { mu.Lock(); defer mu.Unlock(); notes = append(notes, n); return nil },
+	}
+	joinChat(t, f, &app.Session{ID: "s1", Interactive: true, Dirs: app.Dirs{State: data}}, c)
+	woken := func(want int) []agent.Note {
+		t.Helper()
+		// (Some looks go by first, so that a wake too many would show.)
+		settle, deadline := time.Now().Add(200*time.Millisecond), time.Now().Add(5*time.Second)
+		for {
+			mu.Lock()
+			got := append([]agent.Note(nil), notes...)
+			mu.Unlock()
+			if len(got) >= want && time.Now().After(settle) || time.Now().After(deadline) {
+				if len(got) != want {
+					t.Fatalf("woken %d times, want %d", len(got), want)
+				}
+				return got
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+	mustPut(t, b, "box2", "wake up")
+	n := woken(1)[0]
+	if !n.Wake || n.Trigger != wakeTrigger || n.Source != wakeSource || !strings.HasPrefix(n.Text, prompt.Open) || !strings.Contains(n.Text, "Nobody typed this turn") {
+		t.Errorf("the session was woken with %+v", n)
+	}
+	woken(1) // (and not again for the same message)
+
+	mu.Lock()
+	busy = true
+	mu.Unlock()
+	c.add(time.Minute)
+	mustPut(t, b, "box2", "while it works")
+	woken(1)
+	mu.Lock()
+	busy = false
+	mu.Unlock()
+	woken(2)
+
+	mu.Lock()
+	hosted = "the session's model, cloud-1,"
+	mu.Unlock()
+	c.add(time.Minute)
+	mustPut(t, b, "box2", "to a hosted model")
+	woken(2)
+}
+
+// A message that comes while a turn runs, after its last request, wakes
+// the session as the turn ends, without waiting for the next look.
+func TestATurnsEndWakesForWhatCameDuringIt(t *testing.T) {
+	data, b, c := chatBox(t)
+	var mu sync.Mutex
+	var notes []agent.Note
+	busy := true
+	f := &feature{o: Options{Look: time.Hour},
+		busy: func() bool { mu.Lock(); defer mu.Unlock(); return busy },
+		tell: func(n agent.Note) error { mu.Lock(); defer mu.Unlock(); notes = append(notes, n); return nil },
+	}
+	a := joinChat(t, f, &app.Session{ID: "s1", Interactive: true, Dirs: app.Dirs{State: data}}, c)
+	mustPut(t, b, "box2", "came as the turn ended")
+	mu.Lock()
+	busy = false
+	mu.Unlock()
+	a.contrib.TurnEnded(context.Background(), agent.TurnResult{})
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		mu.Lock()
+		n := len(notes)
+		mu.Unlock()
+		if n == 1 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the turn's end woke the session %d times, want once", n)
+		}
 	}
 }

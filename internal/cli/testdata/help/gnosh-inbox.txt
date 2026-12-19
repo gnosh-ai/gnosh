@@ -2,19 +2,23 @@ gnosh inbox
 
   Messages between your machines: list what came, send one, or pair two
   machines. With nothing after it, lists the messages that came to this
-  machine, the newest last. A gnosh session that runs here shows you a line as
-  each message comes, and tells the model with your next prompt, as a message
-  from the machine that sent it and never as your words: never with a prompt
-  gnosh sends for itself, nor in the middle of a turn (spec/DECISIONS.md item
-  456). send <host> sends one, the words after the host or else standard
-  input: text of 16 KiB at most, with no control characters but line ends and
-  tabs, and none drawn as nothing. It goes over ssh to the host as your ssh
-  config names it, logged in with this machine's inbox key and no key, agent
-  or shared connection of yours, and is sent only when gnosh inbox take there
-  says it kept it; a login there that is not the inbox line's runs nothing.
-  take --from <name> is what a sender's key runs: one message from standard
-  input within 10 seconds, refused before it reads a byte when another message
-  from that machine is being taken, or 4 are, or past the sender's limits (10
+  machine, the newest last; the commands are send, take, pair, allow, key,
+  senders, drop, clear, read, trust and untrust. A gnosh session that runs
+  here shows you a line as each message comes, and tells the model at once, as
+  a message from the machine that sent it and never as your words: before the
+  next request of the turn that runs, or in a turn of its own the message
+  starts when the session is idle. Until you type, every change the session
+  makes asks you first, whatever the permission mode, and where nobody can
+  answer it is refused: the inbox hold (spec/DECISIONS.md items 456 and 465).
+  send <host> sends one, the words after the host or else standard input: text
+  of 16 KiB at most, with no control characters but line ends and tabs, and
+  none drawn as nothing. It goes over ssh to the host as your ssh config names
+  it, logged in with this machine's inbox key and no key, agent or shared
+  connection of yours, and is sent only when gnosh inbox take there says it
+  kept it; a login there that is not the inbox line's runs nothing. take
+  --from <name> is what a sender's key runs: one message from standard input
+  within 10 seconds, refused before it reads a byte when another message from
+  that machine is being taken, or 4 are, or past the sender's limits (10
   messages a minute, 60 and 256 KiB an hour, 32 messages and 256 KiB that no
   session was told yet), and refused when the inbox is full. pair <host> sets
   this machine and the host up to send each other messages: each one's inbox
@@ -44,13 +48,18 @@ gnosh inbox
   read marks every message as told: a session that starts later is not told
   it, while one that runs now may still tell what it found; clear takes
   messages out for every session. gnosh inbox lists each message with its id,
-  and run by gnosh's shell tool, not its words.
+  and run by gnosh's shell tool, not its words. trust <name> marks a machine
+  as trusted: its messages start no inbox hold, so a session told one goes on
+  in its own permission mode, and a prompt injection on that machine can then
+  act here as the session may. untrust <name> takes it back. Both, as every
+  change to the inbox, are the person's to make: gnosh refuses them to its own
+  shell tool.
 
   Not built yet in this build of gnosh: typing it stops with a message that
   says so.
 
 Usage
-  gnosh inbox [flags] [send|take|pair|allow|key|senders|drop|clear|read] [args]
+  gnosh inbox [flags] [command] [args]
 
 Flags
   --from <name>

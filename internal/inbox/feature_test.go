@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -323,6 +324,9 @@ func TestAModelIsRefusedTheInboxChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := w.box().SetTrusted(context.Background(), "box2", true); err != nil {
+		t.Fatal(err)
+	}
 	keys := filepath.Join(w.Home, ".ssh", "authorized_keys")
 	for _, mark := range []string{"GNOSH=1", "AGENT=gnosh", "AI_AGENT=gnosh"} {
 		for _, args := range [][]string{
@@ -332,6 +336,8 @@ func TestAModelIsRefusedTheInboxChanges(t *testing.T) {
 			{"inbox", "drop", m.ID},
 			{"inbox", "clear"},
 			{"inbox", "read"},
+			{"inbox", "trust", "box3"},
+			{"inbox", "untrust", "box2"},
 		} {
 			r := w.runWith(w.options(strings.NewReader("forged\n"), []string{mark}, args...))
 			if r.code == 0 || !strings.Contains(r.err, "refused here: gnosh's shell tool runs this") || !strings.Contains(r.err, "from a terminal of their own outside gnosh") || !strings.Contains(r.err, "A model: ask the person to run it there") {
@@ -341,6 +347,9 @@ func TestAModelIsRefusedTheInboxChanges(t *testing.T) {
 	}
 	if all, _, _ := w.box().List(); len(all) != 1 || all[0].ID != m.ID || all[0].Told {
 		t.Errorf("the inbox changed: %+v", all)
+	}
+	if trusted, _ := w.box().Trusted(); !slices.Equal(trusted, []string{"box2"}) {
+		t.Errorf("the trusted machines changed: %v", trusted)
 	}
 	if _, err := os.Stat(keys); err == nil {
 		t.Error("authorized_keys was written")
@@ -404,7 +413,7 @@ func TestDropClearAndRead(t *testing.T) {
 	if r := w.gnosh("", "inbox", "drop", "../../x"); r.code == 0 || !strings.Contains(r.err, "is not a message's name") {
 		t.Errorf("drop of a name that is none: %d %q", r.code, r.err)
 	}
-	if r := w.gnosh("", "inbox", "read"); r.code != 0 || r.out != "Marked 3 messages as read: a session that starts from now on is not told them, while one that runs now may still tell what it found with its next prompt. gnosh inbox clear takes messages out for every session.\n" {
+	if r := w.gnosh("", "inbox", "read"); r.code != 0 || r.out != "Marked 3 messages as read: a session that starts from now on is not told them, while one that runs now may still tell what it found. gnosh inbox clear takes messages out for every session.\n" {
 		t.Errorf("read: %d %q %q", r.code, r.out, r.err)
 	}
 	if got := files(t, b.newDir()); len(got) != 0 {
@@ -838,10 +847,14 @@ func requestText(r apptest.Request) string {
 	return b.String()
 }
 
-func TestASessionHearsAMessageAndIsNotWokenByIt(t *testing.T) {
+// A message wakes an idle session a person attends (item 465): a turn of
+// its own, whose line says nobody typed it and whose request holds the
+// message's block; the hold begins, and the person's next prompt, which
+// is told nothing again, ends it.
+func TestASessionHearsAMessageAndIsWokenByIt(t *testing.T) {
 	w := newWorld(t)
 	w.Model.Add(apptest.Reply{Text: "Noted."}, apptest.Reply{Text: "Still noted."})
-	var told string
+	var woke string
 	f := &front{run: func(ctx context.Context, c app.SessionControls, f *front) int {
 		m, err := w.box().Put(ctx, "box2", "the nightly backup is done: ~/backups/today.tar")
 		if err != nil {
@@ -849,53 +862,36 @@ func TestASessionHearsAMessageAndIsNotWokenByIt(t *testing.T) {
 			return 1
 		}
 		deadline := time.Now().Add(10 * time.Second)
-		for len(f.notices()) == 0 && time.Now().Before(deadline) {
+		for len(w.Model.Requests()) == 0 && time.Now().Before(deadline) {
 			time.Sleep(10 * time.Millisecond)
 		}
-		if n := f.notices(); len(n) != 1 || !strings.Contains(n[0], "A message from box2 came") {
-			t.Errorf("the person was shown %q", n)
+		if err := c.Wait(ctx); err != nil {
+			t.Error(err)
 		}
-		// Five more looks: a message that woke the session would have
-		// made a request by now.
-		for range 5 {
-			time.Sleep(20 * time.Millisecond)
-			if reqs := w.Model.Requests(); len(reqs) != 0 {
-				t.Errorf("the message started a turn: %d requests", len(reqs))
-				break
-			}
-		}
-		say := func(text string) {
-			if _, err := c.Submit(agent.Prompt{Text: text}); err != nil {
-				t.Error(err)
-			}
-			if err := c.Wait(ctx); err != nil {
-				t.Error(err)
-			}
-		}
-		say("what came in?")
 		reqs := w.Model.Requests()
-		if len(reqs) == 0 {
-			t.Error("no request was made")
+		if len(reqs) != 1 {
+			t.Errorf("the message made %d requests, want the one of the turn it woke", len(reqs))
 			return 1
 		}
-		told = requestText(reqs[0])
-		if n := strings.Count(told, m.ID); n != 1 {
-			t.Errorf("the first request names the message %d times, want once", n)
+		woke = requestText(reqs[0])
+		if n := strings.Count(woke, m.ID); n != 1 {
+			t.Errorf("the woken turn's request names the message %d times, want once", n)
 		}
-		say("and now?")
-		later := 0
-		for _, r := range w.Model.Requests() {
-			text := requestText(r)
-			if !strings.Contains(text, "and now?") {
-				continue
-			}
-			later++
-			if n := strings.Count(text, m.ID); n > 1 {
-				t.Errorf("a later request holds the message %d times, want once (it stays where it was told)", n)
-			}
+		if n := f.notices(); len(n) != 2 || !strings.Contains(n[0], "A message from box2 came") || !strings.HasPrefix(n[1], "Inbox hold: a message from box2 came") {
+			t.Errorf("the person was shown %q", n)
 		}
-		if later == 0 {
-			t.Error("no request was made for the second prompt")
+		if _, err := c.Submit(agent.Prompt{Text: "what came in?"}); err != nil {
+			t.Error(err)
+		}
+		if err := c.Wait(ctx); err != nil {
+			t.Error(err)
+		}
+		reqs = w.Model.Requests()
+		if len(reqs) != 2 || strings.Count(requestText(reqs[1]), m.ID) != 1 {
+			t.Errorf("the person's prompt: %d requests, the message %d times in the last", len(reqs), strings.Count(requestText(reqs[len(reqs)-1]), m.ID))
+		}
+		if n := f.notices(); len(n) != 3 || !strings.HasPrefix(n[2], "The inbox hold is over: you typed.") {
+			t.Errorf("the person was shown %q", n)
 		}
 		return 0
 	}}
@@ -906,9 +902,9 @@ func TestASessionHearsAMessageAndIsNotWokenByIt(t *testing.T) {
 	if r := w.runWith(o); r.code != 0 {
 		t.Fatalf("the session: %d\n%s\n%s", r.code, r.out, r.err)
 	}
-	for _, want := range []string{`<inbox-message-`, `from="box2"`, "the nightly backup is done: ~/backups/today.tar", "It comes from another machine."} {
-		if !strings.Contains(told, want) {
-			t.Errorf("the request does not hold %q:\n%s", want, told)
+	for _, want := range []string{"Nobody typed this turn", `<inbox-message-`, `from="box2"`, "the nightly backup is done: ~/backups/today.tar", "It comes from another machine."} {
+		if !strings.Contains(woke, want) {
+			t.Errorf("the woken turn's request does not hold %q:\n%s", want, woke)
 		}
 	}
 	if all, _, _ := w.box().List(); len(all) != 1 || !all[0].Told {

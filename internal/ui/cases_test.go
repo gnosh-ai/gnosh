@@ -1915,3 +1915,23 @@ func TestUnknownToolLine(t *testing.T) {
 		IsError: true, Meta: map[string]any{"unknownTool": true}}, 0))
 	g.committedHas(`There is no tool named "Foo", so nothing ran.`).committedLacks("The tools you have are")
 }
+
+// The inbox hold (item 465 of the decisions) stands beside the permission
+// mode on the status line while it holds, the last to go after the mode
+// itself, and above a configured status line's lines; it goes when the
+// fact does.
+func TestInboxHoldOnTheStatusLine(t *testing.T) {
+	g := newRig(t, 200, 24, text.NoColor)
+	g.ev(facts{"inbox": "inbox hold (box2): changes ask until you type"})
+	g.liveHas("manual mode", "inbox hold (box2): changes ask until you type")
+	g.resize(60, 24)
+	if status := g.live[len(g.live)-1]; !strings.Contains(status, "inbox hold (box2)") {
+		t.Errorf("at 60 columns the hold went from the status line: %q", status)
+	}
+	g.resize(200, 24)
+	g.ev(&app.StatusLineEvent{Lines: []string{"main | ctx 11%"}})
+	g.liveHas("inbox hold (box2)", "main | ctx 11%")
+	g.ev(&app.StatusLineEvent{})
+	g.ev(facts{"inbox": ""})
+	g.liveLacks("inbox hold")
+}

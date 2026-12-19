@@ -897,6 +897,9 @@ func (s *session) customLines(width int) []string {
 	if s.mode != "" && s.mode != "default" {
 		head = append(head, s.modeWords())
 	}
+	if v := oneLine(s.facts["inbox"]); v != "" {
+		head = append(head, s.th.Mode.Render(v))
+	}
 	if v := s.agentsWord(); v != "" {
 		head = append(head, s.th.Status.Render(v))
 	}
@@ -990,6 +993,12 @@ func (s *session) statusLine(width int) string {
 		segs = append(segs, segment{"[" + name + "]", th.Bypass, 100})
 	default:
 		segs = append(segs, segment{name, th.Mode, 100})
+	}
+	// Beside it, what holds every change to the person's yes whatever the
+	// mode: the inbox hold (spec/DECISIONS.md item 465), the last to go
+	// after the mode itself.
+	if v := oneLine(s.facts["inbox"]); v != "" {
+		segs = append(segs, segment{v, th.Mode, 99})
 	}
 
 	if m := oneLine(firstNonEmpty(s.model, s.info.Model)); m != "" {

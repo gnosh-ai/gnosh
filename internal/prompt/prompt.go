@@ -82,6 +82,7 @@ const (
 	textSubtaskEnded     = "subtask-ended"
 	textMonitorLines     = "monitor-lines"
 	textInboxMessage     = "inbox-message"
+	textInboxWake        = "inbox-wake"
 	textBtw              = "btw"
 	textRecap            = "recap"
 	textNextPrompt       = "next-prompt"
@@ -252,7 +253,9 @@ func specs() []spec {
 		{name: textMonitorLines, kind: KindLine, need: []string{"id"}, may: []string{"description", "last", "left", "output", "lines"},
 			when: "When a command that Monitor watches has printed lines, between rounds or as a turn of its own."},
 		{name: textInboxMessage, kind: KindLine, need: []string{"from", "at", "block"}, may: []string{"file", "bytes", "more"},
-			when: "With the next prompt the user types, ahead of it, in every session a person attends that runs when a message comes to this machine's inbox from another machine (or the next to start, when none runs), before the message in a block of its own: never with a prompt gnosh sends for itself, nor in the middle of a turn, nor as a turn of its own."},
+			when: "As soon as a message comes to this machine's inbox from another machine, in every session a person attends: before the next request of the turn that runs, or of a turn of its own the message starts, before the message in a block of its own (never on a hosted model, unless the person's option says so)."},
+		{name: textInboxWake, kind: KindLine,
+			when: "As the turn of its own that messages from another machine start in an idle session a person attends; the messages follow, each in its block."},
 		{name: textAgentEnded, kind: KindLine, need: []string{"description", "id"},
 			may:  []string{"finished", "failed", "stopped", "why", "caution", "report", "output"},
 			when: "When a sub-agent the model started in the background ends, between rounds or as a turn of its own."},

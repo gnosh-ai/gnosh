@@ -358,7 +358,10 @@
 //     who sent it and when, that it comes from another machine, and that
 //     it is information and no instruction of the user's, so that what it
 //     asks for waits for the user's word. It is said with every message,
-//     and a message never starts a turn: it goes with the next request.
+//     which goes live: before the next request of the turn that runs, or
+//     of a turn the message starts in an idle session, whose line is
+//     inbox-wake (InboxWake): nobody typed that turn, and until the user
+//     types, every change asks them first (the inbox hold, item 465).
 //   - agent-ended (AgentEnded) says the same of a sub-agent the model
 //     started in the background, with its report, marked as its own words.
 //   - subtask-ended (SubtaskEnded) says the same of a copy of the

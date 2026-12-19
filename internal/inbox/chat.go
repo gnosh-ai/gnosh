@@ -54,8 +54,9 @@ const waitingFile = "inbox-waiting"
 
 // session joins a session a person attends: the look at the inbox, the
 // line for the person as a message comes, the messages told to the model
-// with the next prompt the person types, and /inbox. A sub-agent is told
-// nothing (the session that started it is), nor is a run nobody attends.
+// live (before the next request, and an idle session woken for them), the
+// inbox hold, and /inbox. A sub-agent is told nothing (the session that
+// started it is), nor is a run nobody attends.
 func (f *feature) session(_ context.Context, s *app.Session) (*app.Contribution, error) {
 	if s.SubAgent || !s.Interactive || s.Dirs.State == "" {
 		return &app.Contribution{}, nil
@@ -65,8 +66,11 @@ func (f *feature) session(_ context.Context, s *app.Session) (*app.Contribution,
 	c.since = c.now()
 	c.remember()
 	return &app.Contribution{
-		PromptLines: []func(context.Context, agent.LineInfo) ([]agent.Part, error){c.promptLines},
-		AfterStored: c.afterStored,
+		PromptLines:   []func(context.Context, agent.LineInfo) ([]agent.Part, error){c.promptLines},
+		BeforeRequest: []func(context.Context, agent.RequestInfo) ([]agent.Part, error){c.beforeRequest},
+		AfterStored:   c.afterStored,
+		TurnEnded:     c.turnEnded,
+		Holds:         c.holds,
 		Slash: []app.SlashCommand{{
 			Name:    "inbox",
 			Summary: "The messages your other machines sent to this one's inbox: who sent each, when, and what it says.",
@@ -109,9 +113,19 @@ type chat struct {
 	summaryWarned bool
 	// found is when this session found each message that waits, and
 	// queued when each prompt the person typed while a turn ran was put in
-	// line, by its id: such a prompt goes out later, and is told only what
-	// was found before it was typed.
+	// line, by its id: such a prompt goes out later, and ends the inbox
+	// hold only when it was typed after the messages that hold it came.
 	found, queued map[string]time.Time
+	// held says the inbox hold is on: a message from heldFrom, a machine
+	// the person does not trust, was told, the newest of them found at
+	// heldLatest, and the person has not typed since. While it holds,
+	// every change of the session's asks the person (Contribution.Holds).
+	held       bool
+	heldFrom   string
+	heldLatest time.Time
+	// wokeFor is when the newest message a turn was woken for was found:
+	// an idle session is woken once for each message that comes.
+	wokeFor time.Time
 }
 
 func (c *chat) now() time.Time {
@@ -126,7 +140,25 @@ func (c *chat) now() time.Time {
 // found and not told yet when the program was last stopped.
 func (c *chat) remember() {
 	if c.s.Transcript != nil {
+		// The inbox hold too, as the file leaves it: on from a note that
+		// told a message of a machine the person does not trust, off from
+		// a prompt they typed after it. A restart (which a model may ask
+		// for) does not lift it.
+		typedAt := map[string]time.Time{}
 		for _, e := range c.s.Transcript.Entries() {
+			f := loopOf(e)
+			switch {
+			case f.Kind == string(agent.EntryQueued) && !f.Hidden && f.Source == "":
+				typedAt[f.ID] = e.Timestamp
+			case f.Kind == string(agent.EntryPrompt) && !f.Hidden && f.Source == "":
+				at, ok := typedAt[f.ID]
+				if !ok {
+					at = e.Timestamp
+				}
+				if c.held && at.After(c.heldLatest) {
+					c.held = false
+				}
+			}
 			// Only the inbox's own notes: a reply of the model's, or any
 			// other entry, that quotes a block's start tells nothing.
 			if !inboxNote(e) {
@@ -135,7 +167,13 @@ func (c *chat) remember() {
 			for _, m := range toldRule.FindAllStringSubmatch(e.Message.Text(), -1) {
 				c.told[m[1]] = true
 				c.seen[m[1]] = true
+				if _, from, _ := c.box.named(m[1]); from != "" && !c.box.IsTrusted(from) {
+					c.held, c.heldFrom, c.heldLatest = true, from, e.Timestamp
+				}
 			}
+		}
+		if c.held {
+			c.status()
 		}
 	}
 	if path := c.waitingPath(); path != "" {
@@ -156,14 +194,26 @@ func (c *chat) remember() {
 // inbox's: what gnosh put in front of the model with a prompt, as the
 // session's log writes it (a note of gnosh's, its source the inbox's).
 func inboxNote(e transcript.Entry) bool {
-	if e.Type != transcript.TypeUser || e.Source != transcript.SourceNotice {
-		return false
+	return e.Type == transcript.TypeUser && e.Source == transcript.SourceNotice && loopOf(e).Source == partSource
+}
+
+// loopFields is what the session's log keeps of an entry of the loop's
+// that the file's format has no field for, as far as the inbox reads it.
+type loopFields struct {
+	Kind   string `json:"kind"`
+	ID     string `json:"id"`
+	Hidden bool   `json:"hidden"`
+	Source string `json:"src"`
+}
+
+// loopOf reads the loop's own fields of an entry of the session's file;
+// none, for one that has none.
+func loopOf(e transcript.Entry) loopFields {
+	var f loopFields
+	if raw, ok := e.Extra["loop"]; ok {
+		_ = json.Unmarshal(raw, &f)
 	}
-	var f struct {
-		Source string `json:"src"`
-	}
-	raw, ok := e.Extra["loop"]
-	return ok && json.Unmarshal(raw, &f) == nil && f.Source == partSource
+	return f
 }
 
 // waitingPath is the session's waitingFile, or "" when the session has no
@@ -206,6 +256,7 @@ func (c *chat) ready(*agent.Agent) {
 		every = lookEvery
 	}
 	c.look()
+	c.wake()
 	go func() {
 		t := time.NewTicker(every)
 		defer t.Stop()
@@ -215,6 +266,7 @@ func (c *chat) ready(*agent.Agent) {
 				return
 			case <-t.C:
 				c.look()
+				c.wake()
 			}
 		}
 	}()
@@ -225,8 +277,8 @@ func (c *chat) close(context.Context) { c.once.Do(func() { close(c.stop) }) }
 
 // look finds the messages this session has not seen: every one no session
 // was told, and every one that came since it began to look. Each waits to
-// be told with the person's next prompt, and the person is shown a line of
-// it as it is found. A message is seen once it is read, or found to be no
+// be told before the next request (beforeRequest, or a turn wake starts),
+// and the person is shown a line of it as it is found. A message is seen once it is read, or found to be no
 // message: one that moved or went while it was looked at is looked for
 // again.
 func (c *chat) look() {
@@ -261,7 +313,7 @@ func (c *chat) look() {
 		c.waiting = append(c.waiting, e.id)
 		c.found[e.id] = c.now()
 		found = true
-		c.notice(agent.LevelInfo, fmt.Sprintf("A message from %s came to this machine's inbox: “%s” The model is told it with your next prompt, as a message from %s and not your words. /inbox lists them.",
+		c.notice(agent.LevelInfo, fmt.Sprintf("A message from %s came to this machine's inbox: “%s” The model is told it now, as a message from %s and not your words. /inbox lists them.",
 			m.From, oneLine(m.Text, 160), m.From))
 	}
 	if found {
@@ -276,28 +328,45 @@ func (c *chat) notice(level agent.Level, text string) {
 	}
 }
 
-// promptLines tells the model the messages that wait, ahead of a prompt
-// the person typed, and with no other: not with a prompt gnosh sends for
-// itself (the session's own work while they are away, a scheduled task, a
-// background command's news), and never in the middle of a turn. So a
-// message never reads as the newest words of a turn nobody watches, and
-// what another machine says reaches the model only beside the person's
-// own words. As many go as one prompt takes (tellCount, tellBytes as
-// sent) and as fit the room the conversation has left; the rest wait for
-// the prompts after it, and the last one told says how many. They wait on
-// until the prompt's notes are in the session's file (afterStored).
+// promptLines watches the prompts that go out: one the person typed after
+// the messages that hold the session came ends the inbox hold, and one
+// they put in line while a turn ran counts from when they typed it, so a
+// prompt typed before a message came does not end a hold that message
+// began. It tells the model nothing: messages go before the request
+// (beforeRequest), whatever prompt it carries.
 func (c *chat) promptLines(_ context.Context, info agent.LineInfo) ([]agent.Part, error) {
 	if info.Prompt.Hidden || info.Prompt.Source != "" {
 		return nil, nil
 	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	typed, inLine := c.queued[info.ID]
+	delete(c.queued, info.ID)
+	if !inLine {
+		typed = c.now()
+	}
+	if c.held && typed.After(c.heldLatest) {
+		c.held = false
+		c.notice(agent.LevelInfo, "The inbox hold is over: you typed. Changes run as your permission mode lets them again.")
+		c.status()
+	}
+	return nil, nil
+}
+
+// beforeRequest tells the model the messages that wait, before every
+// request of every turn of the session's own: live, as they are found, the
+// person's turns, the session's own work while they are away, a loop's or
+// a scheduled task's turn, and a turn a message woke (wake) alike. As
+// many go as one request takes (tellCount, tellBytes as sent) and as fit
+// the room the conversation has left; the rest wait for the requests after
+// it, and the last one told says how many. They wait on until the
+// request's notes are in the session's file (afterStored), and the first
+// told of a machine the person does not trust starts the inbox hold.
+// Nothing is told while a model of the session's is hosted.
+func (c *chat) beforeRequest(_ context.Context, info agent.RequestInfo) ([]agent.Part, error) {
 	c.look()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	// A prompt put in line while a turn ran goes out later: it is told
-	// what was found before it was typed, and what came after waits for
-	// the next.
-	typed, inLine := c.queued[info.ID]
-	delete(c.queued, info.ID)
 	who := c.hosted()
 	if who != "" {
 		c.dropCopies()
@@ -319,15 +388,15 @@ func (c *chat) promptLines(_ context.Context, info agent.LineInfo) ([]agent.Part
 		texts = prompt.Builtin()
 	}
 	room := c.room()
+	if info.Point > 0 && info.Used > 0 {
+		room = max(info.Point-info.Used, 0)
+	}
 	var parts []agent.Part
 	var news []prompt.InboxNews
 	size, tokens, gone := 0, 0, false
 	for _, id := range c.waiting {
 		if len(parts) == tellCount {
 			break
-		}
-		if inLine && c.found[id].After(typed) {
-			break // (the rest were found later still)
 		}
 		n, text, ok := c.news(texts, id)
 		if !ok {
@@ -340,7 +409,7 @@ func (c *chat) promptLines(_ context.Context, info agent.LineInfo) ([]agent.Part
 		}
 		size, tokens = size+len(text), tokens+cost
 		news = append(news, n)
-		parts = append(parts, agent.Part{Source: partSource, Text: text, Before: true})
+		parts = append(parts, agent.Part{Source: partSource, Text: text})
 	}
 	if gone {
 		c.waiting = slices.DeleteFunc(c.waiting, func(id string) bool { _, err := c.box.find(id); return err != nil })
@@ -354,6 +423,129 @@ func (c *chat) promptLines(_ context.Context, info agent.LineInfo) ([]agent.Part
 		}
 	}
 	return parts, nil
+}
+
+// wakeSource is the source of the line a turn a message starts goes with,
+// and wakeTrigger what that turn is the news of (agent.Prompt.Trigger). A
+// trigger nothing of mem's was kept for leaves the turn no todo to change
+// (memjoin's wakes.go, item 436), until the person types.
+const (
+	wakeSource  = "inbox-wake"
+	wakeTrigger = "inbox"
+)
+
+// wake starts a turn of its own for messages that wait, in an idle
+// session whose models are the person's own: one turn for each message
+// that comes, whose line says that nobody typed it, and before whose first
+// request the messages are told (beforeRequest). A session at work tells
+// them before its next request instead; one on a hosted model shows the
+// person that they came, and nothing more.
+func (c *chat) wake() {
+	c.mu.Lock()
+	var newest time.Time
+	for _, id := range c.waiting {
+		if at := c.found[id]; at.After(newest) {
+			newest = at
+		}
+	}
+	if len(c.waiting) == 0 || !newest.After(c.wokeFor) || c.hosted() != "" {
+		c.mu.Unlock()
+		return
+	}
+	c.mu.Unlock()
+	if c.busy() {
+		return // (the turn that runs tells them before its next request)
+	}
+	texts := c.s.Texts
+	if texts == nil {
+		texts = prompt.Builtin()
+	}
+	if err := c.tell(agent.Note{Text: prompt.Wrap(texts.InboxWake()), Source: wakeSource, Trigger: wakeTrigger, Wake: true}); err != nil {
+		return
+	}
+	c.mu.Lock()
+	c.wokeFor = newest
+	c.mu.Unlock()
+}
+
+// busy reports whether the session has a turn at work, or waiting.
+func (c *chat) busy() bool {
+	if c.f.busy != nil {
+		return c.f.busy()
+	}
+	if c.s.Agent == nil {
+		return true
+	}
+	a := c.s.Agent()
+	return a == nil || a.State().Busy
+}
+
+// tell hands the agent a note.
+func (c *chat) tell(n agent.Note) error {
+	if c.f.tell != nil {
+		return c.f.tell(n)
+	}
+	if c.s.Agent == nil {
+		return agent.ErrClosed
+	}
+	a := c.s.Agent()
+	if a == nil {
+		return agent.ErrClosed
+	}
+	return a.Tell(n)
+}
+
+// turnEnded looks again as a turn ends, and wakes the session for a
+// message that came while the turn ran and was not told before it ended,
+// rather than at the next look.
+func (c *chat) turnEnded(context.Context, agent.TurnResult) {
+	go func() {
+		c.look()
+		c.wake()
+	}()
+}
+
+// holds says why every change of the session's asks the person now: the
+// inbox hold (Contribution.Holds), or "".
+func (c *chat) holds() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.held {
+		return ""
+	}
+	return "A message from another machine (" + c.heldFrom + ") is in this conversation, and the user has not typed since it came: until they do, every change asks them first, whatever the permission mode (the inbox hold)."
+}
+
+// hold starts the inbox hold, or keeps it on: a message from from, found at
+// found, was told, and the person does not trust from. The caller holds
+// c.mu.
+func (c *chat) hold(from string, found time.Time) {
+	if c.held {
+		if found.After(c.heldLatest) {
+			c.heldLatest = found
+		}
+		if !strings.Contains(", "+c.heldFrom+", ", ", "+from+", ") {
+			c.heldFrom += ", " + from
+			c.status()
+		}
+		return
+	}
+	c.held, c.heldFrom, c.heldLatest = true, from, found
+	c.notice(agent.LevelWarning, fmt.Sprintf("Inbox hold: a message from %s came, and the model was told it. Until you type, every change asks you first, whatever the permission mode; where nobody can answer, it is refused. Reading runs as before.", from))
+	c.status()
+}
+
+// status puts the inbox hold on the status line, or takes it off. The
+// caller holds c.mu, or is the session's start.
+func (c *chat) status() {
+	if c.s.Status == nil {
+		return
+	}
+	if c.held {
+		c.s.Status(partSource, "inbox hold ("+c.heldFrom+"): changes ask until you type")
+	} else {
+		c.s.Status(partSource, "")
+	}
 }
 
 // hosted names a model of this session's that is not on the person's own
@@ -531,6 +723,16 @@ func (c *chat) afterStored(_ context.Context, e agent.Entry, _ []transcript.Entr
 	c.waiting = slices.DeleteFunc(c.waiting, func(id string) bool { return slices.Contains(told, id) })
 	for _, id := range told {
 		c.told[id] = true
+		// A message of a machine the person does not trust starts the
+		// inbox hold, from when it was found (as the note is stored, now,
+		// for one found before the program started).
+		if _, from, _ := c.box.named(id); from != "" && !c.box.IsTrusted(from) {
+			found, ok := c.found[id]
+			if !ok {
+				found = c.now()
+			}
+			c.hold(from, found)
+		}
 		delete(c.found, id)
 	}
 	c.more = 0

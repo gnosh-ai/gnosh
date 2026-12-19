@@ -9,11 +9,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"golang.org/x/term"
 
+	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/cli"
 )
@@ -84,6 +86,10 @@ type feature struct {
 	roomLeft func() int
 	// hostedModel, in tests, stands in for chat.hosted.
 	hostedModel func() string
+	// busy and tell, in tests, stand in for the agent's State().Busy and
+	// Tell (chat.busy, chat.tell).
+	busy func() bool
+	tell func(agent.Note) error
 }
 
 // command is `gnosh inbox [send|take|pair|allow|key|senders]`: the word
@@ -141,8 +147,12 @@ func (f *feature) command(ctx context.Context, c *app.CommandContext) int {
 		return f.clear(ctx, c)
 	case "read":
 		return f.read(ctx, c)
+	case "trust":
+		return f.trust(ctx, c, true)
+	case "untrust":
+		return f.trust(ctx, c, false)
 	}
-	fmt.Fprintf(c.Stderr, "gnosh inbox: %q is not one of send, take, pair, allow, key, senders, drop, clear, read\n", app.PlainText(what))
+	fmt.Fprintf(c.Stderr, "gnosh inbox: %q is not one of send, take, pair, allow, key, senders, drop, clear, read, trust, untrust\n", app.PlainText(what))
 	return cli.ExitFailure
 }
 
@@ -151,7 +161,7 @@ func (f *feature) command(ctx context.Context, c *app.CommandContext) int {
 // clear, read, and allow with --write.
 func changes(what string, write bool) bool {
 	switch what {
-	case "take", "pair", "drop", "clear", "read":
+	case "take", "pair", "drop", "clear", "read", "trust", "untrust":
 		return true
 	case "allow":
 		return write
@@ -271,7 +281,7 @@ func Listing(b *Box, told int, words bool) (string, error) {
 		fmt.Fprintf(&w, "\n%d %s in the inbox's folders %s no message's, and %s not read.\n", skipped, plural(skipped, "file", "files"), plural(skipped, "is", "are"), plural(skipped, "was", "were"))
 	}
 	if !words && len(all) > 0 {
-		w.WriteString("\nThe messages' words are not shown here: gnosh's shell tool runs this, and what it prints goes to the session's model, which may be hosted. A session tells a model of the person's own machine or network each message with the person's next prompt; the person reads them all with gnosh inbox in a terminal of their own, or /inbox in a session.\n")
+		w.WriteString("\nThe messages' words are not shown here: gnosh's shell tool runs this, and what it prints goes to the session's model, which may be hosted. A session tells a model of the person's own machine or network each message as it comes; the person reads them all with gnosh inbox in a terminal of their own, or /inbox in a session.\n")
 	}
 	return w.String(), nil
 }
@@ -615,8 +625,18 @@ func (f *feature) senders(_ context.Context, c *app.CommandContext) int {
 		return cli.ExitOK
 	}
 	fmt.Fprintf(c.Stdout, "The machines %s lets send to this inbox:\n", path)
+	var trusted []string
+	if c.Dirs.State != "" {
+		if trusted, err = f.box(c.Dirs.State).Trusted(); err != nil {
+			fmt.Fprintf(c.Stdout, "  (%s: every machine is taken as not trusted)\n", oneLine(err.Error(), 300))
+		}
+	}
 	for _, s := range list {
-		fmt.Fprintf(c.Stdout, "  %-16s %s  line %d\n", s.Name, s.Fingerprint, s.Line)
+		trust := ""
+		if slices.Contains(trusted, s.Name) {
+			trust = "  trusted: its messages start no inbox hold"
+		}
+		fmt.Fprintf(c.Stdout, "  %-16s %s  line %d%s\n", s.Name, s.Fingerprint, s.Line, trust)
 		problems := s.Problems
 		// A line is the inbox's own only as this gnosh writes it, byte for
 		// byte: what else it holds is said above, and a line that differs
@@ -629,6 +649,34 @@ func (f *feature) senders(_ context.Context, c *app.CommandContext) int {
 		}
 	}
 	fmt.Fprintln(c.Stdout, elsewhere)
+	return cli.ExitOK
+}
+
+// trust is `gnosh inbox trust NAME` and `gnosh inbox untrust NAME`: the
+// machine put on the list of those whose messages start no inbox hold
+// here, or taken off it (trust.go).
+func (f *feature) trust(ctx context.Context, c *app.CommandContext, trusted bool) int {
+	what := map[bool]string{true: "trust", false: "untrust"}[trusted]
+	if len(c.Invocation.Args) != 1 {
+		return fail(c, what, errors.New("name one machine, as gnosh inbox senders lists it"))
+	}
+	if c.Dirs.State == "" {
+		return fail(c, what, errors.New("gnosh's data folder is not known"))
+	}
+	name := c.Invocation.Args[0]
+	changed, err := f.box(c.Dirs.State).SetTrusted(ctx, name, trusted)
+	switch {
+	case err != nil:
+		return fail(c, what, err)
+	case !changed && trusted:
+		fmt.Fprintf(c.Stdout, "%s is trusted already: nothing was changed.\n", name)
+	case !changed:
+		fmt.Fprintf(c.Stdout, "%s is not trusted: nothing was changed.\n", name)
+	case trusted:
+		fmt.Fprintf(c.Stdout, "Trusted %s: its messages start no inbox hold here, so a session told one goes on in its own permission mode. A prompt injection on %s can then act here as this session may. gnosh inbox untrust %s takes it back.\n", name, name, name)
+	default:
+		fmt.Fprintf(c.Stdout, "%s is no longer trusted: a session told its messages asks you before every change until you type.\n", name)
+	}
 	return cli.ExitOK
 }
 
@@ -686,6 +734,6 @@ func (f *feature) read(ctx context.Context, c *app.CommandContext) int {
 	if err != nil {
 		return fail(c, "read", err)
 	}
-	fmt.Fprintf(c.Stdout, "Marked %d %s as read: a session that starts from now on is not told %s, while one that runs now may still tell what it found with its next prompt. gnosh inbox clear takes messages out for every session.\n", n, plural(n, "message", "messages"), plural(n, "it", "them"))
+	fmt.Fprintf(c.Stdout, "Marked %d %s as read: a session that starts from now on is not told %s, while one that runs now may still tell what it found. gnosh inbox clear takes messages out for every session.\n", n, plural(n, "message", "messages"), plural(n, "it", "them"))
 	return cli.ExitOK
 }

@@ -741,6 +741,13 @@ func (s *Set) InboxMessage(m InboxNews) string {
 	return s.fill(textInboxMessage, vals) + "\n" + inboxBlock(m, maxBlock)
 }
 
+// InboxWake returns the line of the turn messages from another machine
+// start in an idle session: they follow, and until the user types, every
+// change asks them first (the inbox hold).
+func (s *Set) InboxWake() string {
+	return s.fill(textInboxWake, nil)
+}
+
 // InboxCopy is the whole of a message from another machine as its copy is
 // written for the model to Read: the very block InboxMessage gives it in,
 // named and escaped, its words not cut, and nothing around it. So a Read of
