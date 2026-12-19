@@ -233,7 +233,7 @@ type stopAgentTool struct {
 
 func (t *stopAgentTool) Spec() core.ToolSpec {
 	s := t.shell.Spec()
-	s.Description = strings.TrimSpace(s.Description) + " It stops a sub-agent running in the background too, by the id its Agent call returned."
+	s.Description = strings.TrimSpace(s.Description) + " It also stops a background sub-agent, by the id its Agent call returned."
 	return s
 }
 

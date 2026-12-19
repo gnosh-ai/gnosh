@@ -1369,6 +1369,25 @@ as one, with the calls that check it in the same reply; the guide's page on
 speed left as it was; the budget of the whole system prompt raised by 76
 tokens; and the tests.
 
+On 18 December 2026, from his MacBook, the same evening:
+
+> make all core prompts as short as reasonable; make sure it captures what it needs to say, examples when necessary, but nothing more. review with subagents playing devil's advocate, find the most elegant way; this is to reduce token reads without sacrificing effectiveness. explitives when reasonable. and this itself also as a rule.
+
+Set: every text a model reads, and every tool's description, as short as it
+can be and still do its job; the rule in doc.go and the budgets
+(`spec/DECISIONS.md` item 459). His: the rule, its reason (fewer tokens read,
+no loss of what the model does), the review by devil's advocates, the
+expletives, and that the rule be one. Claude's own: the tools' descriptions
+and the built-in sub-agents' prompts counted among the "core prompts", since
+they are most of what every request carries; five drafters and three
+reviewers, one for brevity and two for what was lost, and what was taken from
+each; the wording; where each rule now lives (the background rule in the
+results and the refusal, the rule for prompts the model writes in Agent's
+prompt argument rather than in the core); the five expletives and where none
+go; every budget lowered to its text and a new one for a run's first request;
+the trial on a small hosted model, nineteen invented situations, the old
+words against the new; and the tests.
+
 Later on 18 December 2026, after the inbox had been set up by hand between
 two machines of his, wrongly twice (one machine's output put inside the other
 machine's command, and an older gnosh's model answering `gnosh inbox key`):

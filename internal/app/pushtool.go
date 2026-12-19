@@ -39,10 +39,9 @@ type pushTool struct{ l *live }
 func (t *pushTool) Spec() core.ToolSpec {
 	return core.ToolSpec{
 		Name: pushName,
-		Description: "Calls the user back to this session with a notification, when they may have walked away and something here is worth coming back for: a long task finished, a build is ready, a decision only they can make. " +
-			"It pulls them from whatever they are doing, so do not use it for routine progress or a quick answer they are watching for; use it when they asked to be told. " +
-			"One line under 200 characters, no markdown, leading with what they would act on (\"build failed: 2 auth tests\"). When they are at the terminal nothing is sent, and the result says so.",
-		InputSchema: json.RawMessage(`{"type":"object","properties":{"message":{"type":"string","minLength":1,"description":"The notification: one line, under 200 characters."},"status":{"const":"proactive"}},"required":["message"],"additionalProperties":false}`),
+		Description: "Calls the user back to this session with a notification, when they may have walked away and something needs them: a long task finished, a decision only they can make, or they asked to be told. " +
+			"It pulls them from whatever they are doing: never for routine progress or a quick answer they are watching for.",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"message":{"type":"string","minLength":1,"description":"One line under 200 characters, no markdown, leading with what they would act on (\"build failed: 2 auth tests\")."},"status":{"const":"proactive"}},"required":["message"],"additionalProperties":false}`),
 	}
 }
 

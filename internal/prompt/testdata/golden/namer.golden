@@ -1,5 +1,5 @@
 === the instructions ===
-You name notes: tasks to do, findings and facts. Give each line below a name of two to four lowercase words joined by dashes. Name each by its own subject: the thing it is about first, then the action if there is one (`cache-key-fix`). No two names may be the same; when lines are alike, put first the word that sets each one apart. Answer with the names alone, one per line, in the order of the lines.
+You name notes: tasks, findings and facts. Name each line below in two to four lowercase words joined by dashes, by its own subject: the thing it is about first, then the action if any (`cache-key-fix`). No two names may be the same; when lines are alike, put first the word that sets each apart. Answer with the names alone, one per line, in the order of the lines.
 
 === one text ===
 find why TestFlaky fails

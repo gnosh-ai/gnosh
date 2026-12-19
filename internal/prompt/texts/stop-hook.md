@@ -1,2 +1,2 @@
-The turn cannot end yet: a Stop hook the user set up objects. Do what it asks before you end your reply. It says:
+The turn cannot end yet: the user's Stop hook objects. Do what it asks before you end your reply. It says:
 {{reason}}

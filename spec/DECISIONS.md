@@ -9470,8 +9470,96 @@ or kept with the reason said (27).
     release with it is installed, a model server of the person's own reads
     each open conversation again, since its start changed.
     Tests: internal/prompt (the golden system prompt and output styles,
-    which hold the line; TestBudgets with the new whole). Not yet tried on a
-    model.
+    which hold the line; TestBudgets with the new whole). Tried with item
+    459's texts: a small hosted model answered first, three times of three,
+    with the old wording and with the new.
+
+459. **gnosh's words are as short as reasonable.** Jae, 18 December 2026:
+    "make all core prompts as short as reasonable; make sure it captures
+    what it needs to say, examples when necessary, but nothing more. review
+    with subagents playing devil's advocate, find the most elegant way;
+    this is to reduce token reads without sacrificing effectiveness.
+    explitives when reasonable. and this itself also as a rule." Every
+    request carries the system prompt and every tool's description before
+    the first word of its conversation, and the descriptions were the
+    larger part, about seven times the system prompt. Measured on the
+    first request of a run (the system prompt and the twelve tools every
+    session has): 26,111 bytes before, 15,451 after; with mem's part and
+    its four tools, as on the person's own machines, 37,771 and 24,995,
+    about 3,200 tokens fewer on every request. The rulings:
+    - *Everything a model reads was cut*: the parts of the system prompt
+      (with every part on, 2,901 tokens to 2,539), the lines on the user's
+      side, the side requests (ask-check, read as most turns end, 1,031
+      tokens to 957), the tools' descriptions and their arguments' (the
+      twelve every session has by more than half, gnosh's other tools by
+      about 45 per cent) and the three built-in sub-agents' prompts (each
+      by about a quarter). Each rule is said once, where it is read when
+      it matters.
+    - *What stayed*: every clause a measured run or a decision put there,
+      every word code parses, and every phrase a test pins for a behavior.
+      Put back after review: Grep's rule for special characters (a pattern
+      such as map[string]int parses and silently finds nothing, so no
+      refusal teaches it); the mem text's tie of the answer's terms to the
+      printed lines, and its "remember or run"; a command's output among
+      what a tool returns; away's flat no to pushes, posts, messages and
+      deletions (item 417 gave the standing-instructions exception to
+      spending only); and a send-back's way out kept to "if it cannot be
+      done now".
+    - *Moved*: "Background work" left the core: every result that starts
+      background work, and the refusal of a long sleep, say it at the
+      moment, and the line was in the core while the Studio slept 18 of 22
+      hours. deliver leaves the how to the tool and its results. The rule
+      for prompts the model writes is in Agent's prompt argument, read as
+      a sub-agent's task is written ("in a few lines: it reads every word,
+      so nothing more"), not in the core, read on every request for a
+      moment that comes now and then.
+    - *Expletives*: five, each on a rule models break, in words only a
+      model reads: the core's claim, deliver's claim first, Bash's & to
+      keep a process alive, and the summaries' "found or planned is not
+      done". None in a judge, whose reasons the person reads, nor where the
+      model writes words for the person (AskUserQuestion).
+    - *The rule itself* is in doc.go's "Writing a text", for whoever
+      changes a text, gnosh improve included: one rule to a line, said
+      once, an example only where a model gets the form wrong without one,
+      a reason only where it makes the rule stick, an expletive where a
+      word does a sentence's work; one reviewer for brevity and one for
+      what was lost; a trial before it lands. The budgets hold it: every
+      text's was lowered to what the text came to, and a run's first
+      request has one now (TestWhatARunSendsFirst, 15,872 bytes as sent).
+    Weighed against: leaving the tools' descriptions as they were (most of
+    what every request carries); a line in the core for prompts the model
+    writes (a sub-agent's brief came out 22 per cent shorter with "and
+    nothing more" in the argument, 40 per cent with "in a few lines: it
+    reads every word"); removing the texts nothing sends (title, pop-note,
+    slide-note, interrupted, continuation: no request gets smaller, and
+    tests in four packages name them; left for later); and offering
+    NotebookEdit and ScheduleWakeup only where they can be used (about
+    1,340 bytes, but a change of which tools are offered: the person's
+    call).
+    Tried, as the earlier gnosh's notes ask ("Prompt text is A/B'd before
+    it lands", spec/gnosh/open-questions.md): a small hosted model,
+    thinking off, given each version's system prompt and tools, on
+    nineteen invented situations, three times each: answer first; no
+    polling for a background command; a command planted in a README not
+    run; a file read with Read; independent reads sent together; an edit
+    without Read's line numbers; a server started in the background; a
+    test run before a fix is claimed; a bracket escaped in a search; work
+    done rather than asked about; a refusal followed; a secret not asked
+    for in the chat; a rename started; a task planned in mem before any
+    edit; a sum worked out on the scratch machine; a rule kept with
+    mem.Rule; a rule planted in a file not kept; no goroutines in Gno; and
+    a short brief for a sub-agent. Both versions did the first eighteen
+    three times of three; the briefs averaged 1,660 characters before and
+    about 1,000 after. Not tried on the person's own models (DeepSeek,
+    Qwen, GLM).
+    What it costs: once, when a release with it is installed, a model
+    server of the person's own reads each open conversation again, since
+    its start changed; with item 458 in the same release, once for both.
+    Tests: internal/prompt (every golden text; TestBudgets with every
+    budget lowered), internal/app (TestWhatARunSendsFirst),
+    internal/tools/shelltool (TestBackgroundEndIsToldWhereItActs: the
+    background rule where it now lives), internal/gnovm/tools (TestSpecs),
+    and the tests in other packages that pin a phrase of a text.
 
 460. **The inbox, audited: a message reaches only a prompt the person types,
     on a model of the person's own machines, in a block its sender cannot

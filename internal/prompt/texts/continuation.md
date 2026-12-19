@@ -1,2 +1,2 @@
-The turn cannot end yet. gnosh sends you back to work:
+The turn cannot end yet:
 {{reason}}

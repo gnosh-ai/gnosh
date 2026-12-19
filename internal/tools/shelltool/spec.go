@@ -18,42 +18,24 @@ import (
 func (m *Manager) bashSpec() core.ToolSpec {
 	o := &m.opt
 	var b strings.Builder
-	fmt.Fprintf(&b, `Runs a shell command and returns what it printed.
+	fmt.Fprintf(&b, `Runs a shell command and returns its output.
 
-How the command runs:
-- A fresh %s runs it, without a terminal, in the session's working directory. Write the command exactly as you would type it: several lines, pipes, quotes, variables and here-documents all work as usual.
-- Nobody can type into it. Its standard input is empty, so a program that asks a question gets no answer and gives up or fails. Pass the flags that answer for you (-y, --yes, --no-edit), and do not start an editor or a pager.
-- What it writes to stdout and to stderr comes back as one stream, in the order written. An exit code other than 0 is given at the end.
-- At most %d characters of output are shown (%d when the command failed). Longer output is shown as its start and its end, with a line between them that says how many lines were left out and which file holds all of it; read or search that file if you need the middle.
-
-What carries over to your next command:
-- The working directory, and nothing else. If the command ends in another directory inside the project, later commands start there. A directory outside the project is not kept, and the result says so.
-- Variables, functions, aliases and shell options set in one command are gone in the next. Put steps that depend on each other in one command.
-
-How long it may run:
-- %s is in milliseconds. Without it a command gets %d (%s); you can ask for up to %d (%s), and a larger number is lowered to that.
+- A fresh %s runs it in the working directory, with no terminal and an empty stdin: pass the flags that answer prompts (-y, --yes, --no-edit), and never start an editor or a pager.
+- Only the working directory carries over to your next command, and only inside the project: put steps that share variables, functions or options in one command.
+- Output over %d characters (%d when the command failed) is cut in the middle.
+- %s: %d (%s) by default, at most %d (%s).
 `, filepath.Base(m.shell), o.MaxOutputChars, o.MaxFailedOutputChars, argTimeout,
 		o.DefaultTimeout.Milliseconds(), seconds(o.DefaultTimeout), o.MaxTimeout.Milliseconds(), seconds(o.MaxTimeout))
 	if o.TimeoutToBackground && !o.NoBackground {
-		fmt.Fprintf(&b, "- A command still running when its time is up is not stopped: it goes on in the background, and the result gives you its task id and what it has printed so far.\n")
+		fmt.Fprintf(&b, "- A command still running at its timeout goes on in the background.\n")
 	} else {
-		fmt.Fprintf(&b, "- When the time is up, the command and everything it started are stopped, and you get what it printed until then.\n")
+		fmt.Fprintf(&b, "- At its timeout, the command and everything it started are stopped.\n")
 	}
 	if o.NoBackground {
-		fmt.Fprintf(&b, "- Background commands are off in this session: %s is refused, and every command must end within its time.", argBackground)
+		fmt.Fprintf(&b, "- Background commands are off in this session: every command must end within its %s; never end one with & to keep a process alive.", argTimeout)
 	} else {
-		fmt.Fprintf(&b, "- For a server, a watcher, or anything that may take longer, set %s to true. The call then returns at once with a task id and the file that collects the output.", argBackground)
-		switch {
-		case m.opt.NoOutputTool:
-			fmt.Fprintf(&b, " Read that file to see the output, and stop the command with %s.", StopName)
-		default:
-			fmt.Fprintf(&b, " %s returns what it has printed since you last asked, and %s stops it.", OutputName, StopName)
-		}
-		if o.OnEnd != nil {
-			b.WriteString(" You are told when it ends, so there is no need to wait for it or to keep checking.")
-		}
+		fmt.Fprintf(&b, "- For a server, a watcher or anything long, set %s. Never fucking end a command with & to keep a process alive.", argBackground)
 	}
-	fmt.Fprintf(&b, "\n- Do not keep a process alive by ending the command with &. It stays tied to this call's output and is reported as left running; %s is the way.", argBackground)
 
 	if sb := o.Sandbox; sb != nil {
 		if sb.Writes == "" {
@@ -61,10 +43,8 @@ How long it may run:
 		} else {
 			fmt.Fprintf(&b, "\n\nIn the sandbox:\n- Commands on this machine run in a sandbox: they write only in %s, %s, and read everything else as usual.", sb.Writes, sb.network())
 		}
-		if sb.Unsandboxed {
-			fmt.Fprintf(&b, "\n- A command that failed because of the sandbox (\"Read-only file system\" or \"Operation not permitted\" on a write elsewhere, a name that does not resolve, a connection that cannot be made) may be run again outside it with %s set to true; that call is judged as any command is, the person asked unless a rule or the mode lets it run. Do not set it for a command that has not failed that way.", argNoSandbox)
-		} else {
-			b.WriteString("\n- The sandbox cannot be left in this session: when a command must write elsewhere or reach the network, tell the person what and why.")
+		if !sb.Unsandboxed {
+			b.WriteString("\n- It cannot be left in this session: when a command must write elsewhere or reach the network, tell the person.")
 		}
 	}
 
@@ -74,21 +54,19 @@ How long it may run:
 	fmt.Fprintf(&b, `
 
 On another machine:
-- With %[1]s set to the name of a declared machine, ssh runs the command there, in that account's login shell and home directory. The machines declared, if any, are listed with your first prompt. Without %[1]s the command runs here.
-- Nothing carries over there, not even the directory: put cd and the work in one command. There is no %[2]s there either; a command is stopped when its time is up, and a program there that prints nothing may outlive the stop.
-- Every result begins with a line that says where it ran: <host>name (account@address)</host><cwd>directory</cwd>. A path belongs to the machine it was seen on.
-- With machines declared, never type ssh or scp in a command: it is refused.`, argHost, argBackground)
+- %[1]s names a declared machine (listed with your first prompt): ssh runs the command there, in its login shell and home directory, with nothing carried over, not even the directory (put cd and the work in one command), and no %[2]s; at its timeout it is stopped, but a program there that prints nothing may outlive the stop.
+- A path belongs to the machine it was seen on, which each result names first: <host>name (account@address)</host><cwd>directory</cwd>.
+- With machines declared, never type ssh or scp in a command.`, argHost, argBackground)
 
-	timeout := fmt.Sprintf("How long the command may run, in milliseconds. Default %d, at most %d.", o.DefaultTimeout.Milliseconds(), o.MaxTimeout.Milliseconds())
 	params := []param{
-		{argCommand, "string", "The command to run, exactly as you would type it at a shell prompt."},
-		{argDescription, "string", "What the command does, in a few plain words, for the person watching."},
-		{argTimeout, "number", timeout},
-		{argBackground, "boolean", "Set to true to start the command in the background and return at once."},
-		{argHost, "string", "The name of a declared machine to run the command on. Leave it out to run on this machine."},
+		{argCommand, "string", "The command, as you would type it at a shell prompt."},
+		{argDescription, "string", "What it does, in a few plain words, for the person watching."},
+		{argTimeout, "number", "How long it may run, in milliseconds."},
+		{argBackground, "boolean", "Start it in the background and return at once."},
+		{argHost, "string", "A declared machine to run it on. Leave it out to run on this machine."},
 	}
 	if o.Sandbox != nil && o.Sandbox.Unsandboxed {
-		params = append(params, param{argNoSandbox, "boolean", "Set to true to run the command outside the sandbox, after it failed because of the sandbox. The call is then judged as any command is."})
+		params = append(params, param{argNoSandbox, "boolean", "Run it outside the sandbox: only to retry a command the sandbox stopped."})
 	}
 	return core.ToolSpec{
 		Name:        BashName,
@@ -123,15 +101,12 @@ func (m *Manager) stopSpec() core.ToolSpec {
 	if m.opt.OnMonitor != nil && !m.opt.NoBackground {
 		started += fmt.Sprintf(", or the command a %s call watches", MonitorName)
 	}
-	text := fmt.Sprintf(`Stops a background command %[1]s.
-
-The command and everything it started are asked to exit and, if they have not gone within %[2]s, are killed. The result says how the command ended. Stopping a command that has already ended changes nothing and says how it ended.`,
-		started, seconds(m.opt.TermGrace))
+	text := fmt.Sprintf(`Stops a background command %s, and everything it started.`, started)
 	return core.ToolSpec{
 		Name:        StopName,
 		Description: text,
 		InputSchema: schema([]string{argTaskID},
-			param{argTaskID, "string", "The id of the background command to stop."},
+			param{argTaskID, "string", "The id of what to stop."},
 		),
 	}
 }

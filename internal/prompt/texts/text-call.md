@@ -1,1 +1,1 @@
-Your last reply held a tool call written out as text, which runs nothing. To use a tool, call it; otherwise answer in words.
+Your last reply wrote a tool call as text, which runs nothing: call the tool, or answer in words.

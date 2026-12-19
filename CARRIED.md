@@ -551,8 +551,12 @@ from `internal/core` and from `spec/gnosh/machines.md` and
 So these files are carried with changes, and the changes are larger than an
 import path. Every file keeps its path and its name. What a model or a
 person reads of the tools was kept word for word: the tools' names, their
-descriptions and their arguments' names, types and descriptions, every
-result and every error.
+arguments' names and types, and every result and every error but the
+refusal of a delete, which the harness words now (below). Their
+descriptions, and some of their arguments', were kept word for word too
+until 18 December 2026, when they were shortened at Jae's word ("make all
+core prompts as short as reasonable"); `tools/audit/carried` lists the
+earlier ones as dropped.
 
 <!-- carried-tools:begin (written by tools/audit/carried; do not edit by hand) -->
 
@@ -591,15 +595,16 @@ lines that stood as it was staged no longer does, so the two counts may be
 lower by as many.
 
 **`tools.go`.** Kept, with their texts and their logic as they were: the
-four descriptions; the four argument structs with their tags; the rendering
-of a run's result (the value and output, the two error prefixes, the `Next:`
-hints, the status line, the notes, the cut at 30,000); the rendering of
-`gnovm_new`'s answer and of `gnovm_list`'s; the finding of the texts a call
-keeps in mem without naming them; the gas argument's conversion; the
-close-check loop; what is said of a call whose worker died before it
-replied; and the order in which a kept call's frames, goals, erasure and
-rules are handed on, with a context that cancellation does not reach.
-Replaced:
+four descriptions and the four argument structs with their tags (the
+descriptions, and four of the tags', until 18 December 2026: see above); the
+rendering of a run's result (the value and output, the two error prefixes,
+the `Next:` hints, the status line, the notes, the cut at 30,000); the
+rendering of `gnovm_new`'s answer and of `gnovm_list`'s; the finding of the
+texts a call keeps in mem without naming them; the gas argument's
+conversion; the close-check loop; what is said of a call whose worker died
+before it replied; and the order in which a kept call's frames, goals,
+erasure and rules are handed on, with a context that cancellation does not
+reach. Replaced:
 
 | the staged file's call into the earlier harness | here |
 |---|---|
@@ -608,7 +613,7 @@ Replaced:
 | the calling session's id, read out of the context | `core.ToolEnv.SessionID`, or the `Session` function of `Options` |
 | the `*gnovm.Lazy` and the project given to each constructor | `Options.Client`, an interface that `*gnovm.Client` satisfies, and `Options.Project` |
 | the functional options of `gnovm_run` (`MemStack`, `BoundGoal`, `MemFresh`, `Namer`, `CheckCloses`, `ClosesKept`, `SubAgent`, `OnMemFrames`, `OnMemGoals`, `OnMemErased`, `OnMemRules`) | fields of `Options` with the same names and the same function types; `SubAgent` is a function now, since one set of tools may serve several sessions |
-| the permission service asked, inside `gnovm_drop`, before a delete, and its answer "the user did not allow deleting VM x" | `Describe`, which every tool has now: it says in one line what a call would do, and the harness's permission rules decide and ask. The line for a delete is the one the person was asked with. The refusal's old words are kept as `DeleteRefused`, which nothing here calls |
+| the permission service asked, inside `gnovm_drop`, before a delete, and its answer "the user did not allow deleting VM x" | `Describe`, which every tool has now: it says in one line what a call would do, and the harness's permission rules decide and ask. The line for a delete is the one the person was asked with. The harness words its own refusal; the old words were kept as `DeleteRefused`, which nothing called, until it was taken out on 16 November 2026, and `tools/audit/carried` lists them as dropped |
 
 Added, with no counterpart in the staged file: `Describe` for all four
 tools; what a `gnovm_run` call shows a person (`core.Display`); `FramesOf`;
@@ -686,13 +691,18 @@ checks instead that:
   staged originals, so that a size, a checksum or a number cannot be changed
   in one place alone;
 - every string the staged `tools.go` and `memtodos.go` held is still, byte
-  for byte, a string of the files here that are not tests. That is 109
-  strings: the descriptions, the argument structs' tags, every format and
-  every fixed text of a result or an error. Three more are gone, and are
+  for byte, a string of the files here that are not tests. That is 99
+  strings: the argument structs' tags but four, every format and every
+  fixed text of a result or an error. Thirteen more are gone, and are
   listed in the program with the reason: `memtodos.go`'s log line and the
-  key of its attribute, and the tag of the one-field struct that held a
+  key of its attribute; the tag of the one-field struct that held a
   result's frames, which are kept under the same key, `frames`, in the
-  result's `Meta`. The strings are in
+  result's `Meta`; the refusal of a delete, which the harness words now
+  (its old words went on 16 November 2026); the line `gnovm_list` ends
+  with, which it still ends with, word for word, from
+  `internal/gnovm/lazy.go`'s `AttributionNotice` (since 2 December 2026);
+  and the four descriptions and four of the argument tags, shortened at
+  Jae's word on 18 December 2026. The strings kept are in
   `tools/audit/gnovm-tools-strings.json`.
 
 `go run ./tools/audit/carried tools --staged DIR --scan FILE`, run with the

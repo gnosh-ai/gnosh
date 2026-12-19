@@ -248,11 +248,10 @@ type cronCreateTool struct{ l *live }
 func (t *cronCreateTool) Spec() core.ToolSpec {
 	return core.ToolSpec{
 		Name: cronCreateName,
-		Description: "Schedules a prompt to be sent to you later in this session, between turns: on a recurring schedule, or once (a reminder). " +
-			"The schedule is five cron fields in local time: minute hour day-of-month month day-of-week (\"*/5 * * * *\" every 5 minutes, \"0 9 * * 1-5\" weekdays at 9, \"30 14 18 11 *\" on November 18 at 14:30). " +
-			"For \"remind me at X\" or \"in N minutes\", pin the minute, hour, day and month and set recurring false. " +
-			"A recurring task expires after 7 days; say so when you schedule one. To watch a command's output as it comes, use Monitor instead. The result gives the task's id, for CronDelete.",
-		InputSchema: json.RawMessage(`{"type":"object","properties":{"cron":{"type":"string","description":"Five cron fields, local time."},"prompt":{"type":"string","description":"The prompt to send each time it comes due."},"recurring":{"type":"boolean","description":"true (the default): on every match until deleted or 7 days pass. false: once, at the next match, then it is deleted."},"durable":{"type":"boolean","description":"Ignored: tasks are this session's alone."}},"required":["cron","prompt"],"additionalProperties":false}`),
+		Description: "Schedules a prompt to be sent to you later in this session, between turns: recurring, or once (a reminder). " +
+			"For \"remind me at X\" or \"in N minutes\", pin the minute, hour, day and month (\"30 14 18 11 *\": November 18 at 14:30) and set recurring false. " +
+			"A recurring task expires after 7 days: say so. To follow a command's output, use Monitor instead.",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"cron":{"type":"string","description":"Five cron fields in local time: minute hour day-of-month month day-of-week."},"prompt":{"type":"string","description":"The prompt to send each time it comes due."},"recurring":{"type":"boolean","description":"true (the default): on every match until deleted or expired. false: once, at the next match."}},"required":["cron","prompt"],"additionalProperties":false}`),
 	}
 }
 
@@ -266,7 +265,10 @@ func (t *cronCreateTool) Run(ctx context.Context, call core.ToolCall, env *core.
 		Cron      string `json:"cron"`
 		Prompt    string `json:"prompt"`
 		Recurring *bool  `json:"recurring"`
-		Durable   bool   `json:"durable"`
+		// Durable is Claude Code's, read and ignored: tasks are this
+		// session's alone. The schema leaves it out, since a model can do
+		// nothing with it.
+		Durable bool `json:"durable"`
 	}
 	if err := json.Unmarshal(call.Input, &in); err != nil {
 		return core.ErrorResult("The input could not be read: " + err.Error()), nil
@@ -299,7 +301,7 @@ type cronListTool struct{ l *live }
 func (t *cronListTool) Spec() core.ToolSpec {
 	return core.ToolSpec{
 		Name:        cronListName,
-		Description: "Lists the prompts scheduled in this session (CronCreate, /loop): each task's id, schedule, next run and prompt.",
+		Description: "Lists the prompts scheduled in this session (CronCreate, /loop), with their ids.",
 		InputSchema: json.RawMessage(`{"type":"object","properties":{},"additionalProperties":false}`),
 	}
 }
@@ -346,7 +348,7 @@ type cronDeleteTool struct{ l *live }
 func (t *cronDeleteTool) Spec() core.ToolSpec {
 	return core.ToolSpec{
 		Name:        cronDeleteName,
-		Description: "Cancels a prompt scheduled in this session, by the id CronCreate or CronList gave.",
+		Description: "Cancels a prompt scheduled in this session, by its id.",
 		InputSchema: json.RawMessage(`{"type":"object","properties":{"id":{"type":"string"}},"required":["id"],"additionalProperties":false}`),
 	}
 }

@@ -25,9 +25,9 @@ type notebookEditTool struct {
 
 func (t *notebookEditTool) props() []prop {
 	return []prop{
-		{name: "notebook_path", kind: "string", desc: "Path of the .ipynb file. Absolute is best."},
-		{name: "cell_id", kind: "string", desc: "The id of the cell, as Read shows it. For insert, the new cell goes after it; without it, at the top."},
-		{name: "new_source", kind: "string", desc: "The cell's new source. For delete, give an empty string."},
+		{name: "notebook_path", kind: "string", desc: "Path of the .ipynb file."},
+		{name: "cell_id", kind: "string", desc: "The cell's id."},
+		{name: "new_source", kind: "string", desc: "The cell's new source; empty for delete."},
 		{name: "cell_type", kind: "string", desc: "code or markdown. Needed for insert; for replace, changes the cell's kind."},
 		{name: "edit_mode", kind: "string", desc: "replace (the default), insert or delete."},
 	}
@@ -35,7 +35,7 @@ func (t *notebookEditTool) props() []prop {
 
 func (t *notebookEditTool) Spec() core.ToolSpec {
 	o := t.opts
-	desc := fmt.Sprintf(`Changes one cell of a Jupyter notebook (.ipynb): replaces its source, inserts a new cell after it, or deletes it. Cells are named by the id %[1]s shows for each. Replacing a code cell clears its outputs and run count; run it again to have them back. Read the notebook first. For any other file use %[2]s.`, o.ReadName, o.EditName)
+	desc := fmt.Sprintf(`Changes one cell of a Jupyter notebook (.ipynb), by the cell id %[1]s shows: replaces its source, inserts a new cell after it (at the top without an id), or deletes it. Replacing a code cell clears its outputs and run count.`, o.ReadName)
 	return core.ToolSpec{Name: o.NotebookEditName, Description: desc, InputSchema: schema([]string{"notebook_path", "new_source"}, t.props()...)}
 }
 

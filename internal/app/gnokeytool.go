@@ -71,15 +71,13 @@ var (
 	gnokeyMainnetHost = "rpc.gno.land"
 )
 
-const gnokeyDescription = `Runs gnokey, gno.land's tool for keys and transactions, with the command line you give, and returns what it printed. There is no shell: give gnokey's words alone, quoted as you would type them, with no pipe, redirection or variable.
+const gnokeyDescription = `Runs gnokey, gno.land's tool for keys and transactions, with the command line you give, and returns what it printed. No shell: no pipe, redirection or variable.
 
-- Queries (gnokey query), listing keys (gnokey list), verifying, broadcasting a transaction that is already signed, and making one with -broadcast=false (maketx then prints it unsigned) run as they are.
-- A command that signs (maketx, which signs and broadcasts unless given -broadcast=false; gnokey sign) asks the user for the key's password at a masked prompt that shows them the exact command. You never see the password: never ask the user for it, never put it in a command, and never try to sign in the shell. Do not pass -insecure-password-stdin: gnosh adds what is needed. If the user does not give the password, nothing is signed; say so and stop.
-- Making, changing or handing out keys (add, delete, rotate, import, export, generate, recover) is refused: tell the user the command to run in their own terminal.
+- query, list, verify, broadcast, and maketx with -broadcast=false (which prints the transaction unsigned) just run.
+- sign, and maketx without -broadcast=false, ask the user for the key's password at a masked prompt that shows them the exact command. You never see it and never ask for it; sign only through this tool, never in the shell.
+- On gno.land's main network (chain ID gnoland1) a transaction moves real value: say so before you sign there.`
 
-Put the command right after gnokey (gnokey maketx call ..., not gnokey -home x maketx ...); gnokey -config is refused, so give every flag on the command line. On gno.land's main network (chain ID gnoland1) a transaction moves real value: say so before you sign there.`
-
-var gnokeySchema = json.RawMessage(`{"type":"object","properties":{"command":{"type":"string","description":"The gnokey command line, beginning with gnokey, as it would be typed."},"description":{"type":"string","description":"One line saying what the command does, for the user."},"working_dir":{"type":"string","description":"Optional: the directory to run it in, such as one that holds a package to add. The working directory when left out."}},"required":["command","description"],"additionalProperties":false}`)
+var gnokeySchema = json.RawMessage(`{"type":"object","properties":{"command":{"type":"string","description":"The gnokey command line, beginning with gnokey, as it would be typed."},"description":{"type":"string","description":"One line saying what the command does, for the user."},"working_dir":{"type":"string","description":"Optional: the directory to run it in, such as a package's for addpkg."}},"required":["command","description"],"additionalProperties":false}`)
 
 // gnokeyTool is the gnokey tool of one session: bin is gnokey's path, its
 // links followed, and was what the file there was when the session

@@ -20,23 +20,17 @@ type editTool struct {
 
 func (t *editTool) props() []prop {
 	return []prop{
-		{name: "file_path", kind: "string", desc: "Path of the file to change. Absolute is best; a relative path is taken from the working directory."},
-		{name: "old_string", kind: "string", desc: "The text to replace, exactly as it is in the file, indentation included. Without the line numbers that the read tool shows."},
-		{name: "new_string", kind: "string", desc: "The text to put in its place. An empty string deletes old_string."},
-		{name: "replace_all", kind: "boolean", desc: "Replace every occurrence of old_string, not just one. Default false."},
+		{name: "file_path", kind: "string", desc: "Path of the file; absolute is best."},
+		{name: "old_string", kind: "string", desc: "The text to replace."},
+		{name: "new_string", kind: "string", desc: "The text to put in its place; empty deletes old_string."},
+		{name: "replace_all", kind: "boolean", desc: "Replace every occurrence, not just one."},
 	}
 }
 
 // Spec tells the model what Edit does.
 func (t *editTool) Spec() core.ToolSpec {
 	o := t.opts
-	desc := fmt.Sprintf(`Changes a file by replacing one exact piece of its text with another.
-
-old_string must be in the file character for character: same indentation, same spaces, same letter case. Nothing is matched loosely and it is not a pattern. Copy it from what %[1]s showed, leaving out the line number and the tab in front of each line.
-
-old_string must pick out one place. If it is found more than once the call is refused: add surrounding lines until it is unique, or set replace_all to change every occurrence.
-
-The lines being changed must have been shown to this session by %[1]s; otherwise the call is refused and says what to read. A file read whole that has changed on disk since may still be edited where old_string is found exactly once in it as it is now: the result then says the rest holds changes not yet seen. The file keeps its line endings (a line break in old_string matches LF and CRLF alike), its byte order mark and its permissions. When old_string is not found, the error says where the closest text is and how it differs.
+	desc := fmt.Sprintf(`Replaces text in a file %[1]s has shown you. old_string must be the file's text exactly, indentation included; it is not a pattern. It must occur once in the file, unless replace_all is true.
 
 To make a new file or replace a whole one, use %[2]s.`,
 		o.ReadName, o.WriteName)

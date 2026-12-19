@@ -413,17 +413,17 @@ func TestRenderRun(t *testing.T) {
 	require.Equal(t, "3\nok · VM v · 0 of 1G gas (≈0s at 1 ns/gas; ran 0s) · memory 0.0 MB of 1.0 MB · nothing to keep\n", renderRun(&res, ""))
 }
 
-// What the harness is told about the four: their names, in order, the
-// earlier gnosh's descriptions word for word, and each argument with its
-// name, its type and what the model is told of it. None says it may run
-// beside other calls, so the loop runs each alone and in order.
+// What the harness is told about the four: their names, in order, their
+// descriptions, and each argument with its name, its type and what the model
+// is told of it. None says it may run beside other calls, so the loop runs
+// each alone and in order.
 func TestSpecs(t *testing.T) {
 	ts := New(Options{})
 	want := []struct{ name, description, schema string }{
 		{"gnovm_run", runDescription, `{"type":"object","properties":{` +
 			`"code":{"type":"string","description":"The code to run."},` +
-			`"name":{"type":"string","description":"The VM to run it in. Leave it out for your scratch VM, or, for code with a package clause, a fresh VM."},` +
-			`"gas":{"type":"number","description":"Gas limit for this call (default the VM's, 1e9 = about 1 s of work)."},` +
+			`"name":{"type":"string","description":"The VM to run it in; leave it out for your scratch VM."},` +
+			`"gas":{"type":"number","description":"Gas limit for this call; 1e9 is about 1 s of work."},` +
 			`"reset":{"type":"boolean","description":"Start a memory-only VM over before running."}},` +
 			`"required":["code"],"additionalProperties":false}`},
 		{"gnovm_new", newDescription, `{"type":"object","properties":{` +
@@ -431,14 +431,14 @@ func TestSpecs(t *testing.T) {
 			`"memory_mb":{"type":"number","description":"Memory cap in MB, 1 to 64; only grows."},` +
 			`"gas":{"type":"number","description":"Gas limit per call."},` +
 			`"ns_per_gas":{"type":"number","description":"Nanoseconds per gas for this VM, 0.1 to 100."},` +
-			`"persist":{"type":"boolean","description":"Keep its state on disk across restarts."},` +
+			`"persist":{"type":"boolean","description":"Keep its state on disk across restarts; once on, it stays on."},` +
 			`"pinned":{"type":"boolean","description":"Never evict it to make room."},` +
 			`"description":{"type":"string","description":"What it is for."}},` +
 			`"required":["name"],"additionalProperties":false}`},
 		{"gnovm_list", listDescription, `{"type":"object","properties":{},"required":[],"additionalProperties":false}`},
 		{"gnovm_drop", dropDescription, `{"type":"object","properties":{` +
 			`"name":{"type":"string","description":"The VM."},` +
-			`"action":{"type":"string","description":"\"evict\" or \"delete\".","enum":["evict","delete"]}},` +
+			`"action":{"type":"string","enum":["evict","delete"]}},` +
 			`"required":["name","action"],"additionalProperties":false}`},
 	}
 	tools := ts.Tools()

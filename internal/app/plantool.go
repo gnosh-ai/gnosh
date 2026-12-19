@@ -33,7 +33,7 @@ type enterPlanTool struct{ l *live }
 func (t *enterPlanTool) Spec() core.ToolSpec {
 	return core.ToolSpec{
 		Name:        enterPlanName,
-		Description: "Switches to plan mode, for a task that needs a plan first: you look and change nothing, then present the plan with ExitPlanMode. Not for a small, clear change.",
+		Description: "Switches to plan mode, to look and plan before changing anything. Not for a small, clear change.",
 		InputSchema: json.RawMessage(`{"type":"object","properties":{},"additionalProperties":false}`),
 	}
 }
@@ -81,7 +81,7 @@ type exitPlanTool struct {
 func (t *exitPlanTool) Spec() core.ToolSpec {
 	return core.ToolSpec{
 		Name:        exitPlanName,
-		Description: "In plan mode, presents the finished plan for the user to approve; approved, the session leaves plan mode and you carry it out. The plan is Markdown: what changes where, in what order, and how you will check it.",
+		Description: "In plan mode, presents the finished plan for the user to approve. The plan is Markdown: what changes where, in what order, and how you will check it.",
 		InputSchema: json.RawMessage(`{"type":"object","properties":{"plan":{"type":"string"}},"required":["plan"],"additionalProperties":false}`),
 	}
 }

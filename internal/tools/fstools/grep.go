@@ -22,21 +22,21 @@ type grepTool struct {
 
 func (t *grepTool) props() []prop {
 	return []prop{
-		{name: "pattern", kind: "string", desc: "The regular expression to search for, in Go (RE2) syntax."},
-		{name: "path", kind: "string", desc: "The file or directory to search. Leave out for the working directory."},
-		{name: "glob", kind: "string", desc: "Search only files whose name or path matches this glob, such as *.go, *.{ts,tsx} or src/**/*.ts. A glob without a slash is compared with the file's name; one with a slash, with its path below the search directory. Start it with ! to leave matching files out instead."},
-		{name: "type", kind: "string", desc: "Search only files of this kind, such as go, py, js, ts, rust, java, c, cpp, md, json, yaml, sh."},
-		{name: "output_mode", kind: "string", enum: []string{"files_with_matches", "content", "count"}, desc: "What to return: files_with_matches (the default) for the paths of files with a match, content for the matching lines, count for the number of matching lines in each file."},
+		{name: "pattern", kind: "string", desc: "The regular expression to search for."},
+		{name: "path", kind: "string", desc: "File or directory to search; default the working directory."},
+		{name: "glob", kind: "string", desc: "Only files matching this glob: by name without a slash (*.go), by path below path with one (src/**/*.ts); with ! it leaves them out (!vendor)."},
+		{name: "type", kind: "string", desc: "Only files of this kind, such as go or py."},
+		{name: "output_mode", kind: "string", enum: []string{"files_with_matches", "content", "count"}, desc: "What to return."},
 		{name: "-i", kind: "boolean", desc: "Ignore letter case."},
-		{name: "-n", kind: "boolean", desc: "Show line numbers in content mode. Default true."},
-		{name: "-o", kind: "boolean", desc: "Show only the text that matched, not the whole line. Needs output_mode content; context lines are not shown with it."},
-		{name: "-A", kind: "integer", desc: "Lines of context to show after each match, in content mode."},
-		{name: "-B", kind: "integer", desc: "Lines of context to show before each match, in content mode."},
-		{name: "-C", kind: "integer", desc: "Lines of context to show both before and after each match, in content mode."},
+		{name: "-n", kind: "boolean", desc: "Line numbers; default true."},
+		{name: "-o", kind: "boolean", desc: "Only the text that matched, not the whole line."},
+		{name: "-A", kind: "integer", desc: "Lines to show after each match."},
+		{name: "-B", kind: "integer", desc: "Lines to show before each match."},
+		{name: "-C", kind: "integer", desc: "Lines to show before and after each match."},
 		{name: "context", kind: "integer", desc: "The same as -C."},
-		{name: "multiline", kind: "boolean", desc: "Let the pattern match across line breaks. Default false: a match lies within one line."},
-		{name: "head_limit", kind: "integer", desc: fmt.Sprintf("Show at most this many lines (content mode) or files (the other modes). Default %d; 0 means no limit.", t.opts.GrepHeadLimit)},
-		{name: "offset", kind: "integer", desc: "Skip this many lines or files before showing any. Use it with head_limit to page through a long result."},
+		{name: "multiline", kind: "boolean", desc: `Let a match run over line breaks: write \n for one; . matches one only after (?s).`},
+		{name: "head_limit", kind: "integer", desc: "Most lines or files to show; 0 for no limit."},
+		{name: "offset", kind: "integer", desc: "Lines or files to skip first, to page through a long result."},
 	}
 }
 
@@ -48,26 +48,19 @@ func (t *grepTool) Spec() core.ToolSpec {
 		left = append(left, "files that .gitignore rules leave out")
 	}
 	if !o.GrepHidden {
-		left = append(left, "files and directories whose names start with a dot")
+		left = append(left, "names that start with a dot")
 	}
 	if !o.GrepBinary {
 		left = append(left, "files that look binary")
 	}
-	left = append(left, "anything in a .git directory", "anything reached through a symbolic link")
-	desc := fmt.Sprintf(`Searches the contents of files for a regular expression.
+	left = append(left, "anything in a .git directory", "symbolic links")
+	desc := fmt.Sprintf(`Searches file contents for a regular expression. output_mode files_with_matches (the default) lists the files with a match; content shows the matching lines, and only it takes -A, -B, -C, -n and -o; count gives how many lines match in each file.
 
-The pattern is a Go regular expression (RE2 syntax). It has the usual character classes, groups, alternatives and repetition, but no look-ahead or look-behind and no backreferences, and \b, \w, \d and \s know ASCII only: for words in other scripts use \p{L} (a letter) and \p{N} (a digit). The characters ( ) [ ] { } . * + ? | ^ $ and \ have meanings in a pattern: put a backslash before one to search for the character itself.
+The pattern is Go RE2: no look-ahead or look-behind and no backreferences, and \b, \w, \d and \s are ASCII only (\p{L} is a letter and \p{N} a digit in any script). The characters ( ) [ ] { } . * + ? | ^ $ and \ are special: put a backslash before one to search for it.
 
-path is a file or a directory; left out, it is the working directory. In a directory, every file below it is searched except: %[1]s. To search one of those, give its path, or a glob that names it. glob narrows the search to the files it names (on their names, *.go, or on their paths below path when it holds a slash, src/**/*.ts), reaching them even where they are hidden or left out by ignore rules (glob .env*); a glob that starts with ! leaves out the files and the directories it names (!vendor, !*.min.js). type narrows the search to a language's files.
+A directory is searched with everything below it except: %[1]s. To search one of those, give its path, or a glob that names it.
 
-output_mode chooses what comes back:
-- files_with_matches (the default): the paths of the files that have a match.
-- content: the matching lines, under the path of the file they are in, each as its line number, a colon, and the line. -A, -B and -C add lines around each match; those have a dash where matching lines have the colon, and a line of -- stands between stretches that are not next to each other. -o shows only the text that matched.
-- count: for each file, its path, a colon, and how many of its lines match; then the total.
-
-Files with a match come most recently changed first; lines and counts come in the order of their files' paths, so that paging with offset is steady. A match lies within one line unless multiline is true. With multiline the pattern may run over line breaks (write \n for one; . still does not match a line break unless the pattern starts with (?s)), ^ and $ match at the start and end of every line, and count counts matches, not lines.
-
-At most %[2]d lines (content) or files (the other modes) are shown unless head_limit says otherwise, and at most %[3]s of text whatever it says. offset skips that many first. When something is left out, a note at the end says so and gives the offset to go on from.
+One call shows at most %[2]d lines (content) or files, and at most %[3]s.
 
 To find files by name, use %[4]s.`,
 		strings.Join(left, "; "), o.GrepHeadLimit, byteSize(int64(o.GrepMaxOutputBytes)), o.GlobName)

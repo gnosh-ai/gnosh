@@ -31,17 +31,13 @@ const (
 	lspCallSitesShown = 10
 )
 
-const lspToolDescription = `Asks the language server of a file's language (gopls for Go, say) about the code: where a symbol is defined, every place that refers to it, its type and documentation, the symbols of a file or of the whole workspace, what implements an interface, and who calls a function and what it calls. Read-only: it changes nothing. Prefer it to searching text when you look for a symbol by name or meaning.
-
-- operation: goToDefinition, findReferences, hover, goToImplementation, incomingCalls and outgoingCalls need filePath, line and character; documentSymbol needs filePath; workspaceSymbol needs query (and filePath for which language's server, when there are several).
-- line and character are 1-based, characters counted as in the file's text (as Read shows its lines): put them on the symbol's name.
-- After every Write and Edit of a file a server handles, the new errors and warnings it reports come to you by themselves; there is no need to ask.`
+const lspToolDescription = `Asks the language server of a file's language (gopls for Go, say) about the code: definitions, references, type and docs (hover), a file's or the workspace's symbols, implementations, and calls in and out. Prefer it to text search for a symbol. The errors and warnings a server reports after your Write or Edit come to you by themselves.`
 
 var lspToolSchema = json.RawMessage(`{"type":"object","properties":{` +
 	`"operation":{"type":"string","enum":["goToDefinition","findReferences","hover","documentSymbol","workspaceSymbol","goToImplementation","incomingCalls","outgoingCalls"],"description":"What to ask."},` +
 	`"filePath":{"type":"string","description":"The file, absolute or relative to the working directory."},` +
 	`"line":{"type":"integer","minimum":1,"description":"The 1-based line of the symbol."},` +
-	`"character":{"type":"integer","minimum":1,"description":"The 1-based character of the symbol on its line."},` +
+	`"character":{"type":"integer","minimum":1,"description":"The 1-based character of the symbol's name in the file's line; Read's number and tab are not part of it."},` +
 	`"query":{"type":"string","description":"For workspaceSymbol: the name, or part of it, to look for."}},` +
 	`"required":["operation"],"additionalProperties":false}`)
 

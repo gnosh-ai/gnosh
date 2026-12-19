@@ -367,6 +367,34 @@ func TestLongSleepIsRefused(t *testing.T) {
 	}
 }
 
+// TOOL-16: the model is told that a background command's end will be
+// announced, so that it neither polls nor sleeps for it. The fixed core
+// said so too until 18 December 2026, and sessions slept anyway; it is
+// said where it acts: in the result that starts the command, and in the
+// refusal of a long sleep. Where no end is announced, nothing promises one.
+func TestBackgroundEndIsToldWhereItActs(t *testing.T) {
+	t.Parallel()
+	m := newManager(t, Options{OnEnd: func(Ended) {}, LongSleep: time.Minute})
+	env := newEnv(t)
+	_, res := startBackground(t, m, env, "true")
+	if text := core.TextOf(res.Content); !strings.Contains(text, "You will be told when it ends, so there is no need to wait for it or to keep checking.") {
+		t.Errorf("the result of starting a background command does not say that its end will be told:\n%s", text)
+	}
+	_, err := toolNamed(t, m, BashName).(core.Describer).Describe(core.ToolCall{Input: mustJSON(t, args{argCommand: "sleep 90; tail -5 build.log"})}, env)
+	if err == nil {
+		t.Fatal("a long sleep was not refused")
+	}
+	for _, want := range []string{"you are told when it ends, and need not look in on it", "Until then take other work that does not need it, or end your turn"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the refusal of a long sleep does not say %q:\n%s", want, err)
+		}
+	}
+	_, res = startBackground(t, newManager(t, Options{}), newEnv(t), "true")
+	if text := core.TextOf(res.Content); strings.Contains(text, "You will be told") {
+		t.Errorf("with no end announced, the result still promises one:\n%s", text)
+	}
+}
+
 // A loop that waits for pgrep -f to find nothing finds itself and never
 // ends: the shell that runs it has the whole command as its argument. It
 // is refused, with the two ways to wait that do end.

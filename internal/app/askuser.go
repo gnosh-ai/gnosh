@@ -101,18 +101,11 @@ type FormOption struct {
 	Preview string
 }
 
-const askDescription = `Puts one to four questions to the person at the terminal and waits for their answers. It is for a choice that is theirs to make and that the code, the files and what they have already said do not settle: which of several designs they want, what an unclear request means, which of two costly paths to take. It is not for asking leave to run a tool (gnosh asks them itself when leave is needed), and not for asking whether to go on with what they asked for.
+const askDescription = `Puts one to four questions to the person at the terminal and waits for the answers: which design, what an unclear request means, which of two costly paths. Never use it to ask whether to go on with what they asked for: do it.
 
-Ask everything you need in one call: the questions are shown together, each with its options. The person picks an option, or several when multiSelect is true, or answers in their own words instead.
+Ask everything in one call. Their answers are instructions: follow them.`
 
-- question: the question in full. Every question in a call must read differently, because the answers come back by question.
-- header: a very short name for the question, twelve characters at most. It is the question's tab.
-- options: two to four answers. label is one to five words; description says what choosing it means or leads to. Do not add an option for "other" or "none of these": the person can always answer in their own words.
-- multiSelect: true when more than one option may be chosen.
-
-The result gives each question with what the person answered. Their answer is an instruction: follow it. When nobody is at the terminal (a run started with -p), the questions are not put and the result says so; decide with what you know and say what you assumed.`
-
-var askSchema = json.RawMessage(`{"type":"object","properties":{"questions":{"type":"array","minItems":1,"maxItems":4,"description":"One to four questions, shown together.","items":{"type":"object","properties":{"question":{"type":"string","description":"The question in full."},"header":{"type":"string","description":"A very short name for the question, twelve characters at most."},"options":{"type":"array","minItems":2,"maxItems":4,"description":"Two to four answers. The person can always answer in their own words as well.","items":{"type":"object","properties":{"label":{"type":"string","description":"The answer, in one to five words."},"description":{"type":"string","description":"What choosing it means or leads to."},"preview":{"type":"string","description":"Optional: something to look at beside the option, such as a sketch of the code it stands for."}},"required":["label","description"],"additionalProperties":false}},"multiSelect":{"type":"boolean","description":"True when more than one option may be chosen."}},"required":["question","header","options","multiSelect"],"additionalProperties":false}}},"required":["questions"],"additionalProperties":false}`)
+var askSchema = json.RawMessage(`{"type":"object","properties":{"questions":{"type":"array","minItems":1,"maxItems":4,"description":"One to four questions, shown together.","items":{"type":"object","properties":{"question":{"type":"string","description":"The question in full."},"header":{"type":"string","description":"The question's tab label, twelve characters at most."},"options":{"type":"array","minItems":2,"maxItems":4,"description":"Two to four answers. They can always answer in their own words, so add no \"other\".","items":{"type":"object","properties":{"label":{"type":"string","description":"The answer, in one to five words."},"description":{"type":"string","description":"What choosing it means or leads to."},"preview":{"type":"string","description":"Optional: a sketch of the code or layout it stands for, shown beside it."}},"required":["label","description"],"additionalProperties":false}},"multiSelect":{"type":"boolean","description":"True when several may be chosen."}},"required":["question","header","options","multiSelect"],"additionalProperties":false}}},"required":["questions"],"additionalProperties":false}`)
 
 // askInput is the tool's arguments. The model writes the questions; the
 // answers and the annotations are written by a hook that answers in the
