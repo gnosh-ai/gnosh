@@ -584,7 +584,10 @@
 // command that changes a folder changes them: a rule's file that is there
 // is a file the command reads. Names are compared by their keys (a folder
 // /Users/x meets a rule written /users/x), and a file is looked for by the
-// rule's path as written.
+// rule's path as written. A folder such a command reads is also taken
+// where its links lead (Options.Resolve), so a link to the folder above a
+// guarded file reads that file; one whose links cannot be followed is not
+// known, and asks.
 //
 // The other commands that destroy such a directory as surely as rm are
 // asked about in the same way, with the same reading of their targets:

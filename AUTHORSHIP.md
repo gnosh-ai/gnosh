@@ -1436,6 +1436,17 @@ rule only where its file is; the marks' removal asking on its own, and env
 session's folder, dropped while the model is hosted; the forms, the
 wording, and the tests, with each guard taken out to see its test fail.
 
+Before the release, a final check of each side found what was still open,
+and it was fixed on the branch too (`spec/DECISIONS.md` item 460). His:
+the same rule, that his private material never reach a hosted model. The
+auditors' (Claude, in those sessions): the IPv6 jump and its fix as OpenSSH
+hands a last hop on; the listing without words for the shell tool; the
+question, no first, before a conversation that was told messages goes on
+with a hosted model, and the refusal of a run; the copies written as
+blocks; and links followed in a recursive read. Claude's own: the simpler
+of the two listings, the yes kept once a session, the fallback held to it
+as it is made, the question's words, and the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

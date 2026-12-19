@@ -160,28 +160,37 @@
 // for; the rest go with the prompts after it, and the last one told says
 // how many wait. A message whose block would pass 4 KiB is given by its
 // start and, in a session with a folder of its own, a copy of its whole
-// text there (inbox/<id>.txt), which Read shows: the inbox's own folder is
-// closed to the model. A prompt the person typed while a turn ran is put
-// in line, and goes out when the turn has room for it: it is told only the
-// messages this session had found before it was typed (afterStored marks
-// it as it is queued), so a message that came after waits for the next.
+// text there (inbox/<id>.txt, as its block), which Read shows: the
+// inbox's own folder is closed to the model. A prompt the person typed
+// while a turn ran is put in line, and goes out when the turn has room for
+// it: it is told only the messages this session had found before it was
+// typed (afterStored marks it as it is queued), so a message that came
+// after waits for the next.
 //
 // A session is told no message while a model of its is hosted: its model,
 // a fallback model, or the small model gnosh's side requests read the
 // conversation with, unless every address of its provider is on the
-// person's own machine or network (chat.hosted, config's ProviderLocal: it
-// is the address that counts, so a server here that passes requests on to
-// a hosted model is local). Such a session only shows the person that
-// messages came, and keeps no copy of a long one. The person's own option
-// inboxToHostedModels lets hosted models be told; a project's file cannot
-// set it. A conversation that was told messages and goes on with a hosted
-// model (/model, a session resumed or forked with another model, a
-// fallback) has each message's words withheld from every request to it,
-// its block left with a line in their place (app's withholdInbox,
-// prompt.WithholdInbox); a summary of the conversation is the model's own
-// writing and goes as it is, which the person is warned of once
-// (warnSummary). gnosh improve's digest of the sessions leaves a message's
-// words out, and the line the person was shown of one.
+// person's own machine or network (app.HostedModel, config's
+// ProviderLocal: it is the address that counts, so a server here that
+// passes requests on to a hosted model is local). Such a session only
+// shows the person that messages came, and keeps no copy of a long one.
+// The person's own option inboxToHostedModels lets hosted models be told;
+// a project's file cannot set it. A conversation that was told messages
+// (a note of the inbox's in its file) goes on with a hosted model only on
+// the person's yes, asked once a session with no where the cursor starts,
+// as the session starts on one (resumed, forked, -c, -p --resume) and as
+// /model switches to one; a hosted fallback made later waits for the same
+// yes, and a run nobody can answer is refused (app's inboxgate.go). With
+// the yes, each message's words are still withheld from every request to
+// it, its block left with a line in their place (app's withholdInbox,
+// prompt.WithholdInbox), a long message's copy is written as its block so
+// that a Read of it is withheld too, and the copies leave the session's
+// folder; what the model's own replies, and a summary, say of the
+// messages goes as it is, which is what the yes is to (warnSummary warns
+// of a summary once). gnosh improve's digest of the sessions leaves a
+// message's words out, and the line the person was shown of one. Run by
+// gnosh's shell tool, gnosh inbox lists each message's time, sender, id
+// and length, and not its words.
 //
 // The model does not change the inbox: gnosh inbox take, which would keep
 // its words as another machine's; allow --write and pair, which let a
@@ -200,12 +209,12 @@
 // it, is a secret of the feature's (app.Feature.Secrets): deny rules on
 // Read and Edit of it hold in every session, a minimal one too, for the
 // file tools, for a command that names a file in it whatever it does with
-// it (ssh -i), and for one that reads a folder above it whole (grep -r,
-// rg, find -exec, tar, cp -r). In a session that skips permissions, the
-// model has what the person's account has: a command that hides what it
-// runs (a script it wrote, a copy of gnosh under another name, a name
-// built when it runs) gets past these, as past every other check. They
-// slow a model down, and are no wall.
+// it (ssh -i), and for one that reads a folder above it whole, through a
+// link too (grep -r, rg, find -exec, tar, cp -r). In a session that skips
+// permissions, the model has what the person's account has: a command
+// that hides what it runs (a script it wrote, a copy of gnosh under
+// another name, a name built when it runs) gets past these, as past every
+// other check. They slow a model down, and are no wall.
 //
 // # The run inbox
 //

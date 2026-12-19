@@ -9623,8 +9623,10 @@ or kept with the reason said (27).
 460. **The inbox, audited again: send holds every host-key setting the
     person's ssh config gives, and reaches a jump host on a port; the model
     neither reads nor changes the inbox, by a name of gnosh's or a folder's
-    above it; a hosted model is never sent a message's words; and a prompt
-    in line is told only what came before it.** Jae, 18 December 2026, of
+    above it, a link's included; a conversation that was told messages goes
+    on with a hosted model only on the person's yes, the messages' words
+    withheld wherever gnosh writes them; and a prompt in line is told only
+    what came before it.** Jae, 18 December 2026, of
     the inbox (items 456, 457 and 459): "yes and make sure it's secure and a
     solution for everybody. audit it. is ssh the safest way?" Two audits
     of item 459's branch ran apart again, one of the transport and one of
@@ -9696,32 +9698,57 @@ or kept with the reason said (27).
       one (/model, -r or a fork with a hosted -m, -p --resume, a hosted
       fallback): every request to a provider whose address is not the
       person's own has each message's words withheld, its block left with
-      a line in their place, unless inboxToHostedModels says otherwise; a
-      summary is the model's own writing, and the person is warned once
-      that it goes along. "Local" is the address: a server here that hands
-      requests to a hosted model counts as the person's. improve's digest
+      a line in their place, unless inboxToHostedModels says otherwise. The
+      receiving side's final check showed what that left: a Read of a long
+      message's copy, the copy's path, and the model's own replies, which
+      may say what a message said and which nothing can find reliably; and
+      -p --resume, where the inbox does not join, warned of nothing. So a
+      conversation whose file holds a note of the inbox's goes on with a
+      hosted model (its own, a fallback or the small model) only on the
+      person's yes, asked once a session with no where the cursor starts:
+      as a session starts on one (resumed, forked, -c, -p --resume) and as
+      /model switches to one; a fallback made later is held to the same
+      yes; and a run nobody can answer is refused, nothing sent, unless
+      inboxToHostedModels says otherwise. A long message's copy is written
+      as its own block, so a Read of it is withheld too, and the copies
+      leave the session's folder while its model is hosted. A summary is
+      the model's own writing as well; the yes covers it, and a session
+      that has one warns once. "Local" is the address: a server here that
+      hands requests to a hosted model counts as the person's. improve's digest
       quoted a message's start through the person's line; it no longer
       does. A restart took "already told" from any entry that quoted a
       block; it reads the inbox's own notes alone.
+    - *The final checks, at 545eb1c7.* Run by gnosh's shell tool, gnosh
+      inbox printed every message whole, and under Bash(gnosh:*) the words
+      went to a hosted model's endpoint: it now lists the time, sender, id
+      and length of each, and says where the person reads the words (the
+      simpler way, which prints nothing to withhold). A recursive read
+      through a link to a folder above the inbox (g -> the data folder)
+      read the key: the folders such a read names are taken where their
+      links lead, and one whose links cannot be followed asks.
     Weighed against: refusing every command of the model's that names
     gnosh (it runs gnosh for good reasons, send among them); a dismissed
     mark that sessions honour for read (one more state every session must
-    agree on; read now says what it does, and clear does the rest); and
+    agree on; read now says what it does, and clear does the rest);
     telling a hosted model a message's words when the person switches to
-    it (the person may not know what the earlier model was told).
+    it (the person may not know what the earlier model was told); and a
+    warning alone (the replies would go whatever it said).
     What it costs: grep -r of a folder that holds a file a deny rule names
     is refused, where the Grep tool, which leaves such files out, is not;
     a model cannot list the inbox's folder; drop, clear and read, and the
     inbox's changes, are the person's to run in a terminal of their own,
     outside gnosh, since a ! line typed in a session runs in its shell
     tool and carries its marks; a send's host that needs a setting gnosh
-    does not carry is refused.
+    does not carry is refused; a session that was told messages asks once
+    before it goes on with a hosted model, and a run that would is
+    refused; the model reads messages as they are told, not by listing.
     Not done: the paths checks of finding 13 (os.OpenRoot, a lock file
     opened without following links, the data folder above the inbox
-    checked); Mistral's [INST] tokens in a message (finding 14); a model
-    that runs gnosh inbox, the listing, prints what came, to whatever
-    model it is; and authorized_keys at a place sshd_config names is not
-    guarded as ~/.ssh's is.
+    checked); Mistral's [INST] tokens in a message (finding 14);
+    authorized_keys at a place sshd_config names is not guarded as
+    ~/.ssh's is; and a Read of part of a long message's copy, which leaves
+    out the block's first line, is not withheld (the person's yes covers
+    it, as it covers the replies).
     Tests: TestPairOverRealSSH's revoked host key and jump on a port of its
     own, through a real sshd; TestSendSaysHowItEnded, TestHopParts;
     TestSendersSayWhatALineLets, TestPairReadsTheWholeAnswer,
@@ -9732,7 +9759,15 @@ or kept with the reason said (27).
     a message's file and a forged message, skipping permissions);
     TestAQueuedPromptIsToldOnlyWhatCameBefore, TestDropClearAndRead,
     TestAHostedModelIsNotToldTheInbox, TestWithholdInbox,
-    TestAHostedModelAfterASummaryWarns, TestOnePromptIsToldSoMuch,
-    TestReadSessions, TestARestartLosesNoWaitingMessage. Thirty-two guards
-    were taken out one at a time, and each was caught by a test that
-    failed: six of the transport's, and twenty-six of the rest.
+    TestAHostedModelAfterASummaryWarns, TestOnePromptIsToldSoMuch (the
+    copy is the block, and withheld), TestReadSessions,
+    TestARestartLosesNoWaitingMessage; and of the final checks,
+    TestPairOverRealSSH's jump through [::1], TestTheShellToolListsNoWords,
+    TestAToldConversationStaysOffHostedModels (resumed, forked, -c and a
+    fallback, each refused in a run, nothing sent; local and the option go
+    on), TestAToldConversationAsksBeforeAHostedModel (at the start and at
+    /model, no first, yes once), TestAHostedFallbackWaitsForTheYes,
+    TestARecursiveReadFollowsLinks, and a real link in
+    TestTheModelNeverReadsTheInboxKey. Forty-four guards were taken out
+    one at a time, and each was caught by a test that failed: six of the
+    transport's, twenty-six of the rest, and twelve of the final checks.

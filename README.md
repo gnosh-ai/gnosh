@@ -631,13 +631,17 @@ say to each other stays on your machines: a session is told no message while
 its model, a fallback model or the small model is hosted rather than on your
 own machine or network (it shows you that messages came, and `/inbox` lists
 them), unless the option `inboxToHostedModels`, in your own settings, says
-otherwise. And a conversation that was told messages, and goes on with a
-hosted model (`/model`, a session resumed or forked with another model, a
-fallback), sends that model each message's block with a line in place of its
-words; a summary of the conversation is the model's own writing and goes as
-it is, so gnosh warns you of it. "On your own machine or network" is the
-model's address: a server here that hands requests on to a hosted model
-counts as yours.
+otherwise. And a conversation that was told messages goes on with a hosted
+model (`/model`, a session resumed or forked with another model, a hosted
+fallback or small model, `-p --resume`) only on your yes: gnosh asks once a
+session, with No where the cursor starts, and refuses a run nobody can
+answer (`-p`), unless `inboxToHostedModels` says otherwise. What a yes lets
+go: each message's block, and a Read of a long message's copy (written as
+the same block), go with a line in place of the words, and the copies leave
+the session's folder; but the model's own replies, which may say what the
+messages said, and a summary of the conversation go as they are. "On your
+own machine or network" is the model's address: a server here that hands
+requests on to a hosted model counts as yours.
 
 The model does not run what changes the inbox: `gnosh inbox take` (a message
 as another machine's), `allow … --write` and `pair` (another machine let in
@@ -652,9 +656,11 @@ known when the command runs, and no rule approves them. So does a change to
 tool sets (`GNOSH`, `AGENT`, `AI_AGENT`). The inbox's folder, its private key
 in it, is closed to the model: Read, Edit and Write, a command that names a
 file in it (`ssh -i` with the key too), and one that reads a folder above it
-whole (`grep -r`, `rg`, `find -exec`, `tar`, `cp -r`) are refused in every
-mode. A long message's whole text is copied into the session's own folder,
-which the model may read, and nowhere when its model is hosted. All this
+whole, through a link too (`grep -r`, `rg`, `find -exec`, `tar`, `cp -r`),
+are refused in every mode. Run by the shell tool, `gnosh inbox` lists what
+came, from whom and when, and not the words. A long message's whole text is
+copied into the session's own folder, as its block, which the model may
+read, and nowhere when its model is hosted. All this
 holds the usual ways of doing such things. Skipping permissions gives the
 model what your account may do: a command that hides what it runs (a script
 it wrote, a copy of gnosh under another name, a path built at run time) gets
