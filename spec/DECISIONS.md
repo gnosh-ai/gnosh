@@ -9643,10 +9643,15 @@ or kept with the reason said (27).
       read, and a host that needs one fails closed (N8, in README).
     - *Jumps (N2, N6, N7).* A ProxyJump's last hop with a port
       (user@host:port, as ssh -G writes it) was no host ssh resolves after
-      --: it goes as an ssh:// URI, an IPv6 address in brackets. A % of the
-      address (an IPv6 zone) is doubled, as ssh reads tokens there. README
-      says that a jump logs in to the jump host with the person's own keys
-      and agent at every send, and a touch-gated key asks each time.
+      --: it goes as OpenSSH hands a jump's last hop on, -l user -p port
+      and the host alone, an IPv6 address out of its brackets (first written
+      as an ssh:// URI, which the transport's final check found OpenSSH 9.6
+      refuses with an IPv6 address in brackets: a jump to [::1]:P broke
+      every send, closed; a real jump through ::1 on a port now holds it).
+      A % of the address (an IPv6 zone) is doubled, as ssh reads tokens
+      there. README says that a jump logs in to the jump host with the
+      person's own keys and agent at every send, and a touch-gated key
+      asks each time.
     - *Listing and pairing (N3, N5).* senders missed a line that runs take
       and then more ("take --from late; touch pwned"): a sender is found
       wherever take stands, and a line whose command names gnosh or inbox
@@ -9718,7 +9723,7 @@ or kept with the reason said (27).
     model it is; and authorized_keys at a place sshd_config names is not
     guarded as ~/.ssh's is.
     Tests: TestPairOverRealSSH's revoked host key and jump on a port of its
-    own, through a real sshd; TestSendSaysHowItEnded, TestHopURI;
+    own, through a real sshd; TestSendSaysHowItEnded, TestHopParts;
     TestSendersSayWhatALineLets, TestPairReadsTheWholeAnswer,
     TestPairAgainWithANewKey; TestARecursiveReadMeetsTheRulesInside,
     TestInboxChangesByAnyName, TestAuthorizedKeysAskInEveryMode,

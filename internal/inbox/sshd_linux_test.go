@@ -49,9 +49,21 @@ func sshKey(t *testing.T, dir, name string) PublicKey {
 	return mustParse(t, string(pub))
 }
 
+// loopback6 reports whether this machine has the IPv6 loopback address ::1
+// to listen on.
+func loopback6() bool {
+	l, err := net.Listen("tcp", "[::1]:0")
+	if err != nil {
+		return false
+	}
+	l.Close()
+	return true
+}
+
 // startSSHD starts an sshd for a test, with its files in dir: it listens
-// on 127.0.0.1 alone, with a host key made for it, and reads the
-// authorized_keys files given. It returns its port, and the ssh config in
+// on 127.0.0.1, and on ::1 where the machine has it, with a host key made
+// for it, and reads the authorized_keys files given. Its key is known on
+// both. It returns its port, and the ssh config in
 // dir that names it box: a login as this account that knows the sshd's
 // host key alone, lends no agent, and, when identity is not "", logs in
 // with that key and no other.
@@ -70,17 +82,38 @@ func startSSHD(t *testing.T, dir, identity string, authorized ...string) (port i
 	}
 	sshKey(t, dir, "host_key")
 	hostPub, _ := os.ReadFile(at("host_key.pub"))
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	// A port free on 127.0.0.1, and on ::1 where the machine has it: the
+	// sshd listens on both, for a jump through an IPv6 address.
+	six := loopback6()
+	for try := 0; ; try++ {
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		port = l.Addr().(*net.TCPAddr).Port
+		free := true
+		if six {
+			l6, err := net.Listen("tcp", fmt.Sprintf("[::1]:%d", port))
+			if free = err == nil; free {
+				l6.Close()
+			}
+		}
+		l.Close()
+		if free {
+			break
+		}
+		if try == 20 {
+			t.Fatal("no port is free on both 127.0.0.1 and ::1")
+		}
 	}
-	port = l.Addr().(*net.TCPAddr).Port
-	l.Close()
+	listen := "ListenAddress 127.0.0.1\n"
+	if six {
+		listen += "ListenAddress [::1]\n"
+	}
 	// Forwarding is allowed by the server as a whole: what refuses it to
 	// an inbox key is the line's restrict.
 	write("sshd_config", fmt.Sprintf(`Port %d
-ListenAddress 127.0.0.1
-HostKey %s
+%sHostKey %s
 PidFile %s
 AuthorizedKeysFile %s
 StrictModes no
@@ -93,8 +126,12 @@ AllowTcpForwarding yes
 PermitTTY yes
 X11Forwarding no
 LogLevel ERROR
-`, port, at("host_key"), at("sshd.pid"), strings.Join(authorized, " ")))
-	write("known_hosts", fmt.Sprintf("[127.0.0.1]:%d %s", port, hostPub))
+`, port, listen, at("host_key"), at("sshd.pid"), strings.Join(authorized, " ")))
+	known := fmt.Sprintf("[127.0.0.1]:%d %s", port, hostPub)
+	if six {
+		known += fmt.Sprintf("\n[::1]:%d %s", port, hostPub)
+	}
+	write("known_hosts", known)
 	login := ""
 	if identity != "" {
 		login = fmt.Sprintf("  IdentityFile %s\n  IdentitiesOnly yes\n", identity)
@@ -477,6 +514,28 @@ Host 127.0.0.1
   UserKnownHostsFile %[3]s
   StrictHostKeyChecking yes
 `, port, me.Username, at("known_hosts"), at("revoked"), at("login_key"))
+	// And, where the machine has ::1, a jump whose last hop is an IPv6
+	// address with a port (ProxyJump user@[::1]:port).
+	six := loopback6()
+	if six {
+		more += fmt.Sprintf(`Host viajump6
+  HostName localhost
+  Port %[1]d
+  User %[2]s
+  IdentityAgent none
+  UserKnownHostsFile %[3]s
+  StrictHostKeyChecking yes
+  ProxyJump %[2]s@[::1]:%[1]d
+Host ::1
+  Port %[1]d
+  User %[2]s
+  IdentityFile %[4]s
+  IdentitiesOnly yes
+  IdentityAgent none
+  UserKnownHostsFile %[3]s
+  StrictHostKeyChecking yes
+`, port, me.Username, at("known_hosts"), at("login_key"))
+	}
 	conf, err := os.ReadFile(config)
 	if err != nil {
 		t.Fatal(err)
@@ -494,6 +553,14 @@ Host 127.0.0.1
 	code, out, said = runAt(nearHome, Options{SSH: wrapper}, "inbox", "send", "viajump", "through a jump on a port of its own")
 	if all := farMessages(); code != 0 || len(all) != kept+1 || all[len(all)-1].Text != "through a jump on a port of its own" {
 		t.Errorf("a send through a ProxyJump with a port: exit %d, %q, %q", code, out, said)
+	}
+	if six {
+		code, out, said = runAt(nearHome, Options{SSH: wrapper}, "inbox", "send", "viajump6", "through a jump at an IPv6 address")
+		if all := farMessages(); code != 0 || len(all) != kept+2 || all[len(all)-1].Text != "through a jump at an IPv6 address" {
+			t.Errorf("a send through a ProxyJump at [::1] with a port: exit %d, %q, %q", code, out, said)
+		}
+	} else {
+		t.Log("this machine has no ::1: the jump through an IPv6 address was not tried")
 	}
 
 	// The home of the account the test runs as is as it was.

@@ -799,22 +799,26 @@ func TestNameOf(t *testing.T) {
 	}
 }
 
-// A ProxyJump's last hop, as ssh -G writes it, goes as an ssh:// URI, which
-// ssh takes after -- with a user and a port, an IPv6 address in brackets.
-func TestHopURI(t *testing.T) {
-	for hop, want := range map[string]string{
-		"j2":                  "ssh://j2",
-		"ju2@j2":              "ssh://ju2@j2",
-		"ju2@j2:2222":         "ssh://ju2@j2:2222",
-		"me@[fe80::1]:2222":   "ssh://me@[fe80::1]:2222",
-		"[2001:db8::1]":       "ssh://[2001:db8::1]",
-		"2001:db8::1":         "ssh://[2001:db8::1]",
-		"ssh://u@j3:22":       "ssh://u@j3:22",
-		"u@x@j4:9":            "ssh://u@x@j4:9",
-		"198.51.100.65:10022": "ssh://198.51.100.65:10022",
+// A ProxyJump's last hop, as ssh -G writes it, goes to ssh as OpenSSH
+// hands it on: its user to -l, its port to -p, and its host alone, an IPv6
+// address out of its brackets (ssh takes none in brackets in an ssh://
+// URI). The user is what comes before the last @.
+func TestHopParts(t *testing.T) {
+	for hop, want := range map[string][3]string{
+		"j2":                  {"", "j2", ""},
+		"ju2@j2":              {"ju2", "j2", ""},
+		"ju2@j2:2222":         {"ju2", "j2", "2222"},
+		"me@[fe80::1]:2222":   {"me", "fe80::1", "2222"},
+		"root@[::1]:2200":     {"root", "::1", "2200"},
+		"[2001:db8::1]":       {"", "2001:db8::1", ""},
+		"2001:db8::1":         {"", "2001:db8::1", ""},
+		"ssh://u@j3:22":       {"u", "j3", "22"},
+		"ssh://u@[::1]:2200":  {"u", "::1", "2200"},
+		"u@x@j4:9":            {"u@x", "j4", "9"},
+		"198.51.100.65:10022": {"", "198.51.100.65", "10022"},
 	} {
-		if got := hopURI(hop); got != want {
-			t.Errorf("hopURI(%q) = %q, want %q", hop, got, want)
+		if user, host, port := hopParts(hop); [3]string{user, host, port} != want {
+			t.Errorf("hopParts(%q) = %q, %q, %q, want %q", hop, user, host, port, want)
 		}
 	}
 }

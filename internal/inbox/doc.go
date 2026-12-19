@@ -66,9 +66,11 @@
 // included, RevokedHostKeys, KnownHostsCommand, VerifyHostKeyDNS and the
 // rest: carried), the connection's own (key exchange, ciphers, MACs,
 // AddressFamily, BindAddress, BindInterface, ProxyUseFdpass), and a jump,
-// whose last hop goes as an ssh:// URI (hopURI). A setting it does not
-// carry is not read, so a host that needs one fails closed. It asks the
-// far side to run nothing (askNothing, exit 97): the line's command runs
+// whose last hop goes as OpenSSH hands it on, -l user -p port and the
+// host alone, an IPv6 address out of its brackets (hopParts: ssh 9.6
+// takes none in brackets in an ssh:// URI). A setting it does not carry
+// is not read, so a host that needs one fails closed. It asks the far
+// side to run nothing (askNothing, exit 97): the line's command runs
 // gnosh inbox take whatever is asked, and a login that is no inbox
 // line's runs nothing, so a message never reaches an ordinary login's
 // shell, nor an older gnosh's model as a prompt. A send counts only with

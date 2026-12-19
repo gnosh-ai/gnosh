@@ -182,7 +182,14 @@ func jumpCommand(ssh, jump string) string {
 	if len(hops) > 1 {
 		words = append(words, "-J", strings.Join(hops[:len(hops)-1], ","))
 	}
-	words = append(words, "-W", "[%h]:%p", "--", hopURI(hops[len(hops)-1]))
+	user, host, port := hopParts(hops[len(hops)-1])
+	if user != "" {
+		words = append(words, "-l", user)
+	}
+	if port != "" {
+		words = append(words, "-p", port)
+	}
+	words = append(words, "-W", "[%h]:%p", "--", host)
 	for i, w := range words {
 		if w != "[%h]:%p" {
 			w = strings.ReplaceAll(w, "%", "%%")
@@ -192,33 +199,28 @@ func jumpCommand(ssh, jump string) string {
 	return strings.Join(words, " ")
 }
 
-// hopURI is a hop of a ProxyJump, [user@]host[:port] as ssh -G writes it,
-// as a destination ssh takes after --: an ssh:// URI, the host in brackets
-// when it is an IPv6 address. Written as it is, a hop with a port is no
-// host ssh can resolve.
-func hopURI(hop string) string {
-	if strings.HasPrefix(hop, "ssh://") {
-		return hop
+// hopParts cuts a hop of a ProxyJump, [ssh://][user@]host[:port] as ssh -G
+// writes it, into its user, its host and its port, so that ssh is given
+// them as OpenSSH hands a jump's last hop on itself: the user to -l, the
+// port to -p, and the host alone after --, an IPv6 address out of its
+// brackets. A host with its port written onto it is no host ssh resolves,
+// and ssh (9.6) takes no IPv6 address in brackets in an ssh:// URI. The
+// user is what comes before the last @.
+func hopParts(hop string) (user, host, port string) {
+	rest := strings.TrimPrefix(hop, "ssh://")
+	if i := strings.LastIndexByte(rest, '@'); i >= 0 {
+		user, rest = rest[:i], rest[i+1:]
 	}
-	user, rest := "", hop
-	if i := strings.LastIndexByte(hop, '@'); i >= 0 {
-		user, rest = hop[:i+1], hop[i+1:]
-	}
-	host, port := rest, ""
+	host = rest
 	switch {
 	case strings.HasPrefix(rest, "["):
 		if i := strings.IndexByte(rest, ']'); i >= 0 {
-			host, port = rest[:i+1], strings.TrimPrefix(rest[i+1:], ":")
+			host, port = rest[1:i], strings.TrimPrefix(rest[i+1:], ":")
 		}
 	case strings.Count(rest, ":") == 1:
 		host, port, _ = strings.Cut(rest, ":")
-	case strings.Count(rest, ":") > 1:
-		host = "[" + rest + "]"
 	}
-	if port != "" {
-		host += ":" + port
-	}
-	return "ssh://" + user + host
+	return user, host, port
 }
 
 // theirWords is what another program or machine said on its standard

@@ -574,9 +574,9 @@ func TestSendSaysHowItEnded(t *testing.T) {
 		t.Fatalf("send through a ProxyJump: %d %q", r.code, r.err)
 	}
 	args, _ = os.ReadFile(filepath.Join(dir, "args"))
-	// The last hop goes as an ssh:// URI: written as ssh -G writes it, with
-	// its port, it is no host ssh can resolve.
-	jump := shellquote.Words(append(append([]string{w.o.SSH}, sshOptions...), "-o", "BatchMode=yes", "-J", "j1", "-W")) + " '[%h]:%p' -- ssh://ju2@j2:2222"
+	// The last hop goes as OpenSSH hands it on: -l, -p and the host alone.
+	// (Written as ssh -G writes it, with its port, it is no host ssh resolves.)
+	jump := shellquote.Words(append(append([]string{w.o.SSH}, sshOptions...), "-o", "BatchMode=yes", "-J", "j1", "-l", "ju2", "-p", "2222", "-W")) + " '[%h]:%p' -- j2"
 	if want := sendArgs("box2", w.box().KeyPath(), "-o", "ProxyCommand="+jump); string(args) != want {
 		t.Errorf("ssh ran with\n%s\nwant\n%s", args, want)
 	}
