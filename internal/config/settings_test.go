@@ -791,7 +791,7 @@ func TestSettingsSandboxLoosenings(t *testing.T) {
 
 // Whether messages from the person's other machines may be told to a
 // hosted model is the person's own choice: a project's file that says so is
-// said and left out (DECISIONS item 459).
+// said and left out (DECISIONS item 460).
 func TestInboxToHostedModelsIsYourOwn(t *testing.T) {
 	cfg, problems := load(t, inputs(newFS().put(projJSON, `{"options": {"inboxToHostedModels": true}}`)))
 	if cfg == nil || cfg.Options.InboxToHostedModels.V {

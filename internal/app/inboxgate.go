@@ -22,7 +22,7 @@ import (
 // fallback that is hosted is not used without that yes either. The
 // person's own option inboxToHostedModels lets all of it go (Jae's rule:
 // his private material never reaches hosted models; spec/DECISIONS.md item
-// 460).
+// 461).
 
 // inboxSource is the source of the inbox's notes as the session's file
 // keeps them: the inbox feature's part source.

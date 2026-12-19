@@ -1392,7 +1392,7 @@ sshd and the system's ssh.
 Of the same words, "audit it": two audits of the inbox as merged ran in
 sessions of their own, one of its transport and one of what it stores and
 tells, and the fixes of what they found came to the same branch
-(`spec/DECISIONS.md` item 459). His: that it be audited and secure, and,
+(`spec/DECISIONS.md` item 460). His: that it be audited and secure, and,
 standing, that his private material never reach a hosted model. The
 auditors' (Claude, in those sessions, from the code and experiments on the
 devbox): each finding, and the fix each proposed: exit 97 and the receipt,
@@ -1413,7 +1413,7 @@ the tests, with each guard taken out to see its test fail.
 
 Of the same words again: the branch, fixed, was audited a second time by two
 sessions of its own, and what they found was fixed on it too
-(`spec/DECISIONS.md` item 460). His: that it be secure and a solution for
+(`spec/DECISIONS.md` item 461). His: that it be secure and a solution for
 everybody, and that his private material never reach a hosted model. The
 auditors' (Claude, in those sessions, from experiments on the devbox): each
 finding and the fix each proposed: the host-key settings carried from ssh -G
@@ -1437,7 +1437,7 @@ session's folder, dropped while the model is hosted; the forms, the
 wording, and the tests, with each guard taken out to see its test fail.
 
 Before the release, a final check of each side found what was still open,
-and it was fixed on the branch too (`spec/DECISIONS.md` item 460). His:
+and it was fixed on the branch too (`spec/DECISIONS.md` item 461). His:
 the same rule, that his private material never reach a hosted model. The
 auditors' (Claude, in those sessions): the IPv6 jump and its fix as OpenSSH
 hands a last hop on; the listing without words for the shell tool; the

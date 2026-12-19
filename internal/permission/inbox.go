@@ -10,7 +10,7 @@ import (
 // inboxChanges are the words after gnosh inbox that change whose words
 // this machine's sessions are told as another machine's, which machines
 // may message it, or what its sessions are told at all; allow changes it
-// only with --write (spec/DECISIONS.md items 456, 457, 459 and 460).
+// only with --write (spec/DECISIONS.md items 456, 457, 460 and 461).
 var inboxChanges = map[string]string{
 	"take":  "This leaves a message in this machine's inbox as another machine's (gnosh inbox take): its sessions would be told words of this one as that machine's.",
 	"pair":  "This lets another machine's inbox key in on this machine, and this one's there, for good (gnosh inbox pair).",

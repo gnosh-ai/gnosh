@@ -561,7 +561,7 @@
 // machine's asks in every mode in the same way, with Decision.Critical
 // set: gnosh inbox take, gnosh inbox allow with --write, gnosh inbox pair,
 // drop, clear and read, and gnosh inbox with a word after it known only
-// when the line runs (inboxChange; spec/DECISIONS.md items 459 and 460).
+// when the line runs (inboxChange; spec/DECISIONS.md items 460 and 461).
 // gnosh is the program by that name, the file this gnosh runs from under
 // any name (Options.Self, a link to it), and a program only known when the
 // line runs. It harms no file, but a model that could run it on its own

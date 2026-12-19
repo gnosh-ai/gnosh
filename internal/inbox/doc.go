@@ -34,13 +34,13 @@
 // sender. A sender is found wherever inbox take stands in a line's command
 // ("take --from late; touch x" is late's, and runs more), and a line
 // whose command names gnosh or inbox take with no name gnosh can read is
-// listed as "?" (item 460). A name is one machine's: a second key for it
+// listed as "?" (item 461). A name is one machine's: a second key for it
 // goes in only with --replace (ReplaceLine), which never takes out a line
 // that opens a login. --addresses holds a key to sshd's from= list. Only
 // ~/.ssh/authorized_keys is read: sshd may read authorized_keys2, another
 // AuthorizedKeysFile, or an AuthorizedKeysCommand too, and senders says so.
 //
-// What the line does not stop (item 459): sshd runs its command through
+// What the line does not stop (item 460): sshd runs its command through
 // the account's login shell, so the shell's startup files run first
 // (~/.zshenv; ~/.bashrc, which bash on Debian and Ubuntu reads for a
 // command over ssh; fish's config.fish), with LANG and LC_* as the sender

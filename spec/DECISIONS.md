@@ -9271,7 +9271,7 @@ or kept with the reason said (27).
       in an inbox-message block with &, < and > as entities, so that nothing
       in it closes the block or reads as gnosh's words. The line is said with
       every message, as a channel's is (item 82). A message never starts a
-      turn. (Corrected by item 459: as first built, a message was told before
+      turn. (Corrected by item 460: as first built, a message was told before
       every request, those in the middle of a turn and those of the session's
       own work while the person was away included, as the newest words of
       the turn, so it could steer work nobody watched. It is now told only
@@ -9473,7 +9473,7 @@ or kept with the reason said (27).
     which hold the line; TestBudgets with the new whole). Not yet tried on a
     model.
 
-459. **The inbox, audited: a message reaches only a prompt the person types,
+460. **The inbox, audited: a message reaches only a prompt the person types,
     on a model of the person's own machines, in a block its sender cannot
     close; send logs in with the inbox key alone and asks the far side to
     run nothing; take holds each sender to its share before it reads a
@@ -9620,16 +9620,16 @@ or kept with the reason said (27).
     place and check before reading and a sender's share; the Critical ask
     and the secret key.
 
-460. **The inbox, audited again: send holds every host-key setting the
+461. **The inbox, audited again: send holds every host-key setting the
     person's ssh config gives, and reaches a jump host on a port; the model
     neither reads nor changes the inbox, by a name of gnosh's or a folder's
     above it, a link's included; a conversation that was told messages goes
     on with a hosted model only on the person's yes, the messages' words
     withheld wherever gnosh writes them; and a prompt in line is told only
     what came before it.** Jae, 18 December 2026, of
-    the inbox (items 456, 457 and 459): "yes and make sure it's secure and a
+    the inbox (items 456, 457 and 460): "yes and make sure it's secure and a
     solution for everybody. audit it. is ssh the safest way?" Two audits
-    of item 459's branch ran apart again, one of the transport and one of
+    of item 460's branch ran apart again, one of the transport and one of
     what is stored and told, each reproducing what it found on the devbox.
     Both held every earlier finding fixed; neither would ship 1.11.0 on
     what they found next. The rulings:
