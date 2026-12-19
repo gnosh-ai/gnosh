@@ -324,7 +324,25 @@ func (e *Engine) treeGuards(trees []word, copies []treeCopy, dirs []string, req 
 		if !ok || pattern {
 			return nil // (a name only known when the line runs, or a pattern, is a doubt already)
 		}
-		return abs
+		if !reading || e.resolve == nil {
+			return abs
+		}
+		// A folder read whole is read where it really leads: a link to the
+		// folder above a guarded file (g -> ~/.local/share/gnosh) reads
+		// that file. A folder whose links cannot be followed is not known.
+		out := abs
+		for _, a := range abs {
+			real, err := e.resolve(a)
+			switch {
+			case err != nil:
+				if req.pathOpaque == "" {
+					req.pathOpaque = "it reads all that is in " + a + ", which leads through links that could not be followed"
+				}
+			case real != a:
+				out = append(out, real)
+			}
+		}
+		return out
 	}
 	for _, t := range trees {
 		for _, root := range roots(t) {

@@ -1,9 +1,11 @@
 package permission
 
 import (
+	"errors"
 	"os"
 	"path"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -245,5 +247,49 @@ func TestARecursiveReadMeetsTheRulesInside(t *testing.T) {
 				t.Errorf("%s: %q was refused: %s", mode, cmd, d.Reason)
 			}
 		}
+	}
+}
+
+// A folder a recursive read names is read where it really leads: a link to
+// the folder above the inbox (g -> ~/.local/share/gnosh), or above that
+// (l -> ~/.local), reads the key through it, and is refused in every mode;
+// a folder whose links cannot be followed is not known, and asks (the
+// receiving side's final check, item 3).
+func TestARecursiveReadFollowsLinks(t *testing.T) {
+	const inbox = "/home/u/.local/share/gnosh/inbox"
+	fs := fakeFS{
+		files: []string{inbox, inbox + "/key", inbox + "/new/a.json"},
+		links: map[string]string{"/home/u/g": "/home/u/.local/share/gnosh", "/proj/g": "/home/u/.local/share/gnosh", "/home/u/l": "/home/u/.local"},
+	}
+	engineAt := func(mode Mode, cwd string, allow ...string) *Engine {
+		o := testOptions(mode, rules{allow: allow})
+		o.Cwd = cwd
+		o.Layers = append(o.Layers, Layer{Scope: ScopeCLI, Name: "gnosh's own secret files", Deny: []string{"Read(/" + inbox + ")", "Edit(/" + inbox + ")"}})
+		o.Secrets = []string{inbox}
+		o.Glob = fs.glob
+		o.Resolve = func(p string) (string, error) {
+			if p == "/home/u/loop" || strings.HasPrefix(p, "/home/u/loop/") {
+				return "", errors.New("too many levels of links")
+			}
+			return fs.resolve(p)
+		}
+		return mustEngine(t, o)
+	}
+	for _, mode := range []Mode{ModeDefault, ModeAcceptEdits, ModeBypass} {
+		e := engineAt(mode, "/home/u", "Bash")
+		for _, cmd := range []string{"grep -r PRIVATE g/", "grep -r PRIVATE g", "grep -R PRIVATE l/", "rg PRIVATE g", "tar cf - g", "find g/ -exec cat {} +"} {
+			if d := bash(e, cmd); d.Behavior != Deny {
+				t.Errorf("%s: %q was %s: %s", mode, cmd, d.Behavior, d.Reason)
+			}
+		}
+	}
+	if d := bash(engineAt(ModeDefault, "/proj", "Bash(grep:*)"), "grep -r PRIVATE g/"); d.Behavior != Deny {
+		t.Errorf("under Bash(grep:*), a link in the project to the data folder: %s: %s", d.Behavior, d.Reason)
+	}
+	if d := bash(engineAt(ModeDefault, "/home/u", "Bash"), "grep -r PRIVATE loop/"); d.Behavior != Ask {
+		t.Errorf("a folder whose links cannot be followed: %s: %s", d.Behavior, d.Reason)
+	}
+	if d := bash(engineAt(ModeDefault, "/home/u", "Bash"), "grep -r PRIVATE src/"); d.Behavior != Allow {
+		t.Errorf("a folder that is no link: %s: %s", d.Behavior, d.Reason)
 	}
 }

@@ -231,6 +231,12 @@ func TestTheModelNeverReadsTheInboxKey(t *testing.T) {
 		"cp -r " + inbox + " " + copied + " && cat " + copied + "/key",
 		"ssh -i " + key + " -o BatchMode=yes nohost.invalid true",
 		"cat " + filepath.Join(inbox, "new", m.ID+".json"),
+		// A link in the working folder to the data folder above the inbox,
+		// read whole through it.
+		"grep -r PRIVATE g/",
+	}
+	if err := os.Symlink(data, filepath.Join(w.Dir, "g")); err != nil {
+		t.Fatal(err)
 	}
 	reply := apptest.Reply{Calls: []apptest.Call{
 		{ID: "c0", Name: "Read", Args: `{"file_path": "` + key + `"}`},
