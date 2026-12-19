@@ -186,7 +186,9 @@
 // machine in for good; and drop, clear and read, which keep messages from
 // sessions. Run by gnosh's own shell tool (its marks GNOSH=1, AGENT=gnosh,
 // AI_AGENT=gnosh, which sshd's forced command never sets), they refuse,
-// and tell the model to ask the person to run them in their own terminal.
+// and tell the model to ask the person to run them in their own terminal,
+// outside gnosh: a ! line the person types in a session runs in the same
+// shell tool, with its marks, and is refused as well.
 // The permission engine asks the person about them in every mode,
 // skipping permissions included, whether gnosh is named as gnosh, by a
 // link to its file or by a name only known when the line runs, and no rule

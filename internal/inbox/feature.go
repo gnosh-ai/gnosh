@@ -108,7 +108,7 @@ func (f *feature) command(ctx context.Context, c *app.CommandContext) int {
 		return cli.ExitFailure
 	}
 	if changes(what, c.Invocation.Write) && byModel(c.Getenv) {
-		fmt.Fprintf(c.Stderr, "gnosh inbox %s: refused, since gnosh's own shell tool runs this (GNOSH=1, AGENT=gnosh): a model asked for it. It changes what this machine's sessions are told, or which machines may message it, and only the person does that. Ask the person to run it in their own terminal.\n", what)
+		fmt.Fprintf(c.Stderr, "gnosh inbox %s: refused here: gnosh's shell tool runs this (GNOSH=1, AGENT=gnosh), as it runs every command of a model's and every ! line typed in a session. It changes what this machine's sessions are told, or which machines may message it, which only the person does, from a terminal of their own outside gnosh. A model: ask the person to run it there.\n", what)
 		return cli.ExitFailure
 	}
 	switch what {

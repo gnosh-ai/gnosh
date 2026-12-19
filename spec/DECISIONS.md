@@ -9707,8 +9707,10 @@ or kept with the reason said (27).
     What it costs: grep -r of a folder that holds a file a deny rule names
     is refused, where the Grep tool, which leaves such files out, is not;
     a model cannot list the inbox's folder; drop, clear and read, and the
-    inbox's changes, are the person's to run in their own terminal; a
-    send's host that needs a setting gnosh does not carry is refused.
+    inbox's changes, are the person's to run in a terminal of their own,
+    outside gnosh, since a ! line typed in a session runs in its shell
+    tool and carries its marks; a send's host that needs a setting gnosh
+    does not carry is refused.
     Not done: the paths checks of finding 13 (os.OpenRoot, a lock file
     opened without following links, the data folder above the inbox
     checked); Mistral's [INST] tokens in a message (finding 14); a model

@@ -280,7 +280,7 @@ func TestAModelIsRefusedTheInboxChanges(t *testing.T) {
 			{"inbox", "read"},
 		} {
 			r := w.runWith(w.options(strings.NewReader("forged\n"), []string{mark}, args...))
-			if r.code == 0 || !strings.Contains(r.err, "refused, since gnosh's own shell tool runs this") || !strings.Contains(r.err, "Ask the person to run it in their own terminal") {
+			if r.code == 0 || !strings.Contains(r.err, "refused here: gnosh's shell tool runs this") || !strings.Contains(r.err, "from a terminal of their own outside gnosh") || !strings.Contains(r.err, "A model: ask the person to run it there") {
 				t.Errorf("%s gnosh %v: %d %q %q", mark, args, r.code, r.out, r.err)
 			}
 		}

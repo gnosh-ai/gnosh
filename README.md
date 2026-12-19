@@ -642,7 +642,9 @@ counts as yours.
 The model does not run what changes the inbox: `gnosh inbox take` (a message
 as another machine's), `allow … --write` and `pair` (another machine let in
 for good), `drop`, `clear` and `read`. Run by gnosh's shell tool, they refuse
-and tell the model to ask you to run them in your own terminal; and the
+and tell the model to ask you to run them in your own terminal (a `!` line
+you type in a session runs in that tool too, so run them outside gnosh); and
+the
 permission engine asks you about them in every mode, permissions skipped too,
 whether gnosh is named as gnosh, by a link to its file or by a name only
 known when the command runs, and no rule approves them. So does a change to
