@@ -52,6 +52,7 @@ func TestTranscriptView(t *testing.T) {
 			core.ToolResultBlock("c1", core.ToolResult{Content: []core.Block{core.Text(long.String())}}),
 		}}},
 		{Kind: "frame", Op: "push", Frame: "fix", Label: "make the test pass"},
+		{Kind: "frame", Op: "aside", Label: "how tall is it?"},
 		{Kind: "notice", Level: agent.LevelWarning, Text: "a background command ended"},
 		{Kind: "prompt", Time: at.Add(time.Minute), Message: core.UserText("and the other one")},
 	}
@@ -61,7 +62,7 @@ func TestTranscriptView(t *testing.T) {
 	if g.s.view == nil || !g.scr.AltScreenEver() {
 		t.Fatal("Ctrl+O did not open the transcript view")
 	}
-	g.viewHas("> and the other one", "⇥ step fix: make the test pass", "warning: a background command ended", "transcript · the session is working · q goes back")
+	g.viewHas("> and the other one", "⇥ step fix: make the test pass", "⋯ a side question left what the model is sent: how tall is it?", "warning: a background command ended", "transcript · the session is working · q goes back")
 
 	g.keys(`<Home>`)
 	// What gnosh added is shown without its marker: the label says whose.

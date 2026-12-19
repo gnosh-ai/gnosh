@@ -501,6 +501,16 @@
 //     the last reply says that work goes on which nothing is doing: it is
 //     shown what runs beside the conversation, and "goes_on" holds the
 //     reply's own words, which the code looks for in the reply.
+//   - aside-check and aside-check-request (AsideCheck) ask, as a turn of
+//     words alone ends in the middle of other work, whether what the
+//     person typed and the answer to it are beside that work: a side
+//     question, which leaves the model's view once the work goes on.
+//     aside-next and aside-next-request (AsideNext) ask, of the message
+//     the person types next, whether it goes on with that question or
+//     leaves it. Each answer is one line of JSON with one word the
+//     code reads, and each text says which way a doubt falls: not
+//     beside the work, and going on with the question, so that a doubt
+//     never takes anything out of the view.
 //   - namer (Namer) names new todos, thoughts and facts: by their own
 //     subject, the thing first and then the action, no two alike. An
 //     earlier instruction, to leave out what all the names share, made a

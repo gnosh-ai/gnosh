@@ -124,6 +124,10 @@ const (
 	textGoalRequest      = "goal-judge-request"
 	textAskCheck         = "ask-check"
 	textAskRequest       = "ask-check-request"
+	textAsideCheck       = "aside-check"
+	textAsideRequest     = "aside-check-request"
+	textAsideNext        = "aside-next"
+	textAsideNextRequest = "aside-next-request"
 	textPaceCheck        = "pace-check"
 	textPaceRequest      = "pace-request"
 	textPaceNote         = "pace-note"
@@ -346,6 +350,14 @@ func specs() []spec {
 			when: "The instructions of the request that checks, as a turn would end, the person's open messages the turn touched: answered, done, in progress or not done; and whether the last reply says that work goes on which nothing is doing."},
 		{name: textAskRequest, kind: KindSide, may: []string{"asks", "no_asks", "beside", "no_beside", "conversation", "no_conversation"},
 			when: "What that request shows: each message with what mem says of it, what runs beside the conversation, and the end of the conversation."},
+		{name: textAsideCheck, kind: KindSide,
+			when: "The instructions of the request that asks, as a turn of words alone ends in the middle of other work, whether what the person typed and the answer to it are beside that work."},
+		{name: textAsideRequest, kind: KindSide, need: []string{"work", "exchange"},
+			when: "What that request shows: the work in hand, and the exchange."},
+		{name: textAsideNext, kind: KindSide,
+			when: "The instructions of the request that asks, before a message the person types after a side question goes out, whether it goes on with that question or leaves it."},
+		{name: textAsideNextRequest, kind: KindSide, need: []string{"exchange", "next"},
+			when: "What that request shows: the side question with its answer, and the new message."},
 		{name: textPaceCheck, kind: KindSide,
 			when: "The instructions of the pace check, a look beside the work while a turn runs: is this the time-efficient way?"},
 		{name: textPaceRequest, kind: KindSide, need: []string{"ask", "elapsed", "steps", "now"},

@@ -204,6 +204,8 @@ const (
 	sideReview = "close-review"
 	sideJudge  = "goal-judge"
 	sideAsks   = "ask-check"
+	sideAside  = "aside-check"
+	sideNext   = "aside-next"
 	sideTitle  = "title"
 	sideOther  = "other"
 )
@@ -294,6 +296,10 @@ func sideKind(r apptest.Request) string {
 		return sideJudge
 	case system == set.AskCheck(prompt.AskCheckInput{}).System:
 		return sideAsks
+	case system == set.AsideCheck(prompt.AsideInput{}).System:
+		return sideAside
+	case system == set.AsideNext(prompt.AsideInput{}).System:
+		return sideNext
 	case system == set.Title("x").System:
 		return sideTitle
 	}
@@ -328,6 +334,12 @@ func (s *script) respond(n int, r apptest.Request) *apptest.Reply {
 	case sideAsks:
 		// The person's messages are answered: closed, and nothing is told.
 		return verdicts(r, "answered", "the reply answers it")
+	case sideAside:
+		// An exchange of words is about the work unless a test says
+		// otherwise: nothing leaves the model's view.
+		return &apptest.Reply{Text: `{"beside": false, "why": "it is about the work"}`}
+	case sideNext:
+		return &apptest.Reply{Text: `{"goes_on": true}`}
 	case sideTitle:
 		return &apptest.Reply{Text: "A test session"}
 	}

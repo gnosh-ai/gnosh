@@ -9999,6 +9999,112 @@ or kept with the reason said (27).
     default in the table is the one gnosh starts with (the option was said
     to be on and was off until this test).
 
+465. **A side question leaves the model's view when the work goes on.**
+    Jae, 19 December 2026: "when i ask irrelevant questions, shouldn't that
+    be in a new frame context that gets popped (with no result) at least
+    when i continue with the previous task? or is there a better way to
+    clear that from context?" A question typed in the middle of other work
+    stayed in the view until the todo around it was popped, and at the
+    root for good: room taken, and one more thing for a small model to mix
+    into the work. /btw keeps one out, when the person thinks of it before
+    they type, for one question and with no tool. The ruling is his: such
+    an exchange is a frame gnosh opens and closes by itself, with no
+    result (spec/gnosh/frames.md section 16).
+    - *What an aside is.* A turn the person's own message began, which
+      ends in words alone (no tool called, nothing put before the model but
+      their messages, the lines that go with every typed prompt, and the
+      replies), with every message of it found answered by the check of
+      item 435 and no other message closed by that check, while work is in
+      hand (a todo the session stands in, or another message of theirs
+      still open); and of which one side request says plainly that it is
+      beside that work.
+    - *When it leaves.* Before the next prompt that starts a turn is
+      stored: always when gnosh wrote that prompt itself (the session's own
+      work, the news of something in the background, a timer), and for a
+      message the person typed when a second side request says it does not
+      go on with the side question. A message that goes on with it starts a
+      turn that is part of the aside while it, too, is words alone and the
+      first check, shown it with what they typed before it in the aside,
+      finds it beside the work as well; any other end of that turn lets
+      the whole aside go, uncut.
+    - *The cut* is a frame entry of a kind of its own ("aside": where it
+      begins, and the person's first words), on no stack, sparing nothing
+      and leaving no note: the view reads as it did before the question,
+      and the model is told nothing. It is written before the next prompt,
+      so it takes the end of the conversation, and a model server keeps all
+      it read before the question. The person is told in a line what left;
+      they still see all of it, and the session's file keeps it.
+    - *Every doubt leaves the view as it is*: an answer of a check that
+      cannot be read or does not come in twenty seconds, a prompt of the
+      person's already waiting, a turn that holds a line gnosh tells once
+      (a message from another machine, what mem changed elsewhere), a cut
+      that would take a tool call. An aside is cut then or never: a turn
+      that goes on with it and calls a tool makes it work, and its rows
+      stay.
+    Weighed against: /btw alone (he asks why it is not so by itself); the
+    model entering a todo for the question and popping it (two more rounds
+    on his own machine before and after each answer, a result and two
+    receipts left in the view, and a small model's discipline to rely on);
+    cutting every exchange of words once the work goes on (a remark such as
+    "use port 9090 from now on" is words alone, and the work needs it:
+    whether an exchange is beside the work is a judgement, so a check makes
+    it, with the doubt falling to "not beside"); one more word in the check
+    of item 435 instead of a request of its own (no request more, but that
+    check's wording is tried on small models case by case, and a slip in a
+    new word of it would reach the verdicts that send the model back to
+    work; the two new checks can only leave a question in the view or take
+    one out); asking about the next message while it is already going out,
+    and cutting after its first reply (no wait, but the first reply is
+    written with the side question in front of it, and "continue" then has
+    two things it may mean); asking about every exchange only as the next
+    message is typed (one request, but then every message after a question
+    about the work waits for it too). What it costs: one short side request
+    as a turn of words alone ends in the middle of work, and one, which the
+    message waits for, before a message typed while an aside is open. What
+    it does not cover: a side question answered with a tool, and one typed
+    into a turn that is running; /btw is for those.
+    Reviewed, as every text a model reads is, by a reviewer playing devil's
+    advocate, who wrote both checks shorter (the first by a third, with no
+    reason asked for, since nothing reads one) and found the hole the last
+    rule above closes: "and use that port from now on", typed after a side
+    question, went on with it, and would have left with it.
+    A code review then found where the cut could take more than the side
+    question, or the wrong moment, and each is closed. Only a prompt gnosh
+    wrote itself cuts with nothing asked: a hidden prompt the person caused
+    (the output of a !command, a skill, an MCP prompt) may be about the
+    side question, and never cuts. Several prompts that start a turn
+    together never cut, and a turn decides once. Anything written into the
+    conversation between two turns lets the aside go, since a cut would
+    take it along. A message found answered that mem did not close is no
+    aside. The
+    twenty seconds bound the whole of a check, not each try of it. A
+    conversation taken back to before the message that cut (/rewind) has
+    the side question in view again, and open. And the transcript view
+    says of the cut what it is.
+    Tried on a small hosted model with invented exchanges, twice each,
+    thinking off, the reviewer's wording against the first: the first
+    check 66 of 66 as wanted with either (33 exchanges, twelve of them the
+    reviewer's, written to break it; a general question near the work's
+    subject fell to "not beside", as a doubt should), the second 42 of 42
+    (21 messages). So the shorter wording stands.
+    Tests: internal/transcript/aside_test.go (the view after an aside at
+    the end, inside a todo, before that todo's pop, with a named end, two in
+    a row, first of all, behind a summary, under the session a branch came
+    from, and with its start rewound away or naming nothing; what Preview
+    says one would take; the entry's line; and asides put anywhere in six
+    hundred random transcripts, held against the spec's second reading and
+    always a valid conversation), internal/memjoin/aside_test.go (the
+    question's own request holds it and the next does not, with the view up
+    to the question unchanged; a message that goes on with it keeps it and
+    joins it, and one that goes on with it but is not beside the work lets
+    it go uncut; gnosh's own prompt cuts with nothing asked, and which
+    prompts are gnosh's own; a !command run after it, and its output
+    written between two turns, leave it uncut; so do several prompts that
+    start a turn together; a rewind to before the cut brings it back; a
+    session started again in between still cuts; five exchanges that are
+    none stay; what a
+    turn of words alone is), and the golden file of the two checks.
+
 466. **In tmux the artifacts are a dropdown at the top right: a strip of one
     row above gnosh's pane that opens into a card.** Jae, 19 December 2026,
     of item 464's pane: "it looks ugly. make it more like a top right

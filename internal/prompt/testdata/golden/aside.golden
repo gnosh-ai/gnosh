@@ -1,0 +1,46 @@
+=== is an exchange beside the work: the instructions ===
+A user typed something to an AI coding agent in the middle of its work. Is the exchange beside the work: about something else, with nothing in it the work needs later? An instruction, question, fact or decision about the work is not beside it, nor anything the user wants the agent to remember or follow from now on.
+
+When in doubt, it is not beside the work.
+
+Answer with only a JSON object, on one line, and nothing else:
+{"beside": false}
+
+=== what that request shows ===
+The work in hand:
+- the todo `fix-flaky` "fix the flaky test"
+- the todo `fix-flaky/find-cause` "find why TestFlaky fails"
+- a message of the user's that is still open: and rename the --port flag to --listen in the docs too
+
+The exchange:
+the user:
+  by the way, what is the tallest mountain
+  in Africa?
+the agent:
+  Kilimanjaro, in Tanzania:
+  5,895 metres.
+
+Is the exchange beside the work?
+
+=== does the next message leave the side question: the instructions ===
+A user asked an AI coding agent a side question in the middle of its work. Does the user's new message go on with the side question (asks more about it, or cannot be understood without it), or leave it (needs nothing from it, and goes back to the work or on to something else)?
+
+When in doubt, it goes on with it.
+
+Answer with only a JSON object, on one line, and nothing else:
+{"goes_on": true}
+
+=== what that request shows ===
+The side question and its answer:
+the user:
+  by the way, what is the tallest mountain
+  in Africa?
+the agent:
+  Kilimanjaro, in Tanzania:
+  5,895 metres.
+
+The new message:
+  ok, back to the test
+
+Does the new message go on with the side question?
+

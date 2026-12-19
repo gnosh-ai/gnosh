@@ -25,6 +25,9 @@ type turnState struct {
 	// in the turn.
 	asked []string
 	typed bool
+	// opened says a prompt the person typed began the turn: it is theirs
+	// from its first word, not a turn of gnosh's own that they joined.
+	opened bool
 	// refused holds, by todo, the line that refused the last attempt to
 	// close it in this turn, for as long as no later attempt was kept.
 	refused map[string]string
@@ -47,7 +50,7 @@ type turnState struct {
 // the turn's record over.
 func (t *turnState) prompt(e agent.Entry) {
 	if e.Turn != t.id {
-		*t = turnState{began: t.began, id: e.Turn, start: e.Time}
+		*t = turnState{began: t.began, id: e.Turn, start: e.Time, opened: e.Typed()}
 	}
 	if e.Hidden {
 		return

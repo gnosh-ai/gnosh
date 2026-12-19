@@ -568,6 +568,7 @@ func (j *join) turnEnded(_ context.Context, res agent.TurnResult) {
 	j.review.passed = nil
 	j.mu.Unlock()
 	j.asksTurnEnded(res)
+	j.asideTurnEnded(res)
 }
 
 // firstOf returns the first of its arguments that is not blank.

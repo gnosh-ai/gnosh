@@ -177,6 +177,19 @@ take it out of what the agent knows, and the agent's own work while you
 are away (`awayAfter`) takes first the ones that neither wait nor were set
 aside.
 
+A question beside the work does not stay in the agent's view. When a
+message you type in the middle of work is answered in words alone, and a
+check finds that the exchange has nothing to do with that work, it stays
+where it is while you go on with it, and leaves the agent's view when the
+work goes on: before your next message that goes back to the work, which a
+second check tells from one that asks more, and before any work the agent
+starts by itself. Nothing is put in its place; the agent reads on as if you
+had not asked. You are told in a line what left, you still see all of it,
+and the session's file keeps it. A doubt of either check leaves it where it
+is, and so does an answer that took a tool, a `!command` you run after
+it, or a skill. `/btw` asks a side question
+that never enters the conversation at all.
+
 The same check reads the agent's reply. The agent stops when its reply
 ends, so one that answers your question and adds that the work goes on
 meanwhile is not let stand: unless a command in the background, a

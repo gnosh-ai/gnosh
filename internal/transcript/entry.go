@@ -77,6 +77,12 @@ const (
 	// the todos under it. The frames of the session's stack that are that
 	// one, or under it, go by the new id from there on; nothing is cut.
 	OpMove FrameOp = "move"
+	// OpAside records that a stretch of the conversation beside the work
+	// left the view as the work went on: a question the person typed in
+	// the middle of other work, and the answer to it. It is on no stack,
+	// has no result, and leaves no note: the view reads as it did before
+	// the question.
+	OpAside FrameOp = "aside"
 )
 
 // Entry is one line of a session file. The first seven fields are on every
@@ -133,7 +139,9 @@ type Entry struct {
 	ToolUseID string
 	// Anchor and Until bound a slide: the UUID of the assistant entry whose
 	// round stays in front of the cut, and the UUID of the assistant entry
-	// the cut ends before.
+	// the cut ends before. Of an aside, Anchor is the UUID of the entry its
+	// cut begins at, that entry included, and Until the UUID of the entry
+	// it ends before; with no Until it ends at the aside entry itself.
 	Anchor string
 	Until  string
 
@@ -214,6 +222,13 @@ func PopEntry(id, label, result, toolUseID string) Entry {
 // toolUseID ("" when no call of the session's did it).
 func MoveEntry(old, now, toolUseID string) Entry {
 	return Entry{Type: TypeFrame, Op: OpMove, Frame: old, To: now, ToolUseID: toolUseID}
+}
+
+// AsideEntry makes the frame entry that takes an aside out of the view:
+// every row from the first row of the entry from, up to this entry's own
+// place in the file. label is the aside's first words, for the person.
+func AsideEntry(from, label string) Entry {
+	return Entry{Type: TypeFrame, Op: OpAside, Anchor: from, Label: label}
 }
 
 // MovedID is a frame's id after the todo old, with the todos under it, was

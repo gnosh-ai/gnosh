@@ -33,6 +33,8 @@ import (
 //	usage IN OUT         a usage entry: IN prompt tokens, OUT written
 //	push F ID            frame F entered by tool call ID ("-" for none)
 //	pop F ID [RESULT]    frame F left by tool call ID
+//	aside @A [@U]        a recorded aside: the rows from entry A on, up to
+//	                     entry U, or up to the aside's own line
 //	slide F @A @U        a recorded slide of F ("-" for the rounds before
 //	                     the first frame), anchored at entry A, ending
 //	                     before entry U
@@ -151,6 +153,11 @@ func script(t testing.TB, src string) []Entry {
 			e = PopEntry(args[0], "", strings.Join(args[2:], " "), dash(args[1]))
 		case "move":
 			e = MoveEntry(args[0], args[1], dash(args[2]))
+		case "aside":
+			e = AsideEntry(dash(args[0]), "")
+			if len(args) > 1 {
+				e.Until = dash(args[1])
+			}
 		case "slide":
 			e = Entry{Type: TypeFrame, Op: OpSlide, Frame: dash(args[0]), Anchor: dash(args[1]), Until: dash(args[2])}
 		case "rewind":

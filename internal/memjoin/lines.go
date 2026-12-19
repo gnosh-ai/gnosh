@@ -97,6 +97,10 @@ type reminderState struct {
 func (j *join) promptLines(ctx context.Context, info agent.LineInfo) ([]agent.Part, error) {
 	var parts []agent.Part
 	typed := info.Prompt.Typed()
+	// A side question that is still in the model's view leaves it when the
+	// work goes on (aside.go): now, before anything of this prompt is
+	// stored, so that the cut takes the end of the conversation.
+	j.asideAtPrompt(ctx, info)
 	// A turn something the session started woke is kept to the work it was
 	// started in (wakes.go): its prompt says which, first.
 	wake := ""
@@ -508,4 +512,5 @@ func (j *join) load() {
 	j.asks.load(entries)
 	j.wakes.load(entries)
 	j.probes.load(entries)
+	j.aside.load(entries)
 }

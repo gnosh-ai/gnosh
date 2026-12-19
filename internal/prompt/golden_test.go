@@ -494,6 +494,26 @@ func goldenFiles() []goldenFile {
 			},
 		},
 		{
+			file:  "aside",
+			texts: []string{textAsideCheck, textAsideRequest, textAsideNext, textAsideNextRequest},
+			cases: func(s *Set) []goldenCase {
+				in := AsideInput{
+					Stack:    goldenStack,
+					Open:     goldenAsks[1:],
+					Asked:    []string{"by the way, what is the tallest mountain\nin Africa?"},
+					Answered: "Kilimanjaro, in Tanzania:\n5,895 metres.",
+					Next:     "ok, back to the test",
+				}
+				check, next := s.AsideCheck(in), s.AsideNext(in)
+				return []goldenCase{
+					{"is an exchange beside the work: the instructions", check.System},
+					{"what that request shows", check.Prompt},
+					{"does the next message leave the side question: the instructions", next.System},
+					{"what that request shows", next.Prompt},
+				}
+			},
+		},
+		{
 			file:  "pace",
 			texts: []string{textPaceCheck, textPaceRequest, textPaceNote, textPlanNote},
 			cases: func(s *Set) []goldenCase {

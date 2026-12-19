@@ -31,12 +31,25 @@ var askLineRe = regexp.MustCompile("(?m)^`[^`\n]+`(?:, typed [^\n]*)?:$")
 // person's messages, which the end of a turn asks beside the session's own
 // requests (spec/DECISIONS.md item 435), and leaves every other request to
 // the script: each message is answered, so that nothing is sent back and
-// nothing is told.
+// nothing is told. The two checks of a side question (item 465) are
+// answered too, so that they take no reply of the script's: nothing is
+// beside the work, and a message goes on with what came before it.
 func asksAnswered(w *apptest.World) {
 	system := prompt.Builtin().AskCheck(prompt.AskCheckInput{}).System
+	aside := prompt.Builtin().AsideCheck(prompt.AsideInput{}).System
+	next := prompt.Builtin().AsideNext(prompt.AsideInput{}).System
 	w.Model.Respond(func(_ int, r apptest.Request) *apptest.Reply {
 		msgs := r.Messages()
-		if len(msgs) < 2 || apptest.Text(msgs[0]) != system {
+		if len(msgs) < 2 {
+			return nil
+		}
+		switch apptest.Text(msgs[0]) {
+		case system:
+		case aside:
+			return &apptest.Reply{Text: `{"beside": false, "why": "it is about the work"}`}
+		case next:
+			return &apptest.Reply{Text: `{"goes_on": true}`}
+		default:
 			return nil
 		}
 		n := len(askLineRe.FindAllString(apptest.Text(msgs[len(msgs)-1]), -1))

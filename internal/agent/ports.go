@@ -721,6 +721,10 @@ type LineInfo struct {
 	Folded bool
 	// Turn is the id of the turn it starts or joins.
 	Turn string
+	// Together is how many prompts go out together with this one, itself
+	// counted: those that waited as the turn began, or that it took in at
+	// once.
+	Together int
 }
 
 // RequestInfo is what a BeforeRequest function is told.

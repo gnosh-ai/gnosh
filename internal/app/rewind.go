@@ -105,7 +105,13 @@ func (l *live) rewindGroup() (points []RewindPoint, before, queued map[string]st
 			}
 			points = append(points, RewindPoint{ID: entries[i].UUID, Text: text, Time: e.Time})
 			if at, ok := first[e.ID]; ok && at > 0 {
-				before[entries[i].UUID] = entries[at-1].UUID
+				// A side question this prompt took out of the model's view
+				// comes back with it: the cut stands right before the
+				// prompt's own entries, and is part of what the prompt did.
+				at = asideCutBefore(entries, at)
+				if at > 0 {
+					before[entries[i].UUID] = entries[at-1].UUID
+				}
 			}
 			if waited[e.ID] {
 				queued[entries[i].UUID] = e.ID
@@ -113,6 +119,26 @@ func (l *live) rewindGroup() (points []RewindPoint, before, queued map[string]st
 		}
 	}
 	return points, before, queued
+}
+
+// asideCutBefore returns where what a prompt wrote begins, given where its
+// own entries begin: at the cut of a side question that the prompt made
+// (transcript.OpAside, spec/gnosh/frames.md section 16.4), when one stands
+// right before them with nothing between but what gnosh noted for itself
+// and told the person. The cut is written as the prompt goes out, before
+// the prompt's own entries, so a conversation taken back to before the
+// prompt has the side question in the model's view again.
+func asideCutBefore(entries []transcript.Entry, at int) int {
+	for k := at - 1; k >= 0; k-- {
+		switch e := &entries[k]; {
+		case e.Type == transcript.TypeFrame && e.Op == transcript.OpAside:
+			return k
+		case e.Type == transcript.TypeMeta, e.Type == typeNotice:
+		default:
+			return at
+		}
+	}
+	return at
 }
 
 // rewindPoints is SessionControls.RewindPoints. The session's file is

@@ -453,7 +453,13 @@ func (j *join) asksDecide(ctx context.Context, te agent.TurnEnd) (agent.Verdict,
 	how := j.wordOf(a, te.Text, words)
 	v := j.applyVerdicts(ctx, client, a, judged, verdicts, how == wordHeld)
 	if v.Action == agent.End {
-		return j.holdToWord(how, words), nil
+		v = j.holdToWord(how, words)
+		if v.Action == agent.End {
+			// The turn ends here: was it a side question, beside the work
+			// (aside.go)?
+			j.asideFound(ctx, a, te, judged, verdicts)
+		}
+		return v, nil
 	}
 	if how == wordHeld {
 		j.wentOn()

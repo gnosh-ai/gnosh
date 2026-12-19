@@ -389,6 +389,33 @@ func specView(entries []Entry, session string) specResult {
 				}
 			}
 			take(e.UUID, OpSlide, e.Frame, from, to, anchor, len(rows), at)
+		case OpAside:
+			// Section 16.4: an aside's range runs from the first row of
+			// the entry it begins at, up to the entry it names as its end,
+			// or up to the aside entry itself. It is on no stack, spares
+			// nothing and leaves no note. One whose bounds are not in the
+			// conversation removes nothing.
+			before := func(uuid string) int {
+				for p := range alive {
+					if alive[p].UUID != uuid || uuid == "" {
+						continue
+					}
+					n := 0
+					for n < len(rows) && rows[n].ent < p {
+						n++
+					}
+					return n
+				}
+				return -1
+			}
+			from, to := before(e.Anchor), ev.pos
+			if e.Until != "" {
+				to = before(e.Until)
+			}
+			if from < 0 || to < 0 || from >= to {
+				from, to = 0, 0
+			}
+			take(e.UUID, OpAside, "", from, to, from, len(rows), place{-1, ""})
 		}
 	}
 	for _, f := range stacks[session] {

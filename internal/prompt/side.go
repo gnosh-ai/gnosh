@@ -394,6 +394,87 @@ func (s *Set) AskCheck(in AskCheckInput) SideRequest {
 	}
 }
 
+// AsideInput is what the two checks of an aside are shown: an exchange of
+// words between the person and the agent in the middle of other work.
+type AsideInput struct {
+	// Stack is the todos the session stands in, bottom to top, and Open
+	// the person's other messages that are still open: the work in hand.
+	Stack []Frame
+	Open  []Ask
+	// Asked is what the person typed in the exchange, message by message,
+	// and Answered the agent's last reply in it.
+	Asked    []string
+	Answered string
+	// Next is the message the person typed after it, for AsideNext.
+	Next string
+}
+
+// How much of an aside's messages, and of the reply to them, its checks are
+// shown, in characters: enough to tell what the exchange is about.
+const (
+	maxAsideWords = 600
+	maxAsideReply = 1200
+)
+
+// exchange lays the aside out as the checks read it: whose each part is,
+// and the part set in under it, so that no line of it stands as a line of
+// gnosh's own.
+func (in AsideInput) exchange() string {
+	var b strings.Builder
+	for _, words := range in.Asked {
+		if words = Indented(clipChars(strings.TrimSpace(words), maxAsideWords)); words != "" {
+			b.WriteString("the user:\n" + words + "\n")
+		}
+	}
+	if reply := Indented(clipChars(strings.TrimSpace(in.Answered), maxAsideReply)); reply != "" {
+		b.WriteString("the agent:\n" + reply + "\n")
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
+// AsideCheck returns the request that asks whether an exchange of words in
+// the middle of other work is beside that work: a side question, with
+// nothing in it the work needs. The answer is one JSON object, {"beside":
+// true or false}, and the code takes anything but a plain true as false.
+// (It asked for a reason after the verdict until a reviewer pointed out
+// that nobody reads it, and that written after the verdict it cannot
+// change it: about 35 tokens of writing each time, on a machine at home two
+// seconds before the turn ends.)
+func (s *Set) AsideCheck(in AsideInput) SideRequest {
+	var work []string
+	for _, f := range in.Stack {
+		line := "- the todo `" + oneLine(f.ID, maxName) + "`"
+		if purpose := oneLine(f.Purpose, maxName); purpose != "" {
+			line += " \"" + purpose + "\""
+		}
+		work = append(work, line)
+	}
+	for _, a := range in.Open {
+		if words := oneLine(a.Words, maxName); words != "" {
+			work = append(work, "- a message of the user's that is still open: "+words)
+		}
+	}
+	return SideRequest{
+		System: s.fill(textAsideCheck, nil),
+		Prompt: s.fill(textAsideRequest, values{"work": strings.Join(work, "\n"), "exchange": in.exchange()}),
+	}
+}
+
+// AsideNext returns the request that asks, of the message the person typed
+// after a side question, whether it goes on with that question or leaves
+// it. The answer is one JSON object, {"goes_on": true or false}; the code
+// takes anything but a plain false as true, and leaves the side question
+// where it is.
+func (s *Set) AsideNext(in AsideInput) SideRequest {
+	return SideRequest{
+		System: s.fill(textAsideNext, nil),
+		Prompt: s.fill(textAsideNextRequest, values{
+			"exchange": in.exchange(),
+			"next":     Indented(clipChars(strings.TrimSpace(in.Next), maxAsideWords)),
+		}),
+	}
+}
+
 // maxTitleSource is how much of a conversation's beginning the title
 // request shows, in characters.
 const maxTitleSource = 2000

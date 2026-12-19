@@ -569,7 +569,7 @@ func (a *Agent) preparePrompts(ctx context.Context, t *turn, subs []*submission,
 		a.mu.Unlock()
 		parts = append(slices.Clone(parts), s.added...)
 
-		info := LineInfo{Prompt: s.prompt, ID: s.id, First: first, Folded: folded, Turn: t.id}
+		info := LineInfo{Prompt: s.prompt, ID: s.id, First: first, Folded: folded, Turn: t.id, Together: len(subs)}
 		for _, f := range a.opts.Moments.PromptLines {
 			if ctx.Err() != nil {
 				break

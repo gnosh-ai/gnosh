@@ -106,9 +106,9 @@ type Frame struct {
 	TotalAtPush int
 }
 
-// Cut is one pop or slide and what it took out of the view.
+// Cut is one pop, slide or aside and what it took out of the view.
 type Cut struct {
-	// Kind is OpPop or OpSlide.
+	// Kind is OpPop, OpSlide or OpAside.
 	Kind FrameOp
 	// Frame, Label and Result are the frame's id and title and the pop's
 	// result. A slide of the rounds before the first frame has no Frame.
@@ -165,6 +165,8 @@ type Cut struct {
 	// Live is true for a slide whose frame (Frame, or Before) is still on
 	// the stack as the same frame: it was not popped since.
 	Live bool
+	// Anchor is, for an aside, the UUID of the entry its cut begins at.
+	Anchor string
 	// Reason says why the cut took nothing, when it took nothing.
 	Reason string
 
@@ -200,11 +202,15 @@ func (c Cut) EditedPaths(tools ...string) []string {
 
 // Mark returns the marker the frame rule gives the entries this cut
 // removed (spec/gnosh/frames.md sections 11 and 8.6): the frame's id for a
-// pop, and "slide:<frame>:<push call id>:<pop call id>" for a slide. Where
+// pop, "slide:<frame>:<push call id>:<pop call id>" for a slide, and
+// "aside:<the entry it begins at>" for an aside. Where
 // two cuts hold an entry, the one made last gives it its marker.
 func (c Cut) Mark() string {
-	if c.Kind == OpSlide {
+	switch c.Kind {
+	case OpSlide:
 		return "slide:" + c.Frame + ":" + c.PushCall + ":" + c.PopCall
+	case OpAside:
+		return "aside:" + c.Anchor
 	}
 	return c.Frame
 }
@@ -301,7 +307,7 @@ func Stack(entries []Entry, session string) []Frame {
 
 // Preview says what the frame entries among next would do if next were
 // appended to entries now, without appending anything. It returns one Cut
-// for each pop and each slide among them, in order, and the stack as it
+// for each pop, each slide and each aside among them, in order, and the stack as it
 // would then stand. Every Cut is as View would report it with
 // ViewOptions.Trace once the entries are stored: where next comes to stand
 // after the reply that made the call does not change what is cut. A pop
@@ -345,7 +351,7 @@ func Preview(entries, next []Entry, opts ViewOptions) ([]Cut, []Frame) {
 	var cuts []Cut
 	for i := range next {
 		e := &all[len(entries)+i]
-		if e.Type != TypeFrame || e.Op != OpPop && e.Op != OpSlide {
+		if e.Type != TypeFrame || e.Op != OpPop && e.Op != OpSlide && e.Op != OpAside {
 			continue
 		}
 		if k, ok := made[len(entries)+i]; ok && k >= 0 {
@@ -538,6 +544,10 @@ type conv struct {
 	// first time a pop asks where its turn began.
 	turns      []turn
 	turnsBuilt bool
+	// bounds holds, for each entry an aside names as where its cut begins or
+	// ends, how many rows come before that entry; -1 until the entry is met.
+	// It is nil in a conversation with no aside.
+	bounds map[string]int
 }
 
 // newConv lays the entries out as rows.
@@ -573,9 +583,28 @@ func newConv(entries []Entry, opts ViewOptions, info *ViewInfo) *conv {
 		break
 	}
 
+	// An aside names the entries that bound its cut, which are of any kind:
+	// their places among the rows are noted as the rows are laid out.
+	for _, i := range alive {
+		if e := &entries[i]; e.Type == TypeFrame && e.Op == OpAside {
+			if c.bounds == nil {
+				c.bounds = map[string]int{}
+			}
+			c.bounds[e.Anchor] = -1
+			if e.Until != "" {
+				c.bounds[e.Until] = -1
+			}
+		}
+	}
+
 	total := 0 // the session's token total by the last usage entry so far
 	for p, i := range alive {
 		e := &entries[i]
+		if c.bounds != nil && e.UUID != "" {
+			if at, named := c.bounds[e.UUID]; named && at < 0 {
+				c.bounds[e.UUID] = len(c.rows)
+			}
+		}
 		switch e.Type {
 		case TypeAssistant:
 			ended := e.Stop == core.StopCancelled || e.Stop == core.StopError

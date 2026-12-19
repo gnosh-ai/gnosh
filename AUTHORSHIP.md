@@ -1535,6 +1535,28 @@ file that GNOSH_SCREEN names; the few rows a resize pushed into the
 scrollback while a lift was up drawn again so that the screen reads on, at
 the cost of their standing twice there; and the tests.
 
+On 19 December 2026, from his MacBook, of gnosh on a machine at home (the
+name of the work he had paused there is left out):
+
+> two things... on ssh studio, see latest prompts... i paused '[the work]' work but it's still spamming the prompt. but also, when i ask irrelevant questions, shouldn't that be in a new frame context that gets popped (with no result) at least when i continue with the previous task? or is there a better way to clear that from context?
+
+Set, by the second of the two things: a side question typed in the middle
+of other work leaves the model's view when the work goes on
+(`spec/DECISIONS.md` item 465). His: the design itself, a frame of its own
+for an irrelevant question, popped with no result, at the latest when he
+goes on with the task before it. Claude's own: that gnosh decides which
+exchange is such a question, with a side check, and never the model at
+work; what may be one at all (words alone, begun by his own message, every
+message of it answered, work in hand, nothing in it that gnosh tells the
+model only once); that it leaves before gnosh's own next prompt always, and
+before his next message when a second check says the message leaves it;
+that a doubt of either check changes nothing; the cut as an entry of a kind
+of its own in the session's file, at the end of the conversation, with no
+note and nothing told to the model; the line he is told; the wording of the
+two checks and their trial on invented exchanges; and the tests. The first
+of the two things, work he paused that kept starting again, is not in this
+change: it waits on a look at that machine, which only he can take.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

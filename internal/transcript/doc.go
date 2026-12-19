@@ -79,7 +79,10 @@
 // names. A slide records that part of the conversation left the view to
 // make room: "anchor" is the reply whose round stays in front of the cut,
 // "until" the reply the cut ends before, and "frame" the frame whose start
-// was cut (absent for the rounds before the first frame). A move records
+// was cut (absent for the rounds before the first frame). An aside records
+// that something the person typed beside the work, and the answer to it,
+// left the view as the work went on: "anchor" is the entry its cut begins
+// at, of any kind, and "label" the person's first words. A move records
 // that a frame has a new id, since its todo was moved with the todos under
 // it: "frame" is the id it had and "to" the one it has; the frames of the
 // session's stack that are that one, or under it, go by the new id from
@@ -234,6 +237,14 @@
 // the next. A slide entry names the two replies that bound its cut by
 // their entries; Cut.Mark gives the marker the frame rule's own text
 // writes for it, which names a tool call of each.
+//
+// An aside (frames.md section 16) is a cut of a third kind, which this
+// package only applies: the caller decides what is one, and appends
+// AsideEntry before the prompt that follows it. It takes every row from the
+// first row of the entry it names up to its own place in the file (or up to
+// an entry it names as its end), spares nothing, adds no line to any
+// answer, and is on no stack. One whose bounds are not in the conversation
+// takes nothing. Preview says what one would take before it is appended.
 //
 // 5. Repair. Whatever the steps above left is made into a conversation
 // any provider accepts: it starts with a user message; neighbours of the
