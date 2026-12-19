@@ -1,5 +1,5 @@
 === a question about two parts of gnosh ===
-<gnosh>The user's message reads as a question about how gnosh itself works. gnosh's own guide says how, below, for the gnosh that is running now (version 1.6.0). If that is what they ask, answer from it at once, in plain words and no longer than the question needs: do not plan it, and do not look in mem, in files or on the web first. What it does not answer, look up after you have said what it does: in gnosh's source where this machine has it, and in mem, settings or files for what is in theirs. If they meant something else, leave this aside; what else they ask for is still to do.
+<gnosh>The user's message reads as a question about how gnosh itself works. gnosh's guide says how below, for the gnosh that is running now (version 1.6.0). If that is what they ask, answer from it at once, plainly and no longer than needed: do not plan it, and do not look in mem, files or the web first. Then look up what it leaves open: gnosh's source if this machine has it; mem, settings or files for the user's own setup. If they meant something else, ignore this; the rest of what they asked is still to do.
 
 Rules. gnosh has three kinds. The first two are words the model is given and follows; the third is held by gnosh's own code, whatever the model thinks.
 
@@ -23,7 +23,7 @@ Settings are in `~/.config/gnosh/gnosh.json`, sessions and mem under `~/.local/s
 Other pages of the guide, each printed by the command `gnosh prompt show <name>`: about-permissions, about-mem, about-frames, about-sessions, about-own-work, about-speed, about-skills, about-hooks, about-tools, about-gno, about-releases.</gnosh>
 
 === one of them given earlier in the conversation ===
-<gnosh>The user's message reads as a question about how gnosh itself works. gnosh's own guide says how, below, for the gnosh that is running now (version 1.6.0). You were given that part of gnosh's guide earlier in this conversation: about-rules. If that is what they ask, answer from it at once, in plain words and no longer than the question needs: do not plan it, and do not look in mem, in files or on the web first. What it does not answer, look up after you have said what it does: in gnosh's source where this machine has it, and in mem, settings or files for what is in theirs. If they meant something else, leave this aside; what else they ask for is still to do.
+<gnosh>The user's message reads as a question about how gnosh itself works. gnosh's guide says how below, for the gnosh that is running now (version 1.6.0). You got that part of gnosh's guide earlier in this conversation: about-rules. If that is what they ask, answer from it at once, plainly and no longer than needed: do not plan it, and do not look in mem, files or the web first. Then look up what it leaves open: gnosh's source if this machine has it; mem, settings or files for the user's own setup. If they meant something else, ignore this; the rest of what they asked is still to do.
 
 Hooks. A hook is a program of the user's that gnosh runs at a named moment, and whose answer counts. Hooks stand under `hooks` in gnosh.json, in Claude Code's format.
 
@@ -38,7 +38,7 @@ A hook beside a rule: a rule in mem or GNOSH.md is words the model follows; a pe
 Other pages of the guide, each printed by the command `gnosh prompt show <name>`: about-gnosh, about-permissions, about-mem, about-frames, about-sessions, about-own-work, about-speed, about-skills, about-tools, about-gno, about-releases.</gnosh>
 
 === both given earlier ===
-<gnosh>The user's message reads as a question about how gnosh itself works. You were given that part of gnosh's guide earlier in this conversation: about-rules, about-hooks. If that is what they ask, answer from it at once, in plain words and no longer than the question needs: do not plan it, and do not look in mem, in files or on the web first. What it does not answer, look up after you have said what it does: in gnosh's source where this machine has it, and in mem, settings or files for what is in theirs. If they meant something else, leave this aside; what else they ask for is still to do.
+<gnosh>The user's message reads as a question about how gnosh itself works. You got that part of gnosh's guide earlier in this conversation: about-rules, about-hooks. If that is what they ask, answer from it at once, plainly and no longer than needed: do not plan it, and do not look in mem, files or the web first. Then look up what it leaves open: gnosh's source if this machine has it; mem, settings or files for the user's own setup. If they meant something else, ignore this; the rest of what they asked is still to do.
 
 Other pages of the guide, each printed by the command `gnosh prompt show <name>`: about-gnosh, about-permissions, about-mem, about-frames, about-sessions, about-own-work, about-speed, about-skills, about-tools, about-gno, about-releases.</gnosh>
 

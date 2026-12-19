@@ -240,7 +240,53 @@ var toolsDropped = map[string]string{
 	"mem's goal could not be shown as the session's todos": "a log line of memtodos.go, for a task list that could not be written: the list's setter now tells the person itself, and this package logs nowhere",
 	"error":                   "the key of that log line's one attribute",
 	`json:"frames,omitempty"`: "the tag of the one field of tools.go's metadata struct: the frames are kept under the same key, \"frames\", in the result's Meta (MetaFrames), which needs no struct",
+
+	// Gone earlier, and recorded here only on 18 December 2026.
+	"the user did not allow deleting VM ":                                        "what gnovm_drop said when the person refused a delete. Since the tools came over (13 November 2026) the harness asks, and words its own refusal; DeleteRefused kept these words, called by nothing, until it was taken out on 16 November 2026",
+	"Built on gno.land (https://gno.land) · built on gnosh (https://gnosh.ai)\n": "the line gnovm_list ends with, as it still does, word for word: since 2 December 2026 the words are gnovm.AttributionNotice, in internal/gnovm/lazy.go, and tools.go adds the line break",
+
+	// The tools' descriptions, and four of their arguments', as the earlier
+	// gnosh had them.
+	earlierRunDescription:  shortened,
+	earlierNewDescription:  shortened,
+	earlierListDescription: shortened,
+	earlierDropDescription: shortened,
+	`json:"name,omitempty" description:"The VM to run it in. Leave it out for your scratch VM, or, for code with a package clause, a fresh VM."`: shortened,
+	`json:"gas,omitempty" description:"Gas limit for this call (default the VM's, 1e9 = about 1 s of work)."`:                                    shortened,
+	`json:"persist,omitempty" description:"Keep its state on disk across restarts."`:                                                             shortened + "; it took the warning that gnovm_new's description, shortened, no longer gives: once on, it stays on",
+	`json:"action" description:"\"evict\" or \"delete\"." enum:"evict,delete"`:                                                                   shortened + ": the argument has no description now; its enum names the two actions",
 }
+
+// shortened is why the tools' descriptions, and four of their arguments',
+// are not the earlier gnosh's: Jae, 18 December 2026, "make all core prompts
+// as short as reasonable".
+const shortened = "shortened at Jae's word, 2026-12-18"
+
+// The descriptions of gnovm_run, gnovm_new, gnovm_list and gnovm_drop as the
+// earlier gnosh had them, word for word.
+const (
+	earlierRunDescription = `Run Go-shaped code in a Gno virtual machine (the GnoVM, gno.land's interpreter for its Go dialect) and see its value and output.
+
+- Input can be an expression ("len(s) * 2"), statements ("x := 3; x++"), declarations (func, type, var, const, with methods; in any order), imports, or a mix; a trailing expression's value is shown, and println and fmt.Println output is returned.
+- Packages you use (fmt, strings, strconv, sort, ...) are imported for you, and x = v or x := v on a new name declares it.
+- State stays between calls in the same VM, like a REPL. With no name you get your session's scratch VM; code with a package clause (package main + func main) runs as a whole program in a fresh VM, like go run.
+- Redeclaring a name in a VM is refused: assign with =, use a new name, or pass reset: true (memory-only VMs).
+- Gas: 1 gas is about 1 ns of work; a call that runs out of gas, memory or time is stopped and keeps nothing (the VM is as it was before the call).
+- Gno is Go without goroutines, reflection, os, net, sync, encoding/json or unsafe; there is the Gno standard library (strings, strconv, sort, math, time, regexp, bytes, unicode, encoding/hex|base64|csv, crypto/sha256, ...) and fmt, which formats as Go's does.`
+
+	earlierNewDescription = `Make a named Gno VM, or change one's settings. Names: a lowercase letter, then up to 31 lowercase letters, digits, - or _. Name your session's scratch VM "scratch" to change its settings.
+
+- memory_mb: memory cap, 1 to 64 (default 16); it can only grow.
+- gas: gas limit per call (default 1e9; 1 gas is about 1 ns).
+- ns_per_gas: this VM's nanoseconds per gas (default 1), for its time estimates and limits.
+- persist: keep the VM's state on disk across restarts of gnosh (default false); once on, it stays on.
+- pinned: never evict it from memory to make room for others.
+- description: what the VM is for, shown by gnovm_list.`
+
+	earlierListDescription = `List the Gno VMs of this project, with the host's memory, the VMs' memory budget and use, and each VM's settings, memory, gas used, journal size and state; and the packages a VM can import.`
+
+	earlierDropDescription = `Evict a Gno VM from memory (action "evict": it keeps its state and is rebuilt when next used), or delete it and its saved state (action "delete": asks the user first).`
+)
 
 // The bench: bench. For each staged file, at the path it had: the staged
 // original's size and SHA-256, the scan's verdict and its two measures

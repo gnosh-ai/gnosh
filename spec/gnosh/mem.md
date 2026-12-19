@@ -1302,7 +1302,9 @@ it" says the same in the user's words and may be read beside this.
    project; it outlives the session and has no size limit. mem calls run
    with `gnovm_run` and name "mem". It also has Gno machines where what it
    declares stays for the next call, and a scratch machine (no name) to work
-   things out in.
+   things out in. (That what it declares stays is said by gnovm_run's own
+   description, sent in the same request, so the text about mem leaves it
+   out.)
 2. **Figures.** A sum, a rate or a date is run, not worked out in its head:
    print every term, not only the total, and the terms and result in the
    answer are the lines the machine printed. When its own breakdown and the

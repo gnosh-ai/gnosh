@@ -1,51 +1,51 @@
 === a Stop hook ===
-<gnosh>The turn cannot end yet: a Stop hook the user set up objects. Do what it asks before you end your reply. It says:
+<gnosh>The turn cannot end yet: the user's Stop hook objects. Do what it asks before you end your reply. It says:
 The reply names renders/final.mp4, and there is no such file in /root/renders.</gnosh>
 
 === another driver ===
-<gnosh>The turn cannot end yet. gnosh sends you back to work:
+<gnosh>The turn cannot end yet:
 The tests of ./internal/net have not been run since the last edit.</gnosh>
 
 === a check that could not run ===
-<gnosh>The check stop-hook could not run: fork/exec ./hooks/check-renders.sh: no such file or directory. A check that could not run has not passed, so the turn goes on. Carry on with the work; if this check cannot run here, say so.</gnosh>
+<gnosh>The check stop-hook could not run: fork/exec ./hooks/check-renders.sh: no such file or directory. A check that could not run has not passed, so the turn goes on: carry on, and if this check cannot run here, say so.</gnosh>
 
 === a checkpoint ===
-<gnosh>Checkpoint. You have been sent back to work 10 times in a row, and the turn still may not end. Before anything else, decide honestly whether there is a real reason to stop:
+<gnosh>Checkpoint. You have been sent back to work 10 times in a row. First decide honestly whether there is a real reason to stop:
 - the task cannot be done as asked;
 - it is blocked on something only the user can give or decide;
 - the check cannot pass in this environment;
 - you are repeating yourself without progress.
-If one of these is so, say which and why, in a few plain sentences for the user, and end your reply with this line, alone on the last line:
+If one is so, say which and why in a few plain sentences for the user, and end your reply with this line, alone on the last line:
 <!-- GNOSH_STOP -->
-If none is so, do not write that line: carry on with the work. What holds the turn open:
+If none is, do not write that line: carry on with the work. What holds the turn open:
 The reply names renders/final.mp4, and there is no such file in /root/renders.</gnosh>
 
 === a checkpoint with its own marker and no count ===
-<gnosh>Checkpoint. Before anything else, decide honestly whether there is a real reason to stop:
+<gnosh>Checkpoint. First decide honestly whether there is a real reason to stop:
 - the task cannot be done as asked;
 - it is blocked on something only the user can give or decide;
 - the check cannot pass in this environment;
 - you are repeating yourself without progress.
-If one of these is so, say which and why, in a few plain sentences for the user, and end your reply with this line, alone on the last line:
+If one is so, say which and why in a few plain sentences for the user, and end your reply with this line, alone on the last line:
 GOAL_STOP
-If none is so, do not write that line: carry on with the work. What holds the turn open:
+If none is, do not write that line: carry on with the work. What holds the turn open:
 The goal `release-v2` waits for the tag.</gnosh>
 
 === a checkpoint whose objection follows by itself ===
-<gnosh>Checkpoint. You have been sent back to work 20 times in a row, and the turn still may not end. Before anything else, decide honestly whether there is a real reason to stop:
+<gnosh>Checkpoint. You have been sent back to work 20 times in a row. First decide honestly whether there is a real reason to stop:
 - the task cannot be done as asked;
 - it is blocked on something only the user can give or decide;
 - the check cannot pass in this environment;
 - you are repeating yourself without progress.
-If one of these is so, say which and why, in a few plain sentences for the user, and end your reply with this line, alone on the last line:
+If one is so, say which and why in a few plain sentences for the user, and end your reply with this line, alone on the last line:
 <!-- GNOSH_STOP -->
-If none is so, do not write that line: carry on with the work.</gnosh>
+If none is, do not write that line: carry on with the work.</gnosh>
 
 === a close refused as never worked on ===
-<gnosh>mem refused to close `fix-flaky/rerun`: nothing was done in it, and it is still open. Do its work, then pop it with what came of it; or, if it cannot be done now, tell the user plainly that it is not done. Do not tell the user it is done.</gnosh>
+<gnosh>mem refused to close `fix-flaky/rerun`: nothing was done in it, and it is still open. Do its work, then pop it with what came of it; if it cannot be done now, tell the user plainly that it is not done. Do not tell the user it is done.</gnosh>
 
 === a close the check refused ===
-<gnosh>The close of `fix-flaky/rerun` was refused, and it is still open: not popped: the check of `fix-flaky/rerun` found: the suite was run once, not 20 times. Do its work, then pop it with what came of it; or, if it cannot be done now, tell the user plainly that it is not done. Do not tell the user it is done.</gnosh>
+<gnosh>The close of `fix-flaky/rerun` was refused, and it is still open: not popped: the check of `fix-flaky/rerun` found: the suite was run once, not 20 times. Do its work, then pop it with what came of it; if it cannot be done now, tell the user plainly that it is not done. Do not tell the user it is done.</gnosh>
 
 === a goal the judge found not met ===
 <gnosh>The check of `release-v2` found it not met: the conversation shows the tag pushed, but no CI run
@@ -55,13 +55,13 @@ Do what is missing, then close it again: `mem.Done("release-v2", "<command> → 
 === a message of the person's the check found not done ===
 <gnosh>Not done yet, the check of the user's messages found:
 - `fix-typo-readme` "fix the typo in the README": the agent said it would fix it, and no edit of README.md was made
-Do what is missing now, and show it with what your tools return. If it is theirs to do or decide, ask them and stop. If it has to wait for something outside, start a command in the background that waits for it, whose end brings you back, and stop.</gnosh>
+Do what is missing now, and show it with what your tools return. If it is theirs to do or decide, ask them and stop. If it waits on something outside, start a command in the background that waits for it (its end brings you back), and stop.</gnosh>
 
 === two of them ===
 <gnosh>Not done yet, the check of the user's messages found:
 - `fix-typo-readme` "fix the typo in the README": no edit of README.md was made
 - `rename-port-flag` "and rename the --port flag to --listen in the docs too": the docs still say --port
-Do what is missing now, and show it with what your tools return. If it is theirs to do or decide, ask them and stop. If it has to wait for something outside, start a command in the background that waits for it, whose end brings you back, and stop.</gnosh>
+Do what is missing now, and show it with what your tools return. If it is theirs to do or decide, ask them and stop. If it waits on something outside, start a command in the background that waits for it (its end brings you back), and stop.</gnosh>
 
 === a reply that says work goes on, with nothing doing it ===
 <gnosh>Your reply tells the user that work goes on: "The benchmark goes on meanwhile: the second round next.". Nothing is doing it: the turn ends with your reply, and your work stops there. Go on with that work now, in this turn; what is to come later by itself, set up now. If it waits for the user, or they did not ask for it, tell them plainly that it has stopped instead.</gnosh>

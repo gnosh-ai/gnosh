@@ -1,1 +1,1 @@
-You wrote {{marker}}. Before the loop ends, show that it is so: name what you produced, and run the listing or the command whose output proves it. If it all holds, write {{marker}} alone on a line again. If anything is missing, do that instead.
+You wrote {{marker}}. Before the loop ends, prove it: name what you produced, and run the listing or command whose output shows it. If it all holds, write {{marker}} alone on a line again; if anything is missing, do it instead.

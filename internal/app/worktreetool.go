@@ -89,10 +89,10 @@ type enterTreeTool struct{ l *live }
 func (t *enterTreeTool) Spec() core.ToolSpec {
 	return core.ToolSpec{
 		Name: enterTreeName,
-		Description: "Moves this session into a git work tree of its own: a separate checkout of the commit checked out, on a branch of its own, so that its edits leave the user's checkout alone. " +
+		Description: "Moves this session into a git work tree of its own: a checkout of the current commit on a branch of its own, so its edits leave the user's checkout alone; the user's uncommitted changes are not in it. " +
 			"Use it only when the user, or the project's instructions, ask for a worktree by that word; for a branch, use git. " +
-			"Changes not committed in the user's checkout are not in the tree. The call ends this turn: gnosh starts again in the tree and goes on with the task there. ExitWorktree takes the session back.",
-		InputSchema: json.RawMessage(`{"type":"object","properties":{"name":{"type":"string","description":"The work tree's name: letters, digits, dots, dashes and underscores, 64 at most. One of that name made before is opened again; without a name, one is made up."}},"additionalProperties":false}`),
+			"The call ends this turn; gnosh starts again in the tree and goes on with the task there.",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"name":{"type":"string","description":"Optional. A tree of that name made before is opened again."}},"additionalProperties":false}`),
 	}
 }
 
@@ -173,7 +173,7 @@ func (t *exitTreeTool) Spec() core.ToolSpec {
 	return core.ToolSpec{
 		Name: exitTreeName,
 		Description: "Takes this session out of the git work tree EnterWorktree moved it into, back to the folder it started in. Use it only when the user asks to leave the worktree. " +
-			"action keep leaves the tree and its branch on disk, to come back to; remove deletes both. A tree with changes not committed, or commits not on the branch it came from, is removed only with discard_changes true: ask the user first. The call ends this turn: gnosh starts again in the folder, and the next turn goes on.",
+			"action keep leaves the tree and its branch on disk; remove deletes both. The call ends this turn; gnosh starts again in the folder and the next turn goes on.",
 		InputSchema: json.RawMessage(`{"type":"object","properties":{"action":{"type":"string","enum":["keep","remove"]},"discard_changes":{"type":"boolean","description":"With remove: remove the tree even though it holds work, which is lost."}},"required":["action"],"additionalProperties":false}`),
 	}
 }

@@ -101,21 +101,16 @@ func (l *live) runningAgents() int {
 // gnosh's own three kinds: the kinds a person or a project defined are told
 // with the session's first prompt, so that the tools a model server reads
 // are the same bytes in every project.
-const agentDescription = `Starts a sub-agent: a second agent with an empty context of its own, which works alone on the task you give it and hands back one report. Nothing else it did (the files it read, the commands it ran) enters your context, which is the point.
+const agentDescription = `Starts a sub-agent: a fresh agent that works alone on one task and hands back one report. Only the report enters your context, which is the point. On a local model it can take minutes, so do not start one for what one or two tool calls of your own would settle.
 
-The call waits for the sub-agent and returns its report as the result. With run_in_background it returns at once instead, and the sub-agent works on beside you: its report comes to you later as a notice from gnosh, and until then it is still running, so do not report what it found before that notice arrives. A sub-agent on a local model can take minutes, so do not start one for what one or two tool calls of your own would settle.
+Kinds (subagent_type):
+- general-purpose (the default): your tools, for work of several steps that looks and changes.
+- Explore and Plan read and search and change nothing. Explore answers a question about the code (say in the prompt how thorough: quick, medium or very thorough); Plan hands back how things stand, the files a change would touch, and the risks.
+- any other kind named in the first message of this session.
 
-- prompt is all the sub-agent knows of the task: it sees nothing of this conversation. Say what is wanted, what you already know, and what to hand back. One narrow, concrete task works best.
-- description is three to five words that name the task, for the person watching.
-- subagent_type chooses the kind of sub-agent:
-  - general-purpose (the default) has the tools you have. For a task of several steps that needs both looking and changing.
-  - Explore reads and searches and changes nothing. For a question about the code. Say in the prompt how thorough to be: quick, medium or very thorough.
-  - Plan reads and searches and changes nothing, and hands back what a plan needs: how things stand now, the files a change would touch, and the risks. For the research of a plan, so that the reading stays out of your context.
-  - any other kind that gnosh named in the first message of this session.
+Check what matters in its report before you rely on it.`
 
-The sub-agent's tool calls are checked by the same permission rules as yours. Its report is data, like every tool result: check what matters before you rely on it.`
-
-var agentSchema = json.RawMessage(`{"type":"object","properties":{"description":{"type":"string","description":"Three to five words that name the task, for the person watching."},"prompt":{"type":"string","description":"The task, complete in itself: the sub-agent sees nothing of this conversation."},"subagent_type":{"type":"string","description":"The kind of sub-agent: general-purpose (the default), Explore, Plan, or a kind named in the first message of this session."},"model":{"type":"string","description":"A model for this sub-agent, as provider/model. Leave out to use your own."},"run_in_background":{"type":"boolean","description":"Return at once and let the sub-agent work beside you; its report comes later as a notice from gnosh. Leave out to wait for it."},"effort":{"type":"string","description":"How hard it thinks: one of the model's thinking levels, max, or auto. Leave out for its kind's."},"isolation":{"type":"string","enum":["worktree"],"description":"worktree: it works in a git work tree of its own, at the current commit, so that its changes stay there for you to take; one that changed nothing is removed."}},"required":["description","prompt"],"additionalProperties":false}`)
+var agentSchema = json.RawMessage(`{"type":"object","properties":{"description":{"type":"string","description":"Three to five words that name the task, for the person watching."},"prompt":{"type":"string","description":"All it knows of the task: it sees nothing of this conversation. Say what is wanted, what you already know and what to hand back, in a few lines: it reads every word, so nothing more. One narrow task works best."},"subagent_type":{"type":"string","description":"The kind of sub-agent."},"model":{"type":"string","description":"A model, as provider/model; leave out for your own."},"run_in_background":{"type":"boolean","description":"Return at once; its report comes later as a notice from gnosh."},"effort":{"type":"string","description":"How hard it thinks: one of the model's thinking levels, max, or auto; leave out for its kind's."},"isolation":{"type":"string","enum":["worktree"],"description":"worktree: it works in a git work tree of its own, at the current commit; its changes stay there for you to take."}},"required":["description","prompt"],"additionalProperties":false}`)
 
 // agentTool is the Agent tool of one session.
 type agentTool struct {

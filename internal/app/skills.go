@@ -61,14 +61,9 @@ import (
 // skillToolName is the name of the tool, which is Claude Code's.
 const skillToolName = "Skill"
 
-const skillDescription = `Loads a skill: instructions the user keeps for one kind of task. The skills there are were named in the first message of this session, each with what it is for. When the task in front of you matches one, call this tool with its name before you start on the task, then do what its text says: it is the user's own way of doing that kind of work, and it comes before your habits.
+const skillDescription = `Loads a skill, by its listed name: the user's own instructions for one kind of task, which come before your habits. Never guess what a skill says. Its text stays in the conversation: load it once.`
 
-- skill: the name, as it was listed.
-- args: optional. What the skill is to be told for this run, such as an issue number or a file, as one string.
-
-The result is the skill's text, which stays in the conversation: load a skill once, not before every step. Do not call this tool with a name that was not listed, and do not guess what a skill would say.`
-
-var skillSchema = json.RawMessage(`{"type":"object","properties":{"skill":{"type":"string","description":"The skill's name, as listed in the first message of this session."},"args":{"type":"string","description":"Optional: what the skill is to be told for this run, as one string."}},"required":["skill"],"additionalProperties":false}`)
+var skillSchema = json.RawMessage(`{"type":"object","properties":{"skill":{"type":"string","description":"The skill's name, as listed."},"args":{"type":"string","description":"Optional: what the skill is to be told for this run, such as an issue number or a file, as one string."}},"required":["skill"],"additionalProperties":false}`)
 
 // ownDir and theirDir are the folders of a project, or of a person's
 // home, that definitions are read from: gnosh's own first.

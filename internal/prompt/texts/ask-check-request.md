@@ -1,4 +1,4 @@
-The user's messages that are still open:
+The user's open messages:
 [[{{asks}}]][[{{no_asks?}}(none)]]
 
 What runs beside the conversation, and goes on by itself:

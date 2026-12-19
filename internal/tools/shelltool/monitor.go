@@ -174,20 +174,17 @@ func (m *Manager) monitorArgs(raw json.RawMessage) (bashArgs, error) {
 
 // monitorSpec describes the Monitor tool to the model.
 func (m *Manager) monitorSpec() core.ToolSpec {
-	text := fmt.Sprintf(`Runs a command in the background and passes on what it prints as it comes: each line reaches you as a notice from gnosh, a few lines at a time, while you work or wait. Use it to watch for something: a line in a log, the end of each test, a server that is up.
+	text := fmt.Sprintf(`Runs a command in the background and passes on each line it prints, a few at a time, as notices from gnosh while you work or wait.
 
-- Every line it prints is something you must read, so make it print only what you need: filter with grep --line-buffered (tail -f app.log | grep --line-buffered -E 'ERROR|ready'), or write a loop that checks for a change and prints one line when it sees it.
-- It runs until the command ends, %[1]s stops it, or %[2]s milliseconds pass: %[3]d by default, at most %[4]d.
-- When the command ends you are told how, after its last lines.
-- To be told only that a command ended, use %[5]s with %[6]s instead.
-- The command is allowed or refused exactly as the same command in %[5]s would be.`,
-		StopName, argTimeoutMs, monitorDefault.Milliseconds(), monitorMost.Milliseconds(), BashName, argBackground)
+- Every line is something you must read: make it print only what you need, as tail -f app.log | grep --line-buffered -E 'ERROR|ready' does, or a loop that prints one line when it sees a change.
+- To be told only that a command ended, use %s with %s instead.`,
+		BashName, argBackground)
 	return core.ToolSpec{
 		Name:        MonitorName,
 		Description: text,
 		InputSchema: schema([]string{argDescription, argCommand},
-			param{argDescription, "string", "What it watches for, in a few plain words, for the person watching and for each notice."},
-			param{argCommand, "string", "The shell command whose output to watch, exactly as you would type it."},
+			param{argDescription, "string", "What it watches for, in a few plain words, for the person watching and each notice."},
+			param{argCommand, "string", "The shell command whose output to watch."},
 			param{argTimeoutMs, "number", fmt.Sprintf("How long it may run, in milliseconds. Default %d, at most %d.", monitorDefault.Milliseconds(), monitorMost.Milliseconds())},
 		),
 	}

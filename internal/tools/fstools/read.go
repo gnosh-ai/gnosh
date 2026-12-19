@@ -25,27 +25,23 @@ type readTool struct {
 
 func (t *readTool) props() []prop {
 	return []prop{
-		{name: "file_path", kind: "string", desc: "Path of the file to read. Absolute is best; a relative path is taken from the working directory."},
-		{name: "offset", kind: "integer", desc: "Line number to start at; the first line is 1. Leave out to start at the top."},
-		{name: "limit", kind: "integer", desc: fmt.Sprintf("How many lines to read. Leave out for the first %d.", t.opts.ReadDefaultLines)},
-		{name: "pages", kind: "string", desc: fmt.Sprintf("For a PDF: the pages to read, such as \"3\" or \"1-5\", at most %d a call. Needed for a PDF of more than %d pages.", pdfCallMost, pdfWholeMost)},
-		{name: "allow_large", kind: "boolean", desc: "Read the whole file, or a long part of it, in one call, past the usual limits, as far as the context has room for. Only when all of it is needed."},
+		{name: "file_path", kind: "string", desc: "Path of the file; absolute is best."},
+		{name: "offset", kind: "integer", desc: "Line to start at, from 1."},
+		{name: "limit", kind: "integer", desc: "How many lines to read."},
+		{name: "pages", kind: "string", desc: fmt.Sprintf("PDF pages to read, such as \"3\" or \"1-5\", at most %d a call; needed past %d pages.", pdfCallMost, pdfWholeMost)},
+		{name: "allow_large", kind: "boolean", desc: "Read past the usual limits, as far as the context has room. Only when you need all of it."},
 	}
 }
 
 // Spec tells the model what Read does.
 func (t *readTool) Spec() core.ToolSpec {
 	o := t.opts
-	desc := fmt.Sprintf(`Reads a file and returns its text with line numbers.
+	desc := fmt.Sprintf(`Reads a file. Each line comes back as its number, a tab, then the line; the number and the tab are not in the file, so leave them out of what you send %[1]s or %[2]s.
 
-Each line comes back as its number, a tab, then the line. The number and the tab are not in the file: leave them out of anything you pass to %[1]s.
+One call shows at most %[3]d lines (or limit) and %[4]d bytes; a line over %[5]d characters is cut. For a large file, find what you need with %[6]s first.
 
-One call shows at most %[2]d lines (or the limit you give) and at most %[3]d bytes of text. When the file has more, a note at the end says so and gives the offset to continue from. A line longer than %[4]d characters is cut and marked. For a large file, read the part you need with offset and limit, or find it first with %[5]s.
-
-PNG, JPEG, GIF and WebP images come back as pictures, a large one shrunk to fit what a model is shown. A PDF comes back as its text, page by page: one of more than %[7]d pages is read with pages, at most %[8]d at a time. A Jupyter notebook (.ipynb) comes back as its cells, each with its id, and their outputs; change a cell with %[9]s. A directory or a binary file is not read: the result says what it is. An empty file and an offset past the end give a short notice, not an error.
-
-%[1]s and %[6]s only change what this session has been shown, so read a file before changing it.`,
-		o.EditName, o.ReadDefaultLines, o.ReadMaxBytes, o.ReadMaxLineChars, o.GrepName, o.WriteName, pdfWholeMost, pdfCallMost, o.NotebookEditName)
+An image comes back as a picture, a PDF as its text, a notebook as its cells with their ids and outputs.`,
+		o.EditName, o.WriteName, o.ReadDefaultLines, o.ReadMaxBytes, o.ReadMaxLineChars, o.GrepName)
 	return core.ToolSpec{
 		Name:        o.ReadName,
 		Description: desc,

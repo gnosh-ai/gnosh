@@ -42,10 +42,9 @@ func (l *live) resourceTools() []core.Tool {
 // Spec says what the model is told about the tool.
 func (t *listResourcesTool) Spec() core.ToolSpec {
 	return core.ToolSpec{
-		Name: listResourcesName,
-		Description: "Lists the resources the connected MCP servers offer: data a server makes readable by a URI, such as documents, records or files. " +
-			"Each line gives the server, the URI, the resource's name and what it is. Read one with " + readResourceName + ".",
-		InputSchema: json.RawMessage(`{"type":"object","properties":{"server":{"type":"string","description":"The name of the one MCP server whose resources to list. Leave it out for every server's."}},"additionalProperties":false}`),
+		Name:        listResourcesName,
+		Description: "Lists the resources the connected MCP servers offer: data a server makes readable by a URI, such as documents, records or files. Read one with " + readResourceName + ".",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"server":{"type":"string","description":"Only this MCP server's; leave it out for every server's."}},"additionalProperties":false}`),
 	}
 }
 
@@ -109,8 +108,8 @@ func (t *listResourcesTool) Run(ctx context.Context, call core.ToolCall, env *co
 func (t *readResourceTool) Spec() core.ToolSpec {
 	return core.ToolSpec{
 		Name:        readResourceName,
-		Description: "Reads one resource of a connected MCP server by its URI, as " + listResourcesName + " lists it, and returns what it holds.",
-		InputSchema: json.RawMessage(`{"type":"object","properties":{"server":{"type":"string","description":"The name of the MCP server the resource is on."},"uri":{"type":"string","description":"The resource's URI."}},"required":["server","uri"],"additionalProperties":false}`),
+		Description: "Reads one resource of a connected MCP server by its URI, as " + listResourcesName + " lists it.",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"server":{"type":"string","description":"The MCP server the resource is on."},"uri":{"type":"string","description":"The resource's URI."}},"required":["server","uri"],"additionalProperties":false}`),
 	}
 }
 

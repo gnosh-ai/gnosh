@@ -134,32 +134,37 @@ func TestEveryNameIsUsed(t *testing.T) {
 // The whole was given 76 more on 18 December 2026, for the core's line that
 // a question is answered first and then looked into (spec/DECISIONS.md item
 // 458).
+//
+// Later on 18 December 2026 every text was cut to Jae's rule, as short as
+// it can be and still do its job (doc.go, "Writing a text"; spec/DECISIONS.md
+// item 459), and every budget here was lowered to what its text came to: a
+// text that grows says why in the same change.
 const (
-	budgetCore   = 1200 // the fixed core, security rule included
-	budgetMemory = 1685 // the part about mem
-	budgetSystem = 2901 // every part gnosh writes, all at once
+	budgetCore   = 664  // the fixed core, security rule included
+	budgetMemory = 1625 // the part about mem
+	budgetSystem = 2539 // every part gnosh writes, all at once
 	budgetLine   = 180  // any line, before its values
 	budgetGuide  = 450  // a page of gnosh's guide to itself: a second or two of reading
 
 	// The full text about mem has no figure it was cut to: its budget is
 	// what it comes to, so that it cannot grow unnoticed either. With it
 	// in place of the lean text, the whole may be that much larger.
-	budgetMemoryFull = 1941
+	budgetMemoryFull = 1881
 	budgetSystemFull = budgetSystem - budgetMemory + budgetMemoryFull
 )
 
 // budgets holds the texts that have a budget of their own.
 var budgets = map[string]int{
-	textCore:          1100,
-	textSecurity:      100,
-	textNoTools:       30,
+	textCore:          589,
+	textSecurity:      75,
+	textNoTools:       21,
 	textMemory:        budgetMemory,
 	textMemoryFull:    budgetMemoryFull,
-	textGno:           130,
-	textDeliver:       270,
-	textEnvironment:   240, // (two wordings of its first line, one printed)
-	textMissingResult: 200,
-	textMemLine:       75,
+	textGno:           96,
+	textDeliver:       134,
+	textEnvironment:   215, // (two wordings of its first line, one printed)
+	textMissingResult: 199,
+	textMemLine:       70,
 	// (Grew by the sentence that a prompt which only asks something is
 	// answered and is not the word to go on, 8 December 2026, and lost it
 	// again on 12 December, when the check of the person's messages took
@@ -167,14 +172,14 @@ var budgets = map[string]int{
 	// by the todos under the one in hand, named with their titles, item
 	// 440: the work it all serves is in front of the model at every
 	// prompt.)
-	textFrameLine:   115,
-	textSummary:     220,
-	textSummaryPart: 220,
-	textSummaryFrom: 220,
+	textFrameLine:   109,
+	textSummary:     215,
+	textSummaryPart: 189,
+	textSummaryFrom: 215,
 	// (Both grew by the line that an indented "the user:" is never the
 	// user's word: the side-request review of 2026-11-19.)
-	textCloseReview: 820,
-	textGoalJudge:   560,
+	textCloseReview: 707,
+	textGoalJudge:   478,
 	// (The check of the person's open messages, one request for all that a
 	// turn touched, on the side requests' own slot: four verdicts where the
 	// goal judge has two. 12 December 2026. Grew on 15 December by the
@@ -194,24 +199,24 @@ var budgets = map[string]int{
 	// by a small model, all 32 came out as wanted: six that waited on
 	// nothing not done, four on the job, schedule or download that runs,
 	// three on the user, and the rest as before.)
-	textAskCheck: 1040,
+	textAskCheck: 957,
 	// (Sent with every look, on the side requests' own slot, where a
 	// server that keeps it reads it once. Grew by the session that only
 	// waits: 8 December 2026. On 13 December its own "next" gave way to
 	// a guess of the time left, the clock now timing the looks: item
 	// 438.)
-	textPaceCheck: 410,
+	textPaceCheck: 324,
 	// (Told at most a few times in a long turn: plan the work for time,
 	// item 439.)
-	textPlanNote:       290,
-	textCloseRequest:   190, // with the counts of what a long todo leaves out
-	textGoalRequest:    80,
-	textNamer:          110,
-	textCoreAnyRole:    60,
-	textStyleProactive: 180,
-	textStyleConcise:   180,
-	textStyleExplain:   220,
-	textStyleLearning:  320,
+	textPlanNote:       260,
+	textCloseRequest:   184, // with the counts of what a long todo leaves out
+	textGoalRequest:    64,
+	textNamer:          92,
+	textCoreAnyRole:    33,
+	textStyleProactive: 135,
+	textStyleConcise:   130,
+	textStyleExplain:   167,
+	textStyleLearning:  259,
 	// (Grew by the line to check mem before working: the away turn of a
 	// session must not re-work a todo mem shows closed — the duplicate
 	// close of 2026-12-02. Grew again by the line that the grace window
@@ -226,13 +231,13 @@ var budgets = map[string]int{
 	// Grew on 13 December 2026 by what a wait leaves time for: what comes
 	// after it, a faster way, what it has printed so far — Jae: "why was
 	// it still just waiting on a job instead of doing useful thinking?")
-	textAway: 390,
+	textAway: 357,
 	// (With a question about gnosh itself, around the pages of its guide
 	// that answer it: item 449.)
-	textAbout: 200,
+	textAbout: 177,
 	// (Only in the system prompt of a sub-agent whose kind keeps a
 	// memory.)
-	textAgentMemory: 220,
+	textAgentMemory: 206,
 }
 
 func TestBudgets(t *testing.T) {
@@ -365,7 +370,10 @@ func TestCoreIsFixed(t *testing.T) {
 
 // TestCoreSaysWhatItMust ties the fixed core to the requirements it was
 // written from, by a word or two of each. The words are a tripwire, not a
-// proof: whoever changes the text reads the requirement first.
+// proof: whoever changes the text reads the requirement first. That a
+// background command's end is announced (TOOL-16) left the core on 18
+// December 2026: the results and the refusal that need it say it, and
+// shelltool's TestBackgroundEndIsToldWhereItActs holds them to it.
 func TestCoreSaysWhatItMust(t *testing.T) {
 	core := Builtin().Core()
 	must := map[string][]string{
@@ -377,7 +385,6 @@ func TestCoreSaysWhatItMust(t *testing.T) {
 		"file tools, and why (LOOP-103)":                        {"Read, Edit, Write, Grep, Glob", "keep track of what you have read"},
 		"search where a thing belongs (LOOP-103)":               {"Never search the whole disk", "ask the user"},
 		"a refusal says what to do next (TOOL-3)":               {"what to do next"},
-		"a background command's end is announced (TOOL-16)":     {"do not poll or sleep"},
 		"the data folder is never deleted (CFG-3)":              {"`.gnosh/`", "never delete or move it", "new subfolder"},
 		"no password in the conversation (TOOL-41)":             {"password", "masked prompt"},
 		"a claim is not a result (LM-43)":                       {"Never report a command you did not run"},

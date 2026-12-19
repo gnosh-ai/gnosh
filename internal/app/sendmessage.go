@@ -76,10 +76,9 @@ func (l *live) subagentsDir() string {
 // Spec says what the model is told about the tool.
 func (t *sendMessageTool) Spec() core.ToolSpec {
 	return core.ToolSpec{
-		Name: sendMessageName,
-		Description: "Gives a sub-agent you started, which has ended, more to do: it works on your message in the background with everything it knew from before, and its report comes to you as a notice from gnosh. " +
-			"to is its id, as its report gave it (agent id: ...). Explore and Plan sub-agents cannot be given more, nor one that was stopped or that worked in a work tree of its own; start a new one with Agent instead.",
-		InputSchema: json.RawMessage(`{"type":"object","properties":{"to":{"type":"string","description":"The sub-agent's id."},"message":{"type":"string","description":"What it is to do now, complete in itself as far as what it knew does not cover it."},"summary":{"type":"string","description":"Three to five words that say what it is doing now, for the person watching."}},"required":["to","message"],"additionalProperties":false}`),
+		Name:        sendMessageName,
+		Description: "Gives a sub-agent you started, which has ended, more to do: it works on your message in the background with everything it knew before, and its report comes as a notice from gnosh.",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"to":{"type":"string","description":"Its id, from the end of its report (agent id: ...)."},"message":{"type":"string","description":"What it is to do now; it knows only its own earlier work."},"summary":{"type":"string","description":"Three to five words that say what it is doing now, for the person watching."}},"required":["to","message"],"additionalProperties":false}`),
 	}
 }
 

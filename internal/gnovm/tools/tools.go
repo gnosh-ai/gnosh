@@ -27,9 +27,12 @@
 //	ts.Tools()                          // all four, for the main agent
 //	ts.Tool(gnovmtools.ListToolName)    // one, for an agent that only looks
 //
-// What a model reads is the earlier gnosh's, word for word: the tools'
-// names, their descriptions and their arguments', every result and every
-// error. The tools ask nobody for permission: each says what a call would do
+// What a model reads of the tools' names, their arguments' names and types,
+// their results and their errors is the earlier gnosh's, word for word. The
+// tools' descriptions, and some of their arguments', were shortened on
+// 18 December 2026 at Jae's word ("make all core prompts as short as
+// reasonable"); tools/audit/carried lists the earlier ones as dropped. The
+// tools ask nobody for permission: each says what a call would do
 // (core.Describer), and the harness decides; only deleting a VM is something
 // a person must be asked about. No call may run beside a gnovm_run call, so
 // none of the four says that it may run beside others, and nothing but its
@@ -71,33 +74,24 @@ const (
 // maxResult caps a result's text.
 const maxResult = 30_000
 
-const runDescription = `Run Go-shaped code in a Gno virtual machine (the GnoVM, gno.land's interpreter for its Go dialect) and see its value and output.
+const runDescription = `Run Go-shaped code in a Gno virtual machine and see what it prints and the value of a trailing expression. Gno is gno.land's Go dialect, without goroutines, reflection, os, net, sync, encoding/json or unsafe.
 
-- Input can be an expression ("len(s) * 2"), statements ("x := 3; x++"), declarations (func, type, var, const, with methods; in any order), imports, or a mix; a trailing expression's value is shown, and println and fmt.Println output is returned.
-- Packages you use (fmt, strings, strconv, sort, ...) are imported for you, and x = v or x := v on a new name declares it.
-- State stays between calls in the same VM, like a REPL. With no name you get your session's scratch VM; code with a package clause (package main + func main) runs as a whole program in a fresh VM, like go run.
-- Redeclaring a name in a VM is refused: assign with =, use a new name, or pass reset: true (memory-only VMs).
-- Gas: 1 gas is about 1 ns of work; a call that runs out of gas, memory or time is stopped and keeps nothing (the VM is as it was before the call).
-- Gno is Go without goroutines, reflection, os, net, sync, encoding/json or unsafe; there is the Gno standard library (strings, strconv, sort, math, time, regexp, bytes, unicode, encoding/hex|base64|csv, crypto/sha256, ...) and fmt, which formats as Go's does.`
+- Input may mix expressions, statements, declarations (in any order, methods too) and imports. Packages you use are imported for you; x = v on a new name declares it.
+- State stays between calls in a VM, like a REPL. With no name, code with a package clause (package main, func main) runs as a whole program in a fresh VM, like go run.
+- Redeclaring a name is refused: assign with =, use a new name, or pass reset: true.
+- A call that runs out of gas, memory or time keeps nothing.`
 
-const newDescription = `Make a named Gno VM, or change one's settings. Names: a lowercase letter, then up to 31 lowercase letters, digits, - or _. Name your session's scratch VM "scratch" to change its settings.
+const newDescription = `Make a named Gno VM, or change one's settings.`
 
-- memory_mb: memory cap, 1 to 64 (default 16); it can only grow.
-- gas: gas limit per call (default 1e9; 1 gas is about 1 ns).
-- ns_per_gas: this VM's nanoseconds per gas (default 1), for its time estimates and limits.
-- persist: keep the VM's state on disk across restarts of gnosh (default false); once on, it stays on.
-- pinned: never evict it from memory to make room for others.
-- description: what the VM is for, shown by gnovm_list.`
+const listDescription = `List this project's Gno VMs (settings, memory, gas, state), the host's memory and the packages a VM can import.`
 
-const listDescription = `List the Gno VMs of this project, with the host's memory, the VMs' memory budget and use, and each VM's settings, memory, gas used, journal size and state; and the packages a VM can import.`
-
-const dropDescription = `Evict a Gno VM from memory (action "evict": it keeps its state and is rebuilt when next used), or delete it and its saved state (action "delete": asks the user first).`
+const dropDescription = `Evict a Gno VM from memory, keeping its state, or delete it with its saved state (asks the user first).`
 
 // RunParams is gnovm_run's input.
 type RunParams struct {
 	Code  string  `json:"code" description:"The code to run."`
-	Name  string  `json:"name,omitempty" description:"The VM to run it in. Leave it out for your scratch VM, or, for code with a package clause, a fresh VM."`
-	Gas   float64 `json:"gas,omitempty" description:"Gas limit for this call (default the VM's, 1e9 = about 1 s of work)."`
+	Name  string  `json:"name,omitempty" description:"The VM to run it in; leave it out for your scratch VM."`
+	Gas   float64 `json:"gas,omitempty" description:"Gas limit for this call; 1e9 is about 1 s of work."`
 	Reset bool    `json:"reset,omitempty" description:"Start a memory-only VM over before running."`
 }
 
@@ -107,7 +101,7 @@ type NewParams struct {
 	MemoryMB    *float64 `json:"memory_mb,omitempty" description:"Memory cap in MB, 1 to 64; only grows."`
 	Gas         *float64 `json:"gas,omitempty" description:"Gas limit per call."`
 	NsPerGas    *float64 `json:"ns_per_gas,omitempty" description:"Nanoseconds per gas for this VM, 0.1 to 100."`
-	Persist     *bool    `json:"persist,omitempty" description:"Keep its state on disk across restarts."`
+	Persist     *bool    `json:"persist,omitempty" description:"Keep its state on disk across restarts; once on, it stays on."`
 	Pinned      *bool    `json:"pinned,omitempty" description:"Never evict it to make room."`
 	Description *string  `json:"description,omitempty" description:"What it is for."`
 }
@@ -118,7 +112,7 @@ type ListParams struct{}
 // DropParams is gnovm_drop's input.
 type DropParams struct {
 	Name   string `json:"name" description:"The VM."`
-	Action string `json:"action" description:"\"evict\" or \"delete\"." enum:"evict,delete"`
+	Action string `json:"action" enum:"evict,delete"`
 }
 
 // MemGoalsFunc is told the goals a call to mem changed, as the call's

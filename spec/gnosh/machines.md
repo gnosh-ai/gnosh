@@ -348,6 +348,13 @@ description, which is Jae's side's own]:
 - Gno is Go without goroutines, reflection, os, net, sync, encoding/json or
   unsafe; the Gno standard library and `fmt` are there.
 
+Since 18 December 2026 the description says this in fewer words, at Jae's
+word ("make all core prompts as short as reasonable"), and leaves some of
+it to the arguments' descriptions: that no name means the scratch VM
+(`name`), what gas is worth (`gas`: 1e9 is about 1 s of work) and that
+`reset` is for memory-only VMs. That the standard library and `fmt` are
+there is told by `gnovm_list` and by the refusal of an import a VM lacks.
+
 The tool description does not teach mem; the system prompt does (`mem.md`
 §14).
 
@@ -359,7 +366,7 @@ The tool description does not teach mem; the system prompt does (`mem.md`
 | `memory_mb` | number | no | Memory cap in MB, 1 to 64; only grows. |
 | `gas` | number | no | Gas limit per call. |
 | `ns_per_gas` | number | no | Nanoseconds per gas for this VM, 0.1 to 100. |
-| `persist` | boolean | no | Keep its state on disk across restarts. |
+| `persist` | boolean | no | Keep its state on disk across restarts; once on, it stays on. |
 | `pinned` | boolean | no | Never evict it to make room. |
 | `description` | string | no | What it is for. |
 
@@ -367,6 +374,13 @@ It makes the VM, or changes the given options of one that exists. Result:
 `Made VM tasks with memory_mb 16, gas 1G per call, 1 ns/gas, memory only.`
 or `VM tasks now has memory_mb 32, gas 1G per call, 1 ns/gas, persistent.`
 [K]
+
+Its description listed these settings with their defaults and gave the
+rule for a name; since 18 December 2026, at Jae's word, it is one sentence,
+"Make a named Gno VM, or change one's settings." What it no longer says is
+told when it matters: a name that breaks the rule, a smaller `memory_mb` and
+`persist` turned off are refused with the rule (`internal/gnovm/host.go`),
+and the result shows the defaults a VM was given.
 
 ### 9.3 `gnovm_list`
 
@@ -397,8 +411,9 @@ The last line is the attribution notice (§12) and must be there.
 its journal when next used. `delete` removes it and its saved state, and
 **asks the user first** through the harness's permission prompt (tool
 `gnovm_drop`, action `delete`, description "Delete Gno VM <name> and its
-saved state"). Refused by the user: "the user did not allow deleting VM
-<name>".
+saved state"). Refused by the user, the call does not run, and the harness
+says so in its own words; the earlier gnosh said "the user did not allow
+deleting VM <name>".
 
 ### 9.5 The result of `gnovm_run`, exactly
 

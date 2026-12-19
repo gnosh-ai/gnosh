@@ -6,4 +6,4 @@
 ```
 {{pr}}
 ```
-]]Where the user's own instructions say otherwise about this, theirs come first.
+]]If the user's own instructions say otherwise, theirs come first.

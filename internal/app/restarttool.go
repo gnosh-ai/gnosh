@@ -41,10 +41,10 @@ type restartTool struct{ l *live }
 func (t *restartTool) Spec() core.ToolSpec {
 	return core.ToolSpec{
 		Name: restartToolName,
-		Description: "Starts gnosh, the program you run in, again in this session, as the user's /restart does: the conversation, the permission mode and the model carry over, and a gnosh installed since this one started is the one that runs. " +
-			"Use it when the user asks you to restart yourself, or when gnosh itself must start again for the task to go on: a newer gnosh was installed, or a setting that takes effect only at a start was changed. It does not clear the conversation or stop anything else. " +
-			"The call ends this turn; gnosh starts again, tells you so, and the next turn goes on with the task. While work runs in the background, which a restart would stop, the restart waits instead: gnosh starts again by itself once that work has ended, and you go on meanwhile.",
-		InputSchema: json.RawMessage(`{"type":"object","properties":{"reason":{"type":"string","description":"Why gnosh starts again, in a few words, for the user."}},"additionalProperties":false}`),
+		Description: "Starts gnosh again in this session, as /restart does: the conversation, the permission mode and the model carry over, nothing running is stopped, and a gnosh installed since is the one that runs. " +
+			"Use it when the user asks you to restart yourself, or when the task needs gnosh started again: a newer gnosh was installed, or a setting read only at start changed. " +
+			"The call ends this turn; the next goes on with the task.",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"reason":{"type":"string","description":"Why, in a few words, for the user."}},"additionalProperties":false}`),
 	}
 }
 

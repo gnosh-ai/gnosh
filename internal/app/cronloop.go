@@ -180,10 +180,9 @@ type wakeTool struct{ l *live }
 
 func (t *wakeTool) Spec() core.ToolSpec {
 	return core.ToolSpec{
-		Name: scheduleWakeupName,
-		Description: "In a self-paced /loop, schedules the loop's next run, once this run's work is done: delaySeconds from 60 to 3600, short while something is about to change and long when nothing is pending, with a one-line reason. " +
-			"With stop true it ends the loop instead, when the task is finished. Outside a self-paced /loop it does nothing.",
-		InputSchema: json.RawMessage(`{"type":"object","properties":{"delaySeconds":{"type":"number","description":"Seconds until the next run, from 60 to 3600."},"reason":{"type":"string","description":"Why that delay, in one line."},"prompt":{"type":"string","description":"The loop's prompt, as it was given; it may be left out."},"stop":{"type":"boolean","description":"End the loop: the task is done."}},"additionalProperties":false}`),
+		Name:        scheduleWakeupName,
+		Description: "In a self-paced /loop, schedules the loop's next run once this run's work is done, or with stop true ends the loop.",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"delaySeconds":{"type":"number","description":"Seconds until the next run, from 60 to 3600: short while something is about to change, long when nothing is pending."},"reason":{"type":"string","description":"Why that delay, in one line."},"prompt":{"type":"string","description":"The loop's prompt, as given; it may be left out."},"stop":{"type":"boolean","description":"End the loop: the task is done."}},"additionalProperties":false}`),
 	}
 }
 

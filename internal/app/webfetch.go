@@ -31,18 +31,9 @@ const webFetchName = "WebFetch"
 // with offset.
 const webFetchMaxChars = 100_000
 
-const webFetchDescription = `Fetches a page from the web and answers a request about it.
+const webFetchDescription = `Fetches a web page and answers your prompt about it: a smaller model reads the page, and you get its answer, not the page. So ask for exactly what you need (a command, a function's signature, the steps of a procedure, whether it says something); the answer may leave out what you did not ask for. A page fetched again soon comes from a cache.`
 
-The page is turned into Markdown, and a separate, smaller model reads it with your request and answers; you get that answer, not the raw page, so say exactly what you need from it (a command, a function's signature, the steps of a procedure, whether it says something). The answer may leave out what you did not ask for.
-
-- url: http or https, on the open web. http is upgraded to https. A host on this machine or on a private network (localhost, a name without a dot, 192.168.x.x and the like) is refused: use curl through Bash for those.
-- A redirect to another host is not followed: the result says where it leads, and you can fetch that address yourself.
-- At most 100,000 characters of a page are read in one call; the result says how much is left, and offset reads on from there.
-- A page is kept for a while, so asking again about the same page soon fetches nothing new.
-- What is not text (a picture, a PDF, an archive) is saved to a file, and the result says where: Read shows a picture.
-- Each fetch asks the user first, unless they have allowed the site.`
-
-var webFetchSchema = json.RawMessage(`{"type":"object","properties":{"url":{"type":"string","description":"The page's address: http or https, on the open web."},"prompt":{"type":"string","description":"What you need from the page."},"offset":{"type":"integer","minimum":0,"description":"How many characters of the page to skip, to read on in a long page."}},"required":["url","prompt"],"additionalProperties":false}`)
+var webFetchSchema = json.RawMessage(`{"type":"object","properties":{"url":{"type":"string","description":"The page's address: http or https, on the open web."},"prompt":{"type":"string","description":"What you need from the page."},"offset":{"type":"integer","minimum":0,"description":"Characters to skip, to read on in a long page."}},"required":["url","prompt"],"additionalProperties":false}`)
 
 // webFetchSystem is what the small model is told when it reads a page.
 const webFetchSystem = `You read one web page for another model and answer its request from what the page says, and from nothing else. Where exact text matters (code, commands, names, numbers, quotations), give it exactly as the page has it. If the page does not say what was asked, say so plainly, and say what it is about instead. Be brief: the answer goes to a model that will act on it.`

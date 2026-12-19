@@ -221,19 +221,17 @@ type writeTool struct {
 
 func (t *writeTool) props() []prop {
 	return []prop{
-		{name: "file_path", kind: "string", desc: "Path of the file to write. Absolute is best; a relative path is taken from the working directory."},
-		{name: "content", kind: "string", desc: "Everything the file is to hold. It replaces whatever the file held before."},
+		{name: "file_path", kind: "string", desc: "Path of the file; absolute is best."},
+		{name: "content", kind: "string", desc: "Everything the file is to hold."},
 	}
 }
 
 // Spec tells the model what Write does.
 func (t *writeTool) Spec() core.ToolSpec {
 	o := t.opts
-	desc := fmt.Sprintf(`Writes a whole file: makes a new one, or replaces everything in one that exists.
+	desc := fmt.Sprintf(`Writes a whole file: makes it, or replaces everything in it. Missing directories are made. An existing file must have been read whole with %[1]s.
 
-The content you give becomes the file, byte for byte; nothing of the old content is kept. Missing directories on the way are made. A replaced file keeps its permissions.
-
-A file that already exists and is not empty must have been shown in full by %[1]s in this session, and must not have changed on disk since, or the call is refused and nothing is written. To change part of a file use %[2]s: it sends less and cannot drop lines by accident.`,
+To change part of a file, use %[2]s: it sends less and cannot drop lines by accident.`,
 		o.ReadName, o.EditName)
 	return core.ToolSpec{
 		Name:        o.WriteName,

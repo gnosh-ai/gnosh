@@ -26,10 +26,10 @@
 // about mem, and the size of its fixed prompt was one of the measured
 // reasons it ran 1.3 to 4 times slower than it had to. So:
 //
-//   - The system prompt is small. The fixed core is about 750 tokens and
-//     the part about mem just under 1,500; with every part on, what gnosh
-//     writes comes to about 2,600 (about 2,900 with the fuller of the two
-//     texts about mem). The tests hold these as budgets.
+//   - The system prompt is small. The fixed core is about 660 tokens with
+//     its security line and the part about mem about 1,600; with every
+//     part on, what gnosh writes comes to about 2,500 (about 2,800 with the
+//     fuller of the two texts about mem). The tests hold these as budgets.
 //   - The system prompt is fixed. Nothing in it is a date, a directory, a
 //     model's name or a session's id. What differs from session to session
 //     goes with the first prompt instead (Environment).
@@ -75,14 +75,14 @@
 //     describing, send calls that do not depend on each other in one reply
 //     (each reply is a round trip of seconds to minutes), use the file
 //     tools on files and why, look for a thing where it belongs and never
-//     across the whole disk, read a refusal and do what it says, do not
-//     poll for a background command whose end will be announced, never
+//     across the whole disk, read a refusal and do what it says, never
 //     delete gnosh's data folder, never ask for a password in the
-//     conversation, check before claiming, and say plainly what was done
-//     and what was not. It is short rules, one to a line, written for a
-//     model of 27 billion parameters to follow; where the reason for a
-//     rule is what makes it stick (the file tools keep track of what was
-//     read), the rule gives it.
+//     conversation, check before claiming, answer a question first from
+//     what is known and look into it after (item 458), and say plainly
+//     what was done and what was not. It is short rules, one to a line,
+//     written for a model of 27 billion parameters to follow; where the
+//     reason for a rule is what makes it stick (the file tools keep track
+//     of what was read), the rule gives it.
 //
 //   - security is a file of its own so that it can be replaced alone. The
 //     rule is Jae's: security work is offered and done, "someone could
@@ -225,7 +225,7 @@
 //   - open-asks (inside MemLine) follows its words while messages the
 //     person typed earlier are still open in mem: each by its todo, in
 //     their words, oldest first, with what the check last found of it;
-//     their newest message comes first. A pop removes what they said from
+//     the message they just typed comes first. A pop removes what they said from
 //     the model's view, and a message gnosh filed in mem is not lost with
 //     it (spec/DECISIONS.md item 435).
 //   - frame-line (FrameLine) follows it while the session stands in a
@@ -527,6 +527,21 @@
 // words, for each name. Wrap is the marker it then puts around the result.
 //
 // # Writing a text
+//
+// Every text, and every tool's description, is as short as it can be and
+// still do its job. Jae, 18 December 2026: "make all core prompts as short
+// as reasonable; make sure it captures what it needs to say, examples when
+// necessary, but nothing more ... this is to reduce token reads without
+// sacrificing effectiveness. explitives when reasonable. and this itself
+// also as a rule." So: one rule to a line, said once, in the text or the
+// tool description the model reads when it matters; an example only where
+// a model gets the form wrong without one; a reason only where it makes
+// the rule stick; and an expletive where one word of emphasis does the
+// work of a sentence, in words only a model reads. A change is read by one
+// reviewer who argues it is still too long and another who argues it lost
+// a behavior, and is tried on a model, old words against new, before it
+// lands (spec/DECISIONS.md item 459). The budgets in texts_test.go hold
+// what came of it.
 //
 // A text is plain words, with three things that are not:
 //

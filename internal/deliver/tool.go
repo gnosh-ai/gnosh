@@ -51,22 +51,20 @@ type tool struct {
 // Spec is what the model is told about the tool. The words are the same in
 // every session, whatever is declared and wherever files are served.
 func (t *tool) Spec() core.ToolSpec {
-	text := fmt.Sprintf(`Records a deliverable: the thing the user asked you to produce, such as a rendered video, a generated report or file, or a page you published. The user is usually on another machine and does not follow your tool calls. What you record here is shown to them, apart from the files you merely changed, and stays listed.
+	text := fmt.Sprintf(`Records a deliverable the user asked for; their screen lists it.
 
-- Call it with %[1]s alone before you start on the thing. That claims it: the user sees it as pending.
-- Call it again with the same %[1]s and a %[2]s once the thing exists. The target is the file's path, or an address that begins http:// or https://. A file must exist: one that is not there is refused and nothing is recorded.
-- With %[3]s, the file is on a declared machine. Its path is read there (one that does not begin with a slash, from the account's home directory), and the file is copied back to this machine when it is at most %[4]s.
-- The same label again takes the place of the entry before, so use one label for one thing, and the same label for a newer version of it. Letter case and extra blanks do not make a label a different one.
-
-The result says what was recorded and, when gnosh serves the file, the URL to give the user.`,
+- %[1]s alone, before you start, claims it: they see it as pending.
+- The same %[1]s with a %[2]s delivers it: a file's path, or an address that begins http:// or https://. A file must exist.
+- With %[3]s, the path is read on that declared machine (a relative one from its home directory), and the file is copied back here when it is at most %[4]s.
+- A label again replaces its entry: one label per thing, and the same label for a newer version.`,
 		argLabel, argTarget, argHost, size(t.j.p.opts.MaxCopyBytes))
 	return core.ToolSpec{
 		Name:        app.DeliverToolName,
 		Description: text,
 		InputSchema: json.RawMessage(`{"type":"object","properties":{` +
-			`"label":{"type":"string","description":"A short, stable name for the deliverable, such as \"demo video\": at most ` + strconv.Itoa(maxLabel) + ` characters."},` +
-			`"target":{"type":"string","description":"The file's path, or an address that begins http:// or https://. Leave it out to claim the deliverable before it exists."},` +
-			`"host":{"type":"string","description":"The name of the declared machine the file is on. Leave it out for a file on this machine."}` +
+			`"label":{"type":"string","description":"A short, stable name, such as \"demo video\": at most ` + strconv.Itoa(maxLabel) + ` characters."},` +
+			`"target":{"type":"string","description":"The file's path or the address."},` +
+			`"host":{"type":"string","description":"The declared machine the file is on; leave it out for this one."}` +
 			`},"required":["label"],"additionalProperties":false}`),
 	}
 }

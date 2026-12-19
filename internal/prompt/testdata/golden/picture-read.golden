@@ -1,6 +1,6 @@
 === over ssh, where a delivered picture opens on the person's machine ===
-<gnosh>The user does not see a picture you read. To show them one, call Deliver with a label and its path as the target: when the turn ends it is sent to their own machine and opens there. For that nothing has to be put on a server or published anywhere.</gnosh>
+<gnosh>The user does not see a picture you read. To show them one, call Deliver with a label and its path as the target: when the turn ends it is sent to their own machine and opens there; no server or upload is needed.</gnosh>
 
 === elsewhere ===
-<gnosh>The user does not see a picture you read. To show them one, call Deliver with a label and its path as the target. For that nothing has to be put on a server or published anywhere.</gnosh>
+<gnosh>The user does not see a picture you read. To show them one, call Deliver with a label and its path as the target; no server or upload is needed.</gnosh>
 

@@ -24,8 +24,8 @@ type globTool struct {
 
 func (t *globTool) props() []prop {
 	return []prop{
-		{name: "pattern", kind: "string", desc: "The pattern file paths must match, such as **/*.go, src/**/*.ts or *.{json,yaml}."},
-		{name: "path", kind: "string", desc: "The directory to search in. Leave out for the working directory."},
+		{name: "pattern", kind: "string", desc: "The glob pattern."},
+		{name: "path", kind: "string", desc: "Directory to search; default the working directory."},
 	}
 }
 
@@ -36,18 +36,16 @@ func (t *globTool) Spec() core.ToolSpec {
 	if o.GlobNoIgnore {
 		rules = append(rules, "Files that .gitignore rules leave out are listed too.")
 	} else {
-		rules = append(rules, "Files that .gitignore rules leave out are not listed, unless the pattern spells out their names: .env, **/.env and dist/app.js find those files, and a directory named in path or in the pattern is searched, whatever the rules say.")
+		rules = append(rules, "Files that .gitignore rules leave out are not listed unless path or the pattern names them (.env, **/.env, dist/app.js).")
 	}
 	if o.GlobSkipHidden {
 		rules = append(rules, "Names that start with a dot are passed over.")
 	} else {
 		rules = append(rules, "Names that start with a dot are listed like any other.")
 	}
-	desc := fmt.Sprintf(`Finds files by the pattern of their paths.
+	desc := fmt.Sprintf(`Finds files whose paths below the search directory match a glob pattern: *.go only at its top, **/*.go at any depth. Letter case matters.
 
-In a pattern, * stands for any run of characters inside one name, ? for one character, [abc] for one of a set, and {a,b} for either of two spellings. ** as a whole path segment stands for any number of directories. The pattern is matched against each file's path below the search directory, so *.go finds Go files in that directory only and **/*.go finds them at any depth. Letter case matters.
-
-The result is the full paths of the files that match, most recently changed first, %[1]d at most; a note says when there were more. Only files are listed, never directories. Nothing inside a .git directory is listed, and directories reached through symbolic links are not entered. %[2]s
+Lists the full paths of matching files (never directories), most recently changed first, %[1]d at most. Nothing in a .git directory is listed. %[2]s
 
 To search inside files, use %[3]s.`,
 		o.GlobMaxResults, strings.Join(rules, " "), o.GrepName)

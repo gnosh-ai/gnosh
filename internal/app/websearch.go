@@ -35,12 +35,9 @@ const (
 	webSearchResultsExtended = 20
 )
 
-const webSearchDescription = `Searches the web and returns the results' titles and addresses, each with a line of what it says. Read a page you want with WebFetch.
-- query: what to look for, in a few words.
-- allowed_domains: only results from these hosts (and their subdomains); blocked_domains: never results from these. Not both at once.
-- mode: "standard" for the first results, "extended" (the default) for more.`
+const webSearchDescription = `Searches the web and returns the results' titles and addresses, each with a line of what it says. Read a page you want with WebFetch.`
 
-var webSearchSchema = json.RawMessage(`{"type":"object","properties":{"query":{"type":"string","description":"What to look for."},"allowed_domains":{"type":"array","items":{"type":"string"},"description":"Only results from these hosts."},"blocked_domains":{"type":"array","items":{"type":"string"},"description":"Never results from these hosts."},"mode":{"type":"string","enum":["standard","extended"],"description":"standard for fewer results, extended (the default) for more."}},"required":["query"],"additionalProperties":false}`)
+var webSearchSchema = json.RawMessage(`{"type":"object","properties":{"query":{"type":"string","description":"What to look for, in a few words."},"allowed_domains":{"type":"array","items":{"type":"string"},"description":"Only results from these hosts and their subdomains."},"blocked_domains":{"type":"array","items":{"type":"string"},"description":"Never results from these hosts."},"mode":{"type":"string","enum":["standard","extended"],"description":"standard for fewer results, extended (the default) for more."}},"required":["query"],"additionalProperties":false}`)
 
 // webSearchMaxQuery is the longest query a search takes, and all of it
 // is shown when the person is asked.
