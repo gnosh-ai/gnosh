@@ -369,6 +369,13 @@ func (v *sideView) input(ev term.Event) bool {
 	case term.Resize:
 		v.cols, v.rows = ev.Cols, ev.Rows
 		_ = v.p.Resize(ev.Cols, ev.Rows)
+		if ev.Rows != v.want {
+			// tmux shares a window's new rows among its panes, the strip's
+			// among them: it asks again for the rows it wants (on the
+			// machine at home, after a resize, the closed bar stood two
+			// rows tall, the second blank).
+			v.resize(v.want)
+		}
 		v.draw()
 	case term.Key:
 		switch {

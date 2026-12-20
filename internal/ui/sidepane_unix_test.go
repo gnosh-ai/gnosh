@@ -256,5 +256,17 @@ func TestTheBarsClockAndGlint(t *testing.T) {
 	}
 }
 
+// A resize of the window that gives the strip rows it did not ask for (tmux
+// shares a window's new rows among its panes) is undone: the strip asks
+// again for the rows it wants, one closed.
+func TestTheBarKeepsItsRows(t *testing.T) {
+	g := newStripRig(t, 100, sideFile{Owner: 4242, Pane: "%7"})
+	g.scr.Resize(100, 2)
+	g.v.input(term.Resize{Cols: 100, Rows: 2})
+	if len(g.asked) != 1 || g.asked[0] != 1 || g.v.rows != 1 {
+		t.Errorf("after the window gave the closed bar two rows, it asked for %v and has %d", g.asked, g.v.rows)
+	}
+}
+
 // demoItem is a delivered artifact, for the bar's tests.
 var demoItem = app.Deliverable{Label: "demo video", Path: "/home/jae/out/demo.mp4", URL: "http://127.0.0.1:7777/tok/demo.mp4"}
