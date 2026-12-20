@@ -45,7 +45,9 @@ var holdLookups = map[string]bool{
 // counted as a working one, so that a read runs wherever it reads:
 //
 //   - Read, Grep, Glob and LSP, on files that are not one of those a
-//     credential is kept in (looksSecret);
+//     credential is kept in (looksSecret), and with no read that goes down
+//     a folder holding one of them (holdsSecret: grep -r of the home
+//     folder);
 //   - a Bash command the engine finds read-only, in the foreground (one in
 //     the background ends after the call, and its news starts a turn of
 //     its own), and reaching nothing on the network (network.go);
@@ -105,8 +107,64 @@ func (e *Engine) Looks(agent, dir, tool string, call core.ToolCall, action core.
 				break
 			}
 		}
+		for _, t := range v.downTrees(canon, req) {
+			if look.Secret == "" && v.holdsSecret(t) {
+				look.Secret, look.Only = t, false
+			}
+		}
 	}
 	return look
+}
+
+// downTrees are the folders a call reads with all that is in them: Grep's,
+// and those a command that goes down hands its folders to (grep -r, rg:
+// readsDown), read from where the line may be.
+func (e *Engine) downTrees(canon string, req *request) []string {
+	if canon == toolGrep {
+		return req.reads
+	}
+	v := req.view
+	if v == nil {
+		return nil
+	}
+	var out []string
+	for _, u := range v.units {
+		down, here := readsDown(u.cmd.words)
+		if !down {
+			continue
+		}
+		trees := facts(u.cmd.words).reads
+		if here && len(trees) == 0 {
+			trees = []word{litOf(".")}
+		}
+		for _, t := range trees {
+			if abs, _, ok := e.absAll(t, v.pwds); ok {
+				out = append(out, abs...)
+			}
+		}
+	}
+	return out
+}
+
+// holdsSecret reports whether the cleaned absolute folder p holds a place
+// looksSecret counts below the home directory, or one of gnosh's own
+// secrets: grep -r of the home folder reads ~/.ssh's keys.
+func (e *Engine) holdsSecret(p string) bool {
+	k := guardPath(p)
+	for _, s := range e.secrets {
+		if inside(k, s) {
+			return true
+		}
+	}
+	if e.home == "" {
+		return false
+	}
+	for _, f := range append(append([]string(nil), secretFolders...), secretFiles...) {
+		if inside(k, guardPath(path.Join(e.home, f))) {
+			return true
+		}
+	}
+	return false
 }
 
 // inBackground reports whether a shell call asks to run in the background.

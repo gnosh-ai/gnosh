@@ -480,6 +480,10 @@ func TestOnlyReadsIsAShortList(t *testing.T) {
 		"cat .env":                       onlyReads(e, "cat .env"),
 		"Read of the inbox's trust list": read("Read", "file_path", "/home/u/.local/share/gnosh/inbox/trusted"),
 		"Read of a key's .pem":           read("Read", "file_path", "/proj/tls/server.pem"),
+		"grep -r of the home folder":     onlyReads(e, "grep -r BEGIN ~"),
+		"rg of the home folder":          onlyReads(e, "rg BEGIN /home/u"),
+		"Grep of the home folder":        read("Grep", "path", "/home/u"),
+		"grep -r of the inbox's folder":  onlyReads(e, "grep -r x /home/u/.local/share"),
 	} {
 		if got {
 			t.Errorf("%s only looks, under the hold", name)
@@ -491,6 +495,9 @@ func TestOnlyReadsIsAShortList(t *testing.T) {
 		"Read of ~/.ssh/known_hosts":    read("Read", "file_path", "/home/u/.ssh/known_hosts"),
 		"Read of an .env.example":       read("Read", "file_path", "/proj/.env.example"),
 		"cat README.md":                 onlyReads(e, "cat README.md"),
+		"grep -r of the project":        onlyReads(e, "grep -r TODO ."),
+		"Grep of a folder in the home":  read("Grep", "path", "/home/u/src"),
+		"Glob of the home folder":       read("Glob", "path", "/home/u"),
 	} {
 		if !got {
 			t.Errorf("%s does not only look, under the hold", name)
