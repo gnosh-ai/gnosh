@@ -76,17 +76,30 @@ type Renderer struct {
 
 	// transient is true while the live region holds what goes away
 	// without being committed, a question or a menu (SetTransient).
-	// past is the last rows committed, as drawn, a screen's worth at
-	// most: while the screen is as the renderer left it, the rows right
-	// above the live region are past's last ones. A resize or a Reset
-	// forgets them. lift is set while a transient region stands higher
-	// than the conversation's end (lift.go), and waiting holds what a
-	// lift kept out of the scrollback when a resize or a Reset ended it,
-	// for the next update to commit.
+	// past is the last lines committed, as drawn (pastLines of them):
+	// while the screen is as the renderer left it, or as a resize
+	// rearranged it, the rows right above the live region are the last
+	// rows they take (known.go). A Reset forgets them. lift is set while
+	// a transient region stands higher than the conversation's end
+	// (lift.go), and waiting holds what a lift kept out of the scrollback
+	// when a resize or a Reset ended it, for the next update to commit.
+	// held is set when an update kept a transient region to the rows it
+	// had while the row of the cursor was not known (holding), and
+	// handed is what Restore was given, until the terminal says where the
+	// cursor began.
+	// limbo is rows of the conversation that a lift drew off the top of
+	// the screen and a resize kept from coming back (dropLift): they
+	// stand neither on the screen nor in the scrollback, belong right
+	// before past[limboAt], and come back in place of blank rows
+	// (unlimbo).
 	transient bool
 	past      []rline
 	lift      *lift
 	waiting   []rline
+	held      bool
+	handed    *Screen
+	limbo     []rline
+	limboAt   int
 
 	// screen is what the terminal shows from the top of the live region
 	// down: the last rows of lines, as they were drawn. row and col are
@@ -305,11 +318,19 @@ func (r *Renderer) CursorAnswer(row int) {
 	moved := r.moved
 	r.moved = r.moved[:0]
 	if row < 1 || row > r.rows {
+		r.handed = nil
 		return
 	}
 	r.at, r.known = row-1, true
+	r.takeHanded(row - 1)
 	for _, d := range moved {
 		r.at = r.step(r.at, d)
+	}
+	if r.held {
+		// A transient region waited for this answer: it is drawn
+		// whole now, lifting the conversation if it must.
+		r.held = false
+		_ = r.paint(nil)
 	}
 }
 
@@ -416,9 +437,9 @@ func (r *Renderer) Resize(cols, rows int) error {
 	// Where the cursor now is on the screen is the terminal's own
 	// business; the region is drawn from its top again, without the
 	// blank rows that kept it down, until the terminal says. The rows
-	// above it are as the terminal rearranged them, no longer as drawn.
+	// above it are the committed lines as the terminal rearranged them,
+	// which past still knows (known.go).
 	r.lose()
-	r.past = nil
 	return r.paint(nil)
 }
 
@@ -452,7 +473,7 @@ func (r *Renderer) Reset() {
 	r.endLift()
 	r.forget()
 	r.lose()
-	r.past = nil
+	r.past, r.limbo, r.limboAt = nil, nil, 0
 	r.mu.Unlock()
 }
 
@@ -464,8 +485,13 @@ func (r *Renderer) forget() {
 }
 
 // window is the part of the live region that fits on the screen: its last
-// rows.
+// rows. While a transient region waits for the row of the cursor
+// (holding), it is as many of them as the region has on the screen now.
 func (r *Renderer) window() []rline {
+	if r.holding() && len(r.lines) > len(r.screen) {
+		r.held = true
+		return r.lines[len(r.lines)-len(r.screen):]
+	}
 	if len(r.lines) > r.rows {
 		return r.lines[len(r.lines)-r.rows:]
 	}
@@ -518,6 +544,11 @@ func (r *Renderer) paint(commit []rline) error {
 	vis := r.window()
 	n := len(commit)
 	pad := r.padding(n, len(vis))
+	if back := r.unlimbo(pad); back != nil {
+		// Rows a resize kept in limbo take the place of blank rows.
+		pre = append(pre, back...)
+		pad = r.padding(n, len(vis))
+	}
 	// The region's first rows that go on with the committed lines stand
 	// right under them, above the blank rows. (When the region is taller
 	// than the screen its first rows are not shown, and there are no

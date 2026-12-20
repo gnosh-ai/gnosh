@@ -39,8 +39,6 @@ func (s *session) noteChange(ev *agent.ToolEndEvent) {
 	if ev.Result.IsError || d == nil || d.Kind != "diff" || d.Path == "" {
 		return
 	}
-	// (The side pane in tmux shows the list as well.)
-	defer s.sideNews()
 	st := diff.Compare(d.Before, d.After, diff.Options{}).Stats
 	for i, f := range s.changed {
 		if f.path == d.Path {

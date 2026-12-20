@@ -435,14 +435,18 @@ questions, as gnosh's engine judges their calls today, and `add 1 3` keeps
 the ones you pick (only those that read); `/skill-doctor` says what each
 skill costs and how often it ran, the ones never run first. Alt+T turns thinking on
 or off, Alt+P switches the model, and Ctrl+X Ctrl+K twice stops the sub-agents
-in the background. In tmux, the side panel is a pane at the right of gnosh's
-that lists the session's artifacts (its deliverables, newest first, each with
-its address) and the files it changed: it opens by itself at the session's
-first artifact (the `autoSidePanel` option), a click on an artifact copies its
-address, q closes it, and `/panel` opens and closes it. Outside tmux, `/panel`
-(or the `sidePanel` option) draws the session on the whole screen beside the
-same panel; `/panel` again gives the screen back, with all that was said in
-the scrollback. Ctrl+Q shows the answers to your prompts; the turns gnosh
+in the background. In tmux, the session's artifacts (its deliverables) are a
+dropdown at the top right: a strip of one row above gnosh's pane that shows the
+newest and how many there are, and opens, at a click on the count, into a card
+that lists them all, newest first, each with where it is and its size. It
+opens by itself at the session's first artifact (the `autoSidePanel` option); a
+click on an artifact copies its address, and where the terminal takes links
+(Ghostty, iTerm2, kitty, WezTerm, through a tmux with `terminal-features`
+`hyperlinks`) a Command click opens it; q folds the card up and then closes
+the strip, and `/panel` opens and closes it. Outside tmux, `/panel` (or the
+`sidePanel` option) draws the session on the whole screen beside a panel of
+its artifacts and the files it changed; `/panel` again gives the screen back,
+with all that was said in the scrollback. Ctrl+Q shows the answers to your prompts; the turns gnosh
 began on its own between them are one line there, which Ctrl+E opens. `/focus` (or the `viewMode` option,
 `"focus"`) folds each run of tool calls into one line that sums it up (files
 read, files edited with the lines added and taken out, commands run, how many

@@ -1554,6 +1554,39 @@ width, a click that copies an address and gives the keys back, q, the
 option that turns the opening by itself off, closed staying closed in that
 pane until /panel; and the tests.
 
+Later on 19 December 2026, of that pane, after gnosh 1.12.0:
+
+> it looks ugly. make it more like a top right dropdown that can be minimized and make it look much better, using ghostty features, gnosh color theme, graceful degredation
+
+Set: in tmux the artifacts are a strip of one row above gnosh's pane, the
+newest and the count at its right, that opens into a card at the top right
+(`spec/DECISIONS.md` item 466). His: a dropdown at the top right that folds
+up, a much better look, Ghostty's features, gnosh's colours, and a look
+that degrades gracefully. Claude's own: a pane of tmux's above gnosh's as
+the way to put a dropdown beside a conversation in the scrollback; what the
+closed row and the card show and in which colours of gnosh's theme; the
+twinkle of an artifact being made; links (OSC 8) as the Ghostty feature,
+and not its progress bar; the card's width and rows; dropping the files
+changed from it; and the tests, with pictures of it taken through a
+terminal joined to the session to look at before it was called done.
+
+On 19 December 2026, from his MacBook, of a picture of gnosh's screen on a
+machine at home:
+
+> see clipboard, fix the whitespace issue, too many blank lines etc.
+
+Set: the renderer keeps what it knows of the screen through a resize and
+across /restart, and the rows a resize kept from coming back return in place
+of blank rows (`spec/DECISIONS.md` item 468). His: no blank rows like those.
+Claude's own: the cause, found by replaying his window's size and his
+session's two windows of different sizes in tmux (a list of commands opened
+just after a restart or a resize); keeping the box at the bottom (item 390)
+rather than letting it float; a question or a menu waiting for the
+terminal's answer before it grows; the screen handed to the next gnosh in a
+file that GNOSH_SCREEN names; the few rows a resize pushed into the
+scrollback while a lift was up drawn again so that the screen reads on, at
+the cost of their standing twice there; and the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

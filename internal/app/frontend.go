@@ -88,6 +88,19 @@ type FrontendInfo struct {
 	Prompt string
 	// Getenv looks up an environment variable of the process.
 	Getenv func(string) string
+	// Screen is what the front end of the gnosh before this one knew of
+	// the terminal's screen as it gave the terminal back (ScreenKeeper),
+	// when /restart started this one in the same terminal, or nil. It is
+	// the front end's own, and only a front end of the same kind reads it.
+	Screen []byte
+}
+
+// ScreenKeeper is a Frontend that knows what is on the terminal's screen
+// when its session ends: the rows it drew there. The gnosh that /restart
+// starts in the same terminal is handed it (FrontendInfo.Screen), so that
+// its front end knows those rows from its first moment (DECISIONS 468).
+type ScreenKeeper interface {
+	Screen() []byte
 }
 
 // Controls is the handful of calls a front end makes on a session. Every

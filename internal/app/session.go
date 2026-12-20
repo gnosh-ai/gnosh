@@ -2192,7 +2192,8 @@ func (p *program) sessionCommand(ctx context.Context, inv cli.Invocation) (code 
 	case !interactive:
 		front = newPrinter(p, inv)
 	case p.o.Interactive != nil:
-		info := FrontendInfo{Stdin: p.o.Stdin, Stdout: p.stdout, Stderr: p.stderr, Prompt: inv.Prompt, Getenv: p.getenv}
+		info := FrontendInfo{Stdin: p.o.Stdin, Stdout: p.stdout, Stderr: p.stderr, Prompt: inv.Prompt, Getenv: p.getenv, Screen: p.screenFrom}
+		p.screenFrom = nil
 		info.In, _ = p.o.Stdin.(*os.File)
 		info.Out, _ = p.o.Stdout.(*os.File)
 		front = p.o.Interactive(info)
@@ -2306,6 +2307,10 @@ func (p *program) sessionCommand(ctx context.Context, inv cli.Invocation) (code 
 		if code == cli.ExitOK {
 			code = cli.ExitFailure
 		}
+	}
+	if k, ok := front.(ScreenKeeper); ok {
+		// For the gnosh that /restart starts in the same terminal.
+		p.keepScreen(k.Screen())
 	}
 	return code
 }

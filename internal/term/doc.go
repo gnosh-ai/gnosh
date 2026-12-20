@@ -41,7 +41,13 @@
 // program. The one time its rows are drawn again, with the same text, is
 // while a question or a menu too tall for the rows below the conversation
 // is up: the conversation is drawn higher instead of being scrolled away,
-// and back where it was when the question goes (lift.go).
+// and back where it was when the question goes (lift.go). For that the
+// renderer keeps the lines it committed through a resize, and a gnosh that
+// /restart starts takes them over from the one before it (known.go); when a
+// resize comes while the conversation is drawn higher, the rows it had
+// drawn off the top come back as soon as there are rows for them, and a
+// few rows the terminal had pushed into the scrollback may then stand
+// there twice.
 //
 // Only the live region is redrawn. Below the committed text are a few
 // lines that change in place: the answer as it streams, the input box, a

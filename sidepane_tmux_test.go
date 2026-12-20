@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -14,73 +15,106 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
 )
 
-// The side panel in tmux, with the real program (Jae, 19 December 2026:
-// "when i ask gnosh to do something, i want to see the artifacts i asked
-// for on a side panel. it used to be there before charm crush was
-// removed"): the model claims an artifact and delivers it, and a pane of
-// tmux's opens by itself at the right of gnosh's, running gnosh again, which
-// lists it with its address. A click on the artifact puts the address in
-// tmux's buffer and gives the keys back to gnosh's pane; q closes the pane,
-// /panel opens it again and closes it, and the pane closes when gnosh
-// ends. It runs only with GNOSH_UI_TMUX=1, on a machine with tmux.
+// The artifacts in tmux, with the real program (Jae, 19 December 2026: "when
+// i ask gnosh to do something, i want to see the artifacts i asked for on a
+// side panel", and of the pane that came of it: "make it more like a top
+// right dropdown that can be minimized"): the model claims an artifact and
+// delivers it, and a strip of tmux's opens by itself above gnosh's pane, one
+// row tall, running gnosh again, with the artifact at its right. Seen
+// through a terminal joined to the session as a person's is: a click on the
+// artifact puts its address in tmux's buffer and on the terminal's
+// clipboard and gives the keys back to gnosh; a click on the count drops
+// the card down, and q in the strip folds it up again and then closes the
+// strip; /panel opens it again and closes it, and it closes when gnosh
+// ends. With GNOSH_SHOTS set to a folder, what the terminal shows closed
+// and open is written there, colours and all. It runs only with
+// GNOSH_UI_TMUX=1, on a machine with tmux.
 func TestSidePaneInTmux(t *testing.T) {
 	w := apptest.NewWorld(t,
 		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Deliver", Args: `{"label":"demo video"}`}}},
 		apptest.Reply{Calls: []apptest.Call{{ID: "c2", Name: "Deliver", Args: `{"label":"demo video","target":"demo.mp4"}`}}},
 		apptest.Reply{Text: "The demo video is delivered."},
 	)
-	w.Write("demo.mp4", "not really a video\n")
+	w.Write("demo.mp4", strings.Repeat("not really a video\n", 60000))
 	asksAnswered(w)
-	// gnosh finds tmux by TMUX and TMUX_PANE, which the window's shell has.
-	command := strings.Replace(gnoshLine(w), "env -i", `env -i "TMUX=$TMUX" "TMUX_PANE=$TMUX_PANE"`, 1)
-	p := openTmux(t, w, command+`; echo "gnosh ended with $?"; exec sleep 3600`)
-	p.tmux("resize-window", "-t", "main", "-x", "150", "-y", "30")
+	// gnosh finds tmux by TMUX and TMUX_PANE, which the window's shell has,
+	// and takes 24-bit colour, as from Ghostty. It starts once the terminal
+	// has joined, which tmux asks what it can show.
+	command := strings.Replace(gnoshLine(w), "env -i", `env -i "TMUX=$TMUX" "TMUX_PANE=$TMUX_PANE" COLORTERM=truecolor`, 1)
+	p := openTmux(t, w, `sleep 1; `+command+`; echo "gnosh ended with $?"; exec sleep 3600`)
 	p.tmux("set", "-g", "mouse", "on")
+	p.tmux("set", "-as", "terminal-features", ",*:RGB")
+	outer := farTerminal(t, p, 150, 31)
 	panes := func() []string {
-		out := p.tmux("list-panes", "-t", "main", "-F", "#{pane_id} #{pane_width} #{pane_active}")
+		out := p.tmux("list-panes", "-t", "main", "-F", "#{pane_id} #{pane_top} #{pane_height} #{pane_active}")
 		return strings.Split(strings.TrimSpace(out), "\n")
 	}
 	gnoshPane := strings.Fields(panes()[0])[0]
-	p.see("GNOSH", "idle")
-
-	p.send("render the demo video", "Enter")
-	p.see("The demo video is delivered.")
-	p.until("a side pane has opened", func() bool { return len(panes()) == 2 })
-	p.see("Your artifacts are in the side panel")
-	side := strings.Fields(panes()[1])
-	if side[1] != "52" || !strings.HasSuffix(panes()[0], " 1") {
-		t.Errorf("the panes: %q", panes())
-	}
-	sideShows := func() string { return p.tmux("capture-pane", "-p", "-t", side[0]) }
-	p.until("the side pane lists the artifact", func() bool {
-		s := sideShows()
-		return strings.Contains(s, "Artifacts") && strings.Contains(s, "✦ demo video") && strings.Contains(s, "http://127.0.0.1:")
-	})
-	if s := sideShows(); strings.Contains(s, "pending") {
-		t.Errorf("the side pane still shows the claim:\n%s", s)
-	}
-
-	// A click on the address, from the terminal the person looks at tmux
-	// through (a second tmux, joined to the session as a person's terminal
-	// is, with the mouse on in the first as on his machines): the address
-	// is in tmux's buffer and on that terminal's clipboard, and the keys
-	// are back in gnosh's pane.
-	row := 0
-	for i, l := range strings.Split(sideShows(), "\n") {
-		if strings.Contains(l, "http://127.0.0.1:") {
-			row = i + 1
-			break
+	// toGnosh types into gnosh's pane, whichever pane has the keys.
+	toGnosh := func(words string, keys ...string) {
+		if words != "" {
+			p.tmux("send-keys", "-t", gnoshPane, "-l", words)
+		}
+		if len(keys) > 0 {
+			p.tmux(append([]string{"send-keys", "-t", gnoshPane}, keys...)...)
 		}
 	}
-	outer := farTerminal(t, p, 150, 31)
-	left, _ := strconv.Atoi(p.tmux("display-message", "-p", "-t", side[0], "#{pane_left}"))
-	for _, end := range []string{"M", "m"} {
-		outer("send-keys", "-t", "o", "-l", fmt.Sprintf("\x1b[<0;%d;%d%s", left+8, row, end))
+	p.see("GNOSH", "idle")
+	shots := os.Getenv("GNOSH_SHOTS")
+	shot := func(name string) {
+		if shots != "" {
+			time.Sleep(400 * time.Millisecond)
+			err := os.WriteFile(filepath.Join(shots, name+".ans"), []byte(outer("capture-pane", "-e", "-p", "-t", "o")), 0o644)
+			if err != nil {
+				t.Error(err)
+			}
+		}
 	}
+
+	toGnosh("render the demo video", "Enter")
+	p.see("The demo video is delivered.")
+	p.until("the strip has opened", func() bool { return len(panes()) == 2 })
+	p.see("Your artifacts are at the top right")
+	var strip string
+	for _, l := range panes() {
+		if f := strings.Fields(l); f[0] != gnoshPane {
+			strip = f[0]
+			if f[1] != "0" || f[2] != "1" {
+				t.Errorf("the strip is at row %s and %s rows tall, want at the top and one: %q", f[1], f[2], panes())
+			}
+		}
+	}
+	stripShows := func() string { return p.tmux("capture-pane", "-p", "-t", strip) }
+	p.until("the strip shows the artifact at its right", func() bool {
+		return strings.HasSuffix(strings.TrimRight(stripShows(), "\n"), "✦ demo video  demo.mp4 ↗   1 artifact ▾")
+	})
+	if got := p.tmux("display-message", "-p", "-t", gnoshPane, "#{pane_active}"); got != "1" {
+		t.Errorf("the strip took the keys from gnosh's pane")
+	}
+	shot("closed")
+
+	// A click on the artifact, from the terminal: its address is in tmux's
+	// buffer and on the terminal's clipboard, and the keys are back in
+	// gnosh's pane.
+	col := func(piece string) int {
+		t.Helper()
+		l := strings.Split(stripShows(), "\n")[0]
+		i := strings.Index(l, piece)
+		if i < 0 {
+			t.Fatalf("the strip does not show %q: %q", piece, l)
+		}
+		return len([]rune(l[:i])) + 1
+	}
+	click := func(c, r int) {
+		for _, end := range []string{"M", "m"} {
+			outer("send-keys", "-t", "o", "-l", fmt.Sprintf("\x1b[<0;%d;%d%s", c, r, end))
+		}
+	}
+	click(col("demo video")+2, 1)
 	p.until("the address is in tmux's buffer", func() bool { return strings.HasPrefix(p.tmux("show-buffer"), "http://127.0.0.1:") })
 	address := p.tmux("show-buffer")
-	if !strings.HasSuffix(address, "/demo.mp4") || !strings.Contains(sideShows(), "Copied the address of “demo video”.") {
-		t.Errorf("the buffer holds %q; the side pane shows:\n%s", address, sideShows())
+	if !strings.HasSuffix(address, "/demo.mp4") {
+		t.Errorf("the buffer holds %q", address)
 	}
 	p.until("the address is on the terminal's clipboard", func() bool { return outer("show-buffer") == address })
 	p.until("the keys are back in gnosh's pane", func() bool {
@@ -88,24 +122,47 @@ func TestSidePaneInTmux(t *testing.T) {
 	})
 	outer("send-keys", "-t", "o", "-l", "typed after")
 	p.see("> typed after")
-	p.send("", "C-u")
+	toGnosh("", "C-u")
 
-	// q in the pane closes it; /panel opens it again, and closes it.
-	p.tmux("send-keys", "-t", side[0], "q")
-	p.until("q closed the side pane", func() bool { return len(panes()) == 1 })
-	p.send("/panel", "Enter")
-	p.until("/panel opened the side pane", func() bool { return len(panes()) == 2 })
-	p.send("/panel", "Enter")
-	p.until("/panel closed the side pane", func() bool { return len(panes()) == 1 })
-	p.see("The side panel is closed; /panel opens it again.")
+	// A click on the count drops the card down. (A second click within
+	// tmux's double-click time is a double click to tmux, which it acts on
+	// a moment later in whatever pane is then under the mouse: clicks come at
+	// the pace of a hand.)
+	time.Sleep(700 * time.Millisecond)
+	click(col("1 artifact ▾")+2, 1)
+	height := func() int {
+		n, _ := strconv.Atoi(p.tmux("display-message", "-p", "-t", strip, "#{pane_height}"))
+		return n
+	}
+	p.until("the card has dropped down", func() bool { return height() == 3 })
+	p.until("the card shows the artifact", func() bool {
+		s := stripShows()
+		return strings.Contains(s, "GNOSH · artifacts") && strings.Contains(s, "│ ✦ demo video") && strings.Contains(s, "demo.mp4 ↗")
+	})
+	shot("open")
+
+	// q in the strip folds the card up, and q again closes the strip.
+	p.tmux("send-keys", "-t", strip, "q")
+	p.until("q folded the card up", func() bool { return height() == 1 })
+	p.tmux("send-keys", "-t", strip, "q")
+	p.until("q closed the strip", func() bool { return len(panes()) == 1 })
+
+	// /panel opens it again, and closes it.
+	toGnosh("/panel", "Enter")
+	p.until("/panel opened the strip", func() bool { return len(panes()) == 2 })
+	toGnosh("/panel", "Enter")
+	p.until("/panel closed the strip", func() bool { return len(panes()) == 1 })
+	p.see("The artifacts are hidden; /panel shows them again.")
 
 	// Open as gnosh ends: it closes with it.
-	p.send("/panel", "Enter")
-	p.until("/panel opened the side pane", func() bool { return len(panes()) == 2 })
+	toGnosh("/panel", "Enter")
+	p.until("/panel opened the strip", func() bool { return len(panes()) == 2 })
 	time.Sleep(200 * time.Millisecond)
-	p.send("", "C-d", "C-d")
-	p.see("gnosh ended with 0")
-	p.until("the side pane closed with gnosh", func() bool { return len(panes()) == 1 })
+	p.tmux("send-keys", "-t", gnoshPane, "C-d", "C-d")
+	p.until("gnosh has ended", func() bool {
+		return strings.Contains(p.tmux("capture-pane", "-p", "-t", gnoshPane), "gnosh ended with 0")
+	})
+	p.until("the strip closed with gnosh", func() bool { return len(panes()) == 1 })
 	w.Model.Done()
 }
 

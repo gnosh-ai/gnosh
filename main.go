@@ -93,6 +93,7 @@ func main() {
 	_ = os.Unsetenv(app.TreeMoveEnv)
 	_ = os.Unsetenv(app.AsksEnv)
 	_ = os.Unsetenv(app.HandoffEnv)
+	_ = os.Unsetenv(app.ScreenEnv)
 	os.Exit(app.Main(context.Background(), app.Options{
 		Args:             os.Args[1:],
 		Stdin:            os.Stdin,
