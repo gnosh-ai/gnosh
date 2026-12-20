@@ -648,17 +648,21 @@ prompt you queued before it does not count), every change the session
 makes asks you first, whatever the permission mode, bypassPermissions and
 acceptEdits included, and no hook or rule answers for you; where nobody can
 answer (a `-p` run, or you are away), it is refused. What only looks runs
-as before: Read, Grep, Glob, LSP, a command that only reads (in the
-foreground, and reaching no network), and a few lookups (the tool search,
-the list of scheduled prompts, a question to you). Everything else asks: a
+as before, in the session's folders (its working folders, and gnosh's own
+folder of the session, where a long message's copy is): Read, Grep, Glob,
+LSP, a command that only reads (in the foreground, and reaching no
+network), and a few lookups (the tool search, the list of scheduled
+prompts, a question to you). Everything else asks: a read anywhere else, a
 sub-agent, a scheduled prompt, a Monitor, a notification, an MCP tool, mem
-(which is not changed while the session is held, as in plan mode), and a
-read of a file where a credential is kept (`~/.ssh`'s keys,
-`~/.aws/credentials`, `~/.netrc`, `.env` files and the like), or of a
-folder holding one all the way down (`grep -r` of your home). Work begun
-under the hold carries it: a prompt scheduled then, a sub-agent started
-then, and the turn a background command started then wakes ask you about
-every change when they run, the hold over or not. The hold is no
+(which is not changed while the session is held, as in plan mode), and,
+for a session in your home folder, a read of a file where a credential is
+kept (`~/.ssh`'s keys, `~/.aws`, `~/.config/doctl` and `gcloud`,
+`~/.netrc`, shell histories, gnosh's own `gnosh.json`, `.env` files and
+the like, in any letter case), or of a folder holding one all the way
+down (`grep -r` of your home). Work begun under the hold carries it: a
+prompt scheduled then, a sub-agent started then, and the turn a background
+command started then wakes ask you about every change when they run, the
+hold over or not, a restart that carries the command over too. The hold is no
 permission mode: it stands above them, as the question about a dangerous
 removal does. gnosh shows a line as it begins, the status line names it
 while it holds, and a restart does not lift it. As your prompt ends it,
@@ -702,12 +706,14 @@ approves them. So does a change to `~/.ssh/authorized_keys`, or a command
 that takes away the marks the shell tool sets (`GNOSH`, `AGENT`,
 `AI_AGENT`). The inbox's folder, its private key in it, is closed to the
 model: Read, Edit and Write, a command that names a
-file in it (`ssh -i` with the key too), one that reads a folder above it
-whole, through a link too (`grep -r`, `rg`, `find -exec`, `tar`, `cp -r`),
-and one that lists all that is in such a folder (`find`, `ls -R`, `tree`,
-`du -a`: the messages' names say who sent them and when) are refused in
-every mode. Run by the shell tool, `gnosh inbox` lists what
-came, from whom and when, and not the words. A long message's whole text is
+file in it (`ssh -i` with the key too), and one that reads a folder above
+it whole, through a link too (`grep -r`, `rg`, `find -exec`, `tar`,
+`cp -r`), are refused in every mode; one that lists all that is in a folder
+holding it, down into it (`find ~`, `ls -Ra ~`, `du -a ~`: the messages'
+names say who sent them and when), asks, and one that stops short of it
+(`find`'s `-maxdepth` or `-prune`, `ls -R` without `-a`) runs as before.
+Run by the shell tool, `gnosh inbox` lists what came, from whom and when,
+and not the words. A long message's whole text is
 copied into the session's own folder, as its block, which the model may
 read, and nowhere when its model is hosted. All this holds the usual ways
 of doing such things. Skipping permissions gives the

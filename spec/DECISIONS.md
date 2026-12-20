@@ -10033,8 +10033,9 @@ or kept with the reason said (27).
       it. Where nobody can answer, the call is refused as every such call
       is. A call that only looks runs as the mode lets it
       (permission.Engine.OnlyReads, a short list since the audits below),
-      so Read, Grep, Glob and a read-only command run wherever they read,
-      and an edit, a write, a command off the read-only list, a fetch,
+      so Read, Grep, Glob and a read-only command run inside the session's
+      folders (since the re-audits below), and an edit, a write, a command
+      off the read-only list, a fetch,
       gnosh inbox send, an MCP tool gnosh knows nothing of and a Critical
       command ask. It is no
       permission mode, and is named so that it is not taken for one: it
@@ -10170,7 +10171,8 @@ or kept with the reason said (27).
       its trust list and the messages' names, which say who sent them and
       when. A command that lists all that is in a folder holding one of
       gnosh's own secrets (find, ls -R, tree, du -a, fd), through a link
-      too, is refused in every mode, as one that reads it whole is.
+      too, was refused in every mode, as one that reads it whole is; the
+      re-audits below made it ask.
     - *Credentials under the hold (the audits' defence in depth).* Under
       the hold a read of a file where a credential is commonly kept asks:
       the private keys in ~/.ssh, ~/.aws, ~/.gnupg, ~/.config/gh and
@@ -10196,6 +10198,65 @@ or kept with the reason said (27).
     time, and each was caught by a test that failed; two more, which none
     caught, were the network check made a second time where the first
     stands, and went.
+    *Re-audited.* Two audits of the branch at 3a7ea5c3, one of the
+    permission side and one of the receiving side, said to ship it, with
+    these to mend first:
+    - *A held read anywhere (the receiving side's stronger way, weighed).*
+      The hold's view counted every folder as a working one, so the list of
+      places a credential is kept was all that stood between a held model
+      and the person's home. It now counts the session's working folders
+      and gnosh's own (Options.OwnReads, the session's folder among them,
+      where a long message's copy and a command's saved output are): a read
+      anywhere else asks under the hold, whatever the mode. A held session
+      in a project reads its project as before, and nothing of the home
+      folder without the person; a session whose working folder is the
+      home folder still leans on the list.
+    - *The list missed common places, and a name in another letter case.*
+      doctl's (~/.config/doctl) and gcloud's (~/.config/gcloud) folders,
+      Azure's (~/.azure), ~/Library/Keychains, Terraform's
+      credentials.tfrc.json, cargo's credentials, gem's, ~/.vault-token,
+      rclone's rclone.conf, gnosh's own gnosh.json (the providers' keys),
+      Claude's .credentials.json, the shells' histories (zsh, bash, fish),
+      and a process's environment (/proc/*/environ) were read unasked
+      under the hold; and .ENV or x.PEM passed where .env and .pem asked,
+      while macOS opens either. They ask now, the names compared in any
+      letter case.
+    - *Listings refused in every mode broke sessions in the home folder.*
+      find ~, find . -maxdepth 2 from the home folder, ls -R ~ and du -a ~
+      were refused, permissions skipped too. A listing that would list
+      names inside a secret folder of gnosh's now asks, as other questions
+      do (with permissions skipped it runs), and one that stops short of
+      the folder runs as before: find's -maxdepth and -prune (-name or
+      -path), tree -L and du -d are held against how deep the folder sits,
+      and ls -R, tree and fd go into no hidden folder (.local) without -a or
+      -H. What names a path inside the folder is refused as before.
+    - *The marks of held background work lived in memory.* A restart that
+      carried a command over lost its mark, and the command's news started
+      an unheld turn in the gnosh that took over, so that a model with
+      permissions skipped could Restart its way past the hold. The marks of
+      background commands, Monitors and sub-agents are kept in the
+      session's file (a meta entry, as the scheduled prompts are), and
+      taken up as the session starts again, before a command's news is let
+      through; the mark of a command that runs no more is dropped.
+    - *The wake budget lived in memory.* A restart gave every machine its
+      wakes back. The wakes of the last hour are kept in the session's
+      folder (inbox-wakes, beside inbox-waiting), so the gap and each
+      machine's six hold across a restart.
+    - *gnosh's line was wrapped twice.* inbox-hold-over and inbox-wake come
+      from the prompt package already wrapped, and wrapping them again
+      showed the model their markers escaped inside the text. They go once.
+    - *The hold's own line* said reading runs as before; it says now that
+      reading in the session's folders does, and that a read elsewhere, or
+      of a credential's file, asks.
+    Tests: TestOnlyReads (a read outside the project asks; a long
+    message's copy in the session's folder does not),
+    TestAHomeSessionHoldsItsCredentialsBack, TestAListingIntoASecretFolderAsks,
+    TestAHeldCommandKeepsItsHoldThroughARestart,
+    TestAMarkOfACommandGoneIsDropped, TestWakesOutliveARestart,
+    TestAWakesFileOutOfTimeWakesAnyway, TestAMessageWakesAnIdleSession and
+    TestTheInboxHold (the lines once), TestAMessageIsToldOnce (the hold's
+    line). Thirty-four guards were taken out one at a time, and each was
+    caught by a test that failed.
 
 466. **In tmux the artifacts are a dropdown at the top right: a strip of one
     row above gnosh's pane that opens into a card.** Jae, 19 December 2026,

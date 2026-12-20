@@ -1521,6 +1521,20 @@ prompt's Meta, ToolName.Lookup), the numbers (three minutes, six an hour),
 the lists, the wording, and the tests, with each guard taken out to see its
 test fail.
 
+Of the same design again: two more audits of the branch said to ship it,
+with things to mend first, and they were mended on it (`spec/DECISIONS.md`
+item 465, its *Re-audited* part). His: that it be secure, and the sessions
+his machines run in his home folder. The auditors' (Claude, from the code
+and experiments on the devbox): the places the list of credentials missed
+(doctl's token among them) and names in another letter case, the marks of
+held work and the wake budget lost at a restart, the listings refused in
+every mode, gnosh's line wrapped twice, the hold's own line, and the
+stronger way of holding a read to the session's folders. Claude's own:
+weighing that way and taking it, with gnosh's own folders of the session
+counted; reading a listing's depth, -prune and hidden folders; the marks in
+the session's file and the wakes in its folder; the wording; and the tests,
+with each guard taken out to see its test fail.
+
 On 19 December 2026, from his MacBook, asked whether NotebookEdit should be
 offered only where there are notebooks and ScheduleWakeup only inside a
 /loop:
