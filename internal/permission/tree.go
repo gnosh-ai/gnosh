@@ -1,6 +1,11 @@
 package permission
 
-import "strings"
+import (
+	"path"
+	"regexp"
+	"strconv"
+	"strings"
+)
 
 // A command that changes a folder with all that is in it (rm -r, chmod
 // -R, chown -R, mv, a copy into it with cp -r or rsync -r) changes files
@@ -182,83 +187,172 @@ func readsDown(words []word) (down, here bool) {
 	return false, false
 }
 
-// listsDown returns the folders a command lists the names of all that is
-// in, all the way down (find, ls -R, tree, du -a, fd), as written: each
-// word it is handed that is no flag, or for find each before its
-// expression, and the folder it is in when it names none. down says the
-// command is such a listing.
-func listsDown(words []word) (trees []word, down bool) {
+// listing is a command that lists the names of all that is in the folders
+// it is handed, all the way down (find, ls -R, tree, du -a, fd), as far as
+// it is told to go.
+type listing struct {
+	// trees are the folders, as written: each word it is handed that is no
+	// flag (for find, each before its expression), or the folder it is in
+	// when it names none.
+	trees []word
+	// most is how deep it lists names below a folder, -1 for all the way;
+	// hidden says it goes into folders whose names begin with a dot (find
+	// and du do; ls -R, tree and fd only with -a, -A, -H and the like).
+	most   int
+	hidden bool
+	// prunes are find's -name and -path patterns that -prune follows: what
+	// they match is not gone into.
+	prunes []prune
+}
+
+// prune is one of find's patterns that -prune follows: of a name, or of a
+// whole path (whose * matches a slash too), in any letter case for
+// -iname and -ipath.
+type prune struct {
+	pat        string
+	whole, any bool
+}
+
+// listsDown reads a command that lists all that is in the folders it is
+// handed (listing), or reports that it is none.
+func listsDown(words []word) (l listing, down bool) {
 	if len(words) == 0 || !words[0].static() {
-		return nil, false
+		return l, false
 	}
 	name := progKey(baseName(words[0].joined()))
-	has := func(letter byte, long string) bool {
-		for _, a := range words[1:] {
-			l := a.lit()
+	args := words[1:]
+	has := func(letters string, longs ...string) bool {
+		for _, a := range args {
+			s := a.lit()
 			switch {
-			case l == "--":
+			case s == "--":
 				return false
-			case l == long || strings.HasPrefix(l, long+"="):
-				return true
-			case len(l) > 1 && l[0] == '-' && l[1] != '-' && strings.IndexByte(l[1:], letter) >= 0:
+			case strings.HasPrefix(s, "--"):
+				for _, long := range longs {
+					if s == long || strings.HasPrefix(s, long+"=") {
+						return true
+					}
+				}
+			case len(s) > 1 && s[0] == '-' && strings.ContainsAny(s[1:], letters):
 				return true
 			}
 		}
 		return false
 	}
+	// value is the number a flag gives, as "-L 2", "-d2", "--max-depth=2"
+	// or "--max-depth 2" writes it, or -1.
+	value := func(short string, longs ...string) int {
+		for i, a := range args {
+			s, next := a.lit(), ""
+			if i+1 < len(args) {
+				next = args[i+1].lit()
+			}
+			v := ""
+			switch {
+			case short != "" && s == short:
+				v = next
+			case short != "" && strings.HasPrefix(s, short) && len(s) > len(short) && !strings.HasPrefix(s, "--"):
+				v = s[len(short):]
+			default:
+				for _, long := range longs {
+					if s == long {
+						v = next
+					} else if after, ok := strings.CutPrefix(s, long+"="); ok {
+						v = after
+					}
+				}
+			}
+			if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+				return n
+			}
+		}
+		return -1
+	}
+	l.most = -1
 	find := false
 	switch name {
 	case "find", "bfs":
-		down, find = true, true
-	case "fd", "fdfind", "tree":
+		down, find, l.hidden = true, true, true
+		l.most = value("", "-maxdepth")
+		for i, a := range args {
+			if a.lit() != "-prune" || i < 2 {
+				continue
+			}
+			switch p := args[i-1].lit(); args[i-2].lit() {
+			case "-name":
+				l.prunes = append(l.prunes, prune{pat: p})
+			case "-iname":
+				l.prunes = append(l.prunes, prune{pat: p, any: true})
+			case "-path", "-wholename":
+				l.prunes = append(l.prunes, prune{pat: p, whole: true})
+			case "-ipath", "-iwholename":
+				l.prunes = append(l.prunes, prune{pat: p, whole: true, any: true})
+			}
+		}
+	case "fd", "fdfind":
 		down = true
+		l.hidden = has("Hu", "--hidden", "--unrestricted")
+		l.most = value("-d", "--max-depth", "--maxdepth")
+	case "tree":
+		down = true
+		l.hidden = has("a", "--all")
+		l.most = value("-L")
 	case "ls", "gls":
-		down = has('R', "--recursive")
+		down = has("R", "--recursive")
+		l.hidden = has("aA", "--all", "--almost-all")
 	case "du", "gdu":
-		down = has('a', "--all")
+		down, l.hidden = has("a", "--all"), true
+		l.most = value("-d", "--max-depth")
 	}
 	if !down {
-		return nil, false
+		return l, false
 	}
-	for _, a := range words[1:] {
-		l := a.lit()
+	for i := 0; i < len(args); i++ {
+		s := args[i].lit()
 		switch {
-		case find && (l == "-H" || l == "-L" || l == "-P"):
+		case find && (s == "-H" || s == "-L" || s == "-P"):
 			continue
-		case find && (strings.HasPrefix(l, "-") && l != "-" || l == "!" || l == "("):
-			return orHere(trees), true
-		case strings.HasPrefix(l, "-") && l != "-":
+		case find && (strings.HasPrefix(s, "-") && s != "-" || s == "!" || s == "("):
+			return withHere(l), true
+		case s == "-L" && name == "tree", (s == "-d" || s == "--max-depth" || s == "--maxdepth") && name != "find":
+			i++ // (its number)
+			continue
+		case strings.HasPrefix(s, "-") && s != "-":
 			continue
 		}
-		trees = append(trees, a)
+		l.trees = append(l.trees, args[i])
 	}
-	return orHere(trees), true
+	return withHere(l), true
 }
 
-// orHere is trees, or the folder the command is in when there are none.
-func orHere(trees []word) []word {
-	if len(trees) == 0 {
-		return []word{litOf(".")}
+// withHere is l with the folder the command is in for its tree, when it
+// names none.
+func withHere(l listing) listing {
+	if len(l.trees) == 0 {
+		l.trees = []word{litOf(".")}
 	}
-	return trees
+	return l
 }
 
-// secretBelow returns the first of the folders trees, read from where the
-// command may be, that holds one of gnosh's own secrets (Options.Secrets)
-// that is there, as written or where its links lead, or "". (A secret that
-// is not there lists nothing: find of the home folder runs where the inbox
-// was never made, as grep -r does.)
-func (e *Engine) secretBelow(trees []word, dirs []string) string {
+// secretBelow returns the first of the listing's folders, read from where
+// the command may be, from which it would list names inside one of gnosh's
+// own secret folders (Options.Secrets) that is there, as written or where
+// its links lead, or "". A listing that stops short of the secret folder
+// (find -maxdepth, -prune, tree -L, du -d) or does not go into the hidden
+// folder on the way (ls -R without -a, tree, fd) lists nothing of it.
+// (A secret that is not there lists nothing: find of the home folder runs
+// where the inbox was never made, as grep -r does.)
+func (e *Engine) secretBelow(l listing, dirs []string) string {
 	var there []string
-	for i, s := range e.secrets {
-		if ms, err := e.expandGlob(e.secretPaths[i]); err != nil || len(ms) > 0 || e.glob == nil {
-			there = append(there, s)
+	for i, s := range e.secretPaths {
+		if ms, err := e.expandGlob(s); err != nil || len(ms) > 0 || e.glob == nil {
+			there = append(there, e.secrets[i])
 		}
 	}
 	if len(there) == 0 {
 		return ""
 	}
-	for _, t := range trees {
+	for _, t := range l.trees {
 		abs, pattern, ok := e.absAll(t, dirs)
 		if !ok {
 			continue
@@ -279,9 +373,8 @@ func (e *Engine) secretBelow(trees []word, dirs []string) string {
 				}
 			}
 			for _, p := range places {
-				k := guardPath(p)
 				for _, s := range there {
-					if inside(k, s) {
+					if l.reaches(t.value(e.home), guardPath(p), s) {
 						return a
 					}
 				}
@@ -289,6 +382,85 @@ func (e *Engine) secretBelow(trees []word, dirs []string) string {
 		}
 	}
 	return ""
+}
+
+// reaches reports whether the listing, from the folder k (a key, as
+// guardPath makes it; written as from), would list a name inside the
+// secret folder s (a key): s lies below k, and nothing stops it short.
+func (l listing) reaches(from, k, s string) bool {
+	if !inside(k, s) {
+		return false
+	}
+	rel := splitPath(strings.TrimPrefix(s, k))
+	if l.most >= 0 && l.most < len(rel)+1 {
+		return false // (the names inside lie one deeper than the folder)
+	}
+	at := strings.TrimSuffix(from, "/")
+	for _, seg := range rel {
+		if !l.hidden && strings.HasPrefix(seg, ".") {
+			return false
+		}
+		at += "/" + seg
+		for _, p := range l.prunes {
+			if p.matches(seg, at) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// matches reports whether the prune's pattern matches a name on the way
+// (seg) or the path find shows it by (at).
+func (p prune) matches(seg, at string) bool {
+	pat, of := p.pat, seg
+	if p.whole {
+		of = at
+	}
+	if p.any || p.whole {
+		// (The keys the path is compared by have no letter case.)
+		pat, of = strings.ToLower(pat), strings.ToLower(of)
+	}
+	if !p.whole {
+		ok, err := path.Match(pat, of)
+		return ok || err != nil
+	}
+	re, err := regexp.Compile("^" + globRegexp(pat) + "$")
+	return err != nil || re.MatchString(of)
+}
+
+// globRegexp is a shell pattern as a regular expression whose * and ?
+// match a slash too, as find's -path reads one.
+func globRegexp(pat string) string {
+	var b strings.Builder
+	for i := 0; i < len(pat); i++ {
+		switch c := pat[i]; c {
+		case '*':
+			b.WriteString(".*")
+		case '?':
+			b.WriteString(".")
+		case '[':
+			end := strings.IndexByte(pat[i+1:], ']')
+			if end < 0 {
+				b.WriteString(`\[`)
+				continue
+			}
+			set := pat[i+1 : i+1+end]
+			if strings.HasPrefix(set, "!") {
+				set = "^" + set[1:]
+			}
+			b.WriteString("[" + set + "]")
+			i += end + 1
+		case '\\':
+			if i+1 < len(pat) {
+				i++
+				b.WriteString(regexp.QuoteMeta(pat[i : i+1]))
+			}
+		default:
+			b.WriteString(regexp.QuoteMeta(string(c)))
+		}
+	}
+	return b.String()
 }
 
 // shallowDepth is how many folders below a folder a command changes with

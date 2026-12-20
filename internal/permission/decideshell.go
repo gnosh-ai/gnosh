@@ -991,8 +991,8 @@ func (e *Engine) shellPaths(req *request) {
 		// gnosh's own that the folder holds: who sent this machine
 		// messages, and when (the inbox-live audits of 2026-12-19).
 		if len(e.secrets) > 0 && req.listsSecret == "" {
-			if trees, down := listsDown(u.cmd.words); down {
-				req.listsSecret = e.secretBelow(trees, dirs)
+			if l, down := listsDown(u.cmd.words); down {
+				req.listsSecret = e.secretBelow(l, dirs)
 			}
 		}
 		// Every word that names a file is held to gnosh's own secrets,

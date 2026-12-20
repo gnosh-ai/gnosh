@@ -201,14 +201,15 @@ type Engine struct {
 	// Options.Self.
 	secrets, secretPaths []string
 	self                 string
-	// noAllow and readsAnywhere are set on the view OnlyReads judges a call
-	// with: no allow rule counts, and every folder is a working one.
-	noAllow, readsAnywhere bool
-	links                  *sync.Map // a folder's links, looked up once (block.go linked)
-	layers                 []*layer
-	session                *layer
-	saved                  *layer
-	notes                  []string
+	// noAllow and ownDirs are set on the view OnlyReads judges a call with:
+	// no allow rule counts, and gnosh's own folders (ownReads, the session's
+	// own among them) are working ones.
+	noAllow, ownDirs bool
+	links            *sync.Map // a folder's links, looked up once (block.go linked)
+	layers           []*layer
+	session          *layer
+	saved            *layer
+	notes            []string
 }
 
 // RuleError is a rule that cannot be applied. It names the rule and where
@@ -809,10 +810,10 @@ func (e *Engine) rules(list List) []*crule {
 // workDirs returns the working directories: the primary one first, then
 // the additional ones that are in force.
 func (e *Engine) workDirs() []string {
-	if e.readsAnywhere {
-		return []string{"/"}
-	}
 	out := []string{e.cwd}
+	if e.ownDirs {
+		out = append(out, e.ownReads...)
+	}
 	for _, ly := range e.all() {
 		if ly.held {
 			continue

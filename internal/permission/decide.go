@@ -770,13 +770,6 @@ func (e *Engine) decideSteps(canon string, call core.ToolCall, action core.Actio
 		return Decision{Behavior: Deny, Stage: StageDeny,
 			Reason: "This command names " + p + ", one of gnosh's own secret files (a private key): no command may use it, whatever rule or mode."}
 	}
-	// And one that lists all that is in a folder holding one of them lists
-	// what is in it, as grep -r of that folder reads it: who sent this
-	// machine messages, and when.
-	if p := req.listsSecret; p != "" {
-		return Decision{Behavior: Deny, Stage: StageDeny,
-			Reason: "This command lists all that is in " + p + ", which holds gnosh's own secret files (the inbox's key, and who sent this machine messages, and when): no command may list them, whatever rule or mode. List a folder that does not hold them."}
-	}
 	// 1b. The blocks of the file tools outside the working directories
 	// (block.go), which no ask rule turns into a question and no mode or
 	// allow rule passes.
@@ -813,6 +806,14 @@ func (e *Engine) decideSteps(canon string, call core.ToolCall, action core.Actio
 	case classShell:
 		if d, ok := e.netShell(req); ok {
 			return d
+		}
+		// One that lists all that is in a folder, down into a secret folder
+		// of gnosh's own there, lists the names in it: who sent this machine
+		// messages, and when. A person decides, ahead of the allow rules; a
+		// listing that stops short of it runs as before (secretBelow).
+		if p := req.listsSecret; p != "" {
+			return Decision{Behavior: Ask, Stage: StageMode,
+				Reason: "This command lists all that is in " + p + ", down into gnosh's own secret folder there, whose names say who sent this machine messages and when. A listing that stops short of it (find's -maxdepth or -prune, ls -R without -a) runs without asking."}
 		}
 		if d, ok := e.sandboxAllows(req); ok {
 			return d

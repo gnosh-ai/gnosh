@@ -3,6 +3,7 @@ package permission
 import (
 	"encoding/json"
 	"path"
+	"regexp"
 	"strings"
 
 	"github.com/gnosh-ai/gnosh/internal/core"
@@ -41,8 +42,14 @@ var holdLookups = map[string]bool{
 // whatever the mode, bypassPermissions included.
 //
 // The calls that only look are those of a short list, each judged as plan
-// mode judges it with no allow rule of anyone's counted and every folder
-// counted as a working one, so that a read runs wherever it reads:
+// mode judges it with no allow rule of anyone's counted, the session's
+// working folders and gnosh's own (Options.OwnReads, the session's folder
+// among them, where a long message's copy and a command's saved output
+// are) counted as the working ones: a read anywhere else asks, so that a
+// held session in a project reads nothing of the person's home without
+// them (the inbox-live re-audits of 2026-12-19). In a session whose
+// working folder is the home folder, the list of places a credential is
+// kept stands in:
 //
 //   - Read, Grep, Glob and LSP, on files that are not one of those a
 //     credential is kept in (looksSecret), and with no read that goes down
@@ -82,7 +89,7 @@ func (e *Engine) Looks(agent, dir, tool string, call core.ToolCall, action core.
 	canon := CanonicalTool(tool)
 	v := *e.forAgent(agent)
 	v.mode = ModePlan
-	v.noAllow, v.readsAnywhere = true, true
+	v.noAllow, v.ownDirs = true, true
 	if strings.HasPrefix(dir, "/") {
 		v.cur = path.Clean(dir)
 	}
@@ -147,14 +154,18 @@ func (e *Engine) downTrees(canon string, req *request) []string {
 }
 
 // holdsSecret reports whether the cleaned absolute folder p holds a place
-// looksSecret counts below the home directory, or one of gnosh's own
-// secrets: grep -r of the home folder reads ~/.ssh's keys.
+// looksSecret counts below the home directory, a process's environment
+// (/proc, or a folder in it), or one of gnosh's own secrets: grep -r of the
+// home folder reads ~/.ssh's keys.
 func (e *Engine) holdsSecret(p string) bool {
 	k := guardPath(p)
 	for _, s := range e.secrets {
 		if inside(k, s) {
 			return true
 		}
+	}
+	if inside(k, "/proc") || inside("/proc", k) {
+		return true
 	}
 	if e.home == "" {
 		return false
@@ -181,20 +192,35 @@ func inBackground(call core.ToolCall) bool {
 
 // secretFiles and secretFolders are where a credential is commonly kept,
 // below the home directory: a call that reads one of them, under the
-// inbox hold, asks.
+// inbox hold, asks. secretFiles that end in * name every file whose name
+// begins so (cargo's credentials and credentials.toml).
 var (
-	secretFiles = []string{".netrc", ".git-credentials", ".pgpass", ".aws/credentials", ".config/gh/hosts.yml",
-		".docker/config.json", ".kube/config", ".npmrc", ".pypirc"}
-	secretFolders = []string{".ssh", ".aws", ".gnupg", ".config/gh", ".password-store"}
+	secretFiles = []string{
+		".netrc", ".git-credentials", ".pgpass", ".npmrc", ".pypirc", ".vault-token",
+		".docker/config.json", ".kube/config", ".terraform.d/credentials.tfrc.json",
+		".cargo/credentials*", ".gem/credentials", ".claude/.credentials.json",
+		".config/gnosh/gnosh.json", ".config/rclone/rclone.conf",
+		// What was typed at a shell, passwords and tokens among it.
+		".zsh_history", ".bash_history", ".local/share/fish/fish_history",
+	}
+	secretFolders = []string{
+		".ssh", ".aws", ".gnupg", ".password-store", ".azure",
+		".config/gh", ".config/doctl", ".config/gcloud", "Library/Keychains",
+	}
 )
+
+// procEnviron matches the environment of a process, as Linux shows it
+// (/proc/self/environ, /proc/1234/task/1234/environ).
+var procEnviron = regexp.MustCompile(`^/proc/[^/]+/(task/[^/]+/)?environ$`)
 
 // looksSecret reports whether the cleaned absolute path p is where a
 // credential is commonly kept: a file of secretFiles or in a folder of
 // secretFolders in the home directory (the .ssh folder's public keys,
 // known_hosts and config aside), an .env file anywhere (.env, .env.local;
 // not .env.example, .env.sample or .env.template), a private key's file
-// (.pem, .key, .p12, .pfx), or one of gnosh's own secrets
-// (Options.Secrets).
+// (.pem, .key, .p12, .pfx), a process's environment, or one of gnosh's own
+// secrets (Options.Secrets). Names are compared in any letter case: macOS
+// opens .ENV as .env.
 func (e *Engine) looksSecret(p string) bool {
 	k := guardPath(p)
 	for _, s := range e.secrets {
@@ -202,7 +228,10 @@ func (e *Engine) looksSecret(p string) bool {
 			return true
 		}
 	}
-	base := path.Base(p)
+	if procEnviron.MatchString(p) {
+		return true
+	}
+	base := strings.ToLower(path.Base(p))
 	switch {
 	case base == ".env" || strings.HasPrefix(base, ".env.") && !strings.HasSuffix(base, ".example") && !strings.HasSuffix(base, ".sample") && !strings.HasSuffix(base, ".template"):
 		return true
@@ -219,16 +248,15 @@ func (e *Engine) looksSecret(p string) bool {
 		return false
 	}
 	for _, f := range secretFiles {
-		if rel == guardPath("/" + f)[1:] {
+		fk := guardPath("/" + strings.TrimSuffix(f, "*"))[1:]
+		if rel == fk || strings.HasSuffix(f, "*") && strings.HasPrefix(rel, fk) && !strings.Contains(rel[len(fk):], "/") {
 			return true
 		}
 	}
 	for _, d := range secretFolders {
+		// (The folder itself shows names; a read that goes down it is
+		// held by holdsSecret.)
 		dk := guardPath("/" + d)[1:]
-		if rel == dk {
-			// The folder itself: grep -r reads all that is in it.
-			return true
-		}
 		if strings.HasPrefix(rel, dk+"/") {
 			return d != ".ssh" || !strings.HasSuffix(rel, ".pub") && rel != dk+"/known_hosts" && rel != dk+"/config"
 		}

@@ -596,9 +596,10 @@
 // and not from what plan mode lets run (plan mode lets every quiet tool
 // and a sub-agent run): Read, Grep, Glob and LSP, a Bash command in the
 // foreground, and the lookups of hold.go, each judged as plan mode would
-// with no allow rule of anyone's counted and every folder taken as a
-// working one, so that a read runs wherever it reads; and none that reads
-// a file where a credential is kept (looksSecret). An edit, a command off
+// with no allow rule of anyone's counted, the session's working folders
+// and gnosh's own (Options.OwnReads) taken as the working ones, so that a
+// read anywhere else asks; and none that reads a file where a credential
+// is kept (looksSecret), which a session in the home folder leans on. An edit, a command off
 // the read-only list, a fetch, a sub-agent, a scheduled prompt, a Monitor,
 // gnosh inbox send or a Critical command does not only look. The program
 // asks the person about every other call, in bypassPermissions too.
@@ -612,8 +613,9 @@
 // asks whatever the working directories, and Options.Resolve and
 // Options.Glob are never asked about one, so that deciding sends nothing.
 // A command that lists all that is in a folder holding one of gnosh's own
-// secrets (find, ls -R, tree, du -a) is refused in every mode, as one that
-// reads it whole is.
+// secrets, down into it (find, ls -R, tree, du -a), asks; one whose
+// -maxdepth, -prune or -L stops it short, or that goes into no hidden
+// folder on the way (ls -R without -a), runs as before.
 //
 // The other commands that destroy such a directory as surely as rm are
 // asked about in the same way, with the same reading of their targets:
