@@ -604,6 +604,13 @@ func writtenWords(tail string) []word {
 // decideRead judges Read, Grep and Glob: inside the working directories,
 // or where an allow rule reaches, they run.
 func (e *Engine) decideRead(req *request) Decision {
+	// Below /net, or bash's /dev/tcp, looking reaches the network: no read,
+	// whatever rule or working directory (network.go).
+	for _, p := range req.reads {
+		if why := netWhy(p, false); why != "" {
+			return Decision{Behavior: Ask, Stage: StageMode, Reason: why + ": reaching the network asks first."}
+		}
+	}
 	if c := e.match(ListAllow, req); c != nil {
 		return allowedBy(c)
 	}

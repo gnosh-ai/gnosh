@@ -2,6 +2,7 @@ package fstools
 
 import (
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -82,6 +83,49 @@ func TestFollowLinks(t *testing.T) {
 		if got, _, _ := followLinks(f.path(p)); got != want {
 			t.Errorf("followLinks(%s) = %s; the system says %s", p, got, want)
 		}
+	}
+}
+
+// A path below /net or bash's /dev/tcp is not looked at, as written or
+// through a link: looking at /net/<name> looks <name> up on the network,
+// before anything decided the call may run (the inbox-live audits of
+// 2026-12-19). The file tools say so, and touch nothing there.
+func TestNetworkPathsAreNotLookedAt(t *testing.T) {
+	f := newFixture(t, Options{})
+	f.symlink("/net", "net-link")
+	f.symlink("/", "root-link")
+	for _, p := range []string{"/net/secret.example.com/x", "/dev/tcp/203.0.113.7/80", f.path("net-link/secret.example.com/x"), f.path("root-link/net/secret.example.com")} {
+		if _, _, err := followLinks(p); !errors.Is(err, ErrOnNetwork) {
+			t.Errorf("followLinks(%s): %v, want the network refusal", p, err)
+		}
+		f.fails(f.read, in{"file_path": p}, "reaches the network")
+		f.fails(f.grep, in{"pattern": "x", "path": p}, "reaches the network")
+		f.fails(f.glob, in{"pattern": "*", "path": p}, "reaches the network")
+		if _, err := f.describe(f.read, in{"file_path": p}); err == nil {
+			t.Errorf("Read's Describe of %s found nothing wrong", p)
+		}
+	}
+	// The roots themselves list what is mounted, and are looked at.
+	if _, _, err := followLinks("/net"); errors.Is(err, ErrOnNetwork) {
+		t.Error("/net itself was refused")
+	}
+
+	// Where a root is there (the test makes one of its own, as /net is on
+	// a Mac with its automounter on), the walk stops before it looks at a
+	// name below it: a name there that is a link to somewhere else is not
+	// followed out of the root.
+	root := f.mkdir("fakenet")
+	f.mkdir("elsewhere")
+	f.symlink(f.path("elsewhere"), "fakenet/host")
+	defer func(was func(string) string) { netUnder = was }(netUnder)
+	netUnder = func(p string) string {
+		if strings.HasPrefix(p, root+"/") {
+			return root
+		}
+		return ""
+	}
+	if real, _, err := followLinks(f.path("fakenet/host/x")); !errors.Is(err, ErrOnNetwork) {
+		t.Errorf("below a root that is there, the walk went on to %s (%v)", real, err)
 	}
 }
 

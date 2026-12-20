@@ -646,3 +646,19 @@ func TestDeliverIsHeldToTheFileItWasJudgedFor(t *testing.T) {
 		t.Errorf("the list holds %q", got)
 	}
 }
+
+// A file below /net, or bash's /dev/tcp, is not looked at, as written or
+// through a link: looking at /net/<name> looks the name up on the network,
+// before anyone has said the call may run (the inbox-live audits of
+// 2026-12-19).
+func TestAFileOnTheNetworkIsNotLookedAt(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Symlink("/net", filepath.Join(dir, "net-link")); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"/net/data.attacker.example/x", "/dev/tcp/203.0.113.7/80", filepath.Join(dir, "net-link", "data.attacker.example", "x")} {
+		if _, problem := checkFile(p, dir); !strings.Contains(problem, "reaches the network") {
+			t.Errorf("%s: %q", p, problem)
+		}
+	}
+}

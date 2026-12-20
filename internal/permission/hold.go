@@ -1,34 +1,179 @@
 package permission
 
 import (
+	"encoding/json"
 	"path"
 	"strings"
 
 	"github.com/gnosh-ai/gnosh/internal/core"
 )
 
-// OnlyReads reports whether a call only looks: whether plan mode would let
-// it run with no question, no allow rule of anyone's counted, and every
-// folder counted as a working one, so that a read runs wherever it reads.
-// A change of any kind (an edit, a command not on the read-only list, a
-// fetch, a tool gnosh knows nothing of) does not only look, and neither
-// does what the session's other checks hold (a Critical command, a
-// remote one).
+// holdLookups are the tools besides the file tools and the shell whose
+// calls only look, and run under the inbox hold (OnlyReads). Each is on
+// the list for what it is, not for what plan mode allows: plan mode lets
+// every quiet tool and a sub-agent run, and CronCreate, PushNotification
+// or a sub-agent under the hold would carry another machine's words past
+// it (the inbox-live audits of 2026-12-19).
+var holdLookups = map[string]bool{
+	// A question to the person, whom the hold waits for: their answer is
+	// theirs, as anything they type is.
+	toolAskUser: true,
+	// Looks through the tools this session has, and nothing else.
+	"ToolSearch": true,
+	// Waits for the session's own MCP servers to finish starting, and
+	// sends them nothing.
+	"WaitForMcpServers": true,
+	// Lists what the session's MCP servers offer. Its one argument names
+	// a server of the session's, so no words reach a server through it
+	// (ReadMcpResourceTool, whose uri the model writes, is not here).
+	"ListMcpResourcesTool": true,
+	// Lists the session's scheduled prompts.
+	"CronList": true,
+	// Takes rights away, and gives none: plan mode changes nothing.
+	"EnterPlanMode": true,
+}
+
+// OnlyReads reports whether a call only looks, for a check above the
+// permission modes, which no mode and no rule passes: the inbox hold
+// (spec/DECISIONS.md item 465), while another machine's words are in the
+// conversation and the person has not typed since. A call that only looks
+// runs then as the session's mode lets it; any other asks the person,
+// whatever the mode, bypassPermissions included.
 //
-// It is for a check above the permission modes, which no mode and no rule
-// passes: the inbox hold (spec/DECISIONS.md item 465), while another
-// machine's words are in the conversation and the person has not typed
-// since. A call that only reads runs then as the session's mode lets it;
-// any other asks the person, whatever the mode, bypassPermissions
-// included. agent and dir are as DecideFor's.
+// The calls that only look are those of a short list, each judged as plan
+// mode judges it with no allow rule of anyone's counted and every folder
+// counted as a working one, so that a read runs wherever it reads:
+//
+//   - Read, Grep, Glob and LSP, on files that are not one of those a
+//     credential is kept in (looksSecret);
+//   - a Bash command the engine finds read-only, in the foreground (one in
+//     the background ends after the call, and its news starts a turn of
+//     its own), and reaching nothing on the network (network.go);
+//   - the lookups of holdLookups, and the program's own tools that only
+//     look at what their feature keeps (Options.LookupTools: gnovm_list).
+//
+// Everything else does not only look: an edit, a fetch, a sub-agent, a
+// Monitor, a scheduled prompt, a notification, a tool gnosh knows nothing
+// of, and what the session's other checks hold (a Critical command, a
+// command on another machine). agent and dir are as DecideFor's.
 func (e *Engine) OnlyReads(agent, dir, tool string, call core.ToolCall, action core.Action) bool {
+	return e.Looks(agent, dir, tool, call, action).Only
+}
+
+// Look is what OnlyReads finds of a call.
+type Look struct {
+	// Only says the call only looks.
+	Only bool
+	// Reads are the files it reads as far as the engine can tell, cleaned
+	// and absolute: a file tool's, or those a command names.
+	Reads []string
+	// Secret is the first of them that looks like a place a credential is
+	// kept (looksSecret), or "". A call that reads one does not only look:
+	// what it reads would be in the conversation, beside the message.
+	Secret string
+}
+
+// Looks is OnlyReads, with what it found.
+func (e *Engine) Looks(agent, dir, tool string, call core.ToolCall, action core.Action) Look {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
+	canon := CanonicalTool(tool)
 	v := *e.forAgent(agent)
 	v.mode = ModePlan
 	v.noAllow, v.readsAnywhere = true, true
 	if strings.HasPrefix(dir, "/") {
 		v.cur = path.Clean(dir)
 	}
-	return v.decideLocked(tool, call, action).Behavior == Allow
+	info, _ := v.names.info(canon)
+	switch {
+	case canon == toolBash:
+		if inBackground(call) {
+			return Look{}
+		}
+	case info.class == classFileRead, holdLookups[canon], v.lookups[canon]:
+	default:
+		return Look{}
+	}
+	var req *request
+	d := v.decideFrom(canon, call, action, &req)
+	look := Look{Only: d.Behavior == Allow}
+	if req != nil {
+		look.Reads = req.reads
+		for _, p := range req.reads {
+			if v.looksSecret(p) {
+				look.Secret, look.Only = p, false
+				break
+			}
+		}
+	}
+	return look
+}
+
+// inBackground reports whether a shell call asks to run in the background.
+func inBackground(call core.ToolCall) bool {
+	var in struct {
+		Background json.RawMessage `json:"run_in_background"`
+	}
+	if json.Unmarshal(call.Input, &in) != nil {
+		return true
+	}
+	b := strings.TrimSpace(string(in.Background))
+	return b != "" && b != "false" && b != "null"
+}
+
+// secretFiles and secretFolders are where a credential is commonly kept,
+// below the home directory: a call that reads one of them, under the
+// inbox hold, asks.
+var (
+	secretFiles = []string{".netrc", ".git-credentials", ".pgpass", ".aws/credentials", ".config/gh/hosts.yml",
+		".docker/config.json", ".kube/config", ".npmrc", ".pypirc"}
+	secretFolders = []string{".ssh", ".aws", ".gnupg", ".config/gh", ".password-store"}
+)
+
+// looksSecret reports whether the cleaned absolute path p is where a
+// credential is commonly kept: a file of secretFiles or in a folder of
+// secretFolders in the home directory (the .ssh folder's public keys,
+// known_hosts and config aside), an .env file anywhere (.env, .env.local;
+// not .env.example, .env.sample or .env.template), a private key's file
+// (.pem, .key, .p12, .pfx), or one of gnosh's own secrets
+// (Options.Secrets).
+func (e *Engine) looksSecret(p string) bool {
+	k := guardPath(p)
+	for _, s := range e.secrets {
+		if inside(s, k) {
+			return true
+		}
+	}
+	base := path.Base(p)
+	switch {
+	case base == ".env" || strings.HasPrefix(base, ".env.") && !strings.HasSuffix(base, ".example") && !strings.HasSuffix(base, ".sample") && !strings.HasSuffix(base, ".template"):
+		return true
+	}
+	switch path.Ext(base) {
+	case ".pem", ".key", ".p12", ".pfx":
+		return true
+	}
+	if e.home == "" {
+		return false
+	}
+	rel, ok := strings.CutPrefix(k, guardPath(e.home)+"/")
+	if !ok {
+		return false
+	}
+	for _, f := range secretFiles {
+		if rel == guardPath("/" + f)[1:] {
+			return true
+		}
+	}
+	for _, d := range secretFolders {
+		dk := guardPath("/" + d)[1:]
+		if rel == dk {
+			// The folder itself: grep -r reads all that is in it.
+			return true
+		}
+		if strings.HasPrefix(rel, dk+"/") {
+			return d != ".ssh" || !strings.HasSuffix(rel, ".pub") && rel != dk+"/known_hosts" && rel != dk+"/config"
+		}
+	}
+	return false
 }

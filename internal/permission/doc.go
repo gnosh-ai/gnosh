@@ -592,12 +592,28 @@
 // Above the modes stands what a program holds every change to the
 // person's yes with, whatever the mode: the inbox hold of item 465, while
 // another machine's words are in the conversation and the person has not
-// typed since. OnlyReads tells the calls it lets run: those plan mode
-// would run with no allow rule of anyone's counted and every folder taken
-// as a working one, so that a read runs wherever it reads, and an edit, a
-// command off the read-only list, a fetch, gnosh inbox send or a Critical
-// command does not. The program asks the person about every other call,
-// in bypassPermissions too.
+// typed since. OnlyReads tells the calls it lets run, from a short list
+// and not from what plan mode lets run (plan mode lets every quiet tool
+// and a sub-agent run): Read, Grep, Glob and LSP, a Bash command in the
+// foreground, and the lookups of hold.go, each judged as plan mode would
+// with no allow rule of anyone's counted and every folder taken as a
+// working one, so that a read runs wherever it reads; and none that reads
+// a file where a credential is kept (looksSecret). An edit, a command off
+// the read-only list, a fetch, a sub-agent, a scheduled prompt, a Monitor,
+// gnosh inbox send or a Critical command does not only look. The program
+// asks the person about every other call, in bypassPermissions too.
+//
+// A path below one of the folders where looking at a name reaches the
+// network (netpath: bash's /dev/tcp and /dev/udp, /net and the other
+// automount roots) is never a read, in any mode, under the hold or not
+// (network.go): a redirection from /dev/tcp opens a connection, and
+// looking at /net/<name> looks the name up. A command that names one asks
+// ahead of the sandbox and the allow rules, a file tool's read of one
+// asks whatever the working directories, and Options.Resolve and
+// Options.Glob are never asked about one, so that deciding sends nothing.
+// A command that lists all that is in a folder holding one of gnosh's own
+// secrets (find, ls -R, tree, du -a) is refused in every mode, as one that
+// reads it whole is.
 //
 // The other commands that destroy such a directory as surely as rm are
 // asked about in the same way, with the same reading of their targets:

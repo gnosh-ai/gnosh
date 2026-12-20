@@ -73,6 +73,10 @@ type Options struct {
 	// them that never need asking.
 	KnownTools []string
 	QuietTools []string
+	// LookupTools names those of the program's tools whose calls only look
+	// at what their feature keeps and change nothing (gnovm_list): the
+	// inbox hold lets them run (OnlyReads).
+	LookupTools []string
 	// Protected lists more paths whose change always asks: gnosh's own
 	// config, state and data directories, a file given to --settings,
 	// and what a feature keeps for itself (the mem store). Each covers
@@ -180,6 +184,7 @@ type Engine struct {
 	names     names
 	restrict  bool
 	only      map[string]bool
+	lookups   map[string]bool // Options.LookupTools
 	protected []string
 	workTrees []string // Options.WorkTrees as given and with its links followed, as guardPath keys them
 	resolve   func(string) (string, error)
@@ -192,9 +197,10 @@ type Engine struct {
 	ownReads, settingsFiles []string
 	settingsNames           []string
 	// secrets are Options.Secrets as guardPath keys them, each as given and
-	// with its links followed; self is Options.Self.
-	secrets []string
-	self    string
+	// with its links followed, and secretPaths the same as paths; self is
+	// Options.Self.
+	secrets, secretPaths []string
+	self                 string
 	// noAllow and readsAnywhere are set on the view OnlyReads judges a call
 	// with: no allow rule counts, and every folder is a working one.
 	noAllow, readsAnywhere bool
@@ -242,8 +248,8 @@ func New(o Options) (*Engine, error) {
 		names:    newNames(o.KnownTools, o.QuietTools),
 		restrict: o.RestrictTools,
 		only:     map[string]bool{},
-		resolve:  o.Resolve,
-		glob:     o.Glob,
+		resolve:  offNetwork(o.Resolve),
+		glob:     offNetworkGlob(o.Glob),
 		gitRuns:  o.GitRunsPrograms,
 		repoOf:   o.RepoOf,
 
@@ -253,14 +259,18 @@ func New(o Options) (*Engine, error) {
 		sandbox:       o.Sandbox,
 		links:         &sync.Map{},
 	}
-	e.ownReads = withLinks(o.OwnReads, o.Resolve)
-	e.settingsFiles = withLinks(o.SettingsFiles, o.Resolve)
+	e.ownReads = withLinks(o.OwnReads, e.resolve)
+	e.settingsFiles = withLinks(o.SettingsFiles, e.resolve)
 	e.cur = e.cwd
 	if e.home != "" {
 		e.home = path.Clean(e.home)
 	}
 	for _, t := range o.OnlyTools {
 		e.only[CanonicalTool(t)] = true
+	}
+	e.lookups = map[string]bool{}
+	for _, t := range o.LookupTools {
+		e.lookups[t] = true
 	}
 	for _, p := range o.Protected {
 		if !strings.HasPrefix(p, "/") {
@@ -284,9 +294,11 @@ func New(o Options) (*Engine, error) {
 		}
 		p = path.Clean(p)
 		e.secrets = append(e.secrets, guardPath(p))
+		e.secretPaths = append(e.secretPaths, p)
 		if o.Resolve != nil {
 			if r, err := o.Resolve(p); err == nil && r != p {
 				e.secrets = append(e.secrets, guardPath(r))
+				e.secretPaths = append(e.secretPaths, r)
 			}
 		}
 	}

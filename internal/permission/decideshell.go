@@ -986,6 +986,15 @@ func (e *Engine) shellPaths(req *request) {
 			}
 			e.treeGuards(trees, nil, dirs, req, &reads, true)
 		}
+		// One that lists the names of all that is in a folder, all the way
+		// down (find, ls -R, du -a), lists what is in a secret folder of
+		// gnosh's own that the folder holds: who sent this machine
+		// messages, and when (the inbox-live audits of 2026-12-19).
+		if len(e.secrets) > 0 && req.listsSecret == "" {
+			if trees, down := listsDown(u.cmd.words); down {
+				req.listsSecret = e.secretBelow(trees, dirs)
+			}
+		}
 		// Every word that names a file is held to gnosh's own secrets,
 		// whatever the command does with it.
 		if len(e.secrets) > 0 {
@@ -1376,6 +1385,9 @@ func isFdTarget(w word) bool {
 // asking: it lies in a working directory, or an allow rule covers it, as
 // written and as resolved.
 func (e *Engine) readable(p string) bool {
+	if netWhy(p, false) != "" {
+		return false
+	}
 	check := func(p string) bool {
 		for _, d := range e.workDirs() {
 			if inside(d, p) {
@@ -1397,6 +1409,9 @@ func (e *Engine) readable(p string) bool {
 // inWork reports whether the cleaned absolute path lies in a working
 // directory, as written and as resolved.
 func (e *Engine) inWork(p string) bool {
+	if netWhy(p, false) != "" {
+		return false
+	}
 	check := func(p string) bool {
 		for _, d := range e.workDirs() {
 			if inside(d, p) {
@@ -1436,6 +1451,11 @@ func (e *Engine) wordsOK(ws []word, st *lineState, ok func(string) bool, what st
 		}
 		if st.linked {
 			return "it names " + w.raw + " after an ln earlier in the line, so where that leads cannot be known ahead of time"
+		}
+		for _, a := range abs {
+			if why := netWhy(a, pattern); why != "" {
+				return why
+			}
 		}
 		for _, a := range abs {
 			for _, m := range st.made {

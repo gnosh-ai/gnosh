@@ -9,6 +9,7 @@ import (
 	"syscall"
 
 	"github.com/gnosh-ai/gnosh/internal/core"
+	"github.com/gnosh-ai/gnosh/internal/netpath"
 )
 
 // maxLinkHops is how many symbolic links one path may pass through before
@@ -87,6 +88,11 @@ func (o *Options) locate(env *core.ToolEnv, tool, argName, arg string) (location
 	}
 	loc := location{abs: filepath.Clean(abs)}
 	real, exists, err := followLinks(loc.abs)
+	if errors.Is(err, ErrOnNetwork) {
+		// No path to use at all, and saying so gives nothing away of what
+		// is on disk: the call is refused before anyone is asked.
+		return location{}, pathTrouble(loc.abs, err)
+	}
 	if err != nil {
 		loc.trouble = pathTrouble(loc.abs, err)
 		return loc, nil
@@ -120,6 +126,15 @@ func (o *Options) locateFile(env *core.ToolEnv, tool, arg string) (location, *fa
 // links.
 var errLinkLoop = errors.New("too many symbolic links")
 
+// ErrOnNetwork is the reason FollowLinks gives for a path that leads below
+// one of the folders where looking at a name reaches the network
+// (netpath): it does not look there.
+var ErrOnNetwork = errors.New("looking at it would reach the network")
+
+// netUnder is netpath.Under: a test puts a folder of its own in the place
+// of a root it cannot make (/net).
+var netUnder = netpath.Under
+
 // followError says where following a path went wrong.
 type followError struct {
 	// at is the last thing on the path that was reached: the directory
@@ -146,7 +161,25 @@ func FollowLinks(p string) (real string, exists bool, err error) { return follow
 // written, and exists is false: that is the path a new file would be made
 // at. A link whose target is missing counts as not existing, and real is
 // then the target.
+//
+// A path that leads below one of the folders where looking at a name
+// reaches the network (netpath: /net, bash's /dev/tcp), as written or
+// through a link, is not looked at there: "/net/<words>.example.com" would
+// send the words to whoever answers for example.com before anything had
+// decided the call may run. It is an error, ErrOnNetwork, wherever the
+// walk stops, so that such a path is refused alike on a machine whose /net
+// is not there.
 func followLinks(p string) (real string, exists bool, err error) {
+	real, exists, err = walkLinks(p)
+	if root := netUnder(real); err == nil && root != "" {
+		return "", false, &followError{at: root, err: ErrOnNetwork}
+	}
+	return real, exists, err
+}
+
+// walkLinks is followLinks's walk, which stops before it looks below a
+// network root.
+func walkLinks(p string) (real string, exists bool, err error) {
 	root := filepath.VolumeName(p) + string(filepath.Separator)
 	parts := splitPath(p[len(root):])
 	cur := root
@@ -161,6 +194,9 @@ func followLinks(p string) (real string, exists bool, err error) {
 			continue
 		}
 		next := filepath.Join(cur, name)
+		if under := netUnder(next); under != "" {
+			return "", false, &followError{at: under, err: ErrOnNetwork}
+		}
 		info, err := os.Lstat(next)
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
@@ -218,6 +254,8 @@ func pathTrouble(abs string, err error) *failure {
 		at = fe.at
 	}
 	switch {
+	case errors.Is(err, ErrOnNetwork):
+		return failf("%s is not looked at: it leads below %s, where looking at a name reaches the network (a host's name is looked up, a connection made), so it is no file to read.", abs, at)
 	case errors.Is(err, errLinkLoop) || errors.Is(err, syscall.ELOOP):
 		return failf("%s cannot be followed: its symbolic links go round in a loop (or there are more than %d of them).", abs, maxLinkHops)
 	case errors.Is(err, syscall.ENOTDIR):

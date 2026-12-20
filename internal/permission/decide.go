@@ -2,6 +2,7 @@ package permission
 
 import (
 	"encoding/json"
+	"errors"
 	"net/url"
 	"path"
 	"strings"
@@ -116,6 +117,9 @@ type request struct {
 	// words, whatever it does with them: held to the secrets
 	// (Options.Secrets).
 	names []string
+	// listsSecret is a folder a shell command lists all the way down
+	// (find, ls -R) that holds one of gnosh's own secrets, as written.
+	listsSecret string
 	// unresolved is set when a path's links could not be followed.
 	unresolved bool
 	// writeOpaque is not empty when a command names a file to write by
@@ -720,7 +724,14 @@ func (e *Engine) decideLocked(tool string, call core.ToolCall, action core.Actio
 
 func (e *Engine) decide(canon string, call core.ToolCall, action core.Action) Decision {
 	var req *request
-	d := e.decideSteps(canon, call, action, &req)
+	return e.decideFrom(canon, call, action, &req)
+}
+
+// decideFrom is decide, which puts in made the call's request once it is
+// worked out.
+func (e *Engine) decideFrom(canon string, call core.ToolCall, action core.Action, made **request) Decision {
+	d := e.decideSteps(canon, call, action, made)
+	req := *made
 	if d.Behavior == Allow && req != nil {
 		// The read block's question about a shell command (block.go) is
 		// put only where the command would have run: anything stricter
@@ -759,6 +770,13 @@ func (e *Engine) decideSteps(canon string, call core.ToolCall, action core.Actio
 		return Decision{Behavior: Deny, Stage: StageDeny,
 			Reason: "This command names " + p + ", one of gnosh's own secret files (a private key): no command may use it, whatever rule or mode."}
 	}
+	// And one that lists all that is in a folder holding one of them lists
+	// what is in it, as grep -r of that folder reads it: who sent this
+	// machine messages, and when.
+	if p := req.listsSecret; p != "" {
+		return Decision{Behavior: Deny, Stage: StageDeny,
+			Reason: "This command lists all that is in " + p + ", which holds gnosh's own secret files (the inbox's key, and who sent this machine messages, and when): no command may list them, whatever rule or mode. List a folder that does not hold them."}
+	}
 	// 1b. The blocks of the file tools outside the working directories
 	// (block.go), which no ask rule turns into a question and no mode or
 	// allow rule passes.
@@ -793,6 +811,9 @@ func (e *Engine) decideSteps(canon string, call core.ToolCall, action core.Actio
 	// 4. Allow rules, then what the mode lets run.
 	switch req.info.class {
 	case classShell:
+		if d, ok := e.netShell(req); ok {
+			return d
+		}
 		if d, ok := e.sandboxAllows(req); ok {
 			return d
 		}
@@ -938,6 +959,11 @@ func (e *Engine) expand(req *request, paths []string) []string {
 			continue
 		}
 		r, err := e.resolve(p)
+		if errors.Is(err, errOnNetwork) {
+			// Not followed, and no read: the network's own question asks
+			// (network.go).
+			continue
+		}
 		if err != nil || !strings.HasPrefix(r, "/") {
 			req.unresolved = true
 			continue

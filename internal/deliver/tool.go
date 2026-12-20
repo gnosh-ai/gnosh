@@ -22,6 +22,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/core"
 	gtext "github.com/gnosh-ai/gnosh/internal/text"
+	"github.com/gnosh-ai/gnosh/internal/tools/fstools"
 	"github.com/gnosh-ai/gnosh/internal/tools/shelltool"
 )
 
@@ -246,6 +247,13 @@ func (j *join) localPath(target, cwd string) string {
 // returns its size, or says in plain words why it cannot be handed over
 // and what to do about it.
 func checkFile(path, cwd string) (length int64, problem string) {
+	// Below /net, or bash's /dev/tcp, looking at a name reaches the
+	// network (fstools.ErrOnNetwork): such a path is not looked at at all.
+	if filepath.IsAbs(path) {
+		if _, _, err := fstools.FollowLinks(filepath.Clean(path)); errors.Is(err, fstools.ErrOnNetwork) {
+			return 0, fmt.Sprintf("%s is not looked at: it leads below a folder where looking at a name reaches the network (/net, /dev/tcp), so it is no file of this machine's to hand over", path)
+		}
+	}
 	st, err := os.Stat(path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):

@@ -182,6 +182,115 @@ func readsDown(words []word) (down, here bool) {
 	return false, false
 }
 
+// listsDown returns the folders a command lists the names of all that is
+// in, all the way down (find, ls -R, tree, du -a, fd), as written: each
+// word it is handed that is no flag, or for find each before its
+// expression, and the folder it is in when it names none. down says the
+// command is such a listing.
+func listsDown(words []word) (trees []word, down bool) {
+	if len(words) == 0 || !words[0].static() {
+		return nil, false
+	}
+	name := progKey(baseName(words[0].joined()))
+	has := func(letter byte, long string) bool {
+		for _, a := range words[1:] {
+			l := a.lit()
+			switch {
+			case l == "--":
+				return false
+			case l == long || strings.HasPrefix(l, long+"="):
+				return true
+			case len(l) > 1 && l[0] == '-' && l[1] != '-' && strings.IndexByte(l[1:], letter) >= 0:
+				return true
+			}
+		}
+		return false
+	}
+	find := false
+	switch name {
+	case "find", "bfs":
+		down, find = true, true
+	case "fd", "fdfind", "tree":
+		down = true
+	case "ls", "gls":
+		down = has('R', "--recursive")
+	case "du", "gdu":
+		down = has('a', "--all")
+	}
+	if !down {
+		return nil, false
+	}
+	for _, a := range words[1:] {
+		l := a.lit()
+		switch {
+		case find && (l == "-H" || l == "-L" || l == "-P"):
+			continue
+		case find && (strings.HasPrefix(l, "-") && l != "-" || l == "!" || l == "("):
+			return orHere(trees), true
+		case strings.HasPrefix(l, "-") && l != "-":
+			continue
+		}
+		trees = append(trees, a)
+	}
+	return orHere(trees), true
+}
+
+// orHere is trees, or the folder the command is in when there are none.
+func orHere(trees []word) []word {
+	if len(trees) == 0 {
+		return []word{litOf(".")}
+	}
+	return trees
+}
+
+// secretBelow returns the first of the folders trees, read from where the
+// command may be, that holds one of gnosh's own secrets (Options.Secrets)
+// that is there, as written or where its links lead, or "". (A secret that
+// is not there lists nothing: find of the home folder runs where the inbox
+// was never made, as grep -r does.)
+func (e *Engine) secretBelow(trees []word, dirs []string) string {
+	var there []string
+	for i, s := range e.secrets {
+		if ms, err := e.expandGlob(e.secretPaths[i]); err != nil || len(ms) > 0 || e.glob == nil {
+			there = append(there, s)
+		}
+	}
+	if len(there) == 0 {
+		return ""
+	}
+	for _, t := range trees {
+		abs, pattern, ok := e.absAll(t, dirs)
+		if !ok {
+			continue
+		}
+		if pattern {
+			var all []string
+			for _, a := range abs {
+				ms, _ := e.expandGlob(a)
+				all = append(all, ms...)
+			}
+			abs = all
+		}
+		for _, a := range abs {
+			places := []string{a}
+			if e.resolve != nil {
+				if r, err := e.resolve(a); err == nil && strings.HasPrefix(r, "/") {
+					places = append(places, cleanPath(r))
+				}
+			}
+			for _, p := range places {
+				k := guardPath(p)
+				for _, s := range there {
+					if inside(k, s) {
+						return a
+					}
+				}
+			}
+		}
+	}
+	return ""
+}
+
 // shallowDepth is how many folders below a folder a command changes with
 // all that is in it a name that matches at any depth is looked for.
 const shallowDepth = 2

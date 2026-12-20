@@ -97,6 +97,10 @@ func (e *Engine) isGnosh(w word) bool {
 	case !strings.HasPrefix(p, "/"):
 		p = path.Join(e.cur, p)
 	}
+	if netWhy(p, false) != "" {
+		// Not looked at (network.go): what runs from there is not known.
+		return true
+	}
 	a, err := os.Stat(p)
 	if err != nil {
 		return false
