@@ -41,11 +41,14 @@ func TestNetworkPathsAreNoReads(t *testing.T) {
 		looked = append(looked, p)
 	}
 	for _, mode := range []Mode{ModeDefault, ModeAcceptEdits, ModePlan, ModeBypass} {
-		for _, cwd := range []string{"/proj", "/"} {
+		for _, at := range []string{"/proj", "/", "/ with no Resolve"} {
+			cwd, _, bare := strings.Cut(at, " ")
 			o := testOptions(mode, rules{allow: []string{"Read(//**)", "Bash(cat:*)", "Bash(ls:*)"}})
 			o.Cwd = cwd
-			o.Resolve = func(p string) (string, error) { look(p); return p, nil }
-			o.Glob = func(p string) ([]string, error) { look(p); return nil, nil }
+			if !bare {
+				o.Resolve = func(p string) (string, error) { look(p); return p, nil }
+				o.Glob = func(p string) ([]string, error) { look(p); return nil, nil }
+			}
 			e := mustEngine(t, o)
 			for _, tool := range []string{"Bash", "Monitor"} {
 				for _, c := range cmds {

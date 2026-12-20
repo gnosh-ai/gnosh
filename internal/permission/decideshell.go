@@ -1383,7 +1383,9 @@ func isFdTarget(w word) bool {
 
 // readable reports whether the cleaned absolute path may be read without
 // asking: it lies in a working directory, or an allow rule covers it, as
-// written and as resolved.
+// written and as resolved. A path below a network root never may
+// (network.go): one a cd leads to, which no list of the files a command
+// reads holds, is held here, by an engine given no Resolve as well.
 func (e *Engine) readable(p string) bool {
 	if netWhy(p, false) != "" {
 		return false
@@ -1409,9 +1411,6 @@ func (e *Engine) readable(p string) bool {
 // inWork reports whether the cleaned absolute path lies in a working
 // directory, as written and as resolved.
 func (e *Engine) inWork(p string) bool {
-	if netWhy(p, false) != "" {
-		return false
-	}
 	check := func(p string) bool {
 		for _, d := range e.workDirs() {
 			if inside(d, p) {
@@ -1451,11 +1450,6 @@ func (e *Engine) wordsOK(ws []word, st *lineState, ok func(string) bool, what st
 		}
 		if st.linked {
 			return "it names " + w.raw + " after an ln earlier in the line, so where that leads cannot be known ahead of time"
-		}
-		for _, a := range abs {
-			if why := netWhy(a, pattern); why != "" {
-				return why
-			}
 		}
 		for _, a := range abs {
 			for _, m := range st.made {
