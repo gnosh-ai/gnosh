@@ -648,6 +648,24 @@ func TestSideQuestionStaysWhenSeveralPromptsStartATurn(t *testing.T) {
 								t.Errorf("a prompt could not be sent while the check ran: %v", err)
 							}
 						}
+						// Both stand in line before the check answers, so that
+						// they start the next turn together: prompts are let in
+						// one after the other, and the first could start alone
+						// (TestSideQuestionStaysWhileThePersonsMessageIsLetIn).
+						for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+							q := controls.Queued()
+							in := len(q) == 2
+							for _, p := range q {
+								in = in && !p.Checking
+							}
+							if in {
+								break
+							}
+							if time.Now().After(deadline) {
+								t.Errorf("the two prompts do not both stand in line: %+v", q)
+								break
+							}
+						}
 					})
 				}
 				return beside(kind, r)
@@ -730,12 +748,83 @@ func TestRewindToBeforeTheCutBringsTheSideQuestionBack(t *testing.T) {
 		t.Fatalf("a next message was checked %d times, want 2: the one that cut, and the one after the rewind", len(next))
 	}
 	has(t, "what the check after the rewind was shown", lastUserOf(next[1]), asideQuestion, asideAnswer, asideMore)
-	var open struct {
-		Asked []string `json:"asked"`
+	// Whether it is still open after that turn hangs on what else went out
+	// with the message: a session opened again is told once what mem
+	// holds, when mem changed after the point gone back to, and a turn
+	// that holds such a line is no aside, so it is let go, uncut. Open,
+	// it holds both messages; and nothing was cut a second time either
+	// way.
+	path := w.Sessions()[0]
+	if raw := w.asideOpen(path); raw != "" {
+		var open struct {
+			Asked []string `json:"asked"`
+		}
+		if err := json.Unmarshal([]byte(raw), &open); err != nil || !reflect.DeepEqual(open.Asked, []string{asideQuestion, asideMore}) {
+			t.Errorf("the open aside after the rewind and the message that goes on: %q (%v)", raw, err)
+		}
 	}
-	if err := json.Unmarshal([]byte(w.asideOpen(w.Sessions()[0])), &open); err != nil || !reflect.DeepEqual(open.Asked, []string{asideQuestion, asideMore}) {
-		t.Errorf("the open aside after the rewind and the message that goes on: %q (%v)", w.asideOpen(w.Sessions()[0]), err)
+	if cuts := w.asideEntries(path); len(cuts) != 1 {
+		t.Errorf("the session's file has %d aside entries, want the one cut that the rewind took back", len(cuts))
 	}
+}
+
+// A prompt of gnosh's own that starts a turn alone while a message of the
+// person's is still being let in does not cut: the message joins that
+// turn or follows it, and may go on with the side question. (Prompts are
+// let in one after the other, each through the checks a prompt goes
+// through, so two sent together can start two turns. Here a hook makes
+// the person's message slow to let in.)
+func TestSideQuestionStaysWhileThePersonsMessageIsLetIn(t *testing.T) {
+	w := newWorld(t, append(asidePlan(),
+		says(asideAnswer),
+		says("Nothing more to do here."),
+		says(asideMoreSaid),
+	)...)
+	w.Hook("UserPromptSubmit", "", w.Script(w.Home+"/hooks/slow.sh", "sleep 0.4"))
+	var controls app.SessionControls
+	var once sync.Once
+	beside := asideSidesOf(asideQuestion)
+	w.script.onSide = func(kind string, r apptest.Request) *apptest.Reply {
+		if kind == sideAside {
+			once.Do(func() {
+				for _, p := range []agent.Prompt{
+					{Hidden: true, Own: true, Source: app.SourceAway, Text: "The user is away: take the next step of the work."},
+					{Text: asideMore},
+				} {
+					if _, err := controls.Submit(p); err != nil {
+						t.Errorf("a prompt could not be sent while the check ran: %v", err)
+					}
+				}
+			})
+		}
+		return beside(kind, r)
+	}
+	f, res := w.attach(func(ctx context.Context, c app.SessionControls, f *front) int {
+		controls = c
+		f.say(ctx, c, asideWork)
+		f.say(ctx, c, asideQuestion)
+		w.waitRequests(6)
+		if err := c.Wait(ctx); err != nil {
+			t.Errorf("waiting for the two prompts: %v", err)
+		}
+		c.Quit("prompt_input_exit")
+		return 0
+	}, "-y")
+	res.wantCode(t, 0)
+	w.script.done()
+
+	reqs := w.script.requests()
+	if len(reqs) != 6 {
+		t.Fatalf("the session made %d requests, want 6", len(reqs))
+	}
+	has(t, "the request of gnosh's own prompt", conversation(reqs[4]), asideQuestion, asideAnswer)
+	has(t, "the request of gnosh's own prompt", lastUserOf(reqs[4]), "The user is away")
+	has(t, "the request of the person's message", conversation(reqs[5]), asideQuestion, asideAnswer)
+	has(t, "the request of the person's message", lastUserOf(reqs[5]), asideMore)
+	if cuts := w.asideEntries(w.Sessions()[0]); len(cuts) != 0 {
+		t.Errorf("the session's file has an aside entry: %+v", cuts)
+	}
+	hasNot(t, "what the person was told", strings.Join(f.noticed(0), "\n"), asideLeftLine)
 }
 
 // Which prompts are gnosh's own, the work going on: those cut an open

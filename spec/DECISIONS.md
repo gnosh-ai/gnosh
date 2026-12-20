@@ -10104,6 +10104,23 @@ or kept with the reason said (27).
     session started again in between still cuts; five exchanges that are
     none stay; what a
     turn of words alone is), and the golden file of the two checks.
+    Added the same night, after the release in gnosh 1.14.0, when two of these
+    tests began to fail now and then on main: prompts are let in one after the
+    other, each through the checks a prompt goes through, so of gnosh's
+    own prompt and a message of the person's sent together the first
+    could start a turn alone and cut the side question the message goes
+    on with. A prompt that starts a turn while a message of the person's
+    still waits in line, or is still being let in, no longer cuts
+    (TestSideQuestionStaysWhileThePersonsMessageIsLetIn, which a hook
+    makes sure of, and which fails without the rule). The test of
+    several prompts at once now has both stand in line before the turn
+    ends. And the test of a rewind no longer holds the session to an
+    aside still open after the message that follows: a session opened
+    again is told once what mem holds, when mem changed after the point
+    gone back to, and a turn with such a line is no aside, so it is let
+    go, uncut. What that test holds to is that the side question is in
+    the view again, that the message after it is put to the check, and
+    that nothing is cut a second time.
 
 466. **In tmux the artifacts are a dropdown at the top right: a strip of one
     row above gnosh's pane that opens into a card.** Jae, 19 December 2026,

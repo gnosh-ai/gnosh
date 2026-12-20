@@ -381,7 +381,8 @@ func (j *join) asideTurnEnded(res agent.TurnResult) {
 // the turn it starts lets it go uncut unless it is words alone: a hidden
 // prompt the person caused (the output of a !command, a skill, an MCP
 // prompt), which may be about the side question as well as not; and
-// several prompts that start a turn together, of which one may go on with
+// several prompts that start a turn together, or one that starts it while
+// a message of the person's still waits, of which one may go on with
 // it whatever another does. In plan mode nothing is asked or cut.
 func (j *join) asideAtPrompt(ctx context.Context, info agent.LineInfo) {
 	if !j.main || !j.run || info.Folded || j.planMode() {
@@ -398,13 +399,20 @@ func (j *join) asideAtPrompt(ctx context.Context, info agent.LineInfo) {
 	if !has || decided {
 		return
 	}
+	a := j.theAgent()
 	cut := false
 	switch p := info.Prompt; {
 	case info.Together > 1:
+	case a != nil && typedWaiting(a):
+		// A message of the person's waits behind this prompt, or is still
+		// being checked on its way in: it joins this turn or follows it,
+		// and may go on with the side question. (Two prompts sent
+		// together are let in one after the other, so the first can
+		// start a turn alone.)
 	case asideOwn(p):
 		cut = true
 	case p.Typed():
-		cut = j.asideLeft(ctx, j.theAgent(), open, p.Text)
+		cut = j.asideLeft(ctx, a, open, p.Text)
 	}
 	if !cut {
 		j.mu.Lock()

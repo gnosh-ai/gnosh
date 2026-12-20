@@ -1180,7 +1180,11 @@ Before the next prompt **that starts a turn** is stored:
   as not, and no check reads such a prompt: it never cuts.
 - **Several prompts that start a turn together** never cut either: one of
   them may go on with the side question whatever another does. A turn
-  decides once, at its first prompt.
+  decides once, at its first prompt. Nor does a prompt that starts a turn
+  **while a message of the person's still waits** in line, or is still
+  being let in: prompts are let in one after the other, so of two sent
+  together the first can start a turn alone, and the message joins that
+  turn or follows it.
 - **A prompt that goes on with it** starts a turn that is part of the aside
   if it, too, meets every rule of 16.2, rule 6 included: the check is shown
   the exchange with what the person typed before it in the aside. Any other
