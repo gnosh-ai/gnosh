@@ -10060,3 +10060,69 @@ or kept with the reason said (27).
     copies it to tmux's buffer and the terminal's clipboard and the keys go
     back; a click on the count drops the card down to three rows; q, q;
     /panel; the end of gnosh).
+
+468. **The renderer keeps what it knows of the screen through a resize and
+    across /restart, so a question or a menu leaves no blank rows.** Jae,
+    19 December 2026, of a picture of his chat on a machine at home: "fix
+    the whitespace issue, too many blank lines etc." Eleven blank rows stood
+    between the "continue" he had typed after a /restart and the prompt
+    box. The lift of item 441, which draws the conversation higher for a
+    question or a menu too tall for the rows below it, works only while the
+    renderer knows every row above the prompt box, and it knew none just
+    after a resize (it forgot them) or in a gnosh that /restart had started
+    (they were the other process's). On his machines gnosh runs in tmux
+    with two windows of different sizes on the session, so each key typed
+    in the other window resizes it; a list of commands opened then, or just
+    after a restart, pushed the conversation into the scrollback, and the
+    rows it gave up as it narrowed stood blank above the box until new lines
+    filled them. Reproduced in tmux 3.4 at his window's size, 129 by 34: the
+    list opened after a restart left 11 blank rows, after a resize 10. The
+    rulings:
+    - *A resize keeps the lines the renderer committed* (internal/term
+      known.go): the rows above the box are taken to be those lines as a
+      terminal that wraps lines again puts them, each broken where wrapRows
+      breaks it, with its colours carried over, and a lift works again as
+      soon as the terminal has said which row the cursor is on. The renderer
+      keeps the last 400 lines instead of a screen's worth, for windows made
+      taller.
+    - *A question or a menu that would grow while that answer is on its way
+      waits for it*, kept to the rows the region has (a moment's wait), and
+      is drawn whole, lifting the conversation if it must, when it comes.
+    - */restart hands the screen on*: the front end's renderer says what it
+      knew as the session ended (term.Renderer.State: its size, the
+      cursor's row, the rows above it), the app writes that to a file of its
+      own that GNOSH_SCREEN names for the gnosh it starts (app.ScreenKeeper,
+      FrontendInfo.Screen), which removes the file as it starts, and the new
+      renderer takes the rows up only when the terminal is the same size and
+      its first answer puts the cursor where the other left it (Restore).
+    - *A resize while a lift is up* (a question open when he switches
+      windows, or the key that opens the list reaching gnosh before the
+      resize does): the rows the lift drew off the top of the screen stand
+      neither on the screen nor in the scrollback. They wait in limbo, which
+      belongs right before the rows that stayed, and all of them come back
+      as soon as the region gets shorter, in place of blank rows, what does
+      not fit scrolling into the scrollback in order. The rows the terminal
+      itself pushed into the scrollback at that resize are drawn again below
+      them, so that the screen reads on without a jump; those few may then
+      stand twice in the scrollback. Limbo is let go of at the next commit,
+      when its place may have scrolled away.
+    Weighed against: letting the box leave the bottom while the screen is
+    unknown (item 390's rule, "the text field is not fixed on bottom of
+    screen"); capping a question or a menu to the rows free below the
+    conversation (two rows with no tasks, as item 441 found); the alternate
+    screen; and, for a resize while a lift is up, a jump on the screen
+    rather than rows twice in the scrollback (the screen is what he reads).
+    What it costs: on a terminal that wraps lines otherwise than modelled a
+    row or two of the conversation may look different while a question is
+    up, as after any resize; a few kilobytes more kept; a small file at each
+    restart. Tests: internal/term/known_test.go (a styled line broken where
+    the terminal breaks it; after a resize the list waits for the answer,
+    then lifts, and leaves no blank rows; a resize at three sizes while the
+    list is lifted leaves no blank rows and the conversation reads on in
+    order with nothing lost; a renderer handed the screen lifts the
+    conversation the one before it drew; the rows are taken only when the
+    size and the cursor fit) and internal/app/screenhand_test.go (the file
+    and the variable go to the gnosh /restart starts, which takes and
+    removes them; one /restart did not start takes nothing). Each fault put
+    back is caught: rows forgotten at a resize, no wait for the answer,
+    nothing taken over, no limbo.

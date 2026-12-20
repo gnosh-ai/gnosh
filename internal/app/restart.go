@@ -68,7 +68,15 @@ func (p *program) relaunch(args []string) int {
 	if handoff != nil {
 		env = append(env, HandoffEnv+"="+file)
 	}
+	// And what the front end knew of the screen (screenhand.go).
+	screen := p.screenFile()
+	if screen != "" {
+		env = append(env, ScreenEnv+"="+screen)
+	}
 	err := p.o.Relaunch(args, env)
+	if screen != "" {
+		os.Remove(screen)
+	}
 	p.errf("gnosh could not start again (%v). The session is kept: gnosh %s opens it again.", err, shellquote.Words(args))
 	if handoff != nil {
 		// No gnosh took the commands over: this one stays with them.

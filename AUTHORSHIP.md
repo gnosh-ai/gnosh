@@ -1518,6 +1518,23 @@ and not its progress bar; the card's width and rows; dropping the files
 changed from it; and the tests, with pictures of it taken through a
 terminal joined to the session to look at before it was called done.
 
+On 19 December 2026, from his MacBook, of a picture of gnosh's screen on a
+machine at home:
+
+> see clipboard, fix the whitespace issue, too many blank lines etc.
+
+Set: the renderer keeps what it knows of the screen through a resize and
+across /restart, and the rows a resize kept from coming back return in place
+of blank rows (`spec/DECISIONS.md` item 468). His: no blank rows like those.
+Claude's own: the cause, found by replaying his window's size and his
+session's two windows of different sizes in tmux (a list of commands opened
+just after a restart or a resize); keeping the box at the bottom (item 390)
+rather than letting it float; a question or a menu waiting for the
+terminal's answer before it grows; the screen handed to the next gnosh in a
+file that GNOSH_SCREEN names; the few rows a resize pushed into the
+scrollback while a lift was up drawn again so that the screen reads on, at
+the cost of their standing twice there; and the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

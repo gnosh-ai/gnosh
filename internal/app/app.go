@@ -231,6 +231,12 @@ type program struct {
 	handed     *handedShell
 	handoff    *shelltool.Handoff
 	handoffErr error
+	// screen is what the front end knew of the screen as its session
+	// ended, for the gnosh a restart starts (guarded by restartMu), and
+	// screenFrom what the gnosh this one took over from left (ScreenEnv),
+	// for this one's first front end (screenhand.go).
+	screen     []byte
+	screenFrom []byte
 	// orphans is the shell manager of a session that took background
 	// commands over and then did not come to open: the program stays with
 	// them until they have ended (keepCarried).
@@ -470,6 +476,16 @@ func newProgram(o Options) *program {
 		}
 		delete(p.env, HandoffEnv)
 		p.o.Environ = slices.DeleteFunc(slices.Clone(p.o.Environ), func(kv string) bool { return strings.HasPrefix(kv, HandoffEnv+"=") })
+	}
+	if path, ok := p.env[ScreenEnv]; ok {
+		// The screen as the gnosh before this one left it, as /restart's
+		// word is (screenhand.go).
+		data := takeScreen(path)
+		if p.restarted {
+			p.screenFrom = data
+		}
+		delete(p.env, ScreenEnv)
+		p.o.Environ = slices.DeleteFunc(slices.Clone(p.o.Environ), func(kv string) bool { return strings.HasPrefix(kv, ScreenEnv+"=") })
 	}
 	if o.Executable != "" {
 		p.started, _ = os.Stat(o.Executable)

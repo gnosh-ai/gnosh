@@ -1,5 +1,7 @@
 package term
 
+import "slices"
+
 // A question or a menu that needs more rows than the screen has below the
 // conversation used to push the conversation up the way any output does:
 // the terminal scrolled its top rows into the scrollback. When the
@@ -22,19 +24,27 @@ package term
 // soon as it goes.
 //
 // A lift needs the renderer to know every row above the live region: the
-// row the cursor is on (see Renderer) and, in past, the rows it drew
-// there. Without them (just after a start, a resize or a Reset) the
-// region scrolls the conversation up as before. A resize while the
-// conversation is lifted ends the lift where it stands: the terminal has
-// rearranged the screen, so the lifted rows cannot be put back, and the
-// rows lifted off the top are not in the scrollback.
+// row the cursor is on (see Renderer) and, in past, the lines it committed
+// there, which it keeps through a resize and takes over from the gnosh
+// before it after /restart (known.go). Without them (just after a start
+// under other output, or a Reset) the region scrolls the conversation up
+// as before. A resize while the conversation is lifted ends the lift where
+// it stands: the terminal has rearranged the screen, so the lifted rows
+// cannot be drawn back where they were. The rows lifted off the top wait
+// in limbo instead, and come back in place of the blank rows the region
+// leaves when it gets shorter (unlimbo).
 
 // lift is the state of the screen while a transient region lifts the
 // conversation. Rows are counted from the top of the screen.
 type lift struct {
 	// base is the rows from the top of the screen down to the live
 	// region as they stood when the lift began: where they go back to.
+	// They are the last rows of past's lines (pastSplit): the lines
+	// before past[cut] are wholly above them, and lead is the rows of
+	// past[cut] that are, when base begins inside that line.
 	base []rline
+	cut  int
+	lead []rline
 	// held is what was committed during the lift, to be committed for
 	// good when it ends; it is shown above the region meanwhile. seen
 	// is how many of held's last rows the screen shows.
@@ -85,17 +95,20 @@ func (r *Renderer) wantsLift(commit []rline) bool {
 }
 
 // canLift reports whether the renderer knows every row above the live
-// region, as drawn: there is at least one, and past has them all.
+// region: there is at least one, and the lines in past take them all
+// (pastRows).
 func (r *Renderer) canLift() bool {
 	top := r.at - r.row
-	return top > 0 && top < r.rows && top <= len(r.past)
+	return top > 0 && top < r.rows && len(r.pastRows(top)) == top
 }
 
-// raise begins a lift: the rows above the live region are past's last
-// ones, and the rest of the screen is the region as last drawn.
+// raise begins a lift: the rows above the live region are the last rows
+// of past's lines, and the rest of the screen is the region as last
+// drawn.
 func (r *Renderer) raise() {
 	top := r.at - r.row
-	l := &lift{base: append([]rline(nil), r.past[len(r.past)-top:]...)}
+	l := &lift{}
+	l.cut, l.lead, l.base = r.pastSplit(top)
 	l.drawn = make([]rline, r.rows)
 	copy(l.drawn, l.base)
 	for i, s := range r.screen {
@@ -207,16 +220,45 @@ func (r *Renderer) lower(commit []rline) ([]byte, []rline) {
 }
 
 // dropLift ends a lift after the terminal was resized: it rearranged the
-// screen as the lift drew it, so nothing can be drawn back. The rows the
-// lift drew stay where the terminal put them, the region among them, and
-// the update starts over from the region's top as after any resize. What
-// was held and is on the screen stays there; what was held and never
-// shown is committed now, with commit.
+// screen as the lift drew it, so nothing can be drawn back where it was.
+// The rows the lift showed above the region stay where the terminal put
+// them, the region among them, and the update starts over from the
+// region's top as after any resize. Those rows are the conversation's
+// last ones, whether the lift held them or they were in base, so past
+// ends with them now, as they stand. The rows above them, which the lift
+// had drawn off the top of the screen, stand neither on the screen nor in
+// the scrollback: they wait in limbo, which belongs right before them
+// (limboAt), and come back as soon as there are rows for them, in place
+// of blank rows (unlimbo). Nothing that was held is drawn now, and commit
+// is committed as any commit is.
 func (r *Renderer) dropLift(commit []rline) []rline {
 	l := r.lift
 	r.lift = nil
-	unseen := len(l.held) - l.seen
-	return append(l.held[:unseen:unseen], commit...)
+	all := append(slices.Clone(l.base), l.held...)
+	// How many rows the lift showed above the region: the screen as it
+	// drew it, less the region.
+	shown := max(len(l.drawn)-len(r.screen), 0)
+	from := max(len(all)-shown, 0)
+	// (Rows still in limbo from an earlier resize are let go of: where
+	// they belong among these is no longer known.)
+	r.limbo = all[:from:from]
+	r.past = append(append(r.past[:l.cut:l.cut], l.lead...), all[from:]...)
+	r.limboAt = l.cut + len(l.lead)
+	r.trimPast()
+	return commit
+}
+
+// trimPast keeps the last pastLines lines of past, and limbo's place among
+// them; limbo goes when its place does.
+func (r *Renderer) trimPast() {
+	over := len(r.past) - pastLines
+	if over <= 0 {
+		return
+	}
+	r.past = append(r.past[:0], r.past[over:]...)
+	if r.limboAt -= over; r.limboAt < 0 {
+		r.limbo, r.limboAt = nil, 0
+	}
 }
 
 // endLift ends a lift without drawing anything, for Reset: what was held
@@ -230,16 +272,19 @@ func (r *Renderer) endLift() {
 	r.waiting = append(r.waiting, l.held[:len(l.held)-l.seen]...)
 }
 
-// remember adds rows just committed to past, which keeps a screen's
-// worth.
+// remember adds rows just committed to past, which keeps the last
+// pastLines of them.
 func (r *Renderer) remember(rows []rline) {
 	if len(rows) == 0 {
 		return
 	}
 	r.past = append(r.past, rows...)
-	if over := len(r.past) - r.rows; over > 0 {
-		r.past = append(r.past[:0], r.past[over:]...)
-	}
+	r.trimPast()
+	// Rows in limbo come back right above the rows that followed them on
+	// the screen (unlimbo). Once more lines are committed those rows may
+	// scroll away, and limbo's place with them: what is still in limbo
+	// is let go of.
+	r.limbo, r.limboAt = nil, 0
 }
 
 // moveRows appends to b what moves the cursor from row from to row to of

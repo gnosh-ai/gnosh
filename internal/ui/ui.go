@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -135,6 +136,12 @@ type UI struct {
 	editorInts atomic.Int32
 	// over says the interface has left the terminal for good.
 	over atomic.Bool
+	// handed is what the gnosh before this one knew of the screen, which
+	// /restart handed on (app.FrontendInfo.Screen), until the renderer
+	// takes it; left is what this one's renderer knew when it last gave
+	// the terminal back (Screen).
+	handed *term.Screen
+	left   *term.Screen
 
 	s    *session
 	jobs chan func()
@@ -167,6 +174,12 @@ func newUI(o Options, info app.FrontendInfo) *UI {
 		u.stderr = io.Discard
 	}
 	u.first = firstPrompt(info)
+	if len(info.Screen) > 0 {
+		var s term.Screen
+		if json.Unmarshal(info.Screen, &s) == nil {
+			u.handed = &s
+		}
+	}
 	if o.Theme != nil {
 		u.th = *o.Theme
 	} else {
@@ -470,6 +483,13 @@ func (u *UI) open() error {
 	}
 	u.r = term.NewRenderer(t, cols, rows, u.m.Width)
 	u.r.SetSynchronized(u.caps.SynchronizedOutput)
+	if u.handed != nil {
+		// The rows the gnosh before this one drew, which /restart
+		// handed on: taken up once the terminal says the cursor is
+		// where that gnosh left it (term.Renderer.Restore).
+		u.r.Restore(*u.handed)
+		u.handed = nil
+	}
 	u.shown.Store(u.r)
 
 	// The renderer begins at the cursor and takes it to be at the start
@@ -539,6 +559,10 @@ func (u *UI) shut() {
 	}
 	if u.r != nil {
 		_ = u.r.Clear()
+		u.left = nil
+		if s, ok := u.r.State(); ok {
+			u.left = &s
+		}
 	}
 	if u.retitled {
 		_, _ = io.WriteString(u.t, term.TitlePop)
@@ -546,6 +570,20 @@ func (u *UI) shut() {
 	}
 	_ = u.t.Close()
 	u.t, u.r = nil, nil
+}
+
+// Screen is app.ScreenKeeper's: what the renderer knew of the screen when
+// the interface last gave the terminal back, for the gnosh that /restart
+// starts in the same terminal, or nil.
+func (u *UI) Screen() []byte {
+	if u.left == nil {
+		return nil
+	}
+	data, err := json.Marshal(u.left)
+	if err != nil {
+		return nil
+	}
+	return data
 }
 
 // AskBefore puts a question to the person before a session exists:
