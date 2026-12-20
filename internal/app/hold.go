@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/core"
 	"github.com/gnosh-ai/gnosh/internal/permission"
+	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
 
 // This file is the rest of the hold on a session's changes
@@ -89,7 +91,10 @@ func (l *live) heldCallWhy(id string) string {
 	return l.hold.calls[id]
 }
 
-// keepHeld records under m the hold why for key, when there is one.
+// keepHeld records under m the hold why for key, when there is one. The
+// marks of background work and of sub-agents are kept in the session's
+// file too (keepHoldsLocked): a restart that carries a command over brings
+// its mark with it.
 func (l *live) keepHeld(m *map[string]string, key, why string) {
 	if why == "" || key == "" {
 		return
@@ -100,6 +105,69 @@ func (l *live) keepHeld(m *map[string]string, key, why string) {
 		*m = map[string]string{}
 	}
 	(*m)[key] = why
+	if m == &l.hold.work || m == &l.hold.agents {
+		l.keepHoldsLocked()
+	}
+}
+
+// metaHolds is the key of the meta entries that hold the marks of the
+// background work and the sub-agents begun under a hold, as JSON
+// (savedHolds); the last one is in force.
+const metaHolds = "holds"
+
+// savedHolds is what the session's file keeps of the holds.
+type savedHolds struct {
+	Work   map[string]string `json:"work,omitempty"`
+	Agents map[string]string `json:"agents,omitempty"`
+}
+
+// keepHoldsLocked writes the marks of the background work and the
+// sub-agents to the session's file. It is called with l.hold.mu held.
+func (l *live) keepHoldsLocked() {
+	if l.ts == nil {
+		return
+	}
+	data, _ := json.Marshal(savedHolds{Work: l.hold.work, Agents: l.hold.agents})
+	if _, err := l.ts.Append(transcript.MetaEntry(metaHolds, string(data))); err != nil {
+		l.flog.logf("hold", "the marks of the work begun under a hold could not be kept in the session's file: %v", err)
+	}
+}
+
+// restoreHolds takes up the marks the session's file keeps, as the session
+// starts: a command a restart carried over (it runs here, by its id) keeps
+// its hold, and so does a sub-agent taken up again (SendMessage). A mark of
+// a command that runs no more is dropped: a new one may come to have its
+// id.
+func (l *live) restoreHolds() {
+	if l.ts == nil {
+		return
+	}
+	entries := l.ts.Entries()
+	for i := len(entries) - 1; i >= 0; i-- {
+		e := entries[i]
+		if e.Type != transcript.TypeMeta || e.Key != metaHolds {
+			continue
+		}
+		var s savedHolds
+		if json.Unmarshal([]byte(e.Value), &s) != nil {
+			return
+		}
+		running := map[string]bool{}
+		if l.shell != nil {
+			for _, t := range l.shell.Tasks() {
+				running[t.ID] = t.Running
+			}
+		}
+		for id := range s.Work {
+			if !running[id] {
+				delete(s.Work, id)
+			}
+		}
+		l.hold.mu.Lock()
+		l.hold.work, l.hold.agents = s.Work, s.Agents
+		l.hold.mu.Unlock()
+		return
+	}
 }
 
 // heldDecision records a call the gate decided while the session was held

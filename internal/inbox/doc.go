@@ -174,10 +174,11 @@
 // bypassPermissions and acceptEdits included, and no hook, rule or channel
 // answers for them; where nobody can answer (a run nobody attends), it is
 // refused. A call that only looks (permission.Engine.OnlyReads, a short
-// list: Read, Grep, Glob and LSP, a command the engine finds read-only in
-// the foreground and reaching no network, and a few lookups, a question
-// to the person among them) runs as the mode lets it; a read of a file
-// where a credential is kept asks. mem is not changed while it holds, as
+// list: Read, Grep, Glob and LSP in the session's folders, its working
+// ones and gnosh's own of the session, a command the engine finds
+// read-only in the foreground and reaching no network, and a few lookups,
+// a question to the person among them) runs as the mode lets it; a read
+// anywhere else, and of a file where a credential is kept, asks. mem is not changed while it holds, as
 // in plan mode (memjoin). Work begun under the hold carries it, after the
 // hold is over too (app's hold.go): a prompt scheduled then, a sub-agent
 // started then, and the turn a background command started then wakes. The
@@ -192,7 +193,8 @@
 // person trusts (trust.go) starts no hold: its messages may act here in
 // the session's own mode. Messages wake an idle session at most once in
 // three minutes, and one machine at most six times an hour (wakeGap,
-// wakesBySender); what comes meanwhile is told with the next turn.
+// wakesBySender), kept through a restart in the session's folder
+// (inbox-wakes); what comes meanwhile is told with the next turn.
 //
 // A session is told no message while a model of its is hosted: its model,
 // a fallback model, or the small model gnosh's side requests read the
@@ -241,8 +243,9 @@
 // file tools, for a command that names a file in it whatever it does with
 // it (ssh -i), and for one that reads a folder above it whole, through a
 // link too (grep -r, rg, find -exec, tar, cp -r); one that lists all that
-// is in such a folder (find, ls -R, tree, du -a) is refused in every mode
-// too, since the messages' names say who sent them and when. In a session
+// is in such a folder down into it (find, ls -R, tree, du -a) asks, since
+// the messages' names say who sent them and when, and one that stops short
+// of it (find -maxdepth or -prune, ls -R without -a) runs. In a session
 // that skips permissions, the model has what the person's account has: a
 // command that hides what it runs (a script it wrote, a copy of gnosh
 // under another name, a name built when it runs) gets past these, as past

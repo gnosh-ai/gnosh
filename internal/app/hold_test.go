@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -311,4 +312,106 @@ func TestTheHoldsAccount(t *testing.T) {
 	if again := account(); again != "While it held, nothing was read, asked or refused." {
 		t.Errorf("the account was not begun afresh: %q", again)
 	}
+}
+
+// A command started in the background under the hold keeps its mark
+// through a restart that carries it over (the re-audit of 2026-12-19: the
+// mark lived in memory, and the command's news started an unheld turn in
+// the gnosh that took over): the mark is kept in the session's file, and
+// the turn the command's end starts there is held.
+func TestAHeldCommandKeepsItsHoldThroughARestart(t *testing.T) {
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
+		t.Skip("no handover on this system")
+	}
+	w := apptest.NewWorld(t,
+		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Bash", Args: `{"command":"` + waitsForGo + `","description":"count to two","run_in_background":true}`}}},
+		apptest.Reply{Text: "It counts."},
+		apptest.Reply{Calls: []apptest.Call{{ID: "c2", Name: "Bash", Args: `{"command": "touch made-after-the-restart"}`}}},
+		apptest.Reply{Text: "done"},
+	)
+	var on atomic.Bool
+	on.Store(true)
+	exe := filepath.Join(t.TempDir(), "gnosh")
+	if err := os.WriteFile(exe, []byte("the build that runs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	set := func(o *Options) {
+		o.Features = append(o.Features, heldBy(&on))
+		o.Executable = exe
+		o.RestartLook = 20 * time.Millisecond
+		o.HandsOver = func(string) error { return nil }
+	}
+	r := newRestarts(t)
+	s := sitWith(t, w, func(o *Options) {
+		set(o)
+		o.Relaunch = r.relaunch
+	}, "-y", "count to two in the background")
+	t.Cleanup(r.release)
+	s.see("Allow Bash?")
+	s.see("Type a number and Enter.")
+	s.typeLine("1")
+	s.see("It counts.")
+	s.see("-- done in ")
+	on.Store(false) // the person typed: the hold is over
+	s.typeLine("/restart")
+	s.see("runs on through it.")
+	args, env := r.next()
+
+	s2 := sitWith(t, w, func(o *Options) {
+		set(o)
+		o.Environ = env
+		o.Relaunch = func(args, env []string) error { return os.ErrPermission }
+	}, args...)
+	s2.seeAnywhere("Through the restart bg1 (count to two) went on running in the background.")
+	if err := os.WriteFile(filepath.Join(w.Dir, "go"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s2.see("This turn is the news of work begun while the session was held")
+	s2.see("Allow Bash?")
+	s2.see("Type a number and Enter.")
+	s2.typeLine("no")
+	if w.Exists("made-after-the-restart") {
+		t.Error("the news of a held command, carried over by a restart, changed a file unasked")
+	}
+	s2.typeLine("/exit")
+	s2.exit()
+	r.release()
+	s.exit()
+}
+
+// The mark of a command that runs no more is dropped as the session starts
+// again: in a session taken up with -c, where no restart carried the
+// command over, a new command may come to have its id (bg1), and its news
+// is no work begun under a hold.
+func TestAMarkOfACommandGoneIsDropped(t *testing.T) {
+	w := apptest.NewWorld(t,
+		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Bash", Args: `{"command": "sleep 30", "description": "wait", "run_in_background": true}`}}},
+		apptest.Reply{Text: "started"},
+		apptest.Reply{Calls: []apptest.Call{{ID: "c2", Name: "Bash", Args: `{"command": "true", "description": "at once", "run_in_background": true}`}}},
+		apptest.Reply{Text: "started again"},
+		apptest.Reply{Calls: []apptest.Call{{ID: "c3", Name: "Bash", Args: `{"command": "touch made-by-a-new-command"}`}}},
+		apptest.Reply{Text: "touched-it"},
+	)
+	var on atomic.Bool
+	on.Store(true)
+	s := sitWith(t, w, func(o *Options) { o.Features = append(o.Features, heldBy(&on)) }, "-y")
+	s.see("Type a prompt and Enter.")
+	s.typeLine("wait in the background")
+	s.see("Allow Bash?")
+	s.see("Type a number and Enter.")
+	s.typeLine("1")
+	s.see("started")
+	s.typeLine("/exit")
+	s.exit()
+
+	on.Store(false)
+	s = sitWith(t, w, func(o *Options) { o.Features = append(o.Features, heldBy(&on)) }, "-y", "-c")
+	s.see("Type a prompt and Enter.")
+	s.typeLine("start it again")
+	s.see("touched-it")
+	if !w.Exists("made-by-a-new-command") || strings.Contains(s.out.String(), "This turn is the news of work begun while the session was held") {
+		t.Errorf("the news of a new command was held by the mark of one gone:\n%s", s.out.String())
+	}
+	s.typeLine("/exit")
+	s.exit()
 }

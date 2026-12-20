@@ -781,6 +781,9 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 	l.whatsNew()
 	l.movedHere()
 	l.treeMoved()
+	// (Before the news of a command the restart carried over is let
+	// through: its mark of a hold comes back first, hold.go.)
+	l.restoreHolds()
 	l.handoverTold()
 	l.restartedAtCall()
 	l.watchRestart()

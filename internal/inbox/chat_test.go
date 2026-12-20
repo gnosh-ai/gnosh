@@ -183,6 +183,11 @@ func TestAMessageIsToldOnce(t *testing.T) {
 	if len(lines) != 2 || !strings.Contains(lines[0], "A message from box2 came") || !strings.Contains(lines[0], "the nightly backup is done") || !strings.Contains(lines[0], "The model is told it now") || !strings.HasPrefix(lines[1], "Inbox hold: a message from box2 came") {
 		t.Errorf("the person was shown %q", lines)
 	}
+	// What the hold lets run is said as it is: reads in the session's
+	// folders, and not a credential's file (the re-audit of 2026-12-19).
+	if len(lines) == 2 && !strings.Contains(lines[1], "Reading in the session's folders runs as before; a read elsewhere, or of a credential's file, asks too.") {
+		t.Errorf("the hold's line says %q", lines[1])
+	}
 	if got := files(t, b.readDir()); len(got) != 1 {
 		t.Errorf("read holds %v once it was told", got)
 	}
@@ -694,7 +699,7 @@ func TestTheInboxHold(t *testing.T) {
 	}) {
 		t.Errorf("the person was not told the hold is over, with what it held: %q", lines)
 	}
-	if len(a.overs) != 1 || !strings.Contains(a.overs[0], "not the user's instruction") || !strings.HasPrefix(a.overs[0], prompt.Open) || accounts != 1 {
+	if len(a.overs) != 1 || a.overs[0] != prompt.Builtin().InboxHoldOver() || strings.Count(a.overs[0], prompt.Open) != 1 || !strings.Contains(a.overs[0], "not the user's instruction") || accounts != 1 {
 		t.Errorf("the prompt that ended the hold went with %q (accounts: %d)", a.overs, accounts)
 	}
 	a.request()
@@ -799,7 +804,9 @@ func TestAMessageWakesAnIdleSession(t *testing.T) {
 	}
 	mustPut(t, b, "box2", "wake up")
 	n := woken(1)[0]
-	if !n.Wake || n.Trigger != wakeTrigger || n.Source != wakeSource || !strings.HasPrefix(n.Text, prompt.Open) || !strings.Contains(n.Text, "Nobody typed this turn") {
+	// (gnosh's line once, as the prompt package wraps it: wrapped again, its
+	// markers are escaped into the text, the re-audit of 2026-12-19.)
+	if !n.Wake || n.Trigger != wakeTrigger || n.Source != wakeSource || n.Text != prompt.Builtin().InboxWake() || strings.Count(n.Text, prompt.Open) != 1 || !strings.Contains(n.Text, "Nobody typed this turn") {
 		t.Errorf("the session was woken with %+v", n)
 	}
 	woken(1) // (and not again for the same message)
@@ -918,4 +925,91 @@ func TestWakesAreFew(t *testing.T) {
 	c.add(senderWindow)
 	mustPut(t, b, "box2", "an hour on")
 	woken(wakesBySender+2, "the spent machine, an hour on")
+}
+
+// The wakes of the last hour are kept in the session's folder: a session
+// started again (an update, /restart) gives no machine its wakes back, nor
+// ends the gap early (the re-audit of 2026-12-19).
+func TestWakesOutliveARestart(t *testing.T) {
+	data, b, c := chatBox(t)
+	session := t.TempDir()
+	var mu sync.Mutex
+	wakes := 0
+	f := &feature{o: Options{Look: 5 * time.Millisecond},
+		busy: func() bool { return false },
+		tell: func(n agent.Note) error { mu.Lock(); defer mu.Unlock(); wakes++; return nil },
+	}
+	woken := func(want int, what string) {
+		t.Helper()
+		settle, deadline := time.Now().Add(150*time.Millisecond), time.Now().Add(5*time.Second)
+		for {
+			mu.Lock()
+			got := wakes
+			mu.Unlock()
+			if got >= want && time.Now().After(settle) || time.Now().After(deadline) {
+				if got != want {
+					t.Fatalf("%s: woken %d times, want %d", what, got, want)
+				}
+				return
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+	join := func() *aChat {
+		return joinChat(t, f, &app.Session{ID: "s1", Interactive: true, Dirs: app.Dirs{State: data, Session: session}}, c)
+	}
+	a := join()
+	for i := range wakesBySender {
+		if i > 0 {
+			c.add(wakeGap)
+		}
+		mustPut(t, b, "box2", fmt.Sprintf("report %d", i))
+		woken(i+1, "a report each gap")
+	}
+	a.contrib.Close(context.Background())
+
+	// Started again, at once: the gap holds, and box2 has woken it all it
+	// may this hour.
+	a = join()
+	mustPut(t, b, "box3", "from another machine, right after the restart")
+	woken(wakesBySender, "within the gap, after a restart")
+	c.add(wakeGap)
+	woken(wakesBySender+1, "the gap over")
+	c.add(wakeGap)
+	mustPut(t, b, "box2", "one report too many")
+	woken(wakesBySender+1, "box2, its wakes spent before the restart")
+	if !slices.ContainsFunc(a.lines(), func(l string) bool { return strings.HasPrefix(l, "Messages from box2 no longer wake this session") }) {
+		t.Errorf("the person was not told box2 woke it all it may: %q", a.lines())
+	}
+}
+
+// A wakes file that says a wake is still to come, or holds what is no
+// wake, blocks nothing: only the last hour's wakes of a machine's name are
+// taken up.
+func TestAWakesFileOutOfTimeWakesAnyway(t *testing.T) {
+	data, b, c := chatBox(t)
+	session := t.TempDir()
+	lines := fmt.Sprintf("%d box2\n%d box2\n%d Not-A-Name\nbroken line\n", c.Now().Add(24*time.Hour).UnixNano(), c.Now().Add(-2*time.Hour).UnixNano(), c.Now().UnixNano())
+	if err := os.WriteFile(filepath.Join(session, wakesFile), []byte(lines), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	wakes := 0
+	f := &feature{o: Options{Look: 5 * time.Millisecond},
+		busy: func() bool { return false },
+		tell: func(n agent.Note) error { mu.Lock(); defer mu.Unlock(); wakes++; return nil },
+	}
+	joinChat(t, f, &app.Session{ID: "s1", Interactive: true, Dirs: app.Dirs{State: data, Session: session}}, c)
+	mustPut(t, b, "box2", "wake up")
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		mu.Lock()
+		n := wakes
+		mu.Unlock()
+		if n == 1 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("a wakes file out of time kept the session from being woken")
+		}
+	}
 }

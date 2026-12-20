@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -144,6 +146,7 @@ func (c *chat) now() time.Time {
 // the messages its conversation was told already, and the ones it had
 // found and not told yet when the program was last stopped.
 func (c *chat) remember() {
+	c.rememberWakes()
 	if c.s.Transcript != nil {
 		// The inbox hold too, as the file leaves it: on from a note that
 		// told a message of a machine the person does not trust, off from
@@ -378,7 +381,7 @@ func (c *chat) promptLines(_ context.Context, info agent.LineInfo) ([]agent.Part
 	if texts == nil {
 		texts = prompt.Builtin()
 	}
-	return []agent.Part{{Source: holdOverSource, Text: prompt.Wrap(texts.InboxHoldOver())}}, nil
+	return []agent.Part{{Source: holdOverSource, Text: texts.InboxHoldOver()}}, nil
 }
 
 // beforeRequest tells the model the messages that wait, before every
@@ -521,7 +524,7 @@ func (c *chat) wake() {
 	if texts == nil {
 		texts = prompt.Builtin()
 	}
-	if err := c.tell(agent.Note{Text: prompt.Wrap(texts.InboxWake()), Source: wakeSource, Trigger: wakeTrigger, Wake: true}); err != nil {
+	if err := c.tell(agent.Note{Text: texts.InboxWake(), Source: wakeSource, Trigger: wakeTrigger, Wake: true}); err != nil {
 		return
 	}
 	c.mu.Lock()
@@ -529,7 +532,73 @@ func (c *chat) wake() {
 	for _, from := range senders {
 		c.wakes[from] = append(c.wakes[from], now)
 	}
+	c.keepWakes()
 	c.mu.Unlock()
+}
+
+// wakesFile is the file, in the session's own folder, that holds when
+// messages woke the session in the last senderWindow, and whose they were,
+// a line each: a restart of the program (an update, /restart) gives no
+// machine its wakes back, nor ends the gap early.
+const wakesFile = "inbox-wakes"
+
+// keepWakes writes the wakes of the last senderWindow to the session's
+// wakesFile, in a file of its own renamed into place. It is called with mu
+// held. A file that cannot be written costs only a restart's memory of
+// them.
+func (c *chat) keepWakes() {
+	if c.s.Dirs.Session == "" {
+		return
+	}
+	path := filepath.Join(c.s.Dirs.Session, wakesFile)
+	var b strings.Builder
+	for _, from := range slices.Sorted(maps.Keys(c.wakes)) {
+		for _, at := range c.wakes[from] {
+			fmt.Fprintf(&b, "%d %s\n", at.UnixNano(), from)
+		}
+	}
+	if b.Len() == 0 {
+		os.Remove(path)
+		return
+	}
+	if err := os.MkdirAll(c.s.Dirs.Session, 0o700); err != nil {
+		return
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, []byte(b.String()), 0o600); err != nil {
+		return
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		os.Remove(tmp)
+	}
+}
+
+// rememberWakes takes up the wakes the session's wakesFile keeps, those of
+// the last senderWindow, and the last of them as the last wake.
+func (c *chat) rememberWakes() {
+	if c.s.Dirs.Session == "" {
+		return
+	}
+	data, err := os.ReadFile(filepath.Join(c.s.Dirs.Session, wakesFile))
+	if err != nil {
+		return
+	}
+	now := c.now()
+	for _, line := range strings.Split(string(data), "\n") {
+		ns, from, ok := strings.Cut(line, " ")
+		n, err := strconv.ParseInt(ns, 10, 64)
+		if !ok || err != nil || !nameRule.MatchString(from) {
+			continue
+		}
+		at := time.Unix(0, n)
+		if at.After(now) || !now.Before(at.Add(senderWindow)) {
+			continue
+		}
+		c.wakes[from] = append(c.wakes[from], at)
+		if at.After(c.lastWake) {
+			c.lastWake = at
+		}
+	}
 }
 
 // mayWake reports whether the machine from may wake the session at now:
@@ -614,7 +683,7 @@ func (c *chat) hold(from string, found time.Time) {
 		return
 	}
 	c.held, c.heldFrom, c.heldLatest = true, from, found
-	c.notice(agent.LevelWarning, fmt.Sprintf("Inbox hold: a message from %s came, and the model was told it. Until you type, every change asks you first, whatever the permission mode; where nobody can answer, it is refused. Reading runs as before.", from))
+	c.notice(agent.LevelWarning, fmt.Sprintf("Inbox hold: a message from %s came, and the model was told it. Until you type, every change asks you first, whatever the permission mode; where nobody can answer, it is refused. Reading in the session's folders runs as before; a read elsewhere, or of a credential's file, asks too.", from))
 	c.status()
 }
 
