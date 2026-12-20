@@ -10893,3 +10893,123 @@ or kept with the reason said (27).
     looked at in its book, and looks as it is next opened; what a session's
     log shows closed, without what stood, and without another session's
     books), and the golden file of the look's two texts.
+
+473. **A side question may look things up, and a question about how the
+    work stands is one.** Jae, 20 December 2026, of a question he had typed
+    to his chat on a machine at home: "i asked [it] why it's idling, and i
+    don't think it's doing it in a new frame context. figure out what is
+    wrong with gnosh, how to improve it so it does. it should, right?" It
+    should. Item 465 made a side question a frame gnosh opens and closes by
+    itself, with no result; but its rule 2 let only an exchange of words be
+    one, and gnosh tells the model, with every message, to look into mem
+    before it answers. So an answer to nearly any question of his began
+    with a call on mem, and was no side question: it stayed in the view
+    until the todo around it was popped, and at the root for good. And a
+    question about how the work or the agent stands was held to be about
+    the work, which the check kept in the view. And nothing told him at the
+    time: the only line came later, when a side question was cut. The
+    rulings:
+    - *A call that only looked leaves an exchange a side question.* The
+      work knows as much of the world after such a call as before. Which
+      calls only looked is no judgement of a model's. For a call on mem or
+      on a machine: nothing of it was kept, it moved no frame, started no
+      machine over and did not fail. For any other: what the permission
+      gate found as it let the call run, by the rule that holds a session
+      to looking while another machine's words are in its conversation
+      (item 471): a file read, a search, a command the engine finds
+      read-only that reaches nothing on the network; and the command did
+      not move the shell to another folder, which the model is told in the
+      very result a cut would take. An edit, a fetch, a sub-agent, a
+      command that may change something, a read outside the session's
+      folders, a call that was refused or stopped, a tool gnosh knows
+      nothing of: none of those only looked. Nor did a question the agent
+      put to the person, whose answer is theirs, nor a list of the
+      session's own tools or servers, which a later call may need.
+    - *The cut takes the calls with it*, and what they returned, and makes
+      gnosh forget the files they read, a command's among them, as a pop
+      does: a file read in a side question is read again before it is
+      changed. The session keeps how many calls an open aside holds and
+      which entry of its file is its last, and makes no cut that would
+      take another call, or while anything the model reads stands after
+      that entry.
+    - *A question about how the work or the agent stands is beside the
+      work*, when it is answered with a plain report: how far it is, what
+      it is doing, why it is idle. Whatever was asked, these are not: an
+      instruction, correction, fact or decision about the work; a question
+      whose answer the work uses; a question that doubts what the agent is
+      doing; an answer that tells of an error, a failure or its cause, or
+      in which the agent decides or promises something about the work
+      ("you are right, that todo is still open: I go back to it"). The
+      check is shown what the agent looked at, and all it said in the
+      turn, since what it found out stands between its calls.
+    - *The person is told as it happens*: "Side question "…": it and its
+      answer leave the model's context when the work goes on.", once, as
+      the exchange is found to be one; and, if it stays after all, "Side
+      question "…" stays in the model's context after all: …", with the
+      reason. The line at the cut is as before.
+    Weighed against: leaving it as it was, with /btw for questions (he asks
+    why it is not so by itself, and /btw gives the model no tool); having
+    the model push a todo for a question and pop it with the answer (two
+    more rounds on his own machine for each question, a result and two
+    receipts left in the view, and a small model's discipline to rely on,
+    which is what item 465 weighed too); letting any tool call stand in a
+    side question when the check calls it beside the work (a model judging
+    whether a command changed something: the gate already knows, and an
+    exchange that changed a file would leave the model sure the file is as
+    it was); counting only calls on mem as looks (a question about a file
+    is as much a side question as one about a todo); counting the open
+    todos of the session's list as work in hand, for a session that stands
+    in none (built, and taken out again at the review: a list often holds
+    old todos, and a plain conversation at the root would then be talk
+    beside them, cut at the next prompt of gnosh's own); a list of status
+    questions in code (what a question asks is a judgement, so the check
+    makes it, with the doubt falling to "not beside"); a mark in the status
+    line instead of a line in the conversation (he looks at the
+    conversation when he doubts what happened to a message, and the line is
+    told once).
+    What it costs: nothing more for an exchange of words; for one with
+    lookups, the same one side request as before, a few lines longer. The
+    check's instructions grew from 111 to 216 tokens, and the gate judges
+    each call of the session's own agent once more, as plan mode would.
+    What it does not cover: a question the agent answers by running
+    something the engine does not find read-only (a test run, a build), or
+    by reading outside the session's folders, which stays; a question
+    typed into a turn that is running; and a weak judge that calls a
+    finding the work needs a report, against which the doubt and the last
+    clauses stand.
+    Reviewed, as every text a model reads is, by a reviewer playing devil's
+    advocate, who found that a question to the person and a command that
+    moved the shell passed as looks, that the files a command read were not
+    forgotten, that a session started again in the middle of a turn could
+    cut that turn's rows, that the check read the agent's last reply alone,
+    and that open todos made a plain conversation a side question; each is
+    closed above. Of pops and slides the same review found that a command
+    that moved the shell and a command's reads are not undone by them
+    either: that is theirs to mend, and is not changed here.
+    Tried on a small hosted model with invented exchanges, thinking off,
+    twice or more each: 59 exchanges, 33 of them the ones of item 465's
+    trial, seven of the reviewer's kind. A first new wording, which only
+    added the question about how the work stands, let a general question
+    whose answer the work uses ("what's the capital of Mongolia", in a
+    session adding capitals to a quiz) pass as beside the work twice of
+    six, and with that mended it still took "step 3 hit a lock timeout, so
+    I stopped", found in a log, for a report, four times of four. The
+    reviewer's wording, which spoke of what the agent "found out by
+    looking", kept nearly every question about how the work stands, a look
+    into mem being a look. With the wording as it stands no exchange that
+    should stay was called beside the work, in 128 answers; five of them
+    kept a question about how the work stands that could have gone. One
+    hosted model at its own temperature: the models on his machines were
+    not tried.
+    Tests: internal/memjoin/aside_test.go (a question answered after a file
+    read and a look into mem is found a side question, the check is shown
+    both calls, he is told at once, and when he goes back to the work the
+    question, the calls, what they returned and the answer are gone from
+    the request, and the file read there may not be written without being
+    read again; a turn in which a call changed a file, or kept something
+    in mem, stays; nothing is cut while a row stands after the aside; an
+    aside he was told of that stays after all is said to stay; what a turn
+    of an exchange holds, call by call, a command that moved the shell
+    among them), internal/permission (a question to the person and the
+    lists of the session's own are named as lookups), and the golden file
+    of the check.

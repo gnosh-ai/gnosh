@@ -170,6 +170,7 @@ func (j *join) tools() []core.Tool {
 		Namer:       j.namer,
 		CheckCloses: j.checkCloses,
 		ClosesKept:  j.closesKept,
+		OnKept:      j.onKept,
 		OnMemFrames: j.onMemFrames,
 		OnMemProbes: j.onMemProbes,
 		OnMemGoals:  j.onMemGoals,

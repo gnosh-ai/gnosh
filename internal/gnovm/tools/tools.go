@@ -379,6 +379,11 @@ func (t runTool) run(ctx context.Context, p RunParams, call core.ToolCall, env *
 	if res.Err != nil {
 		return core.ErrorResult(renderRun(res, "")), nil
 	}
+	// (A memory-only VM started over lost what it held, though nothing
+	// of the call was kept.)
+	if o.OnKept != nil && (res.Journaled || p.Reset) {
+		o.OnKept(context.WithoutCancel(ctx), session, call.ID)
+	}
 	// The frames are the session's stack whatever happens to the
 	// turn: Esc after a call kept its pop or push must not lose them.
 	var frames string
@@ -531,6 +536,9 @@ func memOutcome(ctx context.Context, c Client, o *Options, project, session, req
 		return core.ErrorResult(err.Error() + "; asking whether it was kept failed too: " + kerr.Error())
 	case !kept:
 		return core.ErrorResult(err.Error() + ". It was not kept: nothing from it is in mem.")
+	}
+	if o.OnKept != nil {
+		o.OnKept(context.WithoutCancel(ctx), session, req)
 	}
 	text := err.Error() + ". It was kept: mem has its effects, but its output was lost; mem.Show() says where you stand."
 	if len(frames) == 0 {

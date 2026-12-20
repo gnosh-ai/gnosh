@@ -187,6 +187,19 @@ func (g *gate) Check(ctx context.Context, req agent.GateRequest) (dec agent.Deci
 	// it; any other the person decides, and no hook, rule or channel does
 	// for them. What is decided under a hold is kept for the account the
 	// person is shown as it ends.
+	// (A call of the session's own agent that only looks is noted, for
+	// the features that ask afterwards whether a turn changed anything:
+	// Session.Looked.)
+	if req.AgentID == "" {
+		// (Not a question to the person or a list of the session's own:
+		// the answer to one is theirs, and what another returns a later
+		// call may need.)
+		if look := l.engine.Looks(req.AgentID, cwd, call.Name, call, action); cannot == nil && look.Only && !look.Lookup {
+			l.looked.Store(call.ID, look.Reads)
+		} else {
+			l.looked.Delete(call.ID)
+		}
+	}
 	held, asked := l.holdFor(req.AgentID), false
 	var look permission.Look
 	if held != "" {

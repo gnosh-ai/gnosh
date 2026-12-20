@@ -234,6 +234,21 @@ var budgets = map[string]int{
 	// case, an order paused and then told to go ahead again, on the side
 	// of a doubt.)
 	textRelook: 252,
+	// (Asked as a turn that only talked and looked ends in the middle of
+	// work, item 465. Grew on 20 December 2026, item 473: a question that
+	// only asks how the work or the agent stands, answered with a plain
+	// report, is beside the work; and whatever was asked, a question whose
+	// answer the work uses, one that doubts what the agent is doing, and
+	// an answer that tells of an error, a failure or its cause, or in
+	// which the agent decides or promises something, are not. Of 59
+	// invented exchanges, seven of them a reviewer's kind written to break
+	// it, each twice or more, a small model called none beside the work
+	// that should stay (128 answers), and kept five status questions that
+	// could have gone. A wording without the last clauses let a cause the
+	// agent found in a log pass as a report, four times of four; one that
+	// spoke of what the agent "found out by looking" kept nearly every
+	// status question.)
+	textAsideCheck: 216,
 	// (Sent with every look, on the side requests' own slot, where a
 	// server that keeps it reads it once. Grew by the session that only
 	// waits: 8 December 2026. On 13 December its own "next" gave way to

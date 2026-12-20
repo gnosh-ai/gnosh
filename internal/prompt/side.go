@@ -452,9 +452,13 @@ type AsideInput struct {
 	Stack []Frame
 	Open  []Ask
 	// Asked is what the person typed in the exchange, message by message,
-	// and Answered the agent's last reply in it.
+	// and Answered what the agent said in it: its last reply, after what
+	// it said between its calls.
 	Asked    []string
 	Answered string
+	// Looked is what the agent called to answer, each call in a line. Every
+	// one of them only looked: the harness holds that, not the check.
+	Looked []string
 	// Next is the message the person typed after it, for AsideNext.
 	Next string
 }
@@ -476,10 +480,21 @@ func (in AsideInput) exchange() string {
 			b.WriteString("the user:\n" + words + "\n")
 		}
 	}
-	if reply := Indented(clipChars(strings.TrimSpace(in.Answered), maxAsideReply)); reply != "" {
+	if reply := Indented(clipEnds(strings.TrimSpace(in.Answered), maxAsideReply)); reply != "" {
 		b.WriteString("the agent:\n" + reply + "\n")
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+// clipEnds is s within max characters, its middle left out when it is
+// longer: how a reply began and, at more length, how it ended.
+func clipEnds(s string, max int) string {
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	head := max / 3
+	return string(r[:head]) + "\n…\n" + string(r[len(r)-(max-head):])
 }
 
 // AsideCheck returns the request that asks whether an exchange of words in
@@ -504,9 +519,15 @@ func (s *Set) AsideCheck(in AsideInput) SideRequest {
 			work = append(work, "- a message of the user's that is still open: "+words)
 		}
 	}
+	var looked []string
+	for _, l := range in.Looked {
+		if l = oneLine(l, maxQuote); l != "" {
+			looked = append(looked, "- "+l)
+		}
+	}
 	return SideRequest{
 		System: s.fill(textAsideCheck, nil),
-		Prompt: s.fill(textAsideRequest, values{"work": strings.Join(work, "\n"), "exchange": in.exchange()}),
+		Prompt: s.fill(textAsideRequest, values{"work": strings.Join(work, "\n"), "exchange": in.exchange(), "looked": strings.Join(looked, "\n")}),
 	}
 }
 

@@ -436,6 +436,43 @@ func TestOnlyReads(t *testing.T) {
 	}
 }
 
+// A look names what kind it is: a question to the person and the lists of
+// what the session has only look, but look at nothing in the world, and
+// their results are the person's own answer or what a later call needs.
+// Whoever takes a call that only looked out of the conversation again
+// (a side question, spec/DECISIONS.md item 473) leaves those where they
+// are.
+func TestLooksNamesALookup(t *testing.T) {
+	o := testOptions(ModeBypass, rules{allow: []string{"Bash", "Read"}})
+	o.QuietTools = []string{"gnovm_list"}
+	o.LookupTools = []string{"gnovm_list"}
+	e := mustEngine(t, o)
+	look := func(tool string, action core.Action, kv ...any) Look {
+		return e.Looks("", "/proj", tool, core.ToolCall{Name: tool, Input: input(kv...)}, action)
+	}
+	for name, l := range map[string]Look{
+		"AskUserQuestion": look("AskUserQuestion", core.Action{Kind: core.ActionOther}, "questions", []any{}),
+		"ToolSearch":      look("ToolSearch", core.Action{Kind: core.ActionOther}, "query", "x"),
+		"EnterPlanMode":   look("EnterPlanMode", core.Action{Kind: core.ActionOther}),
+	} {
+		if !l.Only || !l.Lookup {
+			t.Errorf("%s: %+v, want a call that only looks, and a lookup", name, l)
+		}
+	}
+	for name, l := range map[string]Look{
+		"Read":       look("Read", core.Action{Kind: core.ActionRead, Paths: []string{"/proj/a.go"}}, "file_path", "/proj/a.go"),
+		"ls":         look("Bash", core.Action{Kind: core.ActionExecute, Command: "ls -la"}, "command", "ls -la"),
+		"gnovm_list": look("gnovm_list", core.Action{Kind: core.ActionOther}),
+	} {
+		if !l.Only || l.Lookup {
+			t.Errorf("%s: %+v, want a call that only looks, and no lookup", name, l)
+		}
+	}
+	if l := look("Read", core.Action{Kind: core.ActionRead, Paths: []string{"/proj/a.go"}}, "file_path", "/proj/a.go"); !slices.Contains(l.Reads, "/proj/a.go") {
+		t.Errorf("a read names %q as what it reads, want /proj/a.go", l.Reads)
+	}
+}
+
 func onlyReads(e *Engine, cmd string) bool {
 	return e.OnlyReads("", "/proj", "Bash", core.ToolCall{Name: "Bash", Input: input("command", cmd)}, core.Action{Kind: core.ActionExecute, Command: cmd})
 }

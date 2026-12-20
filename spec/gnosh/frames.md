@@ -1134,7 +1134,21 @@ As a turn would end, after the check of the person's messages
 
 1. The turn was **begun by a prompt the person typed**, and it ends there,
    as turns do (not stopped, failed or halted).
-2. **No tool was called** in it.
+2. **Every tool call in it only looked** (2026-12-20, DECISIONS 473; until
+   then no tool might be called at all). A call only looked when it
+   changed nothing, so that the work knows as much of the world after it
+   as before: a file read, a search, a command the permission engine
+   finds read-only that reaches nothing on the network, as the gate
+   judged the call when it let it run, and that did not move the shell
+   to another folder; and a call on mem or on a machine
+   of which nothing was kept, which moved no frame and started no
+   machine over. An edit, a fetch,
+   a sub-agent, a command that may change something, a call that failed
+   on mem, was refused or was stopped, a question put to the person
+   (their answer is theirs), a list of the session's own tools or
+   servers (a later call may need it), and a call of a tool the harness
+   knows nothing of did not. A model that is told to look into mem
+   before it answers calls a tool for nearly every question.
 3. The model was put nothing in it but the person's own prompts, the lines
    that go with every typed prompt (the mem line, the frame line, what mem
    recalls for the prompt) and its replies. A hidden line told once (a
@@ -1148,10 +1162,22 @@ As a turn would end, after the check of the person's messages
    one on hold, is about the work.
 5. There is **work in hand**: the session stands in a frame, or another
    message of the person's is still open. With none, the conversation is
-   the work.
-6. A side request (`aside-check`), shown the frames of the stack, the other
-   open messages and the exchange, answers plainly that the exchange is
-   **beside the work**. Its instructions say which way a doubt falls: not
+   the work. (Open todos of the session's list are not counted: a list
+   often holds old ones, and a plain conversation at the root would be
+   taken for talk beside them.)
+6. A side request (`aside-check`), shown the frames of the stack, the
+   other open messages, the exchange (all the agent said in the turn, not
+   its last reply alone) and what the agent looked at to answer it,
+   answers plainly that the exchange is **beside the work**: once
+   answered, there is nothing in it the work needs later. A question
+   about something else is; so is one that only asks how the work or the
+   agent stands (how far, what it is doing, why it is idle), answered
+   with a plain report. Whatever was asked, an instruction, correction,
+   fact or decision about the work is not, nor a question whose answer
+   the work uses, nor one that doubts what the agent is doing, nor an
+   answer that tells of an error, a failure or its cause, or in which
+   the agent decides or promises something about the work. Its
+   instructions say which way a doubt falls: not
    beside it. An answer that cannot be read is a no, and so is a prompt of
    the person's already waiting for its turn: it goes out first, and the
    exchange stays.
@@ -1218,7 +1244,11 @@ follows, so the range is the end of the conversation.
 The range is applied as a pop's (section 11: on every request, in every
 summary's input), with these differences:
 
-- **Nothing is spared.** The prompts in it are the aside.
+- **Nothing is spared.** The prompts in it are the aside, and so are its
+  tool calls with what they returned. The files those calls read, a
+  command's as far as the gate could tell among them, are
+  forgotten, as after a pop: one of them is read again before it is
+  changed.
 - **No note.** No answer in front of it is changed.
 - **No stack.** The stack and its slides are as they were.
 - An entry whose anchor (or `until`) is not in the conversation, as after a
@@ -1232,13 +1262,21 @@ so the aside is in the view again, and open.
 
 Before it writes the entry, the harness has the rule itself say what the cut
 would take (as for a pop's receipt), and writes none that would take a tool
-call, or nothing.
+call that is not the aside's own, or nothing. It keeps the last entry of
+the aside with the open aside, and makes no cut when anything the model
+reads stands after that entry: a session started again in the middle of
+a turn that went on with the aside has that turn's rows there.
 
 ### 16.5 What is told
 
-The person: "Your side question "…" and its answer left the model's context
+The person, as the exchange is found to be an aside: "Side question "…":
+it and its answer leave the model's context when the work goes on." When
+it leaves: "Your side question "…" and its answer left the model's context
 as the work goes on: about N tokens. You still see them, and the session's
-file keeps them." The model: nothing.
+file keeps them." And when an aside they were told of is let go instead:
+"Side question "…" stays in the model's context after all: …", with
+the reason (what came after it is not beside the work, or something
+else was written after it). The model: nothing.
 
 mem is not changed by the cut. The person's message was filed there as every
 typed message is, and closed as answered by the check.
@@ -1251,7 +1289,10 @@ typed message is, and closed as answered by the check.
 - **One side request** as a turn of words alone ends in the middle of work,
   after the check of the messages; and **one before the next typed prompt**
   when an aside is open, which that prompt waits for.
-- A side question whose answer took **a tool** (a search, a command) stays,
+- A side question whose answer **changed something**, or took a call the
+  harness cannot tell from one that does (a fetch, a sub-agent, a command
+  it does not find read-only, a read outside the session's folders),
+  stays,
   as before. So does one typed **into a turn that is running**, which is
   folded into that turn: `/btw` is for those.
 - A weak judge can call a remark the work needed "beside the work". The

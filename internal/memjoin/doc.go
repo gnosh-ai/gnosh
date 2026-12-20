@@ -139,7 +139,8 @@
 // standing order that still stands. Nothing else, and in doubt nothing.
 //
 // The person's asides (aside.go, spec/gnosh/frames.md section 16). A turn
-// the person's own message began, which ends in words alone with every
+// the person's own message began, which changed nothing (it talked, and
+// at most looked things up) and ends with every
 // message of it answered and work in hand, is put to a side request: is
 // the exchange beside that work? Then it is an aside, open in the view
 // while the person goes on with it, and cut out of it before the next

@@ -13,6 +13,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
 	"github.com/gnosh-ai/gnosh/internal/core"
+	gnovmtools "github.com/gnosh-ai/gnosh/internal/gnovm/tools"
 	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
 
@@ -416,10 +417,19 @@ func TestWhatIsNotASideQuestionStays(t *testing.T) {
 			checks: 1,
 		},
 		{
-			name: "a turn in which a tool was called",
+			name: "a turn in which a call changed something",
 			plan: true, second: "what does greet.txt say right now?",
 			replies: []apptest.Reply{
-				reply(call("c3", "Read", map[string]any{"file_path": "greet.txt"})),
+				reply(call("c3", "Read", map[string]any{"file_path": "greet.txt"}), call("c4", "Write", map[string]any{"file_path": "seen.txt", "content": "hello\n"})),
+				says("It says hello."), says("Going on."),
+			},
+			side: asideSides(),
+		},
+		{
+			name: "a turn in which a call on mem kept something",
+			plan: true, second: "what does greet.txt say right now?",
+			replies: []apptest.Reply{
+				reply(memCall("c3", `mem.Think("greet.txt says hello")`)),
 				says("It says hello."), says("Going on."),
 			},
 			side: asideSides(),
@@ -490,6 +500,10 @@ func TestAsideTurnOfWordsAlone(t *testing.T) {
 		name    string
 		entries []agent.Entry
 		plain   bool
+		// looks says the gate found the turn's calls only to look, and kept
+		// names a call on mem that changed something.
+		looks bool
+		kept  string
 	}{
 		{"a message, its lines and a reply", []agent.Entry{
 			typed,
@@ -499,17 +513,27 @@ func TestAsideTurnOfWordsAlone(t *testing.T) {
 			{Kind: agent.EntryAssistant, Turn: "t1", Message: core.AssistantText("an answer")},
 			{Kind: agent.EntryNotice, Turn: "t1"},
 			{Kind: agent.EntryTurn, Turn: "t1"},
-		}, true},
-		{"a line gnosh tells once", []agent.Entry{typed, {Kind: agent.EntryNote, Turn: "t1", Source: "inbox"}}, false},
-		{"what mem changed elsewhere", []agent.Entry{typed, {Kind: agent.EntryNote, Turn: "t1", Source: srcDigest}}, false},
-		{"a line told before the message", []agent.Entry{{Kind: agent.EntryNote, Turn: "t1", Source: "inbox"}, typed}, false},
-		{"a prompt of gnosh's own", []agent.Entry{typed, {Kind: agent.EntryPrompt, Turn: "t1", Hidden: true, Source: "driver:mem-asks"}}, false},
-		{"a timer's prompt", []agent.Entry{{Kind: agent.EntryPrompt, Turn: "t1", Source: "cron"}}, false},
-		{"a call's result", []agent.Entry{typed, {Kind: agent.EntryResult, Turn: "t1"}}, false},
+		}, true, false, ""},
+		{"a line gnosh tells once", []agent.Entry{typed, {Kind: agent.EntryNote, Turn: "t1", Source: "inbox"}}, false, false, ""},
+		{"what mem changed elsewhere", []agent.Entry{typed, {Kind: agent.EntryNote, Turn: "t1", Source: srcDigest}}, false, false, ""},
+		{"a line told before the message", []agent.Entry{{Kind: agent.EntryNote, Turn: "t1", Source: "inbox"}, typed}, false, false, ""},
+		{"a prompt of gnosh's own", []agent.Entry{typed, {Kind: agent.EntryPrompt, Turn: "t1", Hidden: true, Source: "driver:mem-asks"}}, false, false, ""},
+		{"a timer's prompt", []agent.Entry{{Kind: agent.EntryPrompt, Turn: "t1", Source: "cron"}}, false, false, ""},
+		{"a call that did not only look", []agent.Entry{typed, {Kind: agent.EntryResult, Turn: "t1", ToolName: "Write", ToolUseID: "c1"}}, false, false, ""},
+		{"a call that only looked", []agent.Entry{typed, {Kind: agent.EntryResult, Turn: "t1", ToolName: "Read", ToolUseID: "c1"}}, true, true, ""},
+		{"a call that only looked, and one that did not answer", []agent.Entry{typed, {Kind: agent.EntryResult, Turn: "t1", ToolName: "Read", ToolUseID: "c1", Interrupted: true}}, false, true, ""},
+		{"a call that was refused", []agent.Entry{typed, {Kind: agent.EntryResult, Turn: "t1", ToolName: "Read", ToolUseID: "c1", Denied: true}}, false, true, ""},
+		{"a command that only looked, and moved the shell", []agent.Entry{typed, {Kind: agent.EntryResult, Turn: "t1", ToolName: "Bash", ToolUseID: "c1", Result: core.ToolResult{Cwd: "/tmp/elsewhere"}}}, false, true, ""},
+		{"a call on mem that kept nothing", []agent.Entry{typed, {Kind: agent.EntryResult, Turn: "t1", ToolName: gnovmtools.RunToolName, ToolUseID: "c1"}}, true, false, ""},
+		{"a call on mem that kept something", []agent.Entry{typed, {Kind: agent.EntryResult, Turn: "t1", ToolName: gnovmtools.RunToolName, ToolUseID: "c1"}}, false, false, "c1"},
+		{"a call on mem that failed", []agent.Entry{typed, {Kind: agent.EntryResult, Turn: "t1", ToolName: gnovmtools.RunToolName, ToolUseID: "c1", Result: core.ErrorResult("refused")}}, false, false, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			j := &join{main: true}
+			j := &join{main: true, s: &app.Session{Looked: func(string) ([]string, bool) { return nil, tt.looks }}}
+			if tt.kept != "" {
+				j.onKept(context.Background(), "", tt.kept)
+			}
 			for _, e := range tt.entries {
 				j.asideStored(e, written)
 			}
@@ -849,4 +873,161 @@ func TestWhichPromptsAreGnoshsOwn(t *testing.T) {
 			t.Errorf("asideOwn(%+v) = %v, want %v", c.p, got, c.want)
 		}
 	}
+}
+
+// A side question the agent answers after looking something up is a side
+// question still: a file read and a look into mem change nothing, so the
+// work knows as much after them as before. The check is shown what was
+// looked at, the person is told as the exchange is found, and when they go
+// back to the work the question, the calls, what they returned and the
+// answer all leave the model's view. (Jae, 20 December 2026: "i asked
+// [it] why it's idling, and i don't think it's doing it in a new frame
+// context ... it should, right?" A model that is told to look into mem
+// before it answers calls a tool for nearly every question.)
+func TestSideQuestionAnsweredAfterALookLeavesTheView(t *testing.T) {
+	const question = "what does facts.txt say?"
+	w := newWorld(t, append(asidePlan(),
+		reply(call("c3", "Read", map[string]any{"file_path": "facts.txt"}), memCall("c4", `mem.Show()`)),
+		says("It says the answer is forty-two."),
+		reply(call("c5", "Write", map[string]any{"file_path": "facts.txt", "content": "the answer is seven\n"})),
+		reply(call("c6", "Write", map[string]any{"file_path": "greet.txt", "content": "hi\n"})),
+		says("greet.txt says hi."),
+	)...)
+	w.Write("facts.txt", "the answer is forty-two\n")
+	w.script.onSide = asideSidesOf(question)
+	var toldAtFound string
+	f, res := w.attach(func(ctx context.Context, c app.SessionControls, f *front) int {
+		f.say(ctx, c, asideWork)
+		from := f.mark()
+		f.say(ctx, c, question)
+		toldAtFound = strings.Join(f.noticed(from), "\n")
+		f.say(ctx, c, asideBack)
+		c.Quit("prompt_input_exit")
+		return 0
+	}, "-y")
+	res.wantCode(t, 0)
+	w.script.done()
+
+	// Found, and said so at once.
+	has(t, "what the person was told as the question was answered", toldAtFound, "Side question \""+question+"\": it and its answer leave the model's context when the work goes on.")
+	checks := w.script.sides(sideAside)
+	if len(checks) == 0 {
+		t.Fatal("the exchange was not asked about")
+	}
+	shown := lastUserOf(checks[0])
+	has(t, "what the check was shown", shown, question, "It says the answer is forty-two.",
+		"To answer, the agent looked at (it changed nothing):", "- Read: ", "facts.txt", "- gnovm_run: ", "mem.Show()")
+
+	// Gone when the work goes on: the question, both calls and what they
+	// returned, and the answer.
+	reqs := w.script.requests()
+	if len(reqs) != 8 {
+		t.Fatalf("the session made %d requests, want 8", len(reqs))
+	}
+	// (The request that goes back to the work: the model's own calls
+	// after it name the file again.)
+	last := conversation(reqs[5])
+	hasNot(t, "the last request", last, question, "forty-two", "facts.txt")
+	has(t, "the last request", last, asideStand)
+	has(t, "the request that goes back to the work", lastUserOf(reqs[5]), asideBack)
+	path := w.Sessions()[0]
+	if cuts := w.asideEntries(path); len(cuts) != 1 {
+		t.Fatalf("the session's file has %d aside entries, want 1", len(cuts))
+	}
+	has(t, "what the person was told", strings.Join(f.noticed(0), "\n"), asideLeftLine)
+	// What the cut took the model read facts.txt in: it has the file in
+	// front of it no more, so it may not write it without reading it
+	// again, as after a pop.
+	if got := w.Read("facts.txt"); got != "the answer is forty-two\n" {
+		t.Errorf("facts.txt = %q: a file read in a side question that left was written without being read again", got)
+	}
+	if got := w.Read("greet.txt"); got != "hi\n" {
+		t.Errorf("greet.txt = %q after the work went on", got)
+	}
+}
+
+// An exchange the person was told is a side question, and that stays after
+// all, is said to stay: a message that goes on with it and is not beside
+// the work lets the whole of it go, uncut.
+func TestSideQuestionThatStaysAfterAllIsSaidToStay(t *testing.T) {
+	const remember = "ha, ok. remember that the deploy key is on the build box"
+	w := newWorld(t, append(asidePlan(),
+		says(asideAnswer),
+		says("Noted."),
+	)...)
+	w.script.onSide = func(kind string, r apptest.Request) *apptest.Reply {
+		switch kind {
+		case sideAside:
+			if shown := lastUserOf(r); strings.Contains(shown, "deploy key") {
+				return &apptest.Reply{Text: `{"beside": false}`}
+			}
+			return &apptest.Reply{Text: `{"beside": true}`}
+		case sideNext:
+			return &apptest.Reply{Text: `{"goes_on": true}`}
+		}
+		return nil
+	}
+	f, res := w.attach(func(ctx context.Context, c app.SessionControls, f *front) int {
+		f.say(ctx, c, asideWork)
+		f.say(ctx, c, asideQuestion)
+		f.say(ctx, c, remember)
+		c.Quit("prompt_input_exit")
+		return 0
+	}, "-y")
+	res.wantCode(t, 0)
+	w.script.done()
+	told := strings.Join(f.noticed(0), "\n")
+	has(t, "what the person was told", told,
+		"Side question \""+asideQuestion+"\": it and its answer leave the model's context when the work goes on.",
+		"Side question \""+asideQuestion+"\" stays in the model's context after all: what came after it is not beside the work.")
+	hasNot(t, "what the person was told", told, asideLeftLine)
+}
+
+// A side question is cut only while nothing the model reads stands after
+// it. A session that was started again in the middle of a turn that went on
+// with it has that turn's rows after it in its file, and no memory of the
+// turn: the cut would take them too, so there is none.
+func TestSideQuestionIsNotCutWhenSomethingStandsAfterIt(t *testing.T) {
+	w := newWorld(t, append(asidePlan(),
+		says(asideAnswer),
+		says("Going on with the rename."),
+	)...)
+	w.script.onSide = asideSidesOf(asideQuestion)
+	_, res := w.attach(func(ctx context.Context, c app.SessionControls, f *front) int {
+		f.say(ctx, c, asideWork)
+		f.say(ctx, c, asideQuestion)
+		c.Quit("prompt_input_exit")
+		return 0
+	}, "-y")
+	res.wantCode(t, 0)
+	path := w.Sessions()[0]
+	if w.asideOpen(path) == "" {
+		t.Fatal("no aside is open after the side question")
+	}
+	// A prompt that was stored and never answered, as a session that was
+	// killed in the middle of a turn leaves one.
+	ts, err := transcript.New(w.DataDir()).OpenPath(context.Background(), path, false)
+	if err != nil {
+		t.Fatalf("the session's file could not be opened to write to: %v", err)
+	}
+	if _, err := ts.Append(transcript.Entry{Type: transcript.TypeUser, Source: transcript.SourcePrompt, Message: core.UserText("and what is the second tallest?")}); err != nil {
+		t.Fatalf("a row could not be written after the aside: %v", err)
+	}
+	ts.Close()
+
+	f, res := w.attach(func(ctx context.Context, c app.SessionControls, f *front) int {
+		f.say(ctx, c, asideBack)
+		c.Quit("prompt_input_exit")
+		return 0
+	}, "-y", "-c")
+	res.wantCode(t, 0)
+	w.script.done()
+	reqs := w.script.requests()
+	has(t, "the request after the restart", conversation(reqs[len(reqs)-1]), asideQuestion, asideAnswer)
+	if cuts := w.asideEntries(path); len(cuts) != 0 {
+		t.Errorf("the session's file has an aside entry: %+v", cuts)
+	}
+	told := strings.Join(f.noticed(0), "\n")
+	hasNot(t, "what the person was told", told, asideLeftLine)
+	has(t, "what the person was told", told, "stays in the model's context after all: something else was written after it.")
 }

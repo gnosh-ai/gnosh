@@ -1717,6 +1717,28 @@ trial on invented messages; that a doubt is none, so that no session works
 on by itself that nobody told to; showing the check each of his later
 messages after the reply it answered; the line he is told; and the tests.
 
+On 20 December 2026, of a question he had typed to that chat:
+
+> i asked studio ssh why it's idling, and i don't think it's doing it in a new frame context. figure out what is wrong with gnosh, how to improve it so it does. it should, right? i don't think you need studio access for this, but if you do lmk
+
+Set: a side question may look things up, and a question about how the work
+stands is one (`spec/DECISIONS.md` item 473). His: that such a question
+belongs in a frame of its own, as he had asked of side questions the day
+before, and that he could not see it happen. Claude's own: the finding,
+from the code alone, that the rule of the day before let only an exchange
+of words be a side question, while gnosh tells the model to look into mem
+before it answers, so that nearly no question of his qualified; that a call
+which only looked leaves an exchange a side question, by the gate's own
+judgement of the call and by what mem kept of it, and never a question the
+agent put to him or a command that moved the shell; that the cut forgets
+the files such calls read, as a pop does, and is made only while nothing
+stands after the exchange; the wording by which a question about how the
+work or the agent stands is beside the work and an error, a cause, a
+decision or a promise is not, and its trial on invented exchanges; the two
+lines that tell him when an exchange is found to be a side question and
+when it stays after all; what a reviewer playing devil's advocate found and
+had closed; and the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

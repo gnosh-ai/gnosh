@@ -309,6 +309,9 @@ type live struct {
 	// arguments a PreToolUse hook wrote: only such a call may carry its
 	// own answers.
 	hookChanged sync.Map
+	// looked holds, by id, the calls of the session's own agent that the
+	// gate found only to look, until a feature asks (Session.Looked).
+	looked sync.Map
 
 	// toldMu guards told, the last few turns whose end the features have
 	// been told of (TurnEnded), and toldCh, which is closed and made anew
@@ -1147,6 +1150,11 @@ func (l *live) sessionFacts() *Session {
 		Shell:        func() *shelltool.Manager { return l.shell },
 		RunProbe:     l.runProbe,
 		Beside:       l.beside,
+		Looked: func(id string) ([]string, bool) {
+			reads, only := l.looked.LoadAndDelete(id)
+			list, _ := reads.([]string)
+			return list, only
+		},
 
 		ShowsPictures: l.showsPictures,
 	}

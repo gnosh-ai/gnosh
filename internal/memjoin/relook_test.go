@@ -100,9 +100,14 @@ func TestStandingOrderAnOlderGnoshClosedIsTakenUpAgain(t *testing.T) {
 	w.newer()
 	clk := &askClock{now: time.Now().Add(time.Hour)}
 	var bookAtOpen []map[string]any
-	toldAtOpen := ""
+	var toldAtOpen string
 	f, res := w.attachAt(clk.Now, func(ctx context.Context, c app.SessionControls, f *front) int {
 		bookAtOpen = w.askBookOf(path)
+		// (The line reaches the front end a moment after the look has put
+		// the order in the book.)
+		for deadline := time.Now().Add(10 * time.Second); !strings.Contains(strings.Join(f.noticed(0), "\n"), relookTaken) && time.Now().Before(deadline); {
+			time.Sleep(10 * time.Millisecond)
+		}
 		toldAtOpen = strings.Join(f.noticed(0), "\n")
 		clk.add(6 * time.Minute)
 		c.Away()

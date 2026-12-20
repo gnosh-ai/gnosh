@@ -191,6 +191,11 @@ type Options struct {
 	// Meta under MetaFrames.
 	OnMemFrames MemFramesFunc
 
+	// OnKept is told that a call was kept: it changed mem or a VM
+	// (RunResult.Journaled). A call that only read, or whose program ran in
+	// a VM thrown away after, is not. It is called before OnMemFrames.
+	OnKept func(ctx context.Context, sessionID, callID string)
+
 	// OnMemProbes is told the checks a kept call to mem kept on todos
 	// (mem.Check, spec/DECISIONS.md item 437), and returns what the call's
 	// result tells the model of them: gnosh runs each once, at once. It is

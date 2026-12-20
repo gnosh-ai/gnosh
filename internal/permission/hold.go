@@ -80,6 +80,11 @@ type Look struct {
 	// kept (looksSecret), or "". A call that reads one does not only look:
 	// what it reads would be in the conversation, beside the message.
 	Secret string
+	// Lookup says the call is one of holdLookups: a question to the person
+	// or a list of what the session has, neither a read of a file nor a
+	// command. It looks at nothing in the world, and its result may be
+	// the person's own answer, or what a later call needs.
+	Lookup bool
 }
 
 // Looks is OnlyReads, with what it found.
@@ -105,7 +110,7 @@ func (e *Engine) Looks(agent, dir, tool string, call core.ToolCall, action core.
 	}
 	var req *request
 	d := v.decideFrom(canon, call, action, &req)
-	look := Look{Only: d.Behavior == Allow}
+	look := Look{Only: d.Behavior == Allow, Lookup: holdLookups[canon]}
 	if req != nil {
 		look.Reads = req.reads
 		for _, p := range req.reads {

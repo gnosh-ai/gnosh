@@ -11,7 +11,9 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/core"
+	gnovmtools "github.com/gnosh-ai/gnosh/internal/gnovm/tools"
 	"github.com/gnosh-ai/gnosh/internal/prompt"
+	"github.com/gnosh-ai/gnosh/internal/tools/fstools"
 	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
 
@@ -29,9 +31,12 @@ import (
 // and for one question with no tool.
 //
 // Now gnosh does what he describes, by itself. As a turn the person's own
-// message began ends in words alone (no tool was called), with every
+// message began ends having changed nothing (it talked, and at most looked
+// things up: item 473, since a model told to look into mem first calls a
+// tool for nearly every question), with every
 // message of it answered and work in hand (a todo the session stands in, or
-// another message of theirs still open), one side request asks whether the
+// another message of theirs still open), one side
+// request asks whether the
 // exchange is beside that work. If it is, it is an aside, and it stays in
 // the view while the person goes on with it. It leaves when the work goes
 // on: before a prompt gnosh writes itself goes out (the session's own work
@@ -45,9 +50,12 @@ import (
 //
 // Nothing is put in the aside's place, and the model is told nothing: its
 // view reads as it did before the question. The person still sees all of
-// it, is told in a line what left, and the session's file keeps it.
+// it, is told in a line when an exchange is found to be one and when it
+// has left, and the session's file keeps it.
 //
-// What is never an aside: a turn that called a tool, or was begun by
+// What is never an aside: a turn in which a call did more than look (an
+// edit, a fetch, a command that may change something, anything kept in mem),
+// or that was begun by
 // anything but the person's own message; a message that was not found
 // answered, or whose check closed another message of theirs; a turn in
 // which gnosh put anything before the model but the lines that go with
@@ -74,6 +82,10 @@ const (
 	// holds the person's message back, so it is short: a check that does
 	// not answer in time leaves the view as it is.
 	asideWait = 20 * time.Second
+	// maxAsideCalled is how many of an exchange's tool calls its check is
+	// shown, and maxAsideCall how many characters of each.
+	maxAsideCalled = 8
+	maxAsideCall   = 160
 )
 
 // asideRecord is an aside that is open: an exchange of words beside the
@@ -85,6 +97,17 @@ type asideRecord struct {
 	// Answered the last reply to them.
 	Asked    []string `json:"asked"`
 	Answered string   `json:"answered"`
+	// Calls is how many tool calls stand in it. Each only looked
+	// (onlyLooked), and the cut takes them with what they returned.
+	Calls int `json:"calls,omitempty"`
+	// Reads are the files those calls read as far as the gate could tell,
+	// a command's among them: the cut forgets them.
+	Reads []string `json:"reads,omitempty"`
+	// Last is the last entry of the session's file that is of it: the cut
+	// is made only while nothing the model reads stands after it.
+	Last string `json:"last,omitempty"`
+	// Told says the person was told that it is a side question.
+	Told bool `json:"told,omitempty"`
 }
 
 // asideState is the session's asides as the join holds them. It is guarded
@@ -100,6 +123,20 @@ type asideState struct {
 	// lines that go with them, and replies.
 	turn, first string
 	plain       bool
+	// looked counts the tool calls of the turn in hand, which all only
+	// looked while plain holds, and called says them in short, for the
+	// check. changed names the calls on mem or on a machine that changed
+	// something (onKept), until their results are stored; calling says
+	// each call of the turn's replies in short, by its id, until then.
+	looked  int
+	called  []string
+	calling map[string]string
+	// reads are the files those calls read, last the last entry of the
+	// turn that the model reads, and said the words of its replies.
+	reads   []string
+	last    string
+	said    []string
+	changed map[string]bool
 	// follow is the turn the person began by going on with the open aside.
 	follow string
 	// found is what the check of a turn about to end made of it, the aside
@@ -167,17 +204,26 @@ func (j *join) asideStored(e agent.Entry, written []transcript.Entry) {
 		// made at the next prompt would take it along: the aside is let go,
 		// uncut. (So is one the turn just ending would have left open.)
 		a.plain = false
-		let := a.open != nil
+		was := a.open
 		a.open, a.follow = nil, ""
 		j.mu.Unlock()
-		if let {
+		if was != nil {
 			j.keepAside()
+			j.asideStays(*was, asideFollowed)
 		}
 		return
 	}
 	defer j.mu.Unlock()
 	if e.Turn != a.turn {
 		a.turn, a.first, a.plain = e.Turn, written[0].UUID, true
+		a.looked, a.called, a.calling = 0, nil, nil
+		a.reads, a.last, a.said = nil, "", nil
+	}
+	for i := len(written) - 1; i >= 0; i-- {
+		if t := written[i].Type; t == transcript.TypeUser || t == transcript.TypeAssistant {
+			a.last = written[i].UUID
+			break
+		}
 	}
 	switch e.Kind {
 	case agent.EntryPrompt:
@@ -185,12 +231,40 @@ func (j *join) asideStored(e agent.Entry, written []transcript.Entry) {
 	case agent.EntryNote:
 		a.plain = a.plain && slices.Contains(asideLines, e.Source)
 	case agent.EntryAssistant:
-		for _, b := range e.Message.Blocks {
-			if b.Type == core.BlockToolUse {
-				a.plain = false
-			}
+		if text := strings.TrimSpace(e.Message.Text()); text != "" {
+			a.said = append(a.said, text)
 		}
-	case agent.EntryResult, agent.EntrySummary:
+		// Its tool calls are judged as their results are stored, and said
+		// to the check as the model wrote them.
+		for _, b := range e.Message.Blocks {
+			if b.Type != core.BlockToolUse {
+				continue
+			}
+			if a.calling == nil {
+				a.calling = map[string]string{}
+			}
+			a.calling[b.ID] = oneLineClip(b.Name+": "+callText(&event{tool: b.Name, input: b.Input}), maxAsideCall)
+		}
+	case agent.EntryResult:
+		// A call that only looked leaves the turn an exchange: the work
+		// knows nothing more of the world after it than before.
+		reads, looked := j.onlyLooked(e)
+		looked = looked && !e.Denied && !e.Interrupted
+		delete(a.changed, e.ToolUseID)
+		if !looked {
+			a.plain = false
+			break
+		}
+		a.looked++
+		a.reads = append(a.reads, reads...)
+		if len(a.called) < maxAsideCalled {
+			said := a.calling[e.ToolUseID]
+			if said == "" {
+				said = e.ToolName
+			}
+			a.called = append(a.called, said)
+		}
+	case agent.EntrySummary:
 		a.plain = false
 	}
 }
@@ -208,6 +282,8 @@ func (j *join) asideFound(ctx context.Context, a *agent.Agent, te agent.TurnEnd,
 	st := &j.aside
 	st.found, st.foundIn = nil, ""
 	turn, first, plain := st.turn, st.first, st.plain
+	looked, called := st.looked, slices.Clone(st.called)
+	reads, last, said := slices.Clone(st.reads), st.last, slices.Clone(st.said)
 	follow := st.follow == te.Turn && st.open != nil
 	var open asideRecord
 	if follow {
@@ -230,7 +306,7 @@ func (j *join) asideFound(ctx context.Context, a *agent.Agent, te agent.TurnEnd,
 	j.mu.Unlock()
 
 	answer := strings.TrimSpace(te.Text)
-	if turn != te.Turn || first == "" || !plain || !t.opened || t.calls != 0 || len(t.asked) == 0 || answer == "" || len(served) == 0 || unclosed {
+	if turn != te.Turn || first == "" || !plain || !t.opened || len(t.asked) == 0 || answer == "" || len(served) == 0 || unclosed {
 		return
 	}
 	// Every message of the turn asked for nothing to be done and was
@@ -268,7 +344,12 @@ func (j *join) asideFound(ctx context.Context, a *agent.Agent, te agent.TurnEnd,
 	for i, words := range t.asked {
 		asked[i] = clipText(words, maxAsideKept)
 	}
-	rec := asideRecord{From: first, Asked: asked, Answered: clipText(answer, maxAsideKept)}
+	// The check reads all the agent said in the turn, not its last reply
+	// alone: what it found out stands between its calls.
+	if len(said) > 1 {
+		answer = strings.Join(said, "\n")
+	}
+	rec := asideRecord{From: first, Asked: asked, Answered: clipMiddle(answer, maxAsideKept), Calls: looked, Reads: reads, Last: last}
 	stack := j.frames()
 	if len(stack) == 0 && len(others) == 0 {
 		// No work in hand: the conversation is the work.
@@ -284,7 +365,7 @@ func (j *join) asideFound(ctx context.Context, a *agent.Agent, te agent.TurnEnd,
 			shown = append([]string{shown[0]}, shown[n-maxAsideShown+1:]...)
 		}
 	}
-	if typedWaiting(a) || !j.asideBeside(ctx, a, prompt.AsideInput{Stack: stack, Open: others, Asked: shown, Answered: rec.Answered}) {
+	if typedWaiting(a) || !j.asideBeside(ctx, a, prompt.AsideInput{Stack: stack, Open: others, Asked: shown, Answered: rec.Answered, Looked: called}) {
 		// Not beside the work, or not plainly so: nothing is found, and an
 		// aside the turn went on with is let go with it, uncut. It could
 		// only be cut together with this exchange, which the work may
@@ -295,6 +376,8 @@ func (j *join) asideFound(ctx context.Context, a *agent.Agent, te agent.TurnEnd,
 		// The person went on with the aside, and this exchange is beside
 		// the work too: it is part of it.
 		rec.From, rec.Asked = open.From, append(slices.Clone(open.Asked), asked...)
+		rec.Calls, rec.Told = rec.Calls+open.Calls, open.Told
+		rec.Reads = append(slices.Clone(open.Reads), rec.Reads...)
 	}
 	j.mu.Lock()
 	j.aside.found, j.aside.foundIn = &rec, te.Turn
@@ -361,13 +444,26 @@ func (j *join) asideTurnEnded(res agent.TurnResult) {
 	}
 	j.mu.Lock()
 	st := &j.aside
-	found := st.found
+	was, found := st.open, st.found
 	if found != nil && (st.foundIn != res.Turn || res.Reason != agent.EndCompleted || !st.plain || st.turn != res.Turn) {
 		found = nil
+	}
+	// The person is told once that an exchange is a side question, as it
+	// is found, and again if it stays after all: one the turn went on
+	// with, which was not beside the work.
+	tell := found != nil && !found.Told
+	if tell {
+		found.Told = true
 	}
 	st.open, st.found, st.foundIn, st.follow = found, nil, "", ""
 	j.mu.Unlock()
 	j.keepAside()
+	switch {
+	case tell:
+		j.tell(agent.LevelInfo, "mem", fmt.Sprintf("Side question %q: it and its answer leave the model's context when the work goes on.", asideLabel(*found)))
+	case found == nil && was != nil:
+		j.asideStays(*was, asideNotBeside)
+	}
 }
 
 // asideAtPrompt is asked as a prompt that starts a turn is about to go out,
@@ -442,26 +538,41 @@ func asideOwn(p agent.Prompt) bool {
 // asideCut takes an open aside out of the model's view: it records the cut
 // in the session's file, at its end, and tells the person. It first has the
 // session file's own rule say what the cut would take, and makes none that
-// would take a tool call, or nothing.
+// would take a tool call that is not the aside's own, or nothing.
 func (j *join) asideCut(open asideRecord) {
-	label := ""
-	if len(open.Asked) > 0 {
-		label = oneLineClip(open.Asked[0], maxAsideLabel)
-	}
+	label := asideLabel(open)
 	entry := transcript.AsideEntry(open.From, label)
 	cuts, _ := j.ts.Preview([]transcript.Entry{entry}, transcript.ViewOptions{})
 	ok := len(cuts) == 1 && cuts[0].Messages > 0
+	if open.Last != "" && j.lastRow() != open.Last {
+		// Something the model reads was written after the aside (a session
+		// that was started again in the middle of a turn that went on with
+		// it): the cut would take that too.
+		ok = false
+	}
+	failed := false
+	if ok {
+		// Its own calls, each of which only looked, and no other.
+		calls := 0
+		for _, r := range cuts[0].Replies {
+			calls += len(r.Calls)
+		}
+		ok = calls == open.Calls
+	}
+	touched := slices.Clone(open.Reads)
 	if ok {
 		for _, r := range cuts[0].Replies {
-			if len(r.Calls) > 0 {
-				ok = false
+			for _, c := range r.Calls {
+				if c.Path != "" {
+					touched = append(touched, j.expand(c.Path))
+				}
 			}
 		}
 	}
 	if ok {
 		if _, err := j.ts.Append(entry); err != nil {
-			ok = false
-			j.tell(agent.LevelWarning, "mem", fmt.Sprintf("Your side question %q could not be taken out of the model's context (%v). It stays there until the todo around it is closed.", label, err))
+			ok, failed = false, true
+			j.tell(agent.LevelWarning, "mem", fmt.Sprintf("Your side question %q could not be taken out of the model's context (%v). It stays there.", label, err))
 		}
 	}
 	j.mu.Lock()
@@ -469,6 +580,92 @@ func (j *join) asideCut(open asideRecord) {
 	j.mu.Unlock()
 	j.keepAside()
 	if ok {
+		// The model no longer has what the aside's reads vouched for, as
+		// after a pop: a file it read there is read again before it is
+		// changed.
+		fstools.Forget(j.env(), touched...)
 		j.tell(agent.LevelInfo, "mem", fmt.Sprintf("Your side question %q and its answer left the model's context as the work goes on: about %s tokens. You still see them, and the session's file keeps them.", label, tokenCount(cuts[0].Tokens)))
+	} else if !failed {
+		j.asideStays(open, asideFollowed)
 	}
+}
+
+// asideLabel is an aside's first words, as the person is told them and as
+// its cut is labelled.
+func asideLabel(r asideRecord) string {
+	if len(r.Asked) == 0 {
+		return ""
+	}
+	return oneLineClip(r.Asked[0], maxAsideLabel)
+}
+
+// Why an aside the person was told of stays in the model's view after all.
+const (
+	asideNotBeside = "what came after it is not beside the work"
+	asideFollowed  = "something else was written after it"
+)
+
+// lastRow is the last entry of the conversation that the model reads: a
+// message of the person's or of gnosh's, a reply, a call's result.
+func (j *join) lastRow() string {
+	entries := transcript.Conversation(j.ts.Entries())
+	for i := len(entries) - 1; i >= 0; i-- {
+		if t := entries[i].Type; t == transcript.TypeUser || t == transcript.TypeAssistant {
+			return entries[i].UUID
+		}
+	}
+	return ""
+}
+
+// clipMiddle is s within max characters, its middle left out when it is
+// longer: how an answer began, and how it ended.
+func clipMiddle(s string, max int) string {
+	s = strings.TrimSpace(s)
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	head := max / 3
+	return string(r[:head]) + "\n…\n" + string(r[len(r)-(max-head):])
+}
+
+// asideStays tells the person that an exchange they were told was a side
+// question stays in the model's view after all: it was let go, uncut.
+func (j *join) asideStays(r asideRecord, why string) {
+	if r.Told {
+		j.tell(agent.LevelInfo, "mem", fmt.Sprintf("Side question %q stays in the model's context after all: %s.", asideLabel(r), why))
+	}
+}
+
+// onlyLooked reports whether a tool call whose result was just stored only
+// looked: it changed nothing, so that the work knows as much of the world
+// after it as before. A call on mem or on a machine did when nothing of it
+// was kept (onKept) and it moved no frame; any other when the gate found it
+// only to read as it let it run (Session.Looked: a file read, a search, a
+// command the permission engine finds read-only), and it did not move the
+// session to another folder. With it come the files the call read. The
+// caller holds the join's lock.
+func (j *join) onlyLooked(e agent.Entry) ([]string, bool) {
+	if e.ToolName == gnovmtools.RunToolName {
+		return nil, !e.Result.IsError && !j.aside.changed[e.ToolUseID] && len(gnovmtools.FramesOf(e.Result.Meta)) == 0
+	}
+	if j.s == nil || j.s.Looked == nil {
+		return nil, false
+	}
+	reads, only := j.s.Looked(e.ToolUseID)
+	// (A command that only looks may still move the shell: the model is
+	// told where it now stands in the call's result, which a cut would
+	// take.)
+	return reads, only && e.Result.Cwd == ""
+}
+
+// onKept is the tools' OnKept slot: a call on mem or on a machine was
+// kept, so it changed something.
+func (j *join) onKept(_ context.Context, _ string, callID string) {
+	j.mu.Lock()
+	if j.aside.changed == nil {
+		j.aside.changed = map[string]bool{}
+	}
+	j.aside.changed[callID] = true
+	j.mu.Unlock()
 }

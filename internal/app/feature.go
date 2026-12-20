@@ -406,6 +406,17 @@ type Session struct {
 	// sub-agent.
 	Beside func() []string
 
+	// Looked, when not nil, reports whether a call of the session's own
+	// agent only looked: it read and changed nothing, as the gate judged
+	// it when it let the call run (permission.Engine.Looks: a file read,
+	// a search, a command the engine finds read-only that reaches nothing
+	// on the network, a lookup of the program's own), and which files it
+	// read as far as the engine can tell. It answers once for a call, by
+	// the call's id, and false for one it was not asked about or does not
+	// know: an edit, a fetch, a sub-agent, a question to the person, a
+	// tool gnosh knows nothing of.
+	Looked func(callID string) (reads []string, only bool)
+
 	// ShowsPictures reports whether a picture delivered in a turn the person
 	// began is sent to their own machine as the turn ends, to be opened
 	// there (spec/DECISIONS.md item 448): they came over ssh, and the

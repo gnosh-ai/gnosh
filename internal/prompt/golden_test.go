@@ -511,6 +511,7 @@ func goldenFiles() []goldenFile {
 					Open:     goldenAsks[1:],
 					Asked:    []string{"by the way, what is the tallest mountain\nin Africa?"},
 					Answered: "Kilimanjaro, in Tanzania:\n5,895 metres.",
+					Looked:   []string{"Read: notes/mountains.md", "gnovm_run: mem: mem.Find(\"mountain\")"},
 					Next:     "ok, back to the test",
 				}
 				check, next := s.AsideCheck(in), s.AsideNext(in)

@@ -203,15 +203,20 @@ you are told in a line ("Taken up again as a standing order: …"), and need
 not type it again. In doubt it takes up nothing.
 
 A question beside the work does not stay in the agent's view. When a
-message you type in the middle of work is answered in words alone, and a
-check finds that the exchange has nothing to do with that work, it stays
+message you type in the middle of work is answered without changing
+anything (in words, or after the agent looked something up: a file, mem,
+a read-only command), and a
+check finds that the work needs nothing from the exchange (a question
+about something else, or one that only asks how the work or the agent
+stands, as "why are you idle?"), you are told that it is a side
+question. It stays
 where it is while you go on with it, and leaves the agent's view when the
 work goes on: before your next message that goes back to the work, which a
 second check tells from one that asks more, and before any work the agent
 starts by itself. Nothing is put in its place; the agent reads on as if you
 had not asked. You are told in a line what left, you still see all of it,
 and the session's file keeps it. A doubt of either check leaves it where it
-is, and so does an answer that took a tool, a `!command` you run after
+is, and so does an answer that changed something, a `!command` you run after
 it, or a skill. `/btw` asks a side question
 that never enters the conversation at all.
 
