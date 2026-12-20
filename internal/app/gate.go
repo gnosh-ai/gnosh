@@ -182,16 +182,26 @@ func (g *gate) Check(ctx context.Context, req agent.GateRequest) (dec agent.Deci
 	d := l.reach(req.AgentID, cwd, call, action, l.engine.DecideFor(req.AgentID, cwd, call.Name, call, action))
 	d = l.resumeAsStart(ctx, req.AgentID, cwd, call, d).WithHook(verdict, hookReason)
 	// 2b. Above the mode: what holds every change to the person's own yes,
-	// the inbox hold (Contribution.Holds). A call that only reads runs as
-	// the mode lets it; any other the person decides, and no hook, rule or
-	// channel does for them.
-	if d.Behavior != permission.Deny {
-		if why := l.holds(); why != "" && !l.engine.OnlyReads(req.AgentID, cwd, call.Name, call, action) {
-			if d.Behavior == permission.Allow {
-				d = permission.Decision{Behavior: permission.Ask, Stage: permission.StageSafety, Mode: d.Mode, Reason: why}
+	// the inbox hold (Contribution.Holds), and work begun under it, which
+	// carries it (hold.go). A call that only looks runs as the mode lets
+	// it; any other the person decides, and no hook, rule or channel does
+	// for them. What is decided under a hold is kept for the account the
+	// person is shown as it ends.
+	held, asked := l.holdFor(req.AgentID), false
+	var look permission.Look
+	if held != "" {
+		look = l.engine.Looks(req.AgentID, cwd, call.Name, call, action)
+		defer func() {
+			if err == nil && cannot == nil {
+				l.heldDecision(held, call, action, look, asked, dec)
 			}
-			d.PersonOnly = true
+		}()
+	}
+	if d.Behavior != permission.Deny && held != "" && !look.Only {
+		if d.Behavior == permission.Allow {
+			d = permission.Decision{Behavior: permission.Ask, Stage: permission.StageSafety, Mode: d.Mode, Reason: held}
 		}
+		d.PersonOnly = true
 	}
 	confirm := action.Confirm && cannot == nil
 	if confirm {
@@ -303,6 +313,7 @@ func (g *gate) Check(ctx context.Context, req agent.GateRequest) (dec agent.Deci
 	}
 	q.Data = data
 	ans, err := req.Ask(askCtx, q)
+	asked = err == nil // (answered: one nobody could answer is refused)
 	switch {
 	case errors.Is(err, agent.ErrNobodyToAsk):
 		return agent.Decision{Reason: l.unattended(d), Unattended: true}, nil

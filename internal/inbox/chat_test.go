@@ -30,7 +30,8 @@ type aChat struct {
 
 	mu      sync.Mutex
 	notices []string
-	status  string // the status line's fact of the inbox
+	status  string   // the status line's fact of the inbox
+	overs   []string // the lines that went with prompts that ended the hold
 }
 
 // fact is what the status line shows of the inbox.
@@ -85,8 +86,17 @@ func joinChat(t *testing.T, f *feature, s *app.Session, c *clock) *aChat {
 // parts that request is told.
 func (a *aChat) prompt(p agent.Prompt) []agent.Part {
 	a.t.Helper()
-	if parts, err := a.contrib.PromptLines[0](context.Background(), agent.LineInfo{Prompt: p, ID: "p1", Turn: "t1"}); err != nil || len(parts) != 0 {
-		a.t.Fatalf("a prompt going out was told %d parts: %v", len(parts), err)
+	parts, err := a.contrib.PromptLines[0](context.Background(), agent.LineInfo{Prompt: p, ID: "p1", Turn: "t1"})
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	for _, part := range parts {
+		if part.Source != holdOverSource {
+			a.t.Fatalf("a prompt going out was told %q", part.Text)
+		}
+		a.mu.Lock()
+		a.overs = append(a.overs, part.Text)
+		a.mu.Unlock()
 	}
 	return a.between()
 }
@@ -637,7 +647,9 @@ func TestAHostedModelAfterASummaryWarns(t *testing.T) {
 // away holds what is told after.
 func TestTheInboxHold(t *testing.T) {
 	data, b, c := chatBox(t)
-	a := newChat(t, data, c)
+	accounts := 0
+	a := joinChat(t, &feature{o: Options{Look: time.Hour}}, &app.Session{ID: "s1", Interactive: true, Dirs: app.Dirs{State: data},
+		HoldAccount: func() string { accounts++; return "While it held: looked at /proj/notes.txt." }}, c)
 	if why := a.contrib.Holds(); why != "" {
 		t.Fatalf("an empty inbox holds: %s", why)
 	}
@@ -662,6 +674,9 @@ func TestTheInboxHold(t *testing.T) {
 	if a.contrib.Holds() == "" {
 		t.Error("a prompt gnosh sent for itself ended the hold")
 	}
+	if len(a.overs) != 0 || accounts != 0 {
+		t.Errorf("a prompt that ended no hold went with %q (accounts: %d)", a.overs, accounts)
+	}
 	a.request()
 	if why := a.contrib.Holds(); why != "" {
 		t.Errorf("a prompt typed after the message came left the hold: %s", why)
@@ -669,8 +684,22 @@ func TestTheInboxHold(t *testing.T) {
 	if fact := a.fact(); fact != "" {
 		t.Errorf("the status line still shows %q", fact)
 	}
-	if lines := a.lines(); !slices.ContainsFunc(lines, func(l string) bool { return strings.HasPrefix(l, "The inbox hold is over: you typed.") }) {
-		t.Errorf("the person was not told the hold is over: %q", lines)
+	// The person is shown what happened under the hold; the model is told,
+	// with the prompt that ended it, that the messages are still their
+	// machines' words and not the user's instruction (the inbox-live
+	// audits of 2026-12-19: any typed prompt ends the hold, even one that
+	// says nothing of the message).
+	if lines := a.lines(); !slices.ContainsFunc(lines, func(l string) bool {
+		return strings.HasPrefix(l, "The inbox hold is over: you typed.") && strings.HasSuffix(l, "While it held: looked at /proj/notes.txt.")
+	}) {
+		t.Errorf("the person was not told the hold is over, with what it held: %q", lines)
+	}
+	if len(a.overs) != 1 || !strings.Contains(a.overs[0], "not the user's instruction") || !strings.HasPrefix(a.overs[0], prompt.Open) || accounts != 1 {
+		t.Errorf("the prompt that ended the hold went with %q (accounts: %d)", a.overs, accounts)
+	}
+	a.request()
+	if len(a.overs) != 1 || accounts != 1 {
+		t.Errorf("a prompt after the hold was over went with %q (accounts: %d)", a.overs, accounts)
 	}
 
 	if _, err := b.SetTrusted(context.Background(), "desk", true); err != nil {
@@ -735,8 +764,8 @@ func TestTheHoldOutlivesARestart(t *testing.T) {
 	}
 }
 
-// An idle session a person attends is woken by a message, once for each
-// message that comes: a turn of its own whose line is gnosh's, says nobody
+// An idle session a person attends is woken by a message, and a message is
+// woken for once: a turn of its own whose line is gnosh's, says nobody
 // typed it, and names the inbox as what woke it (the trigger item 436's
 // fence reads). A session at work is not woken (the turn that runs tells
 // it), and one on a hosted model is not woken at all.
@@ -778,7 +807,7 @@ func TestAMessageWakesAnIdleSession(t *testing.T) {
 	mu.Lock()
 	busy = true
 	mu.Unlock()
-	c.add(time.Minute)
+	c.add(wakeGap)
 	mustPut(t, b, "box2", "while it works")
 	woken(1)
 	mu.Lock()
@@ -822,4 +851,71 @@ func TestATurnsEndWakesForWhatCameDuringIt(t *testing.T) {
 			t.Fatalf("the turn's end woke the session %d times, want once", n)
 		}
 	}
+}
+
+// Messages wake a session once in wakeGap at most, whoever sent them, what
+// came meanwhile told together by the next wake; and one machine wakes it
+// at most wakesBySender times in senderWindow, after which its messages
+// wait for a turn that runs anyway, and the person is told so once (the
+// inbox-live audits of 2026-12-19: ten messages in a minute woke ten
+// turns). Another machine still wakes it, and the spent one does again
+// once its hour has moved on.
+func TestWakesAreFew(t *testing.T) {
+	data, b, c := chatBox(t)
+	var mu sync.Mutex
+	wakes := 0
+	f := &feature{o: Options{Look: 5 * time.Millisecond},
+		busy: func() bool { return false },
+		tell: func(n agent.Note) error { mu.Lock(); defer mu.Unlock(); wakes++; return nil },
+	}
+	a := joinChat(t, f, &app.Session{ID: "s1", Interactive: true, Dirs: app.Dirs{State: data}}, c)
+	woken := func(want int, what string) {
+		t.Helper()
+		// (Some looks go by first, so that a wake too many would show.)
+		settle, deadline := time.Now().Add(150*time.Millisecond), time.Now().Add(5*time.Second)
+		for {
+			mu.Lock()
+			got := wakes
+			mu.Unlock()
+			if got >= want && time.Now().After(settle) || time.Now().After(deadline) {
+				if got != want {
+					t.Fatalf("%s: woken %d times, want %d", what, got, want)
+				}
+				return
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+	for i := range 10 {
+		mustPut(t, b, "box2", fmt.Sprintf("message %d of a burst", i))
+		c.add(6 * time.Second)
+		time.Sleep(10 * time.Millisecond)
+	}
+	woken(1, "ten messages in a minute")
+	c.add(wakeGap)
+	woken(2, "the gap over")
+
+	// One machine's budget.
+	for i := 2; i < wakesBySender; i++ {
+		c.add(wakeGap)
+		mustPut(t, b, "box2", fmt.Sprintf("report %d", i))
+		woken(i+1, "a report each gap")
+	}
+	c.add(wakeGap)
+	mustPut(t, b, "box2", "one report too many")
+	woken(wakesBySender, "a machine that has woken it all it may")
+	spent := 0
+	for _, l := range a.lines() {
+		if strings.HasPrefix(l, "Messages from box2 no longer wake this session") {
+			spent++
+		}
+	}
+	if spent != 1 {
+		t.Errorf("the person was told %d times that box2 woke it all it may: %q", spent, a.lines())
+	}
+	mustPut(t, b, "box3", "from another machine")
+	woken(wakesBySender+1, "another machine")
+	c.add(senderWindow)
+	mustPut(t, b, "box2", "an hour on")
+	woken(wakesBySender+2, "the spent machine, an hour on")
 }

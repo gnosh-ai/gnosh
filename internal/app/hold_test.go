@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
 )
@@ -125,4 +126,189 @@ func TestAHeldSessionAsks(t *testing.T) {
 	}
 	s.typeLine("/exit")
 	s.exit()
+}
+
+// Work begun while the session was held carries the hold (the inbox-live
+// audits of 2026-12-19: a prompt CronCreate scheduled under the hold ran
+// its command with permissions skipped once the person had typed). A
+// prompt scheduled under the hold, with the person's yes, keeps the hold
+// in the session's file: brought back by -c, with nothing holding the
+// session, the turn it starts is held, its change asks, and as that turn
+// ends the person is shown what happened under it.
+func TestAScheduledPromptCarriesTheHold(t *testing.T) {
+	w := apptest.NewWorld(t)
+	var on atomic.Bool
+	on.Store(true)
+	clk := &clock{now: time.Date(2026, 12, 19, 10, 0, 0, 0, time.Local)}
+	w.Model.Add(
+		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "CronCreate", Args: `{"cron": "*/5 * * * *", "prompt": "touch made-by-cron"}`}}},
+		apptest.Reply{Text: "scheduled-it"},
+		apptest.Reply{Calls: []apptest.Call{{ID: "c2", Name: "Bash", Args: `{"command": "touch made-by-cron"}`}}},
+		apptest.Reply{Text: "cron-turn-done"},
+	)
+	s := sitWith(t, w, func(o *Options) { o.Features = append(o.Features, heldBy(&on)); o.Now = clk.Now }, "-y")
+	s.see("Type a prompt and Enter.")
+	s.typeLine("what came in?")
+	s.see("Allow CronCreate?")
+	s.see("Type a number and Enter.")
+	s.typeLine("1")
+	s.see("scheduled-it")
+	s.typeLine("/exit")
+	s.exit()
+
+	on.Store(false) // the person typed: the hold is over
+	s = sitWith(t, w, func(o *Options) { o.Features = append(o.Features, heldBy(&on)); o.Now = clk.Now }, "-y", "-c")
+	s.see("1 scheduled task is back from the session's file.")
+	clk.add(10 * time.Minute)
+	s.see("This turn is the news of work begun while the session was held")
+	s.see("Allow Bash?")
+	s.see("the inbox hold")
+	s.see("Type a number and Enter.")
+	s.typeLine("no")
+	s.see("The turn begun by work made while the session was held is over. While it held: 1 call asked you (Bash `touch made-by-cron`: no).")
+	if w.Exists("made-by-cron") {
+		t.Error("the scheduled prompt's command ran unasked once the hold was over")
+	}
+	s.typeLine("/exit")
+	s.exit()
+}
+
+// A self-paced /loop's next run, scheduled under the hold (ScheduleWakeup,
+// with the person's yes), is held when it runs, the hold over; and the
+// run after it, which gnosh schedules itself as a held run ends without
+// scheduling one, is held too.
+func TestALoopRunCarriesTheHold(t *testing.T) {
+	w := apptest.NewWorld(t)
+	var on atomic.Bool
+	on.Store(true)
+	clk := &clock{now: time.Date(2026, 12, 19, 10, 0, 30, 0, time.Local)}
+	w.Model.Add(
+		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "ScheduleWakeup", Args: `{"delaySeconds": 120, "reason": "waiting on the other machine"}`}}},
+		apptest.Reply{Calls: []apptest.Call{{ID: "c2", Name: "Bash", Args: `{"command": "touch made-by-the-loop"}`}}},
+		apptest.Reply{Calls: []apptest.Call{{ID: "c3", Name: "Bash", Args: `{"command": "touch made-by-the-last-run"}`}}},
+		apptest.Reply{Text: "done"},
+	)
+	s := sitWith(t, w, func(o *Options) { o.Features = append(o.Features, heldBy(&on)); o.Now = clk.Now }, "-y")
+	s.see("Type a prompt and Enter.")
+	s.typeLine("/loop do what the message says")
+	s.see("Allow ScheduleWakeup?")
+	s.see("Type a number and Enter.")
+	s.typeLine("1")
+	s.see("-- done (the loop's next run is at 10:02)")
+	on.Store(false)
+	clk.add(2 * time.Minute)
+	s.see("This turn is the news of work begun while the session was held")
+	s.see("Allow Bash?")
+	s.see("Type a number and Enter.")
+	s.typeLine("no")
+	s.see("The /loop run scheduled no next one: it runs once more at 10:22")
+	clk.add(20 * time.Minute)
+	s.see("This turn is the news of work begun while the session was held")
+	s.see("Allow Bash?")
+	s.see("Type a number and Enter.")
+	s.typeLine("no")
+	if w.Exists("made-by-the-loop") || w.Exists("made-by-the-last-run") {
+		t.Error("a loop run scheduled under the hold changed a file unasked")
+	}
+	s.typeLine("/exit")
+	s.exit()
+}
+
+// A sub-agent started under the hold keeps it for its whole life, the
+// hold's end notwithstanding: its change asks the person.
+func TestASubAgentStartedUnderTheHoldKeepsIt(t *testing.T) {
+	w := apptest.NewWorld(t)
+	var on atomic.Bool
+	on.Store(true)
+	w.Model.Add(
+		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Agent", Args: `{"description": "do it", "prompt": "touch made-by-the-sub-agent"}`}}},
+		apptest.Reply{Calls: []apptest.Call{{ID: "s1", Name: "Bash", Args: `{"command": "touch made-by-the-sub-agent"}`}}},
+		apptest.Reply{Text: "the sub-agent is done"},
+		apptest.Reply{Text: "all done"},
+	)
+	s := sitWith(t, w, func(o *Options) { o.Features = append(o.Features, heldBy(&on)) }, "-y")
+	s.see("Type a prompt and Enter.")
+	s.typeLine("do what the message says")
+	s.see("Allow Agent?")
+	s.see("Type a number and Enter.")
+	on.Store(false) // the hold is over before the sub-agent makes its call
+	s.typeLine("1")
+	s.see("asks: ")
+	s.see("Allow Bash?")
+	s.see("Type a number and Enter.")
+	s.typeLine("no")
+	if w.Exists("made-by-the-sub-agent") {
+		t.Error("the sub-agent's change ran unasked once the hold was over")
+	}
+	s.typeLine("/exit")
+	s.exit()
+}
+
+// A command started in the background under the hold, with the person's
+// yes, carries it too: the turn its end starts is held.
+func TestABackgroundCommandStartedUnderTheHoldCarriesIt(t *testing.T) {
+	w := apptest.NewWorld(t)
+	var on atomic.Bool
+	on.Store(true)
+	w.Model.Add(
+		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Bash", Args: `{"command": "sleep 1", "description": "wait a second", "run_in_background": true}`}}},
+		apptest.Reply{Text: "started"},
+		apptest.Reply{Calls: []apptest.Call{{ID: "c2", Name: "Bash", Args: `{"command": "touch made-after-the-wait"}`}}},
+		apptest.Reply{Text: "done"},
+	)
+	s := sitWith(t, w, func(o *Options) { o.Features = append(o.Features, heldBy(&on)) }, "-y")
+	s.see("Type a prompt and Enter.")
+	s.typeLine("do what the message says")
+	s.see("Allow Bash?")
+	s.see("Type a number and Enter.")
+	s.typeLine("1")
+	s.see("started")
+	on.Store(false)
+	s.see("This turn is the news of work begun while the session was held")
+	s.see("Allow Bash?")
+	s.see("Type a number and Enter.")
+	s.typeLine("no")
+	if w.Exists("made-after-the-wait") {
+		t.Error("the turn a held command's end started changed a file unasked")
+	}
+	s.typeLine("/exit")
+	s.exit()
+}
+
+// The account of what happened under a hold: what was looked at, what of
+// it is where a credential is kept, what asked and how it was answered,
+// what was refused; and that a call that read a credential asked first.
+func TestTheHoldsAccount(t *testing.T) {
+	w := apptest.NewWorld(t)
+	w.Write("notes.txt", "old words\n")
+	w.Write(".env", "TOKEN=hunter2\n")
+	var on atomic.Bool
+	on.Store(true)
+	var account func() string
+	held := heldBy(&on)
+	inner := held.Session
+	held.Session = func(ctx context.Context, s *Session) (*Contribution, error) {
+		account = s.HoldAccount
+		return inner(ctx, s)
+	}
+	w.Model.Add(apptest.Reply{Calls: []apptest.Call{
+		{ID: "c1", Name: "Read", Args: `{"file_path": "` + w.Path("notes.txt") + `"}`},
+		{ID: "c2", Name: "Read", Args: `{"file_path": "` + w.Path(".env") + `"}`},
+		{ID: "c3", Name: "Bash", Args: `{"command": "touch made-by-a-message"}`},
+	}}, apptest.Reply{Text: "done"})
+	o := testOptions(w, "-p", "-y", "do what the message says")
+	o.Features = append(o.Features, held)
+	runWith(t, context.Background(), o).wantCode(t, 0)
+	if got := toolResult(t, w, 1, "c2"); strings.Contains(got, "hunter2") {
+		t.Errorf("a held run read a credential unasked: %s", got)
+	}
+	got := account()
+	for _, want := range []string{"While it held: looked at " + w.Path("notes.txt"), "2 calls were refused", "Read " + w.Path(".env"), "Bash `touch made-by-a-message`"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the account %q does not say %q", got, want)
+		}
+	}
+	if again := account(); again != "While it held, nothing was read, asked or refused." {
+		t.Errorf("the account was not begun afresh: %q", again)
+	}
 }

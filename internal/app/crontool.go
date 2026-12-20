@@ -58,6 +58,9 @@ type cronTask struct {
 	// loop says /loop made it, and wake that it is a self-paced loop's
 	// next run (ScheduleWakeup): no schedule, once, at next.
 	loop, wake bool
+	// held is the hold it was made under (a feature's, the inbox hold),
+	// which each of its runs carries (hold.go), or "".
+	held string
 }
 
 // cronBook is the session's scheduled prompts.
@@ -78,8 +81,9 @@ func (l *live) cronOff() string {
 }
 
 // schedule adds a task: the schedule expr, the prompt it sends, whether it
-// recurs. It returns the task, or an error in words for the model.
-func (l *live) schedule(expr, prompt string, recurring, loop bool) (*cronTask, error) {
+// recurs, and the hold it was made under, if any. It returns the task, or
+// an error in words for the model.
+func (l *live) schedule(expr, prompt string, recurring, loop bool, held string) (*cronTask, error) {
 	prompt = strings.TrimSpace(prompt)
 	if prompt == "" {
 		return nil, fmt.Errorf("the prompt is empty: a scheduled task sends a prompt")
@@ -99,7 +103,7 @@ func (l *live) schedule(expr, prompt string, recurring, loop bool) (*cronTask, e
 	if len(b.tasks) >= maxCronTasks {
 		return nil, fmt.Errorf("the session holds %d scheduled tasks, the most it may: delete one first", maxCronTasks)
 	}
-	t := &cronTask{id: newTaskID(), sched: sched, prompt: prompt, recurring: recurring, created: now, next: next, loop: loop}
+	t := &cronTask{id: newTaskID(), sched: sched, prompt: prompt, recurring: recurring, created: now, next: next, loop: loop, held: held}
 	b.tasks = append(b.tasks, t)
 	l.saveCronsLocked()
 	return t, nil
@@ -228,6 +232,11 @@ func (l *live) fireDue() {
 	if !task.loop && !task.wake {
 		p.Trigger = CronTrigger(task.id)
 	}
+	if task.held != "" {
+		// Made while the session was held: the turn it starts is held to
+		// its end (hold.go).
+		p.Meta = map[string]any{metaHeld: task.held}
+	}
 	if _, err := l.agent.Submit(p); err != nil {
 		l.flog.logf("cron", "the prompt of task %s could not be sent: %v", task.id, err)
 	}
@@ -277,7 +286,7 @@ func (t *cronCreateTool) Run(ctx context.Context, call core.ToolCall, env *core.
 		return core.ErrorResult(why), nil
 	}
 	recurring := in.Recurring == nil || *in.Recurring
-	task, err := l.schedule(in.Cron, in.Prompt, recurring, false)
+	task, err := l.schedule(in.Cron, in.Prompt, recurring, false, l.heldCallWhy(call.ID))
 	if err != nil {
 		return core.ErrorResult("Nothing was scheduled: " + err.Error() + "."), nil
 	}
@@ -430,7 +439,7 @@ func (l *live) slashLoopEvery(c *SlashContext) error {
 		return fmt.Errorf("/loop %s has no prompt: /loop 5m <prompt> sends the prompt every 5 minutes", c.Args)
 	}
 	expr, step, rounded := cron.Every(every)
-	task, err := l.schedule(expr, prompt, true, true)
+	task, err := l.schedule(expr, prompt, true, true, "")
 	if err != nil {
 		return err
 	}

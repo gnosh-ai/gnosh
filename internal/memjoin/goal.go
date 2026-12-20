@@ -317,7 +317,7 @@ func (j *join) goalDriver() agent.Driver {
 // clear.
 func (j *join) goalDecide(ctx context.Context, end agent.TurnEnd) (agent.Verdict, error) {
 	b, raw, bound := j.binding()
-	if j.planMode() {
+	if j.frozen() {
 		// In plan mode /goal sends no continuations, and nothing is
 		// judged: the model could not act on either.
 		return agent.Verdict{Action: agent.End}, nil

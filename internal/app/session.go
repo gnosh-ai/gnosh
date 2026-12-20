@@ -193,6 +193,10 @@ type live struct {
 	subs       map[*subSession]struct{}
 	agentCalls int
 
+	// hold is the work begun while the session was held, and what was done
+	// under a hold (hold.go).
+	hold holdState
+
 	// evMu makes the events a front end is given arrive one at a time.
 	evMu sync.Mutex
 
@@ -1131,6 +1135,8 @@ func (l *live) sessionFacts() *Session {
 		Tasks:       l.setTasks,
 		Status:      l.setStatus,
 		Mode:        func() string { return string(l.engine.Mode()) },
+		Held:        func() string { return l.holdFor("") },
+		HoldAccount: l.holdAccount,
 		Getenv:      l.p.getenv,
 		Now:         l.p.now,
 

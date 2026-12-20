@@ -189,7 +189,7 @@ func (l *live) moments() agent.Moments {
 	}
 	// (The paths a prompt mentions come before what the features add, so
 	// that mem's line stays the last a prompt carries.)
-	m.PromptLines = append(m.PromptLines, l.firstPromptLines, l.mentionLines, l.pastedLines)
+	m.PromptLines = append(m.PromptLines, l.firstPromptLines, l.mentionLines, l.pastedLines, l.holdTurnLines)
 	m.BeforeRequest = append(m.BeforeRequest, l.turnCap, l.settingsChanged, l.instructionsChanged, l.skillsChanged)
 	m.MoreRounds = l.moreRounds
 	var busy []func(context.Context) func()
@@ -547,6 +547,9 @@ func (l *live) cwdMoved(ctx context.Context, dir string) {
 func (l *live) afterToolWith(ctx context.Context, done agent.ToolDone, instr *instructions.Set, contribs []joined, env func() *core.ToolEnv) (agent.ToolVerdict, error) {
 	var v agent.ToolVerdict
 	var errs []error
+	// A background command or Monitor a call started under a hold carries
+	// it (hold.go).
+	l.markHeldWork(done)
 	v.Context = append(v.Context, l.lateInstructionsFor(ctx, instr, done)...)
 	if path := shellRead(done); path != "" && fstools.MarkRead(env(), path) == nil {
 		// A file viewed with cat, head, grep and the like counts as read,
@@ -1006,12 +1009,14 @@ func (l *live) turnEnded(ctx context.Context, res agent.TurnResult) {
 		}
 	}
 	l.offerRestart()
-	l.loopTurnEnded()
+	// (A /loop's next run made as a held turn ends carries the hold.)
+	l.loopTurnEnded(l.holdFor(""))
 	person := l.personSpoke()
 	l.awayTurnEnded(res)
 	l.updateTurnEnded(person)
 	l.rereadTurnEnded()
 	l.suggestNext(res)
+	l.holdTurnEnded()
 }
 
 // sessionEnd is what happens when the session closes, in the order the

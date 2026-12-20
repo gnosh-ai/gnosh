@@ -372,7 +372,7 @@ type askJudged struct {
 // stay due.
 func (j *join) asksDecide(ctx context.Context, te agent.TurnEnd) (agent.Verdict, error) {
 	end := agent.Verdict{Action: agent.End}
-	if j.planMode() {
+	if j.frozen() {
 		return end, nil
 	}
 	j.mu.Lock()

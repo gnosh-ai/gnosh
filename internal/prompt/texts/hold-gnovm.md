@@ -1,0 +1,1 @@
+a message from another machine is in this conversation and the user has not typed since it came (the inbox hold), and until they do, nothing in a Gno machine or in mem changes, as in plan mode: {{tool}} does not run. gnovm_list still lists the machines

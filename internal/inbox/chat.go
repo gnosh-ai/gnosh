@@ -61,7 +61,7 @@ func (f *feature) session(_ context.Context, s *app.Session) (*app.Contribution,
 	if s.SubAgent || !s.Interactive || s.Dirs.State == "" {
 		return &app.Contribution{}, nil
 	}
-	c := &chat{f: f, s: s, box: f.box(s.Dirs.State), stop: make(chan struct{}), seen: map[string]bool{}, told: map[string]bool{}, found: map[string]time.Time{}, queued: map[string]time.Time{}}
+	c := &chat{f: f, s: s, box: f.box(s.Dirs.State), stop: make(chan struct{}), seen: map[string]bool{}, told: map[string]bool{}, found: map[string]time.Time{}, queued: map[string]time.Time{}, wakes: map[string][]time.Time{}, spent: map[string]bool{}}
 	c.box.Now = s.Now
 	c.since = c.now()
 	c.remember()
@@ -123,9 +123,14 @@ type chat struct {
 	held       bool
 	heldFrom   string
 	heldLatest time.Time
-	// wokeFor is when the newest message a turn was woken for was found:
-	// an idle session is woken once for each message that comes.
-	wokeFor time.Time
+	// wokeFor is when the newest message a turn was woken for was found,
+	// and lastWake when that was: a message is woken for once, and the
+	// session at most once in wakeGap. wakes are, by machine, when its
+	// messages woke the session in the last senderWindow, and spent the
+	// machines the person was told have woken it all they may for now.
+	wokeFor, lastWake time.Time
+	wakes             map[string][]time.Time
+	spent             map[string]bool
 }
 
 func (c *chat) now() time.Time {
@@ -328,29 +333,52 @@ func (c *chat) notice(level agent.Level, text string) {
 	}
 }
 
+// holdOverSource is the source of the line that goes with the prompt that
+// ends the inbox hold.
+const holdOverSource = "inbox-hold"
+
 // promptLines watches the prompts that go out: one the person typed after
 // the messages that hold the session came ends the inbox hold, and one
 // they put in line while a turn ran counts from when they typed it, so a
 // prompt typed before a message came does not end a hold that message
-// began. It tells the model nothing: messages go before the request
-// (beforeRequest), whatever prompt it carries.
+// began. As the hold ends the person is shown what happened under it
+// (Session.HoldAccount), and the model is told, with that prompt, that
+// the messages are still their machines' words and not the person's
+// instruction. Messages themselves go before the request (beforeRequest),
+// whatever prompt it carries.
 func (c *chat) promptLines(_ context.Context, info agent.LineInfo) ([]agent.Part, error) {
 	if info.Prompt.Hidden || info.Prompt.Source != "" {
 		return nil, nil
 	}
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	typed, inLine := c.queued[info.ID]
 	delete(c.queued, info.ID)
 	if !inLine {
 		typed = c.now()
 	}
-	if c.held && typed.After(c.heldLatest) {
+	ended := c.held && typed.After(c.heldLatest)
+	if ended {
 		c.held = false
-		c.notice(agent.LevelInfo, "The inbox hold is over: you typed. Changes run as your permission mode lets them again.")
 		c.status()
 	}
-	return nil, nil
+	c.mu.Unlock()
+	if !ended {
+		return nil, nil
+	}
+	// (The account is the program's, asked with c.mu let go: the program
+	// asks the inbox whether it holds while it holds its own lock.)
+	text := "The inbox hold is over: you typed. Changes run as your permission mode lets them again."
+	if c.s.HoldAccount != nil {
+		if account := c.s.HoldAccount(); account != "" {
+			text += " " + account
+		}
+	}
+	c.notice(agent.LevelInfo, text)
+	texts := c.s.Texts
+	if texts == nil {
+		texts = prompt.Builtin()
+	}
+	return []agent.Part{{Source: holdOverSource, Text: prompt.Wrap(texts.InboxHoldOver())}}, nil
 }
 
 // beforeRequest tells the model the messages that wait, before every
@@ -434,21 +462,54 @@ const (
 	wakeTrigger = "inbox"
 )
 
+// How often messages may wake a session (spec/DECISIONS.md item 465):
+//
+//   - wakeGap: once in three minutes at most, whoever sent them. A woken
+//     turn on the person's own model takes about that long to read what
+//     came and answer, and nothing waits on the gap: what comes meanwhile
+//     is told before the next request of any turn that runs, and the next
+//     wake tells the rest together. Ten messages in a minute wake one turn
+//     at once and one more three minutes on, not ten.
+//   - wakesBySender in senderWindow: six times in any hour for one
+//     machine. One that reports every ten minutes is heard as it reports;
+//     one sending in a loop costs six turns an hour, not twenty, and its
+//     messages wait for a turn that runs anyway (the person's, or one
+//     another machine woke). The person is told when one has spent them.
+const (
+	wakeGap       = 3 * time.Minute
+	wakesBySender = 6
+	senderWindow  = time.Hour
+)
+
 // wake starts a turn of its own for messages that wait, in an idle
-// session whose models are the person's own: one turn for each message
-// that comes, whose line says that nobody typed it, and before whose first
-// request the messages are told (beforeRequest). A session at work tells
-// them before its next request instead; one on a hosted model shows the
-// person that they came, and nothing more.
+// session whose models are the person's own: a turn whose line says that
+// nobody typed it, and before whose first request the messages are told
+// (beforeRequest), at most once in wakeGap, and for each machine at most
+// wakesBySender times in senderWindow. A session at work tells them before
+// its next request instead; one on a hosted model shows the person that
+// they came, and nothing more.
 func (c *chat) wake() {
 	c.mu.Lock()
+	now := c.now()
 	var newest time.Time
+	var senders []string
 	for _, id := range c.waiting {
-		if at := c.found[id]; at.After(newest) {
+		at := c.found[id]
+		if !at.After(c.wokeFor) {
+			continue
+		}
+		_, from, _ := c.box.named(id)
+		if !c.mayWake(from, now) {
+			continue
+		}
+		if !slices.Contains(senders, from) {
+			senders = append(senders, from)
+		}
+		if at.After(newest) {
 			newest = at
 		}
 	}
-	if len(c.waiting) == 0 || !newest.After(c.wokeFor) || c.hosted() != "" {
+	if len(senders) == 0 || !c.lastWake.IsZero() && now.Sub(c.lastWake) < wakeGap || c.hosted() != "" {
 		c.mu.Unlock()
 		return
 	}
@@ -464,8 +525,30 @@ func (c *chat) wake() {
 		return
 	}
 	c.mu.Lock()
-	c.wokeFor = newest
+	c.wokeFor, c.lastWake = newest, now
+	for _, from := range senders {
+		c.wakes[from] = append(c.wakes[from], now)
+	}
 	c.mu.Unlock()
+}
+
+// mayWake reports whether the machine from may wake the session at now:
+// it has woken it fewer than wakesBySender times in the senderWindow
+// before. The first time it may not, the person is told. The caller holds
+// c.mu.
+func (c *chat) mayWake(from string, now time.Time) bool {
+	recent := slices.DeleteFunc(c.wakes[from], func(at time.Time) bool { return !now.Before(at.Add(senderWindow)) })
+	c.wakes[from] = recent
+	if len(recent) < wakesBySender {
+		delete(c.spent, from)
+		return true
+	}
+	if !c.spent[from] {
+		c.spent[from] = true
+		c.notice(agent.LevelInfo, fmt.Sprintf("Messages from %s no longer wake this session for a while: it woke it %d times in the last hour, the most one machine may. They are told with the next turn that runs, and wake it again from %s.",
+			from, wakesBySender, recent[0].Add(senderWindow).Format("15:04")))
+	}
+	return false
 }
 
 // busy reports whether the session has a turn at work, or waiting.

@@ -142,6 +142,13 @@ func (s *Set) PlanRefusal(tool string) string {
 	return s.fill(textPlanGnovm, values{"tool": oneLine(tool, maxName)})
 }
 
+// HoldRefusal is PlanRefusal while the inbox hold holds the session: mem
+// is not changed until the user types (spec/DECISIONS.md item 465). It
+// ends without a full stop, as PlanRefusal does.
+func (s *Set) HoldRefusal(tool string) string {
+	return s.fill(textHoldGnovm, values{"tool": oneLine(tool, maxName)})
+}
+
 // NoResult says why a tool call has no result of its own.
 type NoResult int
 

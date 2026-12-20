@@ -261,7 +261,7 @@ func (j *join) liveSlides() []prompt.Slide {
 // plan mode there is none: both reminders ask for something mem would
 // have to be changed for.
 func (j *join) beforeRequest(_ context.Context, info agent.RequestInfo) ([]agent.Part, error) {
-	if !j.run || j.planMode() {
+	if !j.run || j.frozen() {
 		return nil, nil
 	}
 	var parts []agent.Part

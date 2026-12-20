@@ -28,6 +28,36 @@ func (j *join) planMode() bool {
 	return j.s.Config != nil && j.s.Config.Permissions.Mode.V == "plan"
 }
 
+// held reports whether the session is held to the person's yes at this
+// moment (Session.Held: the inbox hold, or work begun under it). mem is
+// then treated as in plan mode: nothing in a machine or in mem changes, so
+// that another machine's words cannot set a rule every session follows,
+// plant a todo, or keep what was read for later sessions (the inbox-live
+// audits of 2026-12-19). It asks when it acts, as planMode does.
+func (j *join) held() bool {
+	return j.s.Held != nil && j.s.Held() != ""
+}
+
+// frozen reports whether mem may not be changed now: plan mode, or the
+// hold. The checks that would change mem as a turn ends (the asks, the
+// closes, the goal) and the reminders that ask for a change of mem wait
+// then, as they do in plan mode.
+func (j *join) frozen() bool {
+	return j.planMode() || j.held()
+}
+
+// refusal is why a gated tool does not run now, or "": plan mode, or the
+// hold.
+func (t gated) refusal() string {
+	switch {
+	case t.j.planMode():
+		return t.j.texts.PlanRefusal(t.Spec().Name)
+	case t.j.held():
+		return t.j.texts.HoldRefusal(t.Spec().Name)
+	}
+	return ""
+}
+
 // gated is a gnovm tool that runs code or changes a machine, as a session
 // has it. In plan mode the model may look and not change, and has
 // gnovm_list alone: a call of any other gnovm tool is answered with what
@@ -47,16 +77,16 @@ func (t gated) Describe(call core.ToolCall, env *core.ToolEnv) (core.Action, err
 	if d, ok := t.Tool.(core.Describer); ok {
 		act, err = d.Describe(call, env)
 	}
-	if t.j.planMode() {
-		return act, errors.New(t.j.texts.PlanRefusal(t.Spec().Name))
+	if why := t.refusal(); why != "" {
+		return act, errors.New(why)
 	}
 	return act, err
 }
 
-// Run runs the call, unless the session is in plan mode.
+// Run runs the call, unless the session is in plan mode or held.
 func (t gated) Run(ctx context.Context, call core.ToolCall, env *core.ToolEnv) (core.ToolResult, error) {
-	if t.j.planMode() {
-		return core.ErrorResult(t.j.texts.PlanRefusal(t.Spec().Name)), nil
+	if why := t.refusal(); why != "" {
+		return core.ErrorResult(why), nil
 	}
 	res, err := t.Tool.Run(ctx, call, env)
 	if err != nil {

@@ -204,6 +204,11 @@ type ToolName struct {
 	// call's "host" argument, as it is for Bash) is also judged as that
 	// command on that host.
 	Quiet bool
+	// Lookup says a call of the tool only looks at what the feature keeps
+	// and changes nothing anywhere (gnovm_list): it runs while the session
+	// is held to the person's yes (Contribution.Holds), as reading does.
+	// Every other tool of a feature's asks then.
+	Lookup bool
 	// Guards lists the Claude Code tool names whose hooks also guard this
 	// tool, for a tool Claude Code has nothing like (hooks.Options.Guards).
 	// A hook that fits only this way can block the call and never approve
@@ -420,6 +425,19 @@ type Session struct {
 	// it reads it when it acts. Contribution.ModeChanged is told of every
 	// change.
 	Mode func() string
+
+	// Held says why the session's changes are held to the person's yes
+	// right now, or "": a feature holds it (Contribution.Holds, the inbox
+	// hold), or the work it is doing was begun under a hold, which it
+	// carries. A feature that changes what is kept beyond the session
+	// treats a held session as plan mode (memjoin: mem). Nil reads as "".
+	Held func() string
+	// HoldAccount says in a few sentences what happened while the session
+	// was held, since the person was last told: what was read, what of it
+	// is where a credential is kept, and which calls asked or were
+	// refused. It starts the next account afresh. The feature that ends a
+	// hold shows it to the person. Nil for a sub-agent.
+	HoldAccount func() string
 
 	// Getenv looks up an environment variable of the process, and Now
 	// reads the clock the program was given.

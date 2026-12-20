@@ -110,9 +110,10 @@ func (l *live) dropWakes() {
 }
 
 // wakeAt puts the self-paced loop's next run on the books, at at, in place
-// of any pending one.
-func (l *live) wakeAt(at time.Time, text string) *cronTask {
-	t := &cronTask{id: newTaskID(), prompt: text, created: l.p.now(), next: at, loop: true, wake: true}
+// of any pending one. held is the hold it was made under, which it carries
+// (hold.go), or "".
+func (l *live) wakeAt(at time.Time, text, held string) *cronTask {
+	t := &cronTask{id: newTaskID(), prompt: text, created: l.p.now(), next: at, loop: true, wake: true, held: held}
 	b := &l.crons
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -150,8 +151,9 @@ func (l *live) hasWake() bool {
 
 // loopTurnEnded follows a self-paced loop as a turn ends: a run that
 // scheduled nothing gets one more, 20 minutes on, and a loop whose
-// fallback run scheduled nothing either is over.
-func (l *live) loopTurnEnded() {
+// fallback run scheduled nothing either is over. held is the hold the turn
+// ended under, which that run carries, or "".
+func (l *live) loopTurnEnded(held string) {
 	self := l.currentLoop()
 	if self == nil {
 		return
@@ -171,7 +173,7 @@ func (l *live) loopTurnEnded() {
 		l.endSelfLoop("its last run scheduled no next one")
 		return
 	}
-	t := l.wakeAt(l.p.now().Add(loopFallback), self.prompt)
+	t := l.wakeAt(l.p.now().Add(loopFallback), self.prompt, held)
 	l.notice(agent.LevelInfo, "loop", "The /loop run scheduled no next one: it runs once more at "+whenText(t.next, l.p.now())+", and the loop ends if that run schedules none either.")
 }
 
@@ -221,7 +223,7 @@ func (t *wakeTool) Run(ctx context.Context, call core.ToolCall, env *core.ToolEn
 	if !already.IsZero() {
 		return core.ErrorResult(fmt.Sprintf("The loop's next run is scheduled already, at %s, and was not moved: a run schedules the next one once. End this turn now, with no more tool calls; the next run starts by itself, and nothing needs to wait for it or watch the clock.", whenText(already, now))), nil
 	}
-	task := l.wakeAt(now.Add(time.Duration(in.Delay)*time.Second), self.prompt)
+	task := l.wakeAt(now.Add(time.Duration(in.Delay)*time.Second), self.prompt, l.heldCallWhy(call.ID))
 	l.loopMu.Lock()
 	self.fallback, self.scheduled = false, task.next
 	l.loopMu.Unlock()
@@ -253,6 +255,8 @@ type savedTask struct {
 	Recurring bool      `json:"recurring"`
 	Created   time.Time `json:"created"`
 	Loop      bool      `json:"loop,omitempty"`
+	// Held is the hold the task was made under, which it carries (hold.go).
+	Held string `json:"held,omitempty"`
 }
 
 // saveCronsLocked writes the session's tasks, but a self-paced loop's
@@ -266,7 +270,7 @@ func (l *live) saveCronsLocked() {
 		if t.wake || t.sched == nil {
 			continue
 		}
-		saved = append(saved, savedTask{ID: t.id, Cron: t.sched.String(), Prompt: t.prompt, Recurring: t.recurring, Created: t.created, Loop: t.loop})
+		saved = append(saved, savedTask{ID: t.id, Cron: t.sched.String(), Prompt: t.prompt, Recurring: t.recurring, Created: t.created, Loop: t.loop, Held: t.held})
 	}
 	data, _ := json.Marshal(saved)
 	if _, err := l.ts.Append(transcript.MetaEntry(metaCrons, string(data))); err != nil {
@@ -314,7 +318,7 @@ func (l *live) restoreCrons() {
 				continue
 			}
 		}
-		back = append(back, &cronTask{id: s.ID, sched: sched, prompt: s.Prompt, recurring: s.Recurring, created: s.Created, next: next, loop: s.Loop})
+		back = append(back, &cronTask{id: s.ID, sched: sched, prompt: s.Prompt, recurring: s.Recurring, created: s.Created, next: next, loop: s.Loop, held: s.Held})
 	}
 	b := &l.crons
 	b.mu.Lock()

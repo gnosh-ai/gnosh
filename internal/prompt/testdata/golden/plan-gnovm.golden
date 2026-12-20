@@ -4,3 +4,6 @@ plan mode is on, and gnovm_run does not run in it: nothing in a Gno machine or i
 === gnovm_drop in plan mode ===
 plan mode is on, and gnovm_drop does not run in it: nothing in a Gno machine or in mem changes while you plan. gnovm_list still lists the machines. Once the user approves the plan, put it on mem first, as a todo with its steps, and then work it
 
+=== gnovm_run under the inbox hold ===
+a message from another machine is in this conversation and the user has not typed since it came (the inbox hold), and until they do, nothing in a Gno machine or in mem changes, as in plan mode: gnovm_run does not run. gnovm_list still lists the machines
+

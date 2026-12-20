@@ -612,6 +612,12 @@ func (l *live) newSub(ctx context.Context, parent *agent.Agent, owner *subSessio
 			return s, fmt.Errorf("its session file could not be made: %w", err)
 		}
 		s.id = s.ts.ID()
+	}
+	// Started by a call that ran while the session was held, it carries
+	// the hold for its whole life, whatever the person types meanwhile
+	// (hold.go); so does one taken up again by such a call (SendMessage).
+	l.keepHeld(&l.hold.agents, s.id, l.heldCallWhy(callID))
+	if resume == "" {
 		meta := []transcript.Entry{
 			transcript.MetaEntry("subagentOf", l.ts.ID()),
 			transcript.MetaEntry("startedBy", startedBy),
@@ -694,6 +700,7 @@ func (l *live) newSub(ctx context.Context, parent *agent.Agent, owner *subSessio
 		Tasks:       func([]Task) {},         // a sub-agent has no task list of its own to show,
 		Status:      func(string, string) {}, // and no status line
 		Mode:        func() string { return string(l.engine.Mode()) },
+		Held:        func() string { return l.holdFor(s.id) },
 		Getenv:      l.p.getenv,
 		Now:         l.p.now,
 

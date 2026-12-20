@@ -83,6 +83,7 @@ const (
 	textMonitorLines     = "monitor-lines"
 	textInboxMessage     = "inbox-message"
 	textInboxWake        = "inbox-wake"
+	textInboxHoldOver    = "inbox-hold-over"
 	textBtw              = "btw"
 	textRecap            = "recap"
 	textNextPrompt       = "next-prompt"
@@ -109,6 +110,7 @@ const (
 	textSlideNote        = "slide-note"
 	textPopReceipt       = "pop-receipt"
 	textPlanGnovm        = "plan-gnovm"
+	textHoldGnovm        = "hold-gnovm"
 	textMissingResult    = "missing-result"
 	textReportCaution    = "report-caution"
 	textAgentWorkTree    = "agent-work-tree"
@@ -256,6 +258,8 @@ func specs() []spec {
 			when: "As soon as a message comes to this machine's inbox from another machine, in every session a person attends: before the next request of the turn that runs, or of a turn of its own the message starts, before the message in a block of its own (never on a hosted model, unless the person's option says so)."},
 		{name: textInboxWake, kind: KindLine,
 			when: "As the turn of its own that messages from another machine start in an idle session a person attends; the messages follow, each in its block."},
+		{name: textInboxHoldOver, kind: KindLine,
+			when: "With the prompt the person types that ends the inbox hold, which messages from another machine began."},
 		{name: textAgentEnded, kind: KindLine, need: []string{"description", "id"},
 			may:  []string{"finished", "failed", "stopped", "why", "caution", "report", "output"},
 			when: "When a sub-agent the model started in the background ends, between rounds or as a turn of its own."},
@@ -316,6 +320,8 @@ func specs() []spec {
 			when: "In the result of the call that pops a todo, after mem's own lines: what the pop removed from the context, and what that changed."},
 		{name: textPlanGnovm, kind: KindResult, need: []string{"tool"},
 			when: "As the answer to a gnovm tool that runs or changes something, called while the session is in plan mode."},
+		{name: textHoldGnovm, kind: KindResult, need: []string{"tool"},
+			when: "As the answer to a gnovm tool that runs or changes something, called while the inbox hold holds the session."},
 		{name: textReportCaution, kind: KindResult, may: []string{"marked", "bypass"},
 			when: "In front of a sub-agent's report that holds text written like a harness's notes or a conversation's turns, or names a way to turn permission checks off."},
 		{name: textMissingResult, kind: KindResult,

@@ -703,7 +703,7 @@ func (j *join) closeDriver() agent.Driver {
 
 func (j *join) closeSendBack(context.Context, agent.TurnEnd) (agent.Verdict, error) {
 	stack := j.ts.Stack()
-	if len(stack) == 0 || j.planMode() {
+	if len(stack) == 0 || j.frozen() {
 		// At the root there is nothing to go back to; and in plan mode the
 		// model cannot close anything, so it is not sent back to try.
 		return agent.Verdict{Action: agent.End}, nil

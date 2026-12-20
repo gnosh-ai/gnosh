@@ -362,6 +362,10 @@
 //     of a turn the message starts in an idle session, whose line is
 //     inbox-wake (InboxWake): nobody typed that turn, and until the user
 //     types, every change asks them first (the inbox hold, item 465).
+//     inbox-hold-over (InboxHoldOver) goes with the prompt the user typed
+//     that ends the hold: what the messages said is still their machines'
+//     words, information and not the user's instruction, since any
+//     prompt ends it, one that says nothing of the message too.
 //   - agent-ended (AgentEnded) says the same of a sub-agent the model
 //     started in the background, with its report, marked as its own words.
 //   - subtask-ended (SubtaskEnded) says the same of a copy of the
@@ -456,7 +460,9 @@
 //     change: the tools stay in the list, so that the fixed prompt is the
 //     same bytes in and out of plan mode, and the call is refused with
 //     what plan mode means for the machines and for mem, and what to do
-//     once the plan is approved.
+//     once the plan is approved. hold-gnovm (HoldRefusal) answers them
+//     the same way while the inbox hold holds the session, in which mem
+//     is treated as in plan mode until the user types.
 //   - report-caution (ReportCaution) stands in front of a sub-agent's
 //     report in which ScanReport found text written like a harness's
 //     notes or a conversation's turns, which it marked with a backslash,

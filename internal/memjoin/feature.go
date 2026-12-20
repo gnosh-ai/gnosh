@@ -92,7 +92,9 @@ func New(o Options) app.Feature {
 			// stay in the log as they are.
 			{Name: gnovmtools.RunToolName, Quiet: true, NoLogArgs: true},
 			{Name: gnovmtools.NewToolName, Quiet: true},
-			{Name: gnovmtools.ListToolName, Quiet: true},
+			// gnovm_list only lists the machines: it runs while the
+			// session is held (the inbox hold), as reading does.
+			{Name: gnovmtools.ListToolName, Quiet: true, Lookup: true},
 			{Name: gnovmtools.DropToolName, Quiet: true},
 		},
 		Built: []string{string(cli.CmdMem), "--goal"},

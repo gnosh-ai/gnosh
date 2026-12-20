@@ -173,15 +173,26 @@
 // changes something asks the person, whatever the permission mode,
 // bypassPermissions and acceptEdits included, and no hook, rule or channel
 // answers for them; where nobody can answer (a run nobody attends), it is
-// refused. A call that only reads (permission.Engine.OnlyReads: what plan
-// mode would run, with no allow rule counted and every folder a working
-// one) runs as the mode lets it. The hold is no permission mode: it sits
-// above the modes, as the question about a dangerous removal does. The
-// person is shown a line as it begins and as it ends, and the status line
-// names it while it holds. It is kept in the session's file, so a restart
-// (which the model may ask for) does not lift it. A machine the person
-// trusts (trust.go) starts no hold: its messages may act here in the
-// session's own mode.
+// refused. A call that only looks (permission.Engine.OnlyReads, a short
+// list: Read, Grep, Glob and LSP, a command the engine finds read-only in
+// the foreground and reaching no network, and a few lookups, a question
+// to the person among them) runs as the mode lets it; a read of a file
+// where a credential is kept asks. mem is not changed while it holds, as
+// in plan mode (memjoin). Work begun under the hold carries it, after the
+// hold is over too (app's hold.go): a prompt scheduled then, a sub-agent
+// started then, and the turn a background command started then wakes. The
+// hold is no permission mode: it sits above the modes, as the question
+// about a dangerous removal does. The person is shown a line as it
+// begins, and the status line names it while it holds. As a typed prompt
+// ends it, the person is shown what happened under it
+// (app.Session.HoldAccount), and the model is told with that prompt that
+// the messages are still their machines' words and not the person's
+// instruction (prompt.InboxHoldOver). It is kept in the session's file, so
+// a restart (which the model may ask for) does not lift it. A machine the
+// person trusts (trust.go) starts no hold: its messages may act here in
+// the session's own mode. Messages wake an idle session at most once in
+// three minutes, and one machine at most six times an hour (wakeGap,
+// wakesBySender); what comes meanwhile is told with the next turn.
 //
 // A session is told no message while a model of its is hosted: its model,
 // a fallback model, or the small model gnosh's side requests read the
@@ -229,11 +240,13 @@
 // Read and Edit of it hold in every session, a minimal one too, for the
 // file tools, for a command that names a file in it whatever it does with
 // it (ssh -i), and for one that reads a folder above it whole, through a
-// link too (grep -r, rg, find -exec, tar, cp -r). In a session that skips
-// permissions, the model has what the person's account has: a command
-// that hides what it runs (a script it wrote, a copy of gnosh under
-// another name, a name built when it runs) gets past these, as past every
-// other check. They slow a model down, and are no wall.
+// link too (grep -r, rg, find -exec, tar, cp -r); one that lists all that
+// is in such a folder (find, ls -R, tree, du -a) is refused in every mode
+// too, since the messages' names say who sent them and when. In a session
+// that skips permissions, the model has what the person's account has: a
+// command that hides what it runs (a script it wrote, a copy of gnosh
+// under another name, a name built when it runs) gets past these, as past
+// every other check. They slow a model down, and are no wall.
 //
 // # The run inbox
 //

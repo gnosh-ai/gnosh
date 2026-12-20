@@ -125,6 +125,19 @@ func (p *program) featureTools() (known, quiet []string, guards map[string][]str
 	return known, quiet, guards
 }
 
+// lookupTools names the features' tools whose calls only look
+// (ToolName.Lookup).
+func (p *program) lookupTools() (names []string) {
+	for _, f := range p.o.Features {
+		for _, t := range f.Tools {
+			if t.Lookup && t.Name != "" {
+				names = append(names, t.Name)
+			}
+		}
+	}
+	return names
+}
+
 // noLogTools is the set of tools whose arguments and results are never
 // written to the log or shown in debugging output (ToolName.NoLogArgs).
 func (p *program) noLogTools() map[string]bool {
@@ -427,6 +440,7 @@ func (st *startup) permissionOptions(cfg *config.Config, protected []string) per
 		OnlyTools:       cfg.Permissions.Tools.V,
 		KnownTools:      known,
 		QuietTools:      quiet,
+		LookupTools:     st.p.lookupTools(),
 		DisableBypass:   cfg.Permissions.BypassDisabled.V,
 		Resolve:         resolvePath,
 		Glob:            globPaths,

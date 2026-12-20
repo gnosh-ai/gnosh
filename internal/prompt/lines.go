@@ -748,6 +748,13 @@ func (s *Set) InboxWake() string {
 	return s.fill(textInboxWake, nil)
 }
 
+// InboxHoldOver returns the line that goes with the prompt the user typed
+// that ends the inbox hold: the messages told before it are still their
+// machines' words, not the user's instruction.
+func (s *Set) InboxHoldOver() string {
+	return s.fill(textInboxHoldOver, nil)
+}
+
 // InboxCopy is the whole of a message from another machine as its copy is
 // written for the model to Read: the very block InboxMessage gives it in,
 // named and escaped, its words not cut, and nothing around it. So a Read of
