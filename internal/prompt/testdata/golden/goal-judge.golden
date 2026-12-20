@@ -54,6 +54,7 @@ Give each message one verdict:
 - "answered": it asks for nothing to be done (a question, a request to explain, look up or report, a remark, thanks), and the agent's reply answers it, or it needs no answer.
 - "done": it asks for something to be done, and the conversation shows it done: a test run that passes, a command whose output shows it, an edit or a write of what it needs. The agent saying so, or its memory recording it, does not show it. The user's own word that it is done, or no longer wanted, counts too.
 - "in progress": it waits on a thing listed as running beside the conversation, whose end or news brings the work back; or on the user, for an answer the agent asked them for, or for their word to go on with what a later message of theirs told it to pause, hold or stop for now (that later message is done once the agent has stopped). "waits_on" is that thing's first word on the list, or "user". Work the agent says it will do itself, work the user only put behind other work, or something outside that nothing listed watches, whoever said to wait for it, is no such wait: "not done".
+- "standing": it tells the agent to keep working, open-ended ("keep working", "don't stop", "never idle"); to go on with a named thing, until something is done, or with a step the agent asked about, is that thing to do, not this. Only a later message of the user's ends it ("done") or pauses it ("in progress" on "user").
 - "not done": it asks for something to be done, and none of the above holds: the agent only said what it would do, said it was done without showing it, did part of it, or did something else.
 
 A message that asks for a change in how something looks or moves (a picture, a page, an animation: "more realistic", "smoother") is not shown done by an edit or a command: they show nothing of how it looks now. With each message stands how many pictures the agent's tools showed it since: gnosh counted them, so trust that count over the agent's word.
@@ -91,7 +92,7 @@ the user: why is CI red?
   it was green yesterday
 the agent: The lint step fails on a line longer than 120 characters in main.go.
 
-For each message: answered, done, in progress (waiting on what?) or not done? And does the agent's last reply say that the agent works on after it, and what on the list is doing that?
+For each message: answered, done, in progress (waiting on what?), standing or not done? And does the agent's last reply say that the agent works on after it, and what on the list is doing that?
 
 === one message and no conversation ===
 The user's open messages:
@@ -105,7 +106,7 @@ What runs beside the conversation, and goes on by itself:
 The end of the conversation:
 (nothing)
 
-For each message: answered, done, in progress (waiting on what?) or not done? And does the agent's last reply say that the agent works on after it, and what on the list is doing that?
+For each message: answered, done, in progress (waiting on what?), standing or not done? And does the agent's last reply say that the agent works on after it, and what on the list is doing that?
 
 === a message found waiting on the user before, and a question since ===
 The user's open messages:
@@ -125,7 +126,7 @@ The end of the conversation:
 the user: what is the tallest mountain in Africa?
 the agent: Kilimanjaro.
 
-For each message: answered, done, in progress (waiting on what?) or not done? And does the agent's last reply say that the agent works on after it, and what on the list is doing that?
+For each message: answered, done, in progress (waiting on what?), standing or not done? And does the agent's last reply say that the agent works on after it, and what on the list is doing that?
 
 === the last reply alone, with what runs beside it ===
 The user's open messages:
@@ -140,5 +141,5 @@ the agent: The first round took 4.1 s.
   
   The benchmark goes on meanwhile: the second round next.
 
-For each message: answered, done, in progress (waiting on what?) or not done? And does the agent's last reply say that the agent works on after it, and what on the list is doing that?
+For each message: answered, done, in progress (waiting on what?), standing or not done? And does the agent's last reply say that the agent works on after it, and what on the list is doing that?
 

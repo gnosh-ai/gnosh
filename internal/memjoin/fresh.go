@@ -44,6 +44,9 @@ type turnState struct {
 	// the turn is held to the work its replies say goes on (goeson.go).
 	calls int
 	word  wordState
+	// stoodBack says a standing order of the person's already sent the
+	// model back to work in this turn, which it does once (asks.go).
+	stoodBack bool
 }
 
 // prompt notes a prompt the loop stores. A prompt of another turn starts

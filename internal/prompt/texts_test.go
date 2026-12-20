@@ -214,8 +214,12 @@ var budgets = map[string]int{
 	// found the paused message not done in twelve requests of fourteen,
 	// which sends the agent back to it; a wording without the last two
 	// clauses put "the notes can wait" and "hold the merge until CI is
-	// green" on hold for the user's word every time.)
-	textAskCheck: 1017,
+	// green" on hold for the user's word every time. Grew on 20 December by
+	// the standing order, item 469: a message that says how to go on from
+	// now on, not what to finish, which only the user's word ends; Jae's
+	// "keep working and not stop" had come out done after a turn of work,
+	// and nothing held his chat to it.)
+	textAskCheck: 1097,
 	// (Sent with every look, on the side requests' own slot, where a
 	// server that keeps it reads it once. Grew by the session that only
 	// waits: 8 December 2026. On 13 December its own "next" gave way to
@@ -251,8 +255,11 @@ var budgets = map[string]int{
 	// inbox-message block asks for is no work of the user's: item 460.
 	// Grew on 19 December by what the user put on hold, which is left
 	// alone, as is what waits for their answer, which the list of waits
-	// to work around no longer names: item 467.)
-	textAway: 388,
+	// to work around no longer names: item 467. Grew on 20 December by the
+	// standing order, item 469, named apart from the work to take first:
+	// while it stands nothing worth doing is no answer, and the agent's own
+	// questions to the user are its to answer.)
+	textAway: 445,
 	// (With a question about gnosh itself, around the pages of its guide
 	// that answer it: item 449.)
 	textAbout: 177,

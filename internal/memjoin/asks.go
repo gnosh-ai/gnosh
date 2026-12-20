@@ -49,6 +49,24 @@ import (
 // told in a line, and it waits for them: their next prompt presses it
 // again. An order that waited on Jae's reply would otherwise have brought a
 // turn and a check every base wait all night.
+//
+// A standing order is a message that says how to go on from now on, not a
+// thing to finish (spec/DECISIONS.md item 469). Jae, 20 December 2026, of
+// his chat on a machine at home that had sat idle for hours: "i told it to
+// keep working and yet it idles", and of a reading that it waited on him:
+// "no, i told it to keep working and not stop". The check had four
+// verdicts, all for a thing to finish, and his order came out done or
+// answered after a turn of work, and was let go: from then on nothing held
+// the session to it, and each turn of its own work that found nothing worth
+// doing rested it longer. The check now finds such a message standing. It
+// stays open and pressed, so that the session's own work goes on at the base
+// wait; it sends nobody back as a turn of the person's ends (the next word
+// there is theirs); the prompt of the session's own work names it, and says
+// that nothing worth doing is no answer while it stands; and a turn of the
+// session's own that would end with nothing done, or nothing worth doing, is
+// sent back to the next thing once. Only the person's word ends it: a later
+// message that ends it, or puts it on hold (item 467), in a turn they typed
+// in; in a turn of gnosh's own no verdict changes it.
 
 // The person's asks as a turn checks them.
 const (
@@ -75,6 +93,7 @@ const (
 	verdictAnswered = "answered"
 	verdictDone     = "done"
 	verdictWaits    = "in progress"
+	verdictStanding = "standing"
 	verdictNotDone  = "not done"
 )
 
@@ -109,6 +128,9 @@ type askRecord struct {
 	// Tries counts the times the check found it not done since the person
 	// last typed; at maxTries it is set aside.
 	Tries int `json:"tries,omitempty"`
+	// Standing says the check found it a standing order (keep working, do
+	// not stop): it stays open, and only the person's word ends it.
+	Standing bool `json:"standing,omitempty"`
 }
 
 // pressed reports whether the session's own work while the person is away
@@ -139,7 +161,7 @@ func (r askRecord) when() string {
 
 // line is the ask as a line names it.
 func (r askRecord) line() prompt.Ask {
-	return prompt.Ask{Name: r.Name, Words: r.Words, When: r.when(), Found: r.Found}
+	return prompt.Ask{Name: r.Name, Words: r.Words, When: r.when(), Found: r.Found, Standing: r.Standing}
 }
 
 // askBook is what the session's file keeps of its asks, as JSON in the
@@ -568,6 +590,9 @@ func (j *join) asksDecide(ctx context.Context, te agent.TurnEnd) (agent.Verdict,
 	if v.Action == agent.End {
 		v = j.holdToWord(how, words)
 		if v.Action == agent.End {
+			v = j.standingNudge(te)
+		}
+		if v.Action == agent.End {
 			// The turn ends here: was it a side question, beside the work
 			// (aside.go)?
 			j.asideFound(ctx, a, te, judged, verdicts)
@@ -578,6 +603,36 @@ func (j *join) asksDecide(ctx context.Context, te agent.TurnEnd) (agent.Verdict,
 		j.wentOn()
 	}
 	return v, nil
+}
+
+// standingNudge is the send-back of a turn of gnosh's own (none of the
+// person's prompts in it) that would end with nothing done, or with nothing
+// worth doing, while a standing order of theirs holds the session to its
+// work: to the next thing, once a turn (spec/DECISIONS.md item 469). A turn
+// that called a tool and ends without saying that nothing is worth doing
+// did something, and ends.
+func (j *join) standingNudge(te agent.TurnEnd) agent.Verdict {
+	end := agent.Verdict{Action: agent.End}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.turn.typed || j.turn.stoodBack {
+		return end
+	}
+	if j.turn.calls > 0 && !prompt.HasMarkerLine(te.Text, prompt.AwayIdle) {
+		return end
+	}
+	var orders []prompt.Ask
+	for _, r := range j.asks.open {
+		if r.Standing && r.pressed() {
+			orders = append(orders, r.line())
+		}
+	}
+	if len(orders) == 0 {
+		return end
+	}
+	j.turn.stoodBack = true
+	return agent.Verdict{Action: agent.Continue, Prompt: j.texts.StandingIdle(orders),
+		Objection: fmt.Sprintf("the user's standing order `%s` holds: keep working and not stop", orders[0].Name)}
 }
 
 // typedWaiting reports whether a prompt the person typed waits for its
@@ -619,7 +674,7 @@ func (j *join) checkAsks(ctx context.Context, a *agent.Agent, judged []askJudged
 	blind := takesNoPictures(a)
 	shown := make([]prompt.AskShown, len(judged))
 	for i, x := range judged {
-		shown[i] = prompt.AskShown{Name: x.rec.Name, Words: x.rec.Words, When: x.rec.when(), Mem: x.state.Show, Blind: blind}
+		shown[i] = prompt.AskShown{Name: x.rec.Name, Words: x.rec.Words, When: x.rec.when(), Mem: x.state.Show, Blind: blind, Standing: x.rec.Standing}
 		if x.heard {
 			// Shown for the person's word alone: what mem holds of it is
 			// not what is asked.
@@ -842,7 +897,7 @@ func waitsOnUser(on string) bool {
 	return false
 }
 
-// verdictWord reads a verdict as one of the four, or "".
+// verdictWord reads a verdict as one of the five, or "".
 func verdictWord(s string) string {
 	words := strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return r == ' ' || r == '_' || r == '-' })
 	switch strings.Join(words, " ") {
@@ -852,6 +907,8 @@ func verdictWord(s string) string {
 		return verdictDone
 	case "in progress", "waiting", "waits":
 		return verdictWaits
+	case "standing", "standing order", "ongoing":
+		return verdictStanding
 	case "not done", "notdone", "not yet done":
 		return verdictNotDone
 	}
@@ -904,6 +961,9 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 		closed  []string
 		changed []askRecord
 		wrote   bool
+		// stood and ended are the lines that say a message became a
+		// standing order, or that the person's word ended one.
+		stood, ended []string
 	)
 	j.mu.Lock()
 	back, told := maps.Clone(j.turn.asksBack), maps.Clone(j.asks.told)
@@ -923,6 +983,37 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 		}
 		r, open := x.rec, x.state.Status == ""
 		words := oneLineClip(r.Words, 120)
+		if r.Standing && typed && open && v.holds() {
+			// A standing order the person's word ended or paused, in a turn
+			// they typed in: it is over, and they are told. Saying it again
+			// starts it again. (A message the turn did not touch is shown to
+			// the check only in such a turn.)
+			if err := client.AskClose(ctx, j.project, r.Name, "ended: "+v.reason); err != nil {
+				r.Due = false
+				changed = append(changed, r)
+				continue
+			}
+			wrote = true
+			closed = append(closed, r.Name)
+			delete(back, r.Name)
+			ended = append(ended, fmt.Sprintf("Standing order ended: %q (`%s`): %s.", words, r.Name, reasonOr(v.reason, "the check found your word that it is over")))
+			continue
+		}
+		if r.Standing && !x.heard {
+			// A standing order stands whatever else the check finds of it:
+			// no work, reply or pause of the agent's ends it, nor anything in
+			// a turn of gnosh's own, and it sends nobody back. A close of the
+			// agent's is undone.
+			if !open {
+				wrote = j.reopenAsk(ctx, client, x, "standing: the user's word has not ended it") || wrote
+			}
+			r.Due, r.Tries, r.Closed = false, 0, false
+			if v.verdict == verdictStanding {
+				r.Found = "standing: " + v.reason
+			}
+			changed = append(changed, r)
+			continue
+		}
 		if x.heard {
 			// The turn did not touch it: only the person's word that it is
 			// to wait is taken from the check. A "done" or an "answered" of
@@ -994,6 +1085,16 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 			r.Due, r.Closed, r.Waits, r.On, r.Found = goesOn, false, true, v.on, "in progress: "+v.reason
 			delete(back, r.Name)
 			changed = append(changed, r)
+		case verdictStanding:
+			// Found a standing order: it stays open, presses the session's
+			// own work and sends nobody back; the person is told once.
+			if !open {
+				wrote = j.reopenAsk(ctx, client, x, "standing: "+v.reason) || wrote
+			}
+			r.Standing, r.Due, r.Closed, r.Waits, r.On, r.Word, r.Tries, r.Found = true, false, false, false, "", "", 0, "standing: "+v.reason
+			delete(back, r.Name)
+			changed = append(changed, r)
+			stood = append(stood, fmt.Sprintf("Held as a standing order: %q (`%s`): %s. While you are away the session works on by itself, and \"nothing worth doing\" is no answer; tell it to stop to end it.", words, r.Name, reasonOr(v.reason, "the check found it so")))
 		case verdictNotDone:
 			if !open {
 				wrote = j.reopenAsk(ctx, client, x, v.reason) || wrote
@@ -1064,6 +1165,9 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 		j.tell(agent.LevelInfo, "mem", line)
 	}
 	for _, line := range waiting {
+		j.tell(agent.LevelInfo, "mem", line)
+	}
+	for _, line := range append(stood, ended...) {
 		j.tell(agent.LevelInfo, "mem", line)
 	}
 	for _, line := range stuck {

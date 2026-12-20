@@ -1680,6 +1680,26 @@ login(1)'s words, tmux's panes passed over; the same day at the head of the
 whole screen's panel outside tmux; and the tests, with pictures of the bar
 taken through a terminal joined to the session.
 
+The same day, of his chat on a machine at home:
+
+> yes. and then look at ssh studio my session is still idle, i thought someone fixed it already. i told it to keep working and yet it idles.
+
+and, to a reading that the chat waited on him:
+
+> no, i told it to keep working and not stop
+
+Set: a standing order (`spec/DECISIONS.md` item 469). His: that a chat told
+to keep working and not stop does so. Claude's own: the reading, from a
+look at the machine that he ran and that held no words of the chat, that
+the check of his messages had no verdict for an order with no end and let
+his go; a fifth verdict, standing, its wording, and its trial on invented
+messages; holding such an order open and pressed, and sending nobody back
+as his own turns end; naming it in the prompt of the session's own work,
+with the agent's own questions to him its own to answer; sending an idle
+turn of the session's own back once; ending it at his word alone, and
+closing it rather than holding it when he pauses it; the sentence in
+gnosh's guide to itself; and the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

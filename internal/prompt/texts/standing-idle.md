@@ -1,0 +1,1 @@
+You stopped with nothing done, but the user told you to keep working and not stop: {{asks}}. Take the next thing now: an open todo, else check, test and improve what was done, and answer your own questions to them yourself, saying so. What they put on hold, and what reaches other people or cannot be undone, still wait for them.

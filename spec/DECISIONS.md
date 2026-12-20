@@ -10366,6 +10366,66 @@ or kept with the reason said (27).
     back is caught: rows forgotten at a resize, no wait for the answer,
     nothing taken over, no limbo.
 
+469. **A standing order to keep working holds the session to it: the check
+    finds such a message standing, which only the person's word ends.** Jae,
+    20 December 2026, of his chat on a machine at home that had sat idle for
+    hours: "look at ssh studio my session is still idle, i thought someone
+    fixed it already. i told it to keep working and yet it idles", and, to a
+    reading that the chat waited on him: "no, i told it to keep working and
+    not stop". A look at the machine that he ran, with no words of the chat
+    in it, found the session's own work had woken the chat eight times since
+    its last real work; seven times the model answered in one word that
+    nothing was worth doing, once after looking at mem; gnosh rested it
+    longer each time (15, 45, 75 minutes, and on), and none of his messages
+    was open. The check of the person's messages had four verdicts, each for
+    a thing to finish, and his order came out done or answered after a turn
+    of work and was let go. The rulings:
+    - *A fifth verdict, standing:* a message that tells the agent to keep
+      working, open-ended ("keep working", "don't stop", "never idle"). To
+      go on with a named thing, until something is done, or with a step the
+      agent asked about, is that thing to do, not this.
+    - *It stays open and pressed:* the session's own work while the person
+      is away rests at the base wait and no longer, as for any message of
+      theirs that is pressed; it sends nobody back as a turn of the person's
+      ends, where the next word is theirs; they are told once ("Held as a
+      standing order: …").
+    - *The prompt of the session's own work* names it apart from the work to
+      take first: while it stands, nothing worth doing is no answer; the
+      next open todo, else check, test and improve what was done; the
+      agent's own questions to the user it answers itself, saying so. What
+      they put on hold (item 467), and what reaches other people or cannot
+      be undone, still wait for them.
+    - *A turn of the session's own* (none of the person's prompts in it)
+      that would end with nothing done, or with nothing worth doing, is sent
+      back to the next thing once (standing-idle).
+    - *Only the person's word ends it:* in a turn they typed in, a check
+      that finds it done, answered or paused closes it, and they are told
+      ("Standing order ended: …"); saying it again starts it again. In a
+      turn of gnosh's own no verdict changes it, and a close of the agent's
+      is undone.
+    Weighed against: sending the agent back at the end of every turn while
+    it stands (his questions would be followed by work he did not ask for:
+    Jae, 8 December 2026, "it shouldn't do that as much"); no rest at all (a
+    model with nothing to do asked again every few minutes); a command of
+    gnosh's the person must type, as /loop (he said it in words, and words
+    are what the check reads); keeping a paused standing order to resume
+    (his word ends it, and saying it again starts it); the model's own word
+    that nothing is worth doing as the judge (it had said so seven times).
+    What it costs: about sixty tokens more in the check's instructions and
+    as many in the prompt of the session's own work; a request more in a
+    turn of its own that found nothing, once a base wait at most. Tests:
+    internal/memjoin/standing_test.go (found standing: open, nobody sent
+    back, the person told once; the prompt of the session's own work names
+    it apart; its idle turn sent back once, and a slip of the check there
+    ends nothing; the word to stop ends it and they are told; a turn that
+    called a tool and did not say that nothing is worth doing ends), the
+    goldens and budgets of internal/prompt. Trial: the check's wording on
+    invented messages, judged by Claude Haiku (the machine's own judge
+    cannot be reached): of 57 judgments, 56 as wanted. Every one of seven
+    standing orders, three times each; 32 of 33 of eleven ordinary orders
+    written to look like one ("keep working on the parser" came out
+    standing once); the word to stop ended the order three times of three.
+
 470. **gnosh's bar: in tmux the strip above gnosh's pane opens as the
     session starts, with the GNOSH wordmark and the time, and drops down
     into the day, the Hebrew date, the last login and the artifacts.** Jae,

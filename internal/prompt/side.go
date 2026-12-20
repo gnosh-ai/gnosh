@@ -311,6 +311,9 @@ type AskShown struct {
 	// on the user: on hold at their word, or for an answer of theirs. It
 	// stays so until they speak to it, however far back that lies.
 	Waiting string
+	// Standing says the check found it a standing order before (keep
+	// working, do not stop), which stands until the user's word ends it.
+	Standing bool
 	// Mem is what mem shows of its todo: its todos, their results and
 	// thoughts. These are the agent's claims.
 	Mem string
@@ -361,7 +364,7 @@ const (
 // AskCheck returns the request that checks the person's open messages a
 // turn touched, all of them in one request, and the reply the turn would
 // end on. The answer is one JSON object, {"asks": [{"name": …, "verdict":
-// "answered", "done", "in progress" or "not done", "reason": …}],
+// "answered", "done", "in progress", "standing" or "not done", "reason": …}],
 // "goes_on": …}: a verdict for each message, which the code reads, and a
 // reason in a sentence, which the person or the model is told; and the
 // words of the reply that say the agent's work goes on with nothing doing
@@ -379,6 +382,9 @@ func (s *Set) AskCheck(in AskCheckInput) SideRequest {
 		}
 		if waiting := oneLine(a.Waiting, maxQuote); waiting != "" {
 			item += "\nFound waiting on the user before, and still so unless they have since answered or said to go on: " + waiting
+		}
+		if a.Standing {
+			item += "\nFound a standing order before, and still so unless a later message of the user's ended or paused it."
 		}
 		item += "\nPictures the agent's tools showed it since, which gnosh counted: " + a.seen()
 		list = append(list, item)

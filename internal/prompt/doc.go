@@ -335,6 +335,12 @@
 //     a turn ends with its reply, and a model that answered a question in
 //     the middle of long work wrote that the work went on meanwhile, and
 //     stopped. It says to take the words back where the work waits.
+//   - standing-idle (StandingIdle) sends the model back, once, from a turn
+//     of the session's own that would end with nothing done, or with
+//     nothing worth doing, while a standing order of the person's holds
+//     (keep working, do not stop): the next open todo, else check, test and
+//     improve what was done. Jae's chat, told to keep working and not stop,
+//     answered every wake with nothing worth doing (item 469).
 //   - wake-line (WakeLine) goes with a prompt that something the session
 //     started earlier sent as a turn of its own (a Monitor's lines, the
 //     end of a background command or sub-agent, a task the model

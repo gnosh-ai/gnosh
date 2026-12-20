@@ -172,6 +172,10 @@ type Ask struct {
 	// Found is what the check last found of it, when it found it open:
 	// "not done: the README was never edited".
 	Found string
+	// Standing says it is a standing order: how to go on from now on, not
+	// a thing to finish (keep working, do not stop), which holds until the
+	// person's word ends it (spec/DECISIONS.md item 469).
+	Standing bool
 }
 
 // maxAsksListed is the most of the person's open messages a line names;
@@ -480,16 +484,38 @@ func (s *Set) Away(asks ...Ask) string { return s.AwayWith(asks, nil) }
 
 // AwayWith is Away with the person's messages that wait on them (held): on
 // hold at their word, or for an answer of theirs. The prompt names them as
-// what the session's own work leaves alone.
+// what the session's own work leaves alone. A standing order among asks is
+// no work to take first: the prompt names it as what holds the session to
+// its work, where nothing worth doing is no answer (spec/DECISIONS.md item
+// 469).
 func (s *Set) AwayWith(asks, held []Ask) string {
 	vals := values{"marker": AwayIdle}
-	if len(asks) > 0 {
-		vals["asks"] = askList(asks)
+	var orders, rest []Ask
+	for _, a := range asks {
+		if a.Standing {
+			orders = append(orders, a)
+		} else {
+			rest = append(rest, a)
+		}
+	}
+	if len(rest) > 0 {
+		vals["asks"] = askList(rest)
+	}
+	if len(orders) > 0 {
+		vals["standing"] = askList(orders)
 	}
 	if len(held) > 0 {
 		vals["held"] = askList(held)
 	}
 	return s.fill(textAway, vals)
+}
+
+// StandingIdle returns what the model reads when a turn the session started
+// by itself would end with nothing done, or with nothing worth doing, while
+// a standing order of the person's holds it to its work (orders, named as
+// a line names asks): take the next thing now (spec/DECISIONS.md item 469).
+func (s *Set) StandingIdle(orders []Ask) string {
+	return s.fill(textStandingIdle, values{"asks": askList(orders)})
 }
 
 // AskMissing is a message of the person's that the check found not done.

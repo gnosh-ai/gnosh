@@ -61,6 +61,7 @@ var (
 		{Name: "rename-port-flag", Words: "and rename the --port flag to --listen\nin the docs too", When: "12-12 02:03"},
 	}
 	goldenHeld         = Ask{Name: "write-the-notes", Words: "write notes on each chapter of the manual", When: "12-19 09:10", Found: "in progress: the user told the agent to pause the notes for now"}
+	goldenStanding     = Ask{Name: "keep-working", Words: "keep working and don't stop", When: "12-20 03:30", Found: "standing: the user told the agent to keep working from now on", Standing: true}
 	goldenGuides       = []string{"/home/dev/.cache/gnosh/gno-docs/gno-interrealm-v2.md", "/home/dev/.cache/gnosh/gno-docs/gno-security-guide.md"}
 	goldenInstructions = "Instruction files, the nearest last.\n=== /home/dev/project/AGENTS.md (the project's) ===\nUse tabs, never spaces.\n"
 )
@@ -253,7 +254,7 @@ func goldenFiles() []goldenFile {
 		},
 		{
 			file:  "send-back",
-			texts: []string{textStopHook, textContinuation, textCheckFailed, textCheckpoint, textCloseSendBack, textGoalNotMet, textAskNotDone, textGoesOn},
+			texts: []string{textStopHook, textContinuation, textCheckFailed, textCheckpoint, textCloseSendBack, textGoalNotMet, textAskNotDone, textGoesOn, textStandingIdle},
 			cases: func(s *Set) []goldenCase {
 				return []goldenCase{
 					{"a Stop hook", s.StopHook("The reply names renders/final.mp4, and there is no such file in /root/renders.")},
@@ -271,6 +272,7 @@ func goldenFiles() []goldenFile {
 						{Name: "rename-port-flag", Words: "and rename the --port flag to --listen\nin the docs too", Reason: "the docs still say --port"},
 					})},
 					{"a reply that says work goes on, with nothing doing it", s.GoesOn("The benchmark goes on meanwhile:\nthe second round next.")},
+					{"a turn of the session's own that did nothing, while a standing order holds", s.StandingIdle([]Ask{goldenStanding})},
 				}
 			},
 		},
@@ -293,6 +295,7 @@ func goldenFiles() []goldenFile {
 					{"the person is away", s.Away()},
 					{"the person is away, with messages of theirs still open", s.Away(goldenAsks...)},
 					{"the person is away, with a message of theirs on hold", s.AwayWith(goldenAsks[:1], []Ask{goldenHeld})},
+					{"the person is away, with a standing order of theirs", s.Away(goldenAsks[0], goldenStanding)},
 				}
 			},
 		},
