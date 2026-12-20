@@ -130,6 +130,14 @@
 // work it was set for waits on them, is told to take in the news and do
 // no more.
 //
+// The look at what an older gnosh closed (relook.go). The check learned
+// to find a standing order, which stays open and holds the session to
+// its work; a message closed before it could stayed closed. A session
+// whose book of open messages names an older generation of the check
+// than this gnosh's shows a check of its own the messages closed before,
+// once, as it is opened, and opens again the ones that check names as a
+// standing order that still stands. Nothing else, and in doubt nothing.
+//
 // The person's asides (aside.go, spec/gnosh/frames.md section 16). A turn
 // the person's own message began, which ends in words alone with every
 // message of it answered and work in hand, is put to a side request: is

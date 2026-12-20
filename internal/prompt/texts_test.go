@@ -220,6 +220,20 @@ var budgets = map[string]int{
 	// "keep working and not stop" had come out done after a turn of work,
 	// and nothing held his chat to it.)
 	textAskCheck: 1097,
+	// (Asked once, as a newer gnosh opens a session an older one ran:
+	// which of the messages closed before orders the agent to keep working
+	// with no end, and still stands, item 472. It says what such an order
+	// is and what is none, in the words people type for each, since the
+	// check of a turn, shown a bare "keep going" with none of the work
+	// around it, found it standing three times of three; and a first
+	// wording of this text, which spoke of a "standing order", took a
+	// report of an order given to another agent for one, twice of three.
+	// Of 32 invented cases, nine of them a reviewer's written to break it,
+	// each three times, a small model read 93 of 96 as wanted with this
+	// text and found none that was not one; the three it missed were one
+	// case, an order paused and then told to go ahead again, on the side
+	// of a doubt.)
+	textRelook: 252,
 	// (Sent with every look, on the side requests' own slot, where a
 	// server that keeps it reads it once. Grew by the session that only
 	// waits: 8 December 2026. On 13 December its own "next" gave way to

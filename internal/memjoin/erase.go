@@ -178,8 +178,12 @@ func (j *join) reload() {
 	j.goal.load(j.id, entries)
 	j.tasks.list = nil
 	j.tasks.load(entries)
-	j.asks.open, j.asks.kept = nil, ""
+	gen, look := j.asks.gen, j.asks.look
+	j.asks.open, j.asks.kept, j.asks.booked = nil, "", false
 	j.asks.load(entries)
+	if !j.asks.booked {
+		j.asks.gen, j.asks.look = gen, look
+	}
 	j.wakes.book, j.wakes.kept = wakeBook{}, ""
 	j.wakes.load(entries)
 	j.probes.list, j.probes.kept = nil, ""

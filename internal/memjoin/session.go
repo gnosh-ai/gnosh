@@ -226,6 +226,9 @@ func (j *join) ready(a *agent.Agent) {
 		j.armGoalFlag()
 		j.show()
 		j.refreshSoon()
+		// A session an older gnosh last ran looks once at what that
+		// gnosh's check closed (relook.go).
+		j.relookSoon()
 		// The checks that guard done todos run as the session opens, and
 		// now and then while it is open (checks.go).
 		j.guardAfterTurnEnd()

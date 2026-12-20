@@ -1700,6 +1700,23 @@ turn of the session's own back once; ending it at his word alone, and
 closing it rather than holding it when he pauses it; the sentence in
 gnosh's guide to itself; and the tests.
 
+Later that night, told that the chat would idle on after the update until
+he typed that order once more, since the gnosh before had closed it:
+
+> yes. and fix ssh studio so it keeps working or are you saying i should just redo the prompt? why can't it figure it out on its own to keep going after an upgrade or?
+
+Set: a session looks again, once, at what an older gnosh closed
+(`spec/DECISIONS.md` item 472). His: that an update must not leave him to
+say again what he had already said. Claude's own: that the session does the
+looking itself as a newer gnosh opens it, and once, by a generation its
+book of open messages names; that only what mem holds closed as done is
+looked at, and never an order his own word ended; a check of its own for
+the look, after the check of a turn, shown a bare "keep going" with none of
+the work around it, took it for a standing order, with its wording and its
+trial on invented messages; that a doubt is none, so that no session works
+on by itself that nobody told to; showing the check each of his later
+messages after the reply it answered; the line he is told; and the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

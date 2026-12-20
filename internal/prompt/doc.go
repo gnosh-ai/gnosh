@@ -526,6 +526,12 @@
 //     code reads, and each text says which way a doubt falls: not
 //     beside the work, and going on with the question, so that a doubt
 //     never takes anything out of the view.
+//   - relook and relook-request (Relook) ask, once, as a newer gnosh
+//     opens a session, which of the person's messages that an older
+//     gnosh's check closed orders the agent to keep working with no
+//     end, and still stands. The
+//     answer is one line of JSON, the names; a doubt is none, so that
+//     no session works on by itself that nobody told to.
 //   - namer (Namer) names new todos, thoughts and facts: by their own
 //     subject, the thing first and then the action, no two alike. An
 //     earlier instruction, to leave out what all the names share, made a

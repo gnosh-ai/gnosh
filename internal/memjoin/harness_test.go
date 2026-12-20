@@ -206,6 +206,7 @@ const (
 	sideAsks   = "ask-check"
 	sideAside  = "aside-check"
 	sideNext   = "aside-next"
+	sideRelook = "relook"
 	sideTitle  = "title"
 	sideOther  = "other"
 )
@@ -300,6 +301,8 @@ func sideKind(r apptest.Request) string {
 		return sideAside
 	case system == set.AsideNext(prompt.AsideInput{}).System:
 		return sideNext
+	case system == set.Relook(prompt.RelookInput{}).System:
+		return sideRelook
 	case system == set.Title("x").System:
 		return sideTitle
 	}

@@ -10787,3 +10787,109 @@ or kept with the reason said (27).
     TestTheInboxHold (the lines once), TestAMessageIsToldOnce (the hold's
     line). Thirty-four guards were taken out one at a time, and each was
     caught by a test that failed.
+
+472. **A session looks again, once, at what an older gnosh closed: an
+    order to keep working among it is taken up again.** Jae, 19 December
+    2026, told that his chat on a machine at home would idle on after the
+    update until he typed his order to keep working once more: "are you
+    saying i should just redo the prompt? why can't it figure it out on its
+    own to keep going after an upgrade". The check of his messages had
+    learned to find a standing order (item 469), but only of a message
+    typed under it. The order he had typed before, which the check of the
+    older gnosh closed as done after one turn of work, stayed closed, and
+    nothing held the session to it. The rulings:
+    - *The session looks itself, as a newer gnosh opens it.* Its book of
+      open messages names the generation of the check that judges them from
+      that book on. A session whose newest book names a lower one than this
+      gnosh's, or none, takes the messages that were open in a book of its
+      own and are open no more, the newest twelve, and has them looked at,
+      off the session's start. A session this gnosh's check has judged from
+      its first message never looks.
+    - *Only what an older check closed.* Mem must hold the message closed
+      as done: not dropped, forgotten or gone, which is the person's doing
+      or another session's. A message that was a standing order when it
+      left the book is left out, since the check that held it so closes it
+      at the person's word alone; so is one closed as ended by their word.
+      And the books a branch carries from the session it came from are
+      that session's, whose messages are for it to take up.
+    - *One thing is taken of the answer*: which of the messages orders the
+      agent to keep working with no end, and still stands. Such a message
+      is opened again in mem and held as a standing order, as item 469
+      holds one; the person is told in a line ("Taken up again as a
+      standing order: …. The gnosh before this update had closed it; it
+      stands until you tell the agent to stop."); and the session's own
+      work takes it up at the base wait. Nothing else is opened again.
+    - *A check of its own asks, and a doubt is none.* It is shown the
+      messages and what the person typed from the oldest of them on, each
+      message after the reply it answered, cut short, and none of the work
+      between. Its text says what such an order is and what is none: to go
+      on with what the agent was doing or had asked about, or until
+      something is done; a rule for how to work; words that only quote or
+      report such an order, or gave it to another agent. A name it gives
+      that is none of the messages shown names nothing, and an answer that
+      cannot be read names nothing.
+    - *It looks once, over what was closed then.* What is to be looked at
+      is fixed as this gnosh first opens the session, before a prompt goes
+      out, and kept in the book with this gnosh's generation: the look
+      judges those messages and none that this gnosh's own check closes
+      later. A look that cannot be made now is tried twice more a minute
+      apart, and then as the session is next opened: no model or no mem, no
+      answer, or plan mode or a hold, in which mem is not changed.
+    Weighed against: leaving it to him to type the order again (his
+    question); asking the check of a turn (item 469's), which knows a
+    standing order, as the look first did (tried: shown a bare "keep going"
+    after a report of progress, with none of the work around it, a small
+    model found it standing three times of three, and "keep going until all
+    the tests pass" once of three; every session with such a nudge among
+    its last messages would have worked on by itself after the update,
+    which nobody told it to: so the look has a text of its own that names
+    those as none); judging the closed messages again in full, and opening
+    again what comes out not done (the look is shown the person's words and
+    none of the work, so its "not done" says nothing, and it would send a
+    session back to work that was finished); looking at every open of a
+    session, or at each update (a message is closed knowing or not, once:
+    the generation says which, and a second look could only undo a first
+    one's "no"); a limit in days on what is looked at (the look mends what
+    an update broke, whenever the session is next opened; what keeps it
+    from waking old sessions is the check's doubt, and he is told when one
+    is taken up); the model at work reading mem for orders it was once
+    given (it rests on the model, which is what answered "nothing to do" on
+    his machine).
+    What it costs: one short side request, about 350 tokens with the
+    messages, as a session an older gnosh ran is first opened, and nothing
+    for a session that has no closed message. What it does not cover: an
+    order closed longer ago than the newest twelve closed messages; an order
+    paused and then told to go ahead again, which the check leaves in doubt
+    and so leaves closed; an order that mem refuses to open again.
+    Reviewed, as every text a model reads is, by a reviewer playing devil's
+    advocate, who found that the first wording, which asked for "a standing
+    order", let in a rule for how to work and a report of such an order
+    given to another agent, wrote nine cases to break it, and found in the
+    code the rulings above on a message the person closed, on a branch's
+    books, on plan mode and the hold, and on what a look that failed looks
+    at the next time.
+    Tried on a small hosted model with invented messages, thinking off,
+    three times each. With the check of a turn: 14 cases, and the two
+    faults named above. With the look's first wording: 23 cases, 66 answers
+    of 69 as wanted; on the reviewer's nine, "why did my chat idle? i told
+    it to keep working and not stop" was found to be such an order twice of
+    three. With the wording as it stands: 32 cases, 93 answers of 96 as
+    wanted and no message wrongly found; the three misses were one case,
+    the order paused and then told to go ahead again, not found any of
+    three times, which errs on the side of a doubt. And three sessions of
+    twelve closed messages each, four times: the order among them found,
+    the same order with a later "that's enough for today, stop here" not
+    found, and twelve nudges and questions with none found, twelve answers
+    of twelve. One hosted model at its
+    own temperature: the models on his machines were not tried.
+    Tests: internal/memjoin/relook_test.go (an order an older gnosh closed
+    as done is taken up again as a newer one opens the session: the look is
+    shown the closed messages and each of his later ones after the reply it
+    answered, the order is open and standing in the book, he is told once,
+    the prompt of the session's own work names it and an idle turn is sent
+    back; opened again, the session looks no more; a name the look gives
+    that it was not shown opens nothing, and an order his own word ended is
+    not shown at all; a session opened in plan mode keeps what is to be
+    looked at in its book, and looks as it is next opened; what a session's
+    log shows closed, without what stood, and without another session's
+    books), and the golden file of the look's two texts.

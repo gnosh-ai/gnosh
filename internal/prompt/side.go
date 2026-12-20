@@ -407,6 +407,43 @@ func (s *Set) AskCheck(in AskCheckInput) SideRequest {
 	}
 }
 
+// RelookInput is what the look at the messages an older gnosh closed is
+// shown (spec/DECISIONS.md item 472).
+type RelookInput struct {
+	// Asks are the messages closed before, oldest first: Name, Words and
+	// When are read.
+	Asks []AskShown
+	// Conversation is what the person typed from the oldest of them on,
+	// each message after the reply it answered, laid out as for the
+	// check of a turn.
+	Conversation string
+}
+
+// Relook returns the request that asks which of the person's messages,
+// closed by the check of an older gnosh, orders the agent to keep working
+// with no end, and still stands: no later message of theirs ended or
+// paused it. The answer is one JSON object, {"standing": [names]}. The
+// check of a turn (AskCheck) knows a standing order too, and is not asked
+// here: shown a bare "keep going" with no work around it, a small model
+// found it standing three times of three, and a session would then have
+// worked on by itself that nobody told to. This text says what is none
+// (to go on with one thing, a rule for how to work, words that only
+// report such an order), and that a doubt is none: an order it misses
+// is typed again, as before.
+func (s *Set) Relook(in RelookInput) SideRequest {
+	var list []string
+	for _, a := range in.Asks {
+		item := "`" + oneLine(a.Name, maxName) + "`"
+		if when := oneLine(a.When, maxName); when != "" {
+			item += ", typed " + when
+		}
+		list = append(list, item+":\n"+Indented(clipChars(strings.TrimSpace(a.Words), maxAskCheckWords)))
+	}
+	vals := values{"asks": strings.Join(list, "\n\n"), "conversation": strings.TrimSpace(in.Conversation)}
+	vals.flag("no_conversation", vals["conversation"] == "")
+	return SideRequest{System: s.fill(textRelook, nil), Prompt: s.fill(textRelookRequest, vals)}
+}
+
 // AsideInput is what the two checks of an aside are shown: an exchange of
 // words between the person and the agent in the middle of other work.
 type AsideInput struct {

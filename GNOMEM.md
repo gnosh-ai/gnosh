@@ -192,6 +192,16 @@ When it goes on again, at your word or by a slip of the check in a turn
 that worked on something, you are told that too ("No longer waiting on
 you: …").
 
+An order to keep working stands. Tell the agent to keep working and not
+stop, and the check holds that message as a standing order: while you are
+away the session works on by itself, a turn of its own that finds nothing
+worth doing is sent back to the next thing, and only your word ends it. A
+gnosh from before 1.17 closed such an order after one turn of work. A
+session it ran looks once, as a newer gnosh opens it, at the messages
+closed before, and takes a standing order among them up again by itself:
+you are told in a line ("Taken up again as a standing order: …"), and need
+not type it again. In doubt it takes up nothing.
+
 A question beside the work does not stay in the agent's view. When a
 message you type in the middle of work is answered in words alone, and a
 check finds that the exchange has nothing to do with that work, it stays

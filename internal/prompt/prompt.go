@@ -132,6 +132,8 @@ const (
 	textAsideRequest     = "aside-check-request"
 	textAsideNext        = "aside-next"
 	textAsideNextRequest = "aside-next-request"
+	textRelook           = "relook"
+	textRelookRequest    = "relook-request"
 	textPaceCheck        = "pace-check"
 	textPaceRequest      = "pace-request"
 	textPaceNote         = "pace-note"
@@ -370,6 +372,10 @@ func specs() []spec {
 			when: "The instructions of the request that asks, before a message the person types after a side question goes out, whether it goes on with that question or leaves it."},
 		{name: textAsideNextRequest, kind: KindSide, need: []string{"exchange", "next"},
 			when: "What that request shows: the side question with its answer, and the new message."},
+		{name: textRelook, kind: KindSide,
+			when: "The instructions of the request that asks, once, as a newer gnosh opens a session, which of the messages an older gnosh's check closed orders the agent to keep working with no end, and still stands."},
+		{name: textRelookRequest, kind: KindSide, need: []string{"asks"}, may: []string{"conversation", "no_conversation"},
+			when: "What that request shows: the messages, and what the person typed since, each after the reply it answered."},
 		{name: textPaceCheck, kind: KindSide,
 			when: "The instructions of the pace check, a look beside the work while a turn runs: is this the time-efficient way?"},
 		{name: textPaceRequest, kind: KindSide, need: []string{"ask", "elapsed", "steps", "now"},

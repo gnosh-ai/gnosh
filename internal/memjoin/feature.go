@@ -37,6 +37,15 @@ type Options struct {
 	// that runs the machines itself (InProcess), which is a test's: a test
 	// that wants the reading names when it runs.
 	refresh func(read func())
+	// relook, when not nil, is handed the look a session opened by a newer
+	// gnosh takes at the messages an older one closed (relook.go), to run
+	// as it likes. With none it runs on a goroutine of its own, and not at
+	// all in a process that runs the machines itself, as for refresh.
+	relook func(look func())
+	// checkGen, in tests, is the generation of this join's check of the
+	// person's messages, in place of the constant: a test plays an older
+	// gnosh with a lower one.
+	checkGen int
 	// guard, in tests, is handed each round of the checks that guard done
 	// todos (checks.go) to run where the test says, in place of a goroutine.
 	guard func(round func())

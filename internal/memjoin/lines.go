@@ -510,6 +510,11 @@ func (j *join) load() {
 	j.goal.load(j.id, entries)
 	j.tasks.load(entries)
 	j.asks.load(entries)
+	if !j.asks.booked {
+		// No message of this session has been judged yet: the check
+		// that judges them from the first is this gnosh's (relook.go).
+		j.asks.gen = j.checkGen()
+	}
 	j.wakes.load(entries)
 	j.probes.load(entries)
 	j.aside.load(entries)

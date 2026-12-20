@@ -171,6 +171,14 @@ type askBook struct {
 	// Wrote is when the session last changed mem for its asks, on mem's
 	// own clock: a change of its own is no news of mem's.
 	Wrote time.Time `json:"wrote,omitempty"`
+	// Gen is the generation of the check that judges the session's
+	// messages from this book on (checkGen, relook.go). A book with none
+	// was written by a gnosh whose check knew less.
+	Gen int `json:"gen,omitempty"`
+	// Look holds the messages an older gnosh closed that this one has still
+	// to look at (relook.go): fixed as this gnosh first opened the session,
+	// and let go once the look is made.
+	Look []askRecord `json:"look,omitempty"`
 }
 
 // askState is the session's asks as the join holds them. It is guarded by
@@ -178,9 +186,14 @@ type askBook struct {
 type askState struct {
 	// open is its asks that are open, oldest first.
 	open []askRecord
-	// wrote is askBook.Wrote, and kept the last book written.
-	wrote time.Time
-	kept  string
+	// wrote is askBook.Wrote, gen askBook.Gen, and kept the last book
+	// written; booked says the session's log held one. look is
+	// askBook.Look.
+	wrote  time.Time
+	gen    int
+	booked bool
+	kept   string
+	look   []askRecord
 	// told names the asks the person was told are still not done since
 	// they last typed: once is enough.
 	told map[string]bool
@@ -196,7 +209,7 @@ func (a *askState) load(entries []transcript.Entry) {
 		if e := &entries[i]; e.Type == transcript.TypeMeta && e.Key == metaAsks {
 			var b askBook
 			if json.Unmarshal([]byte(e.Value), &b) == nil {
-				a.open, a.wrote, a.kept = b.Open, b.Wrote, e.Value
+				a.open, a.wrote, a.gen, a.look, a.kept, a.booked = b.Open, b.Wrote, b.Gen, b.Look, e.Value, true
 			}
 			return
 		}
@@ -207,7 +220,7 @@ func (a *askState) load(entries []transcript.Entry) {
 // that a session opened again knows them.
 func (j *join) keepAsks() {
 	j.mu.Lock()
-	raw, err := json.Marshal(askBook{Open: j.asks.open, Wrote: j.asks.wrote})
+	raw, err := json.Marshal(askBook{Open: j.asks.open, Wrote: j.asks.wrote, Gen: j.asks.gen, Look: j.asks.look})
 	if err != nil || string(raw) == j.asks.kept {
 		j.mu.Unlock()
 		return
@@ -272,6 +285,14 @@ func (j *join) fileAsk(ctx context.Context, text string) []prompt.Ask {
 		open[k].Due = true
 	} else {
 		open = append(open, askRecord{Name: filed.Name, Words: clipText(words, maxAskKept), At: at, Due: true})
+	}
+	// What was taken up while mem was asked (a guard that opened a todo
+	// again, the look at what an older gnosh closed) stays.
+	for _, r := range j.asks.open {
+		same := func(o askRecord) bool { return o.Name == r.Name }
+		if !slices.ContainsFunc(others, same) && !slices.ContainsFunc(open, same) {
+			open = append(open, r)
+		}
 	}
 	j.asks.open = open
 	// This turn serves the message (wakes.go): what it sets off later is

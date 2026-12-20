@@ -523,6 +523,25 @@ func goldenFiles() []goldenFile {
 			},
 		},
 		{
+			file:  "relook",
+			texts: []string{textRelook, textRelookRequest},
+			cases: func(s *Set) []goldenCase {
+				full := s.Relook(RelookInput{
+					Asks: []AskShown{
+						{Name: "asked-keep-working", Words: "keep working on the backlog\nand don't stop", When: "12-19 09:10"},
+						{Name: "asked-flaky-import", Words: "what does the flaky import test check?", When: "12-19 09:40"},
+					},
+					Conversation: "the user: keep working on the backlog\n  and don't stop\nthe agent: On it: I keep going through the backlog.\nthe user: what does the flaky import test check?",
+				})
+				bare := s.Relook(RelookInput{Asks: []AskShown{{Name: "asked-keep-working", Words: "keep working and do not stop"}}})
+				return []goldenCase{
+					{"which closed message is a standing order that still stands: the instructions", full.System},
+					{"what that request shows", full.Prompt},
+					{"with nothing typed since", bare.Prompt},
+				}
+			},
+		},
+		{
 			file:  "pace",
 			texts: []string{textPaceCheck, textPaceRequest, textPaceNote, textPlanNote},
 			cases: func(s *Set) []goldenCase {
