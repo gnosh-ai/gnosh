@@ -85,7 +85,12 @@ Built:
   with ExitPlanMode and you approve it), and rules; Claude Code's
   `blockReadsOutsideWorkingDirectories` and
   `blockWritesOutsideWorkingDirectories` keep the file tools inside the
-  working directories in every mode, `-y` too. The model's own
+  working directories in every mode, `-y` too. A path below `/net`, where
+  an automounter looks the name up on the network, or bash's `/dev/tcp`
+  and `/dev/udp` (`cat </dev/tcp/host/80` opens a connection) is reaching
+  the network, never a read: a command or a file tool that names one asks
+  in every mode but bypassPermissions, whatever rule or working directory,
+  and gnosh does not look at the path to decide. The model's own
   questions (AskUserQuestion) can close by themselves after a while
   without a key, so that a session you left goes on
   (`"options": {"askUserQuestionTimeout": "5m"}`, or 60s or 10m).
@@ -638,11 +643,26 @@ message until you type a prompt (one typed after the message came; a
 prompt you queued before it does not count), every change the session
 makes asks you first, whatever the permission mode, bypassPermissions and
 acceptEdits included, and no hook or rule answers for you; where nobody can
-answer (a `-p` run, or you are away), it is refused. Reading (Read, Grep,
-Glob, a command that only reads) runs as before. The hold is no permission
-mode: it stands above them, as the question about a dangerous removal
-does. gnosh shows a line as it begins and as it ends, the status line names
-it while it holds, and a restart does not lift it. A machine you trust
+answer (a `-p` run, or you are away), it is refused. What only looks runs
+as before: Read, Grep, Glob, LSP, a command that only reads (in the
+foreground, and reaching no network), and a few lookups (the tool search,
+the list of scheduled prompts, a question to you). Everything else asks: a
+sub-agent, a scheduled prompt, a Monitor, a notification, an MCP tool, mem
+(which is not changed while the session is held, as in plan mode), and a
+read of a file where a credential is kept (`~/.ssh`'s keys,
+`~/.aws/credentials`, `~/.netrc`, `.env` files and the like), or of a
+folder holding one all the way down (`grep -r` of your home). Work begun
+under the hold carries it: a prompt scheduled then, a sub-agent started
+then, and the turn a background command started then wakes ask you about
+every change when they run, the hold over or not. The hold is no
+permission mode: it stands above them, as the question about a dangerous
+removal does. gnosh shows a line as it begins, the status line names it
+while it holds, and a restart does not lift it. As your prompt ends it,
+gnosh shows you what happened while it held (what was read, what asked you
+and what was refused), and the model is told with your prompt that the
+message is still the other machine's words, not yours. Messages wake a
+session at most once in three minutes, and one machine at most six times
+an hour; what comes meanwhile is told with the next turn. A machine you trust
 (`gnosh inbox trust <name>`; `untrust` takes it back) starts no hold: its
 messages act here in the session's own mode. Trust a machine only if you
 control it fully and want the two to drive each other unattended: a prompt
@@ -678,9 +698,11 @@ approves them. So does a change to `~/.ssh/authorized_keys`, or a command
 that takes away the marks the shell tool sets (`GNOSH`, `AGENT`,
 `AI_AGENT`). The inbox's folder, its private key in it, is closed to the
 model: Read, Edit and Write, a command that names a
-file in it (`ssh -i` with the key too), and one that reads a folder above it
+file in it (`ssh -i` with the key too), one that reads a folder above it
 whole, through a link too (`grep -r`, `rg`, `find -exec`, `tar`, `cp -r`),
-are refused in every mode. Run by the shell tool, `gnosh inbox` lists what
+and one that lists all that is in such a folder (`find`, `ls -R`, `tree`,
+`du -a`: the messages' names say who sent them and when) are refused in
+every mode. Run by the shell tool, `gnosh inbox` lists what
 came, from whom and when, and not the words. A long message's whole text is
 copied into the session's own folder, as its block, which the model may
 read, and nowhere when its model is hosted. All this holds the usual ways

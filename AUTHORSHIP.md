@@ -1499,6 +1499,28 @@ trusted list in the inbox's own folder rather than a mark on the key line,
 and read as each message is told; the words, and the tests, with each
 guard taken out to see its test fail.
 
+Of the same design: the branch was audited by two sessions of its own,
+which said "not yet", and what they found was fixed on it
+(`spec/DECISIONS.md` item 465, its *Audited* part). His: live delivery into
+the current session, and that it be secure. The auditors' and the
+coordinating session's (Claude, from the code and experiments on the
+devbox): each finding (the quiet tools passing as reads under the hold and
+what they scheduled outliving it, bash's /dev/tcp and the automounter's
+/net taken for reads, any typed prompt ending the hold, wakes with no
+limit, a secret folder's names listed) and the fixes asked for: an
+explicit list for OnlyReads, mem as in plan mode while held, work begun
+under the hold carrying it, network paths never a read in any mode, an
+account for the person and a line for the model as the hold ends, a wake
+limit and a budget for each machine, recursive listings refused as
+recursive reads are, and, offered, a question before a credential's file is
+read under the hold. Claude's own in building them: the forms (netpath and
+its roots, the engine's Resolve and Glob never handed a network path, the
+file tools refusing to follow one, Looks, Session.Held and HoldAccount, the
+hold kept by call id and carried by task id, trigger and a scheduled
+prompt's Meta, ToolName.Lookup), the numbers (three minutes, six an hour),
+the lists, the wording, and the tests, with each guard taken out to see its
+test fail.
+
 On 19 December 2026, from his MacBook, asked whether NotebookEdit should be
 offered only where there are notebooks and ScheduleWakeup only inside a
 /loop:
