@@ -202,8 +202,20 @@ var budgets = map[string]int{
 	// holds against the list. Of sixteen invented cases, each judged twice
 	// by a small model, all 32 came out as wanted: six that waited on
 	// nothing not done, four on the job, schedule or download that runs,
-	// three on the user, and the rest as before.)
-	textAskCheck: 957,
+	// three on the user, and the rest as before. Grew on 19 December by the
+	// user's own hold, item 467: a message waits on the user also for their
+	// word to go on with what a later message of theirs told the agent to
+	// pause, and that later message is done once the agent has stopped;
+	// work only put behind other work, or held until something nothing
+	// listed watches, is still not done. Of thirty invented cases, ten of
+	// them a reviewer's, written to break it, a small model read all
+	// rightly with this wording but for the order to stop itself, found
+	// not done until shown in one case (60 requests). The old wording
+	// found the paused message not done in twelve requests of fourteen,
+	// which sends the agent back to it; a wording without the last two
+	// clauses put "the notes can wait" and "hold the merge until CI is
+	// green" on hold for the user's word every time.)
+	textAskCheck: 1017,
 	// (Sent with every look, on the side requests' own slot, where a
 	// server that keeps it reads it once. Grew by the session that only
 	// waits: 8 December 2026. On 13 December its own "next" gave way to
@@ -236,8 +248,11 @@ var budgets = map[string]int{
 	// after it, a faster way, what it has printed so far — Jae: "why was
 	// it still just waiting on a job instead of doing useful thinking?")
 	// (Grew on 18 December 2026 by the words that the work an
-	// inbox-message block asks for is no work of the user's: item 460.)
-	textAway: 370,
+	// inbox-message block asks for is no work of the user's: item 460.
+	// Grew on 19 December by what the user put on hold, which is left
+	// alone, as is what waits for their answer, which the list of waits
+	// to work around no longer names: item 467.)
+	textAway: 388,
 	// (With a question about gnosh itself, around the pages of its guide
 	// that answer it: item 449.)
 	textAbout: 177,

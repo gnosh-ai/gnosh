@@ -1143,8 +1143,9 @@ As a turn would end, after the check of the person's messages
    one is none.
 4. The check found **every message of the turn answered** (it asked for
    nothing to be done) and mem closed each as answered, and the check
-   closed no other message of the person's: a word of theirs that closes
-   another message is about the work.
+   closed no other message of the person's, nor found another one newly
+   waiting on them: a word of theirs that closes another message, or puts
+   one on hold, is about the work.
 5. There is **work in hand**: the session stands in a frame, or another
    message of the person's is still open. With none, the conversation is
    the work.

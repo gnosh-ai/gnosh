@@ -10075,8 +10075,8 @@ or kept with the reason said (27).
     side question, and never cuts. Several prompts that start a turn
     together never cut, and a turn decides once. Anything written into the
     conversation between two turns lets the aside go, since a cut would
-    take it along. A message found answered that mem did not close is no
-    aside. The
+    take it along. A message found answered that mem did not close, and an
+    exchange that newly put another message on hold, are no aside. The
     twenty seconds bound the whole of a check, not each try of it. A
     conversation taken back to before the message that cut (/rewind) has
     the side question in view again, and open. And the transcript view
@@ -10166,6 +10166,139 @@ or kept with the reason said (27).
     copies it to tmux's buffer and the terminal's clipboard and the keys go
     back; a click on the count drops the card down to three rows; q, q;
     /panel; the end of gnosh).
+
+467. **What the person put on hold waits for their word.** Jae, 19
+    December 2026, of work he had told his chat to pause: "i paused [it]
+    but it's still spamming the prompt." gnosh had no word for a pause. Its
+    check of his messages (item 435) knows a message that waits on a thing
+    that runs, or on an answer the agent asked for (item 455); told to
+    judge an order with a pause after it, it found the order not done,
+    which sends the model back to the work, and a message not done is
+    pressed, so the session's own work took it first five minutes after
+    each thing he typed. Typing anything, a question about something else
+    included, pressed a message that had been set aside again. Tried
+    before any change, on an invented order with a pause after it: a small
+    hosted model found the paused order not done 9 times of 9, at three
+    moments (a turn of the session's own, a question typed after it, the
+    same with the pause out of sight), and its reasons named the pause
+    themselves: its instructions gave it no verdict for one. The rulings:
+    - *A message the person put on hold is in progress, waiting on the
+      user*: for their word to go on with what a later message of theirs
+      told the agent to pause, hold or stop for now. That later message is
+      done once the agent has stopped. Work they only put behind other
+      work ("the notes can wait"), and work held until something that
+      nothing listed watches ("hold the merge until CI is green"), is not
+      on hold for them: it is not done, as before.
+    - *It holds from the moment they say it.* The check of a turn the
+      person typed in is shown their other pressed messages too, which the
+      turn did not touch, and of what it says of those gnosh takes one
+      thing: that the message is to wait. A "done" or an "answered" of such
+      a message is read the same way, since it is their word that the work
+      is no longer wanted, or a slip: the message is put on hold and they
+      are told, and nothing is closed. A "not done" changes nothing.
+    - *It stays so.* The session keeps what a message in progress waits
+      on, and the words of theirs that put it on hold; a later check is
+      shown both with the message ("Found waiting on the user before, and
+      still so unless they have since answered or said to go on: …"), so a
+      pause that is long out of the check's sight still holds, and so does
+      a question of the agent's that is. A turn of words alone never takes
+      a message off hold, whatever the check makes of it: one slip there
+      would send the agent back to paused work in the middle of a question.
+      When they say to go on, their own message is not done, which sends
+      the agent to the work, and the check after that work judges the
+      message that was on hold. Found not done in a turn that did
+      something, it waits on them no more: they are told ("No longer
+      waiting on you: …"), and that alone sends nobody back and counts no
+      try.
+    - *Nothing gnosh starts by itself goes on with it.* It is not pressed,
+      so the session's own work does not take it first and no check of
+      such a turn looks at it; the end of something that ran does not have
+      it judged either; that work's prompt says to leave alone what the
+      user put on hold or what waits for their answer, and names those
+      messages; and a turn that something woke, when all the work it was
+      set for waits on them, is told to take in the news and do no more.
+    - *The person sees it.* They are told once when a message the turn did
+      not touch, or a turn they did not type in, puts one on hold:
+      "Waiting on you: "…": [why]. Nothing goes on with it by itself until
+      you say so." Its line in the task list ends "(waits on you)", and the
+      line of every typed prompt that names their open messages to the
+      model says what was found of it.
+    - *A loose answer of the check is read as it was meant*: "the user's
+      word" or "user (paused)" as the user, a verdict of "on hold" or
+      "paused" as in progress and waiting on them, and an entry matched by
+      its place only where no entry names that message.
+    Weighed against: a /pause command (he paused it in words, and goes on in
+    words; a command would be a second way to say one thing, and Claude
+    Code has none); the model marking the todo in mem itself, read back by
+    gnosh (it rests on the model at work, which is what failed); judging
+    every open message in full at every turn the person types in (a "not
+    done" would send the model to old work in the middle of a question, and
+    a wrong "done" would close an order nobody finished: so only the hold
+    is taken); closing a paused message as no longer wanted (the order is
+    lost, and "go on" then has nothing to go on with); a sentence in the
+    check's instructions that a message found waiting stays so (the line in
+    the request says it, beside the one message it is about, and only in
+    requests that hold one). What it costs: 60 tokens more in the check's
+    instructions and 18 in the prompt of the session's own work; the other
+    pressed messages in the check of a turn the person typed in, a few
+    lines each, eight messages at most in all. What it does not cover: work
+    no message of theirs stands for in this session (a todo older than item
+    435, or another session's), which only the sentence in the prompt of
+    the session's own work holds; a command the paused work left running,
+    which runs on, and whose news still wakes a turn, told to do no more;
+    and the session's own turns themselves, which still come now and then
+    to look for other work, on the clock of item 438.
+    Reviewed, as every text a model reads is, by a reviewer playing devil's
+    advocate, who kept the check's wording as tried, rewrote the two lines
+    of the session's own prompts, and found ten places where the answer was
+    applied carelessly: the rules above on the end of something that ran, on
+    turns of words alone, on a release that sends nobody back, on "done" for
+    a message the turn did not touch, on all of a woken turn's work, on the
+    words that made the hold, and on loose answers are from that review.
+    A code review then found, and these are closed too: an answer that
+    names the turn's own message loosely is still that message's, by its
+    place among the turn's own messages alone, while a message the turn
+    did not touch is matched by its exact name or not at all; a verdict in
+    words of its own is a hold only as one of a few whole phrases ("done
+    (it had been paused)" is none); no check on the world is run, and
+    nothing of mem's text read, for a message the turn did not touch; a
+    hold that ends because the work now waits on a thing that runs is told
+    as any other; a reason the check left empty is said in gnosh's own
+    words; and the prompt of the session's own work no longer says, two
+    sentences on, to work around a wait for an answer.
+    Tried on a small hosted model with invented cases, thinking off, each
+    case twice or more: thirty cases, ten of them the reviewer's, written
+    to break it. With the old wording the twelve that held no pause came
+    out as wanted, and the paused or waiting message was found not done in
+    twelve of the fourteen requests that held one. A first new wording
+    read those rightly and put "the notes can wait" and "hold the merge
+    until CI is green" on hold for the user's word every time; with the
+    two clauses that name them, all thirty came out as wanted, sixty
+    requests, but for the order to stop itself in one case, found not done
+    until the agent shows that it stopped. Five more cases, of a pause
+    while a command of the work still runs, a pause long out of sight
+    with that command still running, and work that went on at their word
+    and now waits on a new run: fifteen requests of fifteen as wanted (the
+    pause holds; the work that went on waits on its run, not on them).
+    That is one hosted model, at its own temperature, a few answers to a
+    case: the models on his
+    machines are the judges there, and were not tried.
+    Tests: internal/memjoin/onhold_test.go (a pause typed in a later turn
+    puts the order on hold: the check is shown both, the person is told
+    once, the session's own work is told to leave it alone and not to take
+    it first, no check runs for that turn, a later question's check is
+    shown what was found with the words that made the hold, and nothing
+    sends the model back; a message the turn did not touch is heard for a
+    hold alone, and a "done" of it is one; a slip of the check in a turn of
+    words alone leaves a hold as it is, and in a turn that did something
+    lets it go with a line and no send-back; a message on hold goes on at
+    the person's word, also when the agent first only says so; the whole of
+    it at a person's own screen; the task list's line; loose answers; a
+    woken turn held only when all its work is), asksunit_test.go (the end
+    of something that ran makes no held message due), asks_test.go
+    (TestAwayRestsAsBeforeWhileAnAskWaitsOnThePerson: named as what waits
+    on them, not as work to take), and the golden files of the check, the
+    prompt of the session's own work and the wake line.
 
 468. **The renderer keeps what it knows of the screen through a resize and
     across /restart, so a question or a menu leaves no blank rows.** Jae,

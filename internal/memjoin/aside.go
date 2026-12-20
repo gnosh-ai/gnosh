@@ -238,11 +238,24 @@ func (j *join) asideFound(ctx context.Context, a *agent.Agent, te agent.TurnEnd,
 	// closes another message is about the work.
 	for _, x := range judged {
 		v, ok := verdicts[x.rec.Name]
+		if x.heard {
+			// Shown to the check for the person's word alone: a message
+			// that word just put on hold makes the exchange one about
+			// the work.
+			if ok && v.holds() {
+				return
+			}
+			continue
+		}
 		mine := slices.Contains(served, x.rec.Name)
 		switch {
 		case mine && (!ok || v.verdict != verdictAnswered):
 			return
 		case !mine && ok && (v.verdict == verdictAnswered || v.verdict == verdictDone):
+			return
+		case !mine && ok && v.verdict == verdictWaits && v.on == onUser && !x.rec.held():
+			// Another message of theirs now waits on them, which it did
+			// not before: the exchange put it on hold.
 			return
 		}
 	}

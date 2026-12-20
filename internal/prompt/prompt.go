@@ -235,7 +235,7 @@ func specs() []spec {
 			when: "With the next request, when a pace check found the work stuck or saw a faster way, and moved a stuck command to the background."},
 		{name: textPlanNote, kind: KindLine, need: []string{"elapsed", "total", "hour"}, may: []string{"first", "again", "planned", "command"},
 			when: "With the next request, once a turn's work looks to take more than seven minutes in all, and again when it looks to take half again the time it was planned in: plan it for time, the user's time first and their money second."},
-		{name: textAway, kind: KindLine, need: []string{"marker"}, may: []string{"asks"},
+		{name: textAway, kind: KindLine, need: []string{"marker"}, may: []string{"asks", "held"},
 			when: "As a hidden prompt of the session's own, when the person has been away for the awayAfter option's time: their open messages first, then the recent work, in a long stretch, and how to say nothing is worth doing."},
 		{name: textCloseSendBack, kind: KindLine, need: []string{"todo"}, may: []string{"undone", "refusal"},
 			when: "Once per turn, when the turn would end in a todo whose last close was refused."},
@@ -245,7 +245,7 @@ func specs() []spec {
 			when: "When the check of the person's messages, as a turn would end, finds one that asked for something not done yet: at most twice in a row for one message."},
 		{name: textGoesOn, kind: KindLine, need: []string{"words"},
 			when: "When that check finds that the reply a turn of the person's would end on tells them that work goes on, and nothing that runs beside the conversation is doing it: at most twice in a row with no tool called in between."},
-		{name: textWakeLine, kind: KindLine, need: []string{"why"}, may: []string{"work", "none"},
+		{name: textWakeLine, kind: KindLine, need: []string{"why"}, may: []string{"work", "none", "held"},
 			when: "With a prompt that something the session started earlier sent (a Monitor's lines, the end of a background command or sub-agent, a scheduled task the model made): the work the turn is kept to."},
 
 		{name: textInterrupted, kind: KindLine, may: []string{"user", "exit"},

@@ -145,6 +145,7 @@ func (p *process) session(ctx context.Context, s *app.Session) (*app.Contributio
 			c.RepeatKey = j.repeatKey
 			c.RepeatNudge = j.repeatNudge
 			c.AwayAsks = j.awayAsks
+			c.AwayHeld = j.awayHeld
 		}
 	}
 	p.add(j)

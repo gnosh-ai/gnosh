@@ -307,6 +307,10 @@ type AskShown struct {
 	Name  string
 	Words string
 	When  string
+	// Waiting is what the check found of it when it last found it waiting
+	// on the user: on hold at their word, or for an answer of theirs. It
+	// stays so until they speak to it, however far back that lies.
+	Waiting string
 	// Mem is what mem shows of its todo: its todos, their results and
 	// thoughts. These are the agent's claims.
 	Mem string
@@ -372,6 +376,9 @@ func (s *Set) AskCheck(in AskCheckInput) SideRequest {
 		item += ":\n" + Indented(clipChars(strings.TrimSpace(a.Words), maxAskCheckWords))
 		if mem := Indented(clipChars(strings.TrimSpace(a.Mem), maxAskCheckMem)); mem != "" {
 			item += "\nWhat the agent's memory says of it:\n" + mem
+		}
+		if waiting := oneLine(a.Waiting, maxQuote); waiting != "" {
+			item += "\nFound waiting on the user before, and still so unless they have since answered or said to go on: " + waiting
 		}
 		item += "\nPictures the agent's tools showed it since, which gnosh counted: " + a.seen()
 		list = append(list, item)

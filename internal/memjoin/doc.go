@@ -113,6 +113,23 @@
 // stays open until the check finds it answered or done. A prompt a
 // scheduled task or a /loop sent is not the person's, and is not filed.
 //
+// A message the person put on hold (asks.go, held). The check finds it in
+// progress, waiting on the user, as it finds one the agent asked them
+// something about. The session keeps what a message in progress waits on,
+// and shows a later check what was found of one that waits on the user, so
+// that a pause holds when it is long out of sight. The check of a turn the
+// person typed in is shown their other pressed messages too, and of what it
+// says of those takes only that one now waits on them (a "done" of one is
+// read so too, and closes nothing). A turn of words alone never takes a
+// message off hold, whatever the check makes of it; found not done in a
+// turn that did something, it waits on them no more, they are told, and
+// that alone sends nobody back. Nothing gnosh starts by itself goes on
+// with such a message: it is not pressed, the end of something that ran
+// does not have it judged, the prompt of the session's own work names it
+// as what to leave alone, and a turn that something woke, when all the
+// work it was set for waits on them, is told to take in the news and do
+// no more.
+//
 // The person's asides (aside.go, spec/gnosh/frames.md section 16). A turn
 // the person's own message began, which ends in words alone with every
 // message of it answered and work in hand, is put to a side request: is

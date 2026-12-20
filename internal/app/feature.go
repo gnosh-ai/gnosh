@@ -534,6 +534,10 @@ type Contribution struct {
 	// nothing worth doing rests it no longer than the base wait, where it
 	// would rest longer each time.
 	AwayAsks func() []prompt.Ask
+	// AwayHeld, when not nil, lists the person's open messages that wait on
+	// them: on hold at their word, or for an answer of theirs. That work's
+	// hidden prompt names them as what it leaves alone.
+	AwayHeld func() []prompt.Ask
 
 	// Stored, when not nil, is shown every entry the loop appends to the
 	// session's log, just before it is written, and returns entries of the

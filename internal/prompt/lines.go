@@ -476,10 +476,18 @@ func (s *Set) LoopCheckIn(turns int) string {
 // (asks), then the recent work or the most pressing todo in mem, in a long
 // stretch, in a todo of its own; and write AwayIdle alone on a line when
 // nothing is worth doing.
-func (s *Set) Away(asks ...Ask) string {
+func (s *Set) Away(asks ...Ask) string { return s.AwayWith(asks, nil) }
+
+// AwayWith is Away with the person's messages that wait on them (held): on
+// hold at their word, or for an answer of theirs. The prompt names them as
+// what the session's own work leaves alone.
+func (s *Set) AwayWith(asks, held []Ask) string {
 	vals := values{"marker": AwayIdle}
 	if len(asks) > 0 {
 		vals["asks"] = askList(asks)
+	}
+	if len(held) > 0 {
+		vals["held"] = askList(held)
 	}
 	return s.fill(textAway, vals)
 }
@@ -519,7 +527,13 @@ func (s *Set) GoesOn(words string) string {
 // why names it ("Monitor bg37"), and work is the todos the turn is kept to,
 // by name. With none, gnosh does not know what it was set for, and the turn
 // may change no todo.
-func (s *Set) WakeLine(why string, work []string) string {
+func (s *Set) WakeLine(why string, work []string) string { return s.wakeLine(why, work, false) }
+
+// WakeLineHeld is WakeLine for a turn whose work the person put on hold, or
+// which waits for an answer of theirs: the news is taken in, and no more.
+func (s *Set) WakeLineHeld(why string, work []string) string { return s.wakeLine(why, work, true) }
+
+func (s *Set) wakeLine(why string, work []string, held bool) string {
 	vals := values{"why": oneLine(why, maxName)}
 	if len(work) > 0 {
 		names := make([]string, len(work))
@@ -533,6 +547,7 @@ func (s *Set) WakeLine(why string, work []string) string {
 		}
 	}
 	vals.flag("none", len(work) == 0)
+	vals.flag("held", held)
 	return s.fill(textWakeLine, vals)
 }
 

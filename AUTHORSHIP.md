@@ -1553,9 +1553,47 @@ before his next message when a second check says the message leaves it;
 that a doubt of either check changes nothing; the cut as an entry of a kind
 of its own in the session's file, at the end of the conversation, with no
 note and nothing told to the model; the line he is told; the wording of the
-two checks and their trial on invented exchanges; and the tests. The first
-of the two things, work he paused that kept starting again, is not in this
-change: it waits on a look at that machine, which only he can take.
+two checks and their trial on invented exchanges; and the tests.
+
+Set, by the first of the two things: a message he put on hold waits for his
+word (`spec/DECISIONS.md` item 467). His: that work he paused must not go
+on, or keep being brought before him. Claude's own: the finding, read from
+the code and then tried on an invented order with a pause after it, that
+gnosh had no word for a pause, so that its own check found the paused
+message "not done" and sent the model back to it; reading "spamming" as
+that and as the session's own turns taking the work up again, since his
+machine's chat could not be looked at before the change was made; a pause
+as one more thing a message in progress waits on, the user, and kept with
+the session so that it holds when the pause is long out of sight; the check
+hearing his word for a message the turn did not touch, and taking nothing
+else from what it says of such a message; the away prompt and the wake
+line told of what waits on him; the line he is told and the mark in the
+task list; the wording, tried against the old on invented cases; and the
+tests.
+
+The same day, asked whether the two should go to GitHub and be released as
+the next version:
+
+> might be 0.15. but review and then do it
+
+Set: a review before the push, and the version left to the release script.
+Claude's own: what the review was (a code review; a reviewer playing
+devil's advocate on each text a model reads, and on how gnosh applies the
+answers; the tests against a real tmux and a real sshd, which the usual run
+skips) and what it changed: the two side checks worded shorter; a message
+that goes on with a side question judged as the first was, so that an
+instruction typed after one stays in the view; a hold that no turn of words
+alone can break, that the end of something that ran does not have judged,
+and that keeps his own words beside what the check found; a "done" said of
+a message the turn did not touch taken as a hold, and closing nothing; the
+person told when a hold ends in a turn that worked on something; and
+two clauses in the check, so that "the notes can wait" and "hold the merge
+until CI is green" are not read as a pause; and, from the code review, that
+only a prompt gnosh wrote itself takes a side question out unasked (not the
+output of his own `!command`, nor a skill), that nothing written after a
+side question leaves with it, that `/rewind` to before the cut brings it
+back, and that a loosely written answer of the check is read no more
+loosely than it was.
 
 ## Standing rules of his that shaped the build
 

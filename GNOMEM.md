@@ -177,6 +177,21 @@ take it out of what the agent knows, and the agent's own work while you
 are away (`awayAfter`) takes first the ones that neither wait nor were set
 aside.
 
+What you put on hold waits for your word. Tell the agent to pause, hold or
+stop something for now, and the check finds the message it was for waiting
+on you, as it would one the agent had asked you something about: also when
+that message is an older one the turn did not touch, and then you are told
+in a line ("Waiting on you: …"); the task list says so beside it either
+way. From then on
+nothing goes on with it by itself: it is not found "not done", so nothing
+sends the agent back to it; the agent's own work while you are away is told
+to leave it alone; and a turn that something of that work wakes takes in
+the news and does no more. It stays so however much else is said, and no
+turn of words alone takes it off hold, until you tell the agent to go on.
+When it goes on again, at your word or by a slip of the check in a turn
+that worked on something, you are told that too ("No longer waiting on
+you: …").
+
 A question beside the work does not stay in the agent's view. When a
 message you type in the middle of work is answered in words alone, and a
 check finds that the exchange has nothing to do with that work, it stays

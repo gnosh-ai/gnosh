@@ -60,6 +60,7 @@ var (
 		{Name: "fix-typo-readme", Words: "fix the typo in the README", When: "12-12 01:59", Found: "not done: no edit of README.md was made"},
 		{Name: "rename-port-flag", Words: "and rename the --port flag to --listen\nin the docs too", When: "12-12 02:03"},
 	}
+	goldenHeld         = Ask{Name: "write-the-notes", Words: "write notes on each chapter of the manual", When: "12-19 09:10", Found: "in progress: the user told the agent to pause the notes for now"}
 	goldenGuides       = []string{"/home/dev/.cache/gnosh/gno-docs/gno-interrealm-v2.md", "/home/dev/.cache/gnosh/gno-docs/gno-security-guide.md"}
 	goldenInstructions = "Instruction files, the nearest last.\n=== /home/dev/project/AGENTS.md (the project's) ===\nUse tabs, never spaces.\n"
 )
@@ -160,6 +161,7 @@ func goldenFiles() []goldenFile {
 					{"with more open than it names", s.MemLine(many...)},
 					{"a turn a Monitor woke, kept to the work it was set in", s.WakeLine("Monitor bg37", []string{"inbox/security-audit", "asked-build-the-inbox"})},
 					{"a turn a task set before gnosh kept its work woke", s.WakeLine("scheduled task 02808fb4", nil)},
+					{"a turn woken for work the person put on hold", s.WakeLineHeld("Monitor bg37", []string{"asked-write-the-notes"})},
 				}
 			},
 		},
@@ -290,6 +292,7 @@ func goldenFiles() []goldenFile {
 				return []goldenCase{
 					{"the person is away", s.Away()},
 					{"the person is away, with messages of theirs still open", s.Away(goldenAsks...)},
+					{"the person is away, with a message of theirs on hold", s.AwayWith(goldenAsks[:1], []Ask{goldenHeld})},
 				}
 			},
 		},
@@ -560,6 +563,13 @@ func goldenFiles() []goldenFile {
 					Conversation: "the user: fix the typo in the README\nthe agent: I'll fix it right away.\nthe user: why is CI red?\n  it was green yesterday\nthe agent: The lint step fails on a line longer than 120 characters in main.go.",
 				})
 				none := s.AskCheck(AskCheckInput{Asks: []AskShown{{Name: "go-on", Words: "go on"}}})
+				waiting := s.AskCheck(AskCheckInput{
+					Asks: []AskShown{
+						{Name: goldenHeld.Name, Words: goldenHeld.Words, When: goldenHeld.When, Waiting: "the user told the agent to pause the notes for now"},
+						{Name: "tallest-mountain", Words: "what is the tallest mountain in Africa?", When: "12-19 11:52"},
+					},
+					Conversation: "the user: what is the tallest mountain in Africa?\nthe agent: Kilimanjaro.",
+				})
 				alone := s.AskCheck(AskCheckInput{
 					Beside:       []string{"bg4 (make release)", "3f2a  \"*/10 * * * *\"  recurring, next run 12:40: look whether CI is green"},
 					Conversation: "the agent: The first round took 4.1 s.\n  \n  The benchmark goes on meanwhile: the second round next.",
@@ -571,6 +581,7 @@ func goldenFiles() []goldenFile {
 					{"the instructions of the check of the person's messages", asks.System},
 					{"what that check is shown", asks.Prompt},
 					{"one message and no conversation", none.Prompt},
+					{"a message found waiting on the user before, and a question since", waiting.Prompt},
 					{"the last reply alone, with what runs beside it", alone.Prompt},
 				}
 			},
