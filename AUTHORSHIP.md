@@ -1739,6 +1739,23 @@ lines that tell him when an exchange is found to be a side question and
 when it stays after all; what a reviewer playing devil's advocate found and
 had closed; and the tests.
 
+On 20 December 2026, of his chat on a machine at home:
+
+> separate issue. on ssh studio while it was working on something i said, "in a new frame, unrelated task: find the answer i am looking for here: <some paste>...". but instead of doing that unrelated task, it filed it as a todo and went back to what it was doing. it should do what i ask first, since i just asked it. fix gnosh. figure out the best solution, and where to put the todo... maybe it should be a new top level todo in that case, right? review until convergence and implement
+
+Set: other work asked for inside a todo is done first, in the todo gnosh
+filed the message as (`spec/DECISIONS.md` item 474). His: that what he just
+asked comes first, in a new frame, a todo at the top, and that the solution
+is reviewed until the reviews agree. Claude's own: the cause, that the line
+told the model to make a second todo with mem.Later of a message gnosh had
+filed already, and never named it; naming that todo in the frame line, last,
+with "unless they said when" and "tell them what came of it"; leaving the
+judgement of what is other work to the model, with questions, go-aheads and
+pauses named as none; leaving the system prompt as it was; the two
+reviewers, one on the mechanics and one playing devil's advocate on the
+wording, and the trial on invented messages that settled the wording
+between three; and the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

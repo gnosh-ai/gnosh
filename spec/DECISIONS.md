@@ -11013,3 +11013,92 @@ or kept with the reason said (27).
     among them), internal/permission (a question to the person and the
     lists of the session's own are named as lookups), and the golden file
     of the check.
+
+474. **Other work the person asks for inside a todo is done first, in the
+    todo gnosh filed their message as.** Jae, 20 December 2026, of his chat
+    on a machine at home: "while it was working on something i said, 'in a
+    new frame, unrelated task: find the answer i am looking for here: <some
+    paste>...'. but instead of doing that unrelated task, it filed it as a
+    todo and went back to what it was doing. it should do what i ask first,
+    since i just asked it. fix gnosh. figure out the best solution, and
+    where to put the todo... maybe it should be a new top level todo in
+    that case, right? review until convergence and implement". Every
+    message the person types was already a top-level todo of theirs (item
+    435), but the model was never told its name: the frame line said "Other
+    work the user asks for meanwhile is a todo at the top, not under this
+    one: mem.Later("rename the port flag").Push()" (item 408, written before
+    item 435), which made a second todo of the same message, and "Later"
+    without its Push is a todo for later, which the model filed and left.
+    The rulings:
+    - *Where the todo is:* the person's own, at the top, as gnosh files it
+      (`asked-…`); no second todo is made. mem keeps the todo in hand as
+      where the session goes on (item 408's Resume), and the pop of the
+      person's todo says "you are back in" it.
+    - *What the line says:* the frame line that goes with a message typed
+      inside a todo ends: "If the message above asks for work that is not
+      this todo's, it is the todo `asked-…`: unless they said when, do it
+      now, mem.Frame("asked-…").Push(), and tell them what came of it; its
+      pop brings you back here. A question answered in words, a go-ahead
+      or a pause is no such work." It comes last, after the line of a
+      slide, so that the last thing the model reads is not the old work.
+      With the message's todo on the stack already (it, or a todo under
+      it), or no todo filed, the line does not name it, and the old
+      sentence is gone, with {{more}}, the name it was shown by: a frame
+      line of the person's own that they edited and that still uses it is
+      refused as gnosh starts, the file and the reason named, as {{asked}}
+      was when item 435 took it out; a copy exported and never edited is
+      not checked, and gnosh's own line stays in force for it.
+    - *Who judges whether it is other work:* the model, as item 408 ruled:
+      gnosh does not push the person's todo itself, since most messages
+      typed inside a todo are about that todo (a go-ahead, a question, a
+      pause, a remark), and a push for a question ends the side question's
+      path (items 465 and 473), cannot be popped in a reply of words alone
+      (the fresh guard), and would send a pause back to the paused work.
+    - *Elsewhere:* mem's own help for Later (gnomem's doc comment) says the
+      person's message is a todo already and is entered by its name; the
+      guide's page on mem says where such work goes; GNOMEM.md and
+      spec/gnosh/frames.md §7 say the same. The system prompt's mem part,
+      which says "work that is not this todo's: mem.Later(…)", is left as
+      it is: changing it would make every open conversation be read again
+      by a model server of the person's own once, and in the trial the
+      frame line alone was followed.
+    Weighed against: gnosh pushing every typed message's todo itself, or
+    after a side request that judges each message (a wait of seconds on
+    every prompt, and the harm above when it is wrong); keeping mem.Later
+    in stronger words (a second todo, and "Later" invites the slip seen);
+    leaving it to the check as the turn ends (it sends the model back to a
+    message not done, but after the old work, not first). What it does not
+    cover: a message typed while the session stands in no todo, which gets
+    no frame line (the root), where the model may still plan work of its
+    own beside the person's todo. What it costs: about 29 tokens more on
+    each prompt typed inside a todo (the line went from about 109 to about
+    138). Trial: invented messages typed while the model stood in a todo,
+    the first thing it does judged by Claude Haiku three times each (the
+    machine's own model cannot be reached), with gnosh's own system prompt:
+    of 36, the new line 33 as wanted, the old 34. Every message that asked
+    for other work was entered at once by its todo (his own message, with a
+    pasted log, three times of three); no go-ahead, question, pause, "keep
+    working", "stop", "after this, push it to main" or bare paste was
+    pushed; "also check the tokenizer while you profile" got a todo of its
+    own three times (the old line made one of it with mem.Later and entered
+    it, twice). A first wording, "if it asks for other work", pushed a
+    question and a pause too; one that also named "a step of this todo's
+    own work" did worse. Two more, three times each: an order put as a
+    question ("can you rename the port flag to --listen?") was entered at
+    once every time, by both lines; a question that needs a look ("which
+    file sets the build's -j flag?") got a todo of its own twice in three,
+    by both lines (the old by mem.Later(…).Push()), which is the question
+    looked up first, in its own frame, answered and popped: what goes
+    first, if not as an aside. The trial did not show the slip itself:
+    with the old line Haiku too entered other work at once, by
+    mem.Later(…).Push(), and only the first thing it did was judged. What
+    the new line gives is the todo by its name, no second todo, and no
+    "Later" to stop at; the machine's own model is untried, and that his
+    chat stood in a todo when he typed is not seen from here: he tries it
+    there before it is called fixed.
+    Tests: internal/memjoin/otherwork_test.go (typed inside a todo, the
+    message's own todo is named, entered, done and popped, the session is
+    back where it stood, and no other todo is made), p0_test.go and
+    slide_test.go (the line that goes with a typed prompt names its todo),
+    and the frame line's golden cases (a message typed inside a todo; one
+    whose todo is on the stack already).

@@ -174,6 +174,8 @@ func goldenFiles() []goldenFile {
 					{"in one todo", s.FrameLine(goldenStack[:1], nil)},
 					{"in a todo under a todo", s.FrameLine(goldenStack, nil)},
 					{"a todo with no title", s.FrameLine([]Frame{{ID: "port-env"}}, nil)},
+					{"a message typed inside a todo, filed as a todo of its own", s.FrameLineFor(goldenStack, nil, "asked-rename-port-flag")},
+					{"a message whose todo is on the stack already", s.FrameLineFor(goldenStack, nil, "fix-flaky")},
 					{"after a slide", s.FrameLine(goldenStack, []Slide{{Frame: "fix-flaky/find-cause"}})},
 					{"after two slides", s.FrameLine(goldenStack, []Slide{{Frame: "fix-flaky", Before: true}, {Frame: "fix-flaky"}})},
 					{"a slide told of by itself", s.SlideLine([]Slide{{Frame: "fix-flaky", Before: true}})},

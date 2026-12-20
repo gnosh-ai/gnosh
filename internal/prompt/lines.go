@@ -248,13 +248,31 @@ type Slide struct {
 // (spec/DECISIONS.md item 435): a question is closed as answered, and
 // nothing sends the agent on from it.
 func (s *Set) FrameLine(stack []Frame, slides []Slide) string {
+	return s.FrameLineFor(stack, slides, "")
+}
+
+// FrameLineFor is the frame line that goes with a message the person typed
+// while the session stands in a todo, which gnosh filed as the todo ask
+// (spec/DECISIONS.md item 474). The line ends by naming it: if the message
+// asks for other work, that work is done now, unless they said when, in its
+// own frame over the one in hand, whose pop brings the session back, and
+// they are told what came of it. A go-ahead, a question, a remark or a
+// pause asks for no other work, and the line does not steer it. With ask
+// on the stack already (it, or a todo of its), or none known, the line says
+// nothing of it.
+func (s *Set) FrameLineFor(stack []Frame, slides []Slide, ask string) string {
 	if len(stack) == 0 {
 		return ""
 	}
-	return Wrap(s.frameLine(stack, slides, true))
+	for _, f := range stack {
+		if ask != "" && (f.ID == ask || strings.HasPrefix(f.ID, ask+"/")) {
+			ask = ""
+		}
+	}
+	return Wrap(s.frameLine(stack, slides, ask))
 }
 
-// frameLine is the frame line's text, not yet wrapped. Without more it is
+// frameLine is the frame line's text, not yet wrapped. Without ask it is
 // where the session stands alone: the todo, and the todos under it.
 //
 // The todos under it are named with their titles, the one at the bottom
@@ -264,12 +282,13 @@ func (s *Set) FrameLine(stack []Frame, slides []Slide) string {
 // remember what the original objective is", searched mem four times and
 // closed a todo before it answered, two minutes on: the objective was the
 // title at the bottom of its stack, which no prompt showed it.
-func (s *Set) frameLine(stack []Frame, slides []Slide, more bool) string {
+func (s *Set) frameLine(stack []Frame, slides []Slide, ask string) string {
 	top := stack[len(stack)-1]
 	vals := values{
 		"id":      oneLine(top.ID, maxName),
 		"purpose": oneLine(top.Purpose, maxTitle),
 		"slides":  s.slides(slides),
+		"ask":     oneLine(ask, maxName),
 	}
 	if len(stack) > 1 {
 		under := make([]string, len(stack)-1)
@@ -281,7 +300,6 @@ func (s *Set) frameLine(stack []Frame, slides []Slide, more bool) string {
 		}
 		vals["stack"] = strings.Join(under, "; ")
 	}
-	vals.flag("more", more)
 	return s.bare(textFrameLine, vals)
 }
 
@@ -357,7 +375,7 @@ type Todo struct {
 func (s *Set) MemReminder(stack []Frame, todos []Todo) string {
 	vals := values{}
 	if len(stack) > 0 {
-		vals["frame"] = s.frameLine(stack, nil, false)
+		vals["frame"] = s.frameLine(stack, nil, "")
 	}
 	var list []string
 	for i, t := range todos {

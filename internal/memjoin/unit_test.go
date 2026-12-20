@@ -729,7 +729,7 @@ func TestReminderCount(t *testing.T) {
 	has(t, "the reminder inside a todo", got,
 		"You are in `fix-flaky-test/find-cause` \"find the cause\"",
 		"Where your todos in mem stand:\n1. find the cause (in progress)")
-	hasNot(t, "the reminder inside a todo", got, "Other work the user asks for meanwhile")
+	hasNot(t, "the reminder inside a todo", got, "If the message above asks", "mem.Later(")
 
 	// Opened again, the session counts from what its file holds.
 	fresh := &join{id: j.id, ts: j.ts}

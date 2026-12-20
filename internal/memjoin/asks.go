@@ -235,16 +235,17 @@ func (j *join) keepAsks() {
 // of gnosh's, with no model asked; and with the session, due to be checked
 // as the turn ends. It also learns where the session's other asks stand,
 // in the same input, and lets go of those that are closed. It returns the
-// other asks that are open, oldest first, which the mem line names. A
-// message that cannot be filed leaves the turn to run without it, and the
-// person is told once.
-func (j *join) fileAsk(ctx context.Context, text string) []prompt.Ask {
+// other asks that are open, oldest first, which the mem line names, and the
+// message's own todo, which the frame line names as the work to do first
+// (spec/DECISIONS.md item 474). A message that cannot be filed leaves the
+// turn to run without it, and the person is told once; its todo is then "".
+func (j *join) fileAsk(ctx context.Context, text string) ([]prompt.Ask, string) {
 	words := strings.TrimSpace(text)
 	j.mu.Lock()
 	others := slices.Clone(j.asks.open)
 	j.mu.Unlock()
 	if words == "" {
-		return askLines(others, "")
+		return askLines(others, ""), ""
 	}
 	names := make([]string, len(others))
 	for i, r := range others {
@@ -261,7 +262,7 @@ func (j *join) fileAsk(ctx context.Context, text string) []prompt.Ask {
 		if ctx.Err() == nil {
 			j.askNotFiled(err)
 		}
-		return askLines(others, "")
+		return askLines(others, ""), ""
 	}
 	j.mu.Lock()
 	j.asks.wrote = time.Now()
@@ -301,7 +302,7 @@ func (j *join) fileAsk(ctx context.Context, text string) []prompt.Ask {
 	j.mu.Unlock()
 	j.keepAsks()
 	j.show()
-	return askLines(open, filed.Name)
+	return askLines(open, filed.Name), filed.Name
 }
 
 // keepOpen reports whether an ask stays one of the session's, by where

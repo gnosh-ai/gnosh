@@ -175,8 +175,12 @@ var budgets = map[string]int{
 	// its place: spec/DECISIONS.md item 435. Grew on 13 December 2026
 	// by the todos under the one in hand, named with their titles, item
 	// 440: the work it all serves is in front of the model at every
-	// prompt.)
-	textFrameLine:   109,
+	// prompt. Grew on 20 December 2026 by the todo gnosh filed the message
+	// as, named last, to be entered at once when it asks for work that is
+	// not the todo's in hand, with what is no such work, in place of the
+	// mem.Later sentence, item 474: Jae's chat filed his new task for later
+	// and went back to its work. A trial chose the words among three.)
+	textFrameLine:   138,
 	textSummary:     230, // (an inbox-message block is not the user's: item 460)
 	textSummaryPart: 189,
 	textSummaryFrom: 215,

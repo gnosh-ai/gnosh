@@ -156,10 +156,12 @@ func TestSlideInsteadOfASummary(t *testing.T) {
 	r.wantCode(t, 0)
 	reqs = w.script.requests()
 	typed := lastUser(t, reqs[len(reqs)-1])
-	frameLine := prompt.Builtin().FrameLine([]prompt.Frame{
+	// (The message is filed as the todo asked-you-still-todo, which the line
+	// names.)
+	frameLine := prompt.Builtin().FrameLineFor([]prompt.Frame{
 		{ID: task, Purpose: "review the files"},
 		{ID: todo, Purpose: "read all four"},
-	}, []prompt.Slide{{Frame: todo}})
+	}, []prompt.Slide{{Frame: todo}}, "asked-you-still-todo")
 	if !strings.HasSuffix(typed, "are you still in the todo?\n\n"+prompt.Builtin().MemLine()+"\n\n"+frameLine) {
 		t.Errorf("the prompt typed after the slide does not end with the mem line and a frame line that tells of the slide:\n%s", typed)
 	}

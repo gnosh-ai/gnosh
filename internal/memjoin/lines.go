@@ -75,7 +75,9 @@ type reminderState struct {
 //   - the mem line, last on every prompt a person types in a session that
 //     has gnovm_run, naming after its words the person's earlier messages
 //     that are still open in mem;
-//   - the frame line after it, while the session stands in a todo.
+//   - the frame line after it, while the session stands in a todo, which
+//     ends by naming the todo the prompt was filed as: other work it asks
+//     for is done now, in that todo (item 474).
 //
 // A prompt the person typed is also filed in mem as an ask of theirs
 // (asks.go), whether it starts a turn or is folded into one: after the
@@ -156,9 +158,9 @@ func (j *join) promptLines(ctx context.Context, info agent.LineInfo) ([]agent.Pa
 		// is recalled still go with the prompt, the lines do not.
 		return parts, nil
 	}
-	others := j.fileAsk(ctx, info.Prompt.Text)
+	others, filed := j.fileAsk(ctx, info.Prompt.Text)
 	parts = append(parts, agent.Part{Source: srcMemLine, Text: j.texts.MemLine(others...)})
-	if line := j.frameLine(); line != "" {
+	if line := j.frameLine(filed); line != "" {
 		parts = append(parts, agent.Part{Source: srcFrameLine, Text: line})
 	}
 	return parts, nil
@@ -209,13 +211,17 @@ func (j *join) frames() []prompt.Frame {
 // frameLine is the line that follows the mem line while the session
 // stands in a todo: where it stands, and what a pop does. It is written
 // from the stack as it stands at this moment, and it carries the line of
-// every slide that concerns a todo still on the stack.
-func (j *join) frameLine() string {
+// every slide that concerns a todo still on the stack. Last it names ask,
+// the todo gnosh filed the person's message as ("" when it could not): if
+// the message asks for work that is not the todo's in hand, it is done now
+// in that todo, whose pop brings the session back (spec/DECISIONS.md item
+// 474).
+func (j *join) frameLine(ask string) string {
 	frames := j.frames()
 	if len(frames) == 0 {
 		return ""
 	}
-	return j.texts.FrameLine(frames, j.liveSlides())
+	return j.texts.FrameLineFor(frames, j.liveSlides(), ask)
 }
 
 // liveSlides lists the slides the model is still to be told of: those

@@ -266,10 +266,11 @@ func (f *Frame) Todo(task string, todos ...string) *Frame {
 // given after the task under it, leaving the frame you are in alone: work
 // found on the way that is not this todo's. Next from the root takes the
 // top-level todos in the order they were made, so it comes after what is
-// open now. Other work the user asks for now, while you stand in a todo,
-// is such a todo entered at once, mem.Later("…").Push(): the todo you
-// stand in stays open under it, mem keeps it as where you go on, and
-// popping the new one brings you back to it.
+// open now. A message the user types is a top-level todo already, which
+// gnosh files and names (asked-…): other work they ask for while you stand
+// in a todo is that todo, entered at once, mem.Frame("asked-…").Push(): the
+// todo you stand in stays open under it, mem keeps it as where you go on,
+// and popping the user's todo brings you back to it.
 func (m *Mem) Later(task string, todos ...string) *Frame {
 	return m.plan("", task, todos)
 }

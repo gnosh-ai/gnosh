@@ -407,10 +407,19 @@ line (`mem.md` §14.2) also carries, as a second system reminder after it
 [D]:
 
 ```
-You are in `fix-flaky/find-cause` "find why TestFlaky fails" (your stack: `fix-flaky`, then `fix-flaky/find-cause`): pop it with its result when it is done; everything until then is removed from your context when you pop it, what the user says included, so keep what matters as a thought. Other work the user asks for meanwhile is a todo at the top, not under this one: mem.Later("rename the port flag").Push(); its pop brings you back here.
+You are in `fix-flaky/find-cause` "find why TestFlaky fails": pop it with its result when done; the pop removes everything since you entered it from your context, the user's words too, so keep what matters as a thought. Under it on your stack, from the bottom: `fix-flaky` "fix the flaky test". If the message above asks for work that is not this todo's, it is the todo `asked-rename-port-flag`: unless they said when, do it now, mem.Frame("asked-rename-port-flag").Push(), and tell them what came of it; its pop brings you back here. A question answered in words, a go-ahead or a pause is no such work.
 ```
 
-- The stack in parentheses appears only when it holds more than one frame.
+- The todos under it appear only when the stack holds more than one frame.
+- Its last sentences name the todo gnosh filed the typed message as (an
+  ask, `asked-…`, item 435), to be entered at once when the message asks
+  for other work (item 474; Jae, 20 December 2026: "it should do what i
+  ask first, since i just asked it"). Until then the line said "Other work
+  the user asks for meanwhile is a todo at the top, not under this one:
+  mem.Later("rename the port flag").Push()", which made a second todo of a
+  message gnosh had filed already, and a model that left out the Push filed
+  it for later and went back to its work. With the message's todo on the
+  stack already, or none filed, the line does not name it.
 - After a slide that concerns a frame still on the stack, the slide's line
   (§8.6) is appended.
 - It is computed **as the prompt goes out**, whether it starts a turn or is

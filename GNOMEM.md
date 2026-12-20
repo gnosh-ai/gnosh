@@ -361,13 +361,15 @@ want left for later, it leaves open with `mem.Leave("why")`: the context is
 cut as a pop cuts it, the todo is held by nobody, and the reason stays on it
 as a thought; a pop records the todo done, and a drop records it given up.
 Work found on the way that is not this todo's goes to the top, from
-anywhere, with `mem.Later("…")`. Other work you ask for while the agent
-stands in a todo is such a todo entered at once, `mem.Later("…").Push()`
-(or one under the todo it belongs to, `mem.Frame("name").Todo("…").Push()`):
-it is not filed under the todo in hand, which stays open and held under it;
-mem keeps that todo as where the session goes on, the outline says `then
-back to` it, and the close of the new todo ends with "you are back in" it.
-The frame line of every prompt typed inside a todo says so.
+anywhere, with `mem.Later("…")`. A message you type is a todo of yours
+already, at the top: gnosh files it as you send it (`asked-…`). If it asks
+for other work while the agent stands in a todo, that todo is entered at
+once, `mem.Frame("asked-…").Push()`, unless you said when: it is not filed
+under the todo in hand, which stays open and held under it; mem keeps that
+todo as where the session goes on, the outline says `then back to` it, and
+the close of yours ends with "you are back in" it. The frame line of every
+prompt typed inside a todo names your message's todo and says so; a
+question answered in words, a go-ahead or a pause is no such work.
 
 A todo that was filed under one it is no part of is moved to the top, with
 the todos under it: `mem.Frame("fix-flaky/rename-port-flag").Top()`, or
