@@ -25,7 +25,7 @@ import (
 // goes in only with --replace, which is itself a change only the person
 // makes. trust and untrust are refused to gnosh's own shell tool, and the
 // permission engine asks about them in every mode, as about every change
-// to the inbox (spec/DECISIONS.md item 465).
+// to the inbox (spec/DECISIONS.md item 471).
 
 // trustedFile is the file, in the inbox's folder, of the names of the
 // machines the person trusts, one a line.

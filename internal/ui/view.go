@@ -995,7 +995,7 @@ func (s *session) statusLine(width int) string {
 		segs = append(segs, segment{name, th.Mode, 100})
 	}
 	// Beside it, what holds every change to the person's yes whatever the
-	// mode: the inbox hold (spec/DECISIONS.md item 465), the last to go
+	// mode: the inbox hold (spec/DECISIONS.md item 471), the last to go
 	// after the mode itself.
 	if v := oneLine(s.facts["inbox"]); v != "" {
 		segs = append(segs, segment{v, th.Mode, 99})

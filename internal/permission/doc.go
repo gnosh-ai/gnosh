@@ -590,7 +590,7 @@
 // known, and asks.
 //
 // Above the modes stands what a program holds every change to the
-// person's yes with, whatever the mode: the inbox hold of item 465, while
+// person's yes with, whatever the mode: the inbox hold of item 471, while
 // another machine's words are in the conversation and the person has not
 // typed since. OnlyReads tells the calls it lets run, from a short list
 // and not from what plan mode lets run (plan mode lets every quiet tool

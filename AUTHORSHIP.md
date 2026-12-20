@@ -1481,7 +1481,7 @@ Offered a separate lane that would only read:
 and to the design that followed, "yes". Set: messages told live, before the
 next request of the turn at work and in a turn of their own in an idle
 session, and the inbox hold, which puts every change to the person until
-they type, whatever the mode (`spec/DECISIONS.md` item 465). His: live
+they type, whatever the mode (`spec/DECISIONS.md` item 471). His: live
 delivery into the current session. The design (the coordinating session's,
 on his yes): safety from limiting what a message's words can make the
 session do, not from holding them back; the hold from the message's
@@ -1501,7 +1501,7 @@ guard taken out to see its test fail.
 
 Of the same design: the branch was audited by two sessions of its own,
 which said "not yet", and what they found was fixed on it
-(`spec/DECISIONS.md` item 465, its *Audited* part). His: live delivery into
+(`spec/DECISIONS.md` item 471, its *Audited* part). His: live delivery into
 the current session, and that it be secure. The auditors' and the
 coordinating session's (Claude, from the code and experiments on the
 devbox): each finding (the quiet tools passing as reads under the hold and
@@ -1523,7 +1523,7 @@ test fail.
 
 Of the same design again: two more audits of the branch said to ship it,
 with things to mend first, and they were mended on it (`spec/DECISIONS.md`
-item 465, its *Re-audited* part). His: that it be secure, and the sessions
+item 471, its *Re-audited* part). His: that it be secure, and the sessions
 his machines run in his home folder. The auditors' (Claude, from the code
 and experiments on the devbox): the places the list of credentials missed
 (doctl's token among them) and names in another letter case, the marks of
@@ -1601,6 +1601,85 @@ file that GNOSH_SCREEN names; the few rows a resize pushed into the
 scrollback while a lift was up drawn again so that the screen reads on, at
 the cost of their standing twice there; and the tests.
 
+On 19 December 2026, from his MacBook, of gnosh on a machine at home (the
+name of the work he had paused there is left out):
+
+> two things... on ssh studio, see latest prompts... i paused '[the work]' work but it's still spamming the prompt. but also, when i ask irrelevant questions, shouldn't that be in a new frame context that gets popped (with no result) at least when i continue with the previous task? or is there a better way to clear that from context?
+
+Set, by the second of the two things: a side question typed in the middle
+of other work leaves the model's view when the work goes on
+(`spec/DECISIONS.md` item 465). His: the design itself, a frame of its own
+for an irrelevant question, popped with no result, at the latest when he
+goes on with the task before it. Claude's own: that gnosh decides which
+exchange is such a question, with a side check, and never the model at
+work; what may be one at all (words alone, begun by his own message, every
+message of it answered, work in hand, nothing in it that gnosh tells the
+model only once); that it leaves before gnosh's own next prompt always, and
+before his next message when a second check says the message leaves it;
+that a doubt of either check changes nothing; the cut as an entry of a kind
+of its own in the session's file, at the end of the conversation, with no
+note and nothing told to the model; the line he is told; the wording of the
+two checks and their trial on invented exchanges; and the tests.
+
+Set, by the first of the two things: a message he put on hold waits for his
+word (`spec/DECISIONS.md` item 467). His: that work he paused must not go
+on, or keep being brought before him. Claude's own: the finding, read from
+the code and then tried on an invented order with a pause after it, that
+gnosh had no word for a pause, so that its own check found the paused
+message "not done" and sent the model back to it; reading "spamming" as
+that and as the session's own turns taking the work up again, since his
+machine's chat could not be looked at before the change was made; a pause
+as one more thing a message in progress waits on, the user, and kept with
+the session so that it holds when the pause is long out of sight; the check
+hearing his word for a message the turn did not touch, and taking nothing
+else from what it says of such a message; the away prompt and the wake
+line told of what waits on him; the line he is told and the mark in the
+task list; the wording, tried against the old on invented cases; and the
+tests.
+
+The same day, asked whether the two should go to GitHub and be released as
+the next version:
+
+> might be 0.15. but review and then do it
+
+Set: a review before the push, and the version left to the release script.
+Claude's own: what the review was (a code review; a reviewer playing
+devil's advocate on each text a model reads, and on how gnosh applies the
+answers; the tests against a real tmux and a real sshd, which the usual run
+skips) and what it changed: the two side checks worded shorter; a message
+that goes on with a side question judged as the first was, so that an
+instruction typed after one stays in the view; a hold that no turn of words
+alone can break, that the end of something that ran does not have judged,
+and that keeps his own words beside what the check found; a "done" said of
+a message the turn did not touch taken as a hold, and closing nothing; the
+person told when a hold ends in a turn that worked on something; and
+two clauses in the check, so that "the notes can wait" and "hold the merge
+until CI is green" are not read as a pause; and, from the code review, that
+only a prompt gnosh wrote itself takes a side question out unasked (not the
+output of his own `!command`, nor a skill), that nothing written after a
+side question leaves with it, that `/rewind` to before the cut brings it
+back, and that a loosely written answer of the check is read no more
+loosely than it was.
+
+On 20 December 2026, of item 466's strip, after gnosh 1.13.1:
+
+> Last login: Wed Dec  9 22:16:11 on ttys019 should be avail only when expanding the header bar. the header bar should have the gnosh logo, in color theme, animated occasionally... and also show datetime in local timezone, and also once expanded show the hebrew calendar too. and see the 'gno' repl, comment about that
+
+Set: gnosh's bar (`spec/DECISIONS.md` item 470). His: the strip as a header
+bar with gnosh's logo in its colours, animated now and then; the day and the
+time in the local zone; the Hebrew calendar and the last login when it is
+opened, and only then; and his comment in gno's REPL as the guide to the
+Hebrew date. Claude's own: opening the bar as the session starts; a glint
+over the wordmark as the animation, and when it runs; the machine's own zone,
+named; the order in which a narrow row gives up its parts; the day's own
+Hebrew day and month with the year counted with the missing years, rather
+than the REPL's day 165 years on; the REPL's own calendar package, judged by
+his rule on dependencies (unchanged since August 2021, read whole, pinned)
+and checked against the exact arithmetic; the last login from last(1) in
+login(1)'s words, tmux's panes passed over; the same day at the head of the
+whole screen's panel outside tmux; and the tests, with pictures of the bar
+taken through a terminal joined to the session.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude
@@ -1629,7 +1708,10 @@ above. Jae can overrule any of them.
 
 - No Charm libraries at all, and no third-party libraries beyond the Go
   team's `x/term` and `x/sys`: the terminal layer, the provider clients, the
-  Markdown renderer and the search tools are gnosh's own code.
+  Markdown renderer and the search tools are gnosh's own code. The one
+  exception since, the Hebrew calendar of gnosh's bar (`spec/DECISIONS.md`
+  item 470), is the package gno's own REPL takes its date from, small,
+  unchanged since 2021 and read whole.
 - An inline interface in the terminal's own scrollback instead of a
   full-screen one, so that selection and copy are the terminal's.
 - The split into a spec side and a build side (PROVENANCE.md), and the cut

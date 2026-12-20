@@ -105,6 +105,12 @@ func (s *session) openPanel() bool {
 		s.notice(agent.LevelWarning, "The side panel could not be opened: "+err.Error())
 		return false
 	}
+	// (The last login, which the panel's head says, as the bar's card does
+	// in tmux: asked once, as it opens.)
+	s.panelLogin = ""
+	if s.loginOf != nil {
+		s.panelLogin = s.loginOf()
+	}
 	s.panel, s.r = p, p
 	s.termCols, s.rows = cols, rows
 	left, _ := p.Size()
@@ -142,11 +148,26 @@ func (s *session) scrollPanel(rows int) {
 	}
 }
 
-// panelLines are what the panel shows, from its top: the session's
-// artifacts, then the files it changed. width is the room for text.
+// panelLines are what the panel shows, from its top: the day, as gnosh's
+// bar opened says it in tmux (sidecard.go), then the session's artifacts,
+// then the files it changed. width is the room for text.
 func (s *session) panelLines(width int) []string {
-	lines, _ := sideLines(&s.th, s.m, s.cwd, s.home, s.deliv, s.changed, width, panelDeliverables, panelFiles)
-	return lines
+	st := newSideStyle(&s.th)
+	var lines []string
+	for i, l := range dayLines(s.now(), s.panelLogin) {
+		for j, row := range wrap(s.m, l, width, "", "  ") {
+			switch {
+			case i == 0 && j == 0:
+				lines = append(lines, st.name.Render(row))
+			case i == 1:
+				lines = append(lines, st.gold.Render(row))
+			default:
+				lines = append(lines, st.quiet.Render(row))
+			}
+		}
+	}
+	side, _ := sideLines(&s.th, s.m, s.cwd, s.home, s.deliv, s.changed, width, panelDeliverables, panelFiles)
+	return append(append(lines, ""), side...)
 }
 
 // chunks cuts text into pieces of at most n characters.

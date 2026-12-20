@@ -333,6 +333,11 @@ func (j *join) wakeTurn(info agent.LineInfo) string {
 		j.mu.Unlock()
 	}
 	j.setFence(f, asks)
+	if j.heldAll(asks) {
+		// All the work it was set for waits on the person: the news is taken
+		// in, and the work is not gone on with (asks.go, held).
+		return j.texts.WakeLineHeld(f.Why, f.Roots)
+	}
 	return j.texts.WakeLine(f.Why, f.Roots)
 }
 

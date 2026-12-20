@@ -35,6 +35,10 @@ import (
 // be (Jae, 15 December 2026, of a session that rested so after a question
 // of his: "i saw nothing in the UX"). A reply that told him that the work
 // went on is another matter: its turn goes on (internal/memjoin/goeson.go).
+// And what the person put on hold is not the session's to go on with: the
+// prompt names the messages of theirs that wait on them as what to leave
+// alone (awayHeld; Jae, 19 December 2026, of work he had paused: "it's
+// still spamming the prompt"; spec/DECISIONS.md item 467).
 
 // How the session's own work rests.
 const (
@@ -151,7 +155,7 @@ func (l *live) awayStart() {
 	if rest {
 		return
 	}
-	id, err := a.Submit(agent.Prompt{Text: l.texts.Away(l.awayAsks()...), Hidden: true, Own: true, Source: SourceAway, Notice: awayNotice})
+	id, err := a.Submit(agent.Prompt{Text: l.texts.AwayWith(l.awayAsks(), l.awayHeld()), Hidden: true, Own: true, Source: SourceAway, Notice: awayNotice})
 	if err != nil {
 		return
 	}
@@ -244,6 +248,19 @@ func (l *live) awayTurnEnded(res agent.TurnResult) {
 	default:
 		l.away.idle = 0
 	}
+}
+
+// awayHeld lists the person's messages that the features have the session's
+// own work leave alone, since they wait on the person
+// (Contribution.AwayHeld).
+func (l *live) awayHeld() []prompt.Ask {
+	var out []prompt.Ask
+	for _, c := range l.contribs {
+		if c.c.AwayHeld != nil {
+			out = append(out, c.c.AwayHeld()...)
+		}
+	}
+	return out
 }
 
 // awayAsks lists the person's messages that the features have the

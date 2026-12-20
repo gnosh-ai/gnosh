@@ -66,6 +66,7 @@ type join struct {
 	asks   askState
 	wakes  wakeState
 	probes probeState
+	aside  asideState
 }
 
 // session is Feature.Session: it is called once for every session, when
@@ -144,6 +145,7 @@ func (p *process) session(ctx context.Context, s *app.Session) (*app.Contributio
 			c.RepeatKey = j.repeatKey
 			c.RepeatNudge = j.repeatNudge
 			c.AwayAsks = j.awayAsks
+			c.AwayHeld = j.awayHeld
 		}
 	}
 	p.add(j)

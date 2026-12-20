@@ -353,7 +353,10 @@ func TestAwayRestsAsBeforeWhileAnAskWaitsOnThePerson(t *testing.T) {
 	}
 	reqs := w.script.requests()
 	if len(reqs) > 1 {
-		hasNot(t, "the prompt of the session's own work", lastUser(t, reqs[1]), "their open asks first", order)
+		// It is not given as work to take, and is named as what waits on the
+		// person, to be left alone (spec/DECISIONS.md item 467).
+		hasNot(t, "the prompt of the session's own work", lastUser(t, reqs[1]), "their open asks first")
+		has(t, "the prompt of the session's own work", lastUser(t, reqs[1]), "Leave alone what the user put on hold, or what waits for their answer: `", "\""+order+"\"")
 	}
 }
 

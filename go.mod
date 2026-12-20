@@ -3,6 +3,7 @@ module github.com/gnosh-ai/gnosh
 go 1.27
 
 require (
+	github.com/bendory/conway-hebrew-calendar v0.0.0-20210829020739-dcc34210ce9b
 	github.com/gnolang/gno v1.5.1-0.20260928125126-5cdbc25fcde0
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/mod v0.42.0

@@ -36,7 +36,7 @@ var holdLookups = map[string]bool{
 
 // OnlyReads reports whether a call only looks, for a check above the
 // permission modes, which no mode and no rule passes: the inbox hold
-// (spec/DECISIONS.md item 465), while another machine's words are in the
+// (spec/DECISIONS.md item 471), while another machine's words are in the
 // conversation and the person has not typed since. A call that only looks
 // runs then as the session's mode lets it; any other asks the person,
 // whatever the mode, bypassPermissions included.

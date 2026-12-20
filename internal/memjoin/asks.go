@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -61,6 +62,9 @@ const (
 	// maxChecked is the most asks one check judges; the rest wait for the
 	// next.
 	maxChecked = 8
+	// maxHeldWords is how many characters the session keeps of the words
+	// that put an ask on hold.
+	maxHeldWords = 200
 	// maxAskKept is how many characters of a message the session keeps
 	// with its ask.
 	maxAskKept = 4000
@@ -88,6 +92,15 @@ type askRecord struct {
 	// something: the news that something the session ran beside it has
 	// ended makes it due again.
 	Waits bool `json:"waits,omitempty"`
+	// On is what it waits on while it waits: the first word of a thing the
+	// session ran beside its work, or "user", for an answer of theirs or
+	// their word to go on with what they put on hold (held).
+	On string `json:"on,omitempty"`
+	// Word is, of an ask found waiting on the person in a turn they typed
+	// in, what else they typed in that turn: the pause, when it is theirs.
+	// A later check is shown it with what was found, until a turn that did
+	// something finds the ask waiting anew.
+	Word string `json:"word,omitempty"`
 	// Found is what the check last found of it while it is open.
 	Found string `json:"found,omitempty"`
 	// Closed says a call of this session's closed or dropped it since the
@@ -103,6 +116,17 @@ type askRecord struct {
 // something, and it is not set aside.
 func (r askRecord) pressed() bool {
 	return !r.Waits && r.Tries < maxTries
+}
+
+// onUser is what an ask that waits on the person waits on.
+const onUser = "user"
+
+// held reports whether the ask waits on the person: they put it on hold, or
+// the agent asked them something. Nothing gnosh starts by itself goes on
+// with it, and it stays so until their words or the agent's work on it show
+// otherwise (spec/DECISIONS.md item 467).
+func (r askRecord) held() bool {
+	return r.Waits && r.On == onUser
 }
 
 // when is when the person typed it, as a line says it.
@@ -291,6 +315,48 @@ func (j *join) awayAsks() []prompt.Ask {
 	return out
 }
 
+// awayHeld is Contribution.AwayHeld: the person's messages that wait on
+// them, oldest first, which the session's own work is told to leave alone.
+func (j *join) awayHeld() []prompt.Ask {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	var out []prompt.Ask
+	for _, r := range j.asks.open {
+		if r.held() {
+			out = append(out, r.line())
+		}
+	}
+	return out
+}
+
+// heldWords is what the person typed in the turn that put an ask on hold,
+// as the session keeps it: the turn's messages but the ask's own.
+func heldWords(asked []string, own string) string {
+	var rest []string
+	for _, words := range asked {
+		if words = strings.TrimSpace(words); words != "" && clipText(words, maxAskKept) != own {
+			rest = append(rest, words)
+		}
+	}
+	return oneLineClip(strings.Join(rest, " / "), maxHeldWords)
+}
+
+// heldAll reports whether every one of the asks named waits on the person,
+// and there is one.
+func (j *join) heldAll(names []string) bool {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if len(names) == 0 {
+		return false
+	}
+	for _, name := range names {
+		if !slices.ContainsFunc(j.asks.open, func(r askRecord) bool { return r.Name == name && r.held() }) {
+			return false
+		}
+	}
+	return true
+}
+
 // markAsks makes the asks that match due, as a turn that touches them
 // begins.
 func (j *join) markAsks(match func(r *askRecord) bool) {
@@ -313,7 +379,11 @@ func (j *join) asksOfTurn(source string) {
 	case app.SourceAway:
 		j.markAsks(func(r *askRecord) bool { return r.pressed() })
 	case app.SourceTaskNotification:
-		j.markAsks(func(r *askRecord) bool { return r.Waits })
+		// (Not one that waits on the person: what they put on hold ends at
+		// their word, which they type, and never at the end of something
+		// that ran. Judged here, one slip of the check would send the
+		// agent back to paused work in a turn told to do no more on it.)
+		j.markAsks(func(r *askRecord) bool { return r.Waits && !r.held() })
 	}
 }
 
@@ -357,9 +427,12 @@ func (j *join) asksDriver() agent.Driver {
 }
 
 // askJudged is an ask the check judges, with where mem says it stands.
+// heard says the turn did not touch it: the check is shown it only so that
+// the person's word, typed in this turn, can put it on hold.
 type askJudged struct {
 	rec   askRecord
 	state gnovm.AskState
+	heard bool
 }
 
 // asksDecide checks, as a turn would end, every ask the turn touched, in
@@ -380,6 +453,18 @@ func (j *join) asksDecide(ctx context.Context, te agent.TurnEnd) (agent.Verdict,
 	for _, r := range j.asks.open {
 		if r.Due && len(due) < maxChecked {
 			due = append(due, r)
+		}
+	}
+	// What the person typed in this turn may be about any message of
+	// theirs: "pause that for now". The pressed ones the turn did not touch
+	// are shown to the check too, oldest first, and are heard for that word
+	// alone (applyVerdicts).
+	var heard []askRecord
+	if j.turn.typed && len(due) > 0 {
+		for _, r := range j.asks.open {
+			if !r.Due && r.pressed() && len(due)+len(heard) < maxChecked {
+				heard = append(heard, r)
+			}
 		}
 	}
 	held := j.turn.word.held
@@ -405,11 +490,12 @@ func (j *join) asksDecide(ctx context.Context, te agent.TurnEnd) (agent.Verdict,
 		j.checkNotRun(due, err)
 		return end, nil
 	}
-	names := make([]string, len(due))
-	for i, r := range due {
+	all := append(slices.Clone(due), heard...)
+	names := make([]string, len(all))
+	for i, r := range all {
 		names[i] = r.Name
 	}
-	states, err := client.AskStates(ctx, j.project, j.id, names, true)
+	states, err := client.AskStates(ctx, j.project, j.id, names[:len(due)], true)
 	if err != nil {
 		if ctx.Err() != nil {
 			return agent.Verdict{}, ctx.Err()
@@ -417,14 +503,35 @@ func (j *join) asksDecide(ctx context.Context, te agent.TurnEnd) (agent.Verdict,
 		j.checkNotRun(due, err)
 		return end, nil
 	}
+	if len(heard) > 0 {
+		// The messages the turn did not touch are shown for the person's
+		// word alone: where they stand is read, and nothing of mem's text.
+		// Unread, the turn's own are judged without them.
+		more, err := client.AskStates(ctx, j.project, j.id, names[len(due):], false)
+		switch {
+		case err == nil && len(more) == len(heard):
+			states = append(states, more...)
+		case ctx.Err() != nil:
+			return agent.Verdict{}, ctx.Err()
+		default:
+			all = all[:len(due)]
+		}
+	}
 	var judged []askJudged
 	var gone []string
-	for i, r := range due {
+	touched := false
+	for i, r := range all {
 		if s := states[i]; keepOpen(r, s) {
-			judged = append(judged, askJudged{rec: r, state: s})
+			judged = append(judged, askJudged{rec: r, state: s, heard: i >= len(due)})
+			touched = touched || i < len(due)
 		} else {
 			gone = append(gone, r.Name)
 		}
+	}
+	if !touched {
+		// None of the turn's own is left to judge: nothing is asked for the
+		// sake of the others.
+		judged = nil
 	}
 	j.updateAsks(gone, nil)
 	if len(judged) == 0 {
@@ -443,8 +550,14 @@ func (j *join) asksDecide(ctx context.Context, te agent.TurnEnd) (agent.Verdict,
 	}
 	// What the conversation shows done is not done while a check on the
 	// world fails (checks.go).
+	// (Not for a message the turn did not touch: its "done" closes
+	// nothing, so nothing is run to hold it against.)
+	untouched := map[string]bool{}
+	for _, x := range judged {
+		untouched[x.rec.Name] = x.heard
+	}
 	for name, v := range verdicts {
-		if v.verdict == verdictDone {
+		if v.verdict == verdictDone && !untouched[name] {
 			if why := j.probesOfAsk(ctx, name); why != "" {
 				verdicts[name] = askVerdict{verdict: verdictNotDone, reason: why}
 			}
@@ -453,7 +566,13 @@ func (j *join) asksDecide(ctx context.Context, te agent.TurnEnd) (agent.Verdict,
 	how := j.wordOf(a, te.Text, words)
 	v := j.applyVerdicts(ctx, client, a, judged, verdicts, how == wordHeld)
 	if v.Action == agent.End {
-		return j.holdToWord(how, words), nil
+		v = j.holdToWord(how, words)
+		if v.Action == agent.End {
+			// The turn ends here: was it a side question, beside the work
+			// (aside.go)?
+			j.asideFound(ctx, a, te, judged, verdicts)
+		}
+		return v, nil
 	}
 	if how == wordHeld {
 		j.wentOn()
@@ -501,6 +620,17 @@ func (j *join) checkAsks(ctx context.Context, a *agent.Agent, judged []askJudged
 	shown := make([]prompt.AskShown, len(judged))
 	for i, x := range judged {
 		shown[i] = prompt.AskShown{Name: x.rec.Name, Words: x.rec.Words, When: x.rec.when(), Mem: x.state.Show, Blind: blind}
+		if x.heard {
+			// Shown for the person's word alone: what mem holds of it is
+			// not what is asked.
+			shown[i].Mem = ""
+		}
+		if x.rec.held() {
+			shown[i].Waiting = reasonOr(strings.TrimPrefix(x.rec.Found, "in progress: "), "it was found waiting on the user")
+			if x.rec.Word != "" {
+				shown[i].Waiting += " (their words then: " + strconv.Quote(x.rec.Word) + ")"
+			}
+		}
 		if !blind {
 			s := sightSince(events, x.rec.Words)
 			shown[i].Pictures, shown[i].PicturesAfter = s.pictures, s.after
@@ -531,6 +661,17 @@ func (j *join) checkAsks(ctx context.Context, a *agent.Agent, judged []askJudged
 type askVerdict struct {
 	verdict string
 	reason  string
+	// on is what an ask in progress waits on: onUser, or the first word of
+	// a thing that runs beside the conversation.
+	on string
+}
+
+// holds reports whether the verdict, of a message the turn did not touch,
+// puts it on hold: the person's word that it is to wait, or a "done" or an
+// "answered", which of such a message is their word that it is no longer
+// wanted, or a slip.
+func (v askVerdict) holds() bool {
+	return v.verdict == verdictWaits && v.on == onUser || v.verdict == verdictDone || v.verdict == verdictAnswered
 }
 
 // readVerdicts reads the check's answer. An entry is matched to its ask by
@@ -561,19 +702,74 @@ func readVerdicts(text string, judged []askJudged, beside []string) (map[string]
 		entries = []entry{v.entry}
 	}
 	out := map[string]askVerdict{}
+	// An entry that names an ask exactly is that ask's. The others are
+	// matched by their place, among the turn's own asks alone and only when
+	// there is one such entry for each of those: a small model copies a
+	// name loosely. An entry so matched never takes an ask that has an
+	// entry of its own. A message the turn did not touch, shown for the
+	// person's word alone (heard), is matched by its exact name or not at
+	// all: a verdict that put the wrong one on hold would be worse than
+	// none.
+	named, heard := map[string]bool{}, map[string]bool{}
+	var own []string
+	for _, x := range judged {
+		if x.heard {
+			heard[x.rec.Name] = true
+		} else {
+			own = append(own, x.rec.Name)
+		}
+	}
+	var rest []int
+	for i, e := range entries {
+		name := strings.Trim(strings.TrimSpace(e.Name), "`\"'")
+		if slices.ContainsFunc(judged, func(x askJudged) bool { return x.rec.Name == name }) {
+			named[name] = true
+		}
+		if !heard[name] {
+			rest = append(rest, i)
+		}
+	}
+	place := map[int]string{}
+	switch {
+	case len(rest) == len(own):
+		for k, i := range rest {
+			place[i] = own[k]
+		}
+	case len(entries) == len(judged):
+		// One entry for each ask shown, in the order shown.
+		for i := range entries {
+			if !judged[i].heard {
+				place[i] = judged[i].rec.Name
+			}
+		}
+	}
 	for i, e := range entries {
 		word := verdictWord(e.Verdict)
+		if word == "" && heldVerdict(e.Verdict) {
+			// "on hold", "paused": in progress, waiting on the user, whatever
+			// it names beside that. A pause is the person's, and read as a
+			// wait on something that runs, the work would go on by itself
+			// when that ends.
+			word = verdictWaits
+			e.WaitsOn = onUser
+		}
 		if word == "" {
 			continue
 		}
 		name := strings.Trim(strings.TrimSpace(e.Name), "`\"'")
-		if !slices.ContainsFunc(judged, func(x askJudged) bool { return x.rec.Name == name }) {
-			if len(entries) != len(judged) {
+		if !named[name] {
+			at, ok := place[i]
+			if !ok || named[at] {
 				continue
 			}
-			name = judged[i].rec.Name
+			name = at
 		}
 		v := askVerdict{verdict: word, reason: strings.TrimSpace(e.Reason)}
+		if word == verdictWaits {
+			if v.on = firstWord(e.WaitsOn); waitsOnUser(e.WaitsOn) {
+				v.on = onUser
+			}
+		}
 		if word == verdictWaits && !waitsOnSomething(e.WaitsOn, beside) {
 			v = askVerdict{verdict: verdictNotDone, reason: waitsOnNothing + strings.TrimRight(v.reason, ". ") + ")"}
 		}
@@ -609,9 +805,10 @@ const waitsOnNothing = "it is not waiting on anything: nothing running beside th
 // waits on is there: the user, or a thing on the list of what runs beside
 // the conversation, by its first word.
 func waitsOnSomething(on string, beside []string) bool {
-	switch strings.ToLower(strings.Trim(strings.TrimSpace(on), "`\"'.")) {
-	case "user", "the user", "you":
+	if waitsOnUser(on) {
 		return true
+	}
+	switch strings.ToLower(strings.Trim(strings.TrimSpace(on), "`\"'.")) {
 	case "", "none", "nothing", "null":
 		return false
 	}
@@ -620,6 +817,27 @@ func waitsOnSomething(on string, beside []string) bool {
 		if first != "" && strings.EqualFold(first, firstWord(b)) {
 			return true
 		}
+	}
+	return false
+}
+
+// waitsOnUser reports whether what the check says an ask in progress waits
+// on is the person.
+func waitsOnUser(on string) bool {
+	// A small model writes it loosely: "the user's word", "user (paused)",
+	// "User: their go-ahead". The first word decides, after "the".
+	words := strings.FieldsFunc(strings.ToLower(on), func(r rune) bool {
+		return r == ' ' || r == '\t' || r == '\n' || strings.ContainsRune("`\"'’.,:;()[]", r)
+	})
+	if len(words) > 0 && words[0] == "the" {
+		words = words[1:]
+	}
+	if len(words) == 0 {
+		return false
+	}
+	switch words[0] {
+	case "user", "users", "you":
+		return true
 	}
 	return false
 }
@@ -640,6 +858,29 @@ func verdictWord(s string) string {
 	return ""
 }
 
+// heldVerdict reports whether a verdict that is none of the four is one of
+// the few phrases that say the message is on hold or waits on the user:
+// "on hold", "paused", "in progress (on hold)", "waiting on the user". It
+// is read as in progress, waiting on the user. Only the whole verdict
+// counts: "done (it had been paused)" and "not done, no longer on hold"
+// are no verdict at all, as before.
+func heldVerdict(s string) bool {
+	words := strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
+		return r == ' ' || r == '_' || r == '-' || strings.ContainsRune("`\"'’.,:;()[]", r)
+	})
+	switch strings.Join(words, " ") {
+	case "on hold", "paused", "held", "hold",
+		"waiting on the user", "waiting on user", "waits on the user", "waits on user",
+		"waiting for the user", "waiting for user", "waits for the user", "waits for user",
+		"in progress on hold", "in progress paused", "in progress held",
+		"in progress waiting on the user", "in progress waits on the user",
+		"on hold waiting on the user", "paused waiting on the user",
+		"paused by the user", "on hold by the user":
+		return true
+	}
+	return false
+}
+
 // applyVerdicts does what the check found. An answered ask is closed with
 // no line, and a done one with a line that says what shows it, both as
 // gnosh's own input; mem refuses while the agent stands in it or todos
@@ -658,12 +899,16 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 		missing []prompt.AskMissing
 		lines   []string
 		stuck   []string
+		waiting []string
+		kept    []string // the asks a turn of words alone left on hold
 		closed  []string
 		changed []askRecord
 		wrote   bool
 	)
 	j.mu.Lock()
 	back, told := maps.Clone(j.turn.asksBack), maps.Clone(j.asks.told)
+	calls, typed := j.turn.calls, j.turn.typed
+	asked := slices.Clone(j.turn.asked)
 	j.mu.Unlock()
 	if back == nil {
 		back = map[string]int{}
@@ -678,6 +923,33 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 		}
 		r, open := x.rec, x.state.Status == ""
 		words := oneLineClip(r.Words, 120)
+		if x.heard {
+			// The turn did not touch it: only the person's word that it is
+			// to wait is taken from the check. A "done" or an "answered" of
+			// such a message is a word of theirs too ("stop that, I don't
+			// need it"), or a slip: either way it is put on hold and they
+			// are told, which closes nothing and lets nothing go on with it.
+			// A "not done" changes nothing.
+			if open && v.holds() {
+				r.Waits, r.On, r.Found, r.Word = true, onUser, "in progress: "+v.reason, heldWords(asked, r.Words)
+				changed = append(changed, r)
+				waiting = append(waiting, fmt.Sprintf("Waiting on you: %q (`%s`): %s. Nothing goes on with it by itself until you say so.", words, r.Name, reasonOr(v.reason, "the check found it waiting on you")))
+			}
+			continue
+		}
+		wasHeld := r.held()
+		if wasHeld && calls == 0 && v.verdict != verdictAnswered && v.verdict != verdictDone {
+			// A turn of words alone did nothing on it, so it stays on hold
+			// whatever the check makes of it: a slip here would send the
+			// agent back to paused work in the middle of a question. If
+			// the person said to go on, their own message is not done and
+			// sends the agent to the work; the check after that work
+			// judges this one.
+			r.Due = goesOn
+			kept = append(kept, r.Name)
+			changed = append(changed, r)
+			continue
+		}
 		switch v.verdict {
 		case verdictAnswered, verdictDone:
 			if open {
@@ -686,7 +958,7 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 					result = "answered: " + v.reason
 				}
 				if err := client.AskClose(ctx, j.project, r.Name, result); err != nil {
-					r.Due, r.Closed, r.Waits, r.Found = false, false, false, ""
+					r.Due, r.Closed, r.Waits, r.On, r.Word, r.Found = false, false, false, "", "", ""
 					changed = append(changed, r)
 					continue
 				}
@@ -701,14 +973,43 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 			if !open {
 				wrote = j.reopenAsk(ctx, client, x, "in progress: "+v.reason) || wrote
 			}
-			r.Due, r.Closed, r.Waits, r.Found = goesOn, false, true, "in progress: "+v.reason
+			if v.on == onUser && !wasHeld && !typed {
+				// Found on hold in a turn the person did not type in: no
+				// reply of that turn tells them, so a line does.
+				waiting = append(waiting, fmt.Sprintf("Waiting on you: %q (`%s`): %s. Nothing goes on with it by itself until you say so.", words, r.Name, reasonOr(v.reason, "the check found it waiting on you")))
+			}
+			if wasHeld && v.on != onUser {
+				// It was on hold, and now waits on a thing that runs: they
+				// are told, as of any hold that ends.
+				waiting = append(waiting, fmt.Sprintf("No longer waiting on you: %q (`%s`): it waits on %s (%s).", words, r.Name, v.on, reasonOr(v.reason, "the check found it so")))
+			}
+			// The words kept with it are those of the turn that first found
+			// it waiting on them. Found so again after work was done, what
+			// the check now says of it stands alone: the cause may be a new
+			// one, a question of the agent's after they said to go on.
+			r.Word = ""
+			if v.on == onUser && !wasHeld && typed {
+				r.Word = heldWords(asked, r.Words)
+			}
+			r.Due, r.Closed, r.Waits, r.On, r.Found = goesOn, false, true, v.on, "in progress: "+v.reason
 			delete(back, r.Name)
 			changed = append(changed, r)
 		case verdictNotDone:
 			if !open {
 				wrote = j.reopenAsk(ctx, client, x, v.reason) || wrote
 			}
-			r.Closed, r.Waits, r.Found = false, false, "not done: "+v.reason
+			r.Closed, r.Waits, r.On, r.Word, r.Found = false, false, "", "", "not done: "+v.reason
+			if wasHeld {
+				// It was on hold, and the turn did something: it waits on
+				// the person no more. That alone sends nobody back and
+				// counts no try: their word to go on is a message of its
+				// own, which does. They are told, so that a check that got
+				// it wrong is theirs to see.
+				r.Due = goesOn
+				waiting = append(waiting, fmt.Sprintf("No longer waiting on you: %q (`%s`): %s.", words, r.Name, reasonOr(v.reason, "the check found it not done")))
+				changed = append(changed, r)
+				continue
+			}
 			if !goesOn {
 				r.Tries++
 			}
@@ -734,6 +1035,16 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 	// The person typed meanwhile: their prompt comes first, and the asks
 	// not done are checked again as its turn ends.
 	sendBack := len(missing) > 0 && !typedWaiting(a)
+	if sendBack {
+		// The turn goes on, to the work of a message that is not done:
+		// the asks left on hold are judged again as it ends, with what
+		// it then did.
+		for i := range changed {
+			if slices.Contains(kept, changed[i].Name) {
+				changed[i].Due = true
+			}
+		}
+	}
 	j.mu.Lock()
 	if sendBack {
 		for _, m := range missing {
@@ -750,6 +1061,9 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 	j.keepAsks()
 	j.show()
 	for _, line := range lines {
+		j.tell(agent.LevelInfo, "mem", line)
+	}
+	for _, line := range waiting {
 		j.tell(agent.LevelInfo, "mem", line)
 	}
 	for _, line := range stuck {
@@ -824,9 +1138,24 @@ func shownAsks(open []askRecord, listed []string) []string {
 		if r.Due || slices.ContainsFunc(listed, func(n string) bool { return n == r.Name || strings.HasPrefix(n, r.Name+"/") }) {
 			continue
 		}
+		if r.held() {
+			// On hold at their word, or for their answer: the line says
+			// whose move it is.
+			out = append(out, oneLineClip(r.Words, 100)+" (waits on you)")
+			continue
+		}
 		out = append(out, oneLineClip(r.Words, 120))
 	}
 	return out
+}
+
+// reasonOr is a reason of the check as a line says it: without the period at
+// its end, and none when the check gave no reason.
+func reasonOr(reason, none string) string {
+	if reason = strings.TrimRight(strings.TrimSpace(reason), ". "); reason == "" {
+		return none
+	}
+	return reason
 }
 
 // oneLineClip is s on one line, cut to max characters.

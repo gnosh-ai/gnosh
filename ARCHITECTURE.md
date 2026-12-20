@@ -40,7 +40,7 @@ on disk. It is written in Go, from scratch (see PROVENANCE.md).
 | `internal/core` | The shared vocabulary: messages and blocks, provider and tool interfaces, stream events, errors. Standard library only. |
 | `internal/llm` | Model services: the OpenAI-compatible chat-completions wire format, llama.cpp's extras, Anthropic's messages format. HTTP and server-sent events on `net/http`. Time limits. No retries (the loop decides those). |
 | `internal/agent` | The loop: send, stream, ask the gate, run tools, feed results back, repeat. It imports only `internal/core`; the model, the tools, the log, the gate, the moments and the turn-end drivers are ports. |
-| `internal/transcript` | Sessions as append-only JSONL files, and the view the model is sent: rewinds, summaries, the frame rule, the slide, repair. `CONFORMANCE.md` ties it to `spec/gnosh/frames.md`. |
+| `internal/transcript` | Sessions as append-only JSONL files, and the view the model is sent: rewinds, summaries, the frame rule, the slide, asides, repair. `CONFORMANCE.md` ties it to `spec/gnosh/frames.md`. |
 | `internal/permission` | The decision engine: modes, rules, its own reader of shell command lines, path rules, the read-only command table, protected paths. |
 | `internal/hooks` | Hook events and their protocol, strict configuration, failing closed. |
 | `internal/config`, `internal/trust` | `gnosh.json` (JSON with comments: Claude Code's `permissions`, `hooks` and `env`, and gnosh's own `providers`, `models`, `hosts` and `options` beside them), the state file, `doctor`; the folder-trust record and what an untrusted folder may still do. |

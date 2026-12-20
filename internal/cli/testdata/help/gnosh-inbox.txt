@@ -9,7 +9,7 @@ gnosh inbox
   next request of the turn that runs, or in a turn of its own the message
   starts when the session is idle. Until you type, every change the session
   makes asks you first, whatever the permission mode, and where nobody can
-  answer it is refused: the inbox hold (spec/DECISIONS.md items 456 and 465).
+  answer it is refused: the inbox hold (spec/DECISIONS.md items 456 and 471).
   send <host> sends one, the words after the host or else standard input: text
   of 16 KiB at most, with no control characters but line ends and tabs, and
   none drawn as nothing. It goes over ssh to the host as your ssh config names

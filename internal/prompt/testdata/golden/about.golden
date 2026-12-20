@@ -16,7 +16,7 @@ gnosh, the whole. gnosh is a harness: a program in the terminal that stands betw
 - **The session's file** keeps everything and only grows. What the model is sent is a view worked out from it for each request.
 - **mem** holds the model's plan, thoughts, facts and rules, written in Gno and kept on disk for each project. A todo is a frame: while it is open its work is in the model's context, and once it is finished only its result is.
 - **What may run** is decided by gnosh's own code, not by the model: permission rules and modes, hooks, a sandbox.
-- **The screen** is drawn in the terminal's own scrollback. In tmux a strip above it shows the session's deliverables at the top right, and drops down into a list of them (`/panel`).
+- **The screen** is drawn in the terminal's own scrollback. In tmux a bar above it holds the deliverables, the time, the Hebrew date and the last login (`/panel`).
 
 Settings are in `~/.config/gnosh/gnosh.json`, sessions and mem under `~/.local/share/gnosh`, a project's own part in its `.gnosh/` folder. The source is https://github.com/gnosh-ai/gnosh: ARCHITECTURE.md lists the packages, and `spec/` says what each part does and why.
 
@@ -50,7 +50,7 @@ gnosh, the whole. gnosh is a harness: a program in the terminal that stands betw
 - **The session's file** keeps everything and only grows. What the model is sent is a view worked out from it for each request.
 - **mem** holds the model's plan, thoughts, facts and rules, written in Gno and kept on disk for each project. A todo is a frame: while it is open its work is in the model's context, and once it is finished only its result is.
 - **What may run** is decided by gnosh's own code, not by the model: permission rules and modes, hooks, a sandbox.
-- **The screen** is drawn in the terminal's own scrollback. In tmux a strip above it shows the session's deliverables at the top right, and drops down into a list of them (`/panel`).
+- **The screen** is drawn in the terminal's own scrollback. In tmux a bar above it holds the deliverables, the time, the Hebrew date and the last login (`/panel`).
 
 Settings are in `~/.config/gnosh/gnosh.json`, sessions and mem under `~/.local/share/gnosh`, a project's own part in its `.gnosh/` folder. The source is https://github.com/gnosh-ai/gnosh: ARCHITECTURE.md lists the packages, and `spec/` says what each part does and why.
 
@@ -97,6 +97,7 @@ Frames and the context. The model's context is a call stack. Entering a todo pus
 - **Nothing is deleted.** The session's file keeps it all, the user still sees it, and changes to files stay.
 - **What should outlive a pop** is kept as a thought, `mem.Think("…")`. The prompt being answered is never cut. What the user said in earlier turns inside the frame goes with it, but every message of theirs is also in mem.
 - **When the window fills first**, gnosh slides instead of summarizing: the oldest rounds leave, first those before the first frame, then the lower frames, last the oldest of the todo in hand. mem still has their plan, results and thoughts. A summary is made only when nothing can slide, or when the user types `/compact`.
+- **A side question** typed in the middle of work, which a check finds beside that work, leaves the model's view when the work goes on, with its answer. `/btw` asks one that never enters it.
 - **What it costs.** A pop cuts the end of the conversation, so a model server keeps what it read before that, and the next reply starts soon. A slide cuts near the start, so the server reads what follows again: minutes, for a long conversation on the user's own machine. A todo left open for days keeps growing until it slides. Finishing todos is what keeps replies quick.
 
 The list above the prompt shows the todos, and the status line how full the context is. `/context` says what fills it.
@@ -113,13 +114,13 @@ Sessions. A session is one conversation, kept in one file that only grows: `~/.l
 - **The model server** keeps what it has read of a conversation in its own memory. Started again, it has lost that, and the conversation is read to it once more: by gnosh while the session sits idle when it can, else with the next prompt.
 
 === the page about-own-work ===
-What gnosh does with nobody typing. A turn ends when a reply calls no tool. What starts work without a new prompt, or keeps it going:
+What gnosh does with nobody typing. A turn ends when a reply calls no tool. What starts work with no new prompt, or keeps it going:
 
-- **While the user is away** (the option `awayAfter`, in seconds; off unless set). After that long with no key pressed, and never sooner than five minutes after a turn of the user's, the session gives itself work: their open messages first, then the most pressing todo. It does nothing that reaches other people or cannot be undone. The user's next prompt stops it at once. When it finds nothing to do it rests longer each time: 5 times the option's wait, then 15, then 25. The line above the prompt says when it goes on by itself.
+- **While the user is away** (the option `awayAfter`, in seconds; off unless set). After that long with no key pressed, and never sooner than five minutes after a turn of the user's, the session gives itself work: their open messages first, then the most pressing todo, never what is on hold. It does nothing that reaches other people or cannot be undone. Their next prompt stops it at once. Finding nothing to do, it rests longer each time: 5 times the option's wait, then 15, then 25. The line above the prompt says when it goes on by itself.
 - **Work it was told to keep at.** `/loop` goes on turn after turn until the model shows the task is done; `/loop 5m <prompt>` sends a prompt every five minutes; `/goal` holds the session to a goal.
 - **What it set going earlier.** The end of a background command or a sub-agent, a line a Monitor saw, a scheduled prompt (CronCreate). Such a turn is kept to the work that set it going.
-- **As a turn would end** gnosh checks the user's messages: one that asked for something not done yet sends the model back to it, twice at most; one waits only on what runs or on the user's answer, else it is not done; one about how something looks or moves is not done until the model was shown a picture of the result after its last change; and a reply that says work goes on while nothing is doing it is held to its word.
-- **The pace check.** Beside a long turn, about 1, 4, 9 and 16 minutes in, a short look asks whether there is a faster way or the work is stuck. Work that looks to take over seven minutes is planned for time first. The check runs only where side requests have a place of their own on the model server (`sideExtraBody`).
+- **As a turn would end** gnosh checks the user's messages: one that asked for something not done yet sends the model back to it, twice at most; one waits only on what runs or on the user, else it is not done; one about how something looks or moves is not done until the model was shown a picture of the result after its last change; and a reply that says work goes on while nothing is doing it is held to its word.
+- **The pace check.** Beside a long turn, about 1, 4, 9 and 16 minutes in, a short look asks if there is a faster way or the work is stuck. Work that looks to take over seven minutes is planned for time first. The check runs only where side requests have a place of their own on the model server (`sideExtraBody`).
 
 === the page about-speed ===
 Speed and the model. The wait for an answer is made of these, and the line under the prompt says which one it is.

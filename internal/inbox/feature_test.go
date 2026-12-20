@@ -847,7 +847,7 @@ func requestText(r apptest.Request) string {
 	return b.String()
 }
 
-// A message wakes an idle session a person attends (item 465): a turn of
+// A message wakes an idle session a person attends (item 471): a turn of
 // its own, whose line says nobody typed it and whose request holds the
 // message's block; the hold begins, and the person's next prompt, which
 // is told nothing again, ends it.

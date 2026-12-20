@@ -199,7 +199,7 @@ func TestAMessageIsToldOnce(t *testing.T) {
 	}
 }
 
-// A message is told live (item 465): before the next request of whatever
+// A message is told live (item 471): before the next request of whatever
 // turn runs, the session's own work while the person is away, a background
 // command's news, a scheduled task's turn and /loop's alike, and in the
 // middle of a turn, between its steps.
@@ -644,7 +644,7 @@ func TestAHostedModelAfterASummaryWarns(t *testing.T) {
 	}
 }
 
-// The inbox hold (item 465): telling a message of a machine the person
+// The inbox hold (item 471): telling a message of a machine the person
 // does not trust starts it, says so and puts it on the status line; a
 // prompt the person put in line before the message came does not end it,
 // nor does a prompt gnosh sends for itself; a prompt typed after it came

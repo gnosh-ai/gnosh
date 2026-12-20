@@ -9999,7 +9999,460 @@ or kept with the reason said (27).
     default in the table is the one gnosh starts with (the option was said
     to be on and was off until this test).
 
-465. **A message from another machine is told at once, and holds the
+465. **A side question leaves the model's view when the work goes on.**
+    Jae, 19 December 2026: "when i ask irrelevant questions, shouldn't that
+    be in a new frame context that gets popped (with no result) at least
+    when i continue with the previous task? or is there a better way to
+    clear that from context?" A question typed in the middle of other work
+    stayed in the view until the todo around it was popped, and at the
+    root for good: room taken, and one more thing for a small model to mix
+    into the work. /btw keeps one out, when the person thinks of it before
+    they type, for one question and with no tool. The ruling is his: such
+    an exchange is a frame gnosh opens and closes by itself, with no
+    result (spec/gnosh/frames.md section 16).
+    - *What an aside is.* A turn the person's own message began, which
+      ends in words alone (no tool called, nothing put before the model but
+      their messages, the lines that go with every typed prompt, and the
+      replies), with every message of it found answered by the check of
+      item 435 and no other message closed by that check, while work is in
+      hand (a todo the session stands in, or another message of theirs
+      still open); and of which one side request says plainly that it is
+      beside that work.
+    - *When it leaves.* Before the next prompt that starts a turn is
+      stored: always when gnosh wrote that prompt itself (the session's own
+      work, the news of something in the background, a timer), and for a
+      message the person typed when a second side request says it does not
+      go on with the side question. A message that goes on with it starts a
+      turn that is part of the aside while it, too, is words alone and the
+      first check, shown it with what they typed before it in the aside,
+      finds it beside the work as well; any other end of that turn lets
+      the whole aside go, uncut.
+    - *The cut* is a frame entry of a kind of its own ("aside": where it
+      begins, and the person's first words), on no stack, sparing nothing
+      and leaving no note: the view reads as it did before the question,
+      and the model is told nothing. It is written before the next prompt,
+      so it takes the end of the conversation, and a model server keeps all
+      it read before the question. The person is told in a line what left;
+      they still see all of it, and the session's file keeps it.
+    - *Every doubt leaves the view as it is*: an answer of a check that
+      cannot be read or does not come in twenty seconds, a prompt of the
+      person's already waiting, a turn that holds a line gnosh tells once
+      (a message from another machine, what mem changed elsewhere), a cut
+      that would take a tool call. An aside is cut then or never: a turn
+      that goes on with it and calls a tool makes it work, and its rows
+      stay.
+    Weighed against: /btw alone (he asks why it is not so by itself); the
+    model entering a todo for the question and popping it (two more rounds
+    on his own machine before and after each answer, a result and two
+    receipts left in the view, and a small model's discipline to rely on);
+    cutting every exchange of words once the work goes on (a remark such as
+    "use port 9090 from now on" is words alone, and the work needs it:
+    whether an exchange is beside the work is a judgement, so a check makes
+    it, with the doubt falling to "not beside"); one more word in the check
+    of item 435 instead of a request of its own (no request more, but that
+    check's wording is tried on small models case by case, and a slip in a
+    new word of it would reach the verdicts that send the model back to
+    work; the two new checks can only leave a question in the view or take
+    one out); asking about the next message while it is already going out,
+    and cutting after its first reply (no wait, but the first reply is
+    written with the side question in front of it, and "continue" then has
+    two things it may mean); asking about every exchange only as the next
+    message is typed (one request, but then every message after a question
+    about the work waits for it too). What it costs: one short side request
+    as a turn of words alone ends in the middle of work, and one, which the
+    message waits for, before a message typed while an aside is open. What
+    it does not cover: a side question answered with a tool, and one typed
+    into a turn that is running; /btw is for those.
+    Reviewed, as every text a model reads is, by a reviewer playing devil's
+    advocate, who wrote both checks shorter (the first by a third, with no
+    reason asked for, since nothing reads one) and found the hole the last
+    rule above closes: "and use that port from now on", typed after a side
+    question, went on with it, and would have left with it.
+    A code review then found where the cut could take more than the side
+    question, or the wrong moment, and each is closed. Only a prompt gnosh
+    wrote itself cuts with nothing asked: a hidden prompt the person caused
+    (the output of a !command, a skill, an MCP prompt) may be about the
+    side question, and never cuts. Several prompts that start a turn
+    together never cut, and a turn decides once. Anything written into the
+    conversation between two turns lets the aside go, since a cut would
+    take it along. A message found answered that mem did not close, and an
+    exchange that newly put another message on hold, are no aside. The
+    twenty seconds bound the whole of a check, not each try of it. A
+    conversation taken back to before the message that cut (/rewind) has
+    the side question in view again, and open. And the transcript view
+    says of the cut what it is.
+    Tried on a small hosted model with invented exchanges, twice each,
+    thinking off, the reviewer's wording against the first: the first
+    check 66 of 66 as wanted with either (33 exchanges, twelve of them the
+    reviewer's, written to break it; a general question near the work's
+    subject fell to "not beside", as a doubt should), the second 42 of 42
+    (21 messages). So the shorter wording stands.
+    Tests: internal/transcript/aside_test.go (the view after an aside at
+    the end, inside a todo, before that todo's pop, with a named end, two in
+    a row, first of all, behind a summary, under the session a branch came
+    from, and with its start rewound away or naming nothing; what Preview
+    says one would take; the entry's line; and asides put anywhere in six
+    hundred random transcripts, held against the spec's second reading and
+    always a valid conversation), internal/memjoin/aside_test.go (the
+    question's own request holds it and the next does not, with the view up
+    to the question unchanged; a message that goes on with it keeps it and
+    joins it, and one that goes on with it but is not beside the work lets
+    it go uncut; gnosh's own prompt cuts with nothing asked, and which
+    prompts are gnosh's own; a !command run after it, and its output
+    written between two turns, leave it uncut; so do several prompts that
+    start a turn together; a rewind to before the cut brings it back; a
+    session started again in between still cuts; five exchanges that are
+    none stay; what a
+    turn of words alone is), and the golden file of the two checks.
+
+466. **In tmux the artifacts are a dropdown at the top right: a strip of one
+    row above gnosh's pane that opens into a card.** Jae, 19 December 2026,
+    of item 464's pane: "it looks ugly. make it more like a top right
+    dropdown that can be minimized and make it look much better, using
+    ghostty features, gnosh color theme, graceful degredation". A program
+    in the terminal's scrollback cannot float a box over it, and a pane of
+    tmux's is a rectangle, so the dropdown is a pane above gnosh's, as wide
+    as it, which takes one row while closed and the card's rows while open.
+    The rulings:
+    - *Closed*, the strip's one row shows at its right the newest artifact
+      (its mark, its name and where it is) and how many there are with ▾. A
+      click on the artifact copies its address; a click on the count opens
+      the dropdown.
+    - *Open*, the strip asks tmux for the card's rows (two and one an
+      artifact, at most 14 and half the window) and shows at its right a
+      card with rounded corners, as wide as its artifacts need (44 to 64
+      columns): a head with the GNOSH wordmark, how many and ▴, then a row
+      for each artifact, the newest first (its mark, its name, where it is,
+      its file's size), then what a click does. A click on the head, or q,
+      closes it; q with it closed closes the strip, as before; the wheel
+      and the arrows scroll a longer list.
+    - *gnosh's colours:* the wordmark's fade in the head; the reply's green
+      for a file's mark; the prompt mark's blue-green for a link's mark, an
+      address and the marks that act; the prompt's white for names; grey
+      for the rest, and the frame the blue-green half gone to grey. An
+      artifact being made is "working…", its mark twinkling between ✧ and ✦
+      through the wordmark's colours.
+    - *What the terminal can do:* where an artifact has an address, the
+      place shown (demo.mp4 ↗) is a link to it (OSC 8): Ghostty opens it
+      with a Command click and shows where it goes on hover, as iTerm2,
+      kitty and WezTerm do; tmux passes links on to a terminal it is told
+      takes them (its terminal-features hyperlinks). In full colour the
+      wordmark fades and the frame is a blend; with 256 colours each colour
+      is the nearest; with sixteen they are the terminal's own; with none,
+      the marks and the words carry it all. Everywhere a click copies, the
+      way gnosh's own copy goes in tmux.
+    - The file the strip shows holds the artifacts with their files' sizes,
+      and no longer the files changed, which the whole-screen panel outside
+      tmux still lists; an edit no longer writes it.
+    Weighed against: a box drawn over the conversation (it would be written
+    into the scrollback and copied with it); tmux's popup (it takes the keys
+    while it is open, so it cannot stay); a strip at the right or the left
+    (a column the window's height for what is a few rows); Ghostty's own
+    splits and its progress bar (a program cannot ask for the first, and a
+    terminal that reads OSC 9 as a notice would show the second as one, and
+    gnosh on another machine cannot tell which terminal it is shown in).
+    Tests: internal/ui/sidecard_test.go (the closed row exactly as wide as
+    the pane at every width, what goes first when it is narrow, the hits;
+    the card's rows, the newest first, the size, working…, scrolling, the
+    note, none yet, a narrow pane; colours in full, sixteen and none, and
+    links), sidepane_unix_test.go TestTheStrip (the program: a click on the
+    newest copies and gives the keys back, a click on the count asks tmux
+    for rows and draws the card, a new artifact asks for one more, a click
+    on one being made copies nothing, q and q), sidepane_test.go (gnosh
+    opens the strip one row tall above its pane, the size in the file, an
+    edit writes nothing, a pane too small), and the root's TestSidePaneInTmux
+    (the real program in tmux 3.4 and 3.6b seen through a terminal joined to
+    it: the strip at the top, one row, the artifact at its right; a click
+    copies it to tmux's buffer and the terminal's clipboard and the keys go
+    back; a click on the count drops the card down to three rows; q, q;
+    /panel; the end of gnosh).
+
+467. **What the person put on hold waits for their word.** Jae, 19
+    December 2026, of work he had told his chat to pause: "i paused [it]
+    but it's still spamming the prompt." gnosh had no word for a pause. Its
+    check of his messages (item 435) knows a message that waits on a thing
+    that runs, or on an answer the agent asked for (item 455); told to
+    judge an order with a pause after it, it found the order not done,
+    which sends the model back to the work, and a message not done is
+    pressed, so the session's own work took it first five minutes after
+    each thing he typed. Typing anything, a question about something else
+    included, pressed a message that had been set aside again. Tried
+    before any change, on an invented order with a pause after it: a small
+    hosted model found the paused order not done 9 times of 9, at three
+    moments (a turn of the session's own, a question typed after it, the
+    same with the pause out of sight), and its reasons named the pause
+    themselves: its instructions gave it no verdict for one. The rulings:
+    - *A message the person put on hold is in progress, waiting on the
+      user*: for their word to go on with what a later message of theirs
+      told the agent to pause, hold or stop for now. That later message is
+      done once the agent has stopped. Work they only put behind other
+      work ("the notes can wait"), and work held until something that
+      nothing listed watches ("hold the merge until CI is green"), is not
+      on hold for them: it is not done, as before.
+    - *It holds from the moment they say it.* The check of a turn the
+      person typed in is shown their other pressed messages too, which the
+      turn did not touch, and of what it says of those gnosh takes one
+      thing: that the message is to wait. A "done" or an "answered" of such
+      a message is read the same way, since it is their word that the work
+      is no longer wanted, or a slip: the message is put on hold and they
+      are told, and nothing is closed. A "not done" changes nothing.
+    - *It stays so.* The session keeps what a message in progress waits
+      on, and the words of theirs that put it on hold; a later check is
+      shown both with the message ("Found waiting on the user before, and
+      still so unless they have since answered or said to go on: …"), so a
+      pause that is long out of the check's sight still holds, and so does
+      a question of the agent's that is. A turn of words alone never takes
+      a message off hold, whatever the check makes of it: one slip there
+      would send the agent back to paused work in the middle of a question.
+      When they say to go on, their own message is not done, which sends
+      the agent to the work, and the check after that work judges the
+      message that was on hold. Found not done in a turn that did
+      something, it waits on them no more: they are told ("No longer
+      waiting on you: …"), and that alone sends nobody back and counts no
+      try.
+    - *Nothing gnosh starts by itself goes on with it.* It is not pressed,
+      so the session's own work does not take it first and no check of
+      such a turn looks at it; the end of something that ran does not have
+      it judged either; that work's prompt says to leave alone what the
+      user put on hold or what waits for their answer, and names those
+      messages; and a turn that something woke, when all the work it was
+      set for waits on them, is told to take in the news and do no more.
+    - *The person sees it.* They are told once when a message the turn did
+      not touch, or a turn they did not type in, puts one on hold:
+      "Waiting on you: "…": [why]. Nothing goes on with it by itself until
+      you say so." Its line in the task list ends "(waits on you)", and the
+      line of every typed prompt that names their open messages to the
+      model says what was found of it.
+    - *A loose answer of the check is read as it was meant*: "the user's
+      word" or "user (paused)" as the user, a verdict of "on hold" or
+      "paused" as in progress and waiting on them, and an entry matched by
+      its place only where no entry names that message.
+    Weighed against: a /pause command (he paused it in words, and goes on in
+    words; a command would be a second way to say one thing, and Claude
+    Code has none); the model marking the todo in mem itself, read back by
+    gnosh (it rests on the model at work, which is what failed); judging
+    every open message in full at every turn the person types in (a "not
+    done" would send the model to old work in the middle of a question, and
+    a wrong "done" would close an order nobody finished: so only the hold
+    is taken); closing a paused message as no longer wanted (the order is
+    lost, and "go on" then has nothing to go on with); a sentence in the
+    check's instructions that a message found waiting stays so (the line in
+    the request says it, beside the one message it is about, and only in
+    requests that hold one). What it costs: 60 tokens more in the check's
+    instructions and 18 in the prompt of the session's own work; the other
+    pressed messages in the check of a turn the person typed in, a few
+    lines each, eight messages at most in all. What it does not cover: work
+    no message of theirs stands for in this session (a todo older than item
+    435, or another session's), which only the sentence in the prompt of
+    the session's own work holds; a command the paused work left running,
+    which runs on, and whose news still wakes a turn, told to do no more;
+    and the session's own turns themselves, which still come now and then
+    to look for other work, on the clock of item 438.
+    Reviewed, as every text a model reads is, by a reviewer playing devil's
+    advocate, who kept the check's wording as tried, rewrote the two lines
+    of the session's own prompts, and found ten places where the answer was
+    applied carelessly: the rules above on the end of something that ran, on
+    turns of words alone, on a release that sends nobody back, on "done" for
+    a message the turn did not touch, on all of a woken turn's work, on the
+    words that made the hold, and on loose answers are from that review.
+    A code review then found, and these are closed too: an answer that
+    names the turn's own message loosely is still that message's, by its
+    place among the turn's own messages alone, while a message the turn
+    did not touch is matched by its exact name or not at all; a verdict in
+    words of its own is a hold only as one of a few whole phrases ("done
+    (it had been paused)" is none); no check on the world is run, and
+    nothing of mem's text read, for a message the turn did not touch; a
+    hold that ends because the work now waits on a thing that runs is told
+    as any other; a reason the check left empty is said in gnosh's own
+    words; and the prompt of the session's own work no longer says, two
+    sentences on, to work around a wait for an answer.
+    Tried on a small hosted model with invented cases, thinking off, each
+    case twice or more: thirty cases, ten of them the reviewer's, written
+    to break it. With the old wording the twelve that held no pause came
+    out as wanted, and the paused or waiting message was found not done in
+    twelve of the fourteen requests that held one. A first new wording
+    read those rightly and put "the notes can wait" and "hold the merge
+    until CI is green" on hold for the user's word every time; with the
+    two clauses that name them, all thirty came out as wanted, sixty
+    requests, but for the order to stop itself in one case, found not done
+    until the agent shows that it stopped. Five more cases, of a pause
+    while a command of the work still runs, a pause long out of sight
+    with that command still running, and work that went on at their word
+    and now waits on a new run: fifteen requests of fifteen as wanted (the
+    pause holds; the work that went on waits on its run, not on them).
+    That is one hosted model, at its own temperature, a few answers to a
+    case: the models on his
+    machines are the judges there, and were not tried.
+    Tests: internal/memjoin/onhold_test.go (a pause typed in a later turn
+    puts the order on hold: the check is shown both, the person is told
+    once, the session's own work is told to leave it alone and not to take
+    it first, no check runs for that turn, a later question's check is
+    shown what was found with the words that made the hold, and nothing
+    sends the model back; a message the turn did not touch is heard for a
+    hold alone, and a "done" of it is one; a slip of the check in a turn of
+    words alone leaves a hold as it is, and in a turn that did something
+    lets it go with a line and no send-back; a message on hold goes on at
+    the person's word, also when the agent first only says so; the whole of
+    it at a person's own screen; the task list's line; loose answers; a
+    woken turn held only when all its work is), asksunit_test.go (the end
+    of something that ran makes no held message due), asks_test.go
+    (TestAwayRestsAsBeforeWhileAnAskWaitsOnThePerson: named as what waits
+    on them, not as work to take), and the golden files of the check, the
+    prompt of the session's own work and the wake line.
+
+468. **The renderer keeps what it knows of the screen through a resize and
+    across /restart, so a question or a menu leaves no blank rows.** Jae,
+    19 December 2026, of a picture of his chat on a machine at home: "fix
+    the whitespace issue, too many blank lines etc." Eleven blank rows stood
+    between the "continue" he had typed after a /restart and the prompt
+    box. The lift of item 441, which draws the conversation higher for a
+    question or a menu too tall for the rows below it, works only while the
+    renderer knows every row above the prompt box, and it knew none just
+    after a resize (it forgot them) or in a gnosh that /restart had started
+    (they were the other process's). On his machines gnosh runs in tmux
+    with two windows of different sizes on the session, so each key typed
+    in the other window resizes it; a list of commands opened then, or just
+    after a restart, pushed the conversation into the scrollback, and the
+    rows it gave up as it narrowed stood blank above the box until new lines
+    filled them. Reproduced in tmux 3.4 at his window's size, 129 by 34: the
+    list opened after a restart left 11 blank rows, after a resize 10. The
+    rulings:
+    - *A resize keeps the lines the renderer committed* (internal/term
+      known.go): the rows above the box are taken to be those lines as a
+      terminal that wraps lines again puts them, each broken where wrapRows
+      breaks it, with its colours carried over, and a lift works again as
+      soon as the terminal has said which row the cursor is on. The renderer
+      keeps the last 400 lines instead of a screen's worth, for windows made
+      taller.
+    - *A question or a menu that would grow while that answer is on its way
+      waits for it*, kept to the rows the region has (a moment's wait), and
+      is drawn whole, lifting the conversation if it must, when it comes.
+    - */restart hands the screen on*: the front end's renderer says what it
+      knew as the session ended (term.Renderer.State: its size, the
+      cursor's row, the rows above it), the app writes that to a file of its
+      own that GNOSH_SCREEN names for the gnosh it starts (app.ScreenKeeper,
+      FrontendInfo.Screen), which removes the file as it starts, and the new
+      renderer takes the rows up only when the terminal is the same size and
+      its first answer puts the cursor where the other left it (Restore).
+    - *A resize while a lift is up* (a question open when he switches
+      windows, or the key that opens the list reaching gnosh before the
+      resize does): the rows the lift drew off the top of the screen stand
+      neither on the screen nor in the scrollback. They wait in limbo, which
+      belongs right before the rows that stayed, and all of them come back
+      as soon as the region gets shorter, in place of blank rows, what does
+      not fit scrolling into the scrollback in order. The rows the terminal
+      itself pushed into the scrollback at that resize are drawn again below
+      them, so that the screen reads on without a jump; those few may then
+      stand twice in the scrollback. Limbo is let go of at the next commit,
+      when its place may have scrolled away.
+    Weighed against: letting the box leave the bottom while the screen is
+    unknown (item 390's rule, "the text field is not fixed on bottom of
+    screen"); capping a question or a menu to the rows free below the
+    conversation (two rows with no tasks, as item 441 found); the alternate
+    screen; and, for a resize while a lift is up, a jump on the screen
+    rather than rows twice in the scrollback (the screen is what he reads).
+    What it costs: on a terminal that wraps lines otherwise than modelled a
+    row or two of the conversation may look different while a question is
+    up, as after any resize; a few kilobytes more kept; a small file at each
+    restart. Tests: internal/term/known_test.go (a styled line broken where
+    the terminal breaks it; after a resize the list waits for the answer,
+    then lifts, and leaves no blank rows; a resize at three sizes while the
+    list is lifted leaves no blank rows and the conversation reads on in
+    order with nothing lost; a renderer handed the screen lifts the
+    conversation the one before it drew; the rows are taken only when the
+    size and the cursor fit) and internal/app/screenhand_test.go (the file
+    and the variable go to the gnosh /restart starts, which takes and
+    removes them; one /restart did not start takes nothing). Each fault put
+    back is caught: rows forgotten at a resize, no wait for the answer,
+    nothing taken over, no limbo.
+
+470. **gnosh's bar: in tmux the strip above gnosh's pane opens as the
+    session starts, with the GNOSH wordmark and the time, and drops down
+    into the day, the Hebrew date, the last login and the artifacts.** Jae,
+    20 December 2026, of item 466's strip: "Last login: Wed Dec  9 22:16:11
+    on ttys019 should be avail only when expanding the header bar. the
+    header bar should have the gnosh logo, in color theme, animated
+    occasionally... and also show datetime in local timezone, and also once
+    expanded show the hebrew calendar too. and see the 'gno' repl, comment
+    about that". The rulings:
+    - *A header bar from the start:* the strip opens by itself, closed, as
+      the session starts in tmux (the autoSidePanel option, on unless set
+      off; where gnosh's pane is too small then, at the first artifact, as
+      before), and nothing is said of it then.
+    - *Closed*, its row has the GNOSH wordmark at its left and at its right
+      the newest artifact and the count, as before, then the day and the
+      time where gnosh runs with its zone ("Sat Dec 19 17:31 PST") and ▾. A
+      click on the wordmark, the count or the time opens it. A narrow row
+      gives up, in turn: the artifact's place, the zone, the count's words
+      and the date, the artifact, the count, the wordmark; the time last.
+    - *Open*, under its head (the wordmark and ▴) the card says the day in
+      full with the time and its zone, the Hebrew date, and the last login,
+      then a rule with how many artifacts there are, and the artifacts as
+      before: at most 18 rows and half the window; when rows are few the
+      artifacts keep one and the day gives way.
+    - *Animated now and then:* a glint runs over the wordmark from left to
+      right in 1.2 seconds, as the bar opens, when an artifact comes, and
+      every five minutes. In full colour each letter near it is lit from its
+      own colour in the fade towards the prompt's white; with 256 or sixteen
+      colours the letter under it takes the names' bold white; with none
+      nothing glints. Between glints the bar is drawn only when what it
+      shows changes, a new minute among it.
+    - *The time* is the machine's own (the TZ variable, else its zone), and
+      the zone is named, so that it is never in doubt: Pacific on the
+      Studio, UTC on a machine kept on UTC.
+    - *The Hebrew date* follows Jae's hook in gno's REPL
+      (gnovm/cmd/gno/repl.go): the day from the package the REPL takes it
+      from (github.com/bendory/conway-hebrew-calendar at the REPL's own
+      version, Apache-2.0), then the year counted with the 165 missing years
+      of his comment there, and "jubilee!" in the seventh month of a
+      fiftieth year so counted: "9 Tevet 5787 · 5952 with the missing years".
+      The REPL adds the 165 years to the Gregorian date before it converts,
+      so that its day and month are those of a day 165 years on (on 19
+      December 2026 it says 2 Tevet 5952, a week from 9 Tevet); the bar
+      keeps the day's own day and month, since what the comment says is
+      missing is years. The day is the civil day, from midnight, as the
+      REPL has it. The package was judged by his rule on dependencies (1
+      November 2026: stable, annealed): unchanged since August 2021, 398
+      lines of arithmetic read whole, nothing imported beyond fmt, math and
+      time, pinned by go.sum; and it agrees with the exact arithmetic of
+      Dershowitz and Reingold on every day from 1800 to 2500.
+    - *The last login* is what last(1) says of the newest login, on gnosh's
+      machine, of the person gnosh runs for, in login(1)'s words ("Last
+      login: Sat Dec 19 17:02 from 198.51.100.4", "on ttys019" for one at
+      the machine itself), with ", still logged in" while it lasts; the
+      panes tmux records as logins on Linux are passed over. It is asked as
+      the bar opens and each time the card is opened, away from the bar's
+      own work. The line a terminal prints as it opens is the terminal's,
+      and a ~/.hushlogin keeps it quiet, so that the bar is where it is.
+    - *Outside tmux* the whole screen's panel (/panel) has the same day at
+      its head, its last login asked as it opens.
+    Weighed against: the time of the person's own machine (gnosh reached
+    over ssh does not know it, and the zone named says which it is); the
+    REPL's day as it prints it (a day 165 years on); a calendar of gnosh's
+    own (the REPL's package is exact over the years tested and keeps the two
+    in step); a day from sunset (it needs where the person is); a glint all
+    the time (constant drawing costs bytes over ssh and pulls the eye) or
+    none (not animated); the strip waiting for the first artifact (a header
+    bar would be missing until then). What it costs: a module more, last(1)
+    run as the bar opens and at each opening of the card, a draw a minute,
+    and thirty frames every five minutes. Tests: internal/ui/sidecard_test.go
+    (the closed row at every width and what goes first, the hits; the card's
+    rows with the day, the rule, the artifacts, scrolling, three rows, a
+    note, none yet, a narrow pane; colours in full, sixteen and none, the
+    gold of the Hebrew date; the glint's colours; the rows asked),
+    hebrew_test.go (known days and Jubilees, Adar I and II, the year 0, the
+    exact arithmetic on every day from 1900 to 2300), lastlogin_test.go
+    (macOS's and Linux's lists), sidepane_unix_test.go (TestTheStrip: the
+    card's day, the login's row; TestTheBarsClockAndGlint: a glint as it
+    opens, its path, the next five minutes on, one when an artifact comes,
+    the new minute drawn, none with no colour), sidepane_test.go (the bar
+    opens as the session starts and says nothing; at the first artifact in a
+    pane grown since; closed by the person; narrow; off), panel_test.go (the
+    day at the panel's head), and the root's TestSidePaneInTmux (the real
+    program in tmux 3.4 and 3.6b: the bar at the start with the wordmark and
+    the time; the card with the day and the Hebrew date).
+
+471. **A message from another machine is told at once, and holds the
     session: until the person types, every change asks them, whatever the
     mode.** Jae, 19 December 2026, of the inbox (items 456, 457, 460 and
     461), which told a message only with the person's next typed prompt:
@@ -10257,131 +10710,3 @@ or kept with the reason said (27).
     TestTheInboxHold (the lines once), TestAMessageIsToldOnce (the hold's
     line). Thirty-four guards were taken out one at a time, and each was
     caught by a test that failed.
-
-466. **In tmux the artifacts are a dropdown at the top right: a strip of one
-    row above gnosh's pane that opens into a card.** Jae, 19 December 2026,
-    of item 464's pane: "it looks ugly. make it more like a top right
-    dropdown that can be minimized and make it look much better, using
-    ghostty features, gnosh color theme, graceful degredation". A program
-    in the terminal's scrollback cannot float a box over it, and a pane of
-    tmux's is a rectangle, so the dropdown is a pane above gnosh's, as wide
-    as it, which takes one row while closed and the card's rows while open.
-    The rulings:
-    - *Closed*, the strip's one row shows at its right the newest artifact
-      (its mark, its name and where it is) and how many there are with ▾. A
-      click on the artifact copies its address; a click on the count opens
-      the dropdown.
-    - *Open*, the strip asks tmux for the card's rows (two and one an
-      artifact, at most 14 and half the window) and shows at its right a
-      card with rounded corners, as wide as its artifacts need (44 to 64
-      columns): a head with the GNOSH wordmark, how many and ▴, then a row
-      for each artifact, the newest first (its mark, its name, where it is,
-      its file's size), then what a click does. A click on the head, or q,
-      closes it; q with it closed closes the strip, as before; the wheel
-      and the arrows scroll a longer list.
-    - *gnosh's colours:* the wordmark's fade in the head; the reply's green
-      for a file's mark; the prompt mark's blue-green for a link's mark, an
-      address and the marks that act; the prompt's white for names; grey
-      for the rest, and the frame the blue-green half gone to grey. An
-      artifact being made is "working…", its mark twinkling between ✧ and ✦
-      through the wordmark's colours.
-    - *What the terminal can do:* where an artifact has an address, the
-      place shown (demo.mp4 ↗) is a link to it (OSC 8): Ghostty opens it
-      with a Command click and shows where it goes on hover, as iTerm2,
-      kitty and WezTerm do; tmux passes links on to a terminal it is told
-      takes them (its terminal-features hyperlinks). In full colour the
-      wordmark fades and the frame is a blend; with 256 colours each colour
-      is the nearest; with sixteen they are the terminal's own; with none,
-      the marks and the words carry it all. Everywhere a click copies, the
-      way gnosh's own copy goes in tmux.
-    - The file the strip shows holds the artifacts with their files' sizes,
-      and no longer the files changed, which the whole-screen panel outside
-      tmux still lists; an edit no longer writes it.
-    Weighed against: a box drawn over the conversation (it would be written
-    into the scrollback and copied with it); tmux's popup (it takes the keys
-    while it is open, so it cannot stay); a strip at the right or the left
-    (a column the window's height for what is a few rows); Ghostty's own
-    splits and its progress bar (a program cannot ask for the first, and a
-    terminal that reads OSC 9 as a notice would show the second as one, and
-    gnosh on another machine cannot tell which terminal it is shown in).
-    Tests: internal/ui/sidecard_test.go (the closed row exactly as wide as
-    the pane at every width, what goes first when it is narrow, the hits;
-    the card's rows, the newest first, the size, working…, scrolling, the
-    note, none yet, a narrow pane; colours in full, sixteen and none, and
-    links), sidepane_unix_test.go TestTheStrip (the program: a click on the
-    newest copies and gives the keys back, a click on the count asks tmux
-    for rows and draws the card, a new artifact asks for one more, a click
-    on one being made copies nothing, q and q), sidepane_test.go (gnosh
-    opens the strip one row tall above its pane, the size in the file, an
-    edit writes nothing, a pane too small), and the root's TestSidePaneInTmux
-    (the real program in tmux 3.4 and 3.6b seen through a terminal joined to
-    it: the strip at the top, one row, the artifact at its right; a click
-    copies it to tmux's buffer and the terminal's clipboard and the keys go
-    back; a click on the count drops the card down to three rows; q, q;
-    /panel; the end of gnosh).
-
-468. **The renderer keeps what it knows of the screen through a resize and
-    across /restart, so a question or a menu leaves no blank rows.** Jae,
-    19 December 2026, of a picture of his chat on a machine at home: "fix
-    the whitespace issue, too many blank lines etc." Eleven blank rows stood
-    between the "continue" he had typed after a /restart and the prompt
-    box. The lift of item 441, which draws the conversation higher for a
-    question or a menu too tall for the rows below it, works only while the
-    renderer knows every row above the prompt box, and it knew none just
-    after a resize (it forgot them) or in a gnosh that /restart had started
-    (they were the other process's). On his machines gnosh runs in tmux
-    with two windows of different sizes on the session, so each key typed
-    in the other window resizes it; a list of commands opened then, or just
-    after a restart, pushed the conversation into the scrollback, and the
-    rows it gave up as it narrowed stood blank above the box until new lines
-    filled them. Reproduced in tmux 3.4 at his window's size, 129 by 34: the
-    list opened after a restart left 11 blank rows, after a resize 10. The
-    rulings:
-    - *A resize keeps the lines the renderer committed* (internal/term
-      known.go): the rows above the box are taken to be those lines as a
-      terminal that wraps lines again puts them, each broken where wrapRows
-      breaks it, with its colours carried over, and a lift works again as
-      soon as the terminal has said which row the cursor is on. The renderer
-      keeps the last 400 lines instead of a screen's worth, for windows made
-      taller.
-    - *A question or a menu that would grow while that answer is on its way
-      waits for it*, kept to the rows the region has (a moment's wait), and
-      is drawn whole, lifting the conversation if it must, when it comes.
-    - */restart hands the screen on*: the front end's renderer says what it
-      knew as the session ended (term.Renderer.State: its size, the
-      cursor's row, the rows above it), the app writes that to a file of its
-      own that GNOSH_SCREEN names for the gnosh it starts (app.ScreenKeeper,
-      FrontendInfo.Screen), which removes the file as it starts, and the new
-      renderer takes the rows up only when the terminal is the same size and
-      its first answer puts the cursor where the other left it (Restore).
-    - *A resize while a lift is up* (a question open when he switches
-      windows, or the key that opens the list reaching gnosh before the
-      resize does): the rows the lift drew off the top of the screen stand
-      neither on the screen nor in the scrollback. They wait in limbo, which
-      belongs right before the rows that stayed, and all of them come back
-      as soon as the region gets shorter, in place of blank rows, what does
-      not fit scrolling into the scrollback in order. The rows the terminal
-      itself pushed into the scrollback at that resize are drawn again below
-      them, so that the screen reads on without a jump; those few may then
-      stand twice in the scrollback. Limbo is let go of at the next commit,
-      when its place may have scrolled away.
-    Weighed against: letting the box leave the bottom while the screen is
-    unknown (item 390's rule, "the text field is not fixed on bottom of
-    screen"); capping a question or a menu to the rows free below the
-    conversation (two rows with no tasks, as item 441 found); the alternate
-    screen; and, for a resize while a lift is up, a jump on the screen
-    rather than rows twice in the scrollback (the screen is what he reads).
-    What it costs: on a terminal that wraps lines otherwise than modelled a
-    row or two of the conversation may look different while a question is
-    up, as after any resize; a few kilobytes more kept; a small file at each
-    restart. Tests: internal/term/known_test.go (a styled line broken where
-    the terminal breaks it; after a resize the list waits for the answer,
-    then lifts, and leaves no blank rows; a resize at three sizes while the
-    list is lifted leaves no blank rows and the conversation reads on in
-    order with nothing lost; a renderer handed the screen lifts the
-    conversation the one before it drew; the rows are taken only when the
-    size and the cursor fit) and internal/app/screenhand_test.go (the file
-    and the variable go to the gnosh /restart starts, which takes and
-    removes them; one /restart did not start takes nothing). Each fault put
-    back is caught: rows forgotten at a resize, no wait for the answer,
-    nothing taken over, no limbo.

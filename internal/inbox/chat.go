@@ -465,7 +465,7 @@ const (
 	wakeTrigger = "inbox"
 )
 
-// How often messages may wake a session (spec/DECISIONS.md item 465):
+// How often messages may wake a session (spec/DECISIONS.md item 471):
 //
 //   - wakeGap: once in three minutes at most, whoever sent them. A woken
 //     turn on the person's own model takes about that long to read what

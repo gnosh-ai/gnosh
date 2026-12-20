@@ -552,6 +552,10 @@ type Contribution struct {
 	// nothing worth doing rests it no longer than the base wait, where it
 	// would rest longer each time.
 	AwayAsks func() []prompt.Ask
+	// AwayHeld, when not nil, lists the person's open messages that wait on
+	// them: on hold at their word, or for an answer of theirs. That work's
+	// hidden prompt names them as what it leaves alone.
+	AwayHeld func() []prompt.Ask
 
 	// Stored, when not nil, is shown every entry the loop appends to the
 	// session's log, just before it is written, and returns entries of the
@@ -622,7 +626,7 @@ type Contribution struct {
 	// to the person, whatever the permission mode and the allow rules, or
 	// returns "" when nothing holds it now: the inbox hold, while another
 	// machine's words are in the conversation and the person has not typed
-	// since (spec/DECISIONS.md item 465). It is no permission mode: it
+	// since (spec/DECISIONS.md item 471). It is no permission mode: it
 	// sits above them, as a Critical command's question does. A call that
 	// only reads (permission.Engine.OnlyReads) runs as the mode lets it;
 	// any other asks the person, no hook or rule answering for them, and is

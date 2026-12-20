@@ -137,7 +137,7 @@
 //
 // A session a person attends looks at the inbox every two seconds and
 // before each request. Each message it has not seen is shown to the
-// person in one line as it comes, and told to the model at once (item 465):
+// person in one line as it comes, and told to the model at once (item 471):
 // before the next request of whatever turn runs (a BeforeRequest part),
 // the person's, the session's own work while they are away, a loop's or a
 // scheduled task's alike; and an idle session is woken by it, a turn of

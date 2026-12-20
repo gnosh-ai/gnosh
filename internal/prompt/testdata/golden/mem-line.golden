@@ -13,3 +13,6 @@
 === a turn a task set before gnosh kept its work woke ===
 <gnosh>This turn was woken by scheduled task 02808fb4, which was set before gnosh kept what work such things are for: answer its news and stop; mem refuses any call that enters, closes or changes a todo in this turn, and such a call ends the turn. Other open work waits for the user's next message, or for your own work while they are away.</gnosh>
 
+=== a turn woken for work the person put on hold ===
+<gnosh>This turn was woken by Monitor bg37, which was set while you worked on `asked-write-the-notes`: the turn is for that work alone. Do what the news needs there, then stop; mem refuses any call that enters, closes or changes another todo, and such a call ends the turn. But that work waits on the user (on hold, or for their answer): take in the news, and do no more on it. Other open work waits for the user's next message, or for your own work while they are away.</gnosh>
+

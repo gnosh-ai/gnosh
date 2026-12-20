@@ -403,7 +403,7 @@ func TestARecursiveReadFollowsLinks(t *testing.T) {
 // a write, a command off the read-only list, gnosh inbox send, a Critical
 // command and a fetch do not, whatever the mode and the allow rules; Read,
 // Grep, Glob and a read-only command do, inside the session's working
-// folders and gnosh's own (item 465). A read anywhere else, which the mode
+// folders and gnosh's own (item 471). A read anywhere else, which the mode
 // would let run, asks under the hold (the inbox-live re-audits of
 // 2026-12-19): a held session in a project reads nothing of the person's
 // home without them.

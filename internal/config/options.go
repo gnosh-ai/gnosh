@@ -153,8 +153,9 @@ type Options struct {
 	Debug Value[bool]
 	// SidePanel starts an interactive session with the side panel on.
 	SidePanel Value[bool]
-	// AutoSidePanel opens the side panel by itself, in tmux, when the
-	// session's first deliverable is claimed or delivered.
+	// AutoSidePanel opens gnosh's bar by itself, in tmux, as the session
+	// starts (or at its first deliverable, where gnosh's pane was too small
+	// then).
 	AutoSidePanel Value[bool]
 	// Verbose shows the model's reasoning and the calls' whole output in
 	// the conversation as they come (Claude Code's verbose).
@@ -490,7 +491,7 @@ var optionDefs = []optionDef{
 		what: "start the interactive session with the side panel on: its deliverables and the files it changed beside the conversation, in a pane of its own in tmux and on the whole screen elsewhere (/panel opens and closes it)", from: fromPlain,
 		truth: func(o *Options) *Value[bool] { return &o.SidePanel }},
 	{key: "autoSidePanel", kind: oBool, def: "true",
-		what: "in tmux, open the side panel by itself when the session's first deliverable is claimed or delivered; closed by the person, it stays closed in that pane until /panel", from: fromPlain,
+		what: "in tmux, open gnosh's bar by itself as the session starts: a strip above gnosh's pane with the wordmark, the deliverables and the time, which drops down into the day, the Hebrew date, the last login and the deliverables; closed by the person, it stays closed in that pane until /panel", from: fromPlain,
 		truth: func(o *Options) *Value[bool] { return &o.AutoSidePanel }},
 	{key: "verbose", kind: oBool, def: "false",
 		what: "show the model's reasoning and every call's whole output in the conversation as they come, not folded or cut short (the transcript view, Ctrl+O, shows them whole either way)", from: fromClaudeCode + ": the settings key",

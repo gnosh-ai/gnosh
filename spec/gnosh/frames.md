@@ -3,7 +3,7 @@
 What this file is: the precise rule for what goes into each request once the
 model works in frames. Where a frame begins and ends, what a pop removes and
 what replaces it, nested frames, the slide when one frame outgrows the
-window, the token accounting, summaries, sub-agents, resumed sessions,
+window, asides, the token accounting, summaries, sub-agents, resumed sessions,
 peers, the provider's prompt cache, and every edge case the design reviews
 and QA runs settled. With worked examples and the measured numbers.
 
@@ -1049,6 +1049,11 @@ mem.Pop("README.md fully renamed klash→gnosh (title, prose, build/usage snippe
     stopped.
 18. The note is the same in the pop's turn, later turns and a summary.
 19. Frame events survive Esc and a lost reply.
+20. An aside (section 16): at the end of the conversation it leaves the
+    list as it was before it; inside a frame, before a frame's pop, behind
+    a summary, after a rewind that took its start, under the session a
+    branch came from; an exchange that is none (a tool call, a message
+    not answered, no work in hand, a check that does not say so) stays.
 
 **Known and left** (each minor unless said):
 
@@ -1098,3 +1103,153 @@ dedicated tool pair instead of mem calls ("two more tools, no journal");
 auto-popping at a turn's end; an exact token figure for the model; push and
 pop as journal Ops; a stack kept as its own store; `Start` as a push;
 refusing a Next with nothing to enter; one push or pop per input.
+
+---
+
+## 16. Asides: a side question leaves the view when the work goes on
+
+Added 2026-12-19 (DECISIONS 465). Jae: "when i ask irrelevant questions,
+shouldn't that be in a new frame context that gets popped (with no result)
+at least when i continue with the previous task? or is there a better way
+to clear that from context?"
+
+### 16.1 What it is
+
+An **aside** is a stretch of the conversation beside the work: something the
+person typed in the middle of other work, which has nothing to do with that
+work, and the answer to it. It is a frame the harness opens and closes by
+itself, with three differences from a todo's: it is on no stack, in mem or
+in the session; it has no result; and its cut leaves nothing behind, no note
+and no receipt. After the cut the model's list reads as it did before the
+person's words, and the model is told nothing.
+
+`/btw` already keeps a side question out of the conversation. It needs the
+person to think of it before they type, takes one question, and gives the
+model no tool. An aside is the same wish for a message typed as any other.
+
+### 16.2 When an exchange is an aside
+
+As a turn would end, after the check of the person's messages
+(`mem.md`, the asks), all of this must hold:
+
+1. The turn was **begun by a prompt the person typed**, and it ends there,
+   as turns do (not stopped, failed or halted).
+2. **No tool was called** in it.
+3. The model was put nothing in it but the person's own prompts, the lines
+   that go with every typed prompt (the mem line, the frame line, what mem
+   recalls for the prompt) and its replies. A hidden line told once (a
+   message from another machine, a changed setting, what mem changed
+   elsewhere, a send-back) would leave with the aside, so a turn that holds
+   one is none.
+4. The check found **every message of the turn answered** (it asked for
+   nothing to be done) and mem closed each as answered, and the check
+   closed no other message of the person's, nor found another one newly
+   waiting on them: a word of theirs that closes another message, or puts
+   one on hold, is about the work.
+5. There is **work in hand**: the session stands in a frame, or another
+   message of the person's is still open. With none, the conversation is
+   the work.
+6. A side request (`aside-check`), shown the frames of the stack, the other
+   open messages and the exchange, answers plainly that the exchange is
+   **beside the work**. Its instructions say which way a doubt falls: not
+   beside it. An answer that cannot be read is a no, and so is a prompt of
+   the person's already waiting for its turn: it goes out first, and the
+   exchange stays.
+
+The aside is then **open**: still in the view, and recorded with the session
+(a meta entry, `mem.aside`: the entry of the file it begins at, the person's
+words, the last reply), so that a session started again still closes it.
+
+### 16.3 When it leaves
+
+Before the next prompt **that starts a turn** is stored:
+
+- **A prompt the harness wrote itself** is the work going on: the aside is
+  cut, with nothing asked. Those are the session's own work while the
+  person is away, the next prompt of a `/loop` or a scheduled task, the
+  news of something the session started earlier (a background command, a
+  Monitor, a sub-agent), and the "go on" after the session moved.
+- **A prompt the person typed** is put to a second side request
+  (`aside-next`): does it go on with the side question (asks more about it,
+  answers it, cannot be understood without it), or leave it (goes back to
+  the work, or on to something else)? Only a plain "it does not go on with
+  it" cuts. A doubt, an answer that cannot be read, or no answer in twenty
+  seconds in all leaves the aside where it is.
+- **A hidden prompt the person caused** (the output of a `!command`, a
+  skill, an MCP prompt, `/review`) may be about the side question as well
+  as not, and no check reads such a prompt: it never cuts.
+- **Several prompts that start a turn together** never cut either: one of
+  them may go on with the side question whatever another does. A turn
+  decides once, at its first prompt.
+- **A prompt that goes on with it** starts a turn that is part of the aside
+  if it, too, meets every rule of 16.2, rule 6 included: the check is shown
+  the exchange with what the person typed before it in the aside. Any other
+  end of that turn (a tool was called, a message is not answered, the
+  exchange is not plainly beside the work) lets the whole aside go **without
+  a cut**: it has become work, or holds something the work may need, and its
+  rows stay until the frame around them is popped.
+
+A prompt that does not cut leaves the aside to the end of the turn it
+starts, as one that goes on with it: a turn that is not words alone lets
+it go. So does **anything written into the conversation between two
+turns** while an aside is open (the output of a `!command` that the model
+is not asked about, a summary): it stands after the aside, and a cut at
+the next prompt would take it along. In plan mode nothing is asked or
+cut, and an aside open then is let go.
+
+An aside is never cut later than that. A cut made after other rows had
+followed would be a cut in the middle, and everything after it would be
+read again.
+
+### 16.4 The cut
+
+One frame entry, `op: "aside"`, with `anchor` the entry the aside begins at
+(the first entry the loop stored of its first turn) and `label` the person's
+first words, cut short. **The range is every row from the first row of the
+anchor entry up to the aside entry itself**: the exchange, and whatever came
+to stand after it. An entry may instead name, as `until`, the entry its range
+ends before. The harness writes the entry before it stores the prompt that
+follows, so the range is the end of the conversation.
+
+The range is applied as a pop's (section 11: on every request, in every
+summary's input), with these differences:
+
+- **Nothing is spared.** The prompts in it are the aside.
+- **No note.** No answer in front of it is changed.
+- **No stack.** The stack and its slides are as they were.
+- An entry whose anchor (or `until`) is not in the conversation, as after a
+  rewind to before the aside, removes nothing.
+- When the range begins behind the summary, the rows that continue the
+  summary stay, as for a pop.
+
+The cut is part of what the prompt after it did: a conversation taken back
+to before that prompt (`/rewind`) goes back to before the aside entry too,
+so the aside is in the view again, and open.
+
+Before it writes the entry, the harness has the rule itself say what the cut
+would take (as for a pop's receipt), and writes none that would take a tool
+call, or nothing.
+
+### 16.5 What is told
+
+The person: "Your side question "…" and its answer left the model's context
+as the work goes on: about N tokens. You still see them, and the session's
+file keeps them." The model: nothing.
+
+mem is not changed by the cut. The person's message was filed there as every
+typed message is, and closed as answered by the check.
+
+### 16.6 What it costs, and what it does not cover
+
+- **On the model server** the cut is a pop's: the list is the same up to
+  the aside, so everything read before it is kept, and the next request
+  reads only its own prompt.
+- **One side request** as a turn of words alone ends in the middle of work,
+  after the check of the messages; and **one before the next typed prompt**
+  when an aside is open, which that prompt waits for.
+- A side question whose answer took **a tool** (a search, a command) stays,
+  as before. So does one typed **into a turn that is running**, which is
+  folded into that turn: `/btw` is for those.
+- A weak judge can call a remark the work needed "beside the work". The
+  instructions, the default on doubt and rule 4 stand against it; what the
+  person typed is still in mem, as a closed message, and on their screen.

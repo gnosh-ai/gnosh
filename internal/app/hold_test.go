@@ -30,7 +30,7 @@ func heldBy(on *atomic.Bool) Feature {
 }
 
 // While something holds the session (Contribution.Holds: the inbox hold,
-// item 465), every call that changes something needs the person, even with
+// item 471), every call that changes something needs the person, even with
 // permissions skipped: in a run, where nobody can answer, a Bash write, a
 // Write, an Edit, gnosh inbox send and a Critical command are refused,
 // and Read, Grep and a command that only reads run.

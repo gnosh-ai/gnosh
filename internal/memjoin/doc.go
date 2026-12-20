@@ -113,6 +113,37 @@
 // stays open until the check finds it answered or done. A prompt a
 // scheduled task or a /loop sent is not the person's, and is not filed.
 //
+// A message the person put on hold (asks.go, held). The check finds it in
+// progress, waiting on the user, as it finds one the agent asked them
+// something about. The session keeps what a message in progress waits on,
+// and shows a later check what was found of one that waits on the user, so
+// that a pause holds when it is long out of sight. The check of a turn the
+// person typed in is shown their other pressed messages too, and of what it
+// says of those takes only that one now waits on them (a "done" of one is
+// read so too, and closes nothing). A turn of words alone never takes a
+// message off hold, whatever the check makes of it; found not done in a
+// turn that did something, it waits on them no more, they are told, and
+// that alone sends nobody back. Nothing gnosh starts by itself goes on
+// with such a message: it is not pressed, the end of something that ran
+// does not have it judged, the prompt of the session's own work names it
+// as what to leave alone, and a turn that something woke, when all the
+// work it was set for waits on them, is told to take in the news and do
+// no more.
+//
+// The person's asides (aside.go, spec/gnosh/frames.md section 16). A turn
+// the person's own message began, which ends in words alone with every
+// message of it answered and work in hand, is put to a side request: is
+// the exchange beside that work? Then it is an aside, open in the view
+// while the person goes on with it, and cut out of it before the next
+// prompt that leaves it: one gnosh wrote itself, always; one the person
+// typed, when a second side request says so. The cut is one frame entry
+// of its own kind (transcript.AsideEntry), appended before the prompt is
+// stored, so it takes the end of the conversation; nothing is put in its
+// place and the model is told nothing. The person is told what left. Any
+// other prompt leaves it uncut (a hidden one the person caused, several
+// that start a turn together), and so does anything written into the
+// conversation between two turns.
+//
 // The tool call (IC 3.7, 5.3, 6.2). A gnovm_run call runs alone, with
 // everything before it stored. When mem has kept a call that pushed or
 // popped, the tool calls onMemFrames before it returns. There each event

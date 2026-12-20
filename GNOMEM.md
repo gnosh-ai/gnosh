@@ -177,6 +177,34 @@ take it out of what the agent knows, and the agent's own work while you
 are away (`awayAfter`) takes first the ones that neither wait nor were set
 aside.
 
+What you put on hold waits for your word. Tell the agent to pause, hold or
+stop something for now, and the check finds the message it was for waiting
+on you, as it would one the agent had asked you something about: also when
+that message is an older one the turn did not touch, and then you are told
+in a line ("Waiting on you: …"); the task list says so beside it either
+way. From then on
+nothing goes on with it by itself: it is not found "not done", so nothing
+sends the agent back to it; the agent's own work while you are away is told
+to leave it alone; and a turn that something of that work wakes takes in
+the news and does no more. It stays so however much else is said, and no
+turn of words alone takes it off hold, until you tell the agent to go on.
+When it goes on again, at your word or by a slip of the check in a turn
+that worked on something, you are told that too ("No longer waiting on
+you: …").
+
+A question beside the work does not stay in the agent's view. When a
+message you type in the middle of work is answered in words alone, and a
+check finds that the exchange has nothing to do with that work, it stays
+where it is while you go on with it, and leaves the agent's view when the
+work goes on: before your next message that goes back to the work, which a
+second check tells from one that asks more, and before any work the agent
+starts by itself. Nothing is put in its place; the agent reads on as if you
+had not asked. You are told in a line what left, you still see all of it,
+and the session's file keeps it. A doubt of either check leaves it where it
+is, and so does an answer that took a tool, a `!command` you run after
+it, or a skill. `/btw` asks a side question
+that never enters the conversation at all.
+
 The same check reads the agent's reply. The agent stops when its reply
 ends, so one that answers your question and adds that the work goes on
 meanwhile is not let stand: unless a command in the background, a

@@ -1,6 +1,6 @@
 // Package netpath knows the paths that reach off the machine the moment
 // anything so much as looks at them, so that no check takes looking at
-// one for reading (spec/DECISIONS.md item 465):
+// one for reading (spec/DECISIONS.md item 471):
 //
 //   - /dev/tcp and /dev/udp: for a redirection to a path under them bash
 //     opens a connection, to the host and port the rest of the path names,

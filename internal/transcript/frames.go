@@ -149,6 +149,10 @@ func (c *conv) derive() *derived {
 			if cut.live {
 				s.slides = append(s.slides, len(st.cuts)-1)
 			}
+		case OpAside:
+			// An aside is on no stack: it only takes its rows out.
+			st.cuts = append(st.cuts, c.asideCut(ev, e))
+			st.made[n] = len(st.cuts) - 1
 		case OpMove:
 			// The todo was moved, with the todos under it: the frames that
 			// are among them go by their new ids, and so does what is still
@@ -250,6 +254,37 @@ func (c *conv) slideCut(ev event, e *Entry, stack []frame) cut {
 		return cut
 	}
 	c.bound(&cut, anchor, until, stack)
+	return cut
+}
+
+// asideCut works out what the recorded aside e takes out: every row from
+// the first row of the entry it begins at, up to the entry it ends before,
+// or up to the aside entry itself when it names none. Nothing of it stays
+// but what continues a summary the cut began behind: no prompt is spared,
+// since the aside is the person's words and the answers to them and nothing
+// else, and no note is left, since the conversation is to read as it did
+// before the aside. An aside whose bounds are not in the conversation (a
+// rewind took them) takes nothing.
+func (c *conv) asideCut(ev event, e *Entry) cut {
+	cut := cut{kind: OpAside, label: e.Label, ent: ev.ent, pushEnt: -1, of: -1, at: ev.at, noteRow: -1, turn: len(c.rows), lo: -1, hi: -1}
+	from, ok := c.bounds[e.Anchor]
+	if e.Anchor == "" || !ok || from < 0 {
+		cut.reason = "the entry the aside begins at is not in the conversation"
+		return cut
+	}
+	to := ev.at
+	if e.Until != "" {
+		if to, ok = c.bounds[e.Until]; !ok || to < 0 {
+			cut.reason = "the entry the aside ends before is not in the conversation"
+			return cut
+		}
+	}
+	if from >= to {
+		cut.reason = "nothing lies between the aside's bounds"
+		return cut
+	}
+	cut.from, cut.to = from, to
+	cut.behind = from < c.start
 	return cut
 }
 
@@ -700,6 +735,9 @@ func (c *conv) cutInfo(cut *cut) Cut {
 	}
 	if cut.ent >= 0 {
 		out.UUID = c.entries[cut.ent].UUID
+		if cut.kind == OpAside {
+			out.Anchor = c.entries[cut.ent].Anchor
+		}
 	}
 	if cut.pushEnt >= 0 {
 		out.PushUUID = c.entries[cut.pushEnt].UUID

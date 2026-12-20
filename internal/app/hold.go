@@ -15,7 +15,7 @@ import (
 )
 
 // This file is the rest of the hold on a session's changes
-// (Contribution.Holds: the inbox hold, spec/DECISIONS.md item 465), past
+// (Contribution.Holds: the inbox hold, spec/DECISIONS.md item 471), past
 // the gate's step 2b, which puts every call that does not only look to the
 // person while something holds the session:
 //

@@ -13,38 +13,47 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/ui/editor"
 )
 
-// The artifacts dropdown in tmux (Jae, 19 December 2026: "when i ask gnosh
-// to do something, i want to see the artifacts i asked for on a side panel.
-// it used to be there before charm crush was removed", spec/DECISIONS.md
-// item 464; and of the pane that came of it: "it looks ugly. make it more
-// like a top right dropdown that can be minimized and make it look much
-// better, using ghostty features, gnosh color theme, graceful degredation",
-// item 466).
+// gnosh's bar in tmux (Jae, 19 December 2026: "when i ask gnosh to do
+// something, i want to see the artifacts i asked for on a side panel. it
+// used to be there before charm crush was removed", spec/DECISIONS.md item
+// 464; of the pane that came of it: "it looks ugly. make it more like a top
+// right dropdown that can be minimized and make it look much better, using
+// ghostty features, gnosh color theme, graceful degredation", item 466; and
+// of the strip that came of that, 20 December 2026: "Last login: Wed Dec  9
+// 22:16:11 on ttys019 should be avail only when expanding the header bar.
+// the header bar should have the gnosh logo, in color theme, animated
+// occasionally... and also show datetime in local timezone, and also once
+// expanded show the hebrew calendar too. and see the 'gno' repl, comment
+// about that", item 470).
 //
-// Where gnosh runs in tmux, as it does on his machines, the artifacts are in
-// a strip of tmux's own above gnosh's pane: the program again, as gnosh
+// Where gnosh runs in tmux, as it does on his machines, the bar is a strip
+// of tmux's own above gnosh's pane: the program again, as gnosh
 // --side-pane=<file>, which shows what the file says and shows it anew
-// whenever the file changes. Closed, the strip is one row with the newest
-// artifact and how many there are at its right; open, it drops down into a
-// card at the top right that lists them all, the newest first (sidecard.go).
+// whenever the file changes. Closed, the strip is one row: the GNOSH
+// wordmark at its left, over which a glint runs now and then, and at its
+// right the newest artifact, how many there are, and the day and the time
+// where gnosh runs. Open, it drops down into a card at the top right with
+// the day in full, the day in the Hebrew calendar (hebrew.go), the last
+// login (lastlogin.go), and the artifacts, the newest first (sidecard.go).
 // The file holds the session's look and its artifacts, as gnosh writes them.
 // The conversation stays where it was, in the terminal's own scrollback,
 // where scrolling, selecting and copying are the terminal's and tmux's as
 // ever; the panel of item 44, which takes the whole screen and the mouse, is
-// what /panel shows outside tmux.
+// what /panel shows outside tmux, with the day at its top.
 //
-// The strip opens by itself, closed, the first time the session has an
-// artifact (the autoSidePanel option, on unless set off), and /panel opens
-// and closes it. A click on the count opens and closes the dropdown; a click
-// on an artifact puts its address on the clipboard, or its file when it has
-// no address; either gives the keys back to gnosh's pane. Where the terminal
-// knows links (Ghostty, iTerm2, kitty, WezTerm; tmux passes them on to
-// those), an artifact's place is a link to its address, which the terminal's
-// own click opens. q closes the dropdown, and the strip when it is closed.
-// Closed by the person, the strip stays closed in that pane of tmux, across
-// /restart too (the pane's option @gnosh-side-off), until /panel. It closes
-// when the session ends, and the program in it ends by itself when the gnosh
-// that writes its file is gone.
+// The strip opens by itself, closed, as the session starts (the
+// autoSidePanel option, on unless set off), or, where gnosh's pane was too
+// small then, at the session's first artifact; /panel opens and closes it.
+// A click on the wordmark, the count or the time opens and closes the
+// dropdown; a click on an artifact puts its address on the clipboard, or its
+// file when it has no address; either gives the keys back to gnosh's pane.
+// Where the terminal knows links (Ghostty, iTerm2, kitty, WezTerm; tmux
+// passes them on to those), an artifact's place is a link to its address,
+// which the terminal's own click opens. q closes the dropdown, and the strip
+// when it is closed. Closed by the person, the strip stays closed in that
+// pane of tmux, across /restart too (the pane's option @gnosh-side-off),
+// until /panel. It closes when the session ends, and the program in it ends
+// by itself when the gnosh that writes its file is gone.
 
 // SidePaneFlag makes gnosh the side pane: gnosh --side-pane=<file> shows
 // what the file says.
@@ -168,9 +177,10 @@ func (s *session) sideData() []byte {
 	return data
 }
 
-// startSide shows the artifacts as the session starts, where it is to be
-// open then: by the sidePanel option, or in tmux for the session's
-// artifacts when it has some already (a session opened again).
+// startSide opens the bar as the session starts, where it is to be open:
+// in tmux by the autoSidePanel option, unless the person closed it in this
+// pane, and by the sidePanel option, which outside tmux is the whole
+// screen's panel.
 func (s *session) startSide() {
 	mp := s.host.mux()
 	if mp == nil {
@@ -184,12 +194,14 @@ func (s *session) startSide() {
 		s.openSide(true)
 		return
 	}
-	s.sideNews()
+	if s.info.AutoSidePanel && !s.sideOff {
+		s.openSide(false)
+	}
 }
 
-// sideNews takes in a change to what the side pane shows, the session's
-// artifacts or the files it changed: it writes them for the pane, or, at
-// the session's first artifact, opens the pane by itself.
+// sideNews takes in a change to what the bar shows, the session's
+// artifacts: it writes them for the bar, or, at the session's first
+// artifact, opens the bar where it could not open as the session started.
 func (s *session) sideNews() {
 	if s.side != nil {
 		s.writeSide()
@@ -199,7 +211,7 @@ func (s *session) sideNews() {
 		return
 	}
 	if s.openSide(false) {
-		s.flash("Your artifacts are at the top right: a click on the count lists them all, a click on one copies its address. /panel hides them.")
+		s.flash("Your artifacts are in gnosh's bar at the top: a click on the count lists them, a click on one copies its address. /panel hides the bar.")
 	}
 }
 
@@ -218,25 +230,25 @@ func (s *session) openSide(asked bool) bool {
 		return false
 	}
 	if s.info.Executable == "" {
-		return no("The artifacts cannot be shown: this gnosh does not know its own program file.")
+		return no("gnosh's bar cannot be shown: this gnosh does not know its own program file.")
 	}
 	if s.termCols < sideMinCols || s.rows < sideMinRows {
-		return no(fmt.Sprintf("The artifacts need gnosh's pane to be at least %d columns wide and %d rows tall, and it is %d by %d.", sideMinCols, sideMinRows, s.termCols, s.rows))
+		return no(fmt.Sprintf("gnosh's bar needs gnosh's pane to be at least %d columns wide and %d rows tall, and it is %d by %d.", sideMinCols, sideMinRows, s.termCols, s.rows))
 	}
 	dir, err := os.MkdirTemp("", "gnosh-side-")
 	if err != nil {
-		return no("The artifacts could not be shown: " + err.Error())
+		return no("gnosh's bar could not be shown: " + err.Error())
 	}
 	sp := &sidePane{dir: dir, file: filepath.Join(dir, "side.json")}
 	if err := sp.write(s.sideData()); err != nil {
 		_ = os.RemoveAll(dir)
-		return no("The artifacts could not be shown: " + err.Error())
+		return no("gnosh's bar could not be shown: " + err.Error())
 	}
 	// (One row above gnosh's pane: the strip closed, which opens itself.)
 	id, err := mp.split(1, []string{s.info.Executable, SidePaneFlag + "=" + sp.file})
 	if err != nil {
 		_ = os.RemoveAll(dir)
-		return no("The artifacts could not be shown: " + err.Error())
+		return no("gnosh's bar could not be shown: " + err.Error())
 	}
 	sp.id = id
 	s.side = sp
@@ -259,20 +271,20 @@ func (s *session) writeSide() {
 	s.keep(sp.write(data))
 }
 
-// toggleSide is /panel in tmux: it closes the side pane when it is open,
-// and opens it otherwise, as the person asked.
+// toggleSide is /panel in tmux: it closes the bar when it is open, and opens
+// it otherwise, as the person asked.
 func (s *session) toggleSide() {
 	mp := s.host.mux()
 	if s.side != nil && mp.alive(s.side.id) {
 		s.closeSide(true)
-		s.flash("The artifacts are hidden; /panel shows them again.")
+		s.flash("gnosh's bar is hidden; /panel shows it again.")
 		return
 	}
 	s.dropSide(false)
 	s.sideOff = false
 	s.keep(mp.mark(sideOffOption, ""))
 	if s.openSide(true) {
-		s.flash("The artifacts are at the top right: a click on the count lists them all, a click on one copies its address. /panel hides them.")
+		s.flash("gnosh's bar is at the top: a click opens it, with the day and your artifacts, and a click on one copies its address. /panel hides it.")
 	}
 }
 

@@ -316,7 +316,8 @@ func (j *join) onStored(e agent.Entry) []transcript.Entry {
 //
 // It runs under the loop's hold on the log. A notice does not wait for
 // the log, and neither does anything else done here.
-func (j *join) afterStored(_ context.Context, e agent.Entry, _ []transcript.Entry) {
+func (j *join) afterStored(_ context.Context, e agent.Entry, written []transcript.Entry) {
+	j.asideStored(e, written)
 	j.noteTrigger(e)
 	if e.Kind != agent.EntryResult || e.ToolName != gnovmtools.RunToolName {
 		return

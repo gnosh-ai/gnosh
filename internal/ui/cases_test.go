@@ -1916,7 +1916,7 @@ func TestUnknownToolLine(t *testing.T) {
 	g.committedHas(`There is no tool named "Foo", so nothing ran.`).committedLacks("The tools you have are")
 }
 
-// The inbox hold (item 465 of the decisions) stands beside the permission
+// The inbox hold (item 471 of the decisions) stands beside the permission
 // mode on the status line while it holds, the last to go after the mode
 // itself, and above a configured status line's lines; it goes when the
 // fact does.

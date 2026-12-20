@@ -797,6 +797,8 @@ func layTranscript(th *Theme, m text.Metrics, entries []app.TranscriptEntry, wid
 				add(rowsOf(e.Frame+": "+e.Label, quiet, "⇥ step ", "  ", true)...)
 			case "pop":
 				add(rowsOf(e.Frame+" done: "+e.Text, quiet, "⇤ step ", "  ", true)...)
+			case "aside":
+				add(rowsOf(e.Label, quiet, "⋯ a side question left what the model is sent: ", "  ", true)...)
 			case "move":
 				add(rowsOf(e.Frame+" is now "+e.Text, quiet, "⇄ step ", "  ", true)...)
 			default:
