@@ -28,6 +28,8 @@ type stripRig struct {
 	focused []string
 	asked   []int
 	owner   bool
+	// at is the strip's clock.
+	at time.Time
 }
 
 func newStripRig(t *testing.T, cols int, f sideFile) *stripRig {
@@ -41,9 +43,9 @@ func newStripRig(t *testing.T, cols int, f sideFile) *stripRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	now := time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC)
+	g.at = time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC)
 	g.v = &sideView{
-		p: p, m: m, cols: cols, rows: 1, want: 1, file: g.file, now: func() time.Time { return now },
+		p: p, m: m, cols: cols, rows: 1, want: 1, file: g.file, now: func() time.Time { return g.at },
 		copy:  func(words string) bool { g.copied = append(g.copied, words); return true },
 		osc:   func(string) error { t.Error("the terminal was asked to copy, with the clipboard there"); return nil },
 		focus: func(pane string) { g.focused = append(g.focused, pane) },
@@ -103,21 +105,25 @@ func (g *stripRig) click(col, row int) {
 	g.v.input(term.Mouse{Action: term.MousePress, Button: 1, Col: col, Row: row})
 }
 
-// The artifacts strip's program (Jae, 19 December 2026: "make it more like a
-// top right dropdown that can be minimized"): closed, one row with the
-// newest artifact at its right; a click on the count opens the dropdown,
-// for which it asks tmux for rows, and lists them all, the newest first; a
-// click on one copies its address and gives the keys back to gnosh's pane;
-// q closes the dropdown, and q again the strip. A new artifact is shown as
-// soon as the file says so, and the strip ends when its gnosh, or its file,
-// is gone.
+// gnosh's bar's program (Jae, 19 December 2026: "make it more like a top
+// right dropdown that can be minimized"; 20 December 2026: "the header bar
+// should have the gnosh logo ... and also show datetime in local timezone,
+// and also once expanded show the hebrew calendar too"): closed, one row
+// with the wordmark at its left and the newest artifact, the count and the
+// time at its right; a click on the count opens the dropdown, for which it
+// asks tmux for rows, says the day and the Hebrew date, and lists the
+// artifacts, the newest first; the last login, when last(1) answers, takes a
+// row more. A click on an artifact copies its address and gives the keys
+// back to gnosh's pane; q closes the dropdown, and q again the strip. A new
+// artifact is shown as soon as the file says so, and the strip ends when its
+// gnosh, or its file, is gone.
 func TestTheStrip(t *testing.T) {
 	f := sideFile{Owner: 4242, Pane: "%7", Home: "/home/jae", Artifacts: []sideItem{
 		{Deliverable: app.Deliverable{Label: "gno.land page", URL: "https://gno.land/r/demo/boards"}},
 		{Deliverable: app.Deliverable{Label: "demo video", Path: "/home/jae/out/demo.mp4", URL: "http://127.0.0.1:7777/tok/demo.mp4"}, Size: 1_100_000},
 	}}
 	g := newStripRig(t, 100, f)
-	if !strings.HasSuffix(g.shown(), "✦ demo video  demo.mp4 ↗   2 artifacts ▾") || len(g.asked) != 0 {
+	if !strings.HasPrefix(g.shown(), " GNOSH ") || !strings.HasSuffix(g.shown(), "✦ demo video  demo.mp4 ↗   2 artifacts   Sat Dec 19 09:00 UTC ▾") || len(g.asked) != 0 {
 		t.Fatalf("closed, the strip shows %q (asked for rows %v)", g.shown(), g.asked)
 	}
 
@@ -126,16 +132,18 @@ func TestTheStrip(t *testing.T) {
 	if len(g.copied) != 1 || g.copied[0] != "http://127.0.0.1:7777/tok/demo.mp4" || len(g.focused) != 1 || g.focused[0] != "%7" {
 		t.Fatalf("a click on the newest copied %q and gave the keys to %q", g.copied, g.focused)
 	}
-	if !strings.Contains(g.shown(), "copied ✓ demo.mp4   2 artifacts ▾") {
+	if !strings.Contains(g.shown(), "copied ✓ demo.mp4   2 artifacts   Sat") {
 		t.Errorf("after the copy: %q", g.shown())
 	}
 
-	// The count opens the dropdown: tmux is asked for the card's rows.
-	g.click(g.colOf(1, "2 artifacts ▾"), 1)
-	if len(g.asked) != 1 || g.asked[0] != 4 || !g.v.open {
+	// The count opens the dropdown: tmux is asked for the card's rows, the
+	// day's two among them.
+	g.click(g.colOf(1, "2 artifacts"), 1)
+	if len(g.asked) != 1 || g.asked[0] != 7 || !g.v.open {
 		t.Fatalf("a click on the count asked for rows %v (open %v)", g.asked, g.v.open)
 	}
-	for _, want := range []string{"╭─ GNOSH · artifacts", "2 ▴ ─╮", "│ ✦ demo video", "demo.mp4 ↗", "1.1 MB │", "│ ✦ gno.land page", "gno.land/r/demo/boards ↗", "╰─ copied ✓ demo.mp4"} {
+	for _, want := range []string{"╭─ GNOSH ─", "─ ▴ ─╮", "│ Saturday, December 19, 2026 · 09:00 UTC", "│ 9 Tevet 5787 · 5952 with the missing years",
+		"├─ 2 artifacts ─", "│ ✦ demo video", "demo.mp4 ↗", "1.1 MB │", "│ ✦ gno.land page", "gno.land/r/demo/boards ↗", "╰─ copied ✓ demo.mp4"} {
 		if !strings.Contains(g.shown(), want) {
 			t.Errorf("open, the strip lacks %q:\n%s", want, g.shown())
 		}
@@ -158,11 +166,16 @@ func TestTheStrip(t *testing.T) {
 	}
 	g.v.fit()
 	g.v.draw()
-	if g.asked[len(g.asked)-1] != 5 || g.rowOf("next video") != 2 || !strings.Contains(g.shown(), "working…") {
+	if g.asked[len(g.asked)-1] != 8 || g.rowOf("next video") != 5 || !strings.Contains(g.shown(), "working…") {
 		t.Errorf("with a third: asked %v:\n%s", g.asked, g.shown())
 	}
 	if !g.v.pending() {
 		t.Error("an artifact being made does not twinkle")
+	}
+	// The last login comes: a row more, under the Hebrew date.
+	g.v.tookLogin("Last login: Sat Dec 19 08:41 from 198.51.100.4")
+	if g.asked[len(g.asked)-1] != 9 || g.rowOf("Last login: Sat Dec 19 08:41 from 198.51.100.4") != 4 || g.rowOf("next video") != 6 {
+		t.Errorf("with the last login: asked %v:\n%s", g.asked, g.shown())
 	}
 	// A click on what is being made copies nothing.
 	g.click(80, g.rowOf("next video"))
@@ -194,3 +207,54 @@ func TestTheStrip(t *testing.T) {
 		t.Error("the strip would go on after its file was gone")
 	}
 }
+
+// The bar's clock and the glint on its wordmark, by the strip's own clock: a
+// glint runs as the bar opens, takes 1.2 seconds over the word from left to
+// right, and runs again five minutes on, and at once when an artifact comes;
+// between glints a new minute is drawn when it comes. With no colour nothing
+// glints.
+func TestTheBarsClockAndGlint(t *testing.T) {
+	f := sideFile{Owner: 4242, Pane: "%7", Profile: int(text.TrueColor)}
+	g := newStripRig(t, 100, f)
+	start := g.at
+	g.v.glintNext = g.at // (as run starts it)
+	if !g.v.beat() || !g.v.glinting() {
+		t.Fatal("no glint ran as the bar opened")
+	}
+	if x := g.v.glint(); x != -2.5 {
+		t.Errorf("the glint begins at %v, want before the first letter", x)
+	}
+	g.at = start.Add(600 * time.Millisecond)
+	if x := g.v.glint(); x != 2 {
+		t.Errorf("half way, the glint is at %v, want the middle letter", x)
+	}
+	g.at = start.Add(1200 * time.Millisecond)
+	if g.v.glinting() {
+		t.Error("the glint goes on after 1.2 seconds")
+	}
+	// A minute on: the new minute is drawn, and no glint is due.
+	g.at = start.Add(time.Minute)
+	if g.v.beat() || !strings.HasSuffix(g.shown(), "Sat Dec 19 09:01 UTC ▾") {
+		t.Errorf("a minute on: %q", g.shown())
+	}
+	g.at = start.Add(sideGlintEvery)
+	if !g.v.beat() {
+		t.Error("no glint five minutes on")
+	}
+	// An artifact comes: a glint at once.
+	g.at = start.Add(sideGlintEvery + 2*time.Second)
+	f.Artifacts = []sideItem{{Deliverable: demoItem}}
+	g.write(f)
+	if !g.v.beat() || !strings.Contains(g.shown(), "✦ demo video") {
+		t.Errorf("an artifact came: no glint, or not shown: %q", g.shown())
+	}
+	// With no colour, nothing glints.
+	plain := newStripRig(t, 100, sideFile{Owner: 4242, Pane: "%7"})
+	plain.v.glintNext = plain.at
+	if plain.v.beat() || plain.v.glinting() {
+		t.Error("with no colour a glint ran")
+	}
+}
+
+// demoItem is a delivered artifact, for the bar's tests.
+var demoItem = app.Deliverable{Label: "demo video", Path: "/home/jae/out/demo.mp4", URL: "http://127.0.0.1:7777/tok/demo.mp4"}

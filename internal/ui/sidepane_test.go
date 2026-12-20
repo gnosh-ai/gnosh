@@ -49,36 +49,40 @@ func (g *rig) sideShown() sideFile {
 
 var demo = app.Deliverable{Label: "demo video", Path: "/home/jae/out/demo.mp4", URL: "http://127.0.0.1:7777/tok123/demo.mp4"}
 
-// In tmux the artifacts are a strip of tmux's own above gnosh's pane (Jae,
-// 19 December 2026: "make it more like a top right dropdown that can be
-// minimized"): it opens by itself at the session's first artifact, one row
-// tall (the dropdown closed), and runs gnosh again in it; its file holds
-// the session's look and the artifacts, with the size of each file gnosh
-// can see, and is written anew as they change. An edit, which the strip
-// does not show, writes nothing.
-func TestSidePaneOpensAtTheFirstArtifact(t *testing.T) {
+// In tmux gnosh's bar is a strip of tmux's own above gnosh's pane (Jae, 19
+// December 2026: "make it more like a top right dropdown that can be
+// minimized"; 20 December 2026: "the header bar should have the gnosh
+// logo"): it opens by itself as the session starts, one row tall (the
+// dropdown closed), and runs gnosh again in it, with nothing said of it;
+// its file holds the session's look and the artifacts, with the size of
+// each file gnosh can see, and is written anew as they change. An edit,
+// which the strip does not show, writes nothing.
+func TestTheBarOpensAsTheSessionStarts(t *testing.T) {
 	g := sideRig(t, 150, true)
-	if len(g.panes) != 0 {
-		t.Fatalf("a session with no artifacts opened a side pane: %+v", g.panes)
-	}
-	claim := app.Deliverable{Label: "demo video", Pending: true}
-	g.ev(&app.DeliverablesEvent{List: []app.Deliverable{claim}})
 	if len(g.panes) != 1 {
-		t.Fatalf("the first artifact opened %d side panes", len(g.panes))
+		t.Fatalf("the session opened %d bars as it started", len(g.panes))
 	}
 	p := g.panes[0]
 	if p.rows != 1 || !slices.Equal(p.argv, []string{"/usr/local/bin/gnosh", SidePaneFlag + "=" + g.s.side.file}) {
 		t.Errorf("the strip is %d rows tall and runs %q", p.rows, p.argv)
 	}
-	if !strings.Contains(g.s.hint, "Your artifacts are at the top right") {
-		t.Errorf("gnosh said %q", g.s.hint)
+	if strings.Contains(g.s.hint, "bar") {
+		t.Errorf("gnosh said %q as the bar opened by itself", g.s.hint)
 	}
 	dir, err := os.Stat(g.s.side.dir)
 	if err != nil || dir.Mode().Perm() != 0o700 {
 		t.Errorf("the strip's folder: %v, %v", dir.Mode(), err)
 	}
+	if f := g.sideShown(); f.Pane != "%0" || f.Owner != os.Getpid() || len(f.Artifacts) != 0 {
+		t.Errorf("the strip's file: %+v", f)
+	}
+	claim := app.Deliverable{Label: "demo video", Pending: true}
+	g.ev(&app.DeliverablesEvent{List: []app.Deliverable{claim}})
+	if len(g.panes) != 1 {
+		t.Fatalf("the first artifact opened another bar: %+v", g.panes)
+	}
 	f := g.sideShown()
-	if f.Pane != "%0" || f.Owner != os.Getpid() || len(f.Artifacts) != 1 || !f.Artifacts[0].Pending {
+	if len(f.Artifacts) != 1 || !f.Artifacts[0].Pending {
 		t.Errorf("the strip's file: %+v", f)
 	}
 
@@ -115,14 +119,14 @@ func TestSidePaneOpensAtTheFirstArtifact(t *testing.T) {
 	}
 }
 
-// Closed by the person (q in it), the side pane opens by itself no more:
-// not at the next artifact, nor in a gnosh started again in the same pane.
-// /panel opens it again, and closes it.
+// Closed by the person (q in it), the bar opens by itself no more: not at
+// the next artifact, nor in a gnosh started again in the same pane. /panel
+// opens it again, and closes it.
 func TestSidePaneClosedByThePerson(t *testing.T) {
 	g := sideRig(t, 150, true)
 	g.ev(&app.DeliverablesEvent{List: []app.Deliverable{demo}})
 	if len(g.panes) != 1 {
-		t.Fatalf("no side pane opened")
+		t.Fatalf("%d bars opened", len(g.panes))
 	}
 	file := g.s.side.dir
 	g.closePane(g.panes[0].id)
@@ -146,10 +150,10 @@ func TestSidePaneClosedByThePerson(t *testing.T) {
 		again.s.closeSide(false)
 		t.Errorf("a gnosh started again opened the pane the person had closed")
 	}
-	// Without the mark, a gnosh started again with artifacts opens it.
+	// Without the mark, a gnosh started again opens it, with its artifacts.
 	fresh := sideRig(t, 150, true, func(c *controls) { c.deliv = []app.Deliverable{demo} })
-	if len(fresh.panes) != 1 {
-		t.Errorf("a gnosh started again with artifacts opened %d side panes", len(fresh.panes))
+	if len(fresh.panes) != 1 || len(fresh.sideShown().Artifacts) != 1 {
+		t.Errorf("a gnosh started again with an artifact opened %d bars", len(fresh.panes))
 	}
 
 	// /panel: open, as asked, and the mark is gone; /panel again: closed.
@@ -164,36 +168,44 @@ func TestSidePaneClosedByThePerson(t *testing.T) {
 		t.Errorf("/panel said %q", g.s.hint)
 	}
 	g.keys(`"/panel" <Enter>`)
-	if g.s.side != nil || g.options[sideOffOption] != "1" || !strings.Contains(g.s.hint, "/panel shows them again") {
-		t.Errorf("/panel did not close the side pane: %v %v %q", g.s.side, g.options, g.s.hint)
+	if g.s.side != nil || g.options[sideOffOption] != "1" || !strings.Contains(g.s.hint, "/panel shows it again") {
+		t.Errorf("/panel did not close the bar: %v %v %q", g.s.side, g.options, g.s.hint)
 	}
 	if g.scr.AltScreenEver() {
 		t.Error("in tmux /panel took the whole screen")
 	}
 }
 
-// A pane of gnosh's too narrow for the strip above it opens none by
-// itself, and /panel says why; with autoSidePanel off none opens by
-// itself, and /panel still opens one.
+// A pane of gnosh's too narrow for the bar above it opens none by itself,
+// and /panel says why; when the pane has grown by the first artifact, the
+// bar opens then, and says so. With autoSidePanel off none opens by itself,
+// and /panel still opens one.
 func TestSidePaneNarrowOrOff(t *testing.T) {
 	g := sideRig(t, 30, true)
 	g.ev(&app.DeliverablesEvent{List: []app.Deliverable{demo}})
 	if len(g.panes) != 0 {
-		t.Fatalf("a strip opened above a pane 30 wide")
+		t.Fatalf("a bar opened above a pane 30 wide")
 	}
 	g.keys(`"/panel" <Enter>`)
-	if len(g.panes) != 0 || !strings.Contains(g.s.hint, "at least 40 columns wide and 10 rows tall, and it is 30 by 30") {
+	if len(g.panes) != 0 || !strings.Contains(g.s.hint, "gnosh's bar needs gnosh's pane to be at least 40 columns wide and 10 rows tall, and it is 30 by 30") {
 		t.Errorf("/panel in a narrow pane: %+v, %q", g.panes, g.s.hint)
+	}
+
+	grown := sideRig(t, 30, true)
+	grown.s.termCols = 150
+	grown.ev(&app.DeliverablesEvent{List: []app.Deliverable{demo}})
+	if len(grown.panes) != 1 || !strings.Contains(grown.s.hint, "Your artifacts are in gnosh's bar at the top") {
+		t.Errorf("a pane grown by the first artifact: %+v, %q", grown.panes, grown.s.hint)
 	}
 
 	off := sideRig(t, 150, false)
 	off.ev(&app.DeliverablesEvent{List: []app.Deliverable{demo}})
 	if len(off.panes) != 0 {
-		t.Fatalf("with autoSidePanel off a side pane opened by itself")
+		t.Fatalf("with autoSidePanel off a bar opened by itself")
 	}
 	off.keys(`"/panel" <Enter>`)
 	if len(off.panes) != 1 {
-		t.Errorf("with autoSidePanel off /panel opened no side pane")
+		t.Errorf("with autoSidePanel off /panel opened no bar")
 	}
 }
 

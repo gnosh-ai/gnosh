@@ -15,20 +15,23 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
 )
 
-// The artifacts in tmux, with the real program (Jae, 19 December 2026: "when
-// i ask gnosh to do something, i want to see the artifacts i asked for on a
+// gnosh's bar in tmux, with the real program (Jae, 19 December 2026: "when i
+// ask gnosh to do something, i want to see the artifacts i asked for on a
 // side panel", and of the pane that came of it: "make it more like a top
-// right dropdown that can be minimized"): the model claims an artifact and
-// delivers it, and a strip of tmux's opens by itself above gnosh's pane, one
-// row tall, running gnosh again, with the artifact at its right. Seen
+// right dropdown that can be minimized"; 20 December 2026: "the header bar
+// should have the gnosh logo ... show datetime in local timezone, and also
+// once expanded show the hebrew calendar too"): as gnosh starts, a strip of
+// tmux's opens above its pane, one row tall, running gnosh again, with the
+// wordmark at its left and the time at its right; the model claims an
+// artifact and delivers it, and the artifact is at the strip's right. Seen
 // through a terminal joined to the session as a person's is: a click on the
 // artifact puts its address in tmux's buffer and on the terminal's
-// clipboard and gives the keys back to gnosh; a click on the count drops
-// the card down, and q in the strip folds it up again and then closes the
-// strip; /panel opens it again and closes it, and it closes when gnosh
-// ends. With GNOSH_SHOTS set to a folder, what the terminal shows closed
-// and open is written there, colours and all. It runs only with
-// GNOSH_UI_TMUX=1, on a machine with tmux.
+// clipboard and gives the keys back to gnosh; a click on the count drops the
+// card down, with the day, the Hebrew date and the artifact, and q in the
+// strip folds it up again and then closes the strip; /panel opens it again
+// and closes it, and it closes when gnosh ends. With GNOSH_SHOTS set to a
+// folder, what the terminal shows closed and open is written there, colours
+// and all. It runs only with GNOSH_UI_TMUX=1, on a machine with tmux.
 func TestSidePaneInTmux(t *testing.T) {
 	w := apptest.NewWorld(t,
 		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Deliver", Args: `{"label":"demo video"}`}}},
@@ -71,10 +74,7 @@ func TestSidePaneInTmux(t *testing.T) {
 		}
 	}
 
-	toGnosh("render the demo video", "Enter")
-	p.see("The demo video is delivered.")
-	p.until("the strip has opened", func() bool { return len(panes()) == 2 })
-	p.see("Your artifacts are at the top right")
+	p.until("the bar has opened as gnosh started", func() bool { return len(panes()) == 2 })
 	var strip string
 	for _, l := range panes() {
 		if f := strings.Fields(l); f[0] != gnoshPane {
@@ -85,8 +85,15 @@ func TestSidePaneInTmux(t *testing.T) {
 		}
 	}
 	stripShows := func() string { return p.tmux("capture-pane", "-p", "-t", strip) }
+	p.until("the bar shows the wordmark at its left and the time at its right", func() bool {
+		s := strings.TrimRight(stripShows(), "\n")
+		return strings.HasPrefix(s, " GNOSH ") && strings.HasSuffix(s, " ▾") && strings.Contains(s, time.Now().Format("Mon Jan 2"))
+	})
+
+	toGnosh("render the demo video", "Enter")
+	p.see("The demo video is delivered.")
 	p.until("the strip shows the artifact at its right", func() bool {
-		return strings.HasSuffix(strings.TrimRight(stripShows(), "\n"), "✦ demo video  demo.mp4 ↗   1 artifact ▾")
+		return strings.Contains(stripShows(), "✦ demo video  demo.mp4 ↗   1 artifact   ")
 	})
 	if got := p.tmux("display-message", "-p", "-t", gnoshPane, "#{pane_active}"); got != "1" {
 		t.Errorf("the strip took the keys from gnosh's pane")
@@ -129,15 +136,17 @@ func TestSidePaneInTmux(t *testing.T) {
 	// a moment later in whatever pane is then under the mouse: clicks come at
 	// the pace of a hand.)
 	time.Sleep(700 * time.Millisecond)
-	click(col("1 artifact ▾")+2, 1)
+	click(col("1 artifact")+2, 1)
 	height := func() int {
 		n, _ := strconv.Atoi(p.tmux("display-message", "-p", "-t", strip, "#{pane_height}"))
 		return n
 	}
-	p.until("the card has dropped down", func() bool { return height() == 3 })
-	p.until("the card shows the artifact", func() bool {
+	p.until("the card has dropped down", func() bool { return height() >= 6 })
+	p.until("the card shows the day and the artifact", func() bool {
 		s := stripShows()
-		return strings.Contains(s, "GNOSH · artifacts") && strings.Contains(s, "│ ✦ demo video") && strings.Contains(s, "demo.mp4 ↗")
+		return strings.Contains(s, "╭─ GNOSH ─") && strings.Contains(s, time.Now().Format("Monday, January 2, 2006")) &&
+			strings.Contains(s, " with the missing years") && strings.Contains(s, "├─ 1 artifact ─") &&
+			strings.Contains(s, "│ ✦ demo video") && strings.Contains(s, "demo.mp4 ↗")
 	})
 	shot("open")
 
@@ -152,7 +161,7 @@ func TestSidePaneInTmux(t *testing.T) {
 	p.until("/panel opened the strip", func() bool { return len(panes()) == 2 })
 	toGnosh("/panel", "Enter")
 	p.until("/panel closed the strip", func() bool { return len(panes()) == 1 })
-	p.see("The artifacts are hidden; /panel shows them again.")
+	p.see("gnosh's bar is hidden; /panel shows it again.")
 
 	// Open as gnosh ends: it closes with it.
 	toGnosh("/panel", "Enter")

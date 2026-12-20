@@ -1595,6 +1595,25 @@ side question leaves with it, that `/rewind` to before the cut brings it
 back, and that a loosely written answer of the check is read no more
 loosely than it was.
 
+On 20 December 2026, of item 466's strip, after gnosh 1.13.1:
+
+> Last login: Wed Dec  9 22:16:11 on ttys019 should be avail only when expanding the header bar. the header bar should have the gnosh logo, in color theme, animated occasionally... and also show datetime in local timezone, and also once expanded show the hebrew calendar too. and see the 'gno' repl, comment about that
+
+Set: gnosh's bar (`spec/DECISIONS.md` item 470). His: the strip as a header
+bar with gnosh's logo in its colours, animated now and then; the day and the
+time in the local zone; the Hebrew calendar and the last login when it is
+opened, and only then; and his comment in gno's REPL as the guide to the
+Hebrew date. Claude's own: opening the bar as the session starts; a glint
+over the wordmark as the animation, and when it runs; the machine's own zone,
+named; the order in which a narrow row gives up its parts; the day's own
+Hebrew day and month with the year counted with the missing years, rather
+than the REPL's day 165 years on; the REPL's own calendar package, judged by
+his rule on dependencies (unchanged since August 2021, read whole, pinned)
+and checked against the exact arithmetic; the last login from last(1) in
+login(1)'s words, tmux's panes passed over; the same day at the head of the
+whole screen's panel outside tmux; and the tests, with pictures of the bar
+taken through a terminal joined to the session.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude
@@ -1623,7 +1642,10 @@ above. Jae can overrule any of them.
 
 - No Charm libraries at all, and no third-party libraries beyond the Go
   team's `x/term` and `x/sys`: the terminal layer, the provider clients, the
-  Markdown renderer and the search tools are gnosh's own code.
+  Markdown renderer and the search tools are gnosh's own code. The one
+  exception since, the Hebrew calendar of gnosh's bar (`spec/DECISIONS.md`
+  item 470), is the package gno's own REPL takes its date from, small,
+  unchanged since 2021 and read whole.
 - An inline interface in the terminal's own scrollback instead of a
   full-screen one, so that selection and copy are the terminal's.
 - The split into a spec side and a build side (PROVENANCE.md), and the cut

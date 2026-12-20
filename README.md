@@ -430,12 +430,16 @@ questions, as gnosh's engine judges their calls today, and `add 1 3` keeps
 the ones you pick (only those that read); `/skill-doctor` says what each
 skill costs and how often it ran, the ones never run first. Alt+T turns thinking on
 or off, Alt+P switches the model, and Ctrl+X Ctrl+K twice stops the sub-agents
-in the background. In tmux, the session's artifacts (its deliverables) are a
-dropdown at the top right: a strip of one row above gnosh's pane that shows the
-newest and how many there are, and opens, at a click on the count, into a card
-that lists them all, newest first, each with where it is and its size. It
-opens by itself at the session's first artifact (the `autoSidePanel` option); a
-click on an artifact copies its address, and where the terminal takes links
+in the background. In tmux, gnosh's bar is a strip of one row above gnosh's
+pane: the GNOSH wordmark at its left, over which a glint runs now and then, and
+at its right the session's newest artifact (its deliverables), how many there
+are, and the day and the time where gnosh runs. A click on the count, the time
+or the wordmark drops it down into a card at the top right with the day in
+full, the Hebrew date (and the year counted with the 165 missing years of
+gno's REPL), the last login on the machine, and the artifacts, newest first,
+each with where it is and its size. It opens by itself as the session starts
+(the `autoSidePanel` option); a click on an artifact copies its address, and
+where the terminal takes links
 (Ghostty, iTerm2, kitty, WezTerm, through a tmux with `terminal-features`
 `hyperlinks`) a Command click opens it; q folds the card up and then closes
 the strip, and `/panel` opens and closes it. Outside tmux, `/panel` (or the

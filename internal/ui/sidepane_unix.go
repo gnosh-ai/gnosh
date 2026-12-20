@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -27,19 +28,30 @@ const sideLook = 250 * time.Millisecond
 // sideNoteFor is how long what the strip says of a click stays.
 const sideNoteFor = 3 * time.Second
 
+// The glint on the wordmark (Jae, 20 December 2026: "the header bar should
+// have the gnosh logo, in color theme, animated occasionally"): one runs
+// over it as the bar opens, when an artifact comes, and every sideGlintEvery
+// besides. It takes sideGlintFor, drawn every sideGlintFrame; between glints
+// the bar is drawn only when what it shows changes, the minute among it.
+const (
+	sideGlintEvery = 5 * time.Minute
+	sideGlintFor   = 1200 * time.Millisecond
+	sideGlintFrame = 40 * time.Millisecond
+)
+
 // SidePaneMain is gnosh --side-pane=<file> (IsSidePane): the program of the
-// artifacts strip a gnosh in tmux opened above its own pane (sidepane.go).
-// It shows what the file says, anew whenever the file changes, until q with
-// the dropdown closed, or until the gnosh that writes the file is gone. It
-// returns the program's exit status.
+// bar a gnosh in tmux opened above its own pane (sidepane.go). It shows what
+// the file says, anew whenever the file changes, until q with the dropdown
+// closed, or until the gnosh that writes the file is gone. It returns the
+// program's exit status.
 func SidePaneMain(args []string) int {
 	if !IsSidePane(args) {
-		fmt.Fprintln(os.Stderr, "gnosh: "+SidePaneFlag+"=<file> is the only way the artifacts strip is started")
+		fmt.Fprintln(os.Stderr, "gnosh: "+SidePaneFlag+"=<file> is the only way gnosh's bar is started")
 		return 2
 	}
 	t, err := term.Open(os.Stdin, os.Stdout, term.Options{})
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "gnosh: the artifacts strip has no terminal to draw on:", err)
+		fmt.Fprintln(os.Stderr, "gnosh: gnosh's bar has no terminal to draw on:", err)
 		return 1
 	}
 	defer t.Close()
@@ -51,14 +63,14 @@ func SidePaneMain(args []string) int {
 	var m text.Metrics
 	p, err := term.OpenView(t, cols, rows, m.Width, false)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "gnosh: the artifacts strip could not take its pane:", err)
+		fmt.Fprintln(os.Stderr, "gnosh: gnosh's bar could not take its pane:", err)
 		return 1
 	}
 	defer p.Close()
 	own := tmuxPane{pane: os.Getenv("TMUX_PANE")}
 	v := &sideView{
 		p: p, m: m, cols: cols, rows: rows, want: rows,
-		file: strings.TrimPrefix(args[0], SidePaneFlag+"="), now: time.Now,
+		file: strings.TrimPrefix(args[0], SidePaneFlag+"="), now: time.Now, lastLogin: lastLogin,
 		copy:  func(words string) bool { return copyHere(words, os.Getenv) },
 		osc:   func(seq string) error { _, err := t.WriteString(seq); return err },
 		focus: func(pane string) { _, _ = tmuxPane{pane: pane}.run("select-pane", "-t", pane) },
@@ -125,6 +137,18 @@ type sideView struct {
 	alive  func(pid int) bool
 	resize func(rows int)
 	most   func() int
+	// login is what last(1) said of the newest login (lastlogin.go), which
+	// lastLogin asks it, away from the strip's own work (askLogin); logins
+	// brings the answer, and asking says one is awaited.
+	login     string
+	lastLogin func() string
+	logins    chan string
+	asking    bool
+	// glintFrom is when the glint on the wordmark began (zero: none has),
+	// glintNext when the next is to begin (zero: none is); minute is the
+	// minute the bar was last drawn in.
+	glintFrom, glintNext time.Time
+	minute               int64
 }
 
 // fileStamp tells one version of a file from the next: a new version is
@@ -136,35 +160,124 @@ type fileStamp struct {
 }
 
 // run takes in the terminal's events and looks at the file at each tick,
-// until the strip is to close. It returns the program's exit status.
+// until the strip is to close; while a glint runs, it draws it at its own
+// pace. It returns the program's exit status.
 func (v *sideView) run(events <-chan term.Event, tick <-chan time.Time) int {
 	v.load()
+	v.askLogin()
+	v.glintNext = v.now()
 	v.fit()
 	v.draw()
+	var frames *time.Ticker
+	defer func() {
+		if frames != nil {
+			frames.Stop()
+		}
+	}()
 	for {
+		var frame <-chan time.Time
+		if frames != nil {
+			frame = frames.C
+		}
 		select {
 		case ev, ok := <-events:
 			if !ok || v.input(ev) {
 				return 0
 			}
+		case login := <-v.logins:
+			v.tookLogin(login)
+		case <-frame:
+			v.draw()
+			if !v.glinting() {
+				frames.Stop()
+				frames = nil
+			}
 		case <-tick:
 			if v.gone() {
 				return 0
 			}
-			news := v.load()
-			if news {
-				v.fit()
-			}
-			v.frame++
-			faded := v.note != "" && !v.now().Before(v.noteUntil)
-			if faded {
-				v.note = ""
-			}
-			if news || faded || v.pending() {
-				v.draw()
+			if v.beat() && frames == nil {
+				frames = time.NewTicker(sideGlintFrame)
 			}
 		}
 	}
+}
+
+// beat is the strip's work at each tick: it reads the file when it changed,
+// turns a pending artifact's mark, lets a note fade, and starts a glint when
+// one is due (a new artifact brings one on); it draws what changed, a new
+// minute among it. It reports whether a glint began.
+func (v *sideView) beat() bool {
+	before := len(v.data.Artifacts)
+	news := v.load()
+	if news {
+		v.fit()
+		if len(v.data.Artifacts) > before {
+			v.glintNext = v.now()
+		}
+	}
+	v.frame++
+	now := v.now()
+	faded := v.note != "" && !now.Before(v.noteUntil)
+	if faded {
+		v.note = ""
+	}
+	began := false
+	if !v.glintNext.IsZero() && !now.Before(v.glintNext) && v.th.Profile != text.NoColor {
+		v.glintFrom, v.glintNext = now, now.Add(sideGlintEvery)
+		began = true
+	}
+	if news || faded || began || v.pending() || now.Unix()/60 != v.minute {
+		v.draw()
+	}
+	return began
+}
+
+// glint is where the glint is on the wordmark now, in letters from its
+// first: it comes in from the left and goes out at the right over
+// sideGlintFor. It is NaN when none runs.
+func (v *sideView) glint() float64 {
+	if v.glintFrom.IsZero() {
+		return math.NaN()
+	}
+	p := float64(v.now().Sub(v.glintFrom)) / float64(sideGlintFor)
+	if p < 0 || p >= 1 {
+		return math.NaN()
+	}
+	n := 0
+	for range text.Graphemes(v.th.Name) {
+		n++
+	}
+	return -2.5 + p*float64(n+4)
+}
+
+// glinting reports whether a glint runs now.
+func (v *sideView) glinting() bool { return !math.IsNaN(v.glint()) }
+
+// askLogin asks last(1) for the newest login, away from the strip's work,
+// unless an answer is awaited already.
+func (v *sideView) askLogin() {
+	if v.lastLogin == nil || v.asking {
+		return
+	}
+	if v.logins == nil {
+		v.logins = make(chan string, 1)
+	}
+	v.asking = true
+	ask, to := v.lastLogin, v.logins
+	go func() { to <- ask() }()
+}
+
+// tookLogin takes in what last(1) said: an open card gives the line a row,
+// or takes the row back.
+func (v *sideView) tookLogin(login string) {
+	v.asking = false
+	if login == v.login {
+		return
+	}
+	v.login = login
+	v.fit()
+	v.draw()
 }
 
 // load reads the file when it changed, and reports whether it did. A file
@@ -217,7 +330,7 @@ func (v *sideView) pending() bool {
 func (v *sideView) fit() {
 	want := 1
 	if v.open {
-		want = sideRows(true, len(v.data.Artifacts), v.most())
+		want = sideRows(true, len(dayLines(v.now(), v.login)), len(v.data.Artifacts), v.most())
 	}
 	if want != v.want {
 		v.want = want
@@ -229,14 +342,19 @@ func (v *sideView) fit() {
 // rows for it, the one row otherwise.
 func (v *sideView) draw() {
 	items := v.data.Artifacts
+	now := v.now()
+	glint := v.glint()
 	var lines []string
 	if v.open && v.rows >= 3 {
-		v.top = min(max(v.top, 0), max(len(items)-(v.rows-2), 0))
-		lines, v.hits = sideCard(&v.th, v.m, items, v.cols, v.rows, v.top, v.frame, v.note)
+		day := dayLines(now, v.login)
+		_, body := cardRows(v.rows, len(day))
+		v.top = min(max(v.top, 0), max(len(items)-body, 0))
+		lines, v.hits = sideCard(&v.th, v.m, items, v.cols, v.rows, v.top, v.frame, v.note, day, glint)
 	} else {
-		row, hits := sideBadge(&v.th, v.m, items, v.cols, v.frame, v.note)
+		row, hits := sideBadge(&v.th, v.m, items, v.cols, v.frame, v.note, now, glint)
 		lines, v.hits = []string{row}, hits
 	}
+	v.minute = now.Unix() / 60
 	for len(lines) < v.rows {
 		lines = append(lines, "")
 	}
@@ -279,9 +397,13 @@ func (v *sideView) input(ev term.Event) bool {
 	return false
 }
 
-// toggle opens the dropdown, or closes it.
+// toggle opens the dropdown, or closes it. Opened, it asks for the last
+// login anew.
 func (v *sideView) toggle() {
 	v.open, v.top = !v.open, 0
+	if v.open {
+		v.askLogin()
+	}
 	v.fit()
 	v.draw()
 }
@@ -294,8 +416,9 @@ func (v *sideView) scroll(n int) {
 	}
 }
 
-// click takes a click at col, row: on the count or the card's head the
-// dropdown opens or closes, and on an artifact its address goes on the
+// click takes a click at col, row: on the wordmark, the count, the time or
+// the card's head the dropdown opens or closes, and on an artifact its
+// address goes on the
 // clipboard (its file when it has no address); either way the keys go back
 // to gnosh's pane, where the person was typing.
 func (v *sideView) click(col, row int) {

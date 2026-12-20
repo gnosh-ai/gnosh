@@ -99,6 +99,9 @@ type config struct {
 	// (shellcomplete.go), or is nil for none. It is slow, and is run in
 	// the background.
 	programs func() []string
+	// login says the newest login on this machine (lastlogin.go), for the
+	// head of the whole screen's panel, or is nil for none.
+	login func() string
 }
 
 // phase is what the session is doing, as the line above the prompt box
@@ -230,6 +233,10 @@ type session struct {
 	termCols   int
 	cwd, home  string
 	branchOf   func(string) string
+	// loginOf says the newest login on this machine (config's login), and
+	// panelLogin is what it said as the whole screen's panel opened.
+	loginOf    func() string
+	panelLogin string
 	listDir    func(string) []fileEntry
 	// programs lists the PATH's programs, and progNames is the list as
 	// last made, at progAt, or being made again when progLoading
@@ -446,7 +453,7 @@ func newSession(cfg config) *session {
 		m: cfg.metrics, now: cfg.now, c: cfg.controls, r: cfg.renderer, inline: cfg.renderer, host: cfg.host,
 		cols: max(cfg.cols, 1), rows: max(cfg.rows, 1), termCols: max(cfg.cols, 1), home: cfg.home,
 		branchOf: cfg.branch, listDir: cfg.files, listProject: cfg.project, programs: cfg.programs, selectKey: cfg.selectKey,
-		facts: map[string]string{},
+		loginOf: cfg.login, facts: map[string]string{},
 	}
 	if s.now == nil {
 		s.now = time.Now

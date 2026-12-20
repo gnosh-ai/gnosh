@@ -717,6 +717,7 @@ func (u *UI) Run(ctx context.Context, c app.Controls) (code int) {
 		cols: cols, rows: rows, home: u.env("HOME"), selectKey: selectKey(termProgram(u.env)),
 		branch: gitBranch, files: listDir, project: listProject,
 		programs: func() []string { return pathPrograms(u.env("PATH")) },
+		login:    lastLogin,
 	})
 	u.s = s
 	s.start()

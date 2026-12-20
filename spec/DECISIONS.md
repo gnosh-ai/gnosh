@@ -10365,3 +10365,89 @@ or kept with the reason said (27).
     removes them; one /restart did not start takes nothing). Each fault put
     back is caught: rows forgotten at a resize, no wait for the answer,
     nothing taken over, no limbo.
+
+470. **gnosh's bar: in tmux the strip above gnosh's pane opens as the
+    session starts, with the GNOSH wordmark and the time, and drops down
+    into the day, the Hebrew date, the last login and the artifacts.** Jae,
+    20 December 2026, of item 466's strip: "Last login: Wed Dec  9 22:16:11
+    on ttys019 should be avail only when expanding the header bar. the
+    header bar should have the gnosh logo, in color theme, animated
+    occasionally... and also show datetime in local timezone, and also once
+    expanded show the hebrew calendar too. and see the 'gno' repl, comment
+    about that". The rulings:
+    - *A header bar from the start:* the strip opens by itself, closed, as
+      the session starts in tmux (the autoSidePanel option, on unless set
+      off; where gnosh's pane is too small then, at the first artifact, as
+      before), and nothing is said of it then.
+    - *Closed*, its row has the GNOSH wordmark at its left and at its right
+      the newest artifact and the count, as before, then the day and the
+      time where gnosh runs with its zone ("Sat Dec 19 17:31 PST") and ▾. A
+      click on the wordmark, the count or the time opens it. A narrow row
+      gives up, in turn: the artifact's place, the zone, the count's words
+      and the date, the artifact, the count, the wordmark; the time last.
+    - *Open*, under its head (the wordmark and ▴) the card says the day in
+      full with the time and its zone, the Hebrew date, and the last login,
+      then a rule with how many artifacts there are, and the artifacts as
+      before: at most 18 rows and half the window; when rows are few the
+      artifacts keep one and the day gives way.
+    - *Animated now and then:* a glint runs over the wordmark from left to
+      right in 1.2 seconds, as the bar opens, when an artifact comes, and
+      every five minutes. In full colour each letter near it is lit from its
+      own colour in the fade towards the prompt's white; with 256 or sixteen
+      colours the letter under it takes the names' bold white; with none
+      nothing glints. Between glints the bar is drawn only when what it
+      shows changes, a new minute among it.
+    - *The time* is the machine's own (the TZ variable, else its zone), and
+      the zone is named, so that it is never in doubt: Pacific on the
+      Studio, UTC on a machine kept on UTC.
+    - *The Hebrew date* follows Jae's hook in gno's REPL
+      (gnovm/cmd/gno/repl.go): the day from the package the REPL takes it
+      from (github.com/bendory/conway-hebrew-calendar at the REPL's own
+      version, Apache-2.0), then the year counted with the 165 missing years
+      of his comment there, and "jubilee!" in the seventh month of a
+      fiftieth year so counted: "9 Tevet 5787 · 5952 with the missing years".
+      The REPL adds the 165 years to the Gregorian date before it converts,
+      so that its day and month are those of a day 165 years on (on 19
+      December 2026 it says 2 Tevet 5952, a week from 9 Tevet); the bar
+      keeps the day's own day and month, since what the comment says is
+      missing is years. The day is the civil day, from midnight, as the
+      REPL has it. The package was judged by his rule on dependencies (1
+      November 2026: stable, annealed): unchanged since August 2021, 398
+      lines of arithmetic read whole, nothing imported beyond fmt, math and
+      time, pinned by go.sum; and it agrees with the exact arithmetic of
+      Dershowitz and Reingold on every day from 1800 to 2500.
+    - *The last login* is what last(1) says of the newest login, on gnosh's
+      machine, of the person gnosh runs for, in login(1)'s words ("Last
+      login: Sat Dec 19 17:02 from 198.51.100.4", "on ttys019" for one at
+      the machine itself), with ", still logged in" while it lasts; the
+      panes tmux records as logins on Linux are passed over. It is asked as
+      the bar opens and each time the card is opened, away from the bar's
+      own work. The line a terminal prints as it opens is the terminal's,
+      and a ~/.hushlogin keeps it quiet, so that the bar is where it is.
+    - *Outside tmux* the whole screen's panel (/panel) has the same day at
+      its head, its last login asked as it opens.
+    Weighed against: the time of the person's own machine (gnosh reached
+    over ssh does not know it, and the zone named says which it is); the
+    REPL's day as it prints it (a day 165 years on); a calendar of gnosh's
+    own (the REPL's package is exact over the years tested and keeps the two
+    in step); a day from sunset (it needs where the person is); a glint all
+    the time (constant drawing costs bytes over ssh and pulls the eye) or
+    none (not animated); the strip waiting for the first artifact (a header
+    bar would be missing until then). What it costs: a module more, last(1)
+    run as the bar opens and at each opening of the card, a draw a minute,
+    and thirty frames every five minutes. Tests: internal/ui/sidecard_test.go
+    (the closed row at every width and what goes first, the hits; the card's
+    rows with the day, the rule, the artifacts, scrolling, three rows, a
+    note, none yet, a narrow pane; colours in full, sixteen and none, the
+    gold of the Hebrew date; the glint's colours; the rows asked),
+    hebrew_test.go (known days and Jubilees, Adar I and II, the year 0, the
+    exact arithmetic on every day from 1900 to 2300), lastlogin_test.go
+    (macOS's and Linux's lists), sidepane_unix_test.go (TestTheStrip: the
+    card's day, the login's row; TestTheBarsClockAndGlint: a glint as it
+    opens, its path, the next five minutes on, one when an artifact comes,
+    the new minute drawn, none with no colour), sidepane_test.go (the bar
+    opens as the session starts and says nothing; at the first artifact in a
+    pane grown since; closed by the person; narrow; off), panel_test.go (the
+    day at the panel's head), and the root's TestSidePaneInTmux (the real
+    program in tmux 3.4 and 3.6b: the bar at the start with the wordmark and
+    the time; the card with the day and the Hebrew date).
