@@ -411,7 +411,8 @@ offers the commands and skills whose names begin with what follows it, as
 Claude Code's does (`run the tests, then /rev`). Shift+Tab goes through the permission
 modes, Esc stops a turn and Esc twice goes back to an earlier prompt, Ctrl+O
 shows the whole transcript (every thought, call and result) on the whole
-screen, Ctrl+Q shows the answer to your last prompt with nothing else in the
+screen, in tmux a click on a folded thought opens it in a popup over the
+chat, Ctrl+Q shows the answer to your last prompt with nothing else in the
 way (the mouse selects and copies in it, `c` copies it whole, and Enter, or a
 click on the line over a prompt, goes to that place in the thread), Ctrl+B moves a running command to the background, `@path` in a prompt
 brings that file (or a directory's listing) along with it (`@focus` offers

@@ -37,6 +37,13 @@ func (p *program) restartArgs() []string {
 	return p.restart
 }
 
+// RelaunchesHere reports whether gnosh, as it ends, starts again in this
+// process and terminal (/restart, /cd, /update, a move of the session's
+// folder), not in the background (/background).
+func (c *controls) RelaunchesHere() bool {
+	return c.p.restartArgs() != nil && c.p.detachedPlan() == nil
+}
+
 // RestartedEnv is set for the gnosh that /restart starts, so that it knows
 // the conversation of the session it opens is still on the screen (and
 // draws no recap of it), and which build it took over from: the variable

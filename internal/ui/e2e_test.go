@@ -33,8 +33,18 @@ func TestMain(m *testing.M) {
 	if os.Getenv(helperVar) == "gnosh" {
 		os.Exit(helperGnosh())
 	}
+	if IsThought(os.Args[1:]) {
+		// A thought's popup, which tmux runs as gnosh --thought when the
+		// gnosh a test started knows its program file (selfVar).
+		os.Exit(ThoughtMain(os.Args[1:]))
+	}
 	os.Exit(m.Run())
 }
+
+// selfVar makes the gnosh a test starts know its program file, the test
+// binary, as gnosh knows its own, so that what it has tmux run again
+// (a thought's popup) runs.
+const selfVar = "UI_TEST_SELF"
 
 // helperGnosh is the program as its main would start it, but for the
 // GnoVM worker and the features: the process's own streams, environment
@@ -43,7 +53,12 @@ func helperGnosh() int {
 	signals := make(chan os.Signal, 8)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	cwd, _ := os.Getwd()
+	self := ""
+	if os.Getenv(selfVar) == "1" {
+		self, _ = os.Executable()
+	}
 	return app.Main(context.Background(), app.Options{
+		Executable:       self,
 		Stdin:            os.Stdin,
 		Stdout:           os.Stdout,
 		Stderr:           os.Stderr,

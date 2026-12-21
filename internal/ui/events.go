@@ -9,6 +9,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/core"
 	"github.com/gnosh-ai/gnosh/internal/markdown"
+	"github.com/gnosh-ai/gnosh/internal/text"
 	"github.com/gnosh-ai/gnosh/internal/ui/editor"
 )
 
@@ -482,20 +483,25 @@ func (s *session) endThinking() {
 		s.fold.thought += took
 		return
 	}
-	said := s.th.ThinkMark + " thought for " + span(took)
+	head := "thought for " + span(took)
 	if rp.stopped {
 		// Stopped half way: Ctrl+O has what came of it all the same
 		// (spec/DECISIONS.md item 476). The turn's own line under it says
 		// by whom.
-		said += ", stopped"
+		head += ", stopped"
 	} else if s.thoughtToBudget() {
 		// The server cut the thought at its budget and put gnosh's note
 		// at its end: so that a thought that stops short reads as that.
-		said += fmt.Sprintf(", up to its budget of %d tokens", s.thinkingBudget())
+		head += fmt.Sprintf(", up to its budget of %d tokens", s.thinkingBudget())
 	}
-	line := s.th.Thinking.Render(said)
-	if h := s.transcriptHint(s.th.Sep, "shows it"); h != "" {
-		line += s.th.Quiet.Render(h)
+	line := s.th.Thinking.Render(s.th.ThinkMark + " " + head)
+	hint := s.transcriptHint(s.th.Sep, "shows it")
+	if link := s.keepThought(head, rp.think.String()); link != "" {
+		// In tmux a click on the line opens the thought (thought.go).
+		line, hint = text.Hyperlink(link, line), s.thoughtHint()
+	}
+	if hint != "" {
+		line += s.th.Quiet.Render(hint)
 	}
 	s.begin(blkThinking)
 	s.put(fit(s.m, line, s.cols))

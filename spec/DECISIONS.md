@@ -11484,7 +11484,8 @@ or kept with the reason said (27).
       delivered, and that whichever session thinks first then holds the
       forwarded port. Which way, that, or a page through gnosh ssh on his
       own machine (the road pictures take, item 448: no port, both ends
-      change), or none, is his to say.
+      change), or none, was his to say: neither, a popup of tmux's (item
+      477).
     Weighed against, for the model: sending a cut-off thought back to the
     provider as its reasoning (refused unsigned by Anthropic, dropped by
     the chat templates of the machines at home); the thought inside gnosh's
@@ -11502,3 +11503,45 @@ or kept with the reason said (27).
     gnosh's marker taken off a notice of several paragraphs, the answers
     view after a stop, with a turn a background command began, and after
     instruction files), and the notice's golden cases.
+
+477. **In tmux a click on a folded thought opens it in a tmux popup.**
+    Jae, of item 476's choices (a page behind a port, or through gnosh
+    ssh): "what? why would you need to open a port? why would it only go
+    through ssh? it's just screen UX". The chat is the terminal's
+    scrollback, where gnosh never takes the mouse (UI-1); his machines run
+    gnosh in tmux with the mouse on, and tmux 3.4+ tells the link (OSC 8)
+    under the mouse. So (ui/thought.go):
+    - The folded line links to the thought's file (gnosh-thought:<file>)
+      and says "click or Ctrl+O shows it". Files go in a 0700 temp
+      folder, newest 1,000. The pane option @gnosh-thoughts ("pid dir")
+      lets gnosh started again in the same process (/restart, /cd,
+      /update) or after one that is gone take the folder up; never beside
+      a live one (Ctrl+Z). Otherwise the session's end removes it.
+    - gnosh binds tmux's root MouseUp1Pane (unbound by default): over such
+      a link it sets @gnosh-thought and opens display-popup running gnosh
+      --thought; any other release goes on as before (send-keys -M), so
+      mouse programs keep their clicks. tmux falls back to the root table
+      in copy mode; before 3.6 it reads another row's link there, so the
+      binding then acts only outside copy mode. No link text passes
+      through a shell; the popup reads only a numbered file, not through
+      a symlink, in this user's 0700 thoughts folder. It scrolls (keys,
+      wheel), copies (drag, c) and closes with q; the chat is as it was.
+    - No click outside tmux, before 3.4, with tmux's mouse off, or where
+      the person bound that click: the line is as before.
+    Weighed against: gnosh taking the mouse (breaks UI-1); Ctrl+O opened
+    by keys typed into gnosh's pane (a shell left by a dead gnosh would get
+    them, and copy mode must be left, losing the place); a page via the
+    deliverables' port or gnosh ssh (item 476). The binding stays after
+    gnosh ends, for other gnoshes on the server. Reviewed once: the first
+    binding had no fall-through and swallowed every click release on the
+    server, and fired scrolled back on tmux 3.5; a second gnosh could take
+    a live one's folder; /update and /cd dropped it. All mended. Tests: ui
+    (link, file, folder owner and relaunch, a folder that vanished, refused
+    links, the popup's page, keys, wheel, drag, copy, tmux versions) and
+    real tmux: the binding (root only, fall-through, the 3.6 guard, the
+    person's own left alone); seen through a terminal (GNOSH_UI_TMUX=1), a
+    click elsewhere opens nothing, one on the line opens the popup at its
+    top, drag, wheel, End, c, q back to the chat and gnosh's keys, Ctrl+Q's
+    clicks still work, and on 3.4 a click scrolled back opens nothing. The
+    scrolled-back click was not tried on tmux 3.6 (the test machine has
+    3.4).

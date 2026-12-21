@@ -85,6 +85,10 @@ type rig struct {
 	panes   []rigPane
 	kills   []string
 	options map[string]string
+	// clicks says the stand-in for tmux takes a click on a thought's link
+	// (thought.go), and bound is the program its binding was given.
+	clicks bool
+	bound  string
 }
 
 // rigPane is a pane the stand-in for tmux opened: its id, its height, what
@@ -550,7 +554,9 @@ func (g *rig) box() string { return g.s.ed.Text() }
 // controls stands in for the session behind the interface: it records
 // what the interface asks of it and answers from what a test set.
 type controls struct {
-	mu        sync.Mutex
+	mu sync.Mutex
+	// relaunch is what RelaunchesHere says (thought.go).
+	relaunch  bool
 	vimModes  []string // what SetVimMode was told, in order
 	resized   int      // how often Resized was called
 	prompts   []agent.Prompt
@@ -910,6 +916,9 @@ func (c *controls) AwayRest() (time.Time, bool) {
 	return c.rest, !c.noOwn
 }
 
+// RelaunchesHere answers as the test set it.
+func (c *controls) RelaunchesHere() bool { return c.relaunch }
+
 // RestartNow answers as the test set it (restartWhy, restartOK), and
 // counts how often it was asked.
 func (c *controls) RestartNow() (string, bool) {
@@ -1149,6 +1158,11 @@ func (m rigMux) mark(name, value string) error {
 }
 
 func (m rigMux) marked(name string) string { return m.g.options[name] }
+
+func (m rigMux) thoughtClicks(exe, border string) bool {
+	m.g.bound = exe
+	return m.g.clicks
+}
 
 // closePane closes a pane of the stand-in for tmux, as a person's q in it
 // does.

@@ -65,6 +65,12 @@ func main() {
 		// is read.
 		os.Exit(ui.SidePaneMain(os.Args[1:]))
 	}
+	if ui.IsThought(os.Args[1:]) {
+		// The same program again, in a popup of tmux's that a click on a
+		// thought's line opened (internal/ui, thought.go): nothing else is
+		// read.
+		os.Exit(ui.ThoughtMain(os.Args[1:]))
+	}
 	if len(os.Args) > 1 && os.Args[1] == "ssh" && !sshHelp(os.Args[2:]) {
 		// gnosh ssh: every word after ssh is ssh's, so nothing else is
 		// read first (internal/relay).

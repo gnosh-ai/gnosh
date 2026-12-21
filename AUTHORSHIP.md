@@ -1811,6 +1811,19 @@ told, the lines the model reads, their wording and its trials on invented
 exchanges; what the reviewers of each round found and had closed; and the
 tests.
 
+On 21 December 2026, asked whether a click on a thought (item 476) should
+open the deliverables' port, go through gnosh ssh, or be skipped:
+
+> what? why would you need to open a port? why would it only go through ssh? it's just screen UX
+
+Set: in tmux a click on a folded thought opens it in a tmux popup
+(`spec/DECISIONS.md` item 477). His: screen work, no port, no ssh. Claude's
+own: tmux catches the click, so gnosh still never takes the mouse; the line
+as a link to the thought's file, with a tmux binding on it; a popup running
+gnosh again rather than Ctrl+O driven by typed keys; the folder kept across
+/restart; the scrolled-back click only on tmux 3.6+; the popup's keys; the
+tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

@@ -48,6 +48,11 @@ type muxPane interface {
 	// marked is what it is set to, "" for nothing.
 	mark(name, value string) error
 	marked(name string) string
+	// thoughtClicks has a click on the link of a thought gnosh keeps open
+	// the thought in a popup of the multiplexer's, which runs exe
+	// --thought, framed in border's colour, and reports whether such a
+	// click reaches the popup (thought.go).
+	thoughtClicks(exe, border string) bool
 }
 
 // jumpNote is what tmux's status line says once the conversation itself

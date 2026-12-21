@@ -733,6 +733,8 @@ func (u *UI) Run(ctx context.Context, c app.Controls) (code int) {
 	// The sidePanel option, or in tmux the artifacts of a session opened
 	// again: the session starts with the side panel on.
 	s.startSide()
+	// In tmux, a click on a thought's line opens the thought.
+	s.startClicks()
 	for len(u.ahead) > 0 {
 		ev := u.ahead[0]
 		u.ahead = u.ahead[1:]
@@ -1006,6 +1008,7 @@ func (u *UI) finish(c app.Controls, code int, why string) int {
 	s.closeView()
 	s.closePanel()
 	s.closeSide(false)
+	s.dropThoughts()
 	info := c.Info()
 	if _, err := os.Stat(info.Path); err == nil && info.Resume != "" && !s.restarting {
 		s.begin(blkTurn)

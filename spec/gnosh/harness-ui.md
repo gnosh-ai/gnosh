@@ -156,7 +156,9 @@ rest of the conversation whole (DECISIONS 49); the verbose option writes
 reasoning out as it comes. A thought the person stopped half way is one of
 them, its reply headed "stopped by you", and its folded line says so
 ("~ thought for 6s, stopped"); the model is told of the stop with what it
-had thought (DECISIONS 476).
+had thought (DECISIONS 476). In tmux a click on a folded thought opens it
+in a tmux popup (scroll, copy, q); tmux catches the click, so gnosh still
+never takes the mouse (UI-1; DECISIONS 477).
 
 ### UI-23 Tool calls on screen (P1)
 

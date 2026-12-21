@@ -214,7 +214,7 @@ func TestTheStrip(t *testing.T) {
 // between glints a new minute is drawn when it comes. With no colour nothing
 // glints.
 func TestTheBarsClockAndGlint(t *testing.T) {
-	f := sideFile{Owner: 4242, Pane: "%7", Profile: int(text.TrueColor)}
+	f := sideFile{Owner: 4242, Pane: "%7", savedLook: savedLook{Profile: int(text.TrueColor)}}
 	g := newStripRig(t, 100, f)
 	start := g.at
 	g.v.glintNext = g.at // (as run starts it)

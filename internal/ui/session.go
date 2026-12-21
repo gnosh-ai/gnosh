@@ -225,6 +225,11 @@ type session struct {
 	// it opens again only by /panel (sidepane.go).
 	side    *sidePane
 	sideOff bool
+	// clicks says a click on a folded thought's line opens the thought,
+	// tmux having bound it, and thoughts is the folder the thoughts are
+	// kept in for that, nil until the first (thought.go).
+	clicks   bool
+	thoughts *thoughtStore
 	// themeName is the theme option's value the look was made from.
 	themeName string
 	// selectKey is config's.

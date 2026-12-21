@@ -89,20 +89,31 @@ type sideFile struct {
 	// keys back to the other after a click.
 	Owner int    `json:"owner"`
 	Pane  string `json:"pane"`
-	// Theme, Profile, Light and Color are the session's look: the theme
-	// option, the colours the terminal takes, whether its background is
-	// light, and /color's colour. Themed says the look is the theme
-	// option's.
-	Themed  bool   `json:"themed,omitempty"`
-	Theme   string `json:"theme,omitempty"`
-	Profile int    `json:"profile"`
-	Light   bool   `json:"light,omitempty"`
-	Color   string `json:"color,omitempty"`
+	// The session's look.
+	savedLook
 	// Home is the person's home, which paths are shown from.
 	Home string `json:"home,omitempty"`
 	// Artifacts are the session's deliverables, the oldest first, as the
 	// session keeps them.
 	Artifacts []sideItem `json:"artifacts"`
+}
+
+// savedLook is the session's look, as gnosh writes it down for a program of
+// its own in another pane or a popup of tmux's (the bar, a thought):
+// Theme, Profile, Light and Color are the theme option, the colours the
+// terminal takes, whether its background is light, and /color's colour.
+// Themed says the look is the theme option's.
+type savedLook struct {
+	Themed  bool   `json:"themed,omitempty"`
+	Theme   string `json:"theme,omitempty"`
+	Profile int    `json:"profile"`
+	Light   bool   `json:"light,omitempty"`
+	Color   string `json:"color,omitempty"`
+}
+
+// lookNow is the session's look as it stands, to write down.
+func (s *session) lookNow() savedLook {
+	return savedLook{Themed: s.themed, Theme: s.themeName, Profile: int(s.profile), Light: s.light, Color: s.color}
 }
 
 // sideItem is an artifact as the strip shows it: the deliverable, and the
@@ -112,8 +123,8 @@ type sideItem struct {
 	Size int64 `json:"size,omitempty"`
 }
 
-// look is the theme the file says the session has.
-func (f *sideFile) look() Theme {
+// look is the theme the session has, as written down.
+func (f *savedLook) look() Theme {
 	p := text.Profile(f.Profile)
 	if !f.Themed {
 		return DefaultTheme(p)
@@ -154,8 +165,7 @@ func (sp *sidePane) write(data []byte) error {
 // sideData is what the strip is to show, as its file holds it.
 func (s *session) sideData() []byte {
 	f := sideFile{
-		Owner: os.Getpid(), Themed: s.themed, Theme: s.themeName,
-		Profile: int(s.profile), Light: s.light, Color: s.color,
+		Owner: os.Getpid(), savedLook: s.lookNow(),
 		Home: s.home, Artifacts: make([]sideItem, 0, len(s.deliv)),
 	}
 	if mp := s.host.mux(); mp != nil {
