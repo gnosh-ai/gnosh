@@ -1756,6 +1756,27 @@ reviewers, one on the mechanics and one playing devil's advocate on the
 wording, and the trial on invented messages that settled the wording
 between three; and the tests.
 
+On 21 December 2026, while that was being finished:
+
+> i should be able to click on a thought to read it. but when i do ctrl-o it didn't show me the thought that i most recently interrupted.
+
+and, stopping the session that took it up:
+
+> continue. but also, i don't think if i interrupt a thought, that it continues from the thought, it seems to not know what i'm talking about when i refer to its previous interrupted thought. double check
+
+Set: a thought the person stops is not lost (`spec/DECISIONS.md` item 476).
+His: that Ctrl+O shows the thought he stopped, and that the model knows what
+it had thought when he refers to it; and that a thought can be read with a
+click, which waits on his choice. Claude's own: the cause, one for both (a
+reply of nothing but a thought kept out of every view), and that the line
+gnosh had for a stopped turn was never sent; telling the model with the next
+prompt, the thought after gnosh's marker, its start and end; going by his
+next words where he typed them, and keeping the old caution where gnosh
+sends a prompt itself; a stop of the session closing told as gnosh's; the
+answers view's mid-turn prompt mended; the click built as a link to a page
+the deliverables' server keeps, and set aside once its review found it
+opens a port the safety rules open only for a delivery; and the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

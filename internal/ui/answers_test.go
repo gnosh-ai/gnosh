@@ -347,6 +347,42 @@ func TestAnswerAsksNotesBeforeAPrompt(t *testing.T) {
 	if w := asks[1].turns[1]; w.why != "background: A background command ended: make" || len(w.warnings) != 1 || len(w.words) != 0 {
 		t.Errorf("the turn that failed: %+v", w)
 	}
+	if asks[1].turns[0].mid {
+		t.Errorf("the prompt the instruction files rode in front of reads as typed in the middle of a turn")
+	}
+}
+
+// After a reply the person stopped, gnosh's notice of the stop rides in
+// front of their next prompt, with its turn: that prompt is no prompt typed
+// in the middle of a turn, and the turn is its own (spec/DECISIONS.md item
+// 476).
+func TestAnswerAsksAfterAStop(t *testing.T) {
+	var zero time.Time
+	entries := []app.TranscriptEntry{
+		{Kind: "prompt", Turn: "t1", Message: core.UserText("why does it hang?")},
+		{Kind: "reply", Turn: "t1", Stop: core.StopCancelled, Message: core.Message{Role: core.RoleAssistant, Blocks: []core.Block{{Type: core.BlockThinking, Text: "the port is read twice"}}}},
+		{Kind: "notice", Turn: "t2", Source: app.StoppedSource, Message: core.UserText("<gnosh>The user stopped your reply here, so it may be cut short.</gnosh>\n\nthe port is read twice")},
+		{Kind: "prompt", Turn: "t2", Message: core.UserText("what did you mean by twice?")},
+		answerReply(zero, "t2", core.Text("It is parsed in two places.")),
+	}
+	asks := answerAsks(entries)
+	if len(asks) != 2 || len(asks[1].turns) != 1 || asks[1].turns[0].mid || strings.Join(asks[1].turns[0].words, "|") != "It is parsed in two places." {
+		t.Fatalf("asks: %+v", asks)
+	}
+
+	// A turn something else began after the stop says what began it, not
+	// the notice of the stop that rode in front of it.
+	entries = []app.TranscriptEntry{
+		{Kind: "prompt", Turn: "t1", Message: core.UserText("run the suite")},
+		{Kind: "reply", Turn: "t1", Stop: core.StopCancelled, Message: core.Message{Role: core.RoleAssistant, Blocks: []core.Block{{Type: core.BlockThinking, Text: "the parser fails first"}}}},
+		{Kind: "notice", Turn: "t2", Source: app.StoppedSource, Message: core.UserText("<gnosh>The user stopped your reply here, so it may be cut short. They have not asked you to go on: do not take that work up again unless they do.</gnosh>")},
+		{Kind: "notice", Turn: "t2", Source: app.SourceTaskNotification, Message: core.UserText("<gnosh>A background command has ended: make (job b2). It finished with exit code 0. This is news from gnosh.</gnosh>")},
+		answerReply(zero, "t2", core.Text("The build passed.")),
+	}
+	asks = answerAsks(entries)
+	if len(asks) != 1 || len(asks[0].turns) != 2 || asks[0].turns[1].why != "A background command has ended: make (job b2)." || strings.Join(asks[0].turns[1].words, "|") != "The build passed." {
+		t.Fatalf("asks: %+v", asks)
+	}
 }
 
 // The line over a turn something else began says what began it in its

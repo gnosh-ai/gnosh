@@ -1,0 +1,1 @@
+Your thought ends there.

@@ -747,6 +747,16 @@ func layTranscript(th *Theme, m text.Metrics, entries []app.TranscriptEntry, wid
 			if e.Model != "" {
 				head += th.Sep + e.Model
 			}
+			switch {
+			case e.Stop == core.StopCancelled && e.Closed:
+				head += th.Sep + "cut off when the session closed"
+			case e.Stop == core.StopCancelled:
+				// What arrived before the person stopped it: often a
+				// thought cut off half way (spec/DECISIONS.md item 476).
+				head += th.Sep + "stopped by you"
+			case e.Stop == core.StopError:
+				head += th.Sep + "cut off when the request failed"
+			}
 			add(quiet(fit(m, "─ "+head+" ─", width)))
 			for _, b := range e.Message.Blocks {
 				switch b.Type {
@@ -815,15 +825,40 @@ func layTranscript(th *Theme, m text.Metrics, entries []app.TranscriptEntry, wid
 // marked piece is left as it is.
 func unwrapped(s string) string {
 	t := strings.TrimSpace(s)
+	if u, ok := unwrapOne(t); ok {
+		return u
+	}
+	// Several paragraphs, some of them gnosh's own whole, as the notice of
+	// a stop is: gnosh's words, the model's thought, and gnosh's line where
+	// it ends (spec/DECISIONS.md item 476). Each of gnosh's is shown
+	// without its marker; the rest as they are.
+	if strings.HasPrefix(t, "<gnosh>") && strings.Contains(t, "\n\n") {
+		parts := strings.Split(t, "\n\n")
+		changed := false
+		for i, p := range parts {
+			if u, ok := unwrapOne(p); ok {
+				parts[i], changed = u, true
+			}
+		}
+		if changed {
+			return strings.Join(parts, "\n\n")
+		}
+	}
+	return s
+}
+
+// unwrapOne is t without gnosh's (or mem's) marker, when t is one text
+// inside it, whole.
+func unwrapOne(t string) (string, bool) {
 	for _, tag := range []string{"gnosh", "mem"} {
 		open, end := "<"+tag+">", "</"+tag+">"
 		if strings.HasPrefix(t, open) && strings.HasSuffix(t, end) {
 			if inner := t[len(open) : len(t)-len(end)]; !strings.Contains(inner, end) {
-				return strings.TrimSpace(inner)
+				return strings.TrimSpace(inner), true
 			}
 		}
 	}
-	return s
+	return t, false
 }
 
 // blockTexts are the texts of a message's text blocks.

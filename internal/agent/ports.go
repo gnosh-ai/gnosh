@@ -552,7 +552,8 @@ type Part struct {
 	Images []core.Block
 	// Before puts a prompt's part ahead of the prompt's own text. It is
 	// for what belongs at the very start of a conversation, such as the
-	// working directory and the date.
+	// working directory and the date, and for what happened before the
+	// prompt, such as the notice that the reply before it was stopped.
 	Before bool
 	// ThinkAtMost, when above zero, is the most tokens the model may think
 	// before the one reply that follows the prompt this part goes with: for

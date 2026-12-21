@@ -175,6 +175,12 @@ type live struct {
 	delivMu sync.Mutex
 	deliv   []Deliverable
 
+	// stopTold is the entry of the reply the person stopped that a prompt
+	// has been given gnosh's line about (stopped.go), so that prompts that
+	// go out together carry it once.
+	stopMu   sync.Mutex
+	stopTold string
+
 	// featureSources are the sources of the notices the features raised.
 	featureSources sync.Map
 

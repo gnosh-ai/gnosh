@@ -483,7 +483,12 @@ func (s *session) endThinking() {
 		return
 	}
 	said := s.th.ThinkMark + " thought for " + span(took)
-	if s.thoughtToBudget() {
+	if rp.stopped {
+		// Stopped half way: Ctrl+O has what came of it all the same
+		// (spec/DECISIONS.md item 476). The turn's own line under it says
+		// by whom.
+		said += ", stopped"
+	} else if s.thoughtToBudget() {
 		// The server cut the thought at its budget and put gnosh's note
 		// at its end: so that a thought that stops short reads as that.
 		said += fmt.Sprintf(", up to its budget of %d tokens", s.thinkingBudget())
@@ -553,6 +558,7 @@ func (s *session) replied(ev *agent.ReplyEvent) {
 		s.alive()
 	}
 	rp := &s.reply
+	rp.stopped = ev.StopReason == core.StopCancelled
 	if rp.lossy {
 		// Complete the answer from the reply itself: everything after
 		// what was fed before the loss.

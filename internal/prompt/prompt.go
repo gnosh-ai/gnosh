@@ -78,6 +78,7 @@ const (
 	textGoesOn           = "goes-on"
 	textWakeLine         = "wake-line"
 	textInterrupted      = "interrupted"
+	textInterruptedEnd   = "interrupted-end"
 	textBackgroundEnded  = "background-ended"
 	textAgentEnded       = "agent-ended"
 	textSubtaskEnded     = "subtask-ended"
@@ -256,8 +257,10 @@ func specs() []spec {
 		{name: textWakeLine, kind: KindLine, need: []string{"why"}, may: []string{"work", "none", "held"},
 			when: "With a prompt that something the session started earlier sent (a Monitor's lines, the end of a background command or sub-agent, a scheduled task the model made): the work the turn is kept to."},
 
-		{name: textInterrupted, kind: KindLine, may: []string{"user", "exit"},
-			when: "Where a turn was stopped before it finished, by the person or because gnosh itself was stopped."},
+		{name: textInterrupted, kind: KindLine, may: []string{"user", "typed", "untyped", "exit", "thought"},
+			when: "Where a turn was stopped before it finished, by the person or because gnosh itself was stopped: ahead of the next prompt's own words, and before what the model had thought of the reply that was stopped, which it is not sent otherwise."},
+		{name: textInterruptedEnd, kind: KindLine,
+			when: "After the thought that the notice of a stop gives: where the thought ends, so that what follows is not read as more of it."},
 		{name: textBackgroundEnded, kind: KindLine, need: []string{"command"},
 			may:  []string{"id", "monitor", "finished", "failed", "stopped", "not_run", "why", "output"},
 			when: "When a background command ends, between rounds or as a turn of its own."},

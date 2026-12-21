@@ -169,6 +169,10 @@ type reply struct {
 	think      strings.Builder
 	thinkRest  string
 	thinkBegun bool
+	// stopped says the person stopped the reply: a thought that was
+	// arriving folds as stopped (spec/DECISIONS.md item 476).
+	// (It is set as the reply ends and goes with the reply.)
+	stopped bool
 	// budget is the most tokens the model may think before this reply, as
 	// its request said (agent.RequestEvent.ThinkingBudget).
 	budget int

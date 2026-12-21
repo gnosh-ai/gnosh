@@ -348,9 +348,12 @@
 //
 // Notices:
 //
-//   - interrupted (Interrupted) is put where a turn was stopped, by the
-//     person or because gnosh itself was stopped, so that a reply cut
-//     short is not read as one the model chose to end.
+//   - interrupted (Interrupted, Stopped) is put where a turn was stopped, by
+//     the person or because gnosh itself was stopped, so that a reply cut
+//     short is not read as one the model chose to end: with the next prompt,
+//     ahead of its words, and with what the model had thought of the reply,
+//     which it is not sent otherwise; interrupted-end is gnosh's line after
+//     that thought, where it ends (spec/DECISIONS.md item 476).
 //   - background-ended (BackgroundEnded) says a background command ended,
 //     how, and where its output is, and that it is news and not a request.
 //   - monitor-lines (MonitorLines) passes on what a command that Monitor

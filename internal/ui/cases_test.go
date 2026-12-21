@@ -1279,6 +1279,23 @@ func TestThinking(t *testing.T) {
 	})
 }
 
+// A thought the person stops folds as stopped, and still says that Ctrl+O
+// shows it: the transcript view has it (spec/DECISIONS.md item 476).
+func TestThinkingStopped(t *testing.T) {
+	each(t, func(t *testing.T, cols int) {
+		g := newRig(t, cols, 24, text.NoColor)
+		g.keys(`"why does it hang" <Enter>`).start()
+		g.ev(thought("The port is read twice, so the second read "))
+		g.liveHas("~ thinking")
+		g.wait(6 * time.Second).ev(replyEnd(core.StopCancelled))
+		// (At 40 columns the line is cut before its hint, as every line is.)
+		g.once("~ thought for 6s, stopped").committedLacks("The port is read twice")
+		if cols >= 60 {
+			g.committedHas("~ thought for 6s, stopped · Ctrl+O shows it")
+		}
+	})
+}
+
 // Completion: commands by their names, files by directory, with what the
 // ignore rules leave out not offered.
 func TestCompletion(t *testing.T) {

@@ -1,5 +1,28 @@
 === the person stopped the turn ===
-<gnosh>The user stopped the turn here. A reply may be cut short and a tool call unfinished. Do not take that work up again unless the user asks; go by what they say next.</gnosh>
+<gnosh>The user stopped your reply here, so it may be cut short. Go by what they say next: it may change the work, or ask you to go on.</gnosh>
+
+=== the person stopped a reply while it thought ===
+<gnosh>The user stopped your reply here, so it may be cut short. Go by what they say next: it may change the work, or ask you to go on. What you had thought until then follows: the user may ask about it, or have you go on from it.</gnosh>
+
+The port is read twice, so the second read waits.
+
+Check where the flag is parsed.
+
+<gnosh>Your thought ends there.</gnosh>
+
+=== then gnosh sent a prompt of its own first ===
+<gnosh>The user stopped your reply here, so it may be cut short. They have not asked you to go on: do not take that work up again unless they do. What you had thought until then follows: the user may ask about it, or have you go on from it.</gnosh>
+
+The port is read twice.
+
+<gnosh>Your thought ends there.</gnosh>
+
+=== the session was closed while it thought ===
+<gnosh>gnosh itself was stopped here, mid-turn (a crash, a kill or a restart). A reply may be cut short and a tool call unfinished: check how things stand before you rely on them. What you had thought until then follows: the user may ask about it, or have you go on from it.</gnosh>
+
+The port is read twice.
+
+<gnosh>Your thought ends there.</gnosh>
 
 === gnosh was stopped ===
 <gnosh>gnosh itself was stopped here, mid-turn (a crash, a kill or a restart). A reply may be cut short and a tool call unfinished: check how things stand before you rely on them.</gnosh>

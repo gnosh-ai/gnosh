@@ -83,6 +83,12 @@ const (
 	EndInterrupted EndReason = "interrupted"
 )
 
+// SessionClosed is the detail of a turn that ended as EndStopped because
+// the session itself was closed while it ran, not by the person's Esc: the
+// notice of the stop that the next prompt carries says gnosh was stopped
+// (spec/DECISIONS.md item 476).
+const SessionClosed = "the session was closed while the turn ran"
+
 // Denial records a tool call the gate refused.
 type Denial struct {
 	// ToolName, ToolUseID and Input say which call.

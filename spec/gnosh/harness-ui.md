@@ -153,7 +153,10 @@ how to see "the internal dialogue" (of another tool); with a local model the
 reasoning is all there, and it is the best clue to why a turn went wrong.
 Ctrl+O, the transcript view, shows every thought of the session, with the
 rest of the conversation whole (DECISIONS 49); the verbose option writes
-reasoning out as it comes.
+reasoning out as it comes. A thought the person stopped half way is one of
+them, its reply headed "stopped by you", and its folded line says so
+("~ thought for 6s, stopped"); the model is told of the stop with what it
+had thought (DECISIONS 476).
 
 ### UI-23 Tool calls on screen (P1)
 

@@ -139,6 +139,48 @@ func TestTranscriptView(t *testing.T) {
 	}
 }
 
+// What gnosh said is shown without its marker: a text inside it whole, and
+// in a text of several paragraphs, as the notice of a stop is, each of
+// gnosh's own; a text with the marker in the middle is left as it is.
+func TestUnwrapped(t *testing.T) {
+	for in, want := range map[string]string{
+		"<gnosh>Where this session runs: here.</gnosh>": "Where this session runs: here.",
+		"  <mem>a line of mem's</mem>\n":                "a line of mem's",
+		"<gnosh>The user stopped your reply here.</gnosh>\n\nthe port\n\nis read twice\n\n<gnosh>Your thought ends there.</gnosh>": "The user stopped your reply here.\n\nthe port\n\nis read twice\n\nYour thought ends there.",
+		"a plain prompt": "a plain prompt",
+		"<gnosh>one</gnosh> and <gnosh>two</gnosh>": "<gnosh>one</gnosh> and <gnosh>two</gnosh>",
+	} {
+		if got := unwrapped(in); got != want {
+			t.Errorf("unwrapped(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// A reply the person stopped shows in Ctrl+O as far as it came, its thought
+// too, and its head says it was stopped; one cut off by a failed request
+// says that (spec/DECISIONS.md item 476).
+func TestTranscriptViewStoppedReply(t *testing.T) {
+	g := newRig(t, 80, 20, text.NoColor)
+	g.free = true
+	at := time.Date(2026, 12, 21, 9, 30, 0, 0, time.Local)
+	g.c.mu.Lock()
+	g.c.trans = []app.TranscriptEntry{
+		{Kind: "prompt", Time: at, Message: core.UserText("why does it hang?")},
+		{Kind: "reply", Time: at.Add(6 * time.Second), Model: "qwen/qwen3.8-27b", Stop: core.StopCancelled, Message: core.Message{Role: core.RoleAssistant, Blocks: []core.Block{
+			{Type: core.BlockThinking, Text: "the port is read twice, so the second read"},
+		}}},
+		{Kind: "prompt", Time: at.Add(time.Minute), Message: core.UserText("go on")},
+		{Kind: "reply", Time: at.Add(time.Minute + time.Second), Model: "qwen/qwen3.8-27b", Stop: core.StopError, Message: core.AssistantText("The second read")},
+		{Kind: "reply", Time: at.Add(2 * time.Minute), Model: "qwen/qwen3.8-27b", Stop: core.StopCancelled, Closed: true, Message: core.AssistantText("waits")},
+	}
+	g.c.mu.Unlock()
+	g.keys(`"go" <Enter>`).start()
+	g.keys(`<Ctrl+O> <Home>`)
+	g.viewHas("─ 09:30:06 · qwen/qwen3.8-27b · stopped by you ─", "~ the port is read twice, so the second read",
+		"─ 09:31:01 · qwen/qwen3.8-27b · cut off when the request failed ─", "The second read",
+		"─ 09:32:00 · qwen/qwen3.8-27b · cut off when the session closed ─")
+}
+
 // Where the session hands out no transcript, Ctrl+O says so.
 func TestTranscriptViewNeeds(t *testing.T) {
 	g := newRig(t, 80, 24, text.NoColor)

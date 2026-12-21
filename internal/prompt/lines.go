@@ -642,7 +642,49 @@ func (c Cause) set(vals values) values {
 // finished, so that the model does not read a reply cut short as one it
 // chose to end.
 func (s *Set) Interrupted(by Cause) string {
-	return s.fill(textInterrupted, by.set(values{}))
+	return s.Stopped(Stop{By: by, Typed: true})
+}
+
+// Stop is a turn that was stopped before it finished, as the notice that
+// goes with the next prompt tells of it (spec/DECISIONS.md item 476).
+type Stop struct {
+	// By is who stopped it.
+	By Cause
+	// Typed says the prompt the notice goes with is one the person typed,
+	// whose words say what to do now. A prompt gnosh sends for itself (a
+	// background command that ended, the person away) is no word to go
+	// on, and the notice says so.
+	Typed bool
+	// Thought is what the model had thought of the reply that was stopped.
+	Thought string
+}
+
+// maxThought is how much of a stopped reply's thought goes with the notice,
+// in characters: its start and, at more length, its end.
+const maxThought = 12000
+
+// Stopped returns the notice of a stop, and after it what the model had
+// thought of the reply that was stopped. The model is sent no thought that
+// was cut off: a reply of nothing else is kept out of its view, and a
+// thought goes back to a provider whole or not at all. So without this it
+// does not know what the person means when they ask about it, nor can it go
+// on from it. The thought is the model's own words, which may quote what a
+// tool brought: it stands between gnosh's notice and gnosh's line that it
+// ends there, and inside neither, so that it does not pass for gnosh's words
+// and what follows it, the prompt's own, does not pass for more of it.
+func (s *Set) Stopped(st Stop) string {
+	vals := st.By.set(values{})
+	if st.By == UserStopped {
+		vals.flag("typed", st.Typed)
+		vals.flag("untyped", !st.Typed)
+	}
+	thought := strings.TrimSpace(st.Thought)
+	vals.flag("thought", thought != "")
+	out := s.fill(textInterrupted, vals)
+	if thought == "" {
+		return out
+	}
+	return out + "\n\n" + Untrusted(clipEnds(thought, maxThought)) + "\n\n" + s.fill(textInterruptedEnd, values{})
 }
 
 // BackgroundState says how a background command ended.

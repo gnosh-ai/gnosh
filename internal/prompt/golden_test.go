@@ -303,10 +303,13 @@ func goldenFiles() []goldenFile {
 		},
 		{
 			file:  "notices",
-			texts: []string{textInterrupted, textBackgroundEnded, textMonitorLines, textInboxMessage, textInboxWake, textInboxHoldOver, textAgentEnded, textSubtaskEnded, textBtw, textRecap, textNextPrompt, textReread, textThinkingBudget, textMention, textAgentMention, textPasted, textStructured, textPrintWait, textPrintLeftovers, textStatusLine},
+			texts: []string{textInterrupted, textInterruptedEnd, textBackgroundEnded, textMonitorLines, textInboxMessage, textInboxWake, textInboxHoldOver, textAgentEnded, textSubtaskEnded, textBtw, textRecap, textNextPrompt, textReread, textThinkingBudget, textMention, textAgentMention, textPasted, textStructured, textPrintWait, textPrintLeftovers, textStatusLine},
 			cases: func(s *Set) []goldenCase {
 				return []goldenCase{
 					{"the person stopped the turn", s.Interrupted(UserStopped)},
+					{"the person stopped a reply while it thought", s.Stopped(Stop{By: UserStopped, Typed: true, Thought: "The port is read twice, so the second read waits.\n\nCheck where the flag is parsed."})},
+					{"then gnosh sent a prompt of its own first", s.Stopped(Stop{By: UserStopped, Thought: "The port is read twice."})},
+					{"the session was closed while it thought", s.Stopped(Stop{By: GnoshStopped, Thought: "The port is read twice."})},
 					{"gnosh was stopped", s.Interrupted(GnoshStopped)},
 					{"a background command finished", s.BackgroundEnded(BackgroundEnd{ID: "bash_3", Command: "build the site", Output: "/home/dev/project/.gnosh/tasks/bash_3.out"})},
 					{"one failed", s.BackgroundEnded(BackgroundEnd{ID: "bash_4", Command: "go test -race ./...", State: BackgroundFailed, Code: 2, Output: "/home/dev/project/.gnosh/tasks/bash_4.out"})},

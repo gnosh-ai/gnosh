@@ -267,10 +267,19 @@ func answerAsks(entries []app.TranscriptEntry) []answerAsk {
 	var cur, pend *answerTurn
 	turn, why := "", ""
 	for i, e := range entries {
+		if e.Kind == "notice" && e.Source == app.StoppedSource {
+			// gnosh's notice that the reply before was stopped, which
+			// rides in front of the next prompt: it begins no turn and
+			// says nothing of what began one (spec/DECISIONS.md item 476).
+			continue
+		}
 		if typedPrompt(e) {
 			// (In a file without ids, a turn whose last reply made a call was
-			// still under way.)
-			mid := cur != nil && (e.Turn != "" && e.Turn == turn || e.Turn == "" && !cur.ended)
+			// still under way. A turn that only a note in front of this
+			// prompt began, such as gnosh's notice that the reply before
+			// was stopped, which the model has not written in, is this
+			// prompt's own: spec/DECISIONS.md item 476.)
+			mid := cur != nil && pend == nil && (e.Turn != "" && e.Turn == turn || e.Turn == "" && !cur.ended)
 			asks = append(asks, answerAsk{at: i, turns: []answerTurn{{from: e.Time, to: e.Time, mid: mid}}})
 			a := &asks[len(asks)-1]
 			cur, pend, turn, why = &a.turns[0], nil, e.Turn, ""

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"strings"
 	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
@@ -47,6 +48,12 @@ type TranscriptEntry struct {
 	// Op, Frame and Label are a frame entry's: what happened, the step's
 	// id, and its title.
 	Op, Frame, Label string
+	// Stop is why a reply ended, where the file says: core.StopCancelled
+	// when it was stopped, core.StopError when the provider failed. Closed
+	// says a reply that was stopped was not stopped by the person: the
+	// session itself was closed, or killed, while its turn ran.
+	Stop   core.StopReason
+	Closed bool
 }
 
 // Transcript returns the session's conversation, the oldest entry first:
@@ -60,6 +67,18 @@ func (l *live) transcriptEntries() []TranscriptEntry {
 		return nil
 	}
 	return transcriptEntriesOf(l.ts.Entries())
+}
+
+// thoughtsOf is the reasoning among blocks that has words: what a reply
+// that was kept out of every view thought.
+func thoughtsOf(blocks []core.Block) []core.Block {
+	var out []core.Block
+	for _, b := range blocks {
+		if b.Type == core.BlockThinking && strings.TrimSpace(b.Text) != "" {
+			out = append(out, b)
+		}
+	}
+	return out
 }
 
 // transcriptEntriesOf is the conversation a session file's entries hold,
@@ -86,7 +105,14 @@ func transcriptEntriesOf(all []transcript.Entry) []TranscriptEntry {
 			}
 			t.Message = e.Message
 		case transcript.TypeAssistant:
-			t.Kind, t.Message, t.Model = "reply", e.Message, f.Model
+			t.Kind, t.Message, t.Model, t.Stop = "reply", e.Message, f.Model, e.Stop
+			if f.Silent && len(e.Message.Blocks) == 0 {
+				// A reply with no words and no call is kept out of the
+				// model's view (encode, in log.go), but what it thought is
+				// the person's to read: most often a thought they stopped
+				// half way (spec/DECISIONS.md item 476).
+				t.Message = core.Message{Role: core.RoleAssistant, Blocks: thoughtsOf(f.Blocks)}
+			}
 			// (The usage entry written after a reply names its model too.)
 			if t.Model == "" && i+1 < len(entries) && entries[i+1].Type == transcript.TypeUsage {
 				t.Model = entries[i+1].Model
@@ -104,6 +130,22 @@ func transcriptEntriesOf(all []transcript.Entry) []TranscriptEntry {
 				continue
 			}
 			t.Kind, t.Level, t.Text = "notice", f.Level, f.Text
+		case typeTurn:
+			// How the turn ended, written after its last reply: a reply
+			// stopped because the session was closed or killed under it
+			// was no stop of the person's.
+			if f.Reason == agent.EndInterrupted || f.Text == agent.SessionClosed {
+				// The turn's own last reply: the record names its turn,
+				// but for that of a killed process, written as the
+				// session was opened again, which follows that reply.
+				for j := len(out) - 1; j >= 0; j-- {
+					if out[j].Kind == "reply" && (f.Turn == "" || out[j].Turn == f.Turn) {
+						out[j].Closed = out[j].Stop == core.StopCancelled
+						break
+					}
+				}
+			}
+			continue
 		default:
 			continue
 		}

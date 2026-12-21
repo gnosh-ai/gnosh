@@ -111,3 +111,48 @@ func TestTranscriptEntriesSourceAndTurn(t *testing.T) {
 		}
 	}
 }
+
+// A thought the person stopped half way is in the transcript view (Ctrl+O):
+// the reply held no words and no call, so it is kept out of the model's
+// view, but what it thought is the person's to read again, under the
+// reason it ended (spec/DECISIONS.md item 476). A reply kept out with no
+// thought in it shows nothing.
+func TestTranscriptShowsAStoppedThought(t *testing.T) {
+	ts, err := transcript.New(t.TempDir()).Create("/work/app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ts.Close()
+	l := newSessionLog(ts, nil)
+	half := core.Message{Role: core.RoleAssistant, Blocks: []core.Block{{Type: core.BlockThinking, Text: "the port is read twice, so"}}}
+	var all []transcript.Entry
+	for _, e := range []agent.Entry{
+		{Kind: agent.EntryPrompt, ID: "p1", Turn: "t1", Blocks: []core.Block{core.Text("why does it hang?")}},
+		{Kind: agent.EntryAssistant, Turn: "t1", Message: half, StopReason: core.StopCancelled, Silent: true},
+		{Kind: agent.EntryPrompt, ID: "p2", Turn: "t2", Blocks: []core.Block{core.Text("go on")}},
+		{Kind: agent.EntryAssistant, Turn: "t2", Message: core.Message{Role: core.RoleAssistant}, StopReason: core.StopError, Silent: true},
+	} {
+		all = append(all, l.encode(e)...)
+	}
+	if _, err := ts.AppendAll(all...); err != nil {
+		t.Fatal(err)
+	}
+	// What the model is sent of the stopped reply holds no thought: the
+	// file's message is empty, and the thought is gnosh's record alone.
+	for _, e := range ts.Entries() {
+		if e.Type == transcript.TypeAssistant && len(e.Message.Blocks) != 0 {
+			t.Fatalf("a reply kept out of every view has a message: %+v", e.Message.Blocks)
+		}
+	}
+	got := (&live{ts: ts}).transcriptEntries()
+	if len(got) != 4 {
+		t.Fatalf("%d entries, want 4: %+v", len(got), got)
+	}
+	r := got[1]
+	if r.Kind != "reply" || r.Stop != core.StopCancelled || len(r.Message.Blocks) != 1 || r.Message.Blocks[0].Text != "the port is read twice, so" {
+		t.Errorf("the stopped reply: kind %q, stop %q, blocks %+v", r.Kind, r.Stop, r.Message.Blocks)
+	}
+	if e := got[3]; e.Kind != "reply" || e.Stop != core.StopError || len(e.Message.Blocks) != 0 {
+		t.Errorf("a reply kept out with nothing in it: %+v", e)
+	}
+}

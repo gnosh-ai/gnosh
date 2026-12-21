@@ -880,7 +880,7 @@ func (a *Agent) finishTurn(t *turn, out *outcome) TurnResult {
 	a.mu.Unlock()
 	if res.Reason == EndStopped && closing {
 		// It was not the person's Esc: the session itself was closed.
-		res.Detail = "the session was closed while the turn ran"
+		res.Detail = SessionClosed
 	}
 	if t.last != nil {
 		res.StopReason = t.last.stop

@@ -11102,3 +11102,86 @@ or kept with the reason said (27).
     slide_test.go (the line that goes with a typed prompt names its todo),
     and the frame line's golden cases (a message typed inside a todo; one
     whose todo is on the stack already).
+
+476. **A thought the person stops is not lost: the model is told of the
+    stop with what it had thought, and Ctrl+O shows it.** Jae, 21 December
+    2026: "i should be
+    able to click on a thought to read it. but when i do ctrl-o it didn't
+    show me the thought that i most recently interrupted." And, after:
+    "i don't think if i interrupt a thought, that it continues from the
+    thought, it seems to not know what i'm talking about when i refer to
+    its previous interrupted thought. double check". Checked, and so: a
+    reply he stopped while the model thought held that thought alone, no
+    words and no call, so it was kept "for the record, and out of every
+    view" (the session file holds its blocks in gnosh's own record and an
+    empty message): the transcript view had nothing to draw, the request
+    the model is sent nothing to send, and the folded line said "Ctrl+O
+    shows it" all the same. Nor would the thought have reached the model
+    had the reply held more: a provider is sent a thought whole, with the
+    signature that ends it (Anthropic), or as the reasoning a server's chat
+    template mostly drops from earlier turns. And gnosh's line for a
+    stopped turn, "The user stopped the turn here", written on 13 November
+    2026, was never sent by anything. The rulings:
+    - *The model is told:* the prompt that goes out after a reply that was
+      stopped carries gnosh's notice of the stop, ahead of its own words,
+      and after the notice, outside gnosh's marker as a summary is (the
+      model's own words, which may quote what a tool brought), what the
+      model had thought until then: its start and its end within 12,000
+      characters; then gnosh's line "Your thought ends there.", so that
+      the prompt's own words after it are not read as more of the thought
+      (prompt.Set.Stopped, app/stopped.go). It is found in the
+      session's file as the prompt goes out, so a restart in between does
+      not lose it, and it is told once. With a prompt the person typed the
+      notice says to go by what they say next ("it may change the work, or
+      ask you to go on"): the line of 13 November said "Do not take that
+      work up again unless the user asks", and he stops a thought to steer
+      it more often than to end it. With a prompt gnosh sends for itself
+      (a background command that ended, the person away) it keeps that
+      caution: "They have not asked you to go on: do not take that work up
+      again unless they do." A turn the session's own closing stopped (an
+      ssh that dropped: its record says agent.SessionClosed), or that a
+      kill ended, is told as gnosh's stop ("gnosh itself was stopped here
+      ... check how things stand"), not the person's.
+    - *Ctrl+O shows it:* a reply kept out of every view shows in the
+      transcript view as far as it came, its thought too, and a reply's
+      head says "stopped by you", "cut off when the session closed", or
+      "cut off when the request failed". The folded line of a thought the
+      person stopped says "~ thought for 6s, stopped"; the turn's own line
+      under it says by whom.
+    - *The answers view (Ctrl+Q):* a note that rides in front of a prompt
+      (the notice of a stop, the instruction files of a new folder) begins
+      no turn of its own, and the prompt after it is no longer laid out as
+      one typed in the middle of a turn: a prompt is that only where the
+      model had written in the turn. The notice of a stop is passed over
+      altogether, so that a turn something else began after it (a
+      background command that ended) says what began it.
+    - *A click on a thought (his first ask) waits on his choice:* the chat
+      is the terminal's own scrollback, where gnosh gets no click without
+      asking the terminal for the mouse, which would end his own selecting
+      and copying. Built and set aside (local branch gnosh/thought-pages):
+      the folded line as a link (OSC 8) to a page of the thought that the
+      deliverables' server keeps in memory, reached through the forward of
+      the port delivered files take. Its review found that it opens that
+      loopback port at the first thought of every session, where the
+      trust and safety rule SAFE-33 opens it only once something has been
+      delivered, and that whichever session thinks first then holds the
+      forwarded port. Which way, that, or a page through gnosh ssh on his
+      own machine (the road pictures take, item 448: no port, both ends
+      change), or none, is his to say.
+    Weighed against, for the model: sending a cut-off thought back to the
+    provider as its reasoning (refused unsigned by Anthropic, dropped by
+    the chat templates of the machines at home); the thought inside gnosh's
+    marker (it would pass the model's quotes of a page as gnosh's words).
+    Reviewed twice. The first round found the port, the stop by a closing
+    told as the person's, the notice with a prompt of gnosh's own, the
+    answers view's mid-turn prompt and the thought inside the marker; the
+    second, that the thought then ran into the prompt's words with nothing
+    to end it, and that the answers view still named a turn after the stop
+    by the stop: all but the port mended here. Tests: app (a stopped
+    reply's thought in the view, and told once with the next prompt,
+    before and after a prompt goes out, with words begun, with nothing
+    come; with a prompt of gnosh's; a stop of the session closing, in the
+    notice and the view), ui (the stopped fold line, the view's heads,
+    gnosh's marker taken off a notice of several paragraphs, the answers
+    view after a stop, with a turn a background command began, and after
+    instruction files), and the notice's golden cases.
