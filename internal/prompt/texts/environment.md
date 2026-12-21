@@ -6,6 +6,7 @@ Where this session runs, as gnosh found it [[{{began?}}when the session began]][
 - Machine: {{machine}}]][[
 - Platform: {{platform}}]][[
 - Memory: about {{room}} left for commands ({{bound}}); past it gnosh stops the biggest.]][[
+- Disk: {{disk_free}} free where you work, of {{disk_size}}; gnosh stops a command that fills it.]][[
 - Git: on branch {{branch}}.]][[{{repo?}}
 - Git: a repository.]][[{{nogit?}}
 - Git: not a repository.]][[

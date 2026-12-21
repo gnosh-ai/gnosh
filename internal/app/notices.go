@@ -45,7 +45,10 @@ func (l *live) backgroundEnded(e shelltool.Ended) {
 	case e.Reason == shelltool.ReasonMemory:
 		// The memory guard stopped it: the model is told why, and what to
 		// do about it.
-		end.State, end.Why, end.Memory = prompt.BackgroundStopped, e.Memory, true
+		end.State, end.Why, end.Memory = prompt.BackgroundStopped, e.Guard, true
+	case e.Reason == shelltool.ReasonDisk:
+		// So did the disk guard.
+		end.State, end.Why, end.Disk = prompt.BackgroundStopped, e.Guard, true
 	default:
 		// Its time ran out, it printed too much, or it was stopped.
 		end.State = prompt.BackgroundStopped
@@ -71,23 +74,27 @@ func (l *live) backgroundEnded(e shelltool.Ended) {
 	})
 }
 
-// memoryStopped is told by the shell manager that its memory guard stopped
-// what a finished command had left running, because memory was running
-// out and it held the most (shelltool's memguard.go). The model is told as
-// it is of a background command's end: a note, which wakes an idle
-// session. A model that left a job running and waits on it would
-// otherwise wait for what will never come.
+// guardStopped is told by the shell manager that a guard stopped what a
+// command had left running: memory ran low and it held the most, or the
+// disk was nearly full and it wrote the most (shelltool's memguard.go,
+// diskguard.go). The model is told as it is of a background command's end:
+// a note, which wakes an idle session. A model that left a job running and
+// waits on it would otherwise wait for what will never come.
 //
 // It is called on a goroutine of the shell manager's and must not block.
-func (l *live) memoryStopped(s shelltool.MemoryStop) {
+func (l *live) guardStopped(s shelltool.GuardStop) {
 	a := l.agent
 	if a == nil || l.closing.Load() || l.bgUntold.Load() {
 		return
 	}
+	text, notice := l.texts.MemoryStopped(s.What, s.Why), "Memory ran low"
+	if s.Disk {
+		text, notice = l.texts.DiskStopped(s.What, s.Why), "The disk was nearly full"
+	}
 	_ = a.Tell(agent.Note{
-		Text:   l.texts.MemoryStopped(s.What, s.Why),
+		Text:   text,
 		Source: SourceTaskNotification,
-		Notice: "Memory ran low: gnosh stopped " + s.What + ", which a command started",
+		Notice: notice + ": gnosh stopped " + s.What + ", which a command started",
 		Wake:   true,
 	})
 }

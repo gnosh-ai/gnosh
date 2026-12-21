@@ -61,6 +61,9 @@ type Environment struct {
 	// stops the one that holds the most; nothing is said of it when its
 	// Limit is 0.
 	Room Room
+	// Disk is how much is free on the disk the session works on; nothing is
+	// said of it when its Size is 0.
+	Disk Disk
 	// Summary says the block is given again after a summary, which took
 	// the place of the first prompt it went with: it says so.
 	Summary bool
@@ -103,6 +106,11 @@ type Room struct {
 	// Group says Limit is the limit of a control group gnosh is in, not the
 	// machine's memory.
 	Group bool
+}
+
+// Disk is how much is free on a disk, and its size, in bytes.
+type Disk struct {
+	Free, Size int64
 }
 
 // Host is another machine the model may run commands on.
@@ -166,6 +174,10 @@ func (s *Set) Environment(e Environment) string {
 		} else {
 			vals["bound"] = "of the machine's " + memSize(r.Limit)
 		}
+	}
+	if d := e.Disk; d.Size > 0 {
+		vals["disk_free"] = memSize(d.Free)
+		vals["disk_size"] = memSize(d.Size)
 	}
 	return s.fill(textEnvironment, vals)
 }
@@ -748,6 +760,8 @@ type BackgroundEnd struct {
 	// Memory says gnosh's memory guard stopped it, which Why says more
 	// of: the model is told what to do about it.
 	Memory bool
+	// Disk says gnosh's disk guard stopped it, the same way.
+	Disk bool
 	// Output is the file its output is in.
 	Output string
 	// Monitor says a Monitor call watched it.
@@ -771,6 +785,7 @@ func (s *Set) BackgroundEnded(b BackgroundEnd) string {
 			vals["why"] = why
 		}
 		vals.flag("memory", b.Memory)
+		vals.flag("disk", b.Disk)
 	case BackgroundNotRun:
 		vals.flag("not_run", true)
 		vals["why"] = strings.TrimRight(oneLine(b.Why, maxQuote), ". ")
@@ -1178,6 +1193,16 @@ func (s *Set) PrintLeftovers(left string) string {
 // "because" (shelltool's MemoryStop). Nobody typed it, and it says so.
 func (s *Set) MemoryStopped(what, why string) string {
 	return s.fill(textMemoryGuard, values{
+		"what": oneLine(what, maxQuote),
+		"why":  strings.TrimRight(oneLine(why, maxQuote), ". "),
+	})
+}
+
+// DiskStopped returns the notice that gnosh's disk guard stopped what a
+// command started and left running, as MemoryStopped does for the memory
+// guard.
+func (s *Set) DiskStopped(what, why string) string {
+	return s.fill(textDiskGuard, values{
 		"what": oneLine(what, maxQuote),
 		"why":  strings.TrimRight(oneLine(why, maxQuote), ". "),
 	})

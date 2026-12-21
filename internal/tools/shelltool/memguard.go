@@ -1,6 +1,9 @@
 package shelltool
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // The memory guard.
 //
@@ -27,7 +30,7 @@ import "time"
 //
 // The model is told what was stopped, what it held and the bound: in a
 // foreground result, in the news of a background command's end, or in a
-// note (Options.OnMemoryStop) for what was left running. Commands on other
+// note (Options.OnGuardStop) for what was left running. Commands on other
 // machines are not weighed. Linux only: macOS has no such limits.
 
 // memCheck is how often the guard looks, unless Options.MemoryCheck says
@@ -65,18 +68,34 @@ func nearlyFull(bounds []memBound) (b memBound, ok bool) {
 	return b, ok
 }
 
-// memStop is why the guard stopped a command: what it held, how much of
-// that in swap, and the bound it nearly reached.
-type memStop struct {
+// guardStop is why a guard stopped a command, and the bound it nearly
+// reached. The memory guard's says what it held, and how much of that in
+// swap; the disk guard's (disk) what it wrote between two looks, on a
+// filesystem whose size and use the bound holds, and its biggest files
+// open there.
+type guardStop struct {
+	disk       bool
 	held, swap int64
 	bound      memBound
+	wrote      int64         // what it wrote between the looks
+	over       time.Duration // how far apart they were
+	where      string        // where the filesystem is mounted
+	files      []string      // its files there that grew, biggest first: "/data/out.bin (35 GiB)"
 }
 
 // why says it for the model, after "because". Swap is named when it is a
 // tenth of what was held or more, so that more than the limit can be read.
-func (s *memStop) why() string {
+func (s *guardStop) why() string {
 	if s == nil {
-		return "memory ran low"
+		return "memory or the disk ran low"
+	}
+	if s.disk {
+		text := "it wrote " + byteSize(s.wrote) + " in " + seconds(s.over) + " to the disk mounted at " + s.where + ", which had " +
+			byteSize(max(s.bound.limit-s.bound.used, 0)) + " left of " + byteSize(s.bound.limit)
+		if len(s.files) > 0 {
+			text += "; its files there: " + strings.Join(s.files, ", ")
+		}
+		return text
 	}
 	held := byteSize(s.held)
 	if s.swap > 0 && s.swap >= s.held/10 {
@@ -88,20 +107,31 @@ func (s *memStop) why() string {
 	return "it held " + held + " when the machine's " + byteSize(s.bound.limit) + " ran low"
 }
 
-// memAdvice goes under the result of a command the guard stopped.
-const memAdvice = "near a memory limit everything slows to a crawl, gnosh too: do that work in smaller parts, or ask the user for more memory"
+// advice goes under the result of a command a guard stopped.
+func (s *guardStop) advice() string {
+	if s != nil && s.disk {
+		return diskAdvice
+	}
+	return memAdvice
+}
 
-// MemoryStop is the news that the memory guard stopped what a finished
-// command had left running, as Options.OnMemoryStop gets it. (A command
-// that runs is stopped like any other, and says so in its result or in the
-// news of its end.)
-type MemoryStop struct {
+const (
+	memAdvice  = "near a memory limit everything slows to a crawl, gnosh too: do that work in smaller parts, or ask the user for more memory"
+	diskAdvice = "what it wrote is still there: remove what of it is not needed, or ask the user for room"
+)
+
+// GuardStop is the news that a guard stopped what a command had left
+// running, as Options.OnGuardStop gets it. (A command that runs is stopped
+// like any other, and says so in its result or in the news of its end.)
+type GuardStop struct {
 	// What names what was stopped, by process group, the way a result
 	// names what a command left running: "process group 4242 (python3)".
 	What string
 	// Why says why, after "because": "it held 17.2 GiB when memory ran low
 	// under a limit of 18 GiB".
 	Why string
+	// Disk says the disk guard stopped it; otherwise the memory guard did.
+	Disk bool `json:",omitempty"`
 }
 
 // Room is how much more memory the commands on this machine may take before
@@ -183,6 +213,7 @@ func (m *Manager) guard() {
 			return
 		case <-tick.C:
 			m.checkMemory()
+			m.checkDisk()
 		}
 	}
 }
@@ -210,7 +241,7 @@ func (m *Manager) checkMemory() {
 	// stopped what filled it meanwhile, or the last victim's memory come
 	// back: look once more.
 	if _, ok := nearlyFull(m.bounds()); ok {
-		m.stopForMemory(ws[i], &memStop{held: ws[i].held, swap: ws[i].swap, bound: b})
+		m.stopForGuard(ws[i], &guardStop{held: ws[i].held, swap: ws[i].swap, bound: b})
 	}
 }
 
@@ -251,14 +282,29 @@ type weighed struct {
 	then, procs []procInfo
 }
 
-// weighAll weighs gnosh's sessions: those on the books (a command that
-// runs, what a finished one left) and any other where a process of this
-// user carries the manager's mark (a command's child that started a
-// session of its own). A command not started yet is left out, and one the
-// guard is stopping, with what it leaves; what a finished command left
-// counts only while it can be shown to be the command's, as Close would
-// stop it (sweep). Commands on other machines are not weighed.
+// weighAll weighs gnosh's sessions (sessions) by the memory only their
+// processes hold.
 func (m *Manager) weighAll() []weighed {
+	out := m.sessions()
+	for i := range out {
+		for _, p := range out[i].procs {
+			held, swap := m.weigh(p.pid)
+			out[i].held += held
+			out[i].swap += swap
+		}
+	}
+	return out
+}
+
+// sessions finds gnosh's sessions, with their processes: those on the
+// books (a command that runs, what a finished one left) and any other
+// where a process of this user carries the manager's mark (a command's
+// child that started a session of its own). A command not started yet is
+// left out, and one a guard is stopping, with what it leaves; what a
+// finished command left counts only while it can be shown to be the
+// command's, as Close would stop it (sweep). Commands on other machines
+// are left out.
+func (m *Manager) sessions() []weighed {
 	var running, far []*job
 	var left []weighed
 	m.mu.Lock()
@@ -289,7 +335,7 @@ func (m *Manager) weighAll() []weighed {
 	for _, j := range running {
 		switch {
 		case !j.launched.Load():
-		case j.memStop.Load() != nil, closed(j.exited), j.ending() != nil:
+		case j.guarded.Load() != nil, closed(j.exited), j.ending() != nil:
 			// Being stopped by the guard, or its shell reaped (as while a
 			// command stopped for its time has its children in their
 			// grace): neither it nor what it leaves is weighed until that
@@ -326,25 +372,22 @@ func (m *Manager) weighAll() []weighed {
 			out = append(out, weighed{sid: sid, then: procs, procs: procs})
 		}
 	}
-	for i := range out {
-		for _, p := range out[i].procs {
-			held, swap := m.weigh(p.pid)
-			out[i].held += held
-			out[i].swap += swap
-		}
-	}
 	return out
 }
 
-// stopForMemory stops a session the guard weighed, and returns once it is
+// stopForGuard stops a session the guard weighed, and returns once it is
 // gone, so that the memory it frees is seen before the next look. A command
 // that runs is asked to stop, and its result, or the news of its end, says
-// why. What was left running is killed here, and Options.OnMemoryStop is
+// why. What was left running is killed here, and Options.OnGuardStop is
 // told, once for the same processes.
-func (m *Manager) stopForMemory(w weighed, s *memStop) {
+func (m *Manager) stopForGuard(w weighed, s *guardStop) {
 	if w.job != nil {
-		if w.job.memStop.CompareAndSwap(nil, s) {
-			w.job.ask(endMemory)
+		if w.job.guarded.CompareAndSwap(nil, s) {
+			why := endMemory
+			if s.disk {
+				why = endDisk
+			}
+			w.job.ask(why)
 		}
 		wait := time.NewTimer(m.opt.KillWait + 2*time.Second)
 		defer wait.Stop()
@@ -360,15 +403,15 @@ func (m *Manager) stopForMemory(w weighed, s *memStop) {
 	fresh := false
 	for _, p := range w.procs {
 		key := procKey{p.pid, p.start}
-		if !m.memTold[key] {
-			m.memTold[key] = true
+		if !m.guardTold[key] {
+			m.guardTold[key] = true
 			fresh = true
 		}
 	}
 	m.mu.Unlock()
 	if fresh {
 		what, _ := describeGroups(w.procs)
-		m.notes.sendStop(MemoryStop{What: what, Why: s.why()})
+		m.notes.sendStop(GuardStop{What: what, Why: s.why(), Disk: s.disk})
 	}
 }
 

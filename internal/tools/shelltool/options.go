@@ -186,14 +186,14 @@ type Options struct {
 	// taken.
 	OnMonitor func(Watched) bool
 
-	// OnMemoryStop, when not nil, is told that the memory guard stopped
-	// what a finished command had left running (memguard.go), so that the
+	// OnGuardStop, when not nil, is told that a guard stopped what a
+	// command had left running (memguard.go, diskguard.go), so that the
 	// agent can tell the model. It is called from a goroutine of the
 	// manager's; it must not block, and must not call Close.
-	OnMemoryStop func(MemoryStop)
+	OnGuardStop func(GuardStop)
 
-	// MemoryCheck is how often the memory guard looks at the memory, on
-	// Linux. Negative turns the guard off. Default: once a second.
+	// MemoryCheck is how often the guards look at the memory and the disks,
+	// on Linux. Negative turns them off. Default: once a second.
 	MemoryCheck time.Duration
 
 	// Hosts are the other machines a Bash call may name as its host. A

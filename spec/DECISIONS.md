@@ -11651,3 +11651,64 @@ or kept with the reason said (27).
     toggle, a bad word, kept for the next session, the ask and own-server
     flags), ui (the question's words, the cursor by server, Enter and Esc),
     and the program itself on a fresh machine.
+
+480. **gnosh keeps its commands from filling a disk: near full, the one
+    writing it is stopped and the model told.** Jae, 21 December 2026,
+    after item 478 was released: "also disk guard?". A full disk breaks
+    what writes there, gnosh's session files first. The rulings:
+    - *The memory guard's watcher and its looks*, a second look of the
+      same tick, at every local filesystem that can be written
+      (mountinfo; a network one could hang the look), one for each device.
+    - *Nearly full and filling fast.* Less is free (to a user who is not
+      root) than the reserve, a sixty-fourth, at least 1 GiB or an eighth
+      of it, whichever is less, and at most 4 GiB; and since the last look
+      it lost 1 MiB a second or more, at which rate it is full within a
+      minute. A disk that sits nearly full, or fills slowly (a log, a git
+      status), is left alone.
+    - *What it stops.* Within twice the reserve, at each look where the
+      disk lost space, it notes the space (blocks) each file gnosh's
+      sessions (the memory guard's: on the books, or found by the mark)
+      hold open for writing there takes; a quiet look keeps what was
+      noted, so that a writer in bursts is measured over the whole time.
+      Then the session whose files there grew the most is killed at once,
+      if they grew by at least half of what the disk lost: it is what
+      fills it. A file several sessions hold counts for none of them.
+      Growth ties the writes to the disk, leaves out pipes and other
+      disks, and needs no process counters, which a reaped child adds to
+      its parent whole. A file is tied to a disk by the mount it
+      was opened through (fdinfo), read before any stat and mapped through
+      the mount table of the process's own namespace, since btrfs gives
+      each subvolume a device of its own.
+    - *The model is told* what it wrote, in how long, where (the mount),
+      what was left, and the files that grew, and that what it wrote is
+      still there, to remove what of it is not needed or ask the user for
+      room: in the result, the background news, or a note, as the memory
+      guard's. The first prompt says how much is free where it works.
+    Weighed against: pausing the writer (SIGSTOP; it would hold a
+    foreground call until its time ran out, and the disk stays full); a
+    quota per command (needs root); telling the model only (a command
+    fills a disk while its call waits); a ballast file for gnosh's own
+    writes (for later: it keeps gnosh writing, but stops nothing). Gaps
+    left: a writer that holds no file open from one look to the next (an
+    append in a loop, many small files) or takes space without growing a
+    file is not seen; a disk filled from twice the reserve to nothing
+    between two looks is not stopped after; many small writers, none half
+    the loss, are left; on btrfs the free space a disk reports does not
+    count data not yet committed, so there a fill shows only once the
+    disk is full (tried: 319 MiB free stood still while 318 MiB were
+    written, then fell to nothing).
+    Tried on the devbox in tmux as nobody, home and work on a 400 MiB
+    ext4, a job left running that writes 40 MiB a second: gnosh 1.20.0
+    filled it, and then "the session's log could not be written ... no
+    space left on device (nothing was recorded)"; with the guard the job
+    was stopped at the reserve, 43 MiB left, and the model told. Reviewed
+    until convergence: the first round found the reserve tens of GiB on
+    big disks with no rate, so that any write on a disk sitting nearly
+    full was killed, writes counted to the wrong disk, pipes and reaped
+    children, the paths watched too few, and advice that sent the model to
+    delete the user's files; the second, growth by length rather than
+    space taken, files tied to a disk by stat's device (never matched on
+    btrfs), and a look at the processes every second for a disk that only
+    sits nearly full; the third, a quiet look that threw the baseline
+    away, so that a writer in bursts was never stopped; the fourth
+    converged. Linux only, as item 478.

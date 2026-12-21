@@ -86,7 +86,7 @@ type Manager struct {
 	// The memory guard (memguard.go). bounds reads the bounds on the
 	// memory of gnosh's programs, scan finds the processes of sessions and
 	// weigh weighs one; all are nil where the guard is off. quit ends it;
-	// memTold holds the processes left running that Options.OnMemoryStop
+	// guardTold holds the processes left running that Options.OnGuardStop
 	// has been told it stopped.
 	bounds    func() []memBound
 	scan      func(want map[int]bool, mark string, seen map[procKey]markSeen) map[int][]procInfo
@@ -96,7 +96,14 @@ type Manager struct {
 	guardDone chan struct{} // closed as the guard ends; nil until it starts
 	quit      chan struct{}
 	quitOnce  sync.Once
-	memTold   map[procKey]bool
+	guardTold map[procKey]bool
+	// The disk guard (diskguard.go): disks reads the local filesystems,
+	// held the files a process holds open for writing on some mounts;
+	// diskSeen is its last look.
+	disks    func() []diskBound
+	held     func(pid int, near map[uint64]bool, tables mountTables) []heldFile
+	diskSeen *diskLook
+	diskFree map[uint64]int64 // what each filesystem had free at the last look
 
 	closeOnce sync.Once
 	closeErr  error
@@ -165,11 +172,12 @@ func New(opts Options) *Manager {
 		pending:      make(map[string]bool),
 		remote:       make(map[string]bool),
 		quit:         make(chan struct{}),
-		memTold:      make(map[procKey]bool),
+		guardTold:    make(map[procKey]bool),
 		memSeen:      make(map[procKey]markSeen),
 	}
 	if guardHere {
 		m.bounds, m.scan, m.weigh = readBounds, scanSessions, procWeight
+		m.disks, m.held = readDisks, heldFiles
 	}
 	m.shell = m.opt.Shell
 	if m.shell == "" {
@@ -183,7 +191,7 @@ func New(opts Options) *Manager {
 		m.local = whoAndWhere()
 	}
 	m.hosts, m.hostNames = hostTable(m.opt.Hosts)
-	m.notes = newNotifier(m.opt.OnEnd, m.opt.OnMemoryStop, &m.wg)
+	m.notes = newNotifier(m.opt.OnEnd, m.opt.OnGuardStop, &m.wg)
 	return m
 }
 

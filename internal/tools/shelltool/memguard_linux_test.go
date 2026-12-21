@@ -114,8 +114,8 @@ func TestMemoryGuardLeavesALightCommand(t *testing.T) {
 // What a finished command left running is weighed too, and stopped, and
 // the model told.
 func TestMemoryGuardStopsWhatACommandLeftRunning(t *testing.T) {
-	stops := make(chan MemoryStop, 4)
-	m, full, dir := guarded(t, Options{OnMemoryStop: func(s MemoryStop) { stops <- s }})
+	stops := make(chan GuardStop, 4)
+	m, full, dir := guarded(t, Options{OnGuardStop: func(s GuardStop) { stops <- s }})
 	env := newEnv(t)
 	env.Cwd, env.Roots = dir, []string{dir}
 	res := bash(t, m, env, "nohup bash hog.sh >/dev/null 2>&1 &")
@@ -127,7 +127,7 @@ func TestMemoryGuardStopsWhatACommandLeftRunning(t *testing.T) {
 		t.Fatalf("LeftRunning = %q, want the hog's group", left)
 	}
 	full.Store(true)
-	var s MemoryStop
+	var s GuardStop
 	select {
 	case s = <-stops:
 	case <-time.After(30 * time.Second):
@@ -169,8 +169,8 @@ func TestMemoryGuardStopsABackgroundCommand(t *testing.T) {
 	case <-time.After(30 * time.Second):
 		t.Fatal("no end was told within 30 s")
 	}
-	if e.Reason != ReasonMemory || !strings.HasPrefix(e.Memory, "it held ") {
-		t.Errorf("the end: reason %q, memory %q; want %q and why", e.Reason, e.Memory, ReasonMemory)
+	if e.Reason != ReasonMemory || !strings.HasPrefix(e.Guard, "it held ") {
+		t.Errorf("the end: reason %q, memory %q; want %q and why", e.Reason, e.Guard, ReasonMemory)
 	}
 	if !strings.Contains(e.Summary, "was stopped after ") || !strings.Contains(e.Summary, "because it held ") {
 		t.Errorf("Summary = %q", e.Summary)
@@ -270,8 +270,8 @@ func waitGone(t *testing.T, dir string) {
 // on no books, and is found by the mark every command carries: stopped
 // and told of like what a command left running.
 func TestMemoryGuardStopsAJobStartedWithSetsid(t *testing.T) {
-	stops := make(chan MemoryStop, 4)
-	m, full, dir := guarded(t, Options{OnMemoryStop: func(s MemoryStop) { stops <- s }})
+	stops := make(chan GuardStop, 4)
+	m, full, dir := guarded(t, Options{OnGuardStop: func(s GuardStop) { stops <- s }})
 	env := newEnv(t)
 	env.Cwd, env.Roots = dir, []string{dir}
 	bash(t, m, env, "setsid nohup bash hog.sh >/dev/null 2>&1 </dev/null &")
@@ -294,8 +294,8 @@ func TestMemoryGuardStopsAJobStartedWithSetsid(t *testing.T) {
 // The news of a stop that comes while the news is held (a restart under
 // way) waits, and goes out once it is released.
 func TestMemoryGuardNewsWaitsWhileHeld(t *testing.T) {
-	stops := make(chan MemoryStop, 4)
-	m, full, dir := guarded(t, Options{OnMemoryStop: func(s MemoryStop) { stops <- s }})
+	stops := make(chan GuardStop, 4)
+	m, full, dir := guarded(t, Options{OnGuardStop: func(s GuardStop) { stops <- s }})
 	env := newEnv(t)
 	env.Cwd, env.Roots = dir, []string{dir}
 	bash(t, m, env, "nohup bash hog.sh >/dev/null 2>&1 &")
@@ -322,7 +322,7 @@ func TestMemoryGuardNewsGoesThroughARestart(t *testing.T) {
 	if !canHandOver {
 		t.Skip("no handover on this system")
 	}
-	a, full, dir := guarded(t, Options{OnMemoryStop: func(s MemoryStop) { t.Errorf("the gnosh that handed over told of a stop: %+v", s) }})
+	a, full, dir := guarded(t, Options{OnGuardStop: func(s GuardStop) { t.Errorf("the gnosh that handed over told of a stop: %+v", s) }})
 	env := newEnv(t)
 	env.Cwd, env.Roots = dir, []string{dir}
 	bash(t, a, env, "nohup bash hog.sh >/dev/null 2>&1 &")
@@ -331,8 +331,8 @@ func TestMemoryGuardNewsGoesThroughARestart(t *testing.T) {
 	full.Store(true)
 	waitGone(t, dir)
 
-	stops := make(chan MemoryStop, 4)
-	b := newManager(t, Options{OnMemoryStop: func(s MemoryStop) { stops <- s }})
+	stops := make(chan GuardStop, 4)
+	b := newManager(t, Options{OnGuardStop: func(s GuardStop) { stops <- s }})
 	b.HoldNews()
 	handOver(t, a, b, "session-1")
 	select {

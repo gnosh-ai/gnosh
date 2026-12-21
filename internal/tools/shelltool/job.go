@@ -57,6 +57,7 @@ const (
 	endClosed                       // the manager was closed
 	endOutputLimit                  // it printed too much
 	endMemory                       // the memory guard stopped it (memguard.go)
+	endDisk                         // the disk guard stopped it (diskguard.go)
 	// endHanded is not an end: the command runs on, and the goroutine that
 	// saw it through lets go of it, for the gnosh that takes over
 	// (handover.go). No ending records it.
@@ -78,6 +79,8 @@ func (r endReason) String() string {
 		return ReasonOutputLimit
 	case endMemory:
 		return ReasonMemory
+	case endDisk:
+		return ReasonDisk
 	}
 	return ReasonExited
 }
@@ -99,7 +102,7 @@ type ending struct {
 	swept    bool           // what the command left behind was stopped at once instead of being left running
 	unread   bool           // the last of the output had not been read when the command's end was recorded
 	finalDir string         // the directory the shell said it ended in, or empty
-	mem      *memStop       // why the memory guard stopped it, when reason is endMemory
+	guard    *guardStop     // why a guard stopped it, when reason is endMemory or endDisk
 	// sandboxNote says what the sandbox took away that the command made
 	// (Options.Sandbox.After), or is empty.
 	sandboxNote string
@@ -166,9 +169,9 @@ type job struct {
 	// letGo says that what the command left holding its output let go of
 	// it later and runs on, kept on the books to be stopped at Close.
 	letGo atomic.Bool
-	// memStop is why the memory guard asked for the command to be stopped,
-	// once it has (memguard.go); nil until then.
-	memStop atomic.Pointer[memStop]
+	// guarded is why a guard asked for the command to be stopped, once one
+	// has (memguard.go, diskguard.go); nil until then.
+	guarded atomic.Pointer[guardStop]
 	// launched says the shell has started and pid is set, for the memory
 	// guard, which finds the command on the books before that.
 	launched atomic.Bool
@@ -580,12 +583,12 @@ func (j *job) finish(why endReason, limit time.Duration) {
 	if why == endTimeout {
 		e.limit = limit
 	}
-	if why == endMemory {
-		e.mem = j.memStop.Load()
+	if why == endMemory || why == endDisk {
+		e.guard = j.guarded.Load()
 	}
 	if why != endExited {
 		j.tell(stopNotice(why, limit, m.opt.MaxOutputBytes))
-		e.alive = j.kill(why == endMemory)
+		e.alive = j.kill(why == endMemory || why == endDisk)
 	}
 
 	// The shell is gone. Its output ends when the last process holding the
@@ -846,6 +849,8 @@ func stopNotice(why endReason, limit time.Duration, most int64) string {
 		return "it printed more than " + byteSize(most) + ": stopping the command"
 	case endMemory:
 		return "memory is running out: stopping this command, the biggest"
+	case endDisk:
+		return "the disk is nearly full: stopping this command, which fills it"
 	}
 	return ""
 }

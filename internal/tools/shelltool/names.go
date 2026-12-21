@@ -96,6 +96,9 @@ const (
 	// ReasonMemory: memory was running out, and it held the most, so the
 	// memory guard stopped it (memguard.go).
 	ReasonMemory = "memory"
+	// ReasonDisk: the disk was nearly full, and it was writing the most, so
+	// the disk guard stopped it (diskguard.go).
+	ReasonDisk = "disk"
 	// ReasonNoConnection: the command was for another machine and never
 	// started there, because ssh could not connect or log in. It appears
 	// in ToolResult.Meta only.

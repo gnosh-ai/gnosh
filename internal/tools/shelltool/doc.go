@@ -158,7 +158,8 @@
 // kills a command of the model's before anything else (oom_linux.go). And
 // before that, when memory nears a limit, the memory guard kills the
 // heaviest command (memguard.go): past a soft limit the kernel kills
-// nothing and slows everything, gnosh too.
+// nothing and slows everything, gnosh too. When a disk nears full, the
+// disk guard kills the command that fills it (diskguard.go).
 //
 // The environment is the parent's (Options.Environ) with these laid over
 // it, and then Options.Env over those:
@@ -207,12 +208,12 @@
 //
 // A command is stopped when its time runs out, when the context of the
 // call waiting for it is cancelled, when TaskStop or Manager.Stop asks,
-// when it has printed more than Options.MaxOutputBytes, when the memory
-// guard picks it, and when the manager is closed. Every process group in
-// the command's session gets SIGTERM (and SIGCONT, so that a stopped
-// process can act on it); after Options.TermGrace, whatever is left gets
-// SIGKILL (at once, for the memory guard); then the shell is
-// reaped and the session is looked at until it is empty. The process group
+// when it has printed more than Options.MaxOutputBytes, when the memory or
+// the disk guard picks it, and when the manager is closed. Every process
+// group in the command's session gets SIGTERM (and SIGCONT, so that a
+// stopped process can act on it); after Options.TermGrace, whatever is left
+// gets SIGKILL (at once, for a guard); then the shell is reaped and the
+// session is looked at until it is empty. The process group
 // alone would miss the few programs that move to a group of their own, as
 // timeout(1) does, so the session is searched: through /proc on Linux, and
 // through the kernel's process table on macOS. Elsewhere only the shell's

@@ -1,6 +1,7 @@
 package shelltool
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -49,19 +50,19 @@ func TestMemoryGuardFindsTheBoundNearlyReached(t *testing.T) {
 func TestMemoryGuardSaysWhy(t *testing.T) {
 	const gib = int64(1) << 30
 	for _, c := range []struct {
-		s    *memStop
+		s    *guardStop
 		want string
 	}{
-		{&memStop{held: 17*gib + gib/5, swap: gib / 100, bound: memBound{limit: 18 * gib, group: true}}, "it held 17.2 GiB when memory ran low under a limit of 18 GiB"},
-		{&memStop{held: 26*gib + gib/2, swap: 8 * gib, bound: memBound{limit: 18 * gib, group: true}}, "it held 26.5 GiB, 8 GiB of it in swap, when memory ran low under a limit of 18 GiB"},
-		{&memStop{held: 120 * gib, bound: memBound{limit: 128 * gib}}, "it held 120 GiB when the machine's 128 GiB ran low"},
+		{&guardStop{held: 17*gib + gib/5, swap: gib / 100, bound: memBound{limit: 18 * gib, group: true}}, "it held 17.2 GiB when memory ran low under a limit of 18 GiB"},
+		{&guardStop{held: 26*gib + gib/2, swap: 8 * gib, bound: memBound{limit: 18 * gib, group: true}}, "it held 26.5 GiB, 8 GiB of it in swap, when memory ran low under a limit of 18 GiB"},
+		{&guardStop{held: 120 * gib, bound: memBound{limit: 128 * gib}}, "it held 120 GiB when the machine's 128 GiB ran low"},
 	} {
 		if got := c.s.why(); got != c.want {
 			t.Errorf("why = %q\nwant %q", got, c.want)
 		}
 	}
-	var none *memStop
-	if got := none.why(); got != "memory ran low" {
+	var none *guardStop
+	if got := none.why(); got != "memory or the disk ran low" {
 		t.Errorf("why of nothing = %q", got)
 	}
 	if strings.Contains(memAdvice, "\n") {
@@ -89,11 +90,11 @@ func TestMemoryRoomIsTheLeast(t *testing.T) {
 // A stop's record goes over a handover and comes back the same, and a
 // handover spells its reason so that the gnosh taking over reads it.
 func TestMemoryStopGoesOverAHandover(t *testing.T) {
-	s := &memStop{held: 3 << 30, swap: 1 << 30, bound: memBound{limit: 4 << 30, used: 4<<30 - 1, group: true}}
-	if back := memOf(handMemOf(s)); back == nil || *back != *s {
+	s := &guardStop{held: 3 << 30, swap: 1 << 30, bound: memBound{limit: 4 << 30, used: 4<<30 - 1, group: true}}
+	if back := stopOf(handStopOf(s)); back == nil || !reflect.DeepEqual(*back, *s) {
 		t.Errorf("a stop came back from its record as %+v, want %+v", back, s)
 	}
-	if memOf(handMemOf(nil)) != nil {
+	if stopOf(handStopOf(nil)) != nil {
 		t.Errorf("no stop came back as one")
 	}
 	if got := reasonOf(ReasonMemory); got != endMemory {

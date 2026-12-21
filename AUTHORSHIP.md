@@ -1853,6 +1853,18 @@ as the awayAfter option made live, on at a minute or the person's own value;
 asking only where nothing chose it, Esc asking again; the cursor on On where
 the model's server is local; the words; the tests.
 
+On 21 December 2026, saying yes to releasing the memory guard (item 478):
+
+> yes. also disk guard?
+
+Set: gnosh's disk guard (`spec/DECISIONS.md` item 480). His: a guard for
+the disk beside the one for memory. Claude's own: the same watcher and
+looks over every local filesystem; the reserve and the fill rate; the
+filler found by how much the files it holds open for writing grew between
+two looks, against what the filesystem lost; SIGKILL rather than a pause;
+the words, with the files; the trials on a small filesystem; and the
+tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

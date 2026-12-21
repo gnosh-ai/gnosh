@@ -299,6 +299,10 @@ func (l *live) envNow() prompt.Environment {
 	if r, ok := shelltool.MemoryRoom(); ok {
 		e.Room = prompt.Room{Free: r.Free, Limit: r.Limit, Group: r.Group}
 	}
+	// And how much is free on the disk it works on.
+	if free, size, ok := shelltool.DiskRoom(l.cfg.Paths.Cwd); ok {
+		e.Disk = prompt.Disk{Free: free, Size: size}
+	}
 	return e
 }
 

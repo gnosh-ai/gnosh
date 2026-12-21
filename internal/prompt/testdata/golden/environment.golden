@@ -5,6 +5,7 @@
 - You run as dev on the machine box.
 - Platform: linux, arm64
 - Memory: about 16.9 GiB left for commands (under a limit of 18 GiB); past it gnosh stops the biggest.
+- Disk: 230 GiB free where you work, of 931 GiB; gnosh stops a command that fills it.
 - Git: on branch main.
 - Git status then:
  M internal/net/listen.go

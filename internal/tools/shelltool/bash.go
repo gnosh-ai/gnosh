@@ -232,8 +232,8 @@ func (m *Manager) finishedResult(j *job, a bashArgs, env *core.ToolEnv, person b
 		headline = "stopped after " + seconds(took) + " because the session is ending; the output so far is below"
 	case endOutputLimit:
 		headline = "stopped after printing more than " + byteSize(m.opt.MaxOutputBytes) + "; the start and the end of the output are below"
-	case endMemory:
-		headline = "stopped after " + seconds(took) + " because " + e.mem.why() + "; the output so far is below"
+	case endMemory, endDisk:
+		headline = "stopped after " + seconds(took) + " because " + e.guard.why() + "; the output so far is below"
 	}
 
 	// The rest goes under the output.
@@ -268,8 +268,8 @@ func (m *Manager) finishedResult(j *job, a bashArgs, env *core.ToolEnv, person b
 		}
 	}
 	notes = append(notes, far.notes...)
-	if e.reason == endMemory && !person {
-		notes = append(notes, memAdvice)
+	if (e.reason == endMemory || e.reason == endDisk) && !person {
+		notes = append(notes, e.guard.advice())
 	}
 	if len(e.alive) > 0 {
 		notes = append(notes, "could not stop: "+describeProcs(e.alive)+"; they are still running")

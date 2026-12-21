@@ -8,17 +8,17 @@ import (
 
 // notifier passes the news that background commands have ended to
 // Options.OnEnd, and that the memory guard stopped what was left running
-// to Options.OnMemoryStop: one call at a time, from a goroutine of its
+// to Options.OnGuardStop: one call at a time, from a goroutine of its
 // own, so that a slow callback holds up nothing but the next piece of news.
 type notifier struct {
 	fn     func(Ended)
-	stopFn func(MemoryStop)
+	stopFn func(GuardStop)
 	wg     *sync.WaitGroup // the manager's count of its goroutines
 
 	mu     sync.Mutex
 	queue  []*job
-	stops  []MemoryStop // the memory guard's news, told after the ends that wait
-	busy   bool         // a goroutine is working through queue
+	stops  []GuardStop // the guards' news, told after the ends that wait
+	busy   bool        // a goroutine is working through queue
 	closed bool
 	// held says the news is kept and not passed on (hold), until release:
 	// what is queued meanwhile stays queued.
@@ -30,12 +30,12 @@ type notifier struct {
 
 // newNotifier makes a notifier that calls fn and stopFn, either of which
 // may be nil.
-func newNotifier(fn func(Ended), stopFn func(MemoryStop), wg *sync.WaitGroup) *notifier {
+func newNotifier(fn func(Ended), stopFn func(GuardStop), wg *sync.WaitGroup) *notifier {
 	return &notifier{fn: fn, stopFn: stopFn, wg: wg}
 }
 
 // takeStops takes the memory guard's news that waits, for a handover.
-func (n *notifier) takeStops() []MemoryStop {
+func (n *notifier) takeStops() []GuardStop {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	s := n.stops
@@ -45,7 +45,7 @@ func (n *notifier) takeStops() []MemoryStop {
 
 // sendStop queues the news that the memory guard stopped what a finished
 // command left running. Held news waits with the rest (hold).
-func (n *notifier) sendStop(s MemoryStop) {
+func (n *notifier) sendStop(s GuardStop) {
 	if n.stopFn == nil {
 		return
 	}

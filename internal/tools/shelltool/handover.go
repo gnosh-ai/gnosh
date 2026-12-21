@@ -85,7 +85,7 @@ type Handoff struct {
 	// each, for the model and the person.
 	Lost []string `json:"lost,omitempty"`
 	// Stops is the memory guard's news that was not told yet.
-	Stops []MemoryStop `json:"stops,omitempty"`
+	Stops []GuardStop `json:"stops,omitempty"`
 
 	m    *Manager // the manager that hands over; nil in the one that reads
 	jobs []*job   // the commands of Jobs, in that order, in that manager
@@ -178,29 +178,41 @@ type handEnding struct {
 	Mem         *handMem      `json:"mem,omitempty"`
 }
 
-// handMem is a memStop.
+// handMem is a guardStop. (Its name and key are from when the memory guard
+// was the only one; Kind is "disk" for the disk guard's.)
 type handMem struct {
-	Held  int64 `json:"held"`
-	Swap  int64 `json:"swap,omitempty"`
-	Limit int64 `json:"limit"`
-	Used  int64 `json:"used,omitempty"`
-	Group bool  `json:"group,omitempty"`
+	Kind  string        `json:"kind,omitempty"`
+	Held  int64         `json:"held"`
+	Swap  int64         `json:"swap,omitempty"`
+	Limit int64         `json:"limit"`
+	Used  int64         `json:"used,omitempty"`
+	Group bool          `json:"group,omitempty"`
+	Wrote int64         `json:"wrote,omitempty"`
+	Over  time.Duration `json:"over,omitempty"`
+	Where string        `json:"where,omitempty"`
+	Files []string      `json:"files,omitempty"`
 }
 
-// handMemOf and memOf turn a memStop into its record and back; nil stays
+// handStopOf and stopOf turn a guardStop into its record and back; nil stays
 // nil.
-func handMemOf(s *memStop) *handMem {
+func handStopOf(s *guardStop) *handMem {
 	if s == nil {
 		return nil
 	}
-	return &handMem{Held: s.held, Swap: s.swap, Limit: s.bound.limit, Used: s.bound.used, Group: s.bound.group}
+	h := &handMem{Held: s.held, Swap: s.swap, Limit: s.bound.limit, Used: s.bound.used, Group: s.bound.group,
+		Wrote: s.wrote, Over: s.over, Where: s.where, Files: s.files}
+	if s.disk {
+		h.Kind = "disk"
+	}
+	return h
 }
 
-func memOf(h *handMem) *memStop {
+func stopOf(h *handMem) *guardStop {
 	if h == nil {
 		return nil
 	}
-	return &memStop{held: h.Held, swap: h.Swap, bound: memBound{limit: h.Limit, used: h.Used, group: h.Group}}
+	return &guardStop{disk: h.Kind == "disk", held: h.Held, swap: h.Swap, bound: memBound{limit: h.Limit, used: h.Used, group: h.Group},
+		wrote: h.Wrote, over: h.Over, where: h.Where, files: h.Files}
 }
 
 // handProc is a procInfo.
@@ -531,7 +543,7 @@ func (j *job) handJob(m *Manager) handJob {
 			Unread:      e.unread,
 			FinalDir:    e.finalDir,
 			SandboxNote: e.sandboxNote,
-			Mem:         handMemOf(e.mem),
+			Mem:         handStopOf(e.guard),
 		}
 		return r
 	}
@@ -959,7 +971,7 @@ func (m *Manager) take(r *handJob) (j *job, start func(), lost string) {
 			unread:      e.Unread,
 			finalDir:    e.FinalDir,
 			sandboxNote: e.SandboxNote,
-			mem:         memOf(e.Mem),
+			guard:       stopOf(e.Mem),
 		}
 		close(j.exited)
 		close(j.done)
