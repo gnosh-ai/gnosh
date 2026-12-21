@@ -121,6 +121,10 @@ func (l *live) buildTools() error {
 		// What the commands of Monitor calls print is passed on the same
 		// way, at the pace the model reads it.
 		so.OnMonitor = l.monitorLines
+		// And so is what the memory guard stopped of what a finished
+		// command left running (a command that runs says it in its own
+		// result, or in the news of its end).
+		so.OnMemoryStop = l.memoryStopped
 		// A session that is told when a background command ends has no
 		// call to sleep in the foreground: a command of the model's that
 		// sleeps for a minute or more in all is refused, with what to do

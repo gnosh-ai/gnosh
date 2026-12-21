@@ -55,14 +55,18 @@ func toldAll(procs []procInfo) map[procKey]string {
 
 // kill stops the command and everything it started. It returns the
 // processes that were still alive after SIGKILL and the wait that follows
-// it, which in the ordinary case is none.
-func (j *job) kill() []procInfo {
+// it, which in the ordinary case is none. hard skips the SIGTERM and its
+// grace, for the memory guard: a program still taking memory when memory
+// is running out would only take more in the grace.
+func (j *job) kill(hard bool) []procInfo {
 	m := j.m
-	told := j.signalAll(syscall.SIGTERM)
-	if m.outwait(j.pid, j.exited, m.opt.TermGrace, syscall.SIGTERM, told, nil) {
-		return nil
+	if !hard {
+		told := j.signalAll(syscall.SIGTERM)
+		if m.outwait(j.pid, j.exited, m.opt.TermGrace, syscall.SIGTERM, told, nil) {
+			return nil
+		}
 	}
-	told = j.signalAll(syscall.SIGKILL)
+	told := j.signalAll(syscall.SIGKILL)
 	if m.outwait(j.pid, j.exited, m.opt.KillWait, syscall.SIGKILL, told, nil) {
 		return nil
 	}
@@ -190,7 +194,11 @@ func (m *Manager) outwait(sid int, exited <-chan struct{}, d time.Duration, sig 
 // surely the command's: a launcher seen then may have ended after
 // starting a server, which runs on in the session. Those are stopped, and
 // nothing else is touched.
-func (m *Manager) sweep(sid int, then []procInfo) {
+func (m *Manager) sweep(sid int, then []procInfo) { m.sweepWith(sid, then, false) }
+
+// sweepWith is sweep, and with hard set it sends SIGKILL at once, with no
+// SIGTERM and grace before it, for the memory guard (see kill).
+func (m *Manager) sweepWith(sid int, then []procInfo, hard bool) {
 	if sid <= 1 || len(then) == 0 {
 		return
 	}
@@ -217,17 +225,19 @@ func (m *Manager) sweep(sid int, then []procInfo) {
 			return
 		}
 	}
-	m.signalGroups(syscall.SIGTERM, now, sid, false)
-	if m.outwait(sid, nil, m.opt.TermGrace, syscall.SIGTERM, toldAll(now), only) {
-		return
-	}
-	// The processes are the same ones as a moment ago, with whatever they
-	// have started since.
-	if now, err = m.procs(sid); err != nil {
-		return
-	}
-	if only != nil {
-		now = only(now)
+	if !hard {
+		m.signalGroups(syscall.SIGTERM, now, sid, false)
+		if m.outwait(sid, nil, m.opt.TermGrace, syscall.SIGTERM, toldAll(now), only) {
+			return
+		}
+		// The processes are the same ones as a moment ago, with whatever
+		// they have started since.
+		if now, err = m.procs(sid); err != nil {
+			return
+		}
+		if only != nil {
+			now = only(now)
+		}
 	}
 	m.signalGroups(syscall.SIGKILL, now, sid, false)
 	m.outwait(sid, nil, m.opt.KillWait, syscall.SIGKILL, toldAll(now), only)

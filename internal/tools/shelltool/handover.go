@@ -84,6 +84,8 @@ type Handoff struct {
 	// Lost says what could not be handed over and was stopped, a line for
 	// each, for the model and the person.
 	Lost []string `json:"lost,omitempty"`
+	// Stops is the memory guard's news that was not told yet.
+	Stops []MemoryStop `json:"stops,omitempty"`
 
 	m    *Manager // the manager that hands over; nil in the one that reads
 	jobs []*job   // the commands of Jobs, in that order, in that manager
@@ -173,6 +175,32 @@ type handEnding struct {
 	Unread      bool          `json:"unread,omitempty"`
 	FinalDir    string        `json:"finalDir,omitempty"`
 	SandboxNote string        `json:"sandboxNote,omitempty"`
+	Mem         *handMem      `json:"mem,omitempty"`
+}
+
+// handMem is a memStop.
+type handMem struct {
+	Held  int64 `json:"held"`
+	Swap  int64 `json:"swap,omitempty"`
+	Limit int64 `json:"limit"`
+	Used  int64 `json:"used,omitempty"`
+	Group bool  `json:"group,omitempty"`
+}
+
+// handMemOf and memOf turn a memStop into its record and back; nil stays
+// nil.
+func handMemOf(s *memStop) *handMem {
+	if s == nil {
+		return nil
+	}
+	return &handMem{Held: s.held, Swap: s.swap, Limit: s.bound.limit, Used: s.bound.used, Group: s.bound.group}
+}
+
+func memOf(h *handMem) *memStop {
+	if h == nil {
+		return nil
+	}
+	return &memStop{held: h.Held, swap: h.Swap, bound: memBound{limit: h.Limit, used: h.Used, group: h.Group}}
 }
 
 // handProc is a procInfo.
@@ -216,7 +244,7 @@ func procsOf(hs []handProc) []procInfo {
 
 // reasonOf is the endReason a result spelled (endReason.String).
 func reasonOf(s string) endReason {
-	for r := endExited; r <= endOutputLimit; r++ {
+	for r := endExited; r < endHanded; r++ {
 		if r.String() == s {
 			return r
 		}
@@ -321,6 +349,7 @@ func (m *Manager) HandOver(tag string) (*Handoff, error) {
 		running = append(running, j)
 	}
 	m.mu.Unlock()
+	m.stopQuit()
 	m.notes.hold(2 * time.Second)
 
 	h := &Handoff{Version: HandoffVersion, Pid: os.Getpid(), Tag: tag, Mark: m.mark, m: m}
@@ -362,7 +391,11 @@ func (m *Manager) HandOver(tag string) (*Handoff, error) {
 		}
 	}
 
-	// The books, as they stand now that nothing moves.
+	// The books, as they stand now that nothing moves. The memory guard
+	// has been asked to end; a stop it is making is let finish, so that
+	// its news goes with the rest (one that outlasts the wait is lost).
+	waitFor(m.guardGone(), m.opt.KillWait+3*time.Second)
+	h.Stops = m.notes.takeStops()
 	m.mu.Lock()
 	h.Dir, h.Seq, h.BgSeq = m.dir, m.seq, m.bgSeq
 	h.Order = slices.Clone(m.order)
@@ -498,6 +531,7 @@ func (j *job) handJob(m *Manager) handJob {
 			Unread:      e.unread,
 			FinalDir:    e.finalDir,
 			SandboxNote: e.sandboxNote,
+			Mem:         handMemOf(e.mem),
 		}
 		return r
 	}
@@ -848,9 +882,17 @@ func (m *Manager) Adopt(h *Handoff) (lost []string) {
 	for _, j := range untold {
 		m.notes.send(j)
 	}
+	for _, s := range h.Stops {
+		m.notes.sendStop(s)
+	}
 	for _, start := range starts {
 		start()
 	}
+	m.mu.Lock()
+	if !m.closed && m.seq > 0 {
+		m.watchMemory()
+	}
+	m.mu.Unlock()
 	return lost
 }
 
@@ -886,6 +928,7 @@ func (m *Manager) take(r *handJob) (j *job, start func(), lost string) {
 		offset:      r.Offset,
 	}
 	j.letGo.Store(r.LetGo)
+	j.launched.Store(true)
 	name := j.label()
 
 	var pipe *os.File
@@ -916,6 +959,7 @@ func (m *Manager) take(r *handJob) (j *job, start func(), lost string) {
 			unread:      e.Unread,
 			finalDir:    e.FinalDir,
 			sandboxNote: e.SandboxNote,
+			mem:         memOf(e.Mem),
 		}
 		close(j.exited)
 		close(j.done)

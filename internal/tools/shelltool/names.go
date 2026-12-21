@@ -93,6 +93,9 @@ const (
 	ReasonClosed = "closed"
 	// ReasonOutputLimit: it printed more than Options.MaxOutputBytes.
 	ReasonOutputLimit = "output_limit"
+	// ReasonMemory: memory was running out, and it held the most, so the
+	// memory guard stopped it (memguard.go).
+	ReasonMemory = "memory"
 	// ReasonNoConnection: the command was for another machine and never
 	// started there, because ssh could not connect or log in. It appears
 	// in ToolResult.Meta only.

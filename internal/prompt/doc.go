@@ -216,8 +216,10 @@
 //     shown into calls that take only that form; the directory; who gnosh
 //     runs as and on which machine; how git stands; the other machines
 //     declared, with the rule that a path belongs to the machine it was
-//     seen on. It says it is not kept up to date, so that a git status
-//     from the start is not taken for the present one.
+//     seen on; how much more memory the commands may take before gnosh
+//     stops the one that holds the most, so that the model sizes its work
+//     to it (item 478). It says it is not kept up to date, so that a git
+//     status from the start is not taken for the present one.
 //   - mem-line (MemLine) goes last on every prompt a person types, where a
 //     model that answers without thinking still reads it right before its
 //     reply. The words are Jae's. With it a tested question was worked out
@@ -356,6 +358,10 @@
 //     that thought, where it ends (spec/DECISIONS.md item 476).
 //   - background-ended (BackgroundEnded) says a background command ended,
 //     how, and where its output is, and that it is news and not a request.
+//     One that gnosh's memory guard stopped says what it held and the limit
+//     that was near, and what to do instead (spec/DECISIONS.md item 478).
+//   - memory-guard (MemoryStopped) says the memory guard stopped what a
+//     command started and left running, the same way, and that it is news.
 //   - monitor-lines (MonitorLines) passes on what a command that Monitor
 //     watches printed, a few lines at a time, as the command's output and
 //     not a request; how many lines did not fit, and the file that holds

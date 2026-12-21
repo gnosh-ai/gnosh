@@ -57,6 +57,10 @@ type Environment struct {
 	AddedDirs []string
 	// Hosts are the other machines declared for commands.
 	Hosts []Host
+	// Room is how much more memory the commands may take before gnosh
+	// stops the one that holds the most; nothing is said of it when its
+	// Limit is 0.
+	Room Room
 	// Summary says the block is given again after a summary, which took
 	// the place of the first prompt it went with: it says so.
 	Summary bool
@@ -88,6 +92,17 @@ type Git struct {
 	Status string
 	// Why says why the status was not read, for GitUnread.
 	Why string
+}
+
+// Room is how much more memory the commands may take before gnosh's memory
+// guard stops the one that holds the most (shelltool's Room).
+type Room struct {
+	// Free is what may still be taken, and Limit the bound that leaves
+	// the least, in bytes.
+	Free, Limit int64
+	// Group says Limit is the limit of a control group gnosh is in, not the
+	// machine's memory.
+	Group bool
 }
 
 // Host is another machine the model may run commands on.
@@ -144,7 +159,24 @@ func (s *Set) Environment(e Environment) string {
 		hosts = append(hosts, line)
 	}
 	vals["hosts"] = strings.Join(hosts, "\n")
+	if r := e.Room; r.Limit > 0 {
+		vals["room"] = memSize(r.Free)
+		if r.Group {
+			vals["bound"] = "under a limit of " + memSize(r.Limit)
+		} else {
+			vals["bound"] = "of the machine's " + memSize(r.Limit)
+		}
+	}
 	return s.fill(textEnvironment, vals)
+}
+
+// memSize writes a size of memory: "512 MiB", "17.2 GiB".
+func memSize(n int64) string {
+	if n < 1<<30 {
+		return strconv.FormatInt(max(n, 0)>>20, 10) + " MiB"
+	}
+	text := strconv.FormatFloat(float64(n)/(1<<30), 'f', 1, 64)
+	return strings.TrimSuffix(text, ".0") + " GiB"
 }
 
 // MemLine returns the line that goes last on every prompt a person types
@@ -709,10 +741,13 @@ type BackgroundEnd struct {
 	// the command's first line.
 	Command string
 	// State says how it ended. Code is the exit code of one that failed,
-	// and Why says why one could not run.
+	// and Why says why one could not run, or why one was stopped.
 	State BackgroundState
 	Code  int
 	Why   string
+	// Memory says gnosh's memory guard stopped it, which Why says more
+	// of: the model is told what to do about it.
+	Memory bool
 	// Output is the file its output is in.
 	Output string
 	// Monitor says a Monitor call watched it.
@@ -732,6 +767,10 @@ func (s *Set) BackgroundEnded(b BackgroundEnd) string {
 		vals["failed"] = strconv.Itoa(b.Code)
 	case BackgroundStopped:
 		vals.flag("stopped", true)
+		if why := strings.TrimRight(oneLine(b.Why, maxQuote), ". "); why != "" {
+			vals["why"] = why
+		}
+		vals.flag("memory", b.Memory)
 	case BackgroundNotRun:
 		vals.flag("not_run", true)
 		vals["why"] = strings.TrimRight(oneLine(b.Why, maxQuote), ". ")
@@ -1132,6 +1171,16 @@ func (s *Set) PrintWait(waited, work string) string {
 // is the process groups, as the commands' results named them.
 func (s *Set) PrintLeftovers(left string) string {
 	return s.fill(textPrintLeftovers, values{"left": oneLine(left, maxQuote)})
+}
+
+// MemoryStopped returns the notice that gnosh's memory guard stopped what
+// a command started and left running: what, by process group, and why, after
+// "because" (shelltool's MemoryStop). Nobody typed it, and it says so.
+func (s *Set) MemoryStopped(what, why string) string {
+	return s.fill(textMemoryGuard, values{
+		"what": oneLine(what, maxQuote),
+		"why":  strings.TrimRight(oneLine(why, maxQuote), ". "),
+	})
 }
 
 // SummaryIntro returns the line that stands just before a summary, where

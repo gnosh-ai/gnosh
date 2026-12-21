@@ -1824,6 +1824,25 @@ gnosh again rather than Ctrl+O driven by typed keys; the folder kept across
 /restart; the scrolled-back click only on tmux 3.6+; the popup's keys; the
 tests.
 
+On 21 December 2026, after a chat on his AI box stood frozen for twelve
+hours behind a job it had left running, which held more than the soft
+memory limit on its user, and Claude had proposed changing the box's limits:
+
+> huh? sounds like the solution is a fix in gnosh to be more aware of limitations and to not do things that can cause swap thrashing or whatever. figure out the most elegant solution, and test it (not locally), but review until convergence
+
+Set: gnosh's memory guard (`spec/DECISIONS.md` item 478). His: that the fix
+is gnosh's, aware of the limits, keeping its commands from thrashing;
+tested off his machines; reviewed until convergence. Claude's own: a watcher
+in the shell tool over the sessions it keeps books of, and those its
+commands' children start with setsid, found by their mark, rather than a
+slice for all commands; the bounds read (control groups' limits less file
+cache, the machine's available memory), the reserve, the quarter that
+gnosh's sessions hold together, the weight by proportional set size,
+SIGKILL at once and a wait for it; how the model is told, in a result, a
+background command's news, a note for a job left running, and one line of
+room with the first prompt; the trials in tmux under a soft limit as
+nobody; and the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

@@ -1,0 +1,1 @@
+gnosh stopped {{what}}, which a command started, because {{why}}. Near a memory limit everything slows to a crawl, gnosh too: do that work in smaller parts, or ask the user for more memory. This is news, not a request from the user.

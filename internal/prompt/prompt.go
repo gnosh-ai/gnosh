@@ -93,6 +93,7 @@ const (
 	textThinkingBudget   = "thinking-budget"
 	textPrintWait        = "print-wait"
 	textPrintLeftovers   = "print-leftovers"
+	textMemoryGuard      = "memory-guard"
 	textStatusLine       = "statusline"
 	textMention          = "mention"
 	textAgentMention     = "agent-mention"
@@ -200,7 +201,7 @@ func specs() []spec {
 			when: "Last in the system prompt of a sub-agent whose definition keeps a memory (memory): its folder, what to keep there, and the start of its MEMORY.md as it stands."},
 
 		{name: textEnvironment, kind: KindLine, need: []string{"date", "cwd"},
-			may:  []string{"began", "summed", "weekday", "user", "machine", "user_only", "machine_only", "platform", "branch", "repo", "nogit", "status", "unread", "why", "dirs", "hosts"},
+			may:  []string{"began", "summed", "weekday", "user", "machine", "user_only", "machine_only", "platform", "branch", "repo", "nogit", "status", "unread", "why", "dirs", "hosts", "room", "bound"},
 			when: "With a session's first prompt, ahead of its text, and again after a summary: the date, the directory, the machine, the state of git."},
 		{name: textMemLine, kind: KindLine,
 			when: "Last on every prompt a person types, in a session that has gnovm_run."},
@@ -271,7 +272,7 @@ func specs() []spec {
 		{name: textInterruptedEnd, kind: KindLine,
 			when: "After the thought that the notice of a stop gives: where the thought ends, so that what follows is not read as more of it."},
 		{name: textBackgroundEnded, kind: KindLine, need: []string{"command"},
-			may:  []string{"id", "monitor", "finished", "failed", "stopped", "not_run", "why", "output"},
+			may:  []string{"id", "monitor", "finished", "failed", "stopped", "not_run", "why", "memory", "output"},
 			when: "When a background command ends, between rounds or as a turn of its own."},
 		{name: textMonitorLines, kind: KindLine, need: []string{"id"}, may: []string{"description", "last", "left", "output", "lines"},
 			when: "When a command that Monitor watches has printed lines, between rounds or as a turn of its own."},
@@ -303,6 +304,8 @@ func specs() []spec {
 			when: "In a run (-p) that has waited long for background work it started, as a turn of its own: stop that work, or wait on."},
 		{name: textPrintLeftovers, kind: KindLine, need: []string{"left"},
 			when: "Once, as a run (-p) is about to end with processes its commands left running, which the end stops, as a turn of its own: keep one past the run with setsid, or end the turn."},
+		{name: textMemoryGuard, kind: KindLine, need: []string{"what", "why"},
+			when: "When gnosh's memory guard stopped what an earlier command left running, because memory was running out and it held the most: between rounds or as a turn of its own."},
 		{name: textStructured, kind: KindLine, need: []string{"schema"}, may: []string{"problem"},
 			when: "After a run's turn with --json-schema, beside the session's request: the result as JSON that conforms to the schema, again with what was wrong."},
 		{name: textAgentMention, kind: KindLine, need: []string{"name"},

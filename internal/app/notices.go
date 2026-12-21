@@ -42,6 +42,10 @@ func (l *live) backgroundEnded(e shelltool.Ended) {
 		end.State = prompt.BackgroundFinished
 	case e.Reason == shelltool.ReasonExited:
 		end.State, end.Code = prompt.BackgroundFailed, e.ExitCode
+	case e.Reason == shelltool.ReasonMemory:
+		// The memory guard stopped it: the model is told why, and what to
+		// do about it.
+		end.State, end.Why, end.Memory = prompt.BackgroundStopped, e.Memory, true
 	default:
 		// Its time ran out, it printed too much, or it was stopped.
 		end.State = prompt.BackgroundStopped
@@ -64,6 +68,27 @@ func (l *live) backgroundEnded(e shelltool.Ended) {
 		Notice:  "A background command ended: " + e.Summary,
 		Wake:    true,
 		Trigger: e.ID,
+	})
+}
+
+// memoryStopped is told by the shell manager that its memory guard stopped
+// what a finished command had left running, because memory was running
+// out and it held the most (shelltool's memguard.go). The model is told as
+// it is of a background command's end: a note, which wakes an idle
+// session. A model that left a job running and waits on it would
+// otherwise wait for what will never come.
+//
+// It is called on a goroutine of the shell manager's and must not block.
+func (l *live) memoryStopped(s shelltool.MemoryStop) {
+	a := l.agent
+	if a == nil || l.closing.Load() || l.bgUntold.Load() {
+		return
+	}
+	_ = a.Tell(agent.Note{
+		Text:   l.texts.MemoryStopped(s.What, s.Why),
+		Source: SourceTaskNotification,
+		Notice: "Memory ran low: gnosh stopped " + s.What + ", which a command started",
+		Wake:   true,
 	})
 }
 

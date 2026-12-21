@@ -83,6 +83,21 @@ type Manager struct {
 
 	wg sync.WaitGroup // every goroutine the manager has started
 
+	// The memory guard (memguard.go). bounds reads the bounds on the
+	// memory of gnosh's programs, scan finds the processes of sessions and
+	// weigh weighs one; all are nil where the guard is off. quit ends it;
+	// memTold holds the processes left running that Options.OnMemoryStop
+	// has been told it stopped.
+	bounds    func() []memBound
+	scan      func(want map[int]bool, mark string, seen map[procKey]markSeen) map[int][]procInfo
+	memSeen   map[procKey]markSeen // whether a process off the books carries the mark; the guard's alone
+	weigh     func(pid int) (held, swap int64)
+	guardOnce sync.Once
+	guardDone chan struct{} // closed as the guard ends; nil until it starts
+	quit      chan struct{}
+	quitOnce  sync.Once
+	memTold   map[procKey]bool
+
 	closeOnce sync.Once
 	closeErr  error
 }
@@ -149,6 +164,12 @@ func New(opts Options) *Manager {
 		calls:        make(map[string]*job),
 		pending:      make(map[string]bool),
 		remote:       make(map[string]bool),
+		quit:         make(chan struct{}),
+		memTold:      make(map[procKey]bool),
+		memSeen:      make(map[procKey]markSeen),
+	}
+	if guardHere {
+		m.bounds, m.scan, m.weigh = readBounds, scanSessions, procWeight
 	}
 	m.shell = m.opt.Shell
 	if m.shell == "" {
@@ -162,7 +183,7 @@ func New(opts Options) *Manager {
 		m.local = whoAndWhere()
 	}
 	m.hosts, m.hostNames = hostTable(m.opt.Hosts)
-	m.notes = newNotifier(m.opt.OnEnd, &m.wg)
+	m.notes = newNotifier(m.opt.OnEnd, m.opt.OnMemoryStop, &m.wg)
 	return m
 }
 
@@ -508,6 +529,7 @@ func (m *Manager) CloseKeepingOutput() error {
 }
 
 func (m *Manager) close() error {
+	m.stopQuit()
 	m.mu.Lock()
 	if h := m.handoff; h != nil {
 		// Handed over: what it named is stopped by the handover, unless
@@ -654,6 +676,7 @@ func (m *Manager) admit(j *job, background bool, callID string) (name string, er
 		}
 	}
 	m.running[j] = struct{}{}
+	m.watchMemory()
 	return name, nil
 }
 

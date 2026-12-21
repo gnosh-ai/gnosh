@@ -11545,3 +11545,83 @@ or kept with the reason said (27).
     clicks still work, and on 3.4 a click scrolled back opens nothing. The
     scrolled-back click was not tried on tmux 3.6 (the test machine has
     3.4).
+
+478. **gnosh keeps its commands from choking memory: near a limit, the
+    heaviest is stopped and the model told why.** Jae, 21 December 2026,
+    after a chat on his AI box stood frozen twelve hours behind a job it
+    had left running: "huh? sounds like the solution is a fix in gnosh to
+    be more aware of limitations and to not do things that can cause swap
+    thrashing or whatever. figure out the most elegant solution, and test
+    it (not locally), but review until convergence". The job held more
+    than the soft memory limit on the chat's user (memory.high of its
+    slice, 18 GiB), and past a soft limit the kernel kills nothing: it
+    slows every program under it, gnosh too. The commands' oom_score_adj
+    of 1000 (oom_linux.go) counts only where the kernel kills, at a hard
+    limit or the machine's end, and there, on systemd 253 and later, the
+    kill also stops the unit gnosh shares with its commands (a tmux pane's
+    scope): the guard prevents that only by acting first. The rulings:
+    - *A watcher in the shell tool.* A soft limit is made for an agent that
+      watches it and ends the work, and the manager already keeps books of
+      what its commands run and leave running.
+    - *What it reads*, once a second after the first command: what is left
+      under each bound. For each control group gnosh is in that has a
+      limit, the lower of memory.high and memory.max less what is in use,
+      which is memory.current without the file cache and reclaimable slab
+      the kernel can drop (as MemAvailable counts it: a group that reads
+      files sits at its limit with cache, and that is no shortage); for
+      the machine,
+      MemAvailable. A bound is nearly reached when less than its reserve
+      is left: a sixteenth, and at least 256 MiB or an eighth of it,
+      whichever is less.
+    - *What it stops.* It weighs its sessions (a command that runs, what a
+      finished one left, and a session a command's child started of its
+      own with no terminal, found by the mark every command carries, its
+      environment read once for each program) by the memory only their
+      processes hold, Pss_Anon + Pss_Shmem + SwapPss. When together they
+      hold a quarter of the bound or more, gnosh is what fills it: the
+      heaviest is killed at once if it holds at least the reserve. Then
+      the guard waits for it to be gone, and reads the bound again before
+      any kill.
+    - *The model is told* what it held, how much of that in swap, and the
+      bound: in a foreground result with what to do instead (smaller
+      parts, or more memory from the user), in a background command's
+      news, or in a note for what was left running, which a restart
+      carries to the gnosh that takes over. The first prompt says how
+      much is left for commands, under what bound.
+    - *Linux only.* macOS has no such limits; a guard of the machine's
+      memory there is for later, tried on his Macs.
+    Weighed against: one systemd slice for all of a user's commands,
+    capped below the bound (enforced by the kernel, and setsid cannot
+    leave it, but a D-Bus call per command, a second road where no user
+    manager answers, a cap that must follow a moving bound, and still a
+    watcher to tell the model); changing the boxes' limits (his ruling:
+    the fix is gnosh's, and a hard limit's kill stops gnosh's scope too);
+    RLIMIT_AS (per process, and it breaks programs that reserve address
+    space); pressure (PSI) alone (it fires once everything is slow). Gaps
+    left: a job thrashing its own mapped files is not weighed; under a
+    hard limit alone, a job faster than a second meets the kernel's kill
+    first; many sessions each under the reserve are not stopped; a job
+    that drops the mark (env -i, sudo, systemd-run, a container) or runs
+    in a terminal off the books is not found; a gnosh a command started
+    with setsid may be stopped, orphaning its own commands; several gnosh
+    processes under one bound each act on their own.
+    Tried on the devbox the way he uses it, in tmux, as nobody, under a
+    slice of 600 MiB soft and 800 MiB hard, with a job left running that
+    grows past it: GitHub's gnosh passed the soft limit 22,312 times, its
+    programs stood stalled up to 84% of the time, tmux took up to 5 s to
+    answer, and the job was never stopped; with the guard it was stopped
+    at about 9 s, 628 passes, stalls under 2%, tmux within 87 ms, the
+    model told. A job that doubles a string each step was stopped too, and
+    a 170 MiB job beside 340 MiB of warm file cache, the slice sitting at
+    its limit, was left alone. Reviewed three times: the first round found
+    active file cache counted as use, middling jobs that fill a bound
+    together, a setsid job unseen, a second kill before the first freed
+    its memory, a race on a starting command's pid, and the words; the
+    second, the guard's news lost in a restart, environments read on
+    every look, a person's tmux pane reachable through the mark, and
+    commands stopped for their time or on another machine taken for
+    leftovers. Tests: the bounds, the reserve, the choice of what to
+    stop, the words, the room, the record over a handover, the kernel's
+    files, and with real processes a foreground, a background, a
+    left-running and a setsid job stopped, a light one left alone, and
+    the news held, and carried through a restart.

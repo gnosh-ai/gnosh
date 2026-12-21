@@ -44,6 +44,10 @@ type Task struct {
 	// Signal names the signal that killed the shell, such as "SIGKILL"; it
 	// is empty when the shell exited by itself.
 	Signal string
+	// Memory says, of a command the memory guard stopped (Reason is
+	// ReasonMemory), why, after "because": what it held and the limit
+	// that was near (MemoryStop.Why).
+	Memory string
 	// LeftRunning lists the process groups of what the command left
 	// running, still holding its output open, when it ended.
 	LeftRunning []int
@@ -106,6 +110,9 @@ func (j *job) task(now time.Time) Task {
 		if e.sig != 0 {
 			t.Signal = signalName(e.sig)
 		}
+		if e.reason == endMemory {
+			t.Memory = e.mem.why()
+		}
 		if !e.swept {
 			_, t.LeftRunning = describeGroups(e.left)
 		}
@@ -129,6 +136,8 @@ func (j *job) how(e *ending) string {
 		text = "was interrupted after " + took + " and stopped"
 	case endOutputLimit:
 		text = "was stopped after printing more than " + byteSize(j.m.opt.MaxOutputBytes)
+	case endMemory:
+		text = "was stopped after " + took + " because " + e.mem.why()
 	default:
 		switch {
 		case !e.reaped || e.waitErr != nil:

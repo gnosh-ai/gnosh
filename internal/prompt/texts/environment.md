@@ -5,6 +5,7 @@ Where this session runs, as gnosh found it [[{{began?}}when the session began]][
 - You run as {{user}}.]][[{{machine_only?}}
 - Machine: {{machine}}]][[
 - Platform: {{platform}}]][[
+- Memory: about {{room}} left for commands ({{bound}}); past it gnosh stops the biggest.]][[
 - Git: on branch {{branch}}.]][[{{repo?}}
 - Git: a repository.]][[{{nogit?}}
 - Git: not a repository.]][[

@@ -166,7 +166,7 @@ var budgets = map[string]int{
 	textMemoryFull:    budgetMemoryFull,
 	textGno:           96,
 	textDeliver:       134,
-	textEnvironment:   215, // (two wordings of its first line, one printed)
+	textEnvironment:   239, // (two wordings of its first line, one printed; the memory line, item 478)
 	textMissingResult: 199,
 	textMemLine:       70,
 	// (Grew by the sentence that a prompt which only asks something is

@@ -104,7 +104,7 @@ func TestParseStat(t *testing.T) {
 	if !ok {
 		t.Fatal("a good stat line was not read")
 	}
-	if st.name != "my (odd) prog" || st.state != 'S' || st.ppid != 4000 || st.pgid != 4100 || st.session != 4200 || st.start != 987654321 {
+	if st.name != "my (odd) prog" || st.state != 'S' || st.ppid != 4000 || st.pgid != 4100 || st.session != 4200 || st.tty != 34816 || st.start != 987654321 {
 		t.Errorf("parseStat = %+v", st)
 	}
 	// Where the stack starts is the 28th field of the line.

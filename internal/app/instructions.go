@@ -20,6 +20,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/permission"
 	"github.com/gnosh-ai/gnosh/internal/prompt"
 	"github.com/gnosh-ai/gnosh/internal/tools/fstools"
+	"github.com/gnosh-ai/gnosh/internal/tools/shelltool"
 )
 
 // loadInstructions reads the instruction files in effect from the start of
@@ -291,6 +292,12 @@ func (l *live) envNow() prompt.Environment {
 	}
 	if l.cfg.Options.IncludeGitInstructions.V {
 		e.Git = l.gitState()
+	}
+	// How much memory the commands may take before the shell tool's
+	// memory guard stops the one that holds the most, so that the model
+	// sizes its work to it (Linux; nothing is said elsewhere).
+	if r, ok := shelltool.MemoryRoom(); ok {
+		e.Room = prompt.Room{Free: r.Free, Limit: r.Limit, Group: r.Group}
 	}
 	return e
 }

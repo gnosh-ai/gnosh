@@ -7,16 +7,18 @@ import (
 )
 
 // notifier passes the news that background commands have ended to
-// Options.OnEnd: one call at a time, in the order the commands ended, from
-// a goroutine of its own, so that a slow callback holds up nothing but the
-// next piece of news.
+// Options.OnEnd, and that the memory guard stopped what was left running
+// to Options.OnMemoryStop: one call at a time, from a goroutine of its
+// own, so that a slow callback holds up nothing but the next piece of news.
 type notifier struct {
-	fn func(Ended)
-	wg *sync.WaitGroup // the manager's count of its goroutines
+	fn     func(Ended)
+	stopFn func(MemoryStop)
+	wg     *sync.WaitGroup // the manager's count of its goroutines
 
 	mu     sync.Mutex
 	queue  []*job
-	busy   bool // a goroutine is working through queue
+	stops  []MemoryStop // the memory guard's news, told after the ends that wait
+	busy   bool         // a goroutine is working through queue
 	closed bool
 	// held says the news is kept and not passed on (hold), until release:
 	// what is queued meanwhile stays queued.
@@ -26,9 +28,38 @@ type notifier struct {
 	lent int
 }
 
-// newNotifier makes a notifier that calls fn, which may be nil.
-func newNotifier(fn func(Ended), wg *sync.WaitGroup) *notifier {
-	return &notifier{fn: fn, wg: wg}
+// newNotifier makes a notifier that calls fn and stopFn, either of which
+// may be nil.
+func newNotifier(fn func(Ended), stopFn func(MemoryStop), wg *sync.WaitGroup) *notifier {
+	return &notifier{fn: fn, stopFn: stopFn, wg: wg}
+}
+
+// takeStops takes the memory guard's news that waits, for a handover.
+func (n *notifier) takeStops() []MemoryStop {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	s := n.stops
+	n.stops = nil
+	return s
+}
+
+// sendStop queues the news that the memory guard stopped what a finished
+// command left running. Held news waits with the rest (hold).
+func (n *notifier) sendStop(s MemoryStop) {
+	if n.stopFn == nil {
+		return
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.closed {
+		return
+	}
+	n.stops = append(n.stops, s)
+	if !n.busy && !n.held {
+		n.busy = true
+		n.wg.Add(1)
+		go n.work()
+	}
 }
 
 // send queues the news that j has ended. It is called from the goroutine
@@ -96,7 +127,7 @@ func (n *notifier) release() {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.held = false
-	if !n.busy && !n.closed && len(n.queue) > 0 {
+	if !n.busy && !n.closed && len(n.queue)+len(n.stops) > 0 {
 		n.busy = true
 		n.wg.Add(1)
 		go n.work()
@@ -108,10 +139,17 @@ func (n *notifier) work() {
 	defer n.wg.Done()
 	for {
 		n.mu.Lock()
-		if n.closed || n.held || len(n.queue) == 0 {
+		if n.closed || n.held || len(n.queue)+len(n.stops) == 0 {
 			n.busy = false
 			n.mu.Unlock()
 			return
+		}
+		if len(n.queue) == 0 {
+			s := n.stops[0]
+			n.stops = n.stops[1:]
+			n.mu.Unlock()
+			n.stopFn(s)
+			continue
 		}
 		j := n.queue[0]
 		n.queue = n.queue[1:]
@@ -134,7 +172,7 @@ func (n *notifier) work() {
 func (n *notifier) telling() bool {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	return n.busy || (len(n.queue) > 0 && !n.held)
+	return n.busy || (len(n.queue)+len(n.stops) > 0 && !n.held)
 }
 
 // close drops whatever is queued. No new call to the callback starts after
@@ -144,6 +182,7 @@ func (n *notifier) close() {
 	defer n.mu.Unlock()
 	n.closed = true
 	n.queue = nil
+	n.stops = nil
 }
 
 // ended makes the news of the command's end.

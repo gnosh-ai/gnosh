@@ -4,6 +4,7 @@
 - Working directory: /home/dev/project
 - You run as dev on the machine box.
 - Platform: linux, arm64
+- Memory: about 16.9 GiB left for commands (under a limit of 18 GiB); past it gnosh stops the biggest.
 - Git: on branch main.
 - Git status then:
  M internal/net/listen.go
@@ -18,6 +19,18 @@
 <gnosh>Where this session runs, as gnosh found it when the session began (not kept up to date):
 - Today: `2026-10-30`, Friday.
 - Working directory: /home/dev/project</gnosh>
+
+=== memory with no limit but the machine's ===
+<gnosh>Where this session runs, as gnosh found it when the session began (not kept up to date):
+- Today: `2026-10-30`, Friday.
+- Working directory: /home/dev/project
+- Memory: about 52 GiB left for commands (of the machine's 128 GiB); past it gnosh stops the biggest.</gnosh>
+
+=== little memory left ===
+<gnosh>Where this session runs, as gnosh found it when the session began (not kept up to date):
+- Today: `2026-10-30`, Friday.
+- Working directory: /home/dev/project
+- Memory: about 300 MiB left for commands (under a limit of 4 GiB); past it gnosh stops the biggest.</gnosh>
 
 === after a summary ===
 <gnosh>Where this session runs, as gnosh found it when the conversation was summed up (not kept up to date):

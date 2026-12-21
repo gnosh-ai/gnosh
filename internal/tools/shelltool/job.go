@@ -56,6 +56,7 @@ const (
 	endStopped                      // the stop tool stopped it
 	endClosed                       // the manager was closed
 	endOutputLimit                  // it printed too much
+	endMemory                       // the memory guard stopped it (memguard.go)
 	// endHanded is not an end: the command runs on, and the goroutine that
 	// saw it through lets go of it, for the gnosh that takes over
 	// (handover.go). No ending records it.
@@ -75,6 +76,8 @@ func (r endReason) String() string {
 		return ReasonClosed
 	case endOutputLimit:
 		return ReasonOutputLimit
+	case endMemory:
+		return ReasonMemory
 	}
 	return ReasonExited
 }
@@ -96,6 +99,7 @@ type ending struct {
 	swept    bool           // what the command left behind was stopped at once instead of being left running
 	unread   bool           // the last of the output had not been read when the command's end was recorded
 	finalDir string         // the directory the shell said it ended in, or empty
+	mem      *memStop       // why the memory guard stopped it, when reason is endMemory
 	// sandboxNote says what the sandbox took away that the command made
 	// (Options.Sandbox.After), or is empty.
 	sandboxNote string
@@ -162,6 +166,12 @@ type job struct {
 	// letGo says that what the command left holding its output let go of
 	// it later and runs on, kept on the books to be stopped at Close.
 	letGo atomic.Bool
+	// memStop is why the memory guard asked for the command to be stopped,
+	// once it has (memguard.go); nil until then.
+	memStop atomic.Pointer[memStop]
+	// launched says the shell has started and pid is set, for the memory
+	// guard, which finds the command on the books before that.
+	launched atomic.Bool
 
 	// intake is held while a piece of output is read from the pipe and
 	// taken in, so that whoever else holds it knows that none is on its way.
@@ -321,6 +331,7 @@ func (j *job) launch(dir, name string) error {
 		return fail(j.startError(err))
 	}
 	j.cmd, j.pid, j.pipe = cmd, cmd.Process.Pid, r
+	j.launched.Store(true)
 	if pgid, err := syscall.Getpgid(j.pid); (err == nil && pgid != j.pid) || j.pid <= 1 {
 		// It cannot happen on a system where Setsid works; if it does, the
 		// group could not be signalled safely, so nothing is run.
@@ -569,9 +580,12 @@ func (j *job) finish(why endReason, limit time.Duration) {
 	if why == endTimeout {
 		e.limit = limit
 	}
+	if why == endMemory {
+		e.mem = j.memStop.Load()
+	}
 	if why != endExited {
 		j.tell(stopNotice(why, limit, m.opt.MaxOutputBytes))
-		e.alive = j.kill()
+		e.alive = j.kill(why == endMemory)
 	}
 
 	// The shell is gone. Its output ends when the last process holding the
@@ -830,6 +844,8 @@ func stopNotice(why endReason, limit time.Duration, most int64) string {
 		return "the session is ending: stopping the command"
 	case endOutputLimit:
 		return "it printed more than " + byteSize(most) + ": stopping the command"
+	case endMemory:
+		return "memory is running out: stopping this command, the biggest"
 	}
 	return ""
 }

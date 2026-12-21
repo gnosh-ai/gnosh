@@ -38,6 +38,7 @@ type statLine struct {
 	ppid    int
 	pgid    int
 	session int
+	tty     int // the controlling terminal, 0 for none
 	start   uint64
 	// stack is the address at which the program's stack starts. The kernel
 	// picks it afresh, at random, each time a process becomes a program, so
@@ -82,6 +83,7 @@ func parseStat(b []byte) (statLine, bool) {
 		session: session,
 		start:   start,
 	}
+	st.tty, _ = strconv.Atoi(string(f[4]))
 	if len(f) > 25 {
 		st.stack, _ = strconv.ParseUint(string(f[25]), 10, 64)
 	}
