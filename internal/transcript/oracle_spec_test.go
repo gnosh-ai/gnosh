@@ -36,6 +36,7 @@ type specRow struct {
 	ent    int // the entry it came from: an index into the conversation
 	blocks []core.Block
 	hidden bool // a prompt row the person did not type
+	left   bool // a prompt row that is what an aside or an answered exchange left behind
 	ended  bool // a reply that was cancelled or failed
 }
 
@@ -53,6 +54,7 @@ type specCut struct {
 	removed  []string // the entries in the range that do not stay
 	between  int      // how many of them there are
 	spared   int      // the prompts of the pop's turn the model is left with
+	kept     int      // the entries of an answered exchange's range that stayed, and the model still had
 	messages int      // the entries it took that the model still had
 	tokens   int      // and their size
 	note     string
@@ -120,6 +122,11 @@ func specView(entries []Entry, session string) specResult {
 			}
 		case TypeFrame:
 			events = append(events, event{len(rows), p})
+			if (e.Op == OpAside || e.Op == OpAnswered) && e.Result != "" {
+				// Section 16.4: what it leaves behind is a hidden row of the
+				// harness's where its entry stands.
+				rows = append(rows, specRow{kind: 'P', ent: p, blocks: []core.Block{core.Text(e.Result)}, hidden: true, left: true})
+			}
 		}
 		if p <= covered {
 			first = len(rows)
@@ -237,23 +244,53 @@ func specView(entries []Entry, session string) specResult {
 	}
 	notes := map[place]line{}
 
+	// Section 16.4: of a reply of an answered exchange that called a tool,
+	// what it said stays in the list: said has what is left of such a row,
+	// and now is a row as the list holds it.
+	said := map[int][]core.Block{}
+	now := func(r int) []core.Block {
+		if s, ok := said[r]; ok {
+			return s
+		}
+		return rows[r].blocks
+	}
+	textOf := func(blocks []core.Block) (out []core.Block) {
+		for _, b := range blocks {
+			if b.Type == core.BlockText && strings.TrimSpace(b.Text) != "" {
+				out = append(out, b)
+			}
+		}
+		return out
+	}
 	// take applies one range, rows [from, to). lead is the reply the range
 	// follows: when it is behind the summary, the summary is inside the
-	// range. Prompt rows at or after turn are spared.
-	take := func(uuid string, kind FrameOp, frame string, from, to, lead, turn int, at place) {
+	// range. Prompt rows at or after turn are spared. words says the range
+	// is an answered exchange's (section 16.4): its prompt rows and its
+	// replies that called no tool stay.
+	take := func(uuid string, kind FrameOp, frame string, from, to, lead, turn int, at place, words bool) {
 		cut := specCut{kind: kind, frame: frame}
 		names := map[string]int{}
-		calls, last, lastNew := 0, -1, -1
+		calls, last, lastNew, lastKept := 0, -1, -1, -1
 		for r := from; r < to; r++ {
 			row := &rows[r]
 			if row.kind == 'H' {
 				continue
 			}
 			had := r >= first && !removed[r]
-			if row.kind == 'P' && r >= turn {
-				// Section 4.2: spared.
+			if row.kind == 'P' && r >= turn && !row.left {
+				// Section 4.2: spared. (Section 16.4: what an aside or an
+				// answered exchange left behind is of no turn, and is not.)
 				if had {
 					cut.spared++
+				}
+				continue
+			}
+			// Section 16.4: of an answered exchange every prompt row stays,
+			// and a reply that is words and nothing else.
+			if words && (row.kind == 'P' || row.kind == 'A' && len(now(r)) > 0 && len(textOf(now(r))) == len(now(r))) {
+				if had && row.ent != lastKept {
+					cut.kept++
+					lastKept = row.ent
 				}
 				continue
 			}
@@ -274,6 +311,21 @@ func specView(entries []Entry, session string) specResult {
 				cut.removed = append(cut.removed, alive[row.ent].UUID)
 				last = row.ent
 			}
+			if words && row.kind == 'A' {
+				// (It holds a tool call or reasoning, or it would have stayed
+				// whole above: what it said stays, the rest is taken out.)
+				if text := textOf(now(r)); len(text) > 0 {
+					if had {
+						cut.tokens += EstimateTokens(core.Message{Role: core.RoleAssistant, Blocks: now(r)}) - EstimateTokens(core.Message{Role: core.RoleAssistant, Blocks: text})
+						said[r] = text
+						if row.ent != lastNew {
+							cut.messages++
+							lastNew = row.ent
+						}
+					}
+					continue
+				}
+			}
 			if had {
 				// Section 10: only what the model still had is counted.
 				removed[r] = true
@@ -281,7 +333,7 @@ func specView(entries []Entry, session string) specResult {
 				if row.kind == 'A' {
 					role = core.RoleAssistant
 				}
-				cut.tokens += EstimateTokens(core.Message{Role: role, Blocks: row.blocks})
+				cut.tokens += EstimateTokens(core.Message{Role: role, Blocks: now(r)})
 				if row.ent != lastNew {
 					cut.messages++
 					lastNew = row.ent
@@ -352,7 +404,7 @@ func specView(entries []Entry, session string) specResult {
 				}
 				turn = turnStart(pop)
 			}
-			take(e.UUID, OpPop, f.id, from, to, lead, turn, at)
+			take(e.UUID, OpPop, f.id, from, to, lead, turn, at, false)
 		case OpSlide:
 			// Section 8.6: a slide's range is recorded and applied as a
 			// pop's, with nothing spared. Its bounds are two replies.
@@ -388,13 +440,15 @@ func specView(entries []Entry, session string) specResult {
 					at.row = answer(anchor, at.call)
 				}
 			}
-			take(e.UUID, OpSlide, e.Frame, from, to, anchor, len(rows), at)
-		case OpAside:
-			// Section 16.4: an aside's range runs from the first row of
-			// the entry it begins at, up to the entry it names as its end,
-			// or up to the aside entry itself. It is on no stack, spares
-			// nothing and leaves no note. One whose bounds are not in the
-			// conversation removes nothing.
+			take(e.UUID, OpSlide, e.Frame, from, to, anchor, len(rows), at, false)
+		case OpAside, OpAnswered:
+			// Section 16.4: the range of an aside, or of an answered
+			// exchange, runs from the first row of the entry it begins at,
+			// up to the entry it names as its end, or up to its own entry.
+			// It is on no stack and puts no note on an answer. An aside
+			// spares nothing; an answered exchange takes the rounds alone.
+			// One whose bounds are not in the conversation removes nothing,
+			// and what it would have left behind is not shown.
 			before := func(uuid string) int {
 				for p := range alive {
 					if alive[p].UUID != uuid || uuid == "" {
@@ -414,8 +468,11 @@ func specView(entries []Entry, session string) specResult {
 			}
 			if from < 0 || to < 0 || from >= to {
 				from, to = 0, 0
+				if e.Result != "" {
+					removed[ev.pos] = true
+				}
 			}
-			take(e.UUID, OpAside, "", from, to, from, len(rows), place{-1, ""})
+			take(e.UUID, e.Op, "", from, to, from, len(rows), place{-1, ""}, e.Op == OpAnswered)
 		}
 	}
 	for _, f := range stacks[session] {
@@ -433,7 +490,7 @@ func specView(entries []Entry, session string) specResult {
 		if removed[r] || rows[r].kind == 'H' {
 			continue
 		}
-		blocks := rows[r].blocks
+		blocks := now(r)
 		for at, n := range notes {
 			if at.row != r {
 				continue
@@ -534,7 +591,7 @@ func againstSpec(entries []Entry, session string) string {
 			removed = nil
 		}
 		if c.Kind != w.kind || c.Frame != w.frame || !reflect.DeepEqual(removed, w.removed) || c.Between != w.between ||
-			c.Spared != w.spared || c.Messages != w.messages || c.Tokens != w.tokens || c.Note != w.note {
+			c.Spared != w.spared || c.Messages != w.messages || c.Tokens != w.tokens || c.Note != w.note || c.Kept != w.kept {
 			return fmt.Sprintf("the cut of entry %q is\n%+v\nby the spec it is\n%+v", c.UUID, c, w)
 		}
 	}

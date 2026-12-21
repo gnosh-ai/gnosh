@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/gnosh-ai/gnosh/internal/core"
@@ -32,6 +33,15 @@ var holdLookups = map[string]bool{
 	"CronList": true,
 	// Takes rights away, and gives none: plan mode changes nothing.
 	"EnterPlanMode": true,
+}
+
+// sessionTools are the tools whose calls are between the session and the
+// person, and change nothing in the world: a question to them, whose
+// answer is theirs as anything they type is; plan mode entered or left;
+// a work tree entered or left. What such a call returned is not a thing
+// looked up, and what it did is not a change to name (Look.Session).
+var sessionTools = map[string]bool{
+	toolAskUser: true, "EnterPlanMode": true, "ExitPlanMode": true, "EnterWorktree": true, "ExitWorktree": true,
 }
 
 // OnlyReads reports whether a call only looks, for a check above the
@@ -76,10 +86,28 @@ type Look struct {
 	// Reads are the files it reads as far as the engine can tell, cleaned
 	// and absolute: a file tool's, or those a command names.
 	Reads []string
+	// Touches are the other files a call names, cleaned and absolute: those
+	// a command writes, and those it names in its arguments whatever it
+	// does with them. A command may touch more than it names.
+	Touches []string
 	// Secret is the first of them that looks like a place a credential is
 	// kept (looksSecret), or "". A call that reads one does not only look:
 	// what it reads would be in the conversation, beside the message.
 	Secret string
+	// Reader says the call reads, and changes nothing, wherever it reads:
+	// Only, or a call the hold asks about for where it reads and not for
+	// what it does. That is a file tool's read of any file, a command the
+	// engine finds read-only with every folder counted as one that may be
+	// read, a page fetched and a search of the web. It is for the question
+	// whether a call changed anything (the exchanges of the person's that
+	// the harness takes out of the model's view by itself,
+	// spec/gnosh/frames.md section 16), which is not the hold's: the hold
+	// asks what a call may carry out of the machine. A command in the
+	// background, a Monitor, a sub-agent and a tool gnosh knows nothing
+	// of are none.
+	Reader bool
+	// Session says the call is one of sessionTools.
+	Session bool
 	// Lookup says the call is one of holdLookups: a question to the person
 	// or a list of what the session has, neither a read of a file nor a
 	// command. It looks at nothing in the world, and its result may be
@@ -99,20 +127,26 @@ func (e *Engine) Looks(agent, dir, tool string, call core.ToolCall, action core.
 		v.cur = path.Clean(dir)
 	}
 	info, _ := v.names.info(canon)
+	session := sessionTools[canon]
 	switch {
 	case canon == toolBash:
 		if inBackground(call) {
 			return Look{}
 		}
 	case info.class == classFileRead, holdLookups[canon], v.lookups[canon]:
+	case info.class == classFetch, canon == toolWebSearch:
+		// It reads, off this machine: the hold asks about it, for what
+		// it sends, and it changes nothing here.
+		return Look{Reader: true}
 	default:
-		return Look{}
+		return Look{Session: session}
 	}
 	var req *request
 	d := v.decideFrom(canon, call, action, &req)
-	look := Look{Only: d.Behavior == Allow, Lookup: holdLookups[canon]}
+	look := Look{Only: d.Behavior == Allow, Lookup: holdLookups[canon], Session: session}
 	if req != nil {
 		look.Reads = req.reads
+		look.Touches = append(slices.Clone(req.writes), req.names...)
 		for _, p := range req.reads {
 			if v.looksSecret(p) {
 				look.Secret, look.Only = p, false
@@ -124,6 +158,21 @@ func (e *Engine) Looks(agent, dir, tool string, call core.ToolCall, action core.
 				look.Secret, look.Only = t, false
 			}
 		}
+	}
+	switch {
+	case session:
+	case info.class == classFileRead:
+		look.Reader = true
+	case canon == toolBash && !look.Only:
+		// Asked again with every folder one that may be read, and a
+		// credential's file read as any other: what is left of the answer
+		// is whether every part of the command only reads.
+		w := v
+		w.anyRead = true
+		var again *request
+		look.Reader = w.decideFrom(canon, call, action, &again).Behavior == Allow
+	default:
+		look.Reader = look.Only
 	}
 	return look
 }

@@ -315,8 +315,8 @@ type live struct {
 	// arguments a PreToolUse hook wrote: only such a call may carry its
 	// own answers.
 	hookChanged sync.Map
-	// looked holds, by id, the calls of the session's own agent that the
-	// gate found only to look, until a feature asks (Session.Looked).
+	// looked holds, by id, what the gate found of each call of the session's
+	// own agent (Looked), until a feature asks (Session.Looked).
 	looked sync.Map
 
 	// toldMu guards told, the last few turns whose end the features have
@@ -1156,10 +1156,10 @@ func (l *live) sessionFacts() *Session {
 		Shell:        func() *shelltool.Manager { return l.shell },
 		RunProbe:     l.runProbe,
 		Beside:       l.beside,
-		Looked: func(id string) ([]string, bool) {
-			reads, only := l.looked.LoadAndDelete(id)
-			list, _ := reads.([]string)
-			return list, only
+		Looked: func(id string) (Looked, bool) {
+			v, ok := l.looked.LoadAndDelete(id)
+			looked, _ := v.(Looked)
+			return looked, ok
 		},
 
 		ShowsPictures: l.showsPictures,

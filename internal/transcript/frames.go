@@ -63,12 +63,19 @@ type cut struct {
 	// and the tool call whose answer gets it. noteRow is -1 for none.
 	noteRow  int
 	noteCall string
+	// words says the cut is an answered exchange's: the prompt rows of its
+	// range stay, and of every reply in it what it said. resultRow is the row
+	// that holds what an aside or an answered exchange left behind (its
+	// entry's Result), or -1; popCut and slideCut leave it zero and never
+	// read it.
+	words     bool
+	resultRow int
 
 	// What apply found.
-	between, messages, tokens, spared int
-	note                              string
-	ents, sparedEnts                  []int   // with Trace: the entries taken, and the ones spared
-	replies                           []Reply // with Trace: the replies taken
+	between, messages, tokens, spared, kept int
+	note                                    string
+	ents, sparedEnts                        []int   // with Trace: the entries taken, and the ones spared
+	replies                                 []Reply // with Trace: the replies taken
 }
 
 // derived is what the frame entries of a conversation come to.
@@ -149,8 +156,8 @@ func (c *conv) derive() *derived {
 			if cut.live {
 				s.slides = append(s.slides, len(st.cuts)-1)
 			}
-		case OpAside:
-			// An aside is on no stack: it only takes its rows out.
+		case OpAside, OpAnswered:
+			// Neither is on a stack: each only takes its rows out.
 			st.cuts = append(st.cuts, c.asideCut(ev, e))
 			st.made[n] = len(st.cuts) - 1
 		case OpMove:
@@ -257,16 +264,31 @@ func (c *conv) slideCut(ev event, e *Entry, stack []frame) cut {
 	return cut
 }
 
-// asideCut works out what the recorded aside e takes out: every row from
-// the first row of the entry it begins at, up to the entry it ends before,
-// or up to the aside entry itself when it names none. Nothing of it stays
-// but what continues a summary the cut began behind: no prompt is spared,
-// since the aside is the person's words and the answers to them and nothing
-// else, and no note is left, since the conversation is to read as it did
-// before the aside. An aside whose bounds are not in the conversation (a
-// rewind took them) takes nothing.
+// asideCut works out what the recorded aside, or answered exchange, e
+// takes out. Its range is every row from the first row of the entry it
+// begins at, up to the entry it ends before, or up to the frame entry
+// itself when it names none.
+//
+// Of an aside nothing in the range stays but what continues a summary the
+// cut began behind: no prompt is spared, since the aside is the person's
+// words and all that answered them, and no note is put on an answer in
+// front of it.
+//
+// Of an answered exchange the calls go, and the words stay: every prompt
+// row, the person's and the harness's (stays), and of every reply what it
+// said, its tool calls and its reasoning taken out of it (apply). A reply
+// that said nothing goes, and so does every result row.
+//
+// Either leaves its Result, when it has one, as a hidden row where the
+// frame entry stands (newConv laid it out; resultRow is that row). One
+// whose bounds are not in the conversation (a rewind took them) takes
+// nothing, and shows no result.
 func (c *conv) asideCut(ev event, e *Entry) cut {
-	cut := cut{kind: OpAside, label: e.Label, ent: ev.ent, pushEnt: -1, of: -1, at: ev.at, noteRow: -1, turn: len(c.rows), lo: -1, hi: -1}
+	cut := cut{kind: e.Op, label: e.Label, result: e.Result, ent: ev.ent, pushEnt: -1, of: -1, at: ev.at, noteRow: -1, resultRow: -1, turn: len(c.rows), lo: -1, hi: -1}
+	cut.words = e.Op == OpAnswered
+	if ev.at < len(c.rows) && c.rows[ev.at].ent == ev.ent {
+		cut.resultRow = ev.at
+	}
 	from, ok := c.bounds[e.Anchor]
 	if e.Anchor == "" || !ok || from < 0 {
 		cut.reason = "the entry the aside begins at is not in the conversation"
@@ -497,36 +519,79 @@ func (c *conv) turnStart(at int) int {
 }
 
 // stays reports whether row r of the cut is left in the view: a prompt of
-// the pop's own turn, or a row that continues the summary when the cut
-// began behind it.
+// the pop's own turn (the line an aside or an answered exchange left
+// behind is of that exchange and of no turn: a pop takes it with the
+// rest); a prompt of an answered exchange, or a reply in it that is
+// words and nothing else; or a row that continues the summary when the
+// cut began behind it.
 func (c *conv) stays(cut *cut, r int) bool {
-	if c.rows[r].kind == rowPrompt && r >= cut.turn {
+	row := &c.rows[r]
+	if row.kind == rowPrompt && r >= cut.turn && !row.left {
+		return true
+	}
+	if c.keeps(cut, r) {
 		return true
 	}
 	return c.summary >= 0 && cut.behind && r >= c.start && r < c.cont
+}
+
+// keeps reports whether the cut is an answered exchange's and row r is of
+// what such a cut leaves whole: a prompt row, or a reply that holds words
+// and nothing else, no tool call and no reasoning. (Of any other reply
+// its words stay, and the rest is taken out of it: apply.)
+func (c *conv) keeps(cut *cut, r int) bool {
+	if !cut.words {
+		return false
+	}
+	row := &c.rows[r]
+	if row.kind == rowPrompt {
+		return true
+	}
+	if row.kind != rowAssistant {
+		return false
+	}
+	blocks := row.blocks
+	if s, ok := c.said[r]; ok {
+		blocks = s
+	}
+	return len(blocks) > 0 && len(c.words(r)) == len(blocks)
 }
 
 // apply takes the cut's rows out of the view, counts what that freed, and
 // puts the cut's note on the answer in front of it.
 func (c *conv) apply(cut *cut) {
 	if cut.from >= cut.to {
+		if cut.kind.exchange() && cut.resultRow >= 0 {
+			// Its bounds are not in the conversation: it took nothing, and
+			// what it would have left behind is not shown either.
+			c.removed[cut.resultRow] = true
+		}
 		return
 	}
 	calls := map[string]int{}
-	total, lastEnt, lastTaken := 0, -1, -1
+	total, lastEnt, lastTaken, lastKept := 0, -1, -1, -1
 	for r := cut.from; r < cut.to; r++ {
 		row := &c.rows[r]
 		had := c.present(r)
 		if c.stays(cut, r) {
 			// A prompt of the pop's turn that a slide took earlier stays
 			// taken: only what the model is left with counts as spared.
-			if row.kind == rowPrompt && r >= cut.turn && had {
+			if row.kind == rowPrompt && r >= cut.turn && !row.left && had {
 				cut.spared++
 				if c.trace {
 					cut.sparedEnts = append(cut.sparedEnts, row.ent)
 				}
 			}
+			if c.keeps(cut, r) && had && row.ent != lastKept {
+				// (A user entry that is two rows is still one message.)
+				cut.kept++
+				lastKept = row.ent
+			}
 			continue
+		}
+		var said []core.Block
+		if cut.words && row.kind == rowAssistant {
+			said = c.words(r)
 		}
 		if row.kind == rowAssistant {
 			for i := range row.blocks {
@@ -547,6 +612,25 @@ func (c *conv) apply(cut *cut) {
 		if c.trace {
 			cut.ents = append(cut.ents, row.ent)
 		}
+		if said != nil {
+			// Of a reply of an answered exchange that holds more than
+			// words (a tool call, reasoning), the words stay: from here
+			// on the row is what it said, and counts as that much.
+			if had {
+				full := c.rowTokens(r)
+				if c.said == nil {
+					c.said = map[int][]core.Block{}
+				}
+				c.said[r] = said
+				c.tokens[r] = c.est(core.Message{Role: core.RoleAssistant, Blocks: said})
+				cut.tokens += full - c.tokens[r]
+				if row.ent != lastTaken {
+					cut.messages++
+					lastTaken = row.ent
+				}
+			}
+			continue
+		}
 		if had {
 			c.removed[r] = true
 			cut.tokens += c.rowTokens(r)
@@ -561,6 +645,24 @@ func (c *conv) apply(cut *cut) {
 	}
 	cut.note = noteText(cut.kind, calls, total, cut.between)
 	c.addNote(cut.noteRow, note{call: cut.noteCall, text: cut.note, kind: cut.kind, to: cut.to})
+}
+
+// words returns what the assistant row r said, for an answered exchange's
+// cut: its text blocks that hold something, as they stand after an
+// earlier such cut; nil when it said nothing. Its tool calls and its
+// reasoning are not among them.
+func (c *conv) words(r int) []core.Block {
+	blocks := c.rows[r].blocks
+	if s, ok := c.said[r]; ok {
+		blocks = s
+	}
+	var out []core.Block
+	for i := range blocks {
+		if blocks[i].Type == core.BlockText && strings.TrimSpace(blocks[i].Text) != "" {
+			out = append(out, blocks[i])
+		}
+	}
+	return out
 }
 
 // reply describes the assistant row r for the caller: whether it says
@@ -735,8 +837,9 @@ func (c *conv) cutInfo(cut *cut) Cut {
 	}
 	if cut.ent >= 0 {
 		out.UUID = c.entries[cut.ent].UUID
-		if cut.kind == OpAside {
+		if cut.kind.exchange() {
 			out.Anchor = c.entries[cut.ent].Anchor
+			out.Kept = cut.kept
 		}
 	}
 	if cut.pushEnt >= 0 {

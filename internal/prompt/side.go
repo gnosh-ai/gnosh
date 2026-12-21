@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // SummaryWords is the most words a summary is asked to have when the
@@ -444,44 +445,99 @@ func (s *Set) Relook(in RelookInput) SideRequest {
 	return SideRequest{System: s.fill(textRelook, nil), Prompt: s.fill(textRelookRequest, vals)}
 }
 
-// AsideInput is what the two checks of an aside are shown: an exchange of
-// words between the person and the agent in the middle of other work.
+// AsidePart is one turn of an exchange: what the person typed in it,
+// message by message, and all the agent said in it, between its calls
+// and after them.
+type AsidePart struct {
+	Asked []string
+	Said  string
+}
+
+// AsideInput is what the two checks of an exchange are shown: what the
+// person typed and what the agent did and said to answer it.
 type AsideInput struct {
 	// Stack is the todos the session stands in, bottom to top, and Open
 	// the person's other messages that are still open: the work in hand.
+	// With neither, the conversation itself is the work.
 	Stack []Frame
 	Open  []Ask
-	// Asked is what the person typed in the exchange, message by message,
-	// and Answered what the agent said in it: its last reply, after what
-	// it said between its calls.
-	Asked    []string
-	Answered string
-	// Looked is what the agent called to answer, each call in a line. Every
-	// one of them only looked: the harness holds that, not the check.
+	// Parts are the turns of the exchange, in order.
+	Parts []AsidePart
+	// Looked is what the agent called to answer that only looked, each
+	// call in a line, and Did the calls that did more: an edit, a command
+	// that may change something. The harness holds which is which, not
+	// the check.
 	Looked []string
+	Did    []string
 	// Next is the message the person typed after it, for AsideNext.
 	Next string
+	// Short shows the exchange in short even when it is whole: for a
+	// check whose answer cuts nothing (does a message go on with an
+	// aside that has already left the view?), which is better quick
+	// than thorough.
+	Short bool
 }
 
-// How much of an aside's messages, and of the reply to them, its checks are
-// shown, in characters: enough to tell what the exchange is about.
+// How much of an exchange its checks are shown, in characters: all its
+// words, the person's and the agent's, within maxAsideWhole. Of a longer
+// one, how it began and where it stood last (maxAsideParts turns), each
+// message within maxAsideWords and what the agent said in a turn within
+// maxAsideReply. maxAsideNext is how much of the person's next message
+// the second check is shown: how it begins and how it ends.
 const (
+	maxAsideWhole = 6000
+	maxAsideParts = 3
 	maxAsideWords = 600
 	maxAsideReply = 1200
+	maxAsideNext  = 2000
 )
 
-// exchange lays the aside out as the checks read it: whose each part is,
-// and the part set in under it, so that no line of it stands as a line of
-// gnosh's own.
-func (in AsideInput) exchange() string {
-	var b strings.Builder
-	for _, words := range in.Asked {
-		if words = Indented(clipChars(strings.TrimSpace(words), maxAsideWords)); words != "" {
-			b.WriteString("the user:\n" + words + "\n")
+// Whole reports whether the checks are shown all the words of the
+// exchange. An exchange that leaves the view whole is cut on what its
+// checks answered, so a caller lets only one that is shown whole be
+// that: of a longer one a check would judge a part, and the rest would
+// go unread.
+func (in AsideInput) Whole() bool {
+	n := 0
+	for _, p := range in.Parts {
+		for _, words := range p.Asked {
+			n += utf8.RuneCountInString(strings.TrimSpace(words))
 		}
+		n += utf8.RuneCountInString(strings.TrimSpace(p.Said))
 	}
-	if reply := Indented(clipEnds(strings.TrimSpace(in.Answered), maxAsideReply)); reply != "" {
-		b.WriteString("the agent:\n" + reply + "\n")
+	return n <= maxAsideWhole
+}
+
+// exchange lays the exchange out as the checks read it.
+func (in AsideInput) exchange() string {
+	return layout(in.Parts, in.Whole() && !in.Short, "the agent:")
+}
+
+// layout sets an exchange out turn by turn: whose each part is (the
+// agent's under who), and the part set in under it, so that no line of
+// it stands as a line of gnosh's own. Whole, every word of it; else how
+// it began and where it stood last, each in short.
+func layout(parts []AsidePart, whole bool, who string) string {
+	if !whole && len(parts) > maxAsideParts {
+		parts = append([]AsidePart{parts[0]}, parts[len(parts)-maxAsideParts+1:]...)
+	}
+	var b strings.Builder
+	for _, p := range parts {
+		for _, words := range p.Asked {
+			if words = strings.TrimSpace(words); !whole {
+				words = clipChars(words, maxAsideWords)
+			}
+			if words = Indented(words); words != "" {
+				b.WriteString("the user:\n" + words + "\n")
+			}
+		}
+		said := strings.TrimSpace(p.Said)
+		if !whole {
+			said = clipEnds(said, maxAsideReply)
+		}
+		if said = Indented(said); said != "" {
+			b.WriteString(who + "\n" + said + "\n")
+		}
 	}
 	return strings.TrimRight(b.String(), "\n")
 }
@@ -497,15 +553,45 @@ func clipEnds(s string, max int) string {
 	return string(r[:head]) + "\n…\n" + string(r[len(r)-(max-head):])
 }
 
-// AsideCheck returns the request that asks whether an exchange of words in
-// the middle of other work is beside that work: a side question, with
-// nothing in it the work needs. The answer is one JSON object, {"beside":
-// true or false}, and the code takes anything but a plain true as false.
-// (It asked for a reason after the verdict until a reviewer pointed out
+// AsideCheck returns the request that asks two things of an exchange, once
+// it is answered. Is it beside the work in hand: a side question or an
+// errand, with nothing in it the work needs? And is what its tool calls
+// returned needed later, beyond what the answer says: did the agent go on
+// with the work in it, or read what it is to know from now on? The answer
+// is one JSON object, {"beside": true or false, "calls_needed": true or
+// false}. The code takes anything but a plain true as "not beside", and
+// anything but a plain false as "needed": nothing leaves the view.
+// (Two questions and not one word of three, nothing, words or all: asked
+// for one word, a small model kept the words of nearly every question
+// about how the work stands, which the first question alone lets go.
+// The request asked that first question alone until 20 December 2026,
+// when an exchange came to be popped with its answer:
+// spec/DECISIONS.md item 475. Before that it asked for a reason
+// after the verdict, until a reviewer pointed out
 // that nobody reads it, and that written after the verdict it cannot
 // change it: about 35 tokens of writing each time, on a machine at home two
 // seconds before the turn ends.)
 func (s *Set) AsideCheck(in AsideInput) SideRequest {
+	work := in.work()
+	list := func(calls []string) string {
+		var out []string
+		for _, l := range calls {
+			if l = oneLine(l, maxQuote); l != "" {
+				out = append(out, "- "+l)
+			}
+		}
+		return strings.Join(out, "\n")
+	}
+	return SideRequest{
+		System: s.fill(textAsideCheck, nil),
+		Prompt: s.fill(textAsideRequest, values{"work": work, "exchange": in.exchange(), "looked": list(in.Looked), "did": list(in.Did)}),
+	}
+}
+
+// work lays out the work in hand as the checks read it: the todos the
+// session stands in and the person's other open messages, or that there
+// is none.
+func (in AsideInput) work() string {
 	var work []string
 	for _, f := range in.Stack {
 		line := "- the todo `" + oneLine(f.ID, maxName) + "`"
@@ -519,29 +605,27 @@ func (s *Set) AsideCheck(in AsideInput) SideRequest {
 			work = append(work, "- a message of the user's that is still open: "+words)
 		}
 	}
-	var looked []string
-	for _, l := range in.Looked {
-		if l = oneLine(l, maxQuote); l != "" {
-			looked = append(looked, "- "+l)
-		}
+	if len(work) == 0 {
+		return "none: the conversation itself is the work"
 	}
-	return SideRequest{
-		System: s.fill(textAsideCheck, nil),
-		Prompt: s.fill(textAsideRequest, values{"work": strings.Join(work, "\n"), "exchange": in.exchange(), "looked": strings.Join(looked, "\n")}),
-	}
+	return strings.Join(work, "\n")
 }
 
 // AsideNext returns the request that asks, of the message the person typed
-// after a side question, whether it goes on with that question or leaves
-// it. The answer is one JSON object, {"goes_on": true or false}; the code
-// takes anything but a plain false as true, and leaves the side question
-// where it is.
+// after an exchange that is still whole in the view, whether it goes on
+// with that exchange or leaves it. It is shown the work in hand, since a
+// message that only sends the agent back to that work ("go on") leaves
+// the exchange, and one typed with no work in hand goes on with it. The
+// answer is one JSON object, {"goes_on": true or false}; the code takes
+// anything but a plain false as true, and leaves the exchange where it
+// is.
 func (s *Set) AsideNext(in AsideInput) SideRequest {
 	return SideRequest{
 		System: s.fill(textAsideNext, nil),
 		Prompt: s.fill(textAsideNextRequest, values{
+			"work":     in.work(),
 			"exchange": in.exchange(),
-			"next":     Indented(clipChars(strings.TrimSpace(in.Next), maxAsideWords)),
+			"next":     Indented(clipEnds(strings.TrimSpace(in.Next), maxAsideNext)),
 		}),
 	}
 }

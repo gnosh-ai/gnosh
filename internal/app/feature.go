@@ -406,16 +406,11 @@ type Session struct {
 	// sub-agent.
 	Beside func() []string
 
-	// Looked, when not nil, reports whether a call of the session's own
-	// agent only looked: it read and changed nothing, as the gate judged
-	// it when it let the call run (permission.Engine.Looks: a file read,
-	// a search, a command the engine finds read-only that reaches nothing
-	// on the network, a lookup of the program's own), and which files it
-	// read as far as the engine can tell. It answers once for a call, by
-	// the call's id, and false for one it was not asked about or does not
-	// know: an edit, a fetch, a sub-agent, a question to the person, a
-	// tool gnosh knows nothing of.
-	Looked func(callID string) (reads []string, only bool)
+	// Looked, when not nil, says what the gate found of a call of the
+	// session's own agent as it judged it. It answers once for a call,
+	// by the call's id, and false for one it was not asked about or
+	// does not know.
+	Looked func(callID string) (Looked, bool)
 
 	// ShowsPictures reports whether a picture delivered in a turn the person
 	// began is sent to their own machine as the turn ends, to be opened
@@ -747,4 +742,25 @@ type SlashContext struct {
 	// Show asks the front end to write pictures to the terminal, for the
 	// machine it is on to open.
 	Show func(show *PictureShow)
+}
+
+// Looked is what the gate found of one call of the session's own agent, as
+// it judged the call (permission.Engine.Looks).
+type Looked struct {
+	// Reads are the files the call reads, as far as the engine can tell: a
+	// file tool's, or those a command names.
+	Reads []string
+	// Touches are the other files it names: those a command writes, and
+	// those it names in its arguments whatever it does with them.
+	Touches []string
+	// Only says the call reads and changes nothing, wherever it reads: a
+	// file read, a search, a command the engine finds read-only, a page
+	// fetched, a lookup of the program's own. An edit, a command that may
+	// change something or runs in the background, a sub-agent and a tool
+	// gnosh knows nothing of are none.
+	Only bool
+	// Person says the call is between the session and the person: a
+	// question to them, plan mode entered or left, a work tree entered or
+	// left.
+	Person bool
 }

@@ -11103,6 +11103,323 @@ or kept with the reason said (27).
     and the frame line's golden cases (a message typed inside a todo; one
     whose todo is on the stack already).
 
+475. **What a person types is a frame of its own: an exchange is popped
+    with its answer, and a side errand may change things.** Jae, 20
+    December 2026, of the two cases item 473's report named in which a side
+    question "still stays in the context" (an answer that ran something not
+    read-only or read outside the session's folders; nothing open in the
+    chat): "are you sure this is right/enough? sometimes writes (not
+    read-only) can still be safe, or reads outside the session's folders
+    too. think it through, and come up with a complete solution. and still
+    can't it be in its own frame and popped with an answer? keep reviewing
+    until convergence." He was right on each count. Item 473 let a side
+    question look things up, and still asked one thing of every call, that
+    it changed nothing, by a rule made for something else: the inbox
+    hold's, which asks what a call may carry out of the machine, and so
+    holds a read outside the working folders, a credential's file and a
+    fetch to be no look. A read is a read wherever it reads. And an
+    exchange had two ends only: gone whole, with nothing in its place, or
+    there whole, with every file it read. A frame has a third, which is
+    what a frame is for: popped, with its result. The rulings:
+    - *An exchange is a frame the harness opens and closes by itself.* A
+      turn the person's own message began, which ends with every message of
+      it closed (answered, or done, where item 465 asked for answered
+      alone), is one. It is popped when the conversation goes on to
+      something else, as item 465 has it: before a prompt gnosh writes
+      itself, and before a typed message that a second check finds to leave
+      it. What the pop leaves is its result.
+    - *Beside the work, it goes whole: an aside, as before, and now also
+      when it did more than look.* An errand that has nothing to do with
+      the work ("put milk on my list") is as much beside it as a question
+      is. What kept such an exchange in the view was that the work would
+      not know of the change. So it is told: one hidden line stands where
+      the exchange was and names what was asked, the files edited, what
+      was changed in mem, the other calls that did more than look (a
+      failed one as failed), and where the shell stands if a command moved
+      it. One that only looked leaves nothing, as before.
+    - *Its words needed, and no more, it is popped with its answer.* Its
+      tool calls go, with what they returned, and its words stay: what the
+      person typed, what gnosh told with it, and all the agent said, with
+      one hidden line after them that says the calls were removed and only
+      looked things up. This is only for an exchange whose calls all
+      looked: a wrong judgement then costs a file read again and nothing
+      else. One whose calls did more, and which is not beside the work, is
+      work, and stays whole.
+    - *With no work in hand, the words always stay, and the looking-up
+      still goes.* Item 465 was right that a conversation at the root has
+      nothing for a question to be beside. But the files read to answer
+      it are a returned call's locals all the same: once the person moves
+      on to something else, they go, and the question and the answer
+      stay. This is the rule that reaches a plain conversation with no
+      todo, where everything read used to stay until the window filled.
+      It holds only for calls that returned 4,000 bytes or more: under
+      that, the check that would take them costs more than they do.
+    - *Which calls only looked is the gate's finding, asked anew.*
+      `permission.Look.Reader`: a file tool's read of any file; a command
+      the engine finds read-only when every folder counts as one that may
+      be read (the same engine, asked a second time with that one thing
+      changed, so that what is left of its answer is whether every part
+      of the command only reads); a page fetched and a search of the web;
+      the lookups of the session's own. A call on mem of which nothing was
+      kept only looked, and so did one that kept thoughts and nothing
+      else: a thought is what a session writes down to have after a cut.
+      A command that moved the shell, an edit (a failed one too: it may
+      have written), a command the engine does not find read-only, a call
+      on a machine that kept something or failed, a sub-agent and a tool
+      gnosh knows nothing of did more, and are named. A call is read as it
+      ran, by a hook's arguments where a hook changed them. The hold's own
+      question is as it was: `Look.Only` is not changed.
+    - *Some calls rule an exchange out, since no line could stand for
+      them:* one that entered, left or moved a todo (the model's own frame
+      is then at work, and its pop does the cutting); one between the
+      session and the person (a question put to them, plan mode or a work
+      tree entered or left: `Look.Session`); one that was refused or
+      stopped; one that started something which goes on after it (a
+      command in the background, a Monitor, a sub-agent, a scheduled
+      prompt: the exchange is then not over). And news of gnosh's own
+      that came into the turn while it ran: what the turn did for that is
+      the work's.
+    - *An errand may not touch the work's files.* An edit of a file the
+      session had read or written before the exchange began, or a command
+      that names one, makes it no aside, whatever a check says: a judge's
+      slip must not take the work's own edits with a side question. The
+      files are known by what the file tools' results named, read again
+      from the session's file as it starts, since the file tools' own
+      record forgets what a pop or a slide took. An edit that failed, or
+      whose result names no file, counts as an edit of one of them; and a
+      file that only an aside touched is no longer counted once that aside
+      is cut, so that a second errand on it can be a side request again.
+    - *The check asks two things, each a yes or a no.* Is the exchange
+      beside the work, as before; and is what the agent's tool calls
+      returned needed later, beyond what its answer says (the agent went
+      on with the work in it, or the person had it read something to use
+      later)? A plain yes to the first and a plain no to the second make
+      an aside (the first alone where the turn called nothing); a plain no
+      to the second alone, an exchange popped with its answer; anything
+      else leaves the view as it is.
+    - *An aside is an exchange its checks read whole.* It is cut whole on
+      what two checks answer, so each is shown all of it, turn by turn:
+      what he typed, and everything the agent said, between its calls
+      too. Shown a long report by its beginning and its end, a check
+      would let go the one sentence in the middle that made it the
+      work's. An exchange of more words than a check reads (6,000
+      characters) is no aside; its calls can still go, since then every
+      word stays. The session keeps an aside's turns whole for the second
+      check, and lets go of an open one that an older gnosh noted without
+      them, telling him that it stays. And where an exchange begins is
+      kept under a name no older gnosh reads, so that none of them acts on
+      what this one noted: a build of item 473 would have cut whole an
+      exchange whose words are to stay.
+    - *The second check knows the work in hand.* "go on" after a question
+      about how the work stands cannot be understood without the answer,
+      and by the rule's own words went on with the exchange: the turn of
+      work that followed then let it go, uncut, and a side question he
+      answered by typing never left. A message that only sends the agent
+      back to the work in hand leaves the exchange; with no work in hand
+      the same words go on with it; and one that acts on what the exchange
+      found goes on with it.
+    - *An aside the work's going on took is given back when he comes back
+      to it.* The session's own work, or the news of a command, pops an
+      aside with no check, while he may still be reading the answer: "and
+      in feet?" then reached a model with no trace of the question. The
+      aside is remembered until he next types, whether to start a turn or
+      into one that is running; that message is put to the second check,
+      once, shown the aside in short, since its answer cuts nothing and
+      one that comes late gives nothing back; and on its "it goes on with
+      it" the model is given the words of the aside again, whole and turn
+      by turn, in a hidden line that says the message may go on with it.
+    - *In the session's file,* an aside is the frame entry it was, and an
+      exchange popped with its answer a new one, `op: "answered"`: of its
+      range every prompt row stays, and of every reply what it said, its
+      tool calls and its reasoning taken out of it; every result row
+      goes. Either may carry a `result`, which the view shows as a hidden
+      prompt row where the entry stands: a row like any other from there
+      on, which a later pop or slide takes, and which no pop spares as a
+      prompt of its own turn. One entry, so the cut and the line it leaves
+      cannot come apart; and a rewind to before the prompt that made the
+      cut takes both back. Two replies whose words come to stand next to
+      each other are joined with a blank line between them.
+    - *He is told what happened, in the words for it:* a side question,
+      or a side request when it did more than look, as it is found; what
+      left, and that one line stays, when it leaves; of an exchange popped
+      with its answer, once, as a pop is told, how many tool calls left
+      and that his words and the answer stay; when an aside is given
+      back; and when one he was told of stays after all, why.
+    What he asked and what is Claude's: his are the three findings (a
+    write can be safe, a read outside the folders is a read, and an
+    exchange can be popped with an answer) and the order to review until
+    nothing more is found. Claude's are the rule above: that a line can
+    stand for a change, and what it names; that the answer stays only
+    where every call looked, so that a judge's mistake costs a read; the
+    floor under which a lookup is left alone; the calls that rule an
+    exchange out, and the guard on the work's files; the second question
+    to the check and the second check's knowledge of the work; giving an
+    aside back; the entry's result as a row, and a reply kept by its
+    words; and the words he is told.
+    What was weighed and not done: letting the words of a reply that
+    called a tool go with its calls (built so at first, which keeps the
+    session file's rule that a row is sent whole or not at all; two
+    reviewers showed that an answer written beside a call was then lost,
+    with a line after it saying the answer stayed); keeping an aside in
+    the view across a prompt of gnosh's own, to cut it later (a cut in the
+    middle, after which a model server reads everything behind it again;
+    it is given back instead); taking a model's word for which calls only
+    looked (the gate knows); taking an MCP server's word that its tool
+    only reads (it is named in the line instead); popping, with no work in
+    hand, an exchange whose calls did more than look (there it is the
+    work); ruling out every errand that ran a command in the project's
+    folder (most errands; the line names the command, and the check is
+    told that an errand which changes what the work uses is not beside
+    it); not counting a message on hold, or an order to keep working, as
+    work in hand (his first ask was of work he had paused); an example
+    answer in the check that says the calls are not needed (a model that
+    copies the example then takes calls it should not; as it stands, such
+    a model takes nothing); a mark on the status line in place of the
+    lines he is told.
+    What it costs: one side request as a turn that closed its message
+    ends, now also for a turn at the root whose lookups returned 4,000
+    bytes or more; and as before one before the next typed message while
+    an exchange is open, or an aside is remembered. The check's
+    instructions grew from 216 to 310 tokens, and what it reads of an
+    exchange from 1,200 characters of the answer to all of it, up to
+    6,000: a slow machine at home may not answer within the check's
+    twenty seconds, and then nothing is cut. The gate asks the engine
+    about each call of the session's own agent once, and for a command it
+    does not find to only look, once more.
+    What it does not cover: a call that read what a background command
+    printed takes the output it shows, so it is no look, and is named;
+    what an exchange's calls returned is gone when it is popped with its
+    answer, and a log that has since turned over cannot be read again; a
+    command that names no file can still change what the work uses, which
+    the line names and only the check holds back; with no todo entered,
+    the check knows the work only by the words of the messages that are
+    still open; a message typed into a turn that is running is folded into
+    that turn; an exchange of more than 6,000 characters of words is never
+    an aside, however plainly it is beside the work; a session gone back
+    to an older gnosh has its asides still
+    cut and their lines not shown, that view knowing no result; and a weak
+    judge, against whom stand the doubt, the need for both answers to be
+    plain, the guard on the work's files, and the line that names what
+    was done. And where the model stands in a todo, other work he asks
+    for is the model's to enter as a todo of its own (item 474), whose
+    pop does the cutting: an exchange is what is left when it entered
+    none.
+    Reviewed in rounds, as he ordered, each by reviewers who had not seen
+    the round before: of the code, of the rule (a devil's advocate), and
+    of every text a model or he reads (another). The first round found
+    that an answer written in a reply beside a call was lost when its
+    exchange was popped with its answer (two of the three reviewers, from
+    two sides); that a side question in words alone had come to hang on
+    the check's second answer; that a failed call on a machine counted as
+    a look; that reads were forgotten before the cut was written; that an
+    open exchange's record grew without bound; that the news of a command
+    popped a side question the person was still in; that a job started in
+    an aside came back as the todo's work; that the line an aside leaves
+    hid a moved shell and a failed call; that the first run of a /loop
+    popped with no check; that a judge's slip could take the work's own
+    edits; that a mem call with no machine named was not read as one; that
+    the check's request called "changed" what only may have changed; that
+    "go on" kept a side question in the view; and that three of the lines
+    he is told were untrue in some path. The second found that the guard
+    on the work's files read a record a pop empties, and resolved a path
+    against the wrong folder; that it barred an errand's own second turn;
+    that a follow-up typed into a running turn got nothing back, and what
+    was given back began with the agent's preamble and was cut before the
+    answer; that a kept reply's reasoning could come to stand after text
+    in a joined message, and joined words ran together where a provider
+    sends them as one string; that news folded into a turn was taken with
+    its calls; that the line undercounted past twelve; and that two tests
+    could not fail on what they named. The third found no text to
+    change, and walked three sessions through the code with nothing
+    lost; and that a file only a cut aside had touched went on counting
+    as the work's, so that a second errand on it was never a side
+    request; that a failed edit slipped the guard on the work's files;
+    that names past twelve were dropped uncounted when a follow-up turn
+    was merged; that an aside remembered for giving back could outlive a
+    new exchange; that a record found before a hook sent the turn back
+    was kept; that one reason he is told claimed a finding no check had
+    made; and that this text was wrong about what an older gnosh's view
+    does. In the fourth the code's reviewer found nothing. The rule's
+    found that a check was shown a long answer by its ends alone (400
+    characters of how all the agent said began, and 800 of how it ended),
+    so that a finding in the middle of a report on how the work stands
+    went with a side question; that the second check was shown neither
+    the earlier answers of an aside nor what the agent said between its
+    calls; that the line he is told when an aside goes on as an exchange
+    popped with its answer said "not beside the work" where no check had
+    said so; and that two sentences of the spec and four comments
+    described an earlier round. In the fifth both reviewers called it
+    converged, and named what was left: that a build of item 473, which
+    was never released, would read this one's record of an open exchange
+    and cut it whole; that the check which gives an aside back had come
+    to read all of it in its eight seconds, where its answer cuts nothing
+    and a late one gives nothing back, while the model was given back
+    less than the check read (the questions, and the last answer by its
+    two ends); that the reason he is told when an older gnosh's record is
+    let go was untrue of a short one; that an aside which grew too long
+    was said to stay for another reason than its length; and three
+    comments and three sentences that said less, or more, than the code
+    does. A sixth read those fixes alone and found nothing in the code:
+    three sentences, a comment, and a test that could pass without
+    looking. Each is closed above, or named among what was weighed.
+    Tried on a small hosted model with invented exchanges, thinking off.
+    The check: 95 exchanges, each twice, 59 of them item 473's. Asked for
+    one word of three (nothing, the words, or all of it), it called none
+    "nothing" that the work needed, in three wordings (164, 178 and 178
+    answers); but a first wording kept the calls of nearly every question
+    about the work, and all three kept the words of most questions about
+    how the work stands, which the yes or no of item 473 had let go. Asked
+    the two questions, it called none beside the work that the work
+    needed (178 and 190 answers), never answered "beside" and "needed"
+    together, let most questions about how the work stands go, kept the
+    calls where the agent went on with the work or was told to read
+    something for later, and called every turn of work on the todo itself
+    not beside it. The second check: 32 cases, three times each, all as
+    wanted (96 answers): "go on", "continue" and "ok keep going" left the
+    exchange with work in hand and went on with it with none, and a
+    message that acts on what was found went on with it. Then, with the
+    exchange shown whole, nine more exchanges four times each: a report of
+    some 1,700 characters on how the work stands was called beside the
+    work three times of four, and the same report never, with a new
+    failure or a promise in its middle, or with a failure told between
+    two calls before it (36 answers, none calling beside the work what
+    the work needed). The second check, shown whole exchanges of one and
+    two turns, eight cases four times each: 29 of 32 as wanted, the three
+    on one case, "ok keep going with central asia" after such a report,
+    which went on with the exchange: the side that cuts nothing, but the
+    thing he first asked for. A second example in its text ("ok, continue
+    with the tests") turned that case (8 of 8), kept every message that
+    asks more, acts on a finding or cannot be understood without the
+    answer, such as "yes do that" (72 answers, none leaving), and of the
+    32 earlier cases moved one to the side that cuts nothing ("ok" to an
+    agent that waits). A wording that went further ("or to a part of it
+    that the answer named") left the exchange under "yes do that" four
+    times of four, and was dropped. One hosted model
+    at its own temperature: the models on his machines were not tried.
+    Tests: internal/transcript (an answered exchange's calls go and its
+    words stay, a reply's words kept and its reasoning not; what a cut
+    leaves is a row a later pop takes and does not spare; a rewound start
+    takes nothing and leaves no line; the package and the spec's own words
+    agree over both kinds put anywhere in transcripts nobody thought of),
+    internal/permission (a reader, wherever it reads, and what is none),
+    internal/memjoin/aside_test.go (an errand that edits a new file and
+    runs a command leaves the line and may not be written over unread; an
+    exchange popped with its answer, with work in hand and with none; a
+    small lookup not asked about; an errand on a file the work had read
+    stays; a side question given back after the work went on, once; both
+    answers needed where a call was made, the first alone where none was;
+    what each stored call makes of a turn; an exchange too long to be read
+    whole is no aside and is put to no check, and its calls still go with
+    its answer kept; both checks are shown all of an aside, the middle of
+    a long answer and what was said between calls with it; an aside that
+    goes on as an exchange popped with its answer is said to stay with
+    its words; a second errand on a file only an errand touched; an open
+    exchange an older gnosh noted is let go, and he is told; one that
+    grew past what a check reads stays, and he is told why; an aside is
+    given back whole, on a check shown it in short),
+    internal/prompt (an exchange is shown whole within the limit and in
+    short over it), and the golden files of the texts.
+
 476. **A thought the person stops is not lost: the model is told of the
     stop with what it had thought, and Ctrl+O shows it.** Jae, 21 December
     2026: "i should be

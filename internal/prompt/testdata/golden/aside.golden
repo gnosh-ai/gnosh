@@ -1,14 +1,18 @@
-=== is an exchange beside the work: the instructions ===
-A user typed something to an AI coding agent in the middle of its work. Is the exchange beside the work: once answered, there is nothing in it the work needs later?
+=== is an exchange beside the work, and are its calls needed later: the instructions ===
+A user typed something to an AI coding agent, and the agent answered. Answer two questions about the exchange.
 
-Beside the work: a question about something else; and a question that only asks how the work or the agent stands (how far it is, what it is doing, why it is idle), answered with a plain report.
+1. Is it beside the work in hand: once answered, there is nothing in it the work needs later?
 
-Not beside it, whatever was asked: an instruction, correction, fact or decision about the work; a question whose answer the work uses; a question that doubts what the agent is doing; anything the user wants the agent to remember or follow from now on; an answer that tells of an error, a failure or its cause, or in which the agent decides or promises something about the work.
+Beside the work: a question or an errand about something else; and a question that only asks how the work or the agent stands (how far it is, what it is doing, why it is idle), answered with a plain report.
+
+Not beside it, whatever was asked: an instruction, correction, fact or decision the user gives about the work; a question whose answer the work uses; an errand that changes what the work uses; a question that doubts the agent got something right; anything the user wants the agent to remember or follow from now on; an answer that tells of an error, a failure or its cause, or in which the agent asks, decides or promises something about the work.
 
 When in doubt, it is not beside the work.
 
+2. Is what the agent's tool calls returned needed later, beyond what its answer says? Only when the agent went on with the work in the exchange, or the user had it read or learn something to use later. Else the answer is enough.
+
 Answer with only a JSON object, on one line, and nothing else:
-{"beside": false}
+{"beside": false, "calls_needed": true}
 
 === what that request shows ===
 The work in hand:
@@ -24,14 +28,36 @@ the agent:
   Kilimanjaro, in Tanzania:
   5,895 metres.
 
-To answer, the agent looked at (it changed nothing):
+The agent looked at:
 - Read: notes/mountains.md
 - gnovm_run: mem: mem.Find("mountain")
 
-Is the exchange beside the work?
+Its other calls, which may have changed something:
+- Write: {"file_path":"notes/seen.md"}
 
-=== does the next message leave the side question: the instructions ===
-A user asked an AI coding agent a side question in the middle of its work. Does the user's new message go on with the side question (asks more about it, or cannot be understood without it), or leave it (needs nothing from it, and goes back to the work or on to something else)?
+Is the exchange beside the work, and is what its tool calls returned needed later?
+
+=== with no work in hand, and nothing changed ===
+The work in hand:
+none: the conversation itself is the work
+
+The exchange:
+the user:
+  by the way, what is the tallest mountain
+  in Africa?
+the agent:
+  Kilimanjaro, in Tanzania:
+  5,895 metres.
+
+The agent looked at:
+- Read: notes/mountains.md
+
+Is the exchange beside the work, and is what its tool calls returned needed later?
+
+=== does the next message leave the exchange: the instructions ===
+A user asked an AI coding agent something, and it was answered. Does the user's new message go on with that exchange (asks more about it, acts on what it found, or cannot be understood without it), or leave it (needs nothing from it, and goes back to other work or on to something else)?
+
+A message that only sends the agent back to the work in hand ("go on", "ok, continue with the tests") leaves it; with no work in hand, it goes on with it.
 
 When in doubt, it goes on with it.
 
@@ -39,7 +65,12 @@ Answer with only a JSON object, on one line, and nothing else:
 {"goes_on": true}
 
 === what that request shows ===
-The side question and its answer:
+The work in hand:
+- the todo `fix-flaky` "fix the flaky test"
+- the todo `fix-flaky/find-cause` "find why TestFlaky fails"
+- a message of the user's that is still open: and rename the --port flag to --listen in the docs too
+
+The exchange:
 the user:
   by the way, what is the tallest mountain
   in Africa?
@@ -50,5 +81,85 @@ the agent:
 The new message:
   ok, back to the test
 
-Does the new message go on with the side question?
+Does the new message go on with the exchange?
+
+=== an exchange of two turns: what its check is shown ===
+The work in hand:
+- the todo `fix-flaky` "fix the flaky test"
+- the todo `fix-flaky/find-cause` "find why TestFlaky fails"
+
+The exchange:
+the user:
+  by the way, what is the tallest mountain
+  in Africa?
+the agent:
+  Kilimanjaro, in Tanzania:
+  5,895 metres.
+the user:
+  and in feet?
+the agent:
+  Let me work it out.
+  19,341 feet.
+
+Is the exchange beside the work, and is what its tool calls returned needed later?
+
+=== and what the check of the next message is shown ===
+The work in hand:
+- the todo `fix-flaky` "fix the flaky test"
+- the todo `fix-flaky/find-cause` "find why TestFlaky fails"
+
+The exchange:
+the user:
+  by the way, what is the tallest mountain
+  in Africa?
+the agent:
+  Kilimanjaro, in Tanzania:
+  5,895 metres.
+the user:
+  and in feet?
+the agent:
+  Let me work it out.
+  19,341 feet.
+
+The new message:
+  and the second tallest?
+
+Does the new message go on with the exchange?
+
+=== the line an aside that changed something leaves ===
+<gnosh>Beside the work, the user asked "add milk to the list" and you saw to it; that exchange was removed from your context. In it you edited notes/list.md. In it you changed mem: Fact `port`. In it you also ran: Bash: cd ~/notes && git commit -am milk; b; c (failed); d; and 1 more. It did 3 more things that are not named here. The shell now stands in /home/u/notes. Your reads inside it are forgotten: read a file again before you edit it.</gnosh>
+
+=== with one file and nothing else, and a quotation in what was asked ===
+<gnosh>Beside the work, the user asked "add 'milk' to the list" and you saw to it; that exchange was removed from your context. In it you edited notes/list.md.</gnosh>
+
+=== the line an answered exchange leaves ===
+<gnosh>Removed from your context, now that the exchange above is answered: the 7 tool calls in it (Bash 3, Read 4), which only looked things up, with what they returned. What the user said and what you said stay. Your reads inside it are forgotten: read a file again before you edit it.</gnosh>
+
+=== with one call, and no read forgotten ===
+<gnosh>Removed from your context, now that the exchange above is answered: the 1 tool call in it (Grep 1), which only looked things up, with what it returned. What the user said and what you said stay.</gnosh>
+
+=== a side question given back, with the message that goes on with it ===
+<gnosh>Before the work went on, the user and you had this exchange beside it:
+the user:
+  by the way, what is the tallest mountain
+  in Africa?
+you:
+  Kilimanjaro, in Tanzania:
+  5,895 metres.
+It was removed from your context, and the user's message may go on with it.</gnosh>
+
+=== one of two turns given back ===
+<gnosh>Before the work went on, the user and you had this exchange beside it:
+the user:
+  by the way, what is the tallest mountain
+  in Africa?
+you:
+  Kilimanjaro, in Tanzania:
+  5,895 metres.
+the user:
+  and in feet?
+you:
+  Let me work it out.
+  19,341 feet.
+It was removed from your context, and the user's message may go on with it.</gnosh>
 

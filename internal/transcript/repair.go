@@ -118,6 +118,16 @@ func repair(in []piece, info *ViewInfo) ([]core.Message, [][]int) {
 				out[n-1].Blocks = append(grown, out[n-1].Blocks...)
 				own[n-1] = true
 			}
+			if last := out[n-1].Blocks; role == core.RoleAssistant && len(last) > 0 && len(blocks) > 0 &&
+				last[len(last)-1].Type == core.BlockText && blocks[0].Type == core.BlockText {
+				// Two replies' words, joined into one message: a blank
+				// line between them, so that a provider which sends a
+				// message's text as one string does not run them together.
+				if sep := strings.Repeat("\n", 2-trailingNewlines(last[len(last)-1].Text)); sep != "" {
+					blocks = slices.Clone(blocks)
+					blocks[0].Text = sep + blocks[0].Text
+				}
+			}
 			out[n-1].Blocks = append(out[n-1].Blocks, blocks...)
 			// A piece's source list has no room to spare, so appending to
 			// it makes a new list and leaves the piece's alone.
@@ -346,4 +356,13 @@ func Check(messages []core.Message) error {
 		return fmt.Errorf("the conversation ends with a reply whose tool call %q has no result", want[0])
 	}
 	return nil
+}
+
+// trailingNewlines is how many line ends s ends with, two at most.
+func trailingNewlines(s string) int {
+	n := 0
+	for n < 2 && strings.HasSuffix(s[:len(s)-n], "\n") {
+		n++
+	}
+	return n
 }

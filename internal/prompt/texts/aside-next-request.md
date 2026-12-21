@@ -1,7 +1,10 @@
-The side question and its answer:
+The work in hand:
+{{work}}
+
+The exchange:
 {{exchange}}
 
 The new message:
 {{next}}
 
-Does the new message go on with the side question?
+Does the new message go on with the exchange?

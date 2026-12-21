@@ -620,3 +620,78 @@ func TestAHomeSessionHoldsItsCredentialsBack(t *testing.T) {
 		t.Error("Read of a process's environment only looks, or of its status does not, under the hold")
 	}
 }
+
+// Whether a call reads only, wherever it reads, is another question than
+// the hold's, which asks about a read outside the working folders, a
+// credential's file and a fetch for what they may carry out of the machine.
+// Reader answers it, for the exchanges the harness takes out of the model's
+// view by itself (spec/gnosh/frames.md section 16; Jae, 20 December 2026:
+// "sometimes writes (not read-only) can still be safe, or reads outside the
+// session's folders too"): every call that only looks is a reader, and so
+// are a file read anywhere, a read-only command wherever it reads, a page
+// fetched and a search of the web. A call that may change something is
+// none, wherever it runs, and a call between the session and the person is
+// named as one.
+func TestLooksNamesAReader(t *testing.T) {
+	o := testOptions(ModeBypass, rules{allow: []string{"Bash", "Read"}})
+	o.QuietTools = []string{"gnovm_list"}
+	o.LookupTools = []string{"gnovm_list"}
+	e := mustEngine(t, o)
+	look := func(tool string, action core.Action, kv ...any) Look {
+		return e.Looks("", "/proj", tool, core.ToolCall{Name: tool, Input: input(kv...)}, action)
+	}
+	bash := func(cmd string, kv ...any) Look {
+		return look("Bash", core.Action{Kind: core.ActionExecute, Command: cmd}, append([]any{"command", cmd}, kv...)...)
+	}
+	read := func(path string) Look {
+		return look("Read", core.Action{Kind: core.ActionRead, Paths: []string{path}}, "file_path", path)
+	}
+	for name, c := range map[string]struct {
+		l            Look
+		only, reader bool
+	}{
+		"a read in the project":           {read("/proj/a.go"), true, true},
+		"a read outside it":               {read("/etc/hosts"), false, true},
+		"a read of a credential":          {read("/home/u/.ssh/id_ed25519"), false, true},
+		"a search outside it":             {look("Grep", core.Action{Kind: core.ActionRead, Paths: []string{"/var/log"}}, "pattern", "x", "path", "/var/log"), false, true},
+		"ls in the project":               {bash("ls -la"), true, true},
+		"cat of a file outside it":        {bash("cat /etc/hosts"), false, true},
+		"ls of a folder outside it":       {bash("ls /var/log"), false, true},
+		"cat of a credential":             {bash("cat /home/u/.ssh/id_ed25519"), false, true},
+		"grep down a folder outside it":   {bash("grep -r needle /var/log"), false, true},
+		"a pipe of readers outside it":    {bash("cat /etc/hosts | wc -l"), false, true},
+		"a page fetched":                  {look("WebFetch", core.Action{Kind: core.ActionNetwork, URL: "https://example.com"}, "url", "https://example.com"), false, true},
+		"a search of the web":             {look("WebSearch", core.Action{Kind: core.ActionNetwork}, "query", "x"), false, true},
+		"a list of the session's tools":   {look("ToolSearch", core.Action{Kind: core.ActionOther}, "query", "x"), true, true},
+		"a lookup of the program's own":   {look("gnovm_list", core.Action{Kind: core.ActionOther}), true, true},
+		"touch":                           {bash("touch /proj/x"), false, false},
+		"touch outside the project":       {bash("touch /tmp/x"), false, false},
+		"a write through a redirection":   {bash("cat /etc/hosts > /tmp/copy"), false, false},
+		"rm outside the project":          {bash("rm /tmp/x"), false, false},
+		"a reader, then a writer":         {bash("cat /etc/hosts && touch /tmp/x"), false, false},
+		"curl":                            {bash("curl https://example.com/?q=x"), false, false},
+		"a command on another machine":    {bash("cat /etc/hosts", "host", "box2"), false, false},
+		"a reader in the background":      {bash("cat /etc/hosts", "run_in_background", true), false, false},
+		"a path that reaches the network": {bash("cat /net/example.com/x"), false, false},
+		"a script nobody can read ahead":  {bash("cat $(printf /etc/hosts)"), false, false},
+		"an edit":                         {look("Edit", core.Action{Kind: core.ActionEdit, Paths: []string{"/proj/a.go"}}, "file_path", "/proj/a.go", "old_string", "a", "new_string", "b"), false, false},
+		"a sub-agent":                     {look("Agent", core.Action{Kind: core.ActionOther}, "prompt", "x"), false, false},
+		"a tool gnosh knows nothing of":   {look("mcp__notes__search", core.Action{Kind: core.ActionOther}, "q", "x"), false, false},
+		"a Monitor":                       {look("Monitor", core.Action{Kind: core.ActionExecute, Command: "tail -f /proj/log"}, "command", "tail -f /proj/log"), false, false},
+	} {
+		if c.l.Only != c.only || c.l.Reader != c.reader || c.l.Session {
+			t.Errorf("%s: %+v, want only %v, reader %v, and not the session's", name, c.l, c.only, c.reader)
+		}
+	}
+	for _, tool := range []string{"AskUserQuestion", "EnterPlanMode", "ExitPlanMode", "EnterWorktree", "ExitWorktree"} {
+		if l := look(tool, core.Action{Kind: core.ActionOther}); !l.Session || l.Reader {
+			t.Errorf("%s: %+v, want a call between the session and the person, and no reader", tool, l)
+		}
+	}
+	// What the hold finds is as it was: the second question changes none
+	// of the first one's answers.
+	if !e.OnlyReads("", "/proj", "Bash", core.ToolCall{Name: "Bash", Input: input("command", "ls -la")}, core.Action{Kind: core.ActionExecute, Command: "ls -la"}) ||
+		e.OnlyReads("", "/proj", "Bash", core.ToolCall{Name: "Bash", Input: input("command", "cat /etc/hosts")}, core.Action{Kind: core.ActionExecute, Command: "cat /etc/hosts"}) {
+		t.Errorf("OnlyReads changed: ls in the project only reads, and cat of a file outside it does not")
+	}
+}

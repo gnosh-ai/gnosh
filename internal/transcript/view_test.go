@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -33,8 +34,13 @@ import (
 //	usage IN OUT         a usage entry: IN prompt tokens, OUT written
 //	push F ID            frame F entered by tool call ID ("-" for none)
 //	pop F ID [RESULT]    frame F left by tool call ID
-//	aside @A [@U]        a recorded aside: the rows from entry A on, up to
-//	                     entry U, or up to the aside's own line
+//	aside @A [@U] [| TEXT]
+//	                     a recorded aside: the rows from entry A on, up to
+//	                     entry U, or up to the aside's own line; TEXT is
+//	                     the line it leaves where it was
+//	answered @A [@U] [| TEXT]
+//	                     a recorded answered exchange: of those rows, the
+//	                     replies that called a tool and the results
 //	slide F @A @U        a recorded slide of F ("-" for the rounds before
 //	                     the first frame), anchored at entry A, ending
 //	                     before entry U
@@ -153,11 +159,19 @@ func script(t testing.TB, src string) []Entry {
 			e = PopEntry(args[0], "", strings.Join(args[2:], " "), dash(args[1]))
 		case "move":
 			e = MoveEntry(args[0], args[1], dash(args[2]))
-		case "aside":
+		case "aside", "answered":
+			left := ""
+			if i := slices.Index(args, "|"); i >= 0 {
+				left, args = strings.Join(args[i+1:], " "), args[:i]
+			}
 			e = AsideEntry(dash(args[0]), "")
+			if kind == "answered" {
+				e = AnsweredEntry(dash(args[0]), "")
+			}
 			if len(args) > 1 {
 				e.Until = dash(args[1])
 			}
+			e.Result = left
 		case "slide":
 			e = Entry{Type: TypeFrame, Op: OpSlide, Frame: dash(args[0]), Anchor: dash(args[1]), Until: dash(args[2])}
 		case "rewind":
@@ -205,6 +219,10 @@ func render(msgs []core.Message) string {
 			case core.BlockText:
 				if rest, ok := strings.CutPrefix(b.Text, SummaryPrefix); ok {
 					parts = append(parts, "summary("+rest+")")
+				} else if rest, ok := strings.CutPrefix(b.Text, "\n\n"); ok {
+					// (The blank line repair puts before the words of a reply
+					// it joins to the reply before.)
+					parts = append(parts, "¶"+rest)
 				} else {
 					parts = append(parts, b.Text)
 				}

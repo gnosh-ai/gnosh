@@ -127,7 +127,7 @@ func TestRepair(t *testing.T) {
 			`,
 			want: `
 				U: one + two + three
-				A: four + five
+				A: four + ¶five
 			`,
 			merged: 3,
 		},

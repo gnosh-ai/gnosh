@@ -83,16 +83,22 @@ session's frame is a pop of a frame not on the stack and records nothing;
 this session's own pushes count (`TestSpec3_4_OnlyPushesUnderTheSessionsOwnIDCount`,
 `TestSpec12_5_ABranchCarriesTheCutsAndStartsAtTheRoot`).
 
-**Asides, section 16.4:** conforms. The range runs from the first row of
-the anchor entry to the aside entry's own place, or to the entry it names
-as its end; nothing is spared, no note is written, the stack is untouched,
-and an entry whose bounds are not in the conversation removes nothing
-(`TestAsides`, `TestAsidePreview`). `specView` reads the section a second
-time, and `TestAsidesAgainstTheSpec` holds the two against each other over
-asides put anywhere in random transcripts, with bounds right, wrong and
-missing; every such view is a valid conversation. Which exchange is an
-aside, and when it is cut (16.2, 16.3), is the join's (`internal/memjoin`,
-aside.go).
+**Asides and answered exchanges, section 16.4:** conforms. The range runs
+from the first row of the anchor entry to the frame entry's own place, or
+to the entry it names as its end; no note is written on an answer, the
+stack is untouched, and an entry whose bounds are not in the conversation
+removes nothing and shows no result. An aside spares nothing; an answered
+exchange spares every prompt row and all the model said: of every reply
+its text, the calls and the reasoning taken out of it. The
+entry's result is a hidden prompt row where the entry stands, which no
+pop spares as its own turn's (`TestAsides`, `TestAsidePreview`,
+`TestAnsweredExchanges`, `TestAnsweredPreview`). `specView` reads the
+section a second time, and `TestAsidesAgainstTheSpec` holds the two
+against each other over asides and answered exchanges put anywhere in
+random transcripts, with and without a result, with bounds right, wrong
+and missing; every such view is a valid conversation. Which exchange is
+one, of which kind, and when it is cut (16.2, 16.3), is the join's
+(`internal/memjoin`, aside.go).
 
 ## 2. Where the code was wrong, and what changed
 

@@ -312,3 +312,109 @@ func RefusedClose(result string) (todo string, ok bool) {
 	}
 	return rest[:end], true
 }
+
+// maxLeftCalls is how many of an exchange's calls that did more than look
+// the line it leaves names before it counts the rest.
+const maxLeftCalls = 4
+
+// AsideLeft is what an exchange beside the work did, for the line that
+// stands where it was once it is out of the model's context.
+type AsideLeft struct {
+	// Asked is how what the person typed began.
+	Asked string
+	// Files are the files its calls changed, each once, as the model would
+	// name them; Changes what they changed in mem, as a pop's receipt
+	// names it; Did the other calls that did more than look, each in
+	// short: a command's line, a tool's name. Of Changes and of Did the
+	// first four are named and the rest counted.
+	Files   []string
+	Changes []string
+	Did     []string
+	// More counts the things its calls did that are over what is kept by
+	// name.
+	More int
+	// Cwd is where the shell stands, when a call of the exchange left it
+	// in another folder; else empty.
+	Cwd string
+	// Reads says the files read in it must be read again before they are
+	// changed.
+	Reads bool
+}
+
+// AsideLeft returns the line that stands where an exchange beside the work
+// was, when it changed something: what the person asked, that the exchange
+// was removed from the model's context, the files it changed, what else it
+// changed in mem, the other calls that did more than look, and that its
+// reads are forgotten. One that changed nothing leaves no line: the caller
+// asks for none.
+func (s *Set) AsideLeft(l AsideLeft) string {
+	// (The person's words stand in quotation marks in the line: their
+	// own are made single ones, so that the quotation ends where it does.)
+	vals := values{"asked": strings.ReplaceAll(oneLine(l.Asked, maxName), `"`, "'")}
+	var files []string
+	for _, f := range l.Files {
+		if f = oneLine(f, maxName); f != "" && !slices.Contains(files, f) {
+			files = append(files, f)
+		}
+	}
+	vals["files"] = clip(strings.Join(files, ", "), maxReason)
+	some := func(list []string, max int) string {
+		var out []string
+		for _, c := range list {
+			if c = oneLine(c, max); c != "" {
+				out = append(out, c)
+			}
+		}
+		if more := len(out) - maxLeftCalls; more > 0 {
+			return strings.Join(out[:maxLeftCalls], "; ") + "; and " + strconv.Itoa(more) + " more"
+		}
+		return strings.Join(out, "; ")
+	}
+	vals["changes"] = some(l.Changes, maxName)
+	vals["did"] = some(l.Did, maxName)
+	vals["cwd"] = oneLine(l.Cwd, maxName)
+	if l.More > 0 {
+		vals["more"] = strconv.Itoa(l.More)
+	}
+	vals.flag("reads", l.Reads)
+	return s.fill(textAsideLeft, vals)
+}
+
+// AsideBack returns the line that gives the model a side question again
+// which gnosh's own prompt had taken out of its view, with the message of
+// the person's that may go on with it: the words of the exchange, turn by
+// turn, what they typed and what the model said. An aside is one its
+// checks read whole, so it is given back whole; each part is set in under
+// whose it is, so that no line of it stands as a line of gnosh's own.
+func (s *Set) AsideBack(parts []AsidePart) string {
+	return s.fill(textAsideBack, values{"exchange": layout(parts, AsideInput{Parts: parts}.Whole(), "you:")})
+}
+
+// AnsweredLeft returns the line that stands after an answered exchange
+// once its tool calls are out of the model's context: that they were
+// removed, how many and of which tools (calls counts them by tool name),
+// that they only looked things up, that all that was said stays, and, with reads
+// set, that the files read in them must be read again before they are
+// changed. With no call there is no line.
+func (s *Set) AnsweredLeft(calls map[string]int, reads bool) string {
+	vals := values{}
+	total := 0
+	var tools []string
+	for _, tool := range slices.Sorted(maps.Keys(calls)) {
+		if n := calls[tool]; n > 0 {
+			total += n
+			tools = append(tools, oneLine(tool, maxName)+" "+strconv.Itoa(n))
+		}
+	}
+	switch {
+	case total == 1:
+		vals.flag("one_call", true)
+	case total > 1:
+		vals["calls"] = strconv.Itoa(total)
+	default:
+		return ""
+	}
+	vals["tools"] = strings.Join(tools, ", ")
+	vals.flag("reads", reads)
+	return s.fill(textAnsweredLeft, vals)
+}

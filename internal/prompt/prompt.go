@@ -133,6 +133,9 @@ const (
 	textAsideRequest     = "aside-check-request"
 	textAsideNext        = "aside-next"
 	textAsideNextRequest = "aside-next-request"
+	textAsideLeft        = "aside-left"
+	textAnsweredLeft     = "answered-left"
+	textAsideBack        = "aside-back"
 	textRelook           = "relook"
 	textRelookRequest    = "relook-request"
 	textPaceCheck        = "pace-check"
@@ -209,6 +212,12 @@ func specs() []spec {
 			when: "After the oldest rounds were taken out of the view to make room: inside the next frame line, or as a note of its own before the next reply (always so for the root's, which no frame line names)."},
 		{name: textLargeStep, kind: KindLine, need: []string{"id", "tokens"},
 			when: "Once per todo, before the next reply, when much has come in since the todo was entered."},
+		{name: textAsideLeft, kind: KindLine, need: []string{"asked"}, may: []string{"files", "changes", "did", "more", "cwd", "reads"},
+			when: "Where an exchange beside the work that changed something was taken out of the view, as the conversation goes on: what was asked, and what its calls did besides looking."},
+		{name: textAnsweredLeft, kind: KindLine, may: []string{"calls", "one_call", "tools", "reads"},
+			when: "After an answered exchange whose tool calls were taken out of the view, as the conversation goes on: that they were, and that its words stay."},
+		{name: textAsideBack, kind: KindLine, need: []string{"exchange"},
+			when: "With a message the person types that may go on with a side question which gnosh's own prompt had taken out of the view: the words of that exchange, again."},
 		{name: textPictureRead, kind: KindLine, may: []string{"opens"},
 			when: "With the first picture the model reads in a run of the program, in a session a person attends: that they do not see it, and how to show them one."},
 		{name: textAbout, kind: KindLine, may: []string{"new", "told", "runs", "others"},
@@ -368,13 +377,13 @@ func specs() []spec {
 		{name: textAskRequest, kind: KindSide, may: []string{"asks", "no_asks", "beside", "no_beside", "conversation", "no_conversation"},
 			when: "What that request shows: each message with what mem says of it, what runs beside the conversation, and the end of the conversation."},
 		{name: textAsideCheck, kind: KindSide,
-			when: "The instructions of the request that asks, as a turn of words alone ends in the middle of other work, whether what the person typed and the answer to it are beside that work."},
-		{name: textAsideRequest, kind: KindSide, need: []string{"work", "exchange"}, may: []string{"looked"},
-			when: "What that request shows: the work in hand, the exchange, and what the agent looked at to answer."},
+			when: "The instructions of the request that asks, as a turn that closed what the person typed ends, whether the exchange is beside the work in hand, and whether what its tool calls returned is needed later."},
+		{name: textAsideRequest, kind: KindSide, need: []string{"work", "exchange"}, may: []string{"looked", "did"},
+			when: "What that request shows: the work in hand, the exchange, what the agent looked at to answer, and its other calls."},
 		{name: textAsideNext, kind: KindSide,
-			when: "The instructions of the request that asks, before a message the person types after a side question goes out, whether it goes on with that question or leaves it."},
-		{name: textAsideNextRequest, kind: KindSide, need: []string{"exchange", "next"},
-			when: "What that request shows: the side question with its answer, and the new message."},
+			when: "The instructions of the request that asks, before a message the person types after such an exchange goes out, whether it goes on with the exchange or leaves it."},
+		{name: textAsideNextRequest, kind: KindSide, need: []string{"work", "exchange", "next"},
+			when: "What that request shows: the work in hand, the exchange, and the new message."},
 		{name: textRelook, kind: KindSide,
 			when: "The instructions of the request that asks, once, as a newer gnosh opens a session, which of the messages an older gnosh's check closed orders the agent to keep working with no end, and still stands."},
 		{name: textRelookRequest, kind: KindSide, need: []string{"asks"}, may: []string{"conversation", "no_conversation"},

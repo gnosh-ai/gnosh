@@ -253,7 +253,7 @@ func (t runTool) Run(ctx context.Context, call core.ToolCall, env *core.ToolEnv)
 	if err := decodeParams(call.Input, &p); err != nil {
 		return core.ErrorResult(err.Error()), nil
 	}
-	if p.Name == "" && callsMem(p.Code) {
+	if p.Name == "" && p.OnMem() {
 		// mem lives in a VM of its own: code that calls it, sent with no
 		// name, ran in the scratch VM, where mem is no name ("name mem not
 		// declared"), 10 times in 8 FrontierHarness trials on box 2
@@ -284,6 +284,15 @@ func callsMem(code string) bool {
 		return false
 	}
 	return memCall.MatchString(code) && !memDeclared.MatchString(code)
+}
+
+// OnMem reports whether a call with these arguments runs on mem: it names
+// mem, or names no VM and its code is for mem (callsMem), which Run then
+// sends there. Whoever reads a stored call asks this, so that it reads
+// the call as the tool ran it.
+func (p RunParams) OnMem() bool {
+	name := strings.TrimSpace(p.Name)
+	return name == gnovm.MemVM || name == "" && callsMem(p.Code)
 }
 
 func (t runTool) run(ctx context.Context, p RunParams, call core.ToolCall, env *core.ToolEnv) (core.ToolResult, error) {

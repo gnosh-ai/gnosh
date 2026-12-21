@@ -202,22 +202,58 @@ closed before, and takes a standing order among them up again by itself:
 you are told in a line ("Taken up again as a standing order: …"), and need
 not type it again. In doubt it takes up nothing.
 
-A question beside the work does not stay in the agent's view. When a
-message you type in the middle of work is answered without changing
-anything (in words, or after the agent looked something up: a file, mem,
-a read-only command), and a
-check finds that the work needs nothing from the exchange (a question
-about something else, or one that only asks how the work or the agent
-stands, as "why are you idle?"), you are told that it is a side
-question. It stays
-where it is while you go on with it, and leaves the agent's view when the
-work goes on: before your next message that goes back to the work, which a
-second check tells from one that asks more, and before any work the agent
-starts by itself. Nothing is put in its place; the agent reads on as if you
-had not asked. You are told in a line what left, you still see all of it,
-and the session's file keeps it. A doubt of either check leaves it where it
-is, and so does an answer that changed something, a `!command` you run after
-it, or a skill. `/btw` asks a side question
+What you type in a session is a frame of its own, once it is answered.
+As a turn your message began ends with the message closed (answered, or
+done), a check asks two things of that exchange: is it beside the work in
+hand, and is what the agent's tool calls returned needed later? The
+exchange is then popped when you move on to something else:
+
+- **Beside the work: a side question, or a side request.** A question
+  about something else, an errand that has nothing to do with the work, or
+  a question that only asks how the work or the agent stands ("why are you
+  idle?"), answered with a plain report. You are told that it is one. When
+  the conversation moves on, all of it leaves the agent's view: your
+  words, what the agent did to answer, the answer. If what it did was more
+  than looking (it edited a file, ran a command that is not read-only),
+  one line stays in its place and names what it did, with where the shell
+  stands if a command moved it, so the work is told. If it only looked
+  things up (files anywhere, mem, read-only commands, the web), nothing
+  stays, and the agent reads on as if you had not asked. This needs work
+  in hand to be beside: a todo the agent stands in, or another message of
+  yours that is still open. And an errand that edits a file the session
+  had already read or written, or runs a command that names one, is no
+  side request: that file is the work's. Nor is an exchange of more than
+  6,000 characters of words ever taken whole: the checks read every word
+  of what they let go, and no more than that many. (Its tool calls can
+  still leave, as below.)
+- **About the work, and answered: popped with its answer.** Also any
+  question with no work in hand. Your words and all the agent said stay,
+  and its tool calls leave with what they returned, with a line that says
+  so. This is only for an exchange whose calls all looked, and returned
+  enough to be worth taking (4,000 bytes): one whose calls did more, and
+  which is not beside the work, is work, and stays whole.
+- **All of it is needed.** The agent went on with the work in the
+  exchange, or you had it read something to use later: nothing leaves.
+
+Other work you ask for while the agent stands in a todo is not such an
+exchange: the agent enters it as a todo of its own and does it first, and
+leaving that todo is what takes it out of the view. An exchange is what is
+left: a question, which needs no todo, and an errand the agent did without
+entering one.
+
+The exchange stays whole while you go on with it, and is popped before
+your next message that leaves it, which a second check tells from one
+that asks more ("go on", with work in hand, leaves it), and before any
+work the agent starts by itself. If the work went on by itself while you
+read the answer to a side question, and your next message seems to go on
+with that question (typed while the agent works, too), the agent is
+given the words of that exchange again. The files read in what left are
+read again before they are changed. You are told in a line what left, you
+still see all of it, and the session's file
+keeps it. A doubt of either check leaves more in the view, and so do a
+`!command` you run after it, a skill, a question the agent put to you in
+it, a call you refused, and a command it started in the background.
+`/btw` asks a side question
 that never enters the conversation at all.
 
 The same check reads the agent's reply. The agent stops when its reply

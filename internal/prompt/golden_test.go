@@ -509,22 +509,42 @@ func goldenFiles() []goldenFile {
 		},
 		{
 			file:  "aside",
-			texts: []string{textAsideCheck, textAsideRequest, textAsideNext, textAsideNextRequest},
+			texts: []string{textAsideCheck, textAsideRequest, textAsideNext, textAsideNextRequest, textAsideLeft, textAnsweredLeft, textAsideBack},
 			cases: func(s *Set) []goldenCase {
 				in := AsideInput{
-					Stack:    goldenStack,
-					Open:     goldenAsks[1:],
-					Asked:    []string{"by the way, what is the tallest mountain\nin Africa?"},
-					Answered: "Kilimanjaro, in Tanzania:\n5,895 metres.",
-					Looked:   []string{"Read: notes/mountains.md", "gnovm_run: mem: mem.Find(\"mountain\")"},
-					Next:     "ok, back to the test",
+					Stack: goldenStack,
+					Open:  goldenAsks[1:],
+					Parts: []AsidePart{{
+						Asked: []string{"by the way, what is the tallest mountain\nin Africa?"},
+						Said:  "Kilimanjaro, in Tanzania:\n5,895 metres.",
+					}},
+					Looked: []string{"Read: notes/mountains.md", "gnovm_run: mem: mem.Find(\"mountain\")"},
+					Did:    []string{"Write: {\"file_path\":\"notes/seen.md\"}"},
+					Next:   "ok, back to the test",
 				}
 				check, next := s.AsideCheck(in), s.AsideNext(in)
+				root := s.AsideCheck(AsideInput{Parts: in.Parts, Looked: in.Looked[:1]})
+				// An exchange of two turns, shown whole and turn by turn.
+				two := AsideInput{Stack: goldenStack, Parts: append(slices.Clone(in.Parts), AsidePart{
+					Asked: []string{"and in feet?"}, Said: "Let me work it out.\n19,341 feet.",
+				}), Next: "and the second tallest?"}
 				return []goldenCase{
-					{"is an exchange beside the work: the instructions", check.System},
+					{"is an exchange beside the work, and are its calls needed later: the instructions", check.System},
 					{"what that request shows", check.Prompt},
-					{"does the next message leave the side question: the instructions", next.System},
+					{"with no work in hand, and nothing changed", root.Prompt},
+					{"does the next message leave the exchange: the instructions", next.System},
 					{"what that request shows", next.Prompt},
+					{"an exchange of two turns: what its check is shown", s.AsideCheck(two).Prompt},
+					{"and what the check of the next message is shown", s.AsideNext(two).Prompt},
+					{"the line an aside that changed something leaves", s.AsideLeft(AsideLeft{
+						Asked: "add milk to the list", Files: []string{"notes/list.md", "notes/list.md"},
+						Changes: []string{"Fact `port`"}, Did: []string{"Bash: cd ~/notes && git commit -am milk", "b", "c (failed)", "d", "e"}, More: 3, Cwd: "/home/u/notes", Reads: true,
+					})},
+					{"with one file and nothing else, and a quotation in what was asked", s.AsideLeft(AsideLeft{Asked: "add \"milk\" to the list", Files: []string{"notes/list.md"}})},
+					{"the line an answered exchange leaves", s.AnsweredLeft(map[string]int{"Read": 4, "Bash": 3}, true)},
+					{"with one call, and no read forgotten", s.AnsweredLeft(map[string]int{"Grep": 1}, false)},
+					{"a side question given back, with the message that goes on with it", s.AsideBack(in.Parts)},
+					{"one of two turns given back", s.AsideBack(two.Parts)},
 				}
 			},
 		},

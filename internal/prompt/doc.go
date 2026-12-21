@@ -519,16 +519,32 @@
 //     the last reply says that work goes on which nothing is doing: it is
 //     shown what runs beside the conversation, and "goes_on" holds the
 //     reply's own words, which the code looks for in the reply.
-//   - aside-check and aside-check-request (AsideCheck) ask, as a turn of
-//     words alone ends in the middle of other work, whether what the
-//     person typed and the answer to it are beside that work: a side
-//     question, which leaves the model's view once the work goes on.
-//     aside-next and aside-next-request (AsideNext) ask, of the message
-//     the person types next, whether it goes on with that question or
-//     leaves it. Each answer is one line of JSON with one word the
-//     code reads, and each text says which way a doubt falls: not
-//     beside the work, and going on with the question, so that a doubt
-//     never takes anything out of the view.
+//   - aside-check and aside-check-request (AsideCheck) ask two things, as
+//     a turn that closed what the person typed ends. Is the exchange
+//     beside the work in hand (a side question or an errand, which
+//     leaves the model's view whole once the work goes on)? And is what
+//     its tool calls returned needed later, beyond what the answer says
+//     (when it is not, and the calls only looked, the exchange is
+//     popped with its answer: the calls leave, the words stay)?
+//     aside-next and aside-next-request (AsideNext) ask, of the
+//     message the person types next, whether it goes on with that
+//     exchange or leaves it. Both are shown the exchange turn by turn,
+//     and whole when all its words are within what a check reads
+//     (AsideInput.Whole): the caller cuts no exchange whole that a
+//     check read in part. Each answer is one line of JSON with words
+//     the code reads. Two of the three questions say which way a doubt
+//     falls: to not beside the work, and to going on with the
+//     exchange, so that such a doubt takes nothing out of the view.
+//     The third, whether the calls are needed, names its two cases,
+//     and else the answer is enough: a miss costs a file read again.
+//     aside-left (AsideLeft) is the line that stands where an
+//     exchange beside the work was, when it changed something: what
+//     was asked and what was changed. answered-left (AnsweredLeft)
+//     is the line after an exchange that was popped with its answer:
+//     that its tool calls were removed, and that all that was said
+//     stays. aside-back (AsideBack) gives the model a side question
+//     again that gnosh's own prompt had taken out of its view, with
+//     the message of the person's that goes on with it.
 //   - relook and relook-request (Relook) ask, once, as a newer gnosh
 //     opens a session, which of the person's messages that an older
 //     gnosh's check closed orders the agent to keep working with no

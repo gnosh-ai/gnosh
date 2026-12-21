@@ -80,9 +80,13 @@
 // make room: "anchor" is the reply whose round stays in front of the cut,
 // "until" the reply the cut ends before, and "frame" the frame whose start
 // was cut (absent for the rounds before the first frame). An aside records
-// that something the person typed beside the work, and the answer to it,
-// left the view as the work went on: "anchor" is the entry its cut begins
-// at, of any kind, and "label" the person's first words. A move records
+// that something the person typed beside the work, and all that answered
+// it, left the view as the work went on, and an answered exchange that the
+// tool calls of an exchange left it, with what they returned, its words
+// staying: of either, "anchor" is
+// the entry its cut begins at, of any kind, "label" the person's first
+// words, and "result" the hidden line the view shows where the entry
+// stands, when it has one. A move records
 // that a frame has a new id, since its todo was moved with the todos under
 // it: "frame" is the id it had and "to" the one it has; the frames of the
 // session's stack that are that one, or under it, go by the new id from
@@ -238,17 +242,27 @@
 // their entries; Cut.Mark gives the marker the frame rule's own text
 // writes for it, which names a tool call of each.
 //
-// An aside (frames.md section 16) is a cut of a third kind, which this
-// package only applies: the caller decides what is one, and appends
-// AsideEntry before the prompt that follows it. It takes every row from the
-// first row of the entry it names up to its own place in the file (or up to
-// an entry it names as its end), spares nothing, adds no line to any
-// answer, and is on no stack. One whose bounds are not in the conversation
-// takes nothing. Preview says what one would take before it is appended.
+// An aside and an answered exchange (frames.md section 16) are cuts of a
+// third kind, which this package only applies: the caller decides what is
+// one, and appends AsideEntry or AnsweredEntry before the prompt that
+// follows it. Either has as its range every row from the first row of the
+// entry it names up to its own place in the file (or up to an entry it
+// names as its end), adds no line to any answer, and is on no stack. An
+// aside spares nothing of its range. An answered exchange takes the calls
+// alone: every prompt row stays, and so does all the model said: of every
+// reply its text, with the calls and the reasoning taken out of it (the
+// one place where the view sends part of a row); a reply that said
+// nothing goes, and every result row. The entry's Result, when it has
+// one, is shown as a hidden prompt row where the entry stands: a row like
+// any other, which a later pop or
+// slide takes, and which no pop spares as a prompt of its own turn. One
+// whose bounds are not in the conversation takes nothing and shows no
+// result. Preview says what one would take before it is appended.
 //
 // 5. Repair. Whatever the steps above left is made into a conversation
 // any provider accepts: it starts with a user message; neighbours of the
-// same role are joined in order; every tool call has exactly one result
+// same role are joined in order (two replies' words with a blank line
+// between them); every tool call has exactly one result
 // in the user message after it (a missing one is filled with a result
 // that says the call was interrupted, a result that answers nothing is
 // dropped); tool results come first in their message; and nothing is

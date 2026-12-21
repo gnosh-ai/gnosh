@@ -205,11 +205,15 @@ type Engine struct {
 	// no allow rule counts, and gnosh's own folders (ownReads, the session's
 	// own among them) are working ones.
 	noAllow, ownDirs bool
-	links            *sync.Map // a folder's links, looked up once (block.go linked)
-	layers           []*layer
-	session          *layer
-	saved            *layer
-	notes            []string
+	// anyRead is set on the view Looks asks a second time, about a command:
+	// every folder counts as one that may be read, so that what is left of
+	// the answer is whether the command only reads, wherever.
+	anyRead bool
+	links   *sync.Map // a folder's links, looked up once (block.go linked)
+	layers  []*layer
+	session *layer
+	saved   *layer
+	notes   []string
 }
 
 // RuleError is a rule that cannot be applied. It names the rule and where

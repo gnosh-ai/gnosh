@@ -451,7 +451,7 @@ func TestPauseThenSideQuestionThenGoOnAtThePersonsScreen(t *testing.T) {
 	w.script.onSide = func(kind string, r apptest.Request) *apptest.Reply {
 		switch kind {
 		case sideAside:
-			return &apptest.Reply{Text: `{"beside": true, "why": "it is about a mountain"}`}
+			return &apptest.Reply{Text: needsJSON(needsNothing)}
 		case sideNext:
 			return &apptest.Reply{Text: `{"goes_on": false}`}
 		case sideAsks:
@@ -493,7 +493,7 @@ func TestPauseThenSideQuestionThenGoOnAtThePersonsScreen(t *testing.T) {
 	s.see("Kilimanjaro.")
 	s.see("-- done in ")
 	s.typeLine(holdResume)
-	s.see("Your side question \"" + holdQuestion + "\" and its answer left the model's context as the work goes on")
+	s.see("Your side question \"" + holdQuestion + "\" and its answer left the model's context as the conversation goes on")
 	s.see("The notes are written.")
 	s.see("-- done in ")
 	s.typeLine("/exit")

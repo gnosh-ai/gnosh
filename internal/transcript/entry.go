@@ -77,13 +77,25 @@ const (
 	// the todos under it. The frames of the session's stack that are that
 	// one, or under it, go by the new id from there on; nothing is cut.
 	OpMove FrameOp = "move"
-	// OpAside records that a stretch of the conversation beside the work
-	// left the view as the work went on: a question the person typed in
-	// the middle of other work, and the answer to it. It is on no stack,
-	// has no result, and leaves no note: the view reads as it did before
-	// the question.
+	// OpAside records that an exchange beside the work left the view as the
+	// work went on: something the person typed in the middle of other work,
+	// and all that answered it. It is on no stack. With no Result it leaves
+	// no trace: the view reads as it did before the person's words. Its
+	// Result, when it has one, is a hidden line the view shows where the
+	// exchange was: what the exchange changed.
 	OpAside FrameOp = "aside"
+	// OpAnswered records that the tool calls of an exchange left the view
+	// once it was answered and the conversation went on to something
+	// else, with what they returned. What the person typed, what the
+	// harness told with it and all the model said stay (of each reply its
+	// text): the exchange was popped with its answer.
+	// It is on no stack, and its Result is shown as an aside's is.
+	OpAnswered FrameOp = "answered"
 )
+
+// exchange reports whether op is one of the two cuts the harness makes by
+// itself around what the person typed: an aside, or an answered exchange.
+func (op FrameOp) exchange() bool { return op == OpAside || op == OpAnswered }
 
 // Entry is one line of a session file. The first seven fields are on every
 // entry; which of the others are set depends on Type. Fields this version
@@ -130,8 +142,9 @@ type Entry struct {
 	To string
 
 	// Op, Frame, Label, Result and ToolUseID describe a frame entry: what
-	// happened, the frame's id, its title, a pop's result, and the id of
-	// the tool call that caused a push or a pop.
+	// happened, the frame's id, its title, a pop's result (of an aside or
+	// an answered exchange: the hidden line the view shows in its place),
+	// and the id of the tool call that caused a push or a pop.
 	Op        FrameOp
 	Frame     string
 	Label     string
@@ -139,9 +152,10 @@ type Entry struct {
 	ToolUseID string
 	// Anchor and Until bound a slide: the UUID of the assistant entry whose
 	// round stays in front of the cut, and the UUID of the assistant entry
-	// the cut ends before. Of an aside, Anchor is the UUID of the entry its
-	// cut begins at, that entry included, and Until the UUID of the entry
-	// it ends before; with no Until it ends at the aside entry itself.
+	// the cut ends before. Of an aside or an answered exchange, Anchor is
+	// the UUID of the entry its cut begins at, that entry included, and
+	// Until the UUID of the entry it ends before; with no Until it ends at
+	// the frame entry itself.
 	Anchor string
 	Until  string
 
@@ -227,8 +241,19 @@ func MoveEntry(old, now, toolUseID string) Entry {
 // AsideEntry makes the frame entry that takes an aside out of the view:
 // every row from the first row of the entry from, up to this entry's own
 // place in the file. label is the aside's first words, for the person.
+// The caller sets Result to leave a line where the aside was.
 func AsideEntry(from, label string) Entry {
 	return Entry{Type: TypeFrame, Op: OpAside, Anchor: from, Label: label}
+}
+
+// AnsweredEntry makes the frame entry that takes the tool calls of an
+// answered exchange out of the view, with what they returned: of the rows
+// from the first row of the entry from, up to this entry's own place in
+// the file, every result, and of every reply all but what it said. label
+// is the exchange's first words, for the person. The
+// caller sets Result to leave a line after the exchange.
+func AnsweredEntry(from, label string) Entry {
+	return Entry{Type: TypeFrame, Op: OpAnswered, Anchor: from, Label: label}
 }
 
 // MovedID is a frame's id after the todo old, with the todos under it, was

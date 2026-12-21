@@ -1390,6 +1390,9 @@ func (e *Engine) readable(p string) bool {
 	if netWhy(p, false) != "" {
 		return false
 	}
+	if e.anyRead {
+		return true
+	}
 	check := func(p string) bool {
 		for _, d := range e.workDirs() {
 			if inside(d, p) {

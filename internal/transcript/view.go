@@ -106,9 +106,10 @@ type Frame struct {
 	TotalAtPush int
 }
 
-// Cut is one pop, slide or aside and what it took out of the view.
+// Cut is one pop, slide, aside or answered exchange and what it took out
+// of the view.
 type Cut struct {
-	// Kind is OpPop, OpSlide or OpAside.
+	// Kind is OpPop, OpSlide, OpAside or OpAnswered.
 	Kind FrameOp
 	// Frame, Label and Result are the frame's id and title and the pop's
 	// result. A slide of the rounds before the first frame has no Frame.
@@ -165,8 +166,14 @@ type Cut struct {
 	// Live is true for a slide whose frame (Frame, or Before) is still on
 	// the stack as the same frame: it was not popped since.
 	Live bool
-	// Anchor is, for an aside, the UUID of the entry its cut begins at.
+	// Anchor is, for an aside or an answered exchange, the UUID of the
+	// entry its cut begins at.
 	Anchor string
+	// Kept counts, for an answered exchange, the messages of its range
+	// that stayed in the view because it keeps them: what the person
+	// typed, what the harness told with it, and the replies that called no
+	// tool.
+	Kept int
 	// Reason says why the cut took nothing, when it took nothing.
 	Reason string
 
@@ -202,8 +209,9 @@ func (c Cut) EditedPaths(tools ...string) []string {
 
 // Mark returns the marker the frame rule gives the entries this cut
 // removed (spec/gnosh/frames.md sections 11 and 8.6): the frame's id for a
-// pop, "slide:<frame>:<push call id>:<pop call id>" for a slide, and
-// "aside:<the entry it begins at>" for an aside. Where
+// pop, "slide:<frame>:<push call id>:<pop call id>" for a slide,
+// "aside:<the entry it begins at>" for an aside and
+// "answered:<the entry it begins at>" for an answered exchange. Where
 // two cuts hold an entry, the one made last gives it its marker.
 func (c Cut) Mark() string {
 	switch c.Kind {
@@ -211,6 +219,8 @@ func (c Cut) Mark() string {
 		return "slide:" + c.Frame + ":" + c.PushCall + ":" + c.PopCall
 	case OpAside:
 		return "aside:" + c.Anchor
+	case OpAnswered:
+		return "answered:" + c.Anchor
 	}
 	return c.Frame
 }
@@ -351,7 +361,7 @@ func Preview(entries, next []Entry, opts ViewOptions) ([]Cut, []Frame) {
 	var cuts []Cut
 	for i := range next {
 		e := &all[len(entries)+i]
-		if e.Type != TypeFrame || e.Op != OpPop && e.Op != OpSlide && e.Op != OpAside {
+		if e.Type != TypeFrame || e.Op != OpPop && e.Op != OpSlide && !e.Op.exchange() {
 			continue
 		}
 		if k, ok := made[len(entries)+i]; ok && k >= 0 {
@@ -492,6 +502,7 @@ type row struct {
 	ent    int          // the entry it came from: an index into entries
 	blocks []core.Block // the row's blocks; never modified
 	hidden bool         // a prompt row the person did not type
+	left   bool         // a prompt row that is what an aside or an answered exchange left behind
 	calls  int          // an assistant row's tool calls
 	ended  bool         // an assistant row whose reply was cancelled or failed
 }
@@ -533,6 +544,9 @@ type conv struct {
 	tokens  []int          // per row, by est; -1 until asked for
 	removed []bool         // per row: a cut took it out of the view
 	notes   map[int][]note // per result row: the lines added to its answers
+	// said holds, for each reply of an answered exchange that called a
+	// tool, what is left of it in the view: the words it said.
+	said map[int][]core.Block
 
 	// The walk over the frame entries keeps two tables of the assistant
 	// rows it has passed: the latest row that holds each tool call id, and
@@ -583,10 +597,11 @@ func newConv(entries []Entry, opts ViewOptions, info *ViewInfo) *conv {
 		break
 	}
 
-	// An aside names the entries that bound its cut, which are of any kind:
-	// their places among the rows are noted as the rows are laid out.
+	// An aside, or an answered exchange, names the entries that bound its
+	// cut, which are of any kind: their places among the rows are noted as
+	// the rows are laid out.
 	for _, i := range alive {
-		if e := &entries[i]; e.Type == TypeFrame && e.Op == OpAside {
+		if e := &entries[i]; e.Type == TypeFrame && e.Op.exchange() {
 			if c.bounds == nil {
 				c.bounds = map[string]int{}
 			}
@@ -634,6 +649,14 @@ func newConv(entries []Entry, opts ViewOptions, info *ViewInfo) *conv {
 			c.events = append(c.events, event{at: len(c.rows), ent: i, total: total})
 			if e.Op == OpSlide && c.byUUID == nil {
 				c.byUUID = map[string]int{}
+			}
+			if e.Op.exchange() && e.Result != "" {
+				// What an aside or an answered exchange left behind: a
+				// hidden line of the harness's, where the frame entry
+				// stands. It is a row like any other from here on (a pop
+				// or a slide around it takes it), and it is shown only
+				// when the cut's bounds are in the conversation (apply).
+				c.rows = append(c.rows, row{kind: rowPrompt, ent: i, blocks: []core.Block{core.Text(e.Result)}, hidden: true, left: true})
 			}
 		case TypeUsage:
 			total = e.Usage.PromptTokens() + e.Usage.OutputTokens
@@ -772,7 +795,11 @@ func (c *conv) pieces() []piece {
 			continue
 		}
 		row := &c.rows[r]
-		out = append(out, piece{role: row.role(), blocks: c.withNotes(r), src: []int{row.ent}})
+		blocks := c.withNotes(r)
+		if said, ok := c.said[r]; ok {
+			blocks = said
+		}
+		out = append(out, piece{role: row.role(), blocks: blocks, src: []int{row.ent}})
 	}
 	return out
 }

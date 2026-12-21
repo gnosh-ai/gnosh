@@ -1777,6 +1777,40 @@ answers view's mid-turn prompt mended; the click built as a link to a page
 the deliverables' server keeps, and set aside once its review found it
 opens a port the safety rules open only for a delivery; and the tests.
 
+On 20 December 2026, of the two cases that Claude's report of the change to
+side questions (item 473) named, in which one "still stays in the context" (an
+answer that ran something not read-only or read outside the session's
+folders; nothing open in the chat), which he quoted back:
+
+> are you sure this is right/enough? sometimes writes (not read-only) can still be safe, or reads outside the session's folders too. think it through, and come up with a complete solution. and still can't it be in its own frame and popped with an answer? keep reviewing until convergence.
+
+Set: what a person types is a frame of its own, popped with its answer, and
+a side errand may change things (`spec/DECISIONS.md` item 475). His: that a
+write can be safe and a read outside the session's folders is a read; that
+an exchange can be in its own frame and popped with an answer, where the
+day's rule knew only gone whole or there whole; and that the review goes on
+until it finds nothing more. Claude's own: the rule that follows. An errand
+beside the work goes whole and leaves one line that names what it did; an
+exchange the work needs the words of is popped with its answer, its tool
+calls gone and every word of the person's and the agent's kept, which is
+only for calls that looked, so that a judge's mistake costs a read; with no
+work in hand the words always stay and the looking-up still goes, above a
+size that makes it worth a check. Which calls only looked is the permission
+gate's finding, asked anew with every folder one that may be read; which
+calls rule an exchange out (a todo entered or left, a question to him, a
+call refused, something started that goes on); that an errand may not edit
+a file the session already knew. The check's second question, and that an
+aside needs both answers plain; that both checks read all of an exchange
+before it is cut whole, so that one of more words than a check reads is no
+aside; the second check's knowledge of the work in hand, so that "go on"
+leaves a side question; giving a side question back, whole, when the work
+went on by itself and his next message goes on with it. In
+the session's file, the new entry `op: "answered"`, a cut's result shown as
+a row, and of a reply that called a tool its words kept. The lines he is
+told, the lines the model reads, their wording and its trials on invented
+exchanges; what the reviewers of each round found and had closed; and the
+tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

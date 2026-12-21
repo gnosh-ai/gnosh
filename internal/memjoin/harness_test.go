@@ -340,7 +340,7 @@ func (s *script) respond(n int, r apptest.Request) *apptest.Reply {
 	case sideAside:
 		// An exchange of words is about the work unless a test says
 		// otherwise: nothing leaves the model's view.
-		return &apptest.Reply{Text: `{"beside": false, "why": "it is about the work"}`}
+		return &apptest.Reply{Text: needsJSON(needsAll)}
 	case sideNext:
 		return &apptest.Reply{Text: `{"goes_on": true}`}
 	case sideTitle:
@@ -457,6 +457,15 @@ func conversation(r apptest.Request) string {
 			fmt.Fprintf(&b, " [answers %s]", m.id)
 		}
 		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+// wholeOf lays a request's messages out in full, each after its role.
+func wholeOf(r apptest.Request) string {
+	var b strings.Builder
+	for _, m := range messagesOf(r) {
+		b.WriteString(m.role + ": " + m.text + "\n")
 	}
 	return b.String()
 }

@@ -157,8 +157,12 @@ func (c *conv) promptRow(uuid string) int {
 }
 
 // round reports whether row r is a reply with a tool call that the model
-// still has: the start of a round.
+// still has: the start of a round. (A reply of an answered exchange,
+// whose calls were taken out of it, is none: it is words.)
 func (c *conv) round(r int) bool {
+	if _, words := c.said[r]; words {
+		return false
+	}
 	return c.present(r) && c.rows[r].kind == rowAssistant && c.rows[r].calls > 0
 }
 

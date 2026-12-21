@@ -193,10 +193,11 @@ func (j *join) shown(path, cwd string) string {
 }
 
 // memCode returns the code of a gnovm_run call on mem, and whether the
-// call was one.
+// call was one: it named mem, or named no VM and its code calls mem,
+// which the tool runs on mem (gnovmtools.RunParams.OnMem).
 func memCode(input json.RawMessage) (string, bool) {
 	var p gnovmtools.RunParams
-	if json.Unmarshal(input, &p) != nil || strings.TrimSpace(p.Name) != gnovm.MemVM {
+	if json.Unmarshal(input, &p) != nil || !p.OnMem() {
 		return "", false
 	}
 	return p.Code, true

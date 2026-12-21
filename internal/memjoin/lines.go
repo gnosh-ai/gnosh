@@ -102,7 +102,11 @@ func (j *join) promptLines(ctx context.Context, info agent.LineInfo) ([]agent.Pa
 	// A side question that is still in the model's view leaves it when the
 	// work goes on (aside.go): now, before anything of this prompt is
 	// stored, so that the cut takes the end of the conversation.
-	j.asideAtPrompt(ctx, info)
+	if back := j.asideAtPrompt(ctx, info); back != "" {
+		// (A side question the work's going on had taken out of the view,
+		// which this message goes on with: the model is given it again.)
+		parts = append(parts, agent.Part{Source: srcAsideBack, Text: back})
+	}
 	// A turn something the session started woke is kept to the work it was
 	// started in (wakes.go): its prompt says which, first.
 	wake := ""

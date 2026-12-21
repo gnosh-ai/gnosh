@@ -251,8 +251,16 @@ var budgets = map[string]int{
 	// could have gone. A wording without the last clauses let a cause the
 	// agent found in a log pass as a report, four times of four; one that
 	// spoke of what the agent "found out by looking" kept nearly every
-	// status question.)
-	textAsideCheck: 216,
+	// status question. Grew again that day, item 475, by a second
+	// question: is what the agent's tool calls returned needed later,
+	// beyond what its answer says? A plain no lets an exchange be popped
+	// with its answer. Asked instead for one word of three (nothing,
+	// words, all), a small model kept the words of nearly every question
+	// about how the work stands, and with a first wording of that the
+	// calls of nearly every question about the work. Of 89 invented
+	// exchanges, each twice, it called none beside the work that the
+	// work needed, in any of the four wordings tried.)
+	textAsideCheck: 310,
 	// (Sent with every look, on the side requests' own slot, where a
 	// server that keeps it reads it once. Grew by the session that only
 	// waits: 8 December 2026. On 13 December its own "next" gave way to

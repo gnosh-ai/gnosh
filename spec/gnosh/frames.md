@@ -3,7 +3,8 @@
 What this file is: the precise rule for what goes into each request once the
 model works in frames. Where a frame begins and ends, what a pop removes and
 what replaces it, nested frames, the slide when one frame outgrows the
-window, asides, the token accounting, summaries, sub-agents, resumed sessions,
+window, the exchanges the harness pops by itself (asides and answered
+exchanges), the token accounting, summaries, sub-agents, resumed sessions,
 peers, the provider's prompt cache, and every edge case the design reviews
 and QA runs settled. With worked examples and the measured numbers.
 
@@ -1059,10 +1060,13 @@ mem.Pop("README.md fully renamed klash→gnosh (title, prose, build/usage snippe
 18. The note is the same in the pop's turn, later turns and a summary.
 19. Frame events survive Esc and a lost reply.
 20. An aside (section 16): at the end of the conversation it leaves the
-    list as it was before it; inside a frame, before a frame's pop, behind
-    a summary, after a rewind that took its start, under the session a
-    branch came from; an exchange that is none (a tool call, a message
-    not answered, no work in hand, a check that does not say so) stays.
+    list as it was before it, or one line when it changed something;
+    inside a frame, before a frame's pop, behind a summary, after a
+    rewind that took its start, under the session a branch came from.
+    An answered exchange: its calls go and its words stay, with a line
+    after them, which a later pop takes with the rest. An exchange that
+    is none (a message not closed, a call that rules one out, all of it
+    needed, a check that does not say less) stays.
 
 **Known and left** (each minor unless said):
 
@@ -1115,195 +1119,465 @@ refusing a Next with nothing to enter; one push or pop per input.
 
 ---
 
-## 16. Asides: a side question leaves the view when the work goes on
+## 16. Exchanges: what a person types is a frame of its own
 
-Added 2026-12-19 (DECISIONS 465). Jae: "when i ask irrelevant questions,
-shouldn't that be in a new frame context that gets popped (with no result)
-at least when i continue with the previous task? or is there a better way
-to clear that from context?"
+Added 2026-12-19 (DECISIONS 465) as the aside; made general 2026-12-20
+(DECISIONS 473, 475). Jae: "when i ask irrelevant questions, shouldn't that
+be in a new frame context that gets popped (with no result) at least when i
+continue with the previous task? or is there a better way to clear that
+from context?" And, of the first rule, under which such a question stayed
+when its answer took a call that did more than read: "sometimes writes (not
+read-only) can still be safe, or reads outside the session's folders too.
+think it through, and come up with a complete solution. and still can't it
+be in its own frame and popped with an answer?"
 
 ### 16.1 What it is
 
-An **aside** is a stretch of the conversation beside the work: something the
-person typed in the middle of other work, which has nothing to do with that
-work, and the answer to it. It is a frame the harness opens and closes by
-itself, with three differences from a todo's: it is on no stack, in mem or
-in the session; it has no result; and its cut leaves nothing behind, no note
-and no receipt. After the cut the model's list reads as it did before the
-person's words, and the model is told nothing.
+An **exchange** is a message the person typed that began a turn, and all
+the session did and said until that turn ended **with the message closed**:
+answered, or done. It is a frame the harness opens and closes by itself. It
+is on no stack, in mem or in the session, and the model is told nothing of
+it until it is popped.
+
+It is popped **when the conversation goes on to something else** (16.3).
+What the pop leaves is the frame's result, and there are two kinds:
+
+- An **aside** is an exchange **beside the work in hand**: a side question,
+  or an errand that has nothing to do with the work. Nothing in it is
+  needed later, so **all of it goes**: what the person typed, the calls
+  and what they returned, the answers. If its calls **did more than look**,
+  one hidden line stands where it was and names what (16.5); one that only
+  looked leaves nothing, and the model's list reads as it did before the
+  person's words.
+- An **answered exchange** is one the work needs **the words of, and no
+  more**: it is popped with its answer. Its **calls go**, with what they
+  returned, and **its words stay**: what the person typed, what the
+  harness told with it, and all the model said (of each reply its text:
+  its reasoning goes with its calls). One hidden line after them
+  says so (16.5).
+
+An exchange of which **all is needed** (the agent went on with the work in
+it, or read what it is to know from now on) is not popped: its rows stay
+until the frame around them is popped, as before.
+
+Other work the person asks for while the model stands in a todo is the
+model's to enter as a todo of its own (section 7; DECISIONS 474), and then
+that todo's pop does the cutting: a call that enters a todo rules an
+exchange out (16.2). An exchange is what is left to the harness when the
+model entered none: a question, which needs no todo; an errand at the root
+beside a message that is still open; and a model that did the work
+without entering anything.
 
 `/btw` already keeps a side question out of the conversation. It needs the
 person to think of it before they type, takes one question, and gives the
-model no tool. An aside is the same wish for a message typed as any other.
+model no tool.
 
-### 16.2 When an exchange is an aside
+### 16.2 When a turn is an exchange, and of which kind
 
 As a turn would end, after the check of the person's messages
-(`mem.md`, the asks), all of this must hold:
+(`mem.md`, the asks):
 
 1. The turn was **begun by a prompt the person typed**, and it ends there,
    as turns do (not stopped, failed or halted).
-2. **Every tool call in it only looked** (2026-12-20, DECISIONS 473; until
-   then no tool might be called at all). A call only looked when it
-   changed nothing, so that the work knows as much of the world after it
-   as before: a file read, a search, a command the permission engine
-   finds read-only that reaches nothing on the network, as the gate
-   judged the call when it let it run, and that did not move the shell
-   to another folder; and a call on mem or on a machine
-   of which nothing was kept, which moved no frame and started no
-   machine over. An edit, a fetch,
-   a sub-agent, a command that may change something, a call that failed
-   on mem, was refused or was stopped, a question put to the person
-   (their answer is theirs), a list of the session's own tools or
-   servers (a later call may need it), and a call of a tool the harness
-   knows nothing of did not. A model that is told to look into mem
-   before it answers calls a tool for nearly every question.
-3. The model was put nothing in it but the person's own prompts, the lines
-   that go with every typed prompt (the mem line, the frame line, what mem
-   recalls for the prompt) and its replies. A hidden line told once (a
-   message from another machine, a changed setting, what mem changed
-   elsewhere, a send-back) would leave with the aside, so a turn that holds
-   one is none.
-4. The check found **every message of the turn answered** (it asked for
-   nothing to be done) and mem closed each as answered, and the check
-   closed no other message of the person's, nor found another one newly
-   waiting on them: a word of theirs that closes another message, or puts
-   one on hold, is about the work.
-5. There is **work in hand**: the session stands in a frame, or another
-   message of the person's is still open. With none, the conversation is
-   the work. (Open todos of the session's list are not counted: a list
-   often holds old ones, and a plain conversation at the root would be
-   taken for talk beside them.)
-6. A side request (`aside-check`), shown the frames of the stack, the
-   other open messages, the exchange (all the agent said in the turn, not
-   its last reply alone) and what the agent looked at to answer it,
-   answers plainly that the exchange is **beside the work**: once
-   answered, there is nothing in it the work needs later. A question
-   about something else is; so is one that only asks how the work or the
-   agent stands (how far, what it is doing, why it is idle), answered
-   with a plain report. Whatever was asked, an instruction, correction,
-   fact or decision about the work is not, nor a question whose answer
-   the work uses, nor one that doubts what the agent is doing, nor an
-   answer that tells of an error, a failure or its cause, or in which
-   the agent decides or promises something about the work. Its
-   instructions say which way a doubt falls: not
-   beside it. An answer that cannot be read is a no, and so is a prompt of
-   the person's already waiting for its turn: it goes out first, and the
-   exchange stays.
+2. The check found **every message of the turn closed**: answered, or done.
+   A message that is still open is work, and its turn is no exchange.
+3. **No call in it rules an exchange out.** One does when no line could
+   stand for what it did: a call on mem that **entered, left or moved a
+   todo** (the model's own frame is then at work, and the stack is not
+   what it was); a call **between the session and the person** (a question
+   put to them, whose answer is theirs; plan mode or a work tree entered or
+   left); a call that was **refused or stopped**; and a call that
+   **started something which goes on after it** (a command in the
+   background, a Monitor, a sub-agent, a scheduled prompt): the exchange
+   is then not over, and its news is heard of again. Nor does the turn
+   hold a summary, or news of the harness's own that came into it while
+   it ran (a background command that ended, a Monitor's lines): what the
+   turn did for that is the work's.
 
-The aside is then **open**: still in the view, and recorded with the session
-(a meta entry, `mem.aside`: the entry of the file it begins at, the person's
-words, the last reply), so that a session started again still closes it.
+Each other call is one of two things, as its result is stored:
 
-### 16.3 When it leaves
+- It **only looked** when it changed nothing, so that the work knows as
+  much of the world after it as before: a file read, a search, a page
+  fetched, a search of the web, a command the permission engine finds
+  read-only **wherever it reads** (the engine is asked with every folder
+  counted as one that may be read: `permission.Look.Reader`), a lookup of
+  the session's own (its servers, its scheduled prompts), a call on mem of
+  which nothing was kept, and a call on mem that kept **thoughts and
+  nothing else** (a thought is what a session writes down to have after a
+  cut). A call is read as it ran: when a hook changed its arguments, by
+  those.
+- It **did more** otherwise: an edit, and an edit that failed (it may have
+  written before it failed); a command the engine does not find read-only,
+  or one that moved the shell to another folder; a call on mem or on a
+  machine of which something was kept, and a call on a machine that
+  failed (a machine may keep what a failed call did); a sub-agent; and a
+  call of a tool the harness knows nothing of (an MCP server's: the
+  harness takes no server's word that its tool only reads). These are
+  counted, and named for the line an aside leaves: the files edited, what
+  was changed in mem (as a pop's receipt names it, section 5), and the
+  others each in short, a failed one marked as failed.
+
+Then the kind:
+
+4. It **can be an aside** when
+   - the model was put nothing in the turn but the person's own prompts,
+     the lines that go with every typed prompt (the mem line, the frame
+     line, what mem recalls for the prompt, a side question given back:
+     16.3), its replies, and its calls with their results. A hidden line
+     told once (a message from another machine, a changed setting, what
+     mem changed elsewhere, a send-back) would leave with the aside, so a
+     turn that holds one is none;
+   - the check closed **no other** message of the person's, nor found
+     another one newly waiting on them: a word of theirs that closes
+     another message, or puts one on hold, is about the work;
+   - **no edit in it touched a file the session had read or written before
+     the exchange began**, and no command in it named one: such a file is
+     the work's, whatever a check says of the exchange. (The harness
+     keeps the files by what the file tools' results named, read again
+     from the session's file when it starts: the file tools' own record
+     forgets what a pop or a slide took. An edit that failed, or whose
+     result names no file, counts as an edit of one of them. A file that
+     only an aside touched is no longer counted once that aside is cut,
+     so that a second errand on it can be a side request again.);
+   - **its checks can read all of it**: all its words, what the person
+     typed and everything the agent said in every turn of it, are within
+     6,000 characters. An aside is cut whole on what its checks answer,
+     and a check shown a part of a longer one would let the rest go
+     unread. (Its calls can still go, as an answered exchange's: then
+     all its words stay.);
+   - there is **work in hand** for it to be beside: the session stands in
+     a frame, or another message of the person's is still open. With
+     none, the conversation is the work, and nothing typed is beside it.
+     (Open todos of the session's list are not counted: a list often holds
+     old ones, and a plain conversation at the root would be taken for
+     talk beside them.)
+5. It **can be an answered exchange** when none of its calls did more than
+   look, and they returned enough to be worth taking: 4,000 bytes. Under
+   that the calls stay, since the check that would take them costs more
+   than they do. (One whose calls did more than look, and which is not
+   beside the work, is work, and stays whole.)
+6. If it can be either, a side request (`aside-check`) is shown the frames
+   of the stack and the other open messages (or that there is no work in
+   hand), the exchange, what the agent looked at, and its other calls,
+   which may have changed something. The exchange is shown turn by turn:
+   what the person typed in each, and all the agent said in it, between
+   its calls and after them, not its last reply alone. Within 6,000
+   characters it is shown whole. Of a longer one, which can only be an
+   answered exchange, the check is shown how it began and where it stood
+   last: three turns at most, 600 characters of each message, and of what
+   the agent said in a turn 1,200, its beginning and its end. It answers
+   two questions:
+   - **Is the exchange beside the work**: once answered, is there nothing
+     in it the work needs later? A question or an errand about something
+     else is; so is a question that only asks how the work or the agent
+     stands (how far, what it is doing, why it is idle), answered with a
+     plain report. Whatever was asked, an instruction, correction, fact or
+     decision the person gives about the work is not, nor a question whose
+     answer the work uses, nor an errand that changes what the work uses,
+     nor a question that doubts the agent got something right, nor an
+     answer that tells of an error, a failure or its cause, or in which
+     the agent asks, decides or promises something about the work. A
+     doubt is a no.
+   - **Is what the agent's tool calls returned needed later**, beyond what
+     its answer says? Only when the agent went on with the work in the
+     exchange, or the person had it read or learn something to use later.
+     Else the answer is enough.
+
+   A plain yes to the first and a plain no to the second, where it can be
+   an aside, make it one; with no call in the turn the second answer is
+   about nothing, and the first alone decides (the calls of an earlier
+   part of the exchange were asked about as it was found). A plain no to
+   the second, where
+   it can be an answered exchange, makes it that. Anything else, an answer
+   that cannot be read among it, leaves the turn no exchange; and so does
+   a prompt of the person's already waiting for its turn: it goes out
+   first.
+
+   (Two questions, and not one word for "nothing, the words, or all of
+   it": asked for one word, a small model kept the words of nearly every
+   question about how the work stands, which the first question alone lets
+   go.)
+
+The exchange is then **open**: still whole in the view, and recorded with
+the session (a meta entry, `mem.aside`: the entry of the file it begins at,
+its turns, the person's words, its kind, its calls and
+what they did, the files they read), so that a session started again still
+pops it. Of an aside the turns are kept whole, since the second check
+reads them again (16.3). Of an exchange too long for that, and of the
+messages the person is told of, how it began and where it stood last are
+kept. One whose calls read more than 400 files is
+let go, since a cut that forgot only some of them would leave the model
+free to change a file from a copy it no longer has.
+
+### 16.3 When it is popped
 
 Before the next prompt **that starts a turn** is stored:
 
-- **A prompt the harness wrote itself** is the work going on: the aside is
-  cut, with nothing asked. Those are the session's own work while the
-  person is away, the next prompt of a `/loop` or a scheduled task, the
-  news of something the session started earlier (a background command, a
-  Monitor, a sub-agent), and the "go on" after the session moved.
+- **A prompt the harness wrote itself** is the work going on: the exchange
+  is popped, with nothing asked. Those are the session's own work while the
+  person is away, a scheduled task's prompt and each later run of a
+  `/loop`, the news of something the session started earlier (a background
+  command, a Monitor, a sub-agent), and the "go on" after the session
+  moved.
 - **A prompt the person typed** is put to a second side request
-  (`aside-next`): does it go on with the side question (asks more about it,
-  answers it, cannot be understood without it), or leave it (goes back to
-  the work, or on to something else)? Only a plain "it does not go on with
-  it" cuts. A doubt, an answer that cannot be read, or no answer in twenty
-  seconds in all leaves the aside where it is.
+  (`aside-next`), which is shown the work in hand, the exchange and the
+  new message: does it go on with the exchange (asks more about it, acts
+  on what it found, cannot be understood without it), or leave it (needs
+  nothing from it, and goes back to other work or on to something else)?
+  The exchange is shown turn by turn, as the session kept it: an aside
+  whole, every question and all the agent said in it, since the message
+  may be about any of it; of a longer exchange, what was kept of it
+  (16.2), in short again when that is still more than 6,000 characters.
+  Of the new message 2,000 characters are shown,
+  its beginning and its end. A message that
+  only sends the agent back to the work in hand ("go on") leaves it;
+  with no work in hand, the same words go on with it. Only a plain "it
+  does not go on with it" pops. A doubt, an answer that cannot be read, or
+  no answer in time (twenty seconds in all; eight for an answered
+  exchange, where a miss only leaves things as they were) leaves the
+  exchange where it is.
 - **A hidden prompt the person caused** (the output of a `!command`, a
-  skill, an MCP prompt, `/review`) may be about the side question as well
-  as not, and no check reads such a prompt: it never cuts.
-- **Several prompts that start a turn together** never cut either: one of
-  them may go on with the side question whatever another does. A turn
-  decides once, at its first prompt. Nor does a prompt that starts a turn
-  **while a message of the person's still waits** in line, or is still
-  being let in: prompts are let in one after the other, so of two sent
-  together the first can start a turn alone, and the message joins that
-  turn or follows it.
-- **A prompt that goes on with it** starts a turn that is part of the aside
-  if it, too, meets every rule of 16.2, rule 6 included: the check is shown
-  the exchange with what the person typed before it in the aside. Any other
-  end of that turn (a tool was called, a message is not answered, the
-  exchange is not plainly beside the work) lets the whole aside go **without
-  a cut**: it has become work, or holds something the work may need, and its
-  rows stay until the frame around them is popped.
+  skill, an MCP prompt, `/review`, the first run of a `/loop`) may be
+  about the exchange as well as not, and no check reads such a prompt: it
+  never pops.
+- **Several prompts that start a turn together** never pop either: one of
+  them may go on with the exchange whatever another does. A turn decides
+  once, at its first prompt. Nor does a prompt that starts a turn **while
+  a message of the person's still waits** in line, or is still being let
+  in: prompts are let in one after the other, so of two sent together the
+  first can start a turn alone, and the message joins that turn or follows
+  it.
+- **A prompt that goes on with it** starts a turn that is part of the
+  exchange if it, too, meets the rules of 16.2: the check is shown the
+  whole exchange, the turns before this one with it. The whole is an aside
+  only if both parts are, and all of it is still within what a check
+  reads; it is an answered exchange if none of its calls, in either part,
+  did more than look. Any other end of that turn (a
+  message is not closed, a call rules an exchange out, all of it is
+  needed) lets the whole exchange go **without a cut**: it has become
+  work, or holds something the work may need, and its rows stay until the
+  frame around them is popped.
 
-A prompt that does not cut leaves the aside to the end of the turn it
-starts, as one that goes on with it: a turn that is not words alone lets
-it go. So does **anything written into the conversation between two
-turns** while an aside is open (the output of a `!command` that the model
-is not asked about, a summary): it stands after the aside, and a cut at
-the next prompt would take it along. In plan mode nothing is asked or
-cut, and an aside open then is let go.
+A prompt that does not pop leaves the exchange to the end of the turn it
+starts, as one that goes on with it. **Anything written into the
+conversation between two turns** while an exchange is open (the output of
+a `!command` that the model is not asked about, a summary) lets it go at
+once, without a cut: it stands after the exchange, and a cut at the next
+prompt would take it along. In plan mode nothing is asked or cut, and an
+exchange open then is let go.
 
-An aside is never cut later than that. A cut made after other rows had
-followed would be a cut in the middle, and everything after it would be
-read again.
+An exchange is never popped later than that. A cut made after other rows
+had followed would be a cut in the middle, and everything after it would
+be read again.
+
+**An aside the harness's own prompt popped may be gone on with all the
+same**: the work went on by itself while the person read the answer, and
+"and in feet?" would reach a model with no trace of the question. So the
+aside is remembered until the person next types a message, whether it
+starts a turn or is typed into one that is running. That message is put
+to the second check, once, shown the aside in short (its answer cuts
+nothing, and one that comes late gives nothing back: eight seconds);
+and on its "it goes on with it", which is also
+what its doubt says, the model is given the words of the aside again,
+turn by turn and whole, in a hidden line with the message that says the
+message *may* go
+on with it (16.5). The turn then counts as going on with the aside: its
+own check is shown the turns the model was given back, before its own,
+and the line is of the aside, so
+that the turn can be an aside again. A message that comes with
+others is not asked about (the next that comes alone is), one typed in
+plan mode drops what was remembered, and nothing is kept of this across
+a restart.
 
 ### 16.4 The cut
 
-One frame entry, `op: "aside"`, with `anchor` the entry the aside begins at
-(the first entry the loop stored of its first turn) and `label` the person's
-first words, cut short. **The range is every row from the first row of the
-anchor entry up to the aside entry itself**: the exchange, and whatever came
-to stand after it. An entry may instead name, as `until`, the entry its range
-ends before. The harness writes the entry before it stores the prompt that
+One frame entry: `op: "aside"` for an aside, `op: "answered"` for an
+answered exchange, with `anchor` the entry the exchange begins at (the
+first entry the loop stored of its first turn), `label` the person's first
+words, cut short, and `result` the line it leaves, or none. **The range is
+every row from the first row of the anchor entry up to the frame entry
+itself.** An entry may instead name, as `until`, the entry its range ends
+before. The harness writes the entry before it stores the prompt that
 follows, so the range is the end of the conversation.
 
 The range is applied as a pop's (section 11: on every request, in every
 summary's input), with these differences:
 
-- **Nothing is spared.** The prompts in it are the aside, and so are its
-  tool calls with what they returned. The files those calls read, a
-  command's as far as the gate could tell among them, are
-  forgotten, as after a pop: one of them is read again before it is
-  changed.
-- **No note.** No answer in front of it is changed.
-- **No stack.** The stack and its slides are as they were.
-- An entry whose anchor (or `until`) is not in the conversation, as after a
-  rewind to before the aside, removes nothing.
+- **Of an aside, nothing is spared.** The prompts in it are the aside, and
+  so are its tool calls with what they returned.
+- **Of an answered exchange, the words are spared**: every prompt row, the
+  person's and the harness's; and of every reply what it said (its
+  text), its tool calls and its reasoning taken out of it. A reply that
+  said nothing goes, and so does every result row. Two replies whose
+  words come to stand next to each other are joined into one message,
+  with a blank line between them. This is the one place where a row is
+  sent in part: the alternative, to let the words of a reply that called
+  a tool go with its calls, loses an answer the model wrote beside a
+  call.
+- **No note** is put on an answer in front of it. What it leaves is its
+  `result`: **a hidden prompt row where the frame entry stands**, after
+  the range. That row is a row like any other from there on: a slide or a
+  later pop that holds it takes it, and a summary reads it. A pop does not
+  spare it as a prompt of its own turn (section 4.2): it is of the
+  exchange, and of no turn.
+- **No stack.** The stack and its slides are as they were. A reply of an
+  answered exchange whose calls were taken out of it is no round for a
+  slide to begin or end at: it is words.
+- An entry whose anchor (or `until`) is not in the conversation, as after
+  a rewind to before the exchange, removes nothing, and its result is not
+  shown.
 - When the range begins behind the summary, the rows that continue the
   summary stay, as for a pop.
 
-The cut is part of what the prompt after it did: a conversation taken back
-to before that prompt (`/rewind`) goes back to before the aside entry too,
-so the aside is in the view again, and open.
+Once the entry is written, the files the calls in the cut read, a
+command's as far as the gate could tell among them, and the files they
+edited are forgotten, as after a pop (section 6): one of them is read
+again before it is changed.
 
-Before it writes the entry, the harness has the rule itself say what the cut
-would take (as for a pop's receipt), and writes none that would take a tool
-call that is not the aside's own, or nothing. It keeps the last entry of
-the aside with the open aside, and makes no cut when anything the model
-reads stands after that entry: a session started again in the middle of
-a turn that went on with the aside has that turn's rows there.
+The cut is part of what the prompt after it did: a conversation taken back
+to before that prompt (`/rewind`) goes back to before the frame entry too,
+so the exchange is whole in the view again, and open, and the line the cut
+left is gone with the entry that held it.
+
+Before it writes the entry, the harness has the rule itself say what the
+cut would take (as for a pop's receipt), and writes none that would take a
+tool call that is not the exchange's own, or nothing. It keeps the last
+entry of the exchange with the open exchange, and makes no cut when
+anything the model reads stands after that entry: a session started again
+in the middle of a turn that went on with the exchange has that turn's rows
+there.
+
+A gnosh older than this rule reads `op: "answered"` as an entry it does not
+know, and cuts nothing for it: the exchange is whole in its view again.
+Nor does it act on what this one keeps of an open exchange: where the
+exchange begins is kept as `at`, and an older gnosh reads `from`, finds
+none, and leaves the exchange where it is. (Left to read it, the gnosh
+of items 465 to 472 would have refused one that holds a tool call; a
+build of item 473 would have cut whole an exchange whose words are to
+stay, or an errand, with no line for what it did.) But its view applies
+an `op: "aside"`
+entry as it finds it, and knows no result: in a session gone back to such
+a gnosh, an aside that left a line is still cut, and its line is not
+shown. (The files it edited are read again before they are changed, as
+after any restart.)
+
+The other way round, an exchange that the session's file holds open as an
+older gnosh noted it (under `from`, and without its turns) is let go by
+this one at its first prompt: it cuts only what it noted itself. The
+person, if they were told it would leave, is told that it stays.
 
 ### 16.5 What is told
 
-The person, as the exchange is found to be an aside: "Side question "…":
-it and its answer leave the model's context when the work goes on." When
-it leaves: "Your side question "…" and its answer left the model's context
-as the work goes on: about N tokens. You still see them, and the session's
-file keeps them." And when an aside they were told of is let go instead:
-"Side question "…" stays in the model's context after all: …", with
-the reason (what came after it is not beside the work, or something
-else was written after it). The model: nothing.
+**The model**, in the hidden row the cut leaves:
 
-mem is not changed by the cut. The person's message was filed there as every
-typed message is, and closed as answered by the check.
+- of an aside that only looked: nothing;
+- of an aside whose calls did more (`aside-left`):
+
+  ```
+  Beside the work, the user asked "add milk to the list" and you saw to it; that exchange was removed from your context. In it you edited notes/list.md. In it you changed mem: Fact `port`. In it you also ran: Bash: cd ~/notes && git commit -am milk. The shell now stands in /home/u/notes. Your reads inside it are forgotten: read a file again before you edit it.
+  ```
+
+  The files are named as a pop's receipt names them, the changes to mem
+  likewise, and the other calls each in short (a command's line, a tool
+  and the file it names, a failed one with "(failed)"); of the last two
+  kinds four are named and the rest counted, and what is over the twelve
+  of each kind the harness keeps by name is counted too ("It did N more
+  things that are not named here."). What the person asked stands in
+  quotation marks, their own made single ones. Where the shell stands is
+  said when a call left it in another folder. The reads sentence is there
+  when a call of the exchange named or read a file;
+- of an answered exchange (`answered-left`):
+
+  ```
+  Removed from your context, now that the exchange above is answered: the 7 tool calls in it (Bash 3, Read 4), which only looked things up, with what they returned. What the user said and what you said stay. Your reads inside it are forgotten: read a file again before you edit it.
+  ```
+
+- with a message that goes on with an aside the harness's own prompt had
+  popped (`aside-back`, a hidden line of that prompt):
+
+  ```
+  Before the work went on, the user and you had this exchange beside it:
+  the user:
+    what is the tallest mountain in Africa?
+  you:
+    Kilimanjaro, at 5,895 metres.
+  It was removed from your context, and the user's message may go on with it.
+  ```
+
+**The person**:
+
+- as an exchange is found to be an aside: "Side question "…": it and its
+  answer leave the model's context once the conversation moves on."; of
+  one whose calls did more than look, "Side request "…": it and what
+  answered it leave the model's context once the conversation moves on;
+  one line will name what it did.";
+- when it leaves: "Your side question "…" and its answer left the model's
+  context as the conversation goes on: about N tokens. You still see
+  them, and the session's file keeps them."; or "Your side request "…"
+  and what answered it left the model's context as the conversation goes
+  on: about N tokens. One line stays there, naming what it did besides
+  looking. …";
+- when an aside they were told of is let go instead: "Side question "…"
+  stays in the model's context after all: …", with the reason (the next
+  turn ran with it still there, and was not found to be a side question
+  itself; something else was written after it; the session's file does
+  not hold it as it was noted; it grew past what a check reads whole;
+  or an older gnosh noted it, and this one cuts only what it noted
+  itself); and when it goes on as an answered
+  exchange: "Side question "…" stays in the model's context after all,
+  with its words: only the tool calls behind it may leave.";
+- of an answered exchange, once, as a pop is told, when its calls leave:
+  "The 7 tool calls behind the answer to "…" left the model's context as
+  the conversation goes on: about N tokens. Your words and the answer stay
+  there. …";
+- when an aside is given back: "Side question "…" had left the model's
+  context when the work went on. Your message seems to go on with it, so
+  the model is given that exchange's words again."
+
+mem is not changed by the cut. The person's message was filed there as
+every typed message is, and closed by the check.
 
 ### 16.6 What it costs, and what it does not cover
 
 - **On the model server** the cut is a pop's: the list is the same up to
-  the aside, so everything read before it is kept, and the next request
-  reads only its own prompt.
-- **One side request** as a turn of words alone ends in the middle of work,
-  after the check of the messages; and **one before the next typed prompt**
-  when an aside is open, which that prompt waits for.
-- A side question whose answer **changed something**, or took a call the
-  harness cannot tell from one that does (a fetch, a sub-agent, a command
-  it does not find read-only, a read outside the session's folders),
-  stays,
-  as before. So does one typed **into a turn that is running**, which is
-  folded into that turn: `/btw` is for those.
-- A weak judge can call a remark the work needed "beside the work". The
-  instructions, the default on doubt and rule 4 stand against it; what the
-  person typed is still in mem, as a closed message, and on their screen.
+  the exchange, so everything read before it is kept. After an aside the
+  next request reads only its own prompt, and the line if the aside left
+  one; after an answered exchange, what the model said in it and the
+  line as well.
+- **One side request** as a turn that closed its message ends, when the
+  turn can be an exchange: with work in hand, as before; with none, only
+  when its calls all looked and returned 4,000 bytes or more. And **one
+  before the next typed prompt** while an exchange is open, or an aside
+  the harness's own prompt popped is remembered, which that prompt waits
+  for.
+- **What stays whole**: an exchange whose calls did more than look and
+  which is not beside the work (it is work); one with no work in hand
+  whose calls did more than look (the conversation is the work); one that
+  edited a file the session had read or written before; one in which a
+  call entered or left a todo, asked the person, started something that
+  goes on, or was refused; one whose calls only looked and returned
+  little, unless it is an aside; one whose words are more than a check
+  reads (6,000 characters), unless its calls go as an answered
+  exchange's; one typed **into a turn that is
+  running**, which is folded into that turn (`/btw` is for those); and
+  every exchange whose check did not answer in time, or not plainly.
+  (A doubt about the first question is a no by the check's own text.
+  The second has no such default: its text names the two cases in which
+  the calls are needed, and else the answer is enough. A miss there
+  costs a file read again; an aside goes only on a plain yes to the
+  first as well.)
+- **What an answered exchange's calls returned is gone.** A file is read
+  again; a command's output is looked up again, where it still can be
+  (a log that has since turned over cannot). The answer is what stays of
+  it.
+- **A call that read what a background command printed** (TaskOutput) is
+  not a look: it takes the output it shows, which a later call does not
+  show again. It is named in an aside's line, and keeps any other
+  exchange whole.
+- A weak judge can call beside the work something the work needed, or find
+  the calls of a turn not needed in which the agent went on with the work.
+  The instructions, the default on doubt, the need for both answers to be
+  plain, and rule 4 stand against the first; what the person typed is
+  still in mem, as a closed message, and on their screen, and what was
+  changed is named in the line. The second costs a file read again: only
+  calls that looked are ever taken from an exchange whose words stay.

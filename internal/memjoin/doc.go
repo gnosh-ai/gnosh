@@ -138,20 +138,29 @@
 // once, as it is opened, and opens again the ones that check names as a
 // standing order that still stands. Nothing else, and in doubt nothing.
 //
-// The person's asides (aside.go, spec/gnosh/frames.md section 16). A turn
-// the person's own message began, which changed nothing (it talked, and
-// at most looked things up) and ends with every
-// message of it answered and work in hand, is put to a side request: is
-// the exchange beside that work? Then it is an aside, open in the view
-// while the person goes on with it, and cut out of it before the next
-// prompt that leaves it: one gnosh wrote itself, always; one the person
-// typed, when a second side request says so. The cut is one frame entry
-// of its own kind (transcript.AsideEntry), appended before the prompt is
-// stored, so it takes the end of the conversation; nothing is put in its
-// place and the model is told nothing. The person is told what left. Any
-// other prompt leaves it uncut (a hidden one the person caused, several
-// that start a turn together), and so does anything written into the
-// conversation between two turns.
+// The person's exchanges (aside.go, spec/gnosh/frames.md section 16). A
+// turn the person's own message began, which ends with every message of
+// it closed (answered, or done) and in which no call rules it out, is a
+// frame of its own. A side request asks what of it is needed later.
+// Nothing: it is an aside, beside the work in hand, and goes whole; if
+// its calls changed something, a line that names what stands where it
+// was. Its words: it is an answered exchange, popped with its answer;
+// its tool calls go (only when every call of it looked, and they
+// returned enough to be worth it) and what the person typed and all the
+// agent said stay, with a line after them. All:
+// it stays. An exchange is open in the view while the person goes on
+// with it, and popped before the next prompt that leaves it: one gnosh
+// wrote itself, always; one the person typed, when a second side request
+// says so. The cut is one frame entry of its own kind
+// (transcript.AsideEntry, AnsweredEntry) with the line it leaves as its
+// result, appended before the prompt is stored, so it takes the end of
+// the conversation. The person is told what left. Any other prompt
+// leaves it uncut (a hidden one the person caused, several that start a
+// turn together), and so does anything written into the conversation
+// between two turns.
+//
+// An aside that gnosh's own prompt popped is given back to the model, with
+// the person's next message, when that message goes on with it.
 //
 // The tool call (IC 3.7, 5.3, 6.2). A gnovm_run call runs alone, with
 // everything before it stored. When mem has kept a call that pushed or
