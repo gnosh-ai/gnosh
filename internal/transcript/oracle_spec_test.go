@@ -24,7 +24,9 @@ import (
 // TestSpecOracle runs both over transcripts nobody thought of.
 //
 // It does not plan slides. A recorded slide is a range like any other; how
-// one is chosen is held by the examples in slide_spec_test.go.
+// one is chosen is held by the examples in slide_spec_test.go. plain is
+// ViewOptions.PlainSlides: a slide then puts no note on any answer
+// (spec/DECISIONS.md item 481).
 
 // specRow is a row in the sense of frames.md section 2.
 type specRow struct {
@@ -68,7 +70,7 @@ type specResult struct {
 	unmatched []string
 }
 
-func specView(entries []Entry, session string) specResult {
+func specView(entries []Entry, session string, plain bool) specResult {
 	if session == "" && len(entries) > 0 {
 		session = entries[len(entries)-1].SessionID
 	}
@@ -436,7 +438,7 @@ func specView(entries []Entry, session string) specResult {
 						break
 					}
 				}
-				if at.call != "" {
+				if at.call != "" && !plain {
 					at.row = answer(anchor, at.call)
 				}
 			}
@@ -557,8 +559,14 @@ func asJSON(msgs []core.Message) string {
 // againstSpec compares the package's view of entries, with nothing planned,
 // against specView's. It returns what differs, or nothing.
 func againstSpec(entries []Entry, session string) string {
-	want := specView(entries, session)
-	got, info := View(entries, ViewOptions{Session: session, Trace: true})
+	return againstSpecAs(entries, session, false)
+}
+
+// againstSpecAs is againstSpec with slides plain or not
+// (ViewOptions.PlainSlides).
+func againstSpecAs(entries []Entry, session string, plain bool) string {
+	want := specView(entries, session, plain)
+	got, info := View(entries, ViewOptions{Session: session, Trace: true, PlainSlides: plain})
 	if asJSON(got) != asJSON(want.msgs) {
 		return fmt.Sprintf("the view is not the one frames.md describes:\n%s\n--- by the spec ---\n%s", render(got), render(want.msgs))
 	}
@@ -613,6 +621,10 @@ func TestSpecOracle(t *testing.T) {
 		for n := len(entries); n > 0; n -= 1 + len(entries)/12 {
 			if diff := againstSpec(entries[:n], ""); diff != "" {
 				t.Fatalf("seed %d, the first %d entries: %s", seed, n, diff)
+			}
+			// And with plain slides, which put no note on an answer.
+			if diff := againstSpecAs(entries[:n], "", true); diff != "" {
+				t.Fatalf("seed %d, the first %d entries, plain slides: %s", seed, n, diff)
 			}
 		}
 	}

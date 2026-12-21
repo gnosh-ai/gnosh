@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"iter"
+	"slices"
 )
 
 // ToolSpec is what a model is told about a tool: its name, what it is for,
@@ -209,6 +210,42 @@ type SlotLoad struct {
 	// reading its prompt and writes. A server that does not say leaves it
 	// false.
 	Replying bool
+}
+
+// Holding returns the slot that holds a conversation of about n tokens:
+// the one slot at rest whose count is Near n, among the slots only names
+// when it names any. It returns -1 when no slot is, or more than one,
+// since a server does not say whose conversation a slot holds.
+func (l ServerLoad) Holding(n int, only ...int) int {
+	found := -1
+	for i, s := range l.Slots {
+		if s.Busy || !Near(s.Prompt, n) || len(only) > 0 && !slices.Contains(only, i) {
+			continue
+		}
+		if found >= 0 {
+			return -1
+		}
+		found = i
+	}
+	return found
+}
+
+// Near reports whether a model server's count of a conversation is a
+// client's count n of it, as near as two counts of one thing are: they
+// tokenize differently, and a slot holds the last reply too (Slack).
+func Near(count, n int) bool {
+	d := count - n
+	if d < 0 {
+		d = -d
+	}
+	return d <= Slack(n)
+}
+
+// Slack is how far a model server's count of a conversation may stand from
+// a client's count n of it and still be taken for it: a quarter, and 500
+// tokens at least.
+func Slack(n int) int {
+	return max(n/4, 500)
 }
 
 // LoadReporter is a Provider whose server can say how busy it is, for the

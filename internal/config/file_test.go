@@ -106,6 +106,48 @@ func TestProvidersAcrossFiles(t *testing.T) {
 	}
 }
 
+// cacheReuse is a provider's truth value, off unless given, and only a
+// llama.cpp server's (spec/DECISIONS.md item 481).
+func TestProviderCacheReuse(t *testing.T) {
+	text := `{
+  "providers": {
+    "box": {"type": "llamacpp", "baseUrl": "http://127.0.0.1:8080",
+            "cacheReuse": true},
+    "plain": {"type": "llamacpp", "baseUrl": "http://127.0.0.1:8081"},
+    "hosted": {"type": "openai-compatible", "baseUrl": "https://api.example.com", "cacheReuse": true}
+  }
+}`
+	cfg, problems := load(t, withConfig(text))
+	if cfg == nil {
+		t.Fatalf("refused:\n%s", showProblems(problems))
+	}
+	box, plain := cfg.Providers[0], cfg.Providers[1]
+	if !box.CacheReuse.V || !box.CacheReuse.Set || box.CacheReuse.Origin.Line != lineOf(t, text, `"cacheReuse": true}`) {
+		t.Errorf("cacheReuse true was not taken, or not from its own line: %+v", box.CacheReuse)
+	}
+	if plain.CacheReuse.V || plain.CacheReuse.Set {
+		t.Errorf("cacheReuse is on where nothing set it: %+v", plain.CacheReuse)
+	}
+	wantProblem(t, problems, Warning, userJSON, lineOf(t, text, `"hosted"`), "provider hosted is of type openai-compatible", `"cacheReuse"`, "not used")
+	said := 0
+	for _, p := range problems {
+		if strings.Contains(p.Message, "cacheReuse") {
+			said++
+		}
+	}
+	if said != 1 {
+		t.Errorf("want one word about cacheReuse, for the provider that is not llama.cpp's; got:\n%s", showProblems(problems))
+	}
+
+	// null in a stronger file puts it back to off.
+	fsys := newFS().put(userJSON, `{"providers": {"box": {"type": "llamacpp", "baseUrl": "http://127.0.0.1:8080", "cacheReuse": true}}}`).
+		put(localJSON, `{"providers": {"box": {"cacheReuse": null}}}`)
+	if box := mustLoad(t, inputs(fsys)).Providers[0]; box.CacheReuse.V || box.CacheReuse.Set {
+		t.Errorf("null did not put cacheReuse back: %+v", box.CacheReuse)
+	}
+	refuse(t, `{"providers": {"x": {"type": "llamacpp", "cacheReuse": "yes"}}}`, "", `"providers.x.cacheReuse" is true or false`)
+}
+
 func TestModels(t *testing.T) {
 	text := `{
   "providers": {"q": {"type": "llamacpp", "baseUrl": "http://127.0.0.1:8080"}},
@@ -670,7 +712,7 @@ func TestFileRefusals(t *testing.T) {
 
 		// providers.
 		{"providers of the wrong shape", `{"providers": [{"id": "x"}]}`, "", []string{`"providers" is an object`, `"local": {"type": "llamacpp"`, "a list"}},
-		{"a provider of the wrong shape", `{"providers": {"x": "llamacpp"}}`, "", []string{"the provider x is an object", "type, name, baseUrl, apiKey, headers, extraBody, sideExtraBody, listModels, disabled", "a string"}},
+		{"a provider of the wrong shape", `{"providers": {"x": "llamacpp"}}`, "", []string{"the provider x is an object", "type, name, baseUrl, apiKey, headers, extraBody, sideExtraBody, cacheReuse, listModels, disabled", "a string"}},
 		{"a bad id", `{"providers": {"a/b": {"type": "llamacpp"}}}`, "", []string{"not a usable id for a provider", "letters, digits, dots, dashes and underscores"}},
 		{"an unknown field", "{\"providers\": {\"x\": {\"type\": \"llamacpp\",\n \"baseURL\": \"http://h\"}}}", "baseURL", []string{`"baseURL"`, "not a field of a provider", "baseUrl"}},
 		{"a field given twice", "{\"providers\": {\"x\": {\"type\": \"llamacpp\",\n \"type\": \"openai\"}}}", "\"openai\"", []string{`"providers.x.type"`, "given twice"}},

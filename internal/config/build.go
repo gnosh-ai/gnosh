@@ -154,6 +154,12 @@ func (b *builder) addProvider(id string, ch providerChange, o Origin) {
 	if ch.listModels != nil {
 		p.ListModels.put(*ch.listModels, ch.listModelsAt)
 	}
+	if ch.noCacheReuse {
+		p.CacheReuse = Value[bool]{}
+	}
+	if ch.cacheReuse != nil {
+		p.CacheReuse.put(*ch.cacheReuse, ch.cacheReuseAt)
+	}
 	if ch.hasExtraBody {
 		p.ExtraBody = ch.extraBody
 	}

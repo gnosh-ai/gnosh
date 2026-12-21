@@ -67,6 +67,10 @@ type sessionLog struct {
 	// onPrompt, when set, is told the session-file entry of each prompt
 	// as it goes out, before anything that prompt starts runs.
 	onPrompt func(entry string)
+	// plain, when set, says whether the session's model now has its slides
+	// as plain cuts: its server moves what a slide keeps (cacheReuse,
+	// spec/DECISIONS.md item 481). A sub-agent's log has none.
+	plain func() bool
 	// cwd is the session's working directory now, against which the files
 	// a slide's rounds edited are named.
 	cwd func() string
@@ -279,13 +283,17 @@ func (l *sessionLog) summaryLead() string {
 	return l.texts.SummaryIntro() + "\n\n"
 }
 
+// plainSlides reports whether the session's slides are plain cuts now
+// (transcript.ViewOptions.PlainSlides).
+func (l *sessionLog) plainSlides() bool { return l.plain != nil && l.plain() }
+
 // viewTraced is View with, for each message, the session-file entries it
 // came from.
 func (l *sessionLog) viewTraced() ([]core.Message, [][]string) {
 	l.mu.Lock()
 	last := l.last
 	l.mu.Unlock()
-	msgs, info := l.ts.View(transcript.ViewOptions{Prompt: last, SummaryLead: l.summaryLead(), PartLead: l.partLead(), Trace: true})
+	msgs, info := l.ts.View(transcript.ViewOptions{Prompt: last, SummaryLead: l.summaryLead(), PartLead: l.partLead(), Trace: true, PlainSlides: l.plainSlides()})
 	return msgs, info.Sources
 }
 
@@ -298,7 +306,7 @@ func (l *sessionLog) viewUpTo(uuid string) []core.Message {
 	if uuid == "" || at < 0 {
 		return nil
 	}
-	msgs, _ := transcript.View(entries[:at+1], transcript.ViewOptions{SummaryLead: l.summaryLead(), PartLead: l.partLead()})
+	msgs, _ := transcript.View(entries[:at+1], transcript.ViewOptions{SummaryLead: l.summaryLead(), PartLead: l.partLead(), PlainSlides: l.plainSlides()})
 	return msgs
 }
 
@@ -522,7 +530,7 @@ func (l *sessionLog) View(ctx context.Context) (agent.View, error) {
 	l.mu.Lock()
 	last := l.last
 	l.mu.Unlock()
-	msgs, _ := l.ts.View(transcript.ViewOptions{Prompt: last, SummaryLead: l.summaryLead(), PartLead: l.partLead()})
+	msgs, _ := l.ts.View(transcript.ViewOptions{Prompt: last, SummaryLead: l.summaryLead(), PartLead: l.partLead(), PlainSlides: l.plainSlides()})
 	return agent.View{Messages: msgs}, nil
 }
 
@@ -562,6 +570,7 @@ func (l *sessionLog) MakeRoom(ctx context.Context, req agent.RoomRequest) (agent
 		Trace:       true,
 		SummaryLead: l.summaryLead(),
 		PartLead:    l.partLead(),
+		PlainSlides: l.plainSlides(),
 	})
 	if len(slides) == 0 {
 		return agent.Room{}, nil

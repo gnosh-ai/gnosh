@@ -21,6 +21,15 @@ type ViewOptions struct {
 	// KeepRounds is how many of the most recent rounds of the frame the
 	// session stands in a slide always leaves. Zero means one.
 	KeepRounds int
+	// PlainSlides makes every slide a plain cut, for a model server that
+	// moves what a slide keeps in its cache instead of reading it again
+	// (spec/DECISIONS.md item 481): no slide puts a note on the answer in
+	// front of its cut, the recorded ones included, so that what stands
+	// before and after the cut is the same bytes as before it; and a slide
+	// that is planned makes one cut, the first it can, started a round later
+	// where the rows on its two sides would be of one role, which the view
+	// would join into one message.
+	PlainSlides bool
 	// Prompt is the UUID of the prompt the model is answering, if any. A
 	// slide never cuts it.
 	Prompt string
@@ -529,6 +538,8 @@ type conv struct {
 	session string
 	// trace says the caller wants to know what each cut took.
 	trace bool
+	// plain says slides are plain cuts (ViewOptions.PlainSlides).
+	plain bool
 	// lead is what stands before a summary's text (ViewOptions.SummaryLead),
 	// and partLead before that of a summary of part of the conversation
 	// (ViewOptions.PartLead).
@@ -566,7 +577,7 @@ type conv struct {
 
 // newConv lays the entries out as rows.
 func newConv(entries []Entry, opts ViewOptions, info *ViewInfo) *conv {
-	c := &conv{entries: entries, summary: -1, est: opts.Estimate, session: opts.Session, trace: opts.Trace, lead: opts.SummaryLead, partLead: opts.PartLead}
+	c := &conv{entries: entries, summary: -1, est: opts.Estimate, session: opts.Session, trace: opts.Trace, plain: opts.PlainSlides, lead: opts.SummaryLead, partLead: opts.PartLead}
 	if c.est == nil {
 		c.est = EstimateTokens
 	}

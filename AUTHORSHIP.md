@@ -1865,6 +1865,29 @@ two looks, against what the filesystem lost; SIGKILL rather than a pause;
 the words, with the files; the trials on a small filesystem; and the
 tests.
 
+On 20 December 2026, of a chat on his AI box whose model server read the
+whole conversation again after a slide:
+
+> ssh ai... it slid but then it takes minutes to continue. shouldn't sliding be fast?
+
+Then, of the ways offered:
+
+> patch the server is the answer
+
+And on 21 December 2026, of the plan for gnosh's half:
+
+> ok do what you suggested
+
+Set: slides a llama.cpp server can move, behind the provider setting
+`cacheReuse` (`spec/DECISIONS.md` item 481). His: that a slide be fast,
+by the server moving what it keeps; the plan. Claude's own: one setting,
+the session's requests only; no note at a slide's cut, one cut per slide
+with the roles on its sides apart, and the request sent after one slide;
+the slot found by one look at the server's slots, among the provider's
+own slot when it names one; the day of the session's first entry as the
+template's date, a provider's own date standing; the log's lines; the
+tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

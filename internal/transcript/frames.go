@@ -640,7 +640,9 @@ func (c *conv) apply(cut *cut) {
 			}
 		}
 	}
-	if cut.noteRow < 0 || cut.between == 0 {
+	if cut.noteRow < 0 || cut.between == 0 || c.plain && cut.kind == OpSlide {
+		// (A plain slide leaves the answer as it was: the model is told of
+		// it at the end, and the server moves what follows the cut.)
 		return
 	}
 	cut.note = noteText(cut.kind, calls, total, cut.between)

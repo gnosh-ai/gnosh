@@ -580,7 +580,8 @@ rows are flagged, the reads and views in them forgotten (§6), their tokens
 added to the estimate (§10), and the range joins the session's ranges so
 every later request leaves them out. Its note on the anchor's answer says
 `…, removed from your context to make room.]` (with no calls: `[Then came N
-messages, removed from your context to make room.]`).
+messages, removed from your context to make room.]`). A plain slide puts
+no note (§8.9).
 
 The flag on a slid row is `slide:<frame>:<push call id>:<pop call id>`,
 where `<frame>` is the frame whose body was cut (empty for the rounds before
@@ -661,6 +662,42 @@ measured twice."
 at a 32K window, after four slides". Not diagnosed: "either the slide
 threshold is tuned for big windows, or the window it discovered was not
 32K". Jae: "make note to fix it later". See `open-questions.md` Q3.
+
+### 8.9 A server that moves what a slide keeps (DECISIONS 481)
+
+Jae, 20 December 2026: "it slid but then it takes minutes to continue.
+shouldn't sliding be fast?", and "patch the server is the answer". A
+llama.cpp server can move the part of its cache a slide keeps to where the
+next request has it (n_cache_reuse) instead of reading it again. It can
+when the request is the one before with one run of whole messages taken
+out, and it is told to and in which slot. With the provider's
+`cacheReuse` (a llama.cpp server that moves; off by default; the session's
+own requests only, never a sub-agent's), slides are **plain**:
+
+- **No note at the cut**, a recorded slide's included: new words before
+  what is kept stop the move. The model is told at the end, by the slide
+  line or the frame line (§8.6). A pop's note stays. Turned on, the notes
+  of earlier slides leave the view: the conversation is read once more.
+- **One cut per slide**: the first cut §8.3 would make, and no more. The
+  request goes out after one slide while it is under the hard limit; the
+  next request slides again while the conversation is over the point. A
+  slide made before a prompt goes out is that prompt's request's.
+- **The roles kept apart**: where the last row before the cut and the
+  first after it would be of one role, which the view joins into one
+  message, the cut starts a round later.
+- **The request after a slide, and only it,** carries `"n_cache_reuse":
+  64` and `"id_slot"`: the one slot at rest that one look at the server's
+  slots, before the slide is recorded, found holding about what the last
+  request and its reply came to (the provider's own slot, when its
+  `extraBody` names one). None, or two: neither field, and the request is
+  read from the cut as before.
+- **The date**: every request tells the chat template the day the session
+  began (`chat_template_kwargs.current_date`), so that a template that
+  writes the date at the top of the prompt does not change its start at
+  the server's midnight.
+
+The server keeps the n_swa tokens before where it resumes; a slide keeps
+the newest rounds, so the kept tail is at least n_swa tokens in practice.
 
 ---
 
@@ -849,7 +886,9 @@ follows." [D]
   reading: "at most 8K tokens re-read once". All-attention models re-read
   nothing.
 - **A slide cuts early rounds**, so "everything after the cut is re-read".
-  That is why it cuts enough (at least half the body) to be rare.
+  That is why it cuts enough (at least half the body) to be rare. On a
+  server that moves what a slide keeps (`cacheReuse`, §8.9) the request
+  after a slide reads about its own new round instead.
 - On a provider with explicit cache breakpoints, a hit on the prefix through
   the push "needs a cache breakpoint set at or before it and still live". A
   prefix-cache test for each provider family is in the design's test list.

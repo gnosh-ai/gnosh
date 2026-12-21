@@ -76,6 +76,9 @@ func (c *Config) String() string {
 		if len(p.SideExtraBody) > 0 {
 			line("    side request body fields: %s", list(slices.Sorted(maps.Keys(p.SideExtraBody))))
 		}
+		if p.CacheReuse.V {
+			line("    cacheReuse: true")
+		}
 		line("    listModels: %v", p.ListModels.V)
 	}
 	if len(c.Providers) == 0 {

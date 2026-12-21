@@ -164,6 +164,15 @@ func (g *fileLog) event(ev any) {
 	case *agent.ReplyEvent:
 		g.logf("model", "reply (%s) round %d from %s/%s: stop %s, prompt %d (cached %d), written %d, first piece after %s, %s in all", ev.Purpose, ev.Round, ev.Provider, ev.Model,
 			ev.StopReason, ev.Usage.PromptTokens(), ev.Usage.CacheReadTokens, ev.Usage.OutputTokens, ev.FirstPiece.Round(time.Millisecond), ev.Duration.Round(time.Millisecond))
+		if ev.AfterSlide {
+			// What a server that moves what a slide keeps (cacheReuse) did
+			// with the request after the slide.
+			asked := fmt.Sprintf("named slot %d and asked the server to move what it kept", ev.Slot)
+			if ev.Slot < 0 {
+				asked = "named no slot"
+			}
+			g.logf("context", "the request after the slide %s: the server read %d tokens of its prompt anew and took %d from its cache", asked, ev.Usage.InputTokens, ev.Usage.CacheReadTokens)
+		}
 	case *agent.RetryEvent:
 		g.logf("model", "%s", ev.Message)
 	case *agent.ToolStartEvent:
@@ -230,6 +239,12 @@ func (g *fileLog) event(ev any) {
 		g.logf("context", "summary %s (%s): %d tokens before, %d after%s%s", ev.Phase, ev.Trigger, ev.PreTokens, ev.PostTokens, stopped, failedWith(ev.Err))
 	case *agent.RoomEvent:
 		g.logf("context", "about %d tokens slid out of the view: %s", ev.Freed, ev.Notice)
+		switch {
+		case ev.Looked && ev.Slot >= 0:
+			g.logf("context", "the server's slot %d holds the conversation: the request after the slide names it and asks the server to move what it kept", ev.Slot)
+		case ev.Looked:
+			g.logf("context", "no slot of the server is surely the conversation's (%s): the request after the slide asks nothing of it", ev.Why)
+		}
 	case *agent.ContextEvent:
 		g.debugf("context", "about %d of %d tokens (room is made at %d)", ev.Context.Used, ev.Context.Window, ev.Context.Point)
 	case *agent.SideEvent:

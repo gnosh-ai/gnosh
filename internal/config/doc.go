@@ -128,6 +128,11 @@
 //	  extraBody       an object merged into the body of every request
 //	  sideExtraBody   an object merged into side requests only, such as
 //	                  {"id_slot": 1}: their own slot on a llama.cpp server
+//	  cacheReuse      true for a llama.cpp server that moves what a slide
+//	                  keeps instead of reading it again: a slide is one
+//	                  cut with no note, the request after it asks for the
+//	                  move in the conversation's slot, and the template is
+//	                  told the day the session began
 //	  listModels      ask the server which models it has
 //	  disabled        keep the entry and do not use it
 //	models      what gnosh should know about a model, each under

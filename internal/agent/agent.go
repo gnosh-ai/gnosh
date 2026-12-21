@@ -174,6 +174,14 @@ type Options struct {
 	// goes to. It may change the request, which is the loop's own copy.
 	Outgoing func(provider string, req *core.Request)
 
+	// Day, when not nil, gives the day the session began, as YYYY-MM-DD.
+	// Every request to a model with CacheReuse tells its chat template it is
+	// that day (chat_template_kwargs.current_date): a template that writes
+	// the date at the top of each prompt would else write another at the
+	// server's midnight, and the whole conversation would be read again. A
+	// sub-agent has none.
+	Day func() string
+
 	// OnPanic, when not nil, is told when a tool, a port or the loop
 	// itself panicked, with the stack. The loop carries on either way.
 	OnPanic func(what string, v any, stack []byte)
@@ -313,6 +321,14 @@ type Agent struct {
 	heldFor      string
 	warnedWindow string
 	summariesOff bool
+	// holds is what the model's server holds of the conversation by its own
+	// count, the last main request and its reply, and holdsFor the model.
+	holds    int
+	holdsFor string
+	// afterSlide is the slide that waits for the request after it, on a
+	// server that moves what a slide keeps (Model.CacheReuse); nil when none
+	// does.
+	afterSlide *slideMove
 	// answeredBy are the models that have answered in this session, so
 	// that one that answered and is restarting is waited for as such,
 	// also after a turn went on with a fallback; rsFor is the model rs is

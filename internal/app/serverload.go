@@ -300,20 +300,13 @@ func timeLeft(watched time.Duration, read, rest int) string {
 }
 
 // near reports whether a server's count of a prompt's tokens is the
-// session's estimate of it, as near as the two are made alike.
-func near(count, estimate int) bool {
-	d := count - estimate
-	if d < 0 {
-		d = -d
-	}
-	return d <= slack(estimate)
-}
+// session's estimate of it, as near as the two are made alike (core.Near,
+// which the loop's look after a slide goes by too).
+func near(count, estimate int) bool { return core.Near(count, estimate) }
 
 // slack is how far a server's count of a prompt's tokens may stand from
-// the session's estimate of it and still be taken for it.
-func slack(estimate int) int {
-	return max(estimate/4, 500)
-}
+// the session's estimate of it and still be taken for it (core.Slack).
+func slack(estimate int) int { return core.Slack(estimate) }
 
 // kTokens writes a number of tokens shortly: 950, 8.1k, 12k.
 func kTokens(n int) string {

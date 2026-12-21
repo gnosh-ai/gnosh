@@ -231,6 +231,14 @@
 // that stays. Outside any frame nothing slides; ViewInfo.OverBudget says
 // so, and the caller may summarize.
 //
+// With ViewOptions.PlainSlides, for a model server that moves what a slide
+// keeps instead of reading it again (spec/DECISIONS.md item 481), a slide
+// is a plain cut: no slide puts a line on any answer, recorded ones
+// included; a slide makes one cut, the first of those above, and stops;
+// and a cut that would leave two rows of one role side by side starts a
+// round later. The request after it is then the one before with one run
+// of whole messages taken out.
+//
 // A slide is planned by Slide, which is told how much to free (the loop
 // knows that from the provider's own token counts: what is over its
 // compaction point, and a tenth of the window), or by View when the view
@@ -300,7 +308,8 @@
 //     one before it everything through the push's call.
 //   - A slide changes nothing before the answer of the round it is
 //     anchored at. Everything after it is read again, which is why a slide
-//     takes at least half of what it could.
+//     takes at least half of what it could; unless the slide is plain and
+//     the server moves what follows the cut.
 //
 // # What the loop does with it
 //

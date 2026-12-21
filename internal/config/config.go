@@ -241,6 +241,13 @@ type Provider struct {
 	// and may be asked beside the session's own request. Nil when none was
 	// given.
 	SideExtraBody map[string]any
+	// CacheReuse says the server, llama.cpp's, moves what a slide keeps in
+	// its cache instead of reading it again: a slide is a plain cut, the
+	// request after it names the conversation's slot and asks for the move
+	// (n_cache_reuse), and the chat template is told the day the session
+	// began (spec/DECISIONS.md item 481). Only a provider of type llamacpp
+	// takes it.
+	CacheReuse Value[bool]
 	// ListModels says whether to ask the server which models it has.
 	// When nothing set it, it is true exactly when no model is registered
 	// for the provider.

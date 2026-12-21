@@ -677,6 +677,13 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 	}
 	l.log.onCut = func() { forgetGone(l.log, l.instr) }
 	l.log.onPrompt = l.promptGoesOut
+	// The session's slides are plain cuts while its model's server moves
+	// what a slide keeps (cacheReuse, spec/DECISIONS.md item 481).
+	l.log.plain = func() bool {
+		l.modelMu.Lock()
+		defer l.modelMu.Unlock()
+		return l.large != nil && l.large.model.CacheReuse
+	}
 	texts, err := loopTexts(l.texts, slices.Contains(l.toolNames(), gnoRunTool), l.ts.Path())
 	if err != nil {
 		return l, err
@@ -713,6 +720,7 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 		OnPanic:       l.onPanic,
 		Store:         l.toolStore,
 		CallID:        newCallID,
+		Day:           l.sessionDay,
 	}
 	if l.small != nil {
 		small := l.small.model
@@ -1390,6 +1398,19 @@ func (l *live) ownSession() {
 	if l.engine != nil && l.ts != nil && l.st != nil {
 		l.engine.AddOwnRead(l.st.dirs(l.ts.ID()).Session)
 	}
+}
+
+// sessionDay is the day the session began, YYYY-MM-DD (agent.Options.Day):
+// the day of the first entry of its file, so that a session taken up
+// again, after /restart or the next week, and a branch, which began when
+// its conversation did, keep the day its server was told; today for a file
+// that holds nothing yet. In the machine's own zone, as the first prompt's
+// environment gives the date.
+func (l *live) sessionDay() string {
+	if es := l.ts.Entries(); len(es) > 0 && !es[0].Timestamp.IsZero() {
+		return es[0].Timestamp.Local().Format(time.DateOnly)
+	}
+	return l.p.now().Local().Format(time.DateOnly)
 }
 
 // cwd is the session's working directory as it stands.

@@ -428,6 +428,7 @@ type slideLog struct {
 	*memLog
 	asked []RoomRequest
 	off   bool // refuse to make room
+	least bool // take the oldest round alone, whatever is asked
 }
 
 func (l *slideLog) MakeRoom(_ context.Context, req RoomRequest) (Room, error) {
@@ -470,7 +471,7 @@ func (l *slideLog) MakeRoom(_ context.Context, req RoomRequest) (Room, error) {
 		}
 		if e.Kind == EntryAssistant && len(e.Message.ToolUses()) > 0 && sum > 0 {
 			end, freed = i, sum
-			if sum >= req.Need {
+			if sum >= req.Need || l.least {
 				break
 			}
 		}

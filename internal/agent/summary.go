@@ -233,8 +233,10 @@ func (a *Agent) summarize(ctx context.Context, t *turn, trigger, instructions st
 	}
 
 	// The summary stands for everything before it. The estimates are no
-	// longer tied to the last count, which was of the long conversation.
+	// longer tied to the last count, which was of the long conversation,
+	// and a slide that waited for its request has nothing left to move.
 	a.anchor.ok = false
+	a.afterSlide = nil
 	turn := ""
 	if t != nil {
 		turn = t.id

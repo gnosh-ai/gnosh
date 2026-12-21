@@ -86,6 +86,22 @@ type Model struct {
 	// replies back to the model, so that the loop counts it when it
 	// estimates how long a request is.
 	ResendsThinking bool
+
+	// CacheReuse says the model's server is llama.cpp's and moves what a
+	// slide keeps in its cache instead of reading it again (the provider's
+	// cacheReuse; spec/DECISIONS.md item 481). A session's own requests act
+	// on it, never a sub-agent's: a slide makes one cut and the request goes
+	// out after it; the request after a slide, and only it, names the slot
+	// one look at the server found the conversation in and asks the server
+	// to move (n_cache_reuse); and every request tells the chat template the
+	// day the session began (Options.Day). The log's owner makes the slides
+	// plain cuts for such a model (transcript.ViewOptions.PlainSlides).
+	CacheReuse bool
+	// Slots, when not empty, are the only slots of the server a request to
+	// the model can be in: the one its provider's settings name for every
+	// request (extraBody's id_slot). The conversation's slot is looked for
+	// among them alone.
+	Slots []int
 }
 
 // window returns the context window the loop works with for m.

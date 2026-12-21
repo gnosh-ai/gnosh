@@ -187,10 +187,13 @@ type providerChange struct {
 	hasSideBody  bool
 	listModels   *bool
 	noListModels bool // "listModels": null
+	cacheReuse   *bool
+	noCacheReuse bool // "cacheReuse": null
 	disabled     *bool
 	// at is where each field stands that sets a value with a place of its
 	// own.
 	listModelsAt Origin
+	cacheReuseAt Origin
 	// filled are the fields given here that take variables, and unset
 	// those of them whose variables are not all set.
 	filled []string
@@ -401,6 +404,15 @@ func (s *source) provider(id string, m jfield) {
 				ch.noListModels = true
 			case jBool:
 				ch.listModels, ch.listModelsAt = &v.b, s.at(fl.line)
+			default:
+				s.errorf(fl.line, "%q is true or false, and here it is %s.", key, shown(v))
+			}
+		case "cacheReuse":
+			switch v.kind {
+			case jNull:
+				ch.noCacheReuse = true
+			case jBool:
+				ch.cacheReuse, ch.cacheReuseAt = &v.b, s.at(fl.line)
 			default:
 				s.errorf(fl.line, "%q is true or false, and here it is %s.", key, shown(v))
 			}

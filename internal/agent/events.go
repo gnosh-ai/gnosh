@@ -463,6 +463,14 @@ type ReplyEvent struct {
 	// the first piece of the reply arrived.
 	Duration   time.Duration
 	FirstPiece time.Duration
+	// AfterSlide says the request was the first after a slide, to a model
+	// whose server moves what a slide keeps (Model.CacheReuse), and Slot is
+	// the slot it named, asking the server to move; -1 when it named none
+	// and went as any other. Usage then says how much of the prompt the
+	// server read anew (InputTokens) and took from its cache
+	// (CacheReadTokens).
+	AfterSlide bool
+	Slot       int
 }
 
 // RetryEvent says a request failed and will be tried again after a wait.
@@ -622,6 +630,13 @@ type RoomEvent struct {
 	Freed int
 	// Notice is the log owner's line for the person.
 	Notice string
+	// Looked says the model's server moves what a slide keeps
+	// (Model.CacheReuse), so its slots were looked at before the slide.
+	// Slot is the one found holding the conversation, which the request
+	// after the slide names; -1 when none was sure, and Why says why.
+	Looked bool
+	Slot   int
+	Why    string
 }
 
 // SummaryEvent says a summary has begun or ended.

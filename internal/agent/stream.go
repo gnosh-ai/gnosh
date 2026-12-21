@@ -254,6 +254,10 @@ type reply struct {
 	first  time.Duration
 	marker string // the stop marker the reply ended on, when it counted
 	est    int    // the loop's estimate of a main request, kept with its count
+	// afterSlide says the request was the first after a slide, to a server
+	// that moves what a slide keeps, and slot is the slot it named, or -1.
+	afterSlide bool
+	slot       int
 }
 
 // empty reports whether nothing at all arrived.

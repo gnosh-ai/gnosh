@@ -102,6 +102,9 @@ func (a *Agent) Spawn(sub SubOptions) (*Agent, error) {
 	opts.OnEvent = nil
 	opts.Store = sub.Store
 	opts.StartSource = sub.Type
+	// What a server that moves a slide's cache is told is the session's
+	// own: a sub-agent's requests ask it nothing (Model.CacheReuse).
+	opts.Day = nil
 	opts.CompactAt = su.compactAt
 	opts.NoAutoCompact = su.noAuto
 	a.mu.Lock()

@@ -11712,3 +11712,85 @@ or kept with the reason said (27).
     sits nearly full; the third, a quiet look that threw the baseline
     away, so that a writer in bursts was never stopped; the fourth
     converged. Linux only, as item 478.
+
+481. **On a llama.cpp server that moves what a slide keeps, a slide is a
+    plain cut and the request after it asks the server to move
+    (`cacheReuse`).** Jae, 20 December 2026, of a chat on a machine at
+    home: "ssh ai... it slid but then it takes minutes to continue.
+    shouldn't sliding be fast?"; of the ways offered, "patch the server is
+    the answer"; and on 21 December, "ok do what you suggested". After a
+    slide the server read everything after the cut again (frames.md
+    12.2): minutes for a long conversation. llama.cpp can move the kept
+    part in its cache instead (n_cache_reuse), when the request after the
+    slide is the one before it with one run taken out, names the slot the
+    conversation is in, and asks for it; a model with a small sliding
+    window or a vision file needs a patched server for it, a plain model
+    a stock one. The rulings:
+    - *One provider setting*, `cacheReuse`, off by default, for a provider
+      of type llamacpp (another type's is not used, with a warning). Only
+      the session's own requests act on it, never a sub-agent's.
+    - *No note at the cut.* A slide's "[Then came …, removed from your
+      context to make room.]" put new words before what is kept, and the
+      server reuses nothing past new words. The model is still told of the
+      slide at the end (the slide line, the frame line). A pop's note
+      stays. Turned on, the notes of earlier slides leave the view too: the
+      conversation is read once more, then never again for a slide.
+    - *One cut per slide.* A slide cut region after region, leaving a short
+      kept round between two cuts, and the server reuses nothing after a
+      run shorter than it moves (64 tokens). Now a slide makes the first
+      cut it can and stops; the request goes out after one slide while it
+      is under the hard limit, and the next request slides again while the
+      conversation is over the point. A slide before a prompt goes out is
+      that prompt's request's. Successive slides of one region move the
+      same cut on.
+    - *The roles kept apart.* The cut starts a round later where the last
+      row before it and the first after it would be of one role: the view
+      would join them into one message, which a chat template may write
+      otherwise than either. The row before a cut is the anchor round's
+      results and the row after is a reply, so it moves a cut only where a
+      round lost its results.
+    - *The request after a slide, and only it,* carries `"n_cache_reuse":
+      64` and `"id_slot"`. The slot is found by one look at the server's
+      /slots before the slide is recorded: the one slot at rest whose count
+      is within the slack of what the last request and its reply came to by
+      the server's own count (a quarter, and 500 tokens at least: the slack
+      the idle re-read goes by, now core.Near), and the provider's
+      `extraBody` slot when it names one. None, or two: neither field, and
+      the request is read as before. Every other request names no slot
+      for it, so nothing computed in another conversation is moved into
+      this one. A slide whose request never went out (a stopped turn) is
+      dropped when the next turn starts, and so by a summary.
+    - *The date.* Every request of the session tells the chat template the
+      day the session began (`chat_template_kwargs.current_date`, merged
+      beside the other arguments; one `extraBody` sets stands): the day of
+      the first entry of its file, so that /restart and a resumed session
+      keep it. The chat template of the model on his machines writes
+      "Current date" from the server's clock at the top of the prompt, so at
+      the server's midnight the start of every conversation changed and
+      each was read again once a day.
+    - *What it says:* gnosh.log has the look's finding, and for the request
+      after a slide how much of the prompt the server read anew and took
+      from its cache (prompt_n and cache_n of llama.cpp's timings).
+    The server keeps the n_swa tokens before where a request resumes; a
+    slide keeps the frame's newest rounds (frames.md 8.3), so the kept tail
+    is at least n_swa tokens in practice. Weighed against: sliding ahead
+    while the server is idle (rejected: there may be no idle time); asking
+    every request to move (a run of another conversation could be moved
+    into this one); naming the slot on every request (each would wait for a
+    slot that may hold another's conversation). Gaps: on a server that
+    cannot move (a stock build with a sliding window or a vision file) the
+    request after a slide is read from the cut as before, and one cut per
+    request can mean more slides than before; the model is told the day
+    the session began as the date for the session's life; a slot of about
+    the conversation's size taken for its own, where its own was given to
+    another, is read in full (as the server's own placement may); a turn
+    that goes on with a fallback model keeps the session model's view.
+    Tests: a plain slide's one cut, no note, the earlier notes gone and a
+    pop's kept, a cut started a round later, the spec's oracle over random
+    sessions with slides plain; the request after a slide naming the slot
+    when one holds the conversation and neither field when none, two, or
+    only a busy one does; one slide before each request; the date, merged
+    and fixed; none of it from a sub-agent; and on a scripted llama.cpp
+    server, each request after a slide the one before it with one run of
+    whole messages taken out, the roles on its sides apart, the log's
+    lines, and with the setting off nothing of it.

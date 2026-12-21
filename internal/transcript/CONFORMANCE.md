@@ -264,6 +264,8 @@ These are the join's duties. The table names the fact each needs.
 | 8.w | 8.6 | The slid rows' reads are forgotten, their tokens go to the estimate, the person is told "slid `x`: about N tokens". | `Slide`'s cuts: `Replies`, `Tokens`, `Frame` | `TestSpec8_6_ASlidesCutHasTheFactsOfAPops` | part |
 | 8.x | 8.7, IC 6.2 | The large-step line compares the session's total with its total when the frame was pushed. | `Frame.TotalAtPush` (the last usage entry before the push) | `TestSpec8_7_TheSessionsTotalWhenAFrameWasEntered` | no |
 | 8.y | 8.8 | Measured: the exploration before the first push is what slides; pops do the rest; no summary. | - | `TestSpec8_8_ExplorationSlidesPopsDoTheRest` | no |
+| 8.z | 8.9, DECISIONS 481 | A plain slide puts no note on any answer, a recorded one's included; a pop's note stays. | `ViewOptions.PlainSlides`, `apply` | `TestPlainSlideDropsOnlySlidesNotes`; `TestSpecOracle` (with slides plain) | - |
+| 8.za | 8.9, DECISIONS 481 | A plain slide makes one cut, the first 8.3 would make, and starts it a round later where the rows on its two sides would be of one role. | `planSlides` (`plan`, `joins`) | `TestPlainSlide` | - |
 
 ### Sections 9 and 10: the fresh guard's input, the token estimate
 

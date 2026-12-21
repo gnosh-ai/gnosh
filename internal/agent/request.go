@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/core"
 )
@@ -119,6 +120,7 @@ func (a *Agent) counted(est int, u core.Usage, m Model) {
 		a.held, a.heldFor = 0, modelKey(m)
 	}
 	a.held = max(a.held, real)
+	a.holds, a.holdsFor = real+u.OutputTokens, modelKey(m)
 }
 
 // estBlocks guesses the tokens of blocks. thinking says whether reasoning
@@ -179,7 +181,7 @@ func (a *Agent) estimate(req *core.Request, m Model) int {
 // assemble makes the request for msgs as the session stands.
 func (a *Agent) assemble(su setup, msgs []core.Message) *core.Request {
 	m := su.model
-	return &core.Request{
+	req := &core.Request{
 		Model:       m.Info.ID,
 		System:      slices.Clone(su.system),
 		Messages:    msgs,
@@ -190,6 +192,53 @@ func (a *Agent) assemble(su setup, msgs []core.Message) *core.Request {
 		Thinking:    m.mainThinking(),
 		Extra:       maps.Clone(m.Extra),
 	}
+	a.dated(req, m)
+	return req
+}
+
+// The fields of a llama.cpp request that a server which moves what a slide
+// keeps is sent (Model.CacheReuse).
+const (
+	// templateArgs are the chat template's own arguments, and currentDate
+	// the one a template that writes the date reads it from.
+	templateArgs = "chat_template_kwargs"
+	currentDate  = "current_date"
+	// reuseField asks the server to move what it holds of the request to
+	// where the request has it, in runs of reuseChunk tokens at least, and
+	// slotField names the slot the request is to be read in.
+	reuseField = "n_cache_reuse"
+	reuseChunk = 64
+	slotField  = "id_slot"
+)
+
+// movesSlides reports whether the server of m moves what a slide keeps,
+// and this session acts on it: a session's own, never a sub-agent's
+// (Model.CacheReuse).
+func (a *Agent) movesSlides(m Model) bool { return a.parent == nil && m.CacheReuse }
+
+// dated tells the chat template of a model whose server moves what a slide
+// keeps the day the session began (Options.Day), merged into the template
+// arguments the request has; a date they hold already stands.
+func (a *Agent) dated(req *core.Request, m Model) {
+	if !a.movesSlides(m) || a.opts.Day == nil {
+		return
+	}
+	day := a.opts.Day()
+	if day == "" {
+		return
+	}
+	args := map[string]any{}
+	if old, ok := req.Extra[templateArgs].(map[string]any); ok {
+		if _, set := old[currentDate]; set {
+			return
+		}
+		maps.Copy(args, old)
+	}
+	args[currentDate] = day
+	if req.Extra == nil {
+		req.Extra = map[string]any{}
+	}
+	req.Extra[templateArgs] = args
 }
 
 // mainThinking is the thinking a main request asks for: the model's level,
@@ -384,6 +433,17 @@ func (a *Agent) fit(ctx context.Context, t *turn, moment RoomMoment, extra int) 
 			return fitted{}, cannot("Making room automatically is turned off.")
 		}
 
+		// A server that moves what a slide keeps (Model.CacheReuse) is sent
+		// the request after each slide, while it fits: one cut at a time,
+		// which the server moves, where a second would leave a short piece
+		// between the two that it reads again. A slide made before the
+		// prompt went out is its request's. The next request slides again
+		// while the conversation is still over the point. (After a summary
+		// there is nothing to move, and room is made as anywhere else.)
+		if a.movesSlides(su.model) && !summarized && (slid || a.slideWaits(su.model)) && predicted <= lim.hard {
+			return fr, nil
+		}
+
 		// A slide that did not make the request smaller will not do so the
 		// next time either.
 		if slid && before >= 0 && predicted >= before {
@@ -528,10 +588,11 @@ func (a *Agent) slide(ctx context.Context, t *turn, moment RoomMoment, need int)
 	if !ok {
 		return 0
 	}
-	thinking := a.setup().model.ResendsThinking
+	m := a.setup().model
+	thinking := m.ResendsThinking
 	req := RoomRequest{
 		Need: need, Moment: moment, Estimate: a.est,
-		EstimateMessage: func(m core.Message) int { return a.estMessages([]core.Message{m}, thinking) },
+		EstimateMessage: func(msg core.Message) int { return a.estMessages([]core.Message{msg}, thinking) },
 	}
 	if t != nil && moment == RoomMidTurn {
 		// The prompt the person sent, and all after it: after a nudge or
@@ -539,6 +600,14 @@ func (a *Agent) slide(ctx context.Context, t *turn, moment RoomMoment, need int)
 		// slide that kept only that one took the person's words with the
 		// rest (the compaction review of 2026-11-19).
 		req.Protect = firstNonEmpty(t.sent, t.newest)
+	}
+	// On a server that moves what a slide keeps, the request after the
+	// slide names the slot the conversation is in: one look at the server,
+	// before the slide is recorded.
+	move := t != nil && a.movesSlides(m)
+	slot, why := -1, ""
+	if move {
+		slot, why = a.slotOf(ctx, m)
 	}
 	room, err, done := await(ctx, a, "making room in the log", func(ctx context.Context) (Room, error) {
 		a.logMu.Lock()
@@ -555,7 +624,10 @@ func (a *Agent) slide(ctx context.Context, t *turn, moment RoomMoment, need int)
 	if room.Freed <= 0 {
 		return 0
 	}
-	a.emit(&RoomEvent{Freed: room.Freed, Notice: room.Notice})
+	if move {
+		a.afterSlide = &slideMove{model: modelKey(m), slot: slot}
+	}
+	a.emit(&RoomEvent{Freed: room.Freed, Notice: room.Notice, Looked: move, Slot: slot, Why: why})
 	if room.Notice != "" {
 		a.notice(LevelInfo, "context", room.Notice)
 	}
@@ -569,4 +641,75 @@ func (a *Agent) slide(ctx context.Context, t *turn, moment RoomMoment, need int)
 		}
 	}
 	return room.Freed
+}
+
+// slideMove is a slide on a server that moves what a slide keeps, waiting
+// for the request after it: the model it is for, and the slot the look
+// found the conversation in, or -1.
+type slideMove struct {
+	model string
+	slot  int
+}
+
+// slotLook is how long the look at the server's slots before a slide may
+// take: a server answers between two chunks of a prompt it reads for
+// someone else, and one that has not answered by then is asked to move
+// nothing.
+const slotLook = 10 * time.Second
+
+// slotOf looks at m's server once and returns the slot that holds the
+// conversation: the one slot at rest whose count is near what the last
+// request and its reply came to by the server's own count, among the
+// slots the provider gives the model, when it gives it any
+// (core.ServerLoad.Holding). With no such slot it returns -1 and why.
+func (a *Agent) slotOf(ctx context.Context, m Model) (int, string) {
+	lr, ok := m.Provider.(core.LoadReporter)
+	if !ok {
+		return -1, "the server cannot say what its slots hold"
+	}
+	if a.holds <= 0 || a.holdsFor != modelKey(m) {
+		return -1, "the server has not yet counted a request of this session's"
+	}
+	lctx, cancel := context.WithTimeout(ctx, slotLook)
+	defer cancel()
+	load, err := lr.Load(lctx, m.Info.ID)
+	if err != nil {
+		return -1, fmt.Sprintf("its slots could not be read (%v)", err)
+	}
+	if slot := load.Holding(a.holds, m.Slots...); slot >= 0 {
+		return slot, ""
+	}
+	near := 0
+	for i, s := range load.Slots {
+		if !s.Busy && core.Near(s.Prompt, a.holds) && (len(m.Slots) == 0 || slices.Contains(m.Slots, i)) {
+			near++
+		}
+	}
+	return -1, fmt.Sprintf("%d of its slots at rest hold about the conversation's %s tokens, not one", near, exact(a.holds))
+}
+
+// slideWaits reports whether a slide waits for the request to m after it.
+func (a *Agent) slideWaits(m Model) bool {
+	return a.afterSlide != nil && a.afterSlide.model == modelKey(m)
+}
+
+// takeSlide gives fr the slide that waits for it: the request after a
+// slide on a server that moves what a slide keeps names the slot the
+// conversation is in and asks the server to move what it holds of the
+// request (n_cache_reuse), when the look found that slot. It is the one
+// request that does, whatever comes of it. It returns the slide, or nil.
+func (a *Agent) takeSlide(fr fitted) *slideMove {
+	s := a.afterSlide
+	a.afterSlide = nil
+	if s == nil || s.model != modelKey(fr.su.model) || !a.movesSlides(fr.su.model) {
+		return nil
+	}
+	if s.slot >= 0 {
+		if fr.req.Extra == nil {
+			fr.req.Extra = map[string]any{}
+		}
+		fr.req.Extra[reuseField] = reuseChunk
+		fr.req.Extra[slotField] = s.slot
+	}
+	return s
 }

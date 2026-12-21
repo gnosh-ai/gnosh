@@ -503,6 +503,241 @@ func TestSlide(t *testing.T) {
 	}
 }
 
+// Plain slides (spec/DECISIONS.md item 481), for a model server that moves
+// what a slide keeps: one cut, the first a slide would make, with no note
+// on the answer in front of it; and a recorded slide's note is gone from
+// the view. Every message counts ten tokens.
+func TestPlainSlide(t *testing.T) {
+	const nested = `
+		prompt go
+		@a1 call t1:mem
+		results t1
+		push A t1
+		@a2 call t2:Read
+		results t2
+		@a3 call t3:Read
+		results t3
+		@a4 call t4:mem
+		results t4
+		push B t4
+		@a5 call t5:Edit
+		results t5
+		@a6 call t6:Edit
+		results t6
+		@a7 call t7:Edit
+		results t7
+	`
+	const split = `
+		prompt first look around
+		@a1 call t1:Read
+		results t1
+		@a2 call t2:Read
+		results t2
+		@a3 call t3:Read
+		results t3
+		say here is what I found
+		@q prompt now fix it
+		@a4 call t4:Read
+		results t4
+		@a5 call t5:Read
+		results t5
+		@a6 call t6:mem
+		results t6
+		push A t6
+		@a7 call t7:Edit
+		results t7
+	`
+	// The first round was cut off before its results were stored: the
+	// row in front of a cut after it would be a reply, as would the row
+	// after it.
+	const unanswered = `
+		prompt go
+		@a1 call t1
+		@a2 call t2
+		results t2
+		@a3 call t3
+		results t3
+		@a4 call t4
+		results t4
+		@a5 call t5
+		results t5
+	`
+	for _, tt := range []struct {
+		name         string
+		src          string
+		opts         ViewOptions
+		want         string
+		slides, full []string // the plain slide; and the slide as it is made otherwise
+	}{
+		{
+			// 50 to free, as in TestSlide: the lower frame's body gives 40,
+			// and the plain slide stops there.
+			name: "one cut, and no note",
+			src:  nested,
+			opts: ViewOptions{Budget: 110, Room: 10},
+			want: `
+				U: go
+				A: call(t1)
+				U: result(t1)
+				A: call(t4)
+				U: result(t4)
+				A: call(t5)
+				U: result(t5)
+				A: call(t6)
+				U: result(t6)
+				A: call(t7)
+				U: result(t7)
+			`,
+			slides: []string{"A a1 a4"},
+			full:   []string{"A a1 a4", "B a4 a7"},
+		},
+		{
+			name: "the turns before the prompt, and not the turn's own rounds as well",
+			src:  split,
+			opts: ViewOptions{Budget: 150, Room: 10, Prompt: "q"},
+			want: `
+				U: first look around
+				A: call(t1)
+				U: result(t1)
+				A: call(t3)
+				U: result(t3)
+				A: here is what I found
+				U: now fix it
+				A: call(t4)
+				U: result(t4)
+				A: call(t5)
+				U: result(t5)
+				A: call(t6)
+				U: result(t6)
+				A: call(t7)
+				U: result(t7)
+			`,
+			slides: []string{"- a1 a3"},
+			full:   []string{"- a1 a3", "- a4 a6"},
+		},
+		{
+			// Cut after a1, the cut would leave a1 beside a4, two replies:
+			// it starts a round later, after a2's results.
+			name: "a cut that would leave two replies side by side starts a round later",
+			src:  unanswered,
+			opts: ViewOptions{Budget: 90, Room: 1},
+			want: `
+				U: go
+				A: call(t1)
+				U: interrupted(t1)
+				A: call(t2)
+				U: result(t2)
+				A: call(t5)
+				U: result(t5)
+			`,
+			slides: []string{"- a2 a5"},
+			full:   []string{"- a1 a4"},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.opts.Estimate = ten
+			entries := script(t, tt.src)
+			if _, info := mustView(t, entries, tt.opts); !reflect.DeepEqual(slideRefs(info.NewSlides), tt.full) {
+				t.Fatalf("the slide as it is made otherwise is %q, want %q", slideRefs(info.NewSlides), tt.full)
+			}
+			plain := tt.opts
+			plain.PlainSlides = true
+			msgs, info := mustView(t, entries, plain)
+			if got := render(msgs); got != tidy(tt.want) {
+				t.Errorf("view:\n%s\n--- want ---\n%s", got, tidy(tt.want))
+			}
+			if got := slideRefs(info.NewSlides); !reflect.DeepEqual(got, tt.slides) {
+				t.Errorf("NewSlides = %q, want %q", got, tt.slides)
+			}
+			for _, c := range info.Cuts {
+				if c.Kind == OpSlide && c.Note != "" {
+					t.Errorf("a plain slide has the note %q", c.Note)
+				}
+			}
+			// Slide plans the same one cut from the need alone, however much
+			// more is needed.
+			planned, cuts := Slide(entries, 1000, plain)
+			if got := slideRefs(planned); !reflect.DeepEqual(got, tt.slides) || len(cuts) != 1 {
+				t.Errorf("Slide = %q with %d cuts, want %q and one", got, len(cuts), tt.slides)
+			}
+			// Recorded, it cuts the same, and so does the next view.
+			recorded := record(entries, info.NewSlides)
+			again, _ := mustView(t, recorded, ViewOptions{Estimate: ten, Prompt: tt.opts.Prompt, PlainSlides: true})
+			if !reflect.DeepEqual(msgs, again) {
+				t.Errorf("with the slide recorded the view is:\n%s\n--- it was ---\n%s", render(again), render(msgs))
+			}
+		})
+	}
+
+	// What stands before the cut is what it was before the slide, block for
+	// block, and what comes after is the newest part of it unchanged: the
+	// request after a plain slide is the one before with one run taken out.
+	entries := script(t, nested)
+	before, _ := mustView(t, entries, ViewOptions{Estimate: ten, PlainSlides: true})
+	planned, _ := Slide(entries, 50, ViewOptions{Estimate: ten, PlainSlides: true})
+	after, _ := mustView(t, record(entries, planned), ViewOptions{Estimate: ten, PlainSlides: true})
+	head := 3 // go, a1's call and its result
+	if !reflect.DeepEqual(before[:head], after[:head]) || !reflect.DeepEqual(before[len(before)-(len(after)-head):], after[head:]) {
+		t.Errorf("the view after a plain slide is not the one before with one run taken out:\n%s\n--- before ---\n%s", render(after), render(before))
+	}
+	if after[head-1].Role == after[head].Role {
+		t.Errorf("the rows on the two sides of the cut are both the %s's", after[head].Role)
+	}
+}
+
+// A recorded slide's note leaves the view when slides are plain (the one
+// time the conversation is read again when the setting is turned on), and
+// a pop's note stays.
+func TestPlainSlideDropsOnlySlidesNotes(t *testing.T) {
+	const src = `
+		prompt go
+		@a1 call t1:mem
+		results t1
+		push A t1
+		@a2 call t2:Read
+		results t2
+		@a3 call t3:Read
+		results t3
+		@a4 call t4:mem
+		results t4
+		push B t4
+		@a5 call t5:Edit
+		results t5
+		@a6 call t6:mem
+		results t6
+		pop B t6 done
+		@a7 call t7:Edit
+		results t7
+		slide A @a1 @a3
+	`
+	entries := script(t, src)
+	opts := ViewOptions{Estimate: ten}
+	withNotes, _ := mustView(t, entries, opts)
+	opts.PlainSlides = true
+	plain, _ := mustView(t, entries, opts)
+	want := func(noteOnT1 string) string {
+		return tidy(`
+			U: go
+			A: call(t1)
+			U: result(t1)` + noteOnT1 + `
+			A: call(t3)
+			U: result(t3)
+			A: call(t4)
+			U: result(t4)*
+			A: call(t6)
+			U: result(t6)
+			A: call(t7)
+			U: result(t7)
+		`)
+	}
+	if got := render(withNotes); got != want("*") {
+		t.Errorf("the view with notes:\n%s\n--- want ---\n%s", got, want("*"))
+	}
+	if got := render(plain); got != want("") {
+		t.Errorf("the view with plain slides:\n%s\n--- want ---\n%s", got, want(""))
+	}
+}
+
 // msgs0 returns the rows of a transcript's view with nothing planned, one
 // message a row, for sizing a need.
 func msgs0(t *testing.T, entries []Entry) []piece {

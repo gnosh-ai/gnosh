@@ -135,6 +135,10 @@ func (a *Agent) runTurn(ctx context.Context, t *turn) {
 	}
 	a.emit(&TurnStartEvent{Prompts: ids})
 
+	// A slide of an earlier turn whose request never went out (that turn
+	// was stopped, or failed) is let go: the slot its look found may hold
+	// another conversation by now, and the request is read as any other.
+	a.afterSlide = nil
 	out := a.guarded(ctx, t)
 	res := a.finishTurn(t, out)
 	a.fellBackEnds()
@@ -339,11 +343,15 @@ func (a *Agent) request(ctx context.Context, t *turn) (*reply, *outcome) {
 		}
 
 		fr.su.model.thinkAtMost(fr.req, t.think)
+		moved := a.takeSlide(fr)
 		rep, err := a.exchange(ctx, t, "main", fr.req, fr.est, fr.su.model, true)
 		var long *tooLongError
 		switch {
 		case err == nil:
 			a.cacheSeen(fr.req, rep.usage, a.clock.Now())
+			if moved != nil {
+				rep.afterSlide, rep.slot = true, moved.slot
+			}
 		case errors.Is(err, errFellBack):
 			// Asked again of the fallback model, for which the request is
 			// made afresh. What arrived of the failed try is not kept.
@@ -793,6 +801,7 @@ func (a *Agent) storeReply(t *turn, rep *reply) error {
 		StopReason: rep.stop, Silent: silent, BadInputs: rep.bad, Marker: rep.marker,
 		Provider: rep.model.Provider.Name(), Model: rep.model.Info.ID,
 		Usage: rep.usage, Duration: rep.dur, FirstPiece: rep.first,
+		AfterSlide: rep.afterSlide, Slot: rep.slot,
 	})
 	return nil
 }

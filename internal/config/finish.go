@@ -398,6 +398,9 @@ func (ld *loader) providers(limits Limits) {
 		if !p.ListModels.Set {
 			p.ListModels.V = !slices.ContainsFunc(b.models, func(m *Model) bool { return m.Provider == p.ID })
 		}
+		if p.CacheReuse.V && p.Type != "llamacpp" {
+			ld.probs.at(Warning, p.CacheReuse.Origin, "provider %s is of type %s, and \"cacheReuse\" asks a llama.cpp server (type llamacpp) to move its cache: it is not used.", p.ID, p.Type)
+		}
 		at, hint := p.Origin, ""
 		switch {
 		case p.Disabled:

@@ -282,7 +282,7 @@ func mustView(t testing.TB, entries []Entry, opts ViewOptions) ([]core.Message, 
 	}
 	// And, with nothing planned, it is the view the spec's words give
 	// (oracle_spec_test.go).
-	if diff := againstSpec(entries, opts.Session); diff != "" {
+	if diff := againstSpecAs(entries, opts.Session, opts.PlainSlides); diff != "" {
 		t.Fatal(diff)
 	}
 	return msgs, info

@@ -336,6 +336,8 @@ func (a *Agent) sideOnce(ctx context.Context, sr SideRequest, purpose string, m 
 		if sr.System != "" {
 			req.System = []string{sr.System}
 		}
+		// (The day the session began, as its own requests say it.)
+		a.dated(req, m)
 	}
 	if f := a.opts.Outgoing; f != nil {
 		req = cloneRequest(req)

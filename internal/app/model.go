@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -346,6 +347,18 @@ func (l *live) buildModel(ctx context.Context, ref config.ModelRef, slot config.
 		// (sideExtraBody): they never take the session's place there.
 		m.SideExtra = maps.Clone(pu.cfg.SideExtraBody)
 	}
+	if pu.cfg.Type == "llamacpp" && pu.cfg.CacheReuse.V {
+		// The server moves what a slide keeps (cacheReuse, item 481). A slot
+		// and a date the provider's extraBody gives every request stand: the
+		// conversation is in that slot or in none, and that date is the one
+		// the template is told (the session's requests carry it as their
+		// own, so that the loop adds no other).
+		m.CacheReuse = true
+		m.Slots = ownSlot(pu.cfg.ExtraBody)
+		if day, ok := ownDate(pu.cfg.ExtraBody); ok {
+			m.Extra = map[string]any{"chat_template_kwargs": map[string]any{"current_date": day}}
+		}
+	}
 	switch {
 	case registered && cm.MaxOutputTokens.Set:
 		m.MaxTokens = cm.MaxOutputTokens.V
@@ -675,4 +688,27 @@ func addExtra(req *core.Request, key string, value any) {
 		}
 	}
 	req.Extra[key] = value
+}
+
+// ownSlot is the slot a provider's extraBody gives every request
+// (llama.cpp's id_slot), as the one slot its conversation can be in; nil
+// when it gives none.
+func ownSlot(body map[string]any) []int {
+	v, ok := body["id_slot"]
+	if !ok {
+		return nil
+	}
+	n, err := strconv.Atoi(fmt.Sprint(v))
+	if err != nil || n < 0 {
+		return nil
+	}
+	return []int{n}
+}
+
+// ownDate is the date a provider's extraBody tells the chat template
+// (chat_template_kwargs.current_date), and whether it tells one.
+func ownDate(body map[string]any) (string, bool) {
+	args, _ := body["chat_template_kwargs"].(map[string]any)
+	day, ok := args["current_date"].(string)
+	return day, ok
 }

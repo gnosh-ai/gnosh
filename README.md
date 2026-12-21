@@ -300,6 +300,16 @@ Built:
   you do wait for a reading, the line under your prompt says what it is:
   "reading the conversation, which the model server did not have in
   memory: 56.6k of about 97.6k tokens, about 3 min left".
+- **A slide the server moves**, gnosh's own: after a slide a model server
+  reads everything after the cut again. A llama.cpp server can move what
+  it kept instead (its cache reuse; a model with a sliding window or a
+  vision file needs a build that can). With `"cacheReuse": true` on such a
+  provider, a slide is one plain cut with no note at it, the request after
+  it names the conversation's slot and asks the server to move, and every
+  request tells the chat template the day the session began, so that a
+  template that writes the date does not change the prompt at midnight.
+  Turned on, the conversation is read once more. gnosh.log says how much
+  the request after each slide read anew.
 - **Themes**, as Claude Code's `/theme`: `auto` (for the background the
   terminal says it has), `dark`, `light`, or `ansi` (the terminal's own
   sixteen colours). Bare `/theme` opens a picker; `/theme light` or

@@ -30,6 +30,15 @@ package transcript
 // never cut: a region that holds it is cut before it, and in (a) after it
 // as well. The walk stops at the first frame whose push the model no
 // longer has.
+//
+// A plain slide (ViewOptions.PlainSlides, for a model server that moves
+// what a slide keeps) makes the first of those cuts and stops, so that
+// what stays is two pieces the server can move, not three with a short one
+// between that it would read again; the loop sends the request after it
+// and slides again before the next. Its cut starts a round later where the
+// last row before it and the first after it would be of one role, which
+// the view would join into one message, written otherwise than the first
+// was.
 func (c *conv) planSlides(st *derived, need int, opts ViewOptions) []cut {
 	if need <= 0 {
 		return nil
@@ -49,13 +58,13 @@ func (c *conv) planSlides(st *derived, need int, opts ViewOptions) []cut {
 	}
 
 	var out []cut
-	// slide cuts from after anchor's round to before until, and reports
-	// whether enough has now been freed. i is the frame of the stack whose
-	// start is cut, or -1 for the rounds before the first frame (with no
-	// frame, the root's own).
-	slide := func(i, anchor, until int) bool {
+	// plan works out the cut from after anchor's round to before until,
+	// for the frame i of the stack whose start it cuts (-1 for the rounds
+	// before the first frame, and with no frame for the root's own), and
+	// says whether there is one.
+	plan := func(i, anchor, until int) (cut, bool) {
 		if until < 0 || c.entries[c.rows[anchor].ent].UUID == "" || c.entries[c.rows[until].ent].UUID == "" {
-			return false
+			return cut{}, false
 		}
 		ct := cut{kind: OpSlide, ent: -1, pushEnt: -1, at: len(c.rows), noteRow: -1, turn: len(c.rows), live: true, lo: -1, hi: -1}
 		switch {
@@ -68,6 +77,24 @@ func (c *conv) planSlides(st *derived, need int, opts ViewOptions) []cut {
 		}
 		c.bound(&ct, anchor, until, st.stack)
 		if ct.from >= ct.to || c.span(ct.from, ct.to) == 0 {
+			return cut{}, false
+		}
+		return ct, true
+	}
+	// slide cuts from after anchor's round to before the reply end gives
+	// for it, and reports whether the slide is done: enough freed, or one
+	// cut made when it is plain.
+	slide := func(i, anchor int, end func(anchor int) int) bool {
+		ct, ok := plan(i, anchor, end(anchor))
+		for c.plain && ok && c.joins(&ct) {
+			next := c.firstRound(c.lastAnswer(anchor)+1, ct.to-1)
+			if next < 0 {
+				return false
+			}
+			anchor = next
+			ct, ok = plan(i, anchor, end(anchor))
+		}
+		if !ok {
 			return false
 		}
 		c.apply(&ct)
@@ -76,7 +103,12 @@ func (c *conv) planSlides(st *derived, need int, opts ViewOptions) []cut {
 			st.slid[ct.of] = true
 		}
 		need -= ct.tokens
-		return need <= 0
+		return need <= 0 || c.plain
+	}
+	// upTo is the end of a cut that may end before any round up to last,
+	// less the newest k-1 (partial).
+	upTo := func(last, end, k int) func(int) int {
+		return func(a int) int { return c.partial(a, last, end, need, k) }
 	}
 
 	// The root, when the session stands in no frame: its oldest rounds go
@@ -87,15 +119,15 @@ func (c *conv) planSlides(st *derived, need int, opts ViewOptions) []cut {
 		end := len(c.rows)
 		if prompt >= c.start {
 			if a := c.firstRound(c.start, prompt-1); a >= 0 {
-				if slide(-1, a, c.partial(a, prompt-1, prompt, need, 1)) {
+				if slide(-1, a, upTo(prompt-1, prompt, 1)) {
 					return out
 				}
 			}
 			if a := c.firstRound(prompt+1, end-1); a >= 0 {
-				slide(-1, a, c.partial(a, end-1, end, need, keep))
+				slide(-1, a, upTo(end-1, end, keep))
 			}
 		} else if a := c.firstRound(c.start, end-1); a >= 0 {
-			slide(-1, a, c.partial(a, end-1, end, need, keep))
+			slide(-1, a, upTo(end-1, end, keep))
 		}
 		return out
 	}
@@ -104,17 +136,17 @@ func (c *conv) planSlides(st *derived, need int, opts ViewOptions) []cut {
 	bottom := push[0]
 	if prompt >= c.start && prompt < bottom {
 		if a := c.firstRound(c.start, prompt-1); a >= 0 {
-			if slide(-1, a, c.partial(a, prompt-1, prompt, need, 1)) {
+			if slide(-1, a, upTo(prompt-1, prompt, 1)) {
 				return out
 			}
 		}
 		if a := c.firstRound(prompt+1, bottom); a >= 0 {
-			if slide(-1, a, c.partial(a, bottom, bottom, need, 1)) {
+			if slide(-1, a, upTo(bottom, bottom, 1)) {
 				return out
 			}
 		}
 	} else if a := c.firstRound(c.start, bottom); a >= 0 {
-		if slide(-1, a, c.partial(a, bottom, bottom, need, 1)) {
+		if slide(-1, a, upTo(bottom, bottom, 1)) {
 			return out
 		}
 	}
@@ -122,11 +154,11 @@ func (c *conv) planSlides(st *derived, need int, opts ViewOptions) []cut {
 	// (b) Each frame with a frame above it, from the bottom.
 	for i := 0; i+1 < len(push); i++ {
 		a, next := push[i], push[i+1]
-		until := next
+		end := func(int) int { return next }
 		if prompt > a && prompt < next {
-			until = c.partial(a, prompt-1, prompt, need, 1)
+			end = upTo(prompt-1, prompt, 1)
 		}
-		if slide(i, a, until) {
+		if slide(i, a, end) {
 			return out
 		}
 	}
@@ -138,9 +170,34 @@ func (c *conv) planSlides(st *derived, need int, opts ViewOptions) []cut {
 		if prompt > a {
 			last, end, k = prompt-1, prompt, 1
 		}
-		slide(len(push)-1, a, c.partial(a, last, end, need, k))
+		slide(len(push)-1, a, upTo(last, end, k))
 	}
 	return out
+}
+
+// joins reports whether the cut ct would leave two rows of one role side
+// by side: the last row before its end that the model would still have,
+// and the first after it. The view joins such rows into one message.
+func (c *conv) joins(ct *cut) bool {
+	after := -1
+	for r := ct.to; r < len(c.rows); r++ {
+		if c.present(r) {
+			after = r
+			break
+		}
+	}
+	if after < 0 {
+		return false
+	}
+	for r := ct.to - 1; r >= c.start; r-- {
+		if !c.present(r) || r >= ct.from && !c.stays(ct, r) {
+			continue
+		}
+		return c.rows[r].role() == c.rows[after].role()
+	}
+	// Nothing of the conversation stands before it but the summary, which
+	// is the user's.
+	return c.summary >= 0 && c.rows[after].kind != rowAssistant
 }
 
 // promptRow returns the prompt row that came from the entry uuid, or -1.
