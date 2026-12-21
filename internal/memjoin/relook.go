@@ -203,7 +203,7 @@ func (j *join) relook(ctx context.Context) bool {
 	// word ended (asks.go closes that as "ended: …").
 	var judged []askJudged
 	for i, r := range closed {
-		if s := states[i]; s.Status == "done" && !strings.HasPrefix(s.Result, "ended: ") {
+		if s := states[i]; s.Status == "done" && !strings.HasPrefix(s.Result, standEndedPrefix) {
 			judged = append(judged, askJudged{rec: r, state: s})
 		}
 	}

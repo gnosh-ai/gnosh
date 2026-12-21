@@ -2,6 +2,7 @@ package memjoin
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -153,5 +154,77 @@ func TestStandingOrderSendsBackOnceAndOnlyAnIdleTurn(t *testing.T) {
 	w.script.done()
 	if marks["worked"] != 3 || marks["idle"] != 5 {
 		t.Fatalf("requests after each of the session's own turns: %v, want 3 and 5: the turn that worked ends as it would, and the idle one is sent back once", marks)
+	}
+}
+
+// A standing order closed in mem by another session's call stays the
+// session's ask and is opened again by the standing guard: the person's
+// word alone ends it (spec/DECISIONS.md item 469). Before, keepOpen let it
+// go from the book before the guard saw it, and the session idled with the
+// order closed behind its back.
+func TestStandingOrderClosedElsewhereIsStaysAndIsReopened(t *testing.T) {
+	w := newWorld(t,
+		says("On it: I keep going through the backlog."),
+	)
+	w.Settings(`{"options": {"awayAfter": 60}}`)
+	var orderName string
+	w.script.onSide = func(kind string, r apptest.Request) *apptest.Reply {
+		if kind != sideAsks {
+			return nil
+		}
+		for _, name := range checked(r) {
+			if strings.Contains(name, "keep") || name == orderName {
+				return verdicts(r, "standing", standWhy)
+			}
+		}
+		// The other session's own message, and anything else: the default.
+		return nil
+	}
+	_, res := w.attach(func(ctx context.Context, c app.SessionControls, f *front) int {
+		f.say(ctx, c, standOrder)
+		c.Quit("prompt_input_exit")
+		return 0
+	})
+	res.wantCode(t, 0)
+	path := w.Sessions()[0]
+	open := w.askBookOf(path)
+	if len(open) != 1 || open[0]["standing"] != true {
+		t.Fatalf("after the order's turn, the record of open asks: %v, want the order alone, standing", open)
+	}
+	orderName = open[0]["name"].(string)
+	// The other session closes the todo in mem.
+	w.script.add(
+		reply(memCall("b1", `mem.Done("`+orderName+`", "closed by the other session")`)),
+		says("Closed."),
+	)
+	if r := w.run("-y", "-p", "close the backlog order"); !strings.Contains(w.memShows(orderName), "[x] `"+orderName+"`") {
+		t.Fatalf("mem after the other session closed the order: %s\nthe other session said:\n%s\n%s", w.memShows(orderName), r.out, r.err)
+	}
+
+	// The session's own away turn: the order stays its ask, and is opened
+	// again in mem.
+	w.script.add(
+		// The session's own away turn, idle: the standing order sends it
+		// back once.
+		says("Nothing is open.\n\nAWAY_IDLE"),
+		says("I ran the backlog's tests again: they pass, and the next item is the FLAKY import."),
+	)
+	clk := &askClock{now: time.Date(2026, 12, 20, 9, 0, 0, 0, time.Local)}
+	_, res = w.attachAt(clk.Now, func(ctx context.Context, c app.SessionControls, f *front) int {
+		clk.add(6 * time.Minute)
+		c.Away()
+		if err := c.Wait(ctx); err != nil {
+			t.Errorf("the session's own turn: %v", err)
+		}
+		c.Quit("prompt_input_exit")
+		return 0
+	}, "-r", strings.TrimSuffix(filepath.Base(path), ".jsonl"))
+	res.wantCode(t, 0)
+	w.script.done()
+	if book := w.askBookOf(path); len(book) != 1 || book[0]["standing"] != true {
+		t.Errorf("after the session's own turn, the record of open asks: %v, want the order still, standing", book)
+	}
+	if got := w.memShows(orderName); !strings.Contains(got, "[ ] `"+orderName+"`") {
+		t.Errorf("mem after the session's own turn: %s, want the order open again", got)
 	}
 }

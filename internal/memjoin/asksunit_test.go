@@ -8,6 +8,7 @@ import (
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app"
+	"github.com/gnosh-ai/gnosh/internal/gnovm"
 )
 
 // What a hidden prompt that starts a turn makes due for the check of the
@@ -130,5 +131,29 @@ func TestAskVerdictsAreRead(t *testing.T) {
 	got, err = readVerdicts(`{"asks": [{"name": "asked-fix-typo", "verdict": "in progress", "reason": "it will do it next"}]}`, judged[:1], beside)
 	if err != nil || got["asked-fix-typo"].verdict != verdictNotDone {
 		t.Errorf("in progress, naming nothing it waits on: %+v, %v", got, err)
+	}
+}
+
+// A standing order is ended by the person's word alone: one closed in mem
+// by an agent's call, another session's included, stays the session's and
+// is reopened by the standing guard of applyVerdicts (spec/DECISIONS.md
+// item 469). keepOpen lets go of any other ask closed elsewhere.
+func TestKeepOpenKeepsAStandingOrderClosedElsewhere(t *testing.T) {
+	for _, c := range []struct {
+		what string
+		rec  askRecord
+		st   gnovm.AskState
+		want bool
+	}{
+		{"a standing order closed by another session", askRecord{Name: "asked-keep", Standing: true}, gnovm.AskState{Status: "done", Result: "closed by the other session"}, true},
+		{"a standing order dropped by another session", askRecord{Name: "asked-keep", Standing: true}, gnovm.AskState{Status: "dropped"}, true},
+		{"a standing order ended by the person's word", askRecord{Name: "asked-keep", Standing: true}, gnovm.AskState{Status: "done", Result: "ended: the user said to stop"}, false},
+		{"a standing order still open", askRecord{Name: "asked-keep", Standing: true}, gnovm.AskState{}, true},
+		{"another ask closed elsewhere", askRecord{Name: "asked-fix"}, gnovm.AskState{Status: "done", Result: "closed by the other session"}, false},
+		{"another ask closed by this session's call", askRecord{Name: "asked-fix", Closed: true}, gnovm.AskState{Status: "done", Result: "done"}, true},
+	} {
+		if got := keepOpen(c.rec, c.st); got != c.want {
+			t.Errorf("%s: keepOpen = %v, want %v", c.what, got, c.want)
+		}
 	}
 }

@@ -308,16 +308,27 @@ func (j *join) fileAsk(ctx context.Context, text string) ([]prompt.Ask, string) 
 // keepOpen reports whether an ask stays one of the session's, by where
 // mem says it stands: open, or closed by a call of this session's that the
 // check has still to judge. One closed by the person or by another session,
-// forgotten, or gone from mem is let go.
+// forgotten, or gone from mem is let go. A standing order (spec/DECISIONS.md
+// item 469) is ended by the person's word alone: one closed in mem by an
+// agent's call, another session's included ("done"/"dropped", without the
+// "ended: " result the person's word leaves), stays and is reopened by the
+// standing guard of applyVerdicts.
 func keepOpen(r askRecord, s gnovm.AskState) bool {
 	switch s.Status {
 	case "":
 		return true
 	case "done", "dropped":
+		if r.Standing {
+			return !strings.HasPrefix(s.Result, standEndedPrefix)
+		}
 		return r.Closed
 	}
 	return false
 }
+
+// standEndedPrefix begins the result of a standing order the person's word
+// ended (applyVerdicts asks AskClose with it); relook.go reads it too.
+const standEndedPrefix = "ended: "
 
 // askLines is the open asks as lines name them, oldest first, but for the
 // one called except.
@@ -1010,7 +1021,7 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 			// they typed in: it is over, and they are told. Saying it again
 			// starts it again. (A message the turn did not touch is shown to
 			// the check only in such a turn.)
-			if err := client.AskClose(ctx, j.project, r.Name, "ended: "+v.reason); err != nil {
+			if err := client.AskClose(ctx, j.project, r.Name, standEndedPrefix+v.reason); err != nil {
 				r.Due = false
 				changed = append(changed, r)
 				continue
