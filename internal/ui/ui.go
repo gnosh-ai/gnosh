@@ -735,6 +735,8 @@ func (u *UI) Run(ctx context.Context, c app.Controls) (code int) {
 	s.startSide()
 	// In tmux, a click on a thought's line opens the thought.
 	s.startClicks()
+	// The first run: work while the person is away?
+	s.askAway()
 	for len(u.ahead) > 0 {
 		ev := u.ahead[0]
 		u.ahead = u.ahead[1:]

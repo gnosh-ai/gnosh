@@ -488,6 +488,12 @@ type SessionInfo struct {
 	// before the interface calls Controls.Away (the awayAfter option);
 	// zero for never.
 	AwayAfter time.Duration
+	// AskAway says nothing has chosen awayAfter yet, so the interface asks
+	// the person whether to work while they are away (/away on or off); and
+	// OwnServer that the model's server is on this machine or the person's
+	// own network (config.IsLocal), where that work costs no more.
+	AskAway   bool
+	OwnServer bool
 }
 
 // HookEvent says that hooks ran at one of the session's moments, and what

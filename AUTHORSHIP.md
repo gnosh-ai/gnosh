@@ -1843,6 +1843,16 @@ background command's news, a note for a job left running, and one line of
 room with the first prompt; the trials in tmux under a soft limit as
 nobody; and the tests.
 
+On 21 December 2026:
+
+> also, gnosh has this auto mode that i love, it keeps working after i'm away from computer. that should be an option you can toggle, and upon first run it should let you choose and have you understand... namely that if you're paying for a third party server then you'll be incurring costs, whereas if you own the hardware then you want it on so you don't lose time.
+
+Set: /away, and the first run asks (`spec/DECISIONS.md` item 479). His: the
+toggle, the first-run choice, and the trade it explains. Claude's own: /away
+as the awayAfter option made live, on at a minute or the person's own value;
+asking only where nothing chose it, Esc asking again; the cursor on On where
+the model's server is local; the words; the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

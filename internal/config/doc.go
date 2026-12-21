@@ -157,7 +157,8 @@
 //	  loopMaxTurns             an optional cap on /loop
 //	  awayAfter                seconds idle with no key before the session
 //	                           works on its own while you are away (0, off;
-//	                           not from a project's file)
+//	                           /away; the first run asks; not from a
+//	                           project's file)
 //	  noLocalBuilds            true refuses builds and tests of the model's
 //	                           on this machine; another machine runs them
 //	  inboxToHostedModels      true tells messages from the person's other

@@ -41,7 +41,9 @@ func NewWorld(t testing.TB, replies ...Reply) *World {
 		}
 	}
 	w.Model = NewModel(t, replies...)
-	w.Settings(`{"providers": {"local": {"type": "llamacpp", "baseUrl": "` + w.Model.URL + `"}}, "model": "local/test-model"}`)
+	// (awayAfter chosen, as off: the first run's question is no test's
+	// business but its own, which takes the option out.)
+	w.Settings(`{"providers": {"local": {"type": "llamacpp", "baseUrl": "` + w.Model.URL + `"}}, "model": "local/test-model", "options": {"awayAfter": 0}}`)
 	return w
 }
 

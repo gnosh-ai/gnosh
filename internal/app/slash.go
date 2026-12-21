@@ -225,6 +225,7 @@ func (s *slashSet) own() []SlashCommand {
 		{Name: "license", Aliases: []string{"licence"}, Summary: "gnosh's copyright, licence and credits.", InRun: true, Run: l.slashLicense},
 		{Name: "focus", Args: "[on|off]", Summary: "Focus view: each run of tool calls folded into one line that sums it up, with what the edits changed; the prompts and the model's words as they are. A bare /focus turns it over. Kept for every project.", InRun: true, Run: l.slashFocus},
 		{Name: "theme", Args: "[auto|dark|light|ansi]", Summary: "The interface's colours: for the terminal's background, dark, light, or the terminal's own sixteen. Kept for every project.", InRun: true, Run: l.slashTheme},
+		{Name: "away", Args: "[on|off|<seconds>]", Summary: "Work while you are away: after a minute idle (or the seconds given) gnosh goes on with your work by itself, a turn at a time; each turn costs requests to your model. A bare /away turns it over. Kept for every project.", InRun: true, Run: l.slashAway},
 		{Name: "config", Args: "[key[=value] ...]", Summary: "gnosh's options and where each value comes from; key=value sets one for every project, from gnosh's next start, and key= takes it away.", InRun: true, Run: l.slashConfig},
 		{Name: "loop", Summary: "Keep the session working, turn after turn, until the model shows the task is done; /loop 5m <prompt> sends a prompt every 5 minutes.", Run: l.slashLoop},
 		{Name: "noloop", Aliases: []string{"no_loop", "no-loop"}, Summary: "Turn /loop off.",

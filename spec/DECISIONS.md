@@ -11625,3 +11625,29 @@ or kept with the reason said (27).
     files, and with real processes a foreground, a background, a
     left-running and a setsid job stopped, a light one left alone, and
     the news held, and carried through a restart.
+
+479. **Work while away is a toggle, /away, and the first run asks.** Jae:
+    "it keeps working after i'm away from computer. that should be an
+    option you can toggle, and upon first run it should let you choose and
+    have you understand... namely that if you're paying for a third party
+    server then you'll be incurring costs, whereas if you own the hardware
+    then you want it on so you don't lose time." So:
+    - */away [on|off|<seconds>]* sets the awayAfter option as /config
+      does (the state file, never gnosh.json), now live: in force at once
+      and in later sessions. A bare /away turns it over; on is the
+      person's own value from their files, else 60 s ("after an idle like
+      a minute", item 399).
+    - *The first run asks* while nothing chose awayAfter (a file, a flag,
+      /config): a question as the interactive session starts, saying that
+      each turn is requests to the model, naming the model and its server,
+      and the trade (a third party's server you pay for costs while you are
+      away; hardware you own loses no time). The cursor starts on On where
+      the server is on this machine or the person's network
+      (config.IsLocal), else Off. The answer runs /away on or off; Esc asks
+      again next start. Machines that set awayAfter are never asked.
+    Weighed against: a boolean beside awayAfter (two settings for one
+    thing); a silent default from the server's address (he asked that the
+    person choose and understand). Tests: app (/away on, off, seconds, the
+    toggle, a bad word, kept for the next session, the ask and own-server
+    flags), ui (the question's words, the cursor by server, Enter and Esc),
+    and the program itself on a fresh machine.

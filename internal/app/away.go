@@ -1,11 +1,19 @@
 package app
 
 import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/url"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
+	"github.com/gnosh-ai/gnosh/internal/config"
 	"github.com/gnosh-ai/gnosh/internal/permission"
 	"github.com/gnosh-ai/gnosh/internal/prompt"
 )
@@ -95,13 +103,97 @@ type awayState struct {
 }
 
 // awayAfter is how long the session sits idle with no key pressed before
-// it works on its own (the awayAfter option), in a session a person
-// attends; zero for never.
+// it works on its own (the awayAfter option, as /config or /away set it in
+// this session, else as it started), in a session a person attends; zero
+// for never.
 func (l *live) awayAfter() time.Duration {
 	if !l.interactive || l.cfg == nil {
 		return 0
 	}
-	return time.Duration(max(l.cfg.Options.AwayAfter.V, 0)) * time.Second
+	n, _ := l.awaySetting()
+	return time.Duration(max(n, 0)) * time.Second
+}
+
+// awaySetting is the awayAfter option in force, in seconds, and whether
+// anything chose it: a file, a flag, or /config in this session.
+func (l *live) awaySetting() (seconds int, chosen bool) {
+	l.configMu.Lock()
+	raw, ok := l.configNow["awayAfter"]
+	l.configMu.Unlock()
+	if ok && json.Unmarshal(raw, &seconds) == nil {
+		return seconds, true
+	}
+	if l.cfg == nil {
+		return 0, false
+	}
+	return l.cfg.Options.AwayAfter.V, l.cfg.Options.AwayAfter.Set
+}
+
+// ownServer reports whether a model's address is on this machine or the
+// person's own network, where work while they are away costs no more.
+func ownServer(address string) bool {
+	host := strings.TrimSpace(address)
+	if u, err := url.Parse(host); err == nil && u.Host != "" {
+		host = u.Hostname()
+	} else if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	return config.IsLocal(host)
+}
+
+// awayOnAfter is what /away on sets awayAfter to, in seconds, unless the
+// person's own files gave another (Jae, 26 November 2026: "after an idle
+// like a minute").
+const awayOnAfter = 60
+
+// slashAway is /away [on|off|<seconds>]: the session works on its own while
+// the person is away, or waits for them (Jae, 21 December 2026: "that
+// should be an option you can toggle"; spec/DECISIONS.md item 479). A bare
+// /away turns it over. It is the awayAfter option, set as /config sets it:
+// at once, and for later sessions.
+func (l *live) slashAway(ctx context.Context, c *SlashContext) error {
+	now, _ := l.awaySetting()
+	on := awayOnAfter
+	if l.cfg != nil && l.cfg.Options.AwayAfter.V > 0 {
+		on = l.cfg.Options.AwayAfter.V
+	}
+	var n int
+	switch arg := strings.ToLower(strings.TrimSpace(c.Args)); arg {
+	case "on":
+		n = on
+	case "off":
+		n = 0
+	case "":
+		if now <= 0 {
+			n = on
+		}
+	default:
+		v, err := strconv.Atoi(strings.TrimSuffix(arg, "s"))
+		if err != nil || v < 0 || v > 86400 {
+			return fmt.Errorf("/away takes on, off, or seconds idle before gnosh works on its own (up to 86400); %q is none of them", c.Args)
+		}
+		n = v
+	}
+	var said []string
+	sub := *c
+	sub.Args = "awayAfter=" + strconv.Itoa(n)
+	sub.Say = func(format string, args ...any) { said = append(said, fmt.Sprintf(format, args...)) }
+	if err := l.slashConfig(ctx, &sub); err != nil {
+		return err
+	}
+	if got, _ := l.awaySetting(); got != n {
+		// (Not in force: what /config said tells why.)
+		for _, s := range said {
+			c.Say("%s", s)
+		}
+		return nil
+	}
+	if n == 0 {
+		c.Say("Away work is off: gnosh waits for you. /away turns it on.")
+		return nil
+	}
+	c.Say("Away work is on: after %d s idle, gnosh goes on with your work by itself. Each turn is requests to your model. /away turns it off.", n)
+	return nil
 }
 
 // Away is the interface's word that the person seems to be away (see

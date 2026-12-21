@@ -140,7 +140,7 @@ func (l *live) slashRestart(ctx context.Context, c *SlashContext) error {
 	if holds := l.restartHoldsWith(carry); len(holds) > 0 {
 		l.unplanHandover(carry)
 		l.waitToRestart(waitingRestart{})
-		c.Say("gnosh starts again in this session by itself once this has ended: " + strings.Join(holds, ", ") + ". Nothing is stopped for it; /tasks stop <id> ends a command sooner." + l.loopEndsNote())
+		c.Say("gnosh starts again in this session by itself once this has ended: %s. Nothing is stopped for it; /tasks stop <id> ends a command sooner.%s", strings.Join(holds, ", "), l.loopEndsNote())
 		return nil
 	}
 	args, err := l.goOnWith()
@@ -159,9 +159,9 @@ func (l *live) slashRestart(ctx context.Context, c *SlashContext) error {
 	l.restartWait.want = nil
 	l.restartWait.mu.Unlock()
 	if p.newBuild() {
-		c.Say("gnosh starts again, the newer one, in this session." + carried + l.loopEndsNote())
+		c.Say("gnosh starts again, the newer one, in this session.%s%s", carried, l.loopEndsNote())
 	} else {
-		c.Say("gnosh starts again, in this session." + carried + l.loopEndsNote())
+		c.Say("gnosh starts again, in this session.%s%s", carried, l.loopEndsNote())
 	}
 	return nil
 }
