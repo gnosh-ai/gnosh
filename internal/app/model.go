@@ -509,6 +509,28 @@ func serverTraits(ctx context.Context, prov core.Provider) core.ServerTraits {
 	return traits
 }
 
+// cacheWords says, for /status, what a model server does when a request cuts
+// back the prompt of the one before it.
+func cacheWords(t core.CacheTraits) string {
+	keeps := fmt.Sprintf("the server keeps a save point at each of up to %d cut points", t.Marks)
+	switch {
+	case t.Marks < 0:
+		keeps = "the model needs no save points"
+	case t.Marks == 0:
+		keeps = "the server keeps no save points at cut points"
+	}
+	moves := "what a slide keeps can be moved (cacheReuse)"
+	switch {
+	case !t.Move:
+		moves = "what a slide keeps is read again"
+	case t.Marks > 0 && t.Carry:
+		moves += ", save points with it"
+	case t.Marks > 0:
+		moves += ", without its save points"
+	}
+	return keeps + "; " + moves
+}
+
 // levelsOfSteer turns what a server's chat template says of thinking into
 // the levels gnosh works with. A template with an off switch has off and
 // on. One with none that holds the effort against low and more is a dial

@@ -119,7 +119,14 @@
 //
 //	providers   the model servers, each under an id of the person's choosing
 //	  type            which kind of server it is: llamacpp, openai-compatible,
-//	                  anthropic or openai
+//	                  anthropic or openai. A llamacpp server is told in every
+//	                  request where a later cut can begin (cache_marks), so
+//	                  that it can keep a save point there. One that does not
+//	                  know the field, with a model that needs save points (a
+//	                  sliding window, recurrent layers), goes back 16 replies
+//	                  or 65,536 tokens, whichever comes first, with
+//	                  --ctx-checkpoints 32 --checkpoint-min-step 65536, for
+//	                  the memory of 32 save points a slot
 //	  name            the name shown to the person
 //	  baseUrl         where the API is: one address, or a list tried in
 //	                  order, the first that answers being used
@@ -132,7 +139,9 @@
 //	                  keeps instead of reading it again: a slide is one
 //	                  cut with no note, the request after it asks for the
 //	                  move in the conversation's slot, and the template is
-//	                  told the day the session began
+//	                  told the day the session began. Not for a model with
+//	                  recurrent layers on a stock llama.cpp, which can then
+//	                  go on from a state that has read what was cut
 //	  listModels      ask the server which models it has
 //	  disabled        keep the entry and do not use it
 //	models      what gnosh should know about a model, each under

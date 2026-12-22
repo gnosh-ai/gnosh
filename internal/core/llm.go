@@ -331,6 +331,21 @@ type ServerTraits struct {
 	// CurrentDate says the server's chat template writes a date it can be
 	// told (the current_date template argument), today's when it is not.
 	CurrentDate bool
+	// Cache is what the server says of going back into a prompt it has read,
+	// or nil when it says nothing of it.
+	Cache *CacheTraits
+}
+
+// CacheTraits is what a model server says it does when a request cuts back
+// the prompt of the one before it (spec/DECISIONS.md item 483).
+type CacheTraits struct {
+	// Marks is how many cut points of a conversation (Block.CutPoint) it
+	// keeps a save point at: 0 when that is turned off, and -1 when its model
+	// needs none, because it can go back to any place.
+	Marks int
+	// Move says that the server can move what follows a cut to its new place
+	// (cacheReuse), and Carry that the save points in it come along.
+	Move, Carry bool
 }
 
 // TraitTeller is a Provider whose server can say its ServerTraits.

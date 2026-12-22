@@ -291,7 +291,8 @@ func (l *llamaCpp) ThinkingSteer(ctx context.Context) (core.ThinkingSteer, bool,
 // since is called all the same; and whether its chat template writes a
 // date it can be told (current_date, as Muse Glimmer's does at the top of
 // every prompt), so that the session can tell it the day it began
-// (spec/DECISIONS.md item 482). A server without /props says neither.
+// (spec/DECISIONS.md item 482); and what it does when a cut takes it back
+// ("cache", item 483). A server without /props says none of it.
 func (l *llamaCpp) ServerTraits(ctx context.Context) (core.ServerTraits, error) {
 	body, err := l.call(ctx, http.MethodGet, l.rootEndpoint("/props", nil), nil)
 	if err != nil {
@@ -302,13 +303,37 @@ func (l *llamaCpp) ServerTraits(ctx context.Context) (core.ServerTraits, error) 
 		return core.ServerTraits{}, err
 	}
 	var props struct {
-		PromptTools bool   `json:"prompt_tools"`
-		Template    string `json:"chat_template"`
+		PromptTools bool            `json:"prompt_tools"`
+		Template    string          `json:"chat_template"`
+		Cache       json.RawMessage `json:"cache"`
 	}
 	if json.Unmarshal(body, &props) != nil {
 		return core.ServerTraits{}, nil
 	}
-	return core.ServerTraits{PromptTools: props.PromptTools, CurrentDate: strings.Contains(props.Template, "current_date")}, nil
+	return core.ServerTraits{
+		PromptTools: props.PromptTools,
+		CurrentDate: strings.Contains(props.Template, "current_date"),
+		Cache:       cacheTraits(props.Cache),
+	}, nil
+}
+
+// cacheTraits reads the cache of a /props: {"marks": how many, "move": true
+// or false, "carry": true or false}, without marks when the model needs no
+// save points. Anything else says nothing.
+func cacheTraits(raw json.RawMessage) *core.CacheTraits {
+	var said *struct {
+		Marks *num  `json:"marks"`
+		Move  *bool `json:"move"`
+		Carry bool  `json:"carry"`
+	}
+	if json.Unmarshal(raw, &said) != nil || said == nil || said.Move == nil {
+		return nil
+	}
+	out := &core.CacheTraits{Marks: -1, Move: *said.Move, Carry: said.Carry}
+	if said.Marks != nil {
+		out.Marks = countOf(said.Marks)
+	}
+	return out
 }
 
 // steerOfTemplate reads a chat template for how it steers thinking: whether

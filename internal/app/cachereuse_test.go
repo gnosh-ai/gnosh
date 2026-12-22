@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
+	"github.com/gnosh-ai/gnosh/internal/core"
 	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
 
@@ -203,6 +204,43 @@ func TestCacheReuseOff(t *testing.T) {
 		}
 		if !noted {
 			t.Errorf("%s: no request holds a slide's note", settings)
+		}
+	}
+}
+
+// /status says what the server says of its cache, and nothing of a stock
+// llama.cpp, which says nothing (item 483).
+func TestStatusSaysWhatTheServerKeeps(t *testing.T) {
+	w := apptest.NewWorld(t)
+	_, r := attach(t, w, nil, func(ctx context.Context, c SessionControls, f *scripted) int {
+		status := func() string {
+			res, err := c.Command(ctx, "/status")
+			if err != nil {
+				t.Errorf("/status: %v", err)
+			}
+			return res.Text
+		}
+		hasNot(t, "/status at a stock server", status(), "cut points")
+		w.Model.SetKeep(apptest.Keep{Window: 2048, Stock: 8, Marks: 16, Moves: true})
+		has(t, "/status once the server was replaced under the session", status(), "cache        the server keeps a save point at each of up to 16 cut points; what a slide keeps can be moved (cacheReuse), save points with it")
+		w.Model.SetKeep(apptest.Keep{Window: 2048, Stock: 32})
+		hasNot(t, "/status at a stock server again", status(), "cut points")
+		c.Quit("prompt_input_exit")
+		return 0
+	})
+	r.wantCode(t, 0)
+
+	for _, c := range []struct {
+		said core.CacheTraits
+		want string
+	}{
+		{core.CacheTraits{Marks: 16, Move: true}, "the server keeps a save point at each of up to 16 cut points; what a slide keeps can be moved (cacheReuse), without its save points"},
+		{core.CacheTraits{Marks: 8}, "the server keeps a save point at each of up to 8 cut points; what a slide keeps is read again"},
+		{core.CacheTraits{Move: true}, "the server keeps no save points at cut points; what a slide keeps can be moved (cacheReuse)"},
+		{core.CacheTraits{Marks: -1, Move: true}, "the model needs no save points; what a slide keeps can be moved (cacheReuse)"},
+	} {
+		if got := cacheWords(c.said); got != c.want {
+			t.Errorf("%+v:\n%s\nwant\n%s", c.said, got, c.want)
 		}
 	}
 }

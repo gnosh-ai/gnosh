@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -139,5 +140,36 @@ func TestLlamaCppSendsTheEffortAndTheBudgetOfASideRequest(t *testing.T) {
 	(&openAI{}).llamaFields(body, &core.Request{Thinking: core.Thinking{BudgetTokens: 256}})
 	if _, has := body["chat_template_kwargs"]; has || body["reasoning_budget_tokens"] != 256 {
 		t.Errorf("a model with no switch was sent %v, budget %v", body["chat_template_kwargs"], body["reasoning_budget_tokens"])
+	}
+}
+
+// What a server says of itself in its /props (core.TraitTeller).
+func TestLlamaCppServerTraits(t *testing.T) {
+	for _, c := range []struct {
+		name, props string
+		want        core.ServerTraits
+	}{
+		{"a stock server", propsOf("{{ messages }}"), core.ServerTraits{}},
+		{"no /props", "", core.ServerTraits{}},
+		{"a template that writes a date", propsOf("{{ current_date }}"), core.ServerTraits{CurrentDate: true}},
+		{"save points at cut points, and what a slide keeps moved with them", `{"prompt_tools":true,"cache":{"marks":16,"move":true,"carry":true}}`,
+			core.ServerTraits{PromptTools: true, Cache: &core.CacheTraits{Marks: 16, Move: true, Carry: true}}},
+		{"both turned off", `{"cache":{"marks":0,"move":false,"carry":false}}`, core.ServerTraits{Cache: &core.CacheTraits{}}},
+		{"a model that needs no save points", `{"cache":{"move":true,"carry":false}}`, core.ServerTraits{Cache: &core.CacheTraits{Marks: -1, Move: true}}},
+		{"a cache of another kind", `{"prompt_tools":true,"cache":{"ram":8192}}`, core.ServerTraits{PromptTools: true}},
+		{"and of another still", `{"prompt_tools":true,"cache":true}`, core.ServerTraits{PromptTools: true}},
+	} {
+		f := newFake(t, func(f *fake, w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			if r.URL.Path != "/props" || c.props == "" {
+				http.Error(w, `{"error":{"code":404,"message":"File Not Found","type":"not_found_error"}}`, 404)
+				return
+			}
+			io.WriteString(w, c.props)
+		})
+		got, err := f.provider(TypeLlamaCpp, nil).(core.TraitTeller).ServerTraits(context.Background())
+		if err != nil || !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %+v, cache %+v (%v), want %+v, cache %+v", c.name, got, got.Cache, err, c.want, c.want.Cache)
+		}
 	}
 }

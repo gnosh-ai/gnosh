@@ -304,6 +304,17 @@ Built:
   you do wait for a reading, the line under your prompt says what it is:
   "reading the conversation, which the model server did not have in
   memory: 56.6k of about 97.6k tokens, about 3 min left".
+- **Save points where gnosh may cut**, gnosh's own: a model with a sliding
+  window or recurrent layers can go back to an earlier place of a
+  conversation only where its server kept a save point; without one,
+  popping a todo or a side question of many replies can have the whole
+  conversation read again. gnosh tells a llama.cpp server in every request
+  at which messages a later cut can begin (`cache_marks`). A server that
+  knows the field keeps a save point at each, and `/status` says so; a
+  stock llama.cpp ignores it. There, `--ctx-checkpoints 32
+  --checkpoint-min-step 65536` lets it go back 16 replies or 65,536
+  tokens, whichever comes first, for the memory of 32 save points a
+  slot (3.7 GiB with Muse Glimmer).
 - **A slide the server moves**, gnosh's own: after a slide a model server
   reads everything after the cut again. A llama.cpp server can move what
   it kept instead (its cache reuse; a model with a sliding window or a
@@ -313,7 +324,9 @@ Built:
   request tells the chat template the day the session began, so that a
   template that writes the date does not change the prompt at midnight.
   Turned on, the conversation is read once more. gnosh.log says how much
-  the request after each slide read anew.
+  the request after each slide read anew. Leave it off for a model with
+  recurrent layers on a stock llama.cpp, which can then go on from a
+  state that has read what was cut.
 - **Themes**, as Claude Code's `/theme`: `auto` (for the background the
   terminal says it has), `dark`, `light`, or `ansi` (the terminal's own
   sixteen colours). Bare `/theme` opens a picker; `/theme light` or

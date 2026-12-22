@@ -778,6 +778,11 @@ func (l *live) slashStatus(ctx context.Context, c *SlashContext) error {
 			level += fmt.Sprintf(", at most %d tokens before a reply", m.ThinkingBudget)
 		}
 		c.Say("thinking     %s", level)
+		// Asked each time: a server can be replaced under an open session. (A
+		// stock llama.cpp says nothing of this.)
+		if t := serverTraits(ctx, m.Provider).Cache; t != nil {
+			c.Say("cache        %s", cacheWords(*t))
+		}
 	} else {
 		c.Say("model        none: prompts fail until one is chosen with /model")
 	}
