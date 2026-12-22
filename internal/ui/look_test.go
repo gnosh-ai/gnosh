@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -217,6 +219,85 @@ func TestThinkingSaysHowToSeeIt(t *testing.T) {
 		t.Fatalf("two folded thoughts name the key %d times, and should name it each time\n%s", n, g.dump())
 	}
 	g.once("~ thought for 3s · Ctrl+O shows it", "~ thought for 2s · Ctrl+O shows it")
+}
+
+// thoughtRows is what shows of the thought that is arriving: the rows
+// under its heading.
+func (g *rig) thoughtRows() []string {
+	g.t.Helper()
+	rows := g.shown()
+	at := slices.IndexFunc(rows, func(l string) bool { return strings.HasPrefix(l, "~ thinking") })
+	if at < 0 {
+		g.t.Fatalf("no thought is arriving\n%s", g.dump())
+	}
+	rows = rows[at+1:]
+	if end := slices.Index(rows, ""); end >= 0 {
+		rows = rows[:end]
+	}
+	return rows
+}
+
+// The words of a folded thought stay where they are while more of them
+// arrive: every row stands, or all of them rise by one, and only the last
+// one grows. (Jae, 22 December 2026: "words disappear from the front, as new
+// words are added in after, so it's hard to read while it's sliding and
+// word-wrapping.")
+func TestAFoldedThoughtHoldsStill(t *testing.T) {
+	const long = thinkLine - 1800
+	// What takes room in words, without the blanks.
+	bare := func(words string) string { return strings.Join(strings.Fields(seen(words)), "") }
+	for name, tt := range map[string]struct{ begins, sixtieth, piece string }{
+		"one line":            {piece: "word%03d "},
+		"indented paragraphs": {sixtieth: "\n\n    ", piece: "word%03d "},
+		// (Many bytes to a cell: four rows of it show all the same.)
+		"pointed Hebrew": {piece: "בְּרֵאשִׁית%03d "},
+		// (These pass thinkLine on the way, two of them far from any space.)
+		"a line without end": {begins: strings.Repeat("-", long) + " ", piece: "word%03d "},
+		"Chinese":            {begins: "先看 Go 的代码" + strings.Repeat("想", long/3), piece: "第%03d步"},
+		"data":               {begins: "    x: " + strings.Repeat("0", long), piece: "%03dabcd"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := newRig(t, 100, 24, text.NoColor)
+			g.keys(`"go" <Enter>`).start().ev(thought(tt.begins))
+			said, was := bare(tt.begins), []string(nil)
+			for i := range 400 {
+				if i > 0 && i%60 == 0 {
+					g.ev(thought(tt.sixtieth))
+				}
+				piece := fmt.Sprintf(tt.piece, i)
+				g.ev(thought(piece))
+				said += bare(piece)
+				rows := g.thoughtRows()
+				stand := func(was []string) bool {
+					for j, row := range was {
+						if j == len(rows) || rows[j] != row && (j < len(was)-1 || !strings.HasPrefix(rows[j], row)) {
+							return false
+						}
+					}
+					return true
+				}
+				if !stand(was) && (len(was) < thinkLive || !stand(was[1:])) {
+					t.Fatalf("%s arrived, and these rows\n%s\nbecame\n%s", piece, strings.Join(was, "\n"), strings.Join(rows, "\n"))
+				}
+				if !strings.HasSuffix(said, bare(strings.Join(rows, " "))) {
+					t.Fatalf("%s arrived, and these rows are not the end of the thought:\n%s", piece, strings.Join(rows, "\n"))
+				}
+				was = rows
+			}
+			if len(was) != thinkLive {
+				t.Errorf("%d rows of the thought show, want %d", len(was), thinkLive)
+			}
+		})
+	}
+
+	// However long a line gets, a frame lays out no more than its end.
+	g := newRig(t, 100, 24, text.NoColor)
+	for _, piece := range []string{"word ", "!", "想"} {
+		line := strings.Repeat(piece, 1<<20/len(piece))
+		if n := testing.AllocsPerRun(5, func() { g.s.thinkEnd(line, 100) }); n > thinkLine/10 {
+			t.Errorf("the last rows of a megabyte of %q took %v allocations", piece, n)
+		}
+	}
 }
 
 // With the verbose option every thought is written out as it comes, and

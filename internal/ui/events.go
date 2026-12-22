@@ -36,8 +36,8 @@ type statusFacts interface {
 	StatusFacts() map[string]string
 }
 
-// thinkKeep is how much of the end of the model's reasoning is kept at
-// hand for the live region while the reasoning is shown folded.
+// thinkKeep is how much of the end of the model's reasoning is kept, while
+// it is shown folded, for a switch to the verbose view before it is over.
 const thinkKeep = 1 << 16
 
 // pastesOf is the parts of a prompt's text that were pasted and shown

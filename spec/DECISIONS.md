@@ -12097,3 +12097,21 @@ or kept with the reason said (27).
     is gone), and one where it writes first (the read stays). An
     independent review asked for the conditions on the message's turn, the
     shell, the lines told once and the summary.
+
+487. **A folded thought's words stay where they are while it is written.**
+    Jae, 22 December 2026: "it does a weird thing where words disappear from
+    the front, as new words are added in after, so it's hard to read while
+    it's sliding and word-wrapping". The four rows were laid out from a
+    number of bytes before the thought's end, so each new word moved that
+    place and every word after it. Now they are the last rows of the thought
+    laid out from where its lines begin: the last row grows, and when
+    another begins the first one leaves, whole. A line that does not end
+    begins a new row every 16 KB, in the middle of a word or not, so that a
+    frame has only so much to lay out. Weighed against: filling the four
+    rows and then clearing them (what is being read goes all at once); that
+    new row at the last space (Chinese has none, and all four rows moved: an
+    independent review found it). Tests: rows stand or rise whole, and are
+    the thought's end, in one long line, indented paragraphs, pointed Hebrew
+    (which showed fewer than four rows), and past 16 KB with spaces, in
+    Chinese and in data; in tmux, with a thought streamed a token at a time,
+    words had moved sideways in 111 looks of 184 before and in none after.

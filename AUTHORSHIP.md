@@ -1993,6 +1993,16 @@ no line told once, and no other frame, summary or prompt between; the cut
 from the first reply after the message, with no note; no text the model
 reads changed; the tests.
 
+On 22 December 2026, with the rows of a thought as his chat showed them (left
+out here):
+
+> gnosh.... while it's thinking, like "[...]" it does a weird thing where words disappear from the front, as new words are added in after, so it's hard to read while it's sliding and word-wrapping.
+
+Set: a folded thought's words stay where they are while it is written
+(`spec/DECISIONS.md` item 487). His: that it can be read as it comes.
+Claude's own: whole rows moving up, one at a time; the new row every 16 KB of
+a line that does not end; the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

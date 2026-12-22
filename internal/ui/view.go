@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/text"
@@ -326,14 +327,8 @@ func (s *session) streamLines(width int) (out []string, joined int) {
 		words := rp.thinkRest
 		if !s.detail {
 			words = rp.think.String()
-			if len(words) > 4*width+256 {
-				words = words[len(words)-(4*width+256):]
-			}
 		}
-		rows := s.thinkRows(words, width)
-		if n := len(rows); n > thinkLive {
-			rows = rows[n-thinkLive:]
-		}
+		rows := s.thinkEnd(words, width)
 		if !s.detail || !rp.thinkBegun {
 			head := s.th.Thinking.Render(s.th.ThinkMark + " thinking")
 			if !s.detail {
@@ -389,6 +384,37 @@ func (s *session) thinkRows(words string, width int) []string {
 		rows = append(rows, wrap(s.m, s.th.Thinking.Render(l), width, "  ", "  ")...)
 	}
 	return rows
+}
+
+// thinkLine bounds what a frame lays out of a line of reasoning that does
+// not end: such a line begins a new row after every thinkLine bytes of it,
+// in the middle of a word or not.
+const thinkLine = 1 << 14
+
+// thinkEnd is the last rows of reasoning that is still arriving, at most
+// thinkLive of them. Its lines are laid out from where they begin, the last
+// one first: so the words stay where they are while more of them arrive,
+// and only whole rows move, up. (Laid out from a number of bytes before the
+// end, each new word moved all the others. Jae, 22 December 2026: "it's
+// hard to read while it's sliding and word-wrapping".)
+func (s *session) thinkEnd(words string, width int) []string {
+	var rows []string
+	for len(rows) < thinkLive {
+		words = strings.TrimRightFunc(words, unicode.IsSpace)
+		if words == "" {
+			break
+		}
+		from := strings.LastIndexByte(words, '\n') + 1
+		if n := (len(words) - from - 1) / thinkLine * thinkLine; n > 0 {
+			from += n
+			for i := 1; i < utf8.UTFMax && !utf8.RuneStart(words[from]); i++ {
+				from-- // (Never in the middle of a character.)
+			}
+		}
+		rows = append(s.thinkRows(words[from:], width), rows...)
+		words = words[:from]
+	}
+	return rows[max(len(rows)-thinkLive, 0):]
 }
 
 // personQueue is the prompts of the person's own that have been sent and
