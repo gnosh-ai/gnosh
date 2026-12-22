@@ -779,9 +779,13 @@ func (l *live) slashStatus(ctx context.Context, c *SlashContext) error {
 		}
 		c.Say("thinking     %s", level)
 		// Asked each time: a server can be replaced under an open session. (A
-		// stock llama.cpp says nothing of this.)
-		if t := serverTraits(ctx, m.Provider).Cache; t != nil {
-			c.Say("cache        %s", cacheWords(*t))
+		// stock llama.cpp says nothing of this. One that does not answer, as while
+		// it loads its model, would look like one.)
+		switch traits, err := serverTraits(ctx, m.Provider); {
+		case err != nil:
+			c.Say("cache        the server did not answer")
+		case traits.Cache != nil:
+			c.Say("cache        %s", cacheWords(*traits.Cache))
 		}
 	} else {
 		c.Say("model        none: prompts fail until one is chosen with /model")

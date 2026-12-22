@@ -362,8 +362,9 @@ func (l *live) buildModel(ctx context.Context, ref config.ModelRef, slot config.
 	if pu.cfg.Type == "llamacpp" {
 		// A template that writes today's date is told the day the session
 		// began, and a server that can keeps the tools a conversation
-		// began with in its prompt (item 482).
-		traits := serverTraits(ctx, pu.prov)
+		// began with in its prompt (item 482). One that does not answer is taken
+		// for one that does neither.
+		traits, _ := serverTraits(ctx, pu.prov)
 		m.PinDate, m.ShowsTools = traits.CurrentDate, traits.PromptTools
 	}
 	if pu.cfg.Type == "llamacpp" && pu.cfg.CacheReuse.V {
@@ -494,19 +495,20 @@ func steeredLevels(ctx context.Context, prov core.Provider, assumed []string) (l
 // serverTraits asks a provider that can tell (core.TraitTeller) what its
 // server says that bears on keeping a conversation's prompt the same, in
 // the time a session gives its server to say how its model thinks. One
-// that cannot tell, or does not answer, says nothing.
-func serverTraits(ctx context.Context, prov core.Provider) core.ServerTraits {
+// that cannot tell says nothing. An error is a server that did not answer,
+// as one that is still loading its model does not.
+func serverTraits(ctx context.Context, prov core.Provider) (core.ServerTraits, error) {
 	teller, ok := prov.(core.TraitTeller)
 	if !ok {
-		return core.ServerTraits{}
+		return core.ServerTraits{}, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, steerWait)
 	defer cancel()
 	traits, err := teller.ServerTraits(ctx)
 	if err != nil {
-		return core.ServerTraits{}
+		return core.ServerTraits{}, err
 	}
-	return traits
+	return traits, nil
 }
 
 // cacheWords says, for /status, what a model server does when a request cuts

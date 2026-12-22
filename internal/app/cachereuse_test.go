@@ -208,9 +208,11 @@ func TestCacheReuseOff(t *testing.T) {
 	}
 }
 
-// /status says what the server says of its cache, and nothing of a stock
-// llama.cpp, which says nothing (item 483).
+// /status says what the server says of its cache, or that it did not answer
+// (it may still be loading its model), and nothing of a stock llama.cpp,
+// which says nothing (item 483).
 func TestStatusSaysWhatTheServerKeeps(t *testing.T) {
+	const line = "\ncache        "
 	w := apptest.NewWorld(t)
 	_, r := attach(t, w, nil, func(ctx context.Context, c SessionControls, f *scripted) int {
 		status := func() string {
@@ -220,11 +222,16 @@ func TestStatusSaysWhatTheServerKeeps(t *testing.T) {
 			}
 			return res.Text
 		}
-		hasNot(t, "/status at a stock server", status(), "cut points")
+		hasNot(t, "/status at a stock server", status(), line)
 		w.Model.SetKeep(apptest.Keep{Window: 2048, Stock: 8, Marks: 16, Moves: true})
-		has(t, "/status once the server was replaced under the session", status(), "cache        the server keeps a save point at each of up to 16 cut points; what a slide keeps can be moved (cacheReuse), save points with it")
+		has(t, "/status once the server was replaced under the session", status(), line+"the server keeps a save point at each of up to 16 cut points; what a slide keeps can be moved (cacheReuse), save points with it")
+		w.Model.SetLoading(true)
+		has(t, "/status while the server loads its model", status(), line+"the server did not answer\n")
+		w.Model.SetLoading(false)
 		w.Model.SetKeep(apptest.Keep{Window: 2048, Stock: 32})
-		hasNot(t, "/status at a stock server again", status(), "cut points")
+		hasNot(t, "/status at a stock server again", status(), line)
+		w.Model.SetWindow(0)
+		hasNot(t, "/status at a server that has no /props", status(), line)
 		c.Quit("prompt_input_exit")
 		return 0
 	})

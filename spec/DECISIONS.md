@@ -11898,9 +11898,11 @@ or kept with the reason said (27).
       first slide.
     - *What it says:* a server that knows the field says in its `/props` how
       many places it keeps. `/status` asks it each time, since a server can be
-      replaced under an open session, and repeats it. For a stock server the
-      README and the config's text name those two flags, and say that
-      `cacheReuse` is not for a model with recurrent layers there.
+      replaced under an open session, and repeats it. One that does not answer,
+      as while it loads its model, would look like a stock one, so `/status`
+      says that it did not. For a stock server the README and the config's
+      text name those two flags, and say that `cacheReuse` is not for a model
+      with recurrent layers there.
     Weighed against: more save points alone (the same wall, further back, and
     a slide still drops them); save points of the server's own at doubling
     distances (nothing to agree on, but a pop still reads thousands of tokens

@@ -132,6 +132,8 @@ type Model struct {
 	states      map[string]string
 	files       func(SlotCall) (int, map[string]any)
 	fileOps     []SlotCall
+	// loading says that it is still loading its model (SetLoading).
+	loading bool
 	// keep is what the server keeps of what it reads (SetKeep), or nil.
 	keep *keeper
 }
@@ -218,6 +220,14 @@ func (m *Model) SetKeep(k Keep) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.keep = &keeper{Keep: k}
+}
+
+// SetLoading makes the server answer as a llama.cpp server does while it
+// loads its model: 503, whatever it is asked.
+func (m *Model) SetLoading(on bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.loading = on
 }
 
 // SetModels sets the models the server lists.
@@ -310,6 +320,7 @@ func (m *Model) serve(w http.ResponseWriter, r *http.Request) {
 	template := m.template
 	promptTools := m.promptTools
 	slots, states := m.slots, m.states
+	loading := m.loading
 	var cache map[string]any
 	if k := m.keep; k != nil {
 		cache = k.props()
@@ -319,6 +330,8 @@ func (m *Model) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	m.mu.Unlock()
 	switch {
+	case loading:
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": map[string]any{"message": "Loading model", "type": "unavailable_error", "code": 503}})
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/models":
 		var data []map[string]any
 		for _, id := range models {
