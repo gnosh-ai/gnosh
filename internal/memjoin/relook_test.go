@@ -143,7 +143,7 @@ func TestStandingOrderAnOlderGnoshClosedIsTakenUpAgain(t *testing.T) {
 		t.Fatalf("the session made %d requests, want 4: two under the older gnosh, the session's own turn and its send-back", len(reqs))
 	}
 	away := lastUser(t, reqs[2])
-	has(t, "the prompt of the session's own work", away, "The user is away", standAway, standOrder)
+	has(t, "the prompt of the session's own work", away, standAway, standOrder)
 	has(t, "the send-back of the session's own turn", lastUser(t, reqs[3]), standNudge, standOrder)
 
 	// Opened again, it looks no more: its book names this gnosh's check.

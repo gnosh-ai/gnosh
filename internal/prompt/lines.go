@@ -547,9 +547,10 @@ func (s *Set) Away(asks ...Ask) string { return s.AwayWith(asks, nil) }
 // AwayWith is Away with the person's messages that wait on them (held): on
 // hold at their word, or for an answer of theirs. The prompt names them as
 // what the session's own work leaves alone. A standing order among asks is
-// no work to take first: the prompt names it as what holds the session to
-// its work, where nothing worth doing is no answer (spec/DECISIONS.md item
-// 469).
+// no work to take first: the prompt opens with it, in place of the person's
+// being away, since the work then goes on as their own turn ends, and offers
+// no way out but that everything left waits (spec/DECISIONS.md items 469 and
+// 484).
 func (s *Set) AwayWith(asks, held []Ask) string {
 	vals := values{"marker": AwayIdle}
 	var orders, rest []Ask
@@ -566,11 +567,20 @@ func (s *Set) AwayWith(asks, held []Ask) string {
 	if len(orders) > 0 {
 		vals["standing"] = askList(orders)
 	}
+	vals.flag("away", len(orders) == 0)
 	if len(held) > 0 {
 		vals["held"] = askList(held)
 	}
 	return s.fill(textAway, vals)
 }
+
+// awayOrder begins what AwayWith writes while a standing order holds.
+const awayOrder = "The user told you to keep working and not stop ("
+
+// AwayOrdered reports whether text is a prompt of the session's own work that
+// goes by a standing order of the person's (AwayWith), and not by their being
+// away: they may be right there.
+func AwayOrdered(text string) bool { return strings.Contains(text, awayOrder) }
 
 // StandingIdle returns what the model reads when a turn the session started
 // by itself would end with nothing done, or with nothing worth doing, while

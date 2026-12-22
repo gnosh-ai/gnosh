@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
+	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/core"
 	gnovmtools "github.com/gnosh-ai/gnosh/internal/gnovm/tools"
 	"github.com/gnosh-ai/gnosh/internal/transcript"
@@ -25,6 +26,8 @@ type turnState struct {
 	// in the turn.
 	asked []string
 	typed bool
+	// away says the turn is of the session's own work (app.SourceAway).
+	away bool
 	// opened says a prompt the person typed began the turn: it is theirs
 	// from its first word, not a turn of gnosh's own that they joined.
 	opened bool
@@ -56,6 +59,7 @@ func (t *turnState) prompt(e agent.Entry) {
 		*t = turnState{began: t.began, id: e.Turn, start: e.Time, opened: e.Typed()}
 	}
 	if e.Hidden {
+		t.away = t.away || e.Source == app.SourceAway
 		return
 	}
 	t.typed = t.typed || e.Typed()

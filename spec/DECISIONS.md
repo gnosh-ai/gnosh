@@ -11858,3 +11858,66 @@ or kept with the reason said (27).
     old one and the note once, the tools kept with `prompt_tools` where the
     server takes it and made new where it does not, and the levels kept
     when the server says nothing.
+
+484. **Under a standing order the session does not idle.** Jae, 21 December
+    2026, of the chat on a machine at home: "i told [it] to not idle and
+    yet it keeps idling, waiting for "idle · goes on by itself at 19:23"...
+    this is inefficient. what can be done? what is the right solution for
+    this in gnosh". gnosh had heard him (items 469, 472): his message was
+    held as a standing order, and "nothing worth doing" was no answer. But
+    the clock had not: five minutes after each turn of his, `awayAfter`
+    between the session's own turns, and five times that after one that
+    found nothing. The order changed what a turn did, not when the next one
+    came. The rulings:
+    - *The next turn starts as the last one ends*, his or its own. The
+      interface waits three seconds from his last key, so that a thought
+      typed at once goes first, and `awayAfter` while words stand in the
+      prompt box. Item 469 had weighed this against, for what he said on 6
+      and 8 December ("it shouldn't do that as much"); that holds where no
+      order stands, and nothing changed there: the same rests, and the same
+      hidden prompt byte for byte.
+    - *Only a turn that moved nothing rests the work*, for 1, 3, 5 …
+      minutes in a row, 15 at most: one that found nothing to do though
+      asked twice, that called no tool or failed, or whose calls all failed
+      or were those of its turn before again. One that moves something ends
+      the row. A session that can only wait does not fill its conversation
+      with asking.
+    - *He can still stop it.* Esc rests the work for five times
+      `awayAfter`, and so does a turn cut short (a call he refused with no
+      word, a hook that ended it); in a turn of his own, either leaves the
+      next word to him for five minutes. Telling it to stop ends the order.
+    - *His prompt comes first, and what runs runs on.* The turn under way
+      stops for it, as before; the command it waited on goes to the
+      background first, as Ctrl+B sends it, and the model is told where. It
+      was killed, which was rare while such turns were.
+    - *What waits for a quiet moment gets one:* a scheduled prompt that has
+      come due goes before the session's own work, which would have kept it
+      waiting for good, and so does a restart. No next prompt is suggested
+      where a turn is about to start.
+    - *The idle line says why the work rests:* your turn, found nothing to
+      do, the last turn moved nothing, failed or was cut short, you stopped
+      it, you are writing. The notice that work goes on by itself comes once
+      a stretch, not once a turn; the working line and the view of answers
+      say "on its own, as you told it to". Where work on its own is off,
+      the note that an order is held says so, and names `/away on`.
+    - *Fewer requests beside the work:* the check of his messages is not
+      asked about the order after each of the session's own turns, and item
+      469's sending back is for those turns alone, not for one that a
+      command's end or a schedule started.
+    Weighed against: one turn that never ends, as /loop's (a restart and an
+    update need a turn's end); a shorter prompt for the turns that follow
+    (more to keep right, and its rules on what not to do slide out of view);
+    cutting idle turns from the view (some model servers then read the whole
+    conversation again); a least time a turn must take. What it costs: about
+    500 tokens of hidden prompt a turn, and on a server paid per use every
+    request. Gaps: the conversation is saved to the model server's disk after
+    five quiet minutes, which now seldom come, so a server started again
+    reads it whole; a sub-agent in the foreground still stops for his
+    prompt, as does a command on another machine; a message wrongly found
+    standing sets the session to work until he says stop, and it shows as
+    "Held as a standing order". Tests: on a scripted model, no wait between
+    turns, the rests and their reasons, Esc, a refused call, a failure, a
+    scheduled prompt and a restart first, the command that runs on, the
+    one notice, no suggestion, and a session without an order as it was;
+    each rule broken on purpose fails one of them; and the program itself
+    in tmux beside the build before it, a question asked while it worked.

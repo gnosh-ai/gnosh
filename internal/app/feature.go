@@ -406,6 +406,11 @@ type Session struct {
 	// sub-agent.
 	Beside func() []string
 
+	// WorksOn reports whether the session goes on by itself while the
+	// person sends nothing (the awayAfter option is on). Nil for a
+	// sub-agent.
+	WorksOn func() bool
+
 	// Looked, when not nil, says what the gate found of a call of the
 	// session's own agent as it judged it. It answers once for a call,
 	// by the call's id, and false for one it was not asked about or
@@ -556,7 +561,8 @@ type Contribution struct {
 	// nor one set aside until they type again. That work's hidden prompt
 	// names them, and while one is listed a turn of that work that found
 	// nothing worth doing rests it no longer than the base wait, where it
-	// would rest longer each time.
+	// would rest longer each time. One that is a standing order (Standing)
+	// takes the waits away: that work goes on as each turn ends (item 484).
 	AwayAsks func() []prompt.Ask
 	// AwayHeld, when not nil, lists the person's open messages that wait on
 	// them: on hold at their word, or for an answer of theirs. That work's

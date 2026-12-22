@@ -59,14 +59,15 @@ import (
 // answered after a turn of work, and was let go: from then on nothing held
 // the session to it, and each turn of its own work that found nothing worth
 // doing rested it longer. The check now finds such a message standing. It
-// stays open and pressed, so that the session's own work goes on at the base
-// wait; it sends nobody back as a turn of the person's ends (the next word
-// there is theirs); the prompt of the session's own work names it, and says
-// that nothing worth doing is no answer while it stands; and a turn of the
-// session's own that would end with nothing done, or nothing worth doing, is
-// sent back to the next thing once. Only the person's word ends it: a later
-// message that ends it, or puts it on hold (item 467), in a turn they typed
-// in; in a turn of gnosh's own no verdict changes it.
+// stays open and pressed, so that the session's own work goes on as each
+// turn ends, theirs too, with no wait (internal/app/away.go; item 484); it
+// sends nobody back within a turn of the person's; the prompt of the
+// session's own work names it, and says that nothing worth doing is no
+// answer while it stands; and a turn of that work that would end with
+// nothing done, or nothing worth doing, is sent back to the next thing once.
+// Only the person's word ends it: a later message that ends it, or puts it
+// on hold (item 467), in a turn they typed in; in a turn of gnosh's own no
+// verdict changes it, so none is asked for.
 
 // The person's asks as a turn checks them.
 const (
@@ -421,7 +422,9 @@ func (j *join) markAsks(match func(r *askRecord) bool) {
 func (j *join) asksOfTurn(source string) {
 	switch source {
 	case app.SourceAway:
-		j.markAsks(func(r *askRecord) bool { return r.pressed() })
+		// (Not a standing order: no verdict changes one in a turn of
+		// gnosh's own, and each such turn would end on a request for none.)
+		j.markAsks(func(r *askRecord) bool { return r.pressed() && !r.Standing })
 	case app.SourceTaskNotification:
 		// (Not one that waits on the person: what they put on hold ends at
 		// their word, which they type, and never at the end of something
@@ -513,12 +516,13 @@ func (j *join) asksDecide(ctx context.Context, te agent.TurnEnd) (agent.Verdict,
 	}
 	held := j.turn.word.held
 	j.mu.Unlock()
-	if len(due) == 0 && !held {
-		return end, nil
-	}
 	a := j.theAgent()
 	if a == nil || typedWaiting(a) {
 		return end, nil
+	}
+	if len(due) == 0 && !held {
+		// Nothing to ask a model of; a standing order holds all the same.
+		return j.standingNudge(te), nil
 	}
 	if len(due) == 0 {
 		// The turn goes on at its reply's word, and none of the person's
@@ -627,17 +631,19 @@ func (j *join) asksDecide(ctx context.Context, te agent.TurnEnd) (agent.Verdict,
 	return v, nil
 }
 
-// standingNudge is the send-back of a turn of gnosh's own (none of the
-// person's prompts in it) that would end with nothing done, or with nothing
-// worth doing, while a standing order of theirs holds the session to its
-// work: to the next thing, once a turn (spec/DECISIONS.md item 469). A turn
-// that called a tool and ends without saying that nothing is worth doing
-// did something, and ends.
+// standingNudge is the send-back of a turn of the session's own work (none
+// of the person's prompts in it) that would end with nothing done, or with
+// nothing worth doing, while a standing order of theirs holds the session to
+// its work: to the next thing, once a turn (spec/DECISIONS.md item 469). A
+// turn that called a tool and ends without saying that nothing is worth
+// doing did something, and ends: the next one starts as it does (item 484).
+// So does the next after a turn that something in the background woke, which
+// is kept to its own work and not sent to other.
 func (j *join) standingNudge(te agent.TurnEnd) agent.Verdict {
 	end := agent.Verdict{Action: agent.End}
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	if j.turn.typed || j.turn.stoodBack {
+	if !j.turn.away || j.turn.typed || j.turn.stoodBack {
 		return end
 	}
 	if j.turn.calls > 0 && !prompt.HasMarkerLine(te.Text, prompt.AwayIdle) {
@@ -1116,7 +1122,11 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 			r.Standing, r.Due, r.Closed, r.Waits, r.On, r.Word, r.Tries, r.Found = true, false, false, false, "", "", 0, "standing: "+v.reason
 			delete(back, r.Name)
 			changed = append(changed, r)
-			stood = append(stood, fmt.Sprintf("Held as a standing order: %q (`%s`): %s. While you are away the session works on by itself, and \"nothing worth doing\" is no answer; tell it to stop to end it.", words, r.Name, reasonOr(v.reason, "the check found it so")))
+			goes := "The session goes on by itself as each turn ends, until you tell it to stop"
+			if j.s.WorksOn != nil && !j.s.WorksOn() {
+				goes = "But work on its own is off here, so it stops as each turn ends: /away on turns it on"
+			}
+			stood = append(stood, fmt.Sprintf("Held as a standing order: %q (`%s`): %s. %s.", words, r.Name, reasonOr(v.reason, "the check found it so"), goes))
 		case verdictNotDone:
 			if !open {
 				wrote = j.reopenAsk(ctx, client, x, v.reason) || wrote

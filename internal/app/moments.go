@@ -475,6 +475,7 @@ func firstOf(ss ...string) string {
 // afterTool is what happens after every tool call that ran: gnosh's own
 // effects, then the features', then the person's PostToolUse hooks.
 func (l *live) afterTool(ctx context.Context, done agent.ToolDone) (agent.ToolVerdict, error) {
+	l.awayCalled(done)
 	v, err := l.afterToolWith(ctx, done, l.instr, l.contribs, l.env)
 	if done.Result.Cwd != "" {
 		l.cwdMoved(ctx, done.Result.Cwd)

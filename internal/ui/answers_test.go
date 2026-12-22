@@ -393,6 +393,7 @@ func TestWokeBy(t *testing.T) {
 			"A background command has ended: make build (job b1)."},
 		{"pace", "A pace check, 4m into this work, finds it stuck: the build waits on a lock. Weigh it.", "A pace check, 4m into this work, finds it stuck: the build waits on a lock."},
 		{app.SourceAway, "The user is away, and the time is theirs: use it in long stretches.", "on its own, while you were away"},
+		{app.SourceAway, "<gnosh>The user told you to keep working and not stop (`keep-on` \"keep on\" (12-21 19:05)): go on in long stretches.</gnosh>", "on its own, as you told it to"},
 		{"cron", "check the deploy\nand say how it went", "cron: check the deploy"},
 		{"loop", "", ""},
 	} {

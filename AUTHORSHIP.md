@@ -1919,6 +1919,19 @@ server cannot show the kept tools beside the new; the thinking levels kept
 in the same file, and Muse Glimmer named; the template's date pinned only
 where the template reads one, with a note when the day turns; the tests.
 
+On 21 December 2026, of the chat on a machine at home, which he had told to
+keep working:
+
+> i told [it] to not idle and yet it keeps idling, waiting for "idle · goes on by itself at 19:23"... this is inefficient. what can be done? what is the right solution for this in gnosh
+
+Set: under a standing order the session does not idle (`spec/DECISIONS.md`
+item 484). His: that it not idle once told so. Claude's own: the next turn
+as the last one ends, three seconds after his last key; the rest of 1 to 15
+minutes after a turn that moved nothing, and what counts as moving; Esc and
+a refused call resting it; a running command sent to the background for his
+prompt; scheduled prompts and restarts first; the reasons in the idle line;
+nothing changed where no order stands; the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

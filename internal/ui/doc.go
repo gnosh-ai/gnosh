@@ -89,7 +89,7 @@
 //	  output, or of its code until the output fills them
 //	a blank row
 //	one line that says what gnosh is doing or waiting for, while it is busy;
-//	  or, while it sits idle, at what time it goes on by itself
+//	  or, while it sits idle, why, and at what time it goes on by itself
 //	the session's task list, unless Ctrl+T has put it out of sight
 //	the prompts and commands that wait for their turn
 //	the question, when one is put; otherwise the prompt box
@@ -165,8 +165,9 @@
 //
 // When the session is idle the status line says so, and the line is gone;
 // but a session that works on its own while the person is away (the
-// awayAfter option) says in its place that it is idle and when it goes on
-// by itself: "idle · goes on by itself at 12:41". It stands still, since
+// awayAfter option) says in its place that it is idle, what it rests for
+// and when it goes on by itself: "idle · found nothing to do · goes on by
+// itself at 12:41". It stands still, since
 // nothing runs, and does not count down, since an idle session writes
 // nothing to the terminal. A person who looks for the moving line finds
 // there why it does not move (Jae, 15 December 2026: "ssh studio said it was

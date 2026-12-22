@@ -9,6 +9,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/core"
 	"github.com/gnosh-ai/gnosh/internal/markdown"
+	"github.com/gnosh-ai/gnosh/internal/prompt"
 	"github.com/gnosh-ai/gnosh/internal/text"
 	"github.com/gnosh-ai/gnosh/internal/ui/editor"
 )
@@ -99,13 +100,16 @@ func (s *session) handle(ev any) {
 			s.c.Interrupt()
 		}
 	case *agent.PromptEvent:
-		// A turn the session starts on its own while the person is away says
-		// so on its working line until a prompt of theirs goes out.
+		// A turn the session starts on its own says so on its working line
+		// until a prompt of the person's goes out.
 		switch {
-		case ev.Prompt.Hidden && ev.Prompt.Source == "away":
-			s.awayTurn = true
+		case ev.Prompt.Hidden && ev.Prompt.Source == app.SourceAway:
+			s.awayTurn = ownTurn + " while you are away"
+			if prompt.AwayOrdered(ev.Prompt.Text) {
+				s.awayTurn = ownOrdered
+			}
 		case !ev.Prompt.Hidden:
-			s.awayTurn = false
+			s.awayTurn = ""
 		}
 		if caused(ev) {
 			s.theirs = true

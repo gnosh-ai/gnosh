@@ -9,6 +9,7 @@ import (
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
+	"github.com/gnosh-ai/gnosh/internal/prompt"
 )
 
 // awayFront is a front end that runs steps, one after another, on the
@@ -20,7 +21,15 @@ type awayFront struct {
 func (f *awayFront) Event(any) {}
 
 func (f *awayFront) Run(ctx context.Context, c Controls) int {
-	if err := f.steps(ctx, c); err != nil {
+	// (On a goroutine of their own: t.Fatal ends the one it is called on,
+	// and the program would wait for its front end until the time ran out.)
+	done, ok := make(chan struct{}), false
+	go func() {
+		defer close(done)
+		ok = f.steps(ctx, c) == nil
+	}()
+	<-done
+	if !ok {
 		return 1
 	}
 	c.Quit("prompt_input_exit")
@@ -287,21 +296,21 @@ func TestAwayRestSaysWhenTheSessionGoesOn(t *testing.T) {
 	w.Settings(`{"options": {"awayAfter": 60}}`)
 	runAway(t, w, clk, func(ctx context.Context, c Controls) error {
 		more := c.(SessionControls)
-		rests := func(want time.Duration, when string) {
+		rests := func(want time.Duration, why, when string) {
 			t.Helper()
-			until, ok := more.AwayRest()
-			if left := max(until.Sub(clk.Now()), 0); !ok || left != want {
-				t.Errorf("%s: the session's own work rests %v more (any to come: %v), want %v", when, left, ok, want)
+			rest, ok := more.AwayRest()
+			if left := max(rest.Until.Sub(clk.Now()), 0); !ok || left != want || rest.Why != why || rest.AtOnce {
+				t.Errorf("%s: the session's own work rests %v more for %q (any to come: %v, at once: %v), want %v for %q", when, left, rest.Why, ok, rest.AtOnce, want, why)
 			}
 		}
 		s := awaySteps{t, w, clk, ctx, c}
-		rests(0, "before anything was said")
+		rests(0, "", "before anything was said")
 		s.say("is the domain live yet?")
-		rests(5*time.Minute, "after a turn of the person's")
+		rests(5*time.Minute, "your turn", "after a turn of the person's")
 		s.away(5*time.Minute, 2, "as that rest is over, to the minute")
-		rests(5*time.Minute, "after a turn of its own that found nothing")
+		rests(5*time.Minute, "found nothing to do", "after a turn of its own that found nothing")
 		s.away(5*time.Minute, 3, "as that rest is over")
-		rests(15*time.Minute, "after the second in a row")
+		rests(15*time.Minute, "found nothing to do", "after the second in a row")
 
 		if err := c.SetMode("plan"); err != nil {
 			t.Fatal(err)
@@ -319,4 +328,148 @@ func TestAwayRestSaysWhenTheSessionGoesOn(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// orderFeature holds a standing order of the person's (keep working, do not
+// stop), as mem does once the check of their messages has found one.
+func orderFeature() Feature {
+	return Feature{Name: "order", Session: func(context.Context, *Session) (*Contribution, error) {
+		return &Contribution{AwayAsks: func() []prompt.Ask {
+			return []prompt.Ask{{Name: "keep-working", Words: "keep working and don't stop", Standing: true}}
+		}}, nil
+	}}
+}
+
+// A prompt of the session's own that never came to a turn (refused, or taken
+// back before it went out) is no reason to send the next at once: under a
+// standing order that would go round as fast as the interface asks.
+func TestAwayPromptThatNeverRanRestsTheWork(t *testing.T) {
+	clk := &clock{now: time.Date(2026, 12, 21, 19, 0, 0, 0, time.Local)}
+	w := apptest.NewWorld(t, apptest.Reply{Text: "Nothing is open.\n\nAWAY_IDLE"})
+	w.Settings(`{"options": {"awayAfter": 180}}`)
+	o := testOptions(w)
+	o.StdinIsTerminal, o.StdoutIsTerminal = true, true
+	o.Now = clk.Now
+	o.Features = append(o.Features, orderFeature())
+	o.Interactive = func(FrontendInfo) Frontend {
+		return &awayFront{steps: func(ctx context.Context, c Controls) error {
+			l := c.(*controls).cur()
+			l.away.mu.Lock()
+			l.away.id = "never-ran"
+			l.away.mu.Unlock()
+			s := awaySteps{t, w, clk, ctx, c}
+			s.away(0, 0, "after a prompt that never ran")
+			if r, _ := c.(SessionControls).AwayRest(); r.Until.Sub(clk.Now()) != time.Minute || r.Why != "the last turn failed" {
+				t.Errorf("after a prompt that never ran the work rests %v for %q, want a minute", r.Until.Sub(clk.Now()), r.Why)
+			}
+			s.away(time.Minute, 1, "a minute later")
+			return nil
+		}}
+	}
+	runWith(t, t.Context(), o).wantCode(t, 0)
+}
+
+// A prompt of the person's stops the turn the session is in on its own, and
+// under a standing order one is nearly always under way: the command it waits
+// on goes to the background first and runs on, and the model is told where,
+// or a long build would die of the first question they ask. Without such an
+// order the command stops with the turn.
+func TestStandingOrderKeepsACommandRunningThroughAPrompt(t *testing.T) {
+	for _, order := range []bool{true, false} {
+		clk := &clock{now: time.Date(2026, 12, 21, 19, 0, 0, 0, time.Local)}
+		w := apptest.NewWorld(t)
+		w.Model.Respond(func(_ int, r apptest.Request) *apptest.Reply {
+			msgs := r.Messages()
+			last := msgs[len(msgs)-1]
+			switch text := apptest.Text(last); {
+			case last["role"] == "tool":
+				return &apptest.Reply{Text: "The command is dealt with."}
+			case strings.Contains(text, "how far are you?"):
+				return &apptest.Reply{Text: "It builds."}
+			case strings.Contains(text, "AWAY_IDLE"):
+				return &apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Bash", Args: `{"command":"touch begun; until [ -e go ]; do sleep 0.05; done; touch built","description":"build it"}`}}}
+			}
+			return &apptest.Reply{Text: "Noted."}
+		})
+		w.Settings(`{"options": {"awayAfter": 180}}`)
+		o := testOptions(w, "-y")
+		o.StdinIsTerminal, o.StdoutIsTerminal = true, true
+		o.Now = clk.Now
+		if order {
+			o.Features = append(o.Features, orderFeature())
+		}
+		is := func(name string, within time.Duration) bool {
+			for end := time.Now().Add(within); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+				if _, err := os.Stat(w.Path(name)); err == nil {
+					return true
+				}
+			}
+			return false
+		}
+		var answered time.Duration
+		o.Interactive = func(FrontendInfo) Frontend {
+			return &awayFront{steps: func(ctx context.Context, c Controls) error {
+				s := awaySteps{t, w, clk, ctx, c}
+				s.say("build it, and keep going")
+				clk.add(6 * time.Minute)
+				c.Away()
+				if !is("begun", 10*time.Second) {
+					t.Fatalf("with a standing order %v: the session's own turn never ran its command", order)
+				}
+				start := time.Now()
+				s.say("how far are you?")
+				answered = time.Since(start)
+				w.Write("go", "")
+				if got := is("built", map[bool]time.Duration{true: 10 * time.Second, false: time.Second / 2}[order]); got != order {
+					t.Errorf("with a standing order %v: the command ran on through the person's prompt: %v", order, got)
+				}
+				return c.Wait(ctx)
+			}}
+		}
+		runWith(t, t.Context(), o).wantCode(t, 0)
+
+		if answered > 5*time.Second {
+			t.Errorf("with a standing order %v: the person's prompt was answered %v after it was sent", order, answered)
+		}
+		said, told := "interrupted after", ""
+		if order {
+			said = "moved to the background as"
+		}
+		for _, r := range w.Model.Requests() {
+			if !strings.Contains(lastUser(t, r), "how far are you?") {
+				continue
+			}
+			for _, m := range r.Messages() {
+				if m["role"] == "tool" {
+					told += apptest.Text(m) + "\n"
+				}
+			}
+			break
+		}
+		has(t, "what the model was told of its command", told, said)
+	}
+}
+
+// Under a standing order the next turn is already coming as one of the
+// person's ends, so no model is asked for the prompt they would likely send
+// next: the session's own request would stop it half asked, and a model
+// server of one's own would have read it for nothing.
+func TestNoSuggestionWhileAStandingOrderGoesOn(t *testing.T) {
+	for _, order := range []bool{false, true} {
+		w := apptest.NewWorld(t, apptest.Reply{Text: "The tests pass."}, apptest.Reply{Text: "Commit the fix"})
+		w.Settings(`{"options": {"promptSuggestionEnabled": true, "awayAfter": 180}}`)
+		front := &suggestFront{prompt: "run the tests", shows: true, wait: 300 * time.Millisecond, in: make(chan string, 1)}
+		o := testOptions(w)
+		if order {
+			o.Features = append(o.Features, orderFeature())
+		} else {
+			front.wait = 20 * time.Second
+		}
+		o.StdinIsTerminal, o.StdoutIsTerminal = true, true
+		o.Interactive = func(FrontendInfo) Frontend { return front }
+		runWith(t, t.Context(), o).wantCode(t, 0)
+		if n, want := len(w.Model.Requests()), map[bool]int{false: 2, true: 1}[order]; n != want {
+			t.Errorf("with a standing order %v: %d requests, want %d", order, n, want)
+		}
+	}
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/core"
 	"github.com/gnosh-ai/gnosh/internal/markdown"
+	"github.com/gnosh-ai/gnosh/internal/prompt"
 	"github.com/gnosh-ai/gnosh/internal/text"
 )
 
@@ -356,13 +357,24 @@ func answerAsks(entries []app.TranscriptEntry) []answerAsk {
 	return asks
 }
 
+// What the screen says of a turn the session started on its own: when it
+// goes by a standing order (ownOrdered), nothing of the person's being away,
+// since such a turn may start as they read the answer to their own.
+const (
+	ownTurn    = "on its own"
+	ownOrdered = ownTurn + ", as you told it to"
+)
+
 // wokeBy says in a few words what a note or a prompt the person did not
 // type says, as the line over the turn it began: its first sentence, after
 // who sent it where the sentence does not say. The session's work while
 // the person is away is named so, its long prompt left out.
 func wokeBy(source, words string) string {
 	if source == app.SourceAway {
-		return "on its own, while you were away"
+		if prompt.AwayOrdered(words) {
+			return ownOrdered
+		}
+		return ownTurn + ", while you were away"
 	}
 	first, _ := firstLine(unwrapped(words))
 	if i := strings.Index(first, ". "); i >= 0 {

@@ -193,9 +193,11 @@ that worked on something, you are told that too ("No longer waiting on
 you: …").
 
 An order to keep working stands. Tell the agent to keep working and not
-stop, and the check holds that message as a standing order: while you are
-away the session works on by itself, a turn of its own that finds nothing
-worth doing is sent back to the next thing, and only your word ends it. A
+stop, and the check holds that message as a standing order: with the work
+while you are away turned on (`/away`), the session does not idle. Each turn
+of its own starts as the last turn ends, yours too; one that finds nothing
+worth doing is sent back to the next thing, and one that moved nothing
+rests it for minutes. Only your word ends it. A
 gnosh from before 1.17 closed such an order after one turn of work. A
 session it ran looks once, as a newer gnosh opens it, at the messages
 closed before, and takes a standing order among them up again by itself:

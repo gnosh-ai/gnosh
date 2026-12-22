@@ -205,6 +205,18 @@ type Controls interface {
 	Quit(reason string)
 }
 
+// AwayRest is what holds back the work an idle session does on its own.
+type AwayRest struct {
+	// Until is when it is over: a time gone by when nothing holds the work.
+	Until time.Time
+	// Why says in a few words what holds it until then, "" when nothing does.
+	Why string
+	// AtOnce says that a standing order of the person's holds (keep working,
+	// do not stop): the work goes on as soon as Until has come, and does not
+	// wait for SessionInfo.AwayAfter to go by with no key pressed.
+	AtOnce bool
+}
+
 // SessionControls is all that a session's controls can do: Controls, and
 // the calls that were added after front ends were first written against
 // it. The Controls this package hands a front end is always one, so a
@@ -227,12 +239,11 @@ type SessionControls interface {
 	// not there has no value now.
 	Status() map[string]string
 
-	// AwayRest says until when the session's own work while the person is
-	// away rests: an idle session goes on by itself once that time has
-	// come and Away is called. It is a time gone by when nothing holds the
-	// work back, and ok is false when the session does none on its own (the
-	// awayAfter option is off, plan mode is on, /loop is at work).
-	AwayRest() (until time.Time, ok bool)
+	// AwayRest says what holds back the session's own work: an idle session
+	// goes on by itself once that is over and Away is called. ok is false
+	// when the session does none on its own (the awayAfter option is off,
+	// plan mode is on, /loop is at work).
+	AwayRest() (rest AwayRest, ok bool)
 
 	// Shell runs a command line of the person's own: what they typed
 	// behind "!". It is theirs, so nothing is asked and no rule is looked

@@ -1174,6 +1174,7 @@ func (l *live) sessionFacts() *Session {
 		Shell:        func() *shelltool.Manager { return l.shell },
 		RunProbe:     l.runProbe,
 		Beside:       l.beside,
+		WorksOn:      func() bool { return l.awayAfter() > 0 },
 		Looked: func(id string) (Looked, bool) {
 			v, ok := l.looked.LoadAndDelete(id)
 			looked, _ := v.(Looked)
@@ -1811,6 +1812,7 @@ func (c *controls) Submit(p agent.Prompt) (string, error) {
 	// The person is back while the session works on its own: the turn
 	// stops, as Ctrl+X Ctrl+S stops one, so that their prompt starts the
 	// next one at once.
+	l.awayKeepRunning()
 	id, err := l.agent.Submit(p)
 	if err == nil {
 		l.agent.Interrupt()

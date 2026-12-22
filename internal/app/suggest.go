@@ -87,8 +87,9 @@ func (l *live) suggestNext(res agent.TurnResult) {
 	if a == nil {
 		return
 	}
-	if st := a.State(); st.Queued > 0 || st.Loop {
-		// The next turn is already coming (what was queued, or /loop's).
+	if st := a.State(); st.Queued > 0 || st.Loop || l.goesOn() {
+		// The next turn is already coming (what was queued, /loop's, or the
+		// session's own under a standing order).
 		return
 	}
 	ctx, cancel := l.suggest.start(l.ctx)

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -47,6 +48,13 @@ import (
 // prompt names the messages of theirs that wait on them as what to leave
 // alone (awayHeld; Jae, 19 December 2026, of work he had paused: "it's
 // still spamming the prompt"; spec/DECISIONS.md item 467).
+//
+// A standing order (keep working, do not stop) takes the waits away: while
+// it stands the next turn starts as the last one ends, one of the person's
+// too (Jae, 21 December 2026: "i told [it] to not idle and yet it keeps
+// idling, waiting for 'idle · goes on by itself at 19:23'... this is
+// inefficient"; spec/DECISIONS.md item 484). What still rests it is a
+// turn of its own that moved nothing, on a clock of minutes, and Esc.
 
 // How the session's own work rests.
 const (
@@ -73,10 +81,29 @@ const (
 	// mem.Show()... should wait at least 3 minutes ... before doing
 	// anything").
 	awayHere = 5 * time.Minute
+	// orderRest is how long the work rests under a standing order of the
+	// person's after a turn of its own that moved nothing: 1, 3, 5 …
+	// minutes, each time in a row, and never more than orderRestMost.
+	orderRest     = time.Minute
+	orderRestMost = 15 * time.Minute
 )
 
-// awayNotice is the line the person sees as such a turn starts.
-const awayNotice = "Working on its own while you are away: your next prompt stops it, and what it did is kept."
+// awayNotice is the line the person sees as such a turn starts, and
+// orderNotice the one while a standing order of theirs holds.
+const (
+	awayNotice  = "Working on its own while you are away: your next prompt stops it, and what it did is kept."
+	orderNotice = "Going on by itself, as you told it to: your next prompt comes first, and what it did is kept."
+)
+
+// What holds the session's own work back, as the idle line says it.
+const (
+	whyTheirs  = "your turn"
+	whyNothing = "found nothing to do"
+	whyStill   = "the last turn moved nothing"
+	whyFailed  = "the last turn failed"
+	whyCut     = "the last turn was cut short"
+	whyStopped = "you stopped it"
+)
 
 // SourceAway is the source of the hidden prompt that starts such a turn
 // (agent.Prompt.Source), by which a feature tells it from the others.
@@ -91,15 +118,56 @@ type awayState struct {
 	id      string
 	yielded bool
 	// until is when the session may work on its own again after a turn
-	// that rested it, and idle how many turns of its own in a row found
-	// nothing worth doing.
+	// that rested it, why what rested it, and idle how many turns of its
+	// own in a row found nothing worth doing.
 	until time.Time
+	why   string
 	idle  int
-	// spoke says the person sent a prompt whose turn has not ended, and
-	// here is until when the session leaves the next word to them after
-	// such a turn.
-	spoke bool
-	here  time.Time
+	// spoke says the person sent a prompt whose turn has not ended, here is
+	// until when the session leaves the next word to them after such a
+	// turn, and hereWhy why.
+	spoke   bool
+	here    time.Time
+	hereWhy string
+	// did is the calls the turn under way has made, each with whether it
+	// went well, and before those of the session's own turn before it
+	// (moved). on says that turn moved the work, and nothing came since.
+	did, before map[callKey]bool
+	on          bool
+}
+
+// callKey is a call to a tool, by a hash of its name and arguments.
+type callKey [sha256.Size]byte
+
+// awayCalled notes a call the session's own agent made, as it ends.
+func (l *live) awayCalled(done agent.ToolDone) {
+	k := callKey(sha256.Sum256([]byte(done.Call.Name + "\x00" + string(done.Call.Input))))
+	l.away.mu.Lock()
+	defer l.away.mu.Unlock()
+	if l.away.did == nil {
+		l.away.did = map[callKey]bool{}
+	}
+	l.away.did[k] = l.away.did[k] || !done.Result.IsError && !done.Interrupted
+}
+
+// moved reports whether a turn that made the calls did moved the work: one
+// of them went well that had not in the session's own turn before it. A
+// session that only looks again at what it waits for moves nothing.
+func moved(did, before map[callKey]bool) bool {
+	for k, well := range did {
+		if well && !before[k] {
+			return true
+		}
+	}
+	return false
+}
+
+// pause rests the work under a standing order, for longer each time in a
+// row.
+func (s *awayState) pause(now time.Time, why string) {
+	rest := min(orderRest*time.Duration(2*s.idle+1), orderRestMost)
+	s.idle++
+	s.until, s.why = now.Add(rest), why
 }
 
 // awayAfter is how long the session sits idle with no key pressed before
@@ -200,25 +268,44 @@ func (l *live) slashAway(ctx context.Context, c *SlashContext) error {
 // awayStart).
 func (c *controls) Away() { c.cur().awayStart() }
 
-// AwayRest says until when the session's own work rests, a time gone by
-// when nothing holds it back, and with ok false that there is none to come.
-// The interface tells the person by it when an idle session goes on by
-// itself, and calls Away as the rest is over (spec/DECISIONS.md item 447).
-// Until 15 December 2026 it knew nothing of the rest and called again each
-// time the option's time had gone by, so that the work began up to that much
-// later than the rest was over, and no line said that it would begin at all.
-func (c *controls) AwayRest() (until time.Time, ok bool) {
+// AwayRest says what holds the session's own work back, and with ok false
+// that there is none to come. The interface tells the person by it when an
+// idle session goes on by itself, and calls Away as the rest is over
+// (spec/DECISIONS.md item 447). Until 15 December 2026 it knew nothing of
+// the rest and called again each time the option's time had gone by, so that
+// the work began up to that much later than the rest was over, and no line
+// said that it would begin at all.
+func (c *controls) AwayRest() (rest AwayRest, ok bool) {
 	l := c.cur()
 	if !l.awayOn() {
-		return time.Time{}, false
+		return AwayRest{}, false
 	}
+	order := standing(l.awayAsks())
 	l.away.mu.Lock()
 	defer l.away.mu.Unlock()
-	until = l.away.until
-	if l.away.here.After(until) {
-		until = l.away.here
+	rest = AwayRest{Until: l.away.until, Why: l.away.why, AtOnce: order}
+	if l.away.here.After(rest.Until) {
+		rest.Until, rest.Why = l.away.here, l.away.hereWhy
 	}
-	return until, true
+	return rest, true
+}
+
+// standing reports whether a standing order of the person's (keep working,
+// do not stop) is among the messages that press the session's own work.
+func standing(asks []prompt.Ask) bool {
+	return slices.ContainsFunc(asks, func(a prompt.Ask) bool { return a.Standing })
+}
+
+// goesOn reports whether a turn of the session's own starts as the one in
+// hand ends: a standing order holds, and nothing rests the work.
+func (l *live) goesOn() bool {
+	if !l.awayOn() || !standing(l.awayAsks()) {
+		return false
+	}
+	now := l.p.now()
+	l.away.mu.Lock()
+	defer l.away.mu.Unlock()
+	return !now.Before(l.away.until) && !now.Before(l.away.here)
 }
 
 // awayOn reports whether the session works on its own at all while the
@@ -240,14 +327,39 @@ func (l *live) awayStart() {
 	if st := a.State(); st.Busy || st.Queued > 0 {
 		return
 	}
+	if l.cronDue() {
+		// A scheduled prompt goes in only while the session is idle, and is
+		// looked for once a second: it goes first, or work that follows on
+		// work would keep it waiting for good.
+		return
+	}
 	l.away.mu.Lock()
 	now := l.p.now()
 	rest := now.Before(l.away.until) || now.Before(l.away.here)
+	lost, on := l.away.id != "", l.away.on
 	l.away.mu.Unlock()
 	if rest {
 		return
 	}
-	id, err := a.Submit(agent.Prompt{Text: l.texts.AwayWith(l.awayAsks(), l.awayHeld()), Hidden: true, Own: true, Source: SourceAway, Notice: awayNotice})
+	asks, notice := l.awayAsks(), awayNotice
+	if standing(asks) {
+		if lost {
+			// The prompt sent last never came to a turn (it was refused, or
+			// taken back before it went out). The next one would fare no
+			// better just now.
+			l.away.mu.Lock()
+			l.away.id, l.away.yielded = "", false
+			l.away.pause(now, whyFailed)
+			l.away.mu.Unlock()
+			return
+		}
+		notice = orderNotice
+		if on {
+			// (Said as the stretch began.)
+			notice = ""
+		}
+	}
+	id, err := a.Submit(agent.Prompt{Text: l.texts.AwayWith(asks, l.awayHeld()), Hidden: true, Own: true, Source: SourceAway, Notice: notice})
 	if err != nil {
 		return
 	}
@@ -279,6 +391,19 @@ func (l *live) awayYield(a *agent.Agent) bool {
 	return true
 }
 
+// awayKeepRunning sends what a turn of the session's own runs in the
+// foreground to the background, as Ctrl+B does, before the person's prompt
+// stops that turn. Under a standing order such a turn is nearly always under
+// way, and a long build would die of the first question they ask
+// (spec/DECISIONS.md item 484). With no such order the command stops with
+// the turn: they are back, and the work was the session's own idea. (The
+// stop may follow at once: a call goes by what it was asked first.)
+func (l *live) awayKeepRunning() {
+	if l.shell != nil && standing(l.awayAsks()) {
+		l.shell.BackgroundOwn(0)
+	}
+}
+
 // awayStopped is told that the person stopped a turn (Esc): one the
 // session started on its own rests the work, since they want it quiet
 // for now.
@@ -286,7 +411,7 @@ func (l *live) awayStopped() {
 	l.away.mu.Lock()
 	defer l.away.mu.Unlock()
 	if l.away.id != "" && !l.away.yielded {
-		l.away.until = l.p.now().Add(awayRest * l.awayAfter())
+		l.away.until, l.away.why = l.p.now().Add(awayRest*l.awayAfter()), whyStopped
 	}
 }
 
@@ -304,35 +429,75 @@ func (l *live) awayStopped() {
 // the last turn that held a prompt of theirs. Any other turn, such as the
 // one gnosh starts with the news that a command in the background has
 // ended, ends the rest: there is something new to go on.
+//
+// Under a standing order of theirs none of that waits (spec/DECISIONS.md
+// item 484): the work goes on as their turn ends, and as each of its own
+// does. One of its own that moved nothing rests it on a clock of minutes
+// (pause), so that a session that can only wait does not fill its
+// conversation with asking: one that found nothing to do though asked
+// twice, that failed, or whose calls all failed or were those of the one
+// before it again. A turn they stopped, and one that was cut short (a call
+// they refused with no word, a hook that ended it), rest it as Esc does.
 func (l *live) awayTurnEnded(res agent.TurnResult) {
 	queued := 0
 	if a := l.agentReady.Load(); a != nil {
 		queued = a.State().Queued
 	}
-	asks := len(l.awayAsks()) > 0
+	asks := l.awayAsks()
+	order := standing(asks)
 	l.away.mu.Lock()
 	defer l.away.mu.Unlock()
 	now := l.p.now()
 	own := l.away.id != "" && slices.Contains(res.Prompts, l.away.id)
+	did, before := l.away.did, l.away.before
+	l.away.did, l.away.before, l.away.on = nil, nil, false
 	if own {
 		l.away.id, l.away.yielded = "", false
+		l.away.before = did
 	}
+	cut := res.Reason == agent.EndHalted && !res.Planned
 	if l.away.spoke {
-		l.away.here = now.Add(max(l.awayAfter(), awayHere))
+		l.away.here, l.away.hereWhy = now.Add(max(l.awayAfter(), awayHere)), whyTheirs
+		switch {
+		case res.Reason == agent.EndStopped:
+			l.away.hereWhy = whyStopped
+		case cut:
+			l.away.hereWhy = whyCut
+		case order:
+			l.away.here = time.Time{}
+		}
 		l.away.spoke = queued > 0
 		return
 	}
+	failed := res.Reason == agent.EndFailed
+	// (A turn of one reply called no tool: it did nothing, whatever it
+	// said, and is not to be sent again a minute later, and again.)
+	nothing := res.Reason == agent.EndCompleted && (res.Rounds <= 1 || prompt.HasMarkerLine(res.Text, prompt.AwayIdle))
 	switch {
 	case !own:
 		l.away.until, l.away.idle = time.Time{}, 0
-	case res.Reason == agent.EndFailed || res.Reason == agent.EndCompleted && (res.Rounds <= 1 || prompt.HasMarkerLine(res.Text, prompt.AwayIdle)):
-		// (A turn of one reply called no tool: it did nothing, whatever
-		// it said, and is not to be sent again a minute later, and again.)
-		if asks {
+	case order && l.away.until.After(now):
+		// They stopped it (awayStopped).
+	case order && cut:
+		l.away.until, l.away.why = now.Add(awayRest*l.awayAfter()), whyCut
+	case order && failed:
+		l.away.pause(now, whyFailed)
+	case order && (nothing || len(did) == 0):
+		l.away.pause(now, whyNothing)
+	case order && !moved(did, before):
+		l.away.pause(now, whyStill)
+	case order:
+		l.away.idle, l.away.on = 0, true
+	case failed || nothing:
+		l.away.why = whyNothing
+		if failed {
+			l.away.why = whyFailed
+		}
+		if len(asks) > 0 {
 			// An order of theirs is pressed: the base wait, and the row
 			// of turns that found nothing does not grow.
 			l.away.until = now.Add(awayRest * l.awayAfter())
-			return
+			break
 		}
 		rest := awayRest * (2*min(l.away.idle, awayRestMost) + 1)
 		l.away.idle++

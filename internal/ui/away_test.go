@@ -147,7 +147,7 @@ func TestIdleLineSaysWhenTheSessionGoesOnByItself(t *testing.T) {
 	set := func(rest time.Time, none bool) {
 		g.c.mu.Lock()
 		defer g.c.mu.Unlock()
-		g.c.rest, g.c.noOwn = rest, none
+		g.c.rest, g.c.noOwn = app.AwayRest{Until: rest}, none
 	}
 	aways := func() int {
 		g.c.mu.Lock()
@@ -217,4 +217,99 @@ func TestNoIdleLineWhenTheSessionDoesNotGoOn(t *testing.T) {
 	g.keys(`"hello" <Enter>`).start()
 	g.ev(said("Hello.\n"), turnEnd(agent.EndCompleted), idle())
 	g.liveLacks("goes on by itself").liveHas("idle · manual mode")
+}
+
+// A standing order of the person's (keep working, do not stop) leaves an
+// idle session nothing to wait for but the person's own hands: it is told as
+// the last turn ends, three seconds after the last key, and not while words
+// of theirs stand in the prompt box, for the option's time. Jae, 21 December
+// 2026, of a session he had told not to idle: "it keeps idling, waiting for
+// 'idle · goes on by itself at 19:23'... this is inefficient".
+func TestStandingOrderGoesOnAsTheTurnEnds(t *testing.T) {
+	const words = "goes on by itself "
+	g := newRig(t, 100, 24, text.NoColor, func(c *controls) {
+		c.info.AwayAfter = 3 * time.Minute
+		c.rest = app.AwayRest{AtOnce: true}
+	})
+	rests := func(rest app.AwayRest) {
+		g.c.mu.Lock()
+		defer g.c.mu.Unlock()
+		g.c.rest = rest
+	}
+	settled := func(want int, when string) {
+		t.Helper()
+		g.s.tick()
+		if at := g.s.wake(); !at.IsZero() && !at.After(g.now) {
+			t.Fatalf("%s, the session asks to be woken at %v, which is not after now (%v): the loop would spin", when, at, g.now)
+		}
+		g.c.mu.Lock()
+		defer g.c.mu.Unlock()
+		if g.c.aways != want {
+			t.Fatalf("%s, the session was told to go on %d times, want %d", when, g.c.aways, want)
+		}
+	}
+
+	// A session just opened leaves a moment to type in, and goes on.
+	g.liveHas("idle · " + words + "in a moment")
+	g.wait(2 * time.Second)
+	settled(0, "2 s after the start")
+	g.wait(time.Second)
+	settled(1, "3 s after the start")
+
+	// A turn that ran longer than that is followed at once, the person's too.
+	g.keys(`"is the domain live yet?" <Enter>`).start()
+	g.wait(time.Minute)
+	settled(1, "a minute into a turn")
+	g.ev(said("Not yet.\n"), turnEnd(agent.EndCompleted), idle())
+	settled(2, "as the turn ended")
+
+	// The person types as it ends: what stands in the box holds it, for the
+	// option's time from the last key, and the line says why. The box empty
+	// again, three seconds do.
+	g.keys(`"and"`).start()
+	g.liveLacks("you are writing") // (a turn runs)
+	g.ev(said("Next.\n"), turnEnd(agent.EndCompleted), idle())
+	g.liveHas("idle · you are writing · " + words + "at ")
+	g.wait(2 * time.Minute)
+	settled(2, "two minutes with a prompt half typed")
+	g.keys(`<Ctrl+U>`)
+	g.liveHas("idle · " + words + "in a moment")
+	g.wait(2 * time.Second)
+	settled(2, "2 s after the last key")
+	g.wait(time.Second)
+	settled(3, "3 s after the last key")
+	g.keys(`"half a prompt"`)
+	g.wait(3*time.Minute - time.Second)
+	settled(3, "just under three minutes with a prompt half typed")
+	g.wait(time.Second)
+	settled(4, "three minutes with a prompt half typed")
+	g.keys(`<Ctrl+U>`)
+
+	// What rests it all the same is said, and the time.
+	rests(app.AwayRest{Until: g.now.Add(5 * time.Minute), Why: "found nothing to do", AtOnce: true})
+	g.wait(4 * time.Minute)
+	settled(4, "while its work rests")
+	g.liveHas("idle · found nothing to do · " + words + "at ")
+	g.wait(time.Minute)
+	settled(5, "as the rest is over")
+}
+
+// An update that waits to start the session again goes before its next turn:
+// a session at work without a pause would else never take one.
+func TestStandingOrderLetsARestartGoFirst(t *testing.T) {
+	g := newRig(t, 80, 24, text.NoColor, func(c *controls) {
+		c.info.AwayAfter = 3 * time.Minute
+		c.rest = app.AwayRest{AtOnce: true}
+		c.restartOK, c.restartWhy = true, "gnosh starts again in this session by itself, in the newer one that was installed."
+	})
+	g.keys(`"go on" <Enter>`).start()
+	g.ev(&app.RestartEvent{Auto: true})
+	g.wait(time.Minute)
+	g.ev(turnEnd(agent.EndCompleted), idle())
+	g.s.tick()
+	g.c.mu.Lock()
+	defer g.c.mu.Unlock()
+	if g.c.aways != 0 || g.c.restartAsks != 1 || !g.s.restarting {
+		t.Errorf("as the turn ended the session was told to go on %d times and asked %d times to start again (restarting: %v), want the restart alone", g.c.aways, g.c.restartAsks, g.s.restarting)
+	}
 }

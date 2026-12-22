@@ -420,12 +420,13 @@ type session struct {
 	idleTold  bool
 	// begun is when the interface began, and awayTold when the session was
 	// last told that the person is away (Controls.Away): it is told again
-	// each time the awayAfter option's time has gone by since. awayTurn
-	// says the turn running is one the session started on its own while
-	// the person was away.
+	// each time the awayAfter option's time has gone by since. awayTurn is
+	// what the working line says of a turn the session started on its own:
+	// while the person was away, or by a standing order of theirs. It is
+	// empty for any other turn.
 	begun    time.Time
 	awayTold time.Time
-	awayTurn bool
+	awayTurn string
 	// asked says a prompt the person typed has gone out in this session,
 	// and buried that a turn they did not start has begun since the last
 	// one did, so that its words may stand between that prompt's answer
@@ -1071,19 +1072,19 @@ func (s *session) awayWaits() bool {
 	return ok
 }
 
-// awayTeller is a session whose controls say until when its own work rests
+// awayTeller is a session whose controls say what holds its own work back
 // (app.SessionControls).
 type awayTeller interface {
-	AwayRest() (until time.Time, ok bool)
+	AwayRest() (rest app.AwayRest, ok bool)
 }
 
-// awayRest is until when the session's own work rests, and whether there is
+// awayRest is what holds the session's own work back, and whether there is
 // any to come. Of controls that cannot say, it may come at any time.
-func (s *session) awayRest() (until time.Time, ok bool) {
+func (s *session) awayRest() (rest app.AwayRest, ok bool) {
 	if at, can := s.c.(awayTeller); can {
 		return at.AwayRest()
 	}
-	return time.Time{}, true
+	return app.AwayRest{}, true
 }
 
 // awayNext is when the session is next told that the person is away: the
@@ -1095,10 +1096,28 @@ func (s *session) awayRest() (until time.Time, ok bool) {
 // mode, you should keep going, not react to ticks"); a shorter one is
 // followed no sooner than the option's time after it began, which is one
 // turn of its own a wait at the most.
+//
+// Under a standing order of the person's none of these waits: the word comes
+// as the last turn ends (spec/DECISIONS.md item 484). Only a person who is at
+// the keys is let finish: for awayKeys after the last one, and for the
+// option's time while words of theirs stand in the prompt box, since the
+// prompt they send stops the turn.
 func (s *session) awayNext() time.Time {
-	until, _ := s.awayRest()
-	return later(later(s.awayFrom(), s.awayTold).Add(s.info.AwayAfter), until)
+	rest, _ := s.awayRest()
+	if !rest.AtOnce {
+		return later(later(s.awayFrom(), s.awayTold).Add(s.info.AwayAfter), rest.Until)
+	}
+	keys := awayKeys
+	if !s.ed.IsEmpty() {
+		keys = max(keys, s.info.AwayAfter)
+	}
+	// (Told again a second on, when the session left the word be.)
+	return later(later(s.awayFrom().Add(keys), s.awayTold.Add(time.Second)), rest.Until)
 }
+
+// awayKeys is how long no key must have been pressed before a session that
+// a standing order holds to its work goes on.
+const awayKeys = 3 * time.Second
 
 // idleLine stands where the line that says what gnosh is doing stands,
 // above the prompt box, while the session sits idle and is to go on by
@@ -1111,11 +1130,29 @@ func (s *session) awayNext() time.Time {
 // to the terminal every minute, and whatever tells a session at work from one
 // that is quiet by when it last wrote (tmux's window_activity, and the list
 // of chats his login shows) would take an idle one for one at work.
+//
+// Before the time stands what the session waits for: the time alone does not
+// say why nothing runs (Jae, 21 December 2026, of a session he had told not
+// to idle). With a standing order and nothing to wait for it says "in a
+// moment", and no time: it goes on once the keys are still.
 func (s *session) idleLine(width int, now time.Time) string {
 	if !s.awayWaits() {
 		return ""
 	}
-	return fit(s.m, s.th.Activity.Render("idle")+s.th.Quiet.Render(s.th.Sep+"goes on by itself at "+clockWords(s.awayNext(), now)), width)
+	rest, _ := s.awayRest()
+	when, why := "at "+clockWords(s.awayNext(), now), ""
+	switch {
+	case rest.Until.After(now):
+		why = rest.Why
+	case rest.AtOnce && !s.ed.IsEmpty():
+		why = "you are writing"
+	case rest.AtOnce:
+		when = "in a moment"
+	}
+	if why != "" {
+		why += s.th.Sep
+	}
+	return fit(s.m, s.th.Activity.Render("idle")+s.th.Quiet.Render(s.th.Sep+why+"goes on by itself "+when), width)
 }
 
 // clockWords is a time to come as the idle line says it: by the machine's
@@ -1166,7 +1203,7 @@ func later(a, b time.Time) time.Time {
 // goIdle notes that the session has nothing in hand.
 func (s *session) goIdle() {
 	s.busy, s.stopping = false, false
-	s.awayTurn = false
+	s.awayTurn = ""
 	s.ph, s.since = phIdle, s.now()
 	s.idleSince, s.idleTold = s.now(), false
 	s.retries = 0

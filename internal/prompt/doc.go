@@ -311,7 +311,11 @@
 //     for (what comes after it, a faster way, what it has printed so far);
 //     only what stays on the
 //     machine and can be undone; and the word that says nothing is worth
-//     doing, which rests the work a while.
+//     doing, which rests the work a while. With a standing order of the
+//     person's (keep working, do not stop) it is sent as each turn ends,
+//     and the word says instead that everything left waits: told that
+//     nothing worth doing was no answer, and then how to give it, a model
+//     gave it (item 484).
 //   - pace-note (PaceNote) is told to the model with its next request when
 //     a pace check found the work stuck or saw a faster way, and moved a
 //     stuck command to the background: gnosh's own look, to weigh for a

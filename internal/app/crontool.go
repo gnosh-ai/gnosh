@@ -173,6 +173,20 @@ func (l *live) runCron(ctx context.Context) {
 	}
 }
 
+// cronDue reports whether a scheduled prompt has come due and waits for the
+// session to be idle (fireDue): the session's own work leaves it the moment
+// between two turns (awayStart).
+func (l *live) cronDue() bool {
+	if l.cronOff() != "" {
+		return false
+	}
+	now := l.p.now()
+	b := &l.crons
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return slices.ContainsFunc(b.tasks, func(t *cronTask) bool { return !t.next.After(now) })
+}
+
 // fireDue sends the prompt of the task most overdue, when the session is
 // idle with nothing of the person's waiting and no command of theirs
 // running: one at a time, so that each is a turn of its own. A recurring task's next run is the first after now

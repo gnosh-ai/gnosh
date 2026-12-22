@@ -15,12 +15,13 @@ import (
 // not "affect my UX in terms of responsiveness".)
 //
 // A turn the session started on its own while the person was away stops
-// for their message (awayYield). In any other turn the message is heard
-// with nothing stopped: while it waits, a command that a call of the
-// session's own has waited on for heardAfter goes to the background, as
-// Ctrl+B sends it. The round ends there, the model reads the message with
-// its next request, and it is told when the command ends, as of any
-// command in the background.
+// for their message (awayYield); while a standing order holds, the command
+// it waits on goes to the background first and runs on (awayKeepRunning).
+// In any other turn the message is heard with nothing stopped: while it
+// waits, a command that a call of the session's own has waited on for
+// heardAfter goes to the background, as Ctrl+B sends it. The round ends
+// there, the model reads the message with its next request, and it is told
+// when the command ends, as of any command in the background.
 
 // heardAfter is how long a command of the model's may keep its call
 // waiting while a message of the person's waits for the turn. A short

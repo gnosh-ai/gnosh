@@ -299,8 +299,11 @@ var budgets = map[string]int{
 	// to work around no longer names: item 467. Grew on 20 December by the
 	// standing order, item 469, named apart from the work to take first:
 	// while it stands nothing worth doing is no answer, and the agent's own
-	// questions to the user are its to answer.)
-	textAway: 445,
+	// questions to the user are its to answer. Grew on 21 December by that
+	// order's own beginning and end, which stand in the place of the
+	// other's: item 484. The text holds both, and a prompt one of them, so
+	// that one without an order is what it was.)
+	textAway: 500,
 	// (With a question about gnosh itself, around the pages of its guide
 	// that answer it: item 449.)
 	textAbout: 177,
