@@ -304,14 +304,15 @@ model is sent next.
 ### SAFE-30 The rule (P0)
 
 PRIN-2. With a fresh install and no settings, the only traffic is to the
-model provider the user chose. Each of these is **off unless the user turns
-it on**, and for each: **unset means off**.
+model provider the user chose, and the look for a newer gnosh. Each of the
+others is **off unless the user turns it on**, and for each: **unset means
+off**.
 
 | Thing | The earlier gnosh's upstream did it from the first start | In gnosh |
 | :- | :- | :- |
 | Usage analytics | Yes, to the vendor | Off. On only by the first-run question, `option metrics true`, or `GNOSH_DISABLE_METRICS=0`; and only to gnosh's own collector or one the user names. P2 (OQ-22). |
 | A provider and model catalog download | Yes, from the vendor | Not built (OQ-3). |
-| A check for a newer release | Yes (and of the vendor's program, so the fork announced an "update" on every start) | Off. On only when the user names a repository. P2. |
+| A check for a newer release | Yes (and of the vendor's program, so the fork announced an "update" on every start) | On, by Jae's ask (DECISIONS 416): for the sessions people attend on a machine, GitHub is asked once in a quarter of an hour for one public file. `"autoUpdates": false` stops it, and nothing is fetched before a yes. |
 | An embedding server for `mem` | n/a | Off until `option mem-embeddings-url` names one; then `mem`'s text and the prompts typed go to that server alone. |
 
 How it was proved in the earlier gnosh, and should be again: a stand-in
@@ -324,8 +325,10 @@ server.
 The README had this list, and the new one should too:
 
 - The prompts, and the files the agent reads, go to the model provider the
-  user chose. Point gnosh at a model on the user's own machine and nothing
-  leaves.
+  user chose. Point gnosh at a model on the user's own machine and they stay
+  there.
+- A session a person attends asks GitHub for the newest release (SAFE-30):
+  a request with nothing of the user's in it.
 - The fetch tools reach the sites the agent asks for, after asking the
   user.
 - MCP servers the user adds reach whatever they reach.

@@ -886,9 +886,10 @@ follows." [D]
 - **A push costs nothing on the server.** "It is a marker gnosh keeps."
 - **A pop keeps the prefix** through the push's call. The note is appended at
   the end of the push's answer, so "the cache loses only a few tokens".
-- Measured (README, llama.cpp log of a real run): "the request after a
-  3K-token pop re-read 2,572 tokens instead of the whole 20K-token
-  conversation, and the requests after it were back to a few hundred each".
+- Measured (the earlier gnosh's README, llama.cpp log of a real run): "the
+  request after a 3K-token pop re-read 2,572 tokens instead of the whole
+  20K-token conversation, and the requests after it were back to a few
+  hundred each".
 - A model that looks back over all of its prompt re-reads nothing. One with a
   sliding window or recurrent layers goes back only to a **save point** its
   server kept (llama.cpp's context checkpoint), and reads on from there. A

@@ -533,6 +533,21 @@ gno.land's GnoVM, whose licence asks the same with "built on gno.land" and
 legal notices. The libraries gnosh is built with keep their own licences
 (BSD, MIT, ISC, Apache-2.0, MPL-2.0), and none conflicts with gnosh's.
 
+## Install
+
+A release of gnosh is one program for each kind of machine. For Linux on
+amd64:
+
+    f=gnosh-linux-amd64
+    curl -fLO https://github.com/gnosh-ai/gnosh/releases/latest/download/$f.gz
+    mkdir -p ~/.local/bin
+    gunzip $f.gz && chmod 755 $f && mv $f ~/.local/bin/gnosh
+
+On a Mac with Apple silicon, `f=gnosh-darwin-arm64`. The
+[newest release's page](https://github.com/gnosh-ai/gnosh/releases/latest)
+has every file and its SHA-256. Later releases gnosh finds by itself, and
+installs when you say yes.
+
 ## Build
 
     go build -o gnosh .
@@ -581,7 +596,8 @@ package documentation of `internal/config` lists every key.
 
 Then `gnosh doctor` says whether a turn can run, and `gnosh` starts a
 session. Nothing leaves the machine except what is sent to the model server
-you name.
+you name, and, from a session you attend, a look at GitHub every quarter of
+an hour for a newer gnosh (`"options": {"autoUpdates": false}` stops it).
 
 ## Copying over ssh
 

@@ -368,13 +368,13 @@ Neither is used in Jae's own files today (unconfirmed).
 | `disable-skill` | name, list | none | Hide a skill from the model. | P2 |
 | `initialize-as` | file name | `AGENTS.md` | The file `/init` writes. | P2 |
 
-**Options about the network** (all off unless set; SAFE-30)
+**Options about the network** (all off unless set, but for `autoUpdates`; SAFE-30)
 
 | Key | Value | Default | Meaning | Pri |
 | :- | :- | :- | :- | :- |
 | `metrics` | truth | unset = off | Send anonymous usage events. | P2 |
 | `metrics-url`, `metrics-key` | URL, text | gnosh's own collector | Where they go. | P2 |
-| `update-repo` | `owner/repo` | unset = no check | Which repository's releases the update check reads. | P2 |
+| `autoUpdates` | truth | on | A session a person attends looks for a newer release of gnosh and asks whether to install it (DECISIONS 416). | P2 |
 | `artifact-server` | address, or `off` | `127.0.0.1:7777` | Where recorded deliverables are served (TOOL-52). | P2 |
 
 **Options about gnosh itself**
@@ -536,8 +536,7 @@ location was not yet known.
 | `GNOSH_SAFE_MODE` | The same as `--safe-mode` (CLI-20). CC's `CLAUDE_CODE_SAFE_MODE` is read too. |
 | `GNOSH_PROFILE` | Serve a debugging page on loopback so a stuck session can be examined without killing it (LOOP-70). If the usual port is taken, a free one is used and logged. |
 | `GNOSH_DISABLE_METRICS` | `1` forces analytics off; `0` turns them on; unset leaves it to the other settings. `DO_NOT_TRACK=1` beats everything. |
-| `GNOSH_DISABLE_UPDATE_CHECK` | `0` turns the update check on. Unset or `1`: off. |
-| `GNOSH_METRICS_URL`, `GNOSH_UPDATE_REPO` | As the options of the same names. |
+| `GNOSH_METRICS_URL` | As the option of the same name. |
 
 `GNOSH_DISABLE_PROVIDER_AUTO_UPDATE` and `GNOSH_DISABLE_DEFAULT_PROVIDERS`,
 which his wrapper sets, are accepted and do nothing, since there is no

@@ -98,9 +98,14 @@ dial home."
 
 The rule: with a fresh install and no settings, the only network traffic is to
 the model provider the user chose, and to hosts the agent's tools are told to
-reach. No usage metrics, no catalog download, no update check, no embedding
+reach. No usage metrics, no catalog download, no embedding
 server, unless a setting of the user's turns that one thing on. One rule for
 every such switch: **unset means off.** Details: SAFE-30 to SAFE-34.
+
+One exception, by his own ask (Jae, 2026-12-08: "it should look for releases
+on github and prompt when new releases happen"; DECISIONS 416): a session a
+person attends looks whether gnosh has a newer release. `autoUpdates` set
+false stops it.
 
 The first P0 binary meets this by containing none of those features.
 
@@ -384,7 +389,7 @@ with a recommendation to follow CC.
 | D13 | Session title | A helper model names it as the session starts | Named after the prompt at once; the model's title is asked for after the first turn; never for a sub-agent | A title request at the start evicts a local server's cache | local-models |
 | D14 | Tool calls on other machines | ssh inside the command | A `host` on the call, a stamp on the result | PRIN-11 | tools |
 | D15 | Signing and paying | No such tools | `gnokey`, `x402_fetch`, behind a masked prompt | PRIN-14 | tools |
-| D16 | Telemetry, update check | On by default, opt-out | Off by default, opt-in | PRIN-2 | trust-and-safety |
+| D16 | Telemetry, update check | On by default, opt-out | Telemetry off by default, opt-in; the look for a newer release as Claude Code's (DECISIONS 416) | PRIN-2 | trust-and-safety |
 | D17 | Environment block in the system prompt | Part of the system prompt | Sent as the first user message, so the system prompt and tools are byte-identical across sessions | 70 to 90 s saved per new session on the box | local-models |
 
 ## 5. The P0 list
