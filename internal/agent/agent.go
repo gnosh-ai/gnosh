@@ -280,6 +280,8 @@ type Agent struct {
 	tools     []core.Tool
 	index     map[string]core.Tool
 	specs     []core.ToolSpec
+	shown     []core.ToolSpec // the tools the prompt shows when showing (ShowTools)
+	showing   bool
 	system    []string
 	compactAt int
 	noAuto    bool
@@ -944,6 +946,25 @@ func (a *Agent) SetSystem(parts []string) {
 	a.mu.Unlock()
 }
 
+// Specs are the tools the session has to call, as the model is given them.
+func (a *Agent) Specs() []core.ToolSpec {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Clone(a.specs)
+}
+
+// ShowTools keeps the tools the prompt shows at specs from the next
+// request on, whatever tools the session has to call: a conversation whose
+// prompt began with them keeps that prompt, and its server's cache, when a
+// newer gnosh has others (spec/DECISIONS.md item 482). It holds only for a
+// model whose server takes it (Model.ShowsTools); show false lets the
+// prompt show the session's own tools again.
+func (a *Agent) ShowTools(specs []core.ToolSpec, show bool) {
+	a.mu.Lock()
+	a.shown, a.showing = slices.Clone(specs), show
+	a.mu.Unlock()
+}
+
 // Tree is the git work tree the session works in apart from the person's
 // checkout, its own or its parent's, or nil. It is set when the agent is
 // made and never changes.
@@ -978,6 +999,8 @@ type setup struct {
 	tools     []core.Tool
 	index     map[string]core.Tool
 	specs     []core.ToolSpec
+	shown     []core.ToolSpec
+	showing   bool
 	system    []string
 	compactAt int
 	noAuto    bool
@@ -996,6 +1019,8 @@ func (a *Agent) setup() setup {
 		tools:     a.tools,
 		index:     a.index,
 		specs:     a.specs,
+		shown:     a.shown,
+		showing:   a.showing,
 		system:    a.system,
 		compactAt: a.compactAt,
 		noAuto:    a.noAuto,

@@ -326,8 +326,20 @@ func (l *live) buildModel(ctx context.Context, ref config.ModelRef, slot config.
 	thinks := false
 	if !sure {
 		// Neither the settings nor the model's name say how it is told to
-		// think: its server is asked, where it can tell (item 453).
-		levels, thinks = steeredLevels(ctx, pu.prov, levels)
+		// think: its server is asked, where it can tell (item 453). A
+		// session opened again takes what the server said in an earlier
+		// run (header.go): a server slow to say, as it often is just after
+		// an update or a restart, would otherwise leave the session on the
+		// levels assumed for its whole life, and change the top of every
+		// prompt with them (item 482).
+		if kept, th, ok := l.headLevels(ref.Provider, ref.ID); ok {
+			levels, thinks = kept, th
+		} else {
+			var said bool
+			if levels, thinks, said = steeredLevels(ctx, pu.prov, levels); said {
+				l.steered(ref.Provider, ref.ID, levels, thinks)
+			}
+		}
 	}
 	level, note := thinkingLevel(levels, slot.Thinking)
 	if note != "" {
@@ -346,6 +358,13 @@ func (l *live) buildModel(ctx context.Context, ref config.ModelRef, slot config.
 		// Side requests have a place of their own on the server
 		// (sideExtraBody): they never take the session's place there.
 		m.SideExtra = maps.Clone(pu.cfg.SideExtraBody)
+	}
+	if pu.cfg.Type == "llamacpp" {
+		// A template that writes today's date is told the day the session
+		// began, and a server that can keeps the tools a conversation
+		// began with in its prompt (item 482).
+		traits := serverTraits(ctx, pu.prov)
+		m.PinDate, m.ShowsTools = traits.CurrentDate, traits.PromptTools
 	}
 	if pu.cfg.Type == "llamacpp" && pu.cfg.CacheReuse.V {
 		// The server moves what a slide keeps (cacheReuse, item 481). A slot
@@ -454,20 +473,40 @@ const steerWait = 3 * time.Second
 
 // steeredLevels asks a provider that can tell (core.ThinkingTeller) how
 // its model's thinking is steered, and returns the levels gnosh works
-// with for it, and whether the model thinks with no switch that stops
-// it. A provider that cannot tell, or does not answer, leaves assumed.
-func steeredLevels(ctx context.Context, prov core.Provider, assumed []string) (levels []string, thinks bool) {
+// with for it, whether the model thinks with no switch that stops it, and
+// whether the server said. A provider that cannot tell, or does not
+// answer, leaves assumed.
+func steeredLevels(ctx context.Context, prov core.Provider, assumed []string) (levels []string, thinks, said bool) {
 	teller, ok := prov.(core.ThinkingTeller)
 	if !ok {
-		return assumed, false
+		return assumed, false, false
 	}
 	ctx, cancel := context.WithTimeout(ctx, steerWait)
 	defer cancel()
 	steer, known, err := teller.ThinkingSteer(ctx)
 	if err != nil || !known {
-		return assumed, false
+		return assumed, false, false
 	}
-	return levelsOfSteer(steer)
+	levels, thinks = levelsOfSteer(steer)
+	return levels, thinks, true
+}
+
+// serverTraits asks a provider that can tell (core.TraitTeller) what its
+// server says that bears on keeping a conversation's prompt the same, in
+// the time a session gives its server to say how its model thinks. One
+// that cannot tell, or does not answer, says nothing.
+func serverTraits(ctx context.Context, prov core.Provider) core.ServerTraits {
+	teller, ok := prov.(core.TraitTeller)
+	if !ok {
+		return core.ServerTraits{}
+	}
+	ctx, cancel := context.WithTimeout(ctx, steerWait)
+	defer cancel()
+	traits, err := teller.ServerTraits(ctx)
+	if err != nil {
+		return core.ServerTraits{}
+	}
+	return traits
 }
 
 // levelsOfSteer turns what a server's chat template says of thinking into
@@ -504,6 +543,13 @@ func thinkingLevels(pc config.Provider, cm config.Model, registered bool, id str
 	name := strings.ToLower(id)
 	switch {
 	case strings.Contains(name, "gpt-oss"):
+		return []string{"low", "medium", "high"}, true
+	case strings.Contains(name, "muse-glimmer"):
+		// Its template reads only reasoning_effort, as its server says
+		// (low, medium and high among the levels it holds), and writes the
+		// level at the top of every prompt: named here so that a session
+		// started while the server is slow to say is not told otherwise
+		// (item 482).
 		return []string{"low", "medium", "high"}, true
 	case strings.Contains(name, "glm-5.3"):
 		// Its template opens a thought before every answer and has no

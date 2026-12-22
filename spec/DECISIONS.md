@@ -11794,3 +11794,67 @@ or kept with the reason said (27).
     server, each request after a slide the one before it with one run of
     whole messages taken out, the roles on its sides apart, the log's
     lines, and with the setting off nothing of it.
+
+482. **A conversation keeps its header from one gnosh to the next, and what
+    changes is told the model as a new message.** Jae, 21 December 2026, of
+    the chat on a machine at home: "it seems that every time i do a gnosh
+    update ineed to wait for the model to warm up again"; "it should just be
+    appended as a new message not change what was before"; "can't gnosh keep
+    track of tools and new tools too?"; and of the ways offered, "patch the
+    server. audit for security." An update restarts every session in the new
+    build, and a build whose system prompt or tools differ by a word changes
+    the first tokens of every request: the model server can reuse nothing,
+    and reads the whole conversation again, minutes on a local model. The
+    log of his second machine showed it: 1.11 (its system prompt reworded)
+    read 197,486 tokens again, 25 minutes; 1.16, 11 minutes; 1.18, whose
+    header was the same, answered in 5 seconds. The rulings:
+    - *The header is kept beside the session file*, in header.json in the
+      session's folder: the system prompt in parts and the tools the prompt
+      shows, as the conversation was last sent them, with the model they
+      went to. Not in the session file, whose format stays as it is. A
+      session opened again with the same model sends that system prompt,
+      and that list of tools in the prompt, from before its first request
+      (a side request beside the session's included).
+    - *What differs is told once*, before the next request, in gnosh's
+      marker after everything the model has read (header-note): the
+      paragraphs of the system prompt that are new or changed, the first
+      words of those gone, the tools new and changed as JSON, the names of
+      those taken away. What it told is kept, so that a later gnosh tells
+      only what differs from that.
+    - *New tools are called by their own names.* A llama.cpp server builds
+      the grammar every reply must follow from the one list of tools it
+      also prints in the prompt, so a tool told of in a message could not be
+      called. The server is patched: a request may
+      carry `prompt_tools`, the list the template prints, while the grammar
+      and the parser follow `tools`; its `/props` says `"prompt_tools":
+      true`. The provider sends it only to a server that says so
+      (core.ServerTraits). A server that cannot gets a new header when the
+      tools differ, since its prompt changes anyway; the system prompt is
+      kept with any server.
+    - *The header is made new* after a summary, which spends the cache
+      anyway, with another model, and with another output style, which a
+      person chooses.
+    - *The thinking levels are kept with it.* A session opened again takes
+      the levels its server said in an earlier run, and asks again only
+      without them: a server slow to say (3 seconds) left a session on the
+      levels assumed, off and on, for its whole life, which changed the top
+      of every prompt and sent its side checks at the model's most effort.
+      Muse Glimmer is named (low, medium, high), as GLM-5.3 is.
+    - *A template that writes today's date is told the day the session
+      began* (current_date, as for `cacheReuse`), where the server's
+      template reads one: Muse Glimmer's stamped the date at the top of
+      every prompt, and every conversation was read again at midnight
+      UTC. Today's date goes to the model in a note when the day turns
+      (day-note).
+    The audit of the server change found nothing that lets a client do
+    more than `tools` and `chat_template_kwargs` already let it; three of
+    its points are in the patch (an error that copied a whole tool list,
+    indented, grew with the square of its nesting: a 100 kB request made
+    gigabytes; a bad `prompt_tools` is a 400; the other endpoints refuse
+    the field). Tested: on the patched server, a request showing one tool
+    and calling two renders as one with the one tool, byte for byte, and the
+    grammar lets the model call the other; and on a scripted llama.cpp
+    server, a session opened again under a changed system prompt sends the
+    old one and the note once, the tools kept with `prompt_tools` where the
+    server takes it and made new where it does not, and the levels kept
+    when the server says nothing.

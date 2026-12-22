@@ -366,6 +366,13 @@
 //   - memory-guard (MemoryStopped) and disk-guard (DiskStopped) say a
 //     guard stopped what a command started and left running, the same
 //     way, and that it is news.
+//   - header-note (HeaderNote) tells a model whose conversation keeps the
+//     header it began with what holds now where gnosh's system prompt and
+//     tools differ from what it was last told: the paragraphs new or
+//     changed, the first words of those gone, the tools new, changed and
+//     taken away (spec/DECISIONS.md item 482). day-note (DayNote) says
+//     today's date, to a model whose chat template is told the day its
+//     session began.
 //   - monitor-lines (MonitorLines) passes on what a command that Monitor
 //     watches printed, a few lines at a time, as the command's output and
 //     not a request; how many lines did not fit, and the file that holds

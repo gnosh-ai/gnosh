@@ -238,6 +238,9 @@ func (l *live) setStyle(name string) error {
 		return err
 	}
 	l.putSystem(parts)
+	// A new style is a new header, sent and kept from the next request on
+	// (header.go).
+	l.headAfresh()
 	return nil
 }
 

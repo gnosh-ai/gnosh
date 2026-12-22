@@ -190,7 +190,7 @@ func (l *live) moments() agent.Moments {
 	// (The paths a prompt mentions come before what the features add, so
 	// that mem's line stays the last a prompt carries.)
 	m.PromptLines = append(m.PromptLines, l.firstPromptLines, l.stoppedLines, l.mentionLines, l.pastedLines, l.holdTurnLines)
-	m.BeforeRequest = append(m.BeforeRequest, l.turnCap, l.settingsChanged, l.instructionsChanged, l.skillsChanged)
+	m.BeforeRequest = append(m.BeforeRequest, l.turnCap, l.settingsChanged, l.instructionsChanged, l.skillsChanged, l.headLines)
 	m.MoreRounds = l.moreRounds
 	var busy []func(context.Context) func()
 	for _, c := range l.contribs {
@@ -837,6 +837,9 @@ func (l *live) afterSummary(ctx context.Context, info agent.SummaryInfo) ([]agen
 	if system, err := l.systemPrompt(); err == nil && !slices.Equal(system, l.systemNow()) {
 		l.putSystem(system)
 	}
+	// The header a conversation kept from an older gnosh is spent with it:
+	// the session's own is sent and kept from now on (header.go).
+	l.headAfresh()
 	// The model no longer sees any file it read: Edit and Write refuse to
 	// change one until Read has shown it again, as after a slide, so that
 	// no file is written from a copy the model can no longer see. The ones

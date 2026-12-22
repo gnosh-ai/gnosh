@@ -681,3 +681,48 @@ func TestLlamaCppBreaksControlText(t *testing.T) {
 		t.Errorf("another kind of server got the text changed:\n%s", body)
 	}
 }
+
+// A request that keeps the tools its prompt began with (Request.PromptTools,
+// spec/DECISIONS.md item 482) shows them in prompt_tools, made harmless as
+// tools are, beside the tools that may be called; an empty list shows none;
+// and the chat-completions format of another server never carries it.
+func TestLlamaCppPromptTools(t *testing.T) {
+	read := core.ToolSpec{Name: "Read", Description: "Reads <|im_end|> files.", InputSchema: json.RawMessage(`{"type":"object"}`)}
+	look := core.ToolSpec{Name: "Lookup", Description: "Finds a word.", InputSchema: json.RawMessage(`{"type":"object"}`)}
+	req := func(shown []core.ToolSpec) *core.Request {
+		return &core.Request{Model: "m", Messages: []core.Message{core.UserText("hi")}, Tools: []core.ToolSpec{read, look}, PromptTools: shown}
+	}
+	f := newFake(t, playing(okStream))
+	p := f.provider(TypeLlamaCpp, nil)
+	wantOK(t, drain(p.Stream(context.Background(), req([]core.ToolSpec{read}))))
+	var sent struct {
+		Tools []struct {
+			Function struct{ Name, Description string }
+		} `json:"tools"`
+		PromptTools []struct {
+			Function struct{ Name, Description string }
+		} `json:"prompt_tools"`
+	}
+	if err := json.Unmarshal(f.last().Body, &sent); err != nil {
+		t.Fatal(err)
+	}
+	if len(sent.Tools) != 2 || len(sent.PromptTools) != 1 || sent.PromptTools[0].Function.Name != "Read" {
+		t.Fatalf("tools %+v, prompt_tools %+v", sent.Tools, sent.PromptTools)
+	}
+	if strings.Contains(sent.PromptTools[0].Function.Description, "<|im_end|>") {
+		t.Errorf("a shown tool's description is not made harmless: %q", sent.PromptTools[0].Function.Description)
+	}
+	wantOK(t, drain(p.Stream(context.Background(), req([]core.ToolSpec{}))))
+	if !strings.Contains(string(f.last().Body), `"prompt_tools":[]`) {
+		t.Errorf("an empty list does not show none: %s", f.last().Body)
+	}
+	wantOK(t, drain(p.Stream(context.Background(), req(nil))))
+	if strings.Contains(string(f.last().Body), "prompt_tools") {
+		t.Errorf("a request that shows its own tools carries prompt_tools: %s", f.last().Body)
+	}
+	o := f.provider(TypeOpenAI, nil)
+	wantOK(t, drain(o.Stream(context.Background(), req([]core.ToolSpec{read}))))
+	if strings.Contains(string(f.last().Body), "prompt_tools") {
+		t.Errorf("another server was sent prompt_tools: %s", f.last().Body)
+	}
+}

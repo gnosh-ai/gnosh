@@ -121,11 +121,13 @@ type Model struct {
 	overrun  int
 	window   int
 	template string
-	models   []string
-	slots    func() []Slot
-	states   map[string]string
-	files    func(SlotCall) (int, map[string]any)
-	fileOps  []SlotCall
+	// promptTools says the server takes prompt_tools (SetPromptTools).
+	promptTools bool
+	models      []string
+	slots       func() []Slot
+	states      map[string]string
+	files       func(SlotCall) (int, map[string]any)
+	fileOps     []SlotCall
 }
 
 // Slot is one slot of the model server, as its /slots answers: whether a
@@ -191,6 +193,15 @@ func (m *Model) SetTemplate(template string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.template = template
+}
+
+// SetPromptTools makes the server say in its /props that a request may
+// show one list of tools and call another (prompt_tools, the llama.cpp
+// change spec/DECISIONS.md item 482 uses).
+func (m *Model) SetPromptTools(on bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.promptTools = on
 }
 
 // SetModels sets the models the server lists.
@@ -281,6 +292,7 @@ func (m *Model) serve(w http.ResponseWriter, r *http.Request) {
 	m.paths = append(m.paths, r.Method+" "+r.URL.Path)
 	window, models := m.window, append([]string(nil), m.models...)
 	template := m.template
+	promptTools := m.promptTools
 	slots, states := m.slots, m.states
 	m.mu.Unlock()
 	switch {
@@ -332,6 +344,9 @@ func (m *Model) serve(w http.ResponseWriter, r *http.Request) {
 		props := map[string]any{"default_generation_settings": map[string]any{"n_ctx": window}}
 		if template != "" {
 			props["chat_template"] = template
+		}
+		if promptTools {
+			props["prompt_tools"] = true
 		}
 		writeJSON(w, http.StatusOK, props)
 	case r.Method == http.MethodPost && r.URL.Path == "/v1/chat/completions":

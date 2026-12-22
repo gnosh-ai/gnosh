@@ -255,7 +255,11 @@ type live struct {
 	// has a name or was given one after its first prompt.
 	systemMu sync.Mutex
 	system   []string
-	named    atomic.Bool
+	// head is the header the conversation keeps from one gnosh to the next
+	// (header.go): read beside the session file as it opens, kept there
+	// as it changes.
+	head  headState
+	named atomic.Bool
 	// lastCwd is the directory the shell was last seen in, for
 	// CwdChanged; empty means the one the session started in.
 	cwdMu   sync.Mutex
@@ -600,6 +604,9 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 	// (By the session's own file: a session resumed from another folder
 	// keeps its copies where they were made.)
 	l.checks = openCheckpoints(filepath.Join(strings.TrimSuffix(l.ts.Path(), ".jsonl"), "checkpoints"), l.p.now)
+	// (The header the conversation keeps, and the thinking levels learned
+	// of its model, before the models are made: header.go.)
+	l.readHead()
 	// (The copies of the session this one was branched from, which the
 	// files followed from there are compared with as each prompt goes out.)
 	l.promptsInOrder()
@@ -740,6 +747,9 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 	if err != nil {
 		return l, fmt.Errorf("the session could not be put together: %w", err)
 	}
+	// The conversation keeps the header it was sent with, from before any
+	// request (header.go).
+	l.keepHead()
 	if l.interactive {
 		// The pace check looks at the clock beside the session (pace.go).
 		l.background(l.paceLoop)

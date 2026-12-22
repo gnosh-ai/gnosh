@@ -54,6 +54,13 @@ type Request struct {
 	// Tools is what the model may call.
 	Tools []ToolSpec
 
+	// PromptTools, when not nil, is what the prompt shows of the tools in
+	// place of Tools: a conversation that keeps its prompt the same from
+	// one gnosh to the next shows the tools it began with, while Tools
+	// says what may be called now. Empty shows none. It is set only for a
+	// provider whose server takes it (TraitTeller, PromptTools).
+	PromptTools []ToolSpec
+
 	// MaxTokens caps the answer. Zero means the provider's default.
 	MaxTokens int
 
@@ -313,6 +320,24 @@ type ThinkingTeller interface {
 	// ThinkingSteer asks. ok is false when the server cannot say: one that
 	// holds several models, or one that shows no template.
 	ThinkingSteer(ctx context.Context) (steer ThinkingSteer, ok bool, err error)
+}
+
+// ServerTraits is what a model server says of itself that bears on keeping
+// a conversation's prompt the same from one request to the next.
+type ServerTraits struct {
+	// PromptTools says the server can show the model one list of tools
+	// (Request.PromptTools) and take calls from another (Request.Tools).
+	PromptTools bool
+	// CurrentDate says the server's chat template writes a date it can be
+	// told (the current_date template argument), today's when it is not.
+	CurrentDate bool
+}
+
+// TraitTeller is a Provider whose server can say its ServerTraits.
+type TraitTeller interface {
+	// ServerTraits asks; the zero traits with no error when the server
+	// cannot say.
+	ServerTraits(ctx context.Context) (ServerTraits, error)
 }
 
 // TokenCounter is a Provider that can count a request's prompt tokens

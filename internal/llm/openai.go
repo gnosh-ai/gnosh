@@ -50,6 +50,24 @@ func (p *provider) encodeBody(body obj, req *core.Request) ([]byte, error) {
 	return out, nil
 }
 
+// toolsOf writes tools as the chat-completions format lists them.
+func (o *openAI) toolsOf(specs []core.ToolSpec) ([]obj, error) {
+	tools := make([]obj, 0, len(specs))
+	for _, t := range specs {
+		fn := obj{"name": t.Name}
+		if t.Description != "" {
+			fn["description"] = t.Description
+		}
+		schema, err := o.schema(t)
+		if err != nil {
+			return nil, err
+		}
+		fn["parameters"] = schema
+		tools = append(tools, obj{"type": "function", "function": fn})
+	}
+	return tools, nil
+}
+
 // chatBody builds a chat-completions request body, before any extra
 // fields are merged in.
 func (o *openAI) chatBody(req *core.Request, stream bool) (obj, error) {
@@ -62,20 +80,20 @@ func (o *openAI) chatBody(req *core.Request, stream bool) (obj, error) {
 		body["stream_options"] = obj{"include_usage": true}
 	}
 	if len(req.Tools) > 0 {
-		tools := make([]obj, 0, len(req.Tools))
-		for _, t := range req.Tools {
-			fn := obj{"name": t.Name}
-			if t.Description != "" {
-				fn["description"] = t.Description
-			}
-			schema, err := o.schema(t)
-			if err != nil {
-				return nil, err
-			}
-			fn["parameters"] = schema
-			tools = append(tools, obj{"type": "function", "function": fn})
+		tools, err := o.toolsOf(req.Tools)
+		if err != nil {
+			return nil, err
 		}
 		body["tools"] = tools
+	}
+	if o.kind == TypeLlamaCpp && req.PromptTools != nil {
+		// What the prompt shows of the tools when it is not what may be
+		// called (Request.PromptTools); an empty list shows none.
+		shown, err := o.toolsOf(req.PromptTools)
+		if err != nil {
+			return nil, err
+		}
+		body["prompt_tools"] = shown
 	}
 	if req.MaxTokens > 0 {
 		body[o.maxTokensField] = req.MaxTokens

@@ -77,7 +77,7 @@ func TestSteeredLevels(t *testing.T) {
 		{"a thought and no switch at all", teller{known: true, steer: core.ThinkingSteer{Thinks: true}}, nil, true},
 		{"no thinking at all", teller{known: true}, nil, false},
 	} {
-		got, thinks := steeredLevels(context.Background(), c.prov, assumed)
+		got, thinks, _ := steeredLevels(context.Background(), c.prov, assumed)
 		if !slices.Equal(got, c.want) || thinks != c.thinks {
 			t.Errorf("%s: %v (thinks %v), want %v (thinks %v)", c.name, got, thinks, c.want, c.thinks)
 		}

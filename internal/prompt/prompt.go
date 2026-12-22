@@ -94,6 +94,8 @@ const (
 	textPrintWait        = "print-wait"
 	textPrintLeftovers   = "print-leftovers"
 	textMemoryGuard      = "memory-guard"
+	textHeaderNote       = "header-note"
+	textDayNote          = "day-note"
 	textDiskGuard        = "disk-guard"
 	textStatusLine       = "statusline"
 	textMention          = "mention"
@@ -305,6 +307,10 @@ func specs() []spec {
 			when: "In a run (-p) that has waited long for background work it started, as a turn of its own: stop that work, or wait on."},
 		{name: textPrintLeftovers, kind: KindLine, need: []string{"left"},
 			when: "Once, as a run (-p) is about to end with processes its commands left running, which the end stops, as a turn of its own: keep one past the run with setsid, or end the turn."},
+		{name: textHeaderNote, kind: KindLine, may: []string{"instructions", "gone", "tools", "changed", "removed"},
+			when: "Once, before the next request of a session opened again in a gnosh whose system prompt or tools differ from those the conversation began with, which it keeps (spec/DECISIONS.md item 482): what holds now."},
+		{name: textDayNote, kind: KindLine, need: []string{"day"},
+			when: "Before the first request of a new day, to a model whose chat template is told the day the session began (Model.PinDate): today's date."},
 		{name: textMemoryGuard, kind: KindLine, need: []string{"what", "why"},
 			when: "When gnosh's memory guard stopped what an earlier command left running, because memory was running out and it held the most: between rounds or as a turn of its own."},
 		{name: textDiskGuard, kind: KindLine, need: []string{"what", "why"},

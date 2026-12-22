@@ -1,7 +1,9 @@
 package agent
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -167,7 +169,11 @@ func (a *Agent) estFixed(req *core.Request) int {
 	for _, s := range req.System {
 		n += a.est(s)
 	}
-	for _, t := range req.Tools {
+	tools := req.Tools
+	if req.PromptTools != nil {
+		tools = req.PromptTools // what the prompt shows is what it holds
+	}
+	for _, t := range tools {
 		n += 8 + a.est(t.Name) + a.est(t.Description) + a.est(string(t.InputSchema))
 	}
 	return n
@@ -192,8 +198,31 @@ func (a *Agent) assemble(su setup, msgs []core.Message) *core.Request {
 		Thinking:    m.mainThinking(),
 		Extra:       maps.Clone(m.Extra),
 	}
+	if su.showing && m.ShowsTools && !SameTools(su.shown, su.specs) {
+		// The prompt keeps the tools it began with; the server lets the
+		// model call the session's own (ShowTools).
+		req.PromptTools = append([]core.ToolSpec{}, su.shown...)
+	}
 	a.dated(req, m)
 	return req
+}
+
+// SameTools reports whether two lists of tools are the same, in the same
+// order: the same prompt.
+func SameTools(x, y []core.ToolSpec) bool {
+	return slices.EqualFunc(x, y, func(s, t core.ToolSpec) bool {
+		return s.Name == t.Name && s.Description == t.Description && sameJSON(s.InputSchema, t.InputSchema)
+	})
+}
+
+// sameJSON reports whether two JSON texts are the same once their spaces
+// are left out, as a request carries them.
+func sameJSON(x, y json.RawMessage) bool {
+	if bytes.Equal(x, y) {
+		return true
+	}
+	var bx, by bytes.Buffer
+	return json.Compact(&bx, x) == nil && json.Compact(&by, y) == nil && bytes.Equal(bx.Bytes(), by.Bytes())
 }
 
 // The fields of a llama.cpp request that a server which moves what a slide
@@ -217,10 +246,11 @@ const (
 func (a *Agent) movesSlides(m Model) bool { return a.parent == nil && m.CacheReuse }
 
 // dated tells the chat template of a model whose server moves what a slide
-// keeps the day the session began (Options.Day), merged into the template
-// arguments the request has; a date they hold already stands.
+// keeps, or whose date is pinned (Model.PinDate), the day the session began
+// (Options.Day), merged into the template arguments the request has; a date
+// they hold already stands.
 func (a *Agent) dated(req *core.Request, m Model) {
-	if !a.movesSlides(m) || a.opts.Day == nil {
+	if !(a.movesSlides(m) || (a.parent == nil && m.PinDate)) || a.opts.Day == nil {
 		return
 	}
 	day := a.opts.Day()

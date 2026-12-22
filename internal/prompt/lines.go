@@ -1198,6 +1198,47 @@ func (s *Set) MemoryStopped(what, why string) string {
 	})
 }
 
+// HeaderChange is what changed in gnosh's system prompt and tools since
+// the conversation began, for HeaderNote: each part already written out,
+// empty when there is nothing of its kind.
+type HeaderChange struct {
+	// Instructions are the paragraphs of the system prompt that are new or
+	// changed, as they are now, and Gone the first words of those that no
+	// longer hold.
+	Instructions, Gone []string
+	// Tools are the new tools and Changed the changed ones, each as JSON
+	// with its name, description and parameters; Removed names the tools
+	// taken away.
+	Tools, Changed, Removed []string
+}
+
+// HeaderNote returns the line that tells a model what holds now of gnosh's
+// system prompt and tools, where they differ from those its conversation
+// began with and keeps (spec/DECISIONS.md item 482). Empty with no change.
+func (s *Set) HeaderNote(c HeaderChange) string {
+	if len(c.Instructions)+len(c.Gone)+len(c.Tools)+len(c.Changed)+len(c.Removed) == 0 {
+		return ""
+	}
+	vals := values{}
+	put := func(name string, items []string, sep string) {
+		if len(items) > 0 {
+			vals[name] = strings.Join(items, sep)
+		}
+	}
+	put("instructions", c.Instructions, "\n\n")
+	put("gone", c.Gone, "\n")
+	put("tools", c.Tools, "\n")
+	put("changed", c.Changed, "\n")
+	put("removed", c.Removed, ", ")
+	return s.fill(textHeaderNote, vals)
+}
+
+// DayNote returns the line that tells a model today's date, for a model
+// whose chat template is told the day its session began.
+func (s *Set) DayNote(day string) string {
+	return s.fill(textDayNote, values{"day": day})
+}
+
 // DiskStopped returns the notice that gnosh's disk guard stopped what a
 // command started and left running, as MemoryStopped does for the memory
 // guard.

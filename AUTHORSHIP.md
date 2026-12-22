@@ -1888,6 +1888,37 @@ own slot when it names one; the day of the session's first entry as the
 template's date, a provider's own date standing; the log's lines; the
 tests.
 
+On 21 December 2026, of his AI box's chat after each gnosh update:
+
+> it seems that every time i do a gnosh update ineed to wait for the model to warm up again
+
+Then, as the cause was laid out to him:
+
+> why does the cht chnge
+
+> why does the header keep changing? is the version number in there? if that's the problem, then it should just be appended as a new message not change what was before
+
+> why the model only call tools in the header?
+
+> why not just allow new tools without use_tool(...)? can't gnosh keep track of tools and new tools too?
+
+And of the ways offered:
+
+> patch the server. audit for security. and i think there's more to do too from previous convo right?
+
+Set: a conversation keeps its header (`spec/DECISIONS.md` item 482). His:
+that what changes be appended as a new message, not change what was
+before; new tools called by their own names; the server patched for it,
+and audited. Claude's own: the llama.cpp field `prompt_tools` (the
+prompt shows one list, the grammar and parser follow `tools`) and its
+`/props` flag, with the fixes the audit asked for; the header kept in a
+file beside the session file, not in the session file; the note's words,
+paragraph by paragraph and tool by tool, told once; the header made new
+after a summary, another model or another output style, and where a
+server cannot show the kept tools beside the new; the thinking levels kept
+in the same file, and Muse Glimmer named; the template's date pinned only
+where the template reads one, with a note when the day turns; the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

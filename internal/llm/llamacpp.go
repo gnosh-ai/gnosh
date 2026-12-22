@@ -283,6 +283,34 @@ func (l *llamaCpp) ThinkingSteer(ctx context.Context) (core.ThinkingSteer, bool,
 	return steerOfTemplate(props.Template), true, nil
 }
 
+// ServerTraits asks the server what it says in its /props that bears on
+// keeping a conversation's prompt the same (core.TraitTeller): whether it
+// can show the model one list of tools and take calls from another
+// ("prompt_tools": true, llama.cpp with the prompt_tools change), so that
+// a conversation keeps the tools its prompt began with and a tool added
+// since is called all the same; and whether its chat template writes a
+// date it can be told (current_date, as Muse Glimmer's does at the top of
+// every prompt), so that the session can tell it the day it began
+// (spec/DECISIONS.md item 482). A server without /props says neither.
+func (l *llamaCpp) ServerTraits(ctx context.Context) (core.ServerTraits, error) {
+	body, err := l.call(ctx, http.MethodGet, l.rootEndpoint("/props", nil), nil)
+	if err != nil {
+		var pe *core.ProviderError
+		if errors.As(err, &pe) && (pe.Kind == core.ErrInvalidRequest || pe.Kind == core.ErrBadResponse) {
+			return core.ServerTraits{}, nil // The server has no /props.
+		}
+		return core.ServerTraits{}, err
+	}
+	var props struct {
+		PromptTools bool   `json:"prompt_tools"`
+		Template    string `json:"chat_template"`
+	}
+	if json.Unmarshal(body, &props) != nil {
+		return core.ServerTraits{}, nil
+	}
+	return core.ServerTraits{PromptTools: props.PromptTools, CurrentDate: strings.Contains(props.Template, "current_date")}, nil
+}
+
 // steerOfTemplate reads a chat template for how it steers thinking: whether
 // it reads enable_thinking, which of the levels low, medium and high it
 // holds reasoning_effort against (as words in quotes), and whether it
@@ -437,17 +465,19 @@ func breakControlIn(body obj) {
 			}
 		}
 	}
-	tools, _ := body["tools"].([]obj)
-	for _, t := range tools {
-		fn, ok := t["function"].(obj)
-		if !ok {
-			continue
-		}
-		if d, ok := fn["description"].(string); ok {
-			fn["description"] = prompt.Defuse(d)
-		}
-		if s, ok := fn["parameters"].(json.RawMessage); ok {
-			fn["parameters"] = json.RawMessage(defuseJSONText(string(s)))
+	for _, key := range []string{"tools", "prompt_tools"} {
+		tools, _ := body[key].([]obj)
+		for _, t := range tools {
+			fn, ok := t["function"].(obj)
+			if !ok {
+				continue
+			}
+			if d, ok := fn["description"].(string); ok {
+				fn["description"] = prompt.Defuse(d)
+			}
+			if s, ok := fn["parameters"].(json.RawMessage); ok {
+				fn["parameters"] = json.RawMessage(defuseJSONText(string(s)))
+			}
 		}
 	}
 }

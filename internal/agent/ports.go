@@ -102,6 +102,21 @@ type Model struct {
 	// request (extraBody's id_slot). The conversation's slot is looked for
 	// among them alone.
 	Slots []int
+
+	// PinDate says the session's requests tell the model's chat template
+	// the day the session began (Options.Day), as for CacheReuse: a
+	// template that stamps today's date at the top of every prompt, such
+	// as Muse Glimmer's, would otherwise change the start of the whole
+	// conversation at midnight, and the server would read it all again.
+	// Today's date goes to the model in a note instead (spec/DECISIONS.md
+	// item 482).
+	PinDate bool
+
+	// ShowsTools says the model's server can show one list of tools and
+	// take calls from another (core.ServerTraits; spec/DECISIONS.md item
+	// 482): a session that keeps the tools its prompt began with
+	// (Agent.ShowTools) can call the ones it has now all the same.
+	ShowsTools bool
 }
 
 // window returns the context window the loop works with for m.
