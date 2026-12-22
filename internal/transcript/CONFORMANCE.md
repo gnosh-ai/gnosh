@@ -16,7 +16,8 @@ How to read the tables:
   package supplies for it.
 - **Test** is the test that proves the row. The tests named `TestSpec…` are
   written from the spec's words, one section each, in `frames_spec_test.go`,
-  `slide_spec_test.go`, `join_spec_test.go` and `property_spec_test.go`.
+  `slide_spec_test.go`, `join_spec_test.go`, `property_spec_test.go` and
+  `cutpoints_spec_test.go`.
   `TestSpecOracle` (`oracle_spec_test.go`) is the rule a second time, as
   literally as the spec states it; every view any test computes is compared
   with it.
@@ -315,6 +316,10 @@ These are the join's duties. The table names the fact each needs.
 | 12.m | 12.7 | Each session has its own stack and its own cut. | stacks by session id | `TestSpec3_4_OnlyPushesUnderTheSessionsOwnIDCount` | yes |
 | 12.n | 12.9 | A stream must not print rows again when a pop flags them. | no row is ever rewritten: a pop is one new entry | `TestSpec11_ModelFacingReadersSkipHumanFacingReadersKeep` | yes |
 | 12.o | 12.10 | No change to the removed rows; nothing is deleted. | the file only grows | `mustView` (its input is unchanged) | yes |
+| 12.p | 12.11 | A cut point at the first message, at the answer to the push of each frame on the stack, where a slide outside the frames begins, and at the first entry of the newest turn and of an open exchange. | `conv.cutPoints`, `View`; `ViewOptions.CutFrom` (named by the join) | `TestCutPoints`; `TestSpecProperties` (`departs`) | - |
+| 12.q | 12.11 | Where the view has no answer to the push: where the pop would begin, and the first reply from there on. | `cutPoints` (`popFrom`, `cont`) | `TestCutPoints`; `TestSpecProperties` (`departs`) | - |
+| 12.r | 12.11, 8.3 | A slide and the cut points go by one list of the stretches that can be cut. | `regions` | `TestCutPoints`; `TestSpecOracle` (the slide's side) | - |
+| 12.s | 12.11 | The flag is on the view's own copy, and nothing is stored. | `flagAnswer`, `flagFirst`; `core.Block.CutPoint` (`json:"-"`) | `mustView` (its input is unchanged) | - |
 
 ### Section 13: the worked examples
 
@@ -342,7 +347,7 @@ These are the join's duties. The table names the fact each needs.
 | 14.11 | 14 | Reads and views inside a popped frame (the facts; the refusal is the tools'). | `TestSpec5_ThePopsResultIsWrittenFromThePreview` | no |
 | 14.12 | 14 | A pop on the round that crosses the compaction point. | `TestSpec14_12_APopOnTheRoundThatCrossesTheCompactionPoint` | no |
 | 14.13 | 14 | No round between push and pop. | `TestSpec14_13_NoRoundBetweenPushAndPop` | yes |
-| 14.14 | 14 | Prefix cache. | `TestSpec12_2_TheRequestAfterAPopSharesThePrefixThroughThePushsCall` | no |
+| 14.14 | 14 | Prefix cache. | `TestSpec12_2_TheRequestAfterAPopSharesThePrefixThroughThePushsCall`; `TestSpecProperties` (`departs`) | no |
 | 14.15 | 14 | The slide: instead of compaction; lower frame first; before the prompt; before a hidden prompt; the rounds before the first frame first; rows behind a summary; a frame popped and pushed again is not slid. ("When compaction gave up" is the loop's.) | the `TestSpec8_…` tests | part |
 | 14.16 | 14 | The fresh guard (the facts). | `TestSpec9_TheFreshGuardsRowsAreAPreviewedPops` | no |
 | 14.17 | 14 | The pop spares this turn's prompts; a cancelled turn ends where it stopped. | `TestSpec4_2_APopSparesThePromptsOfItsOwnTurn`; `TestSpec4_3_WhereATurnStarts` | yes |
@@ -372,6 +377,7 @@ first, the second and the last over arbitrary bytes.
 | An entry written at the end changes no message of the view but the last. | "what one request sent, the next sends again" (4.4). | `checkStep` (21,690 entries) |
 | A push changes nothing. | "A push costs nothing on the server" (12.2). | `checkStep` |
 | After a pop, every block before the cut point is as it was, and the push's answer is what was stored with one line at its end. | "the prefix is intact through the push"; "The note is appended at the end of the push's answer" (12.2); "the request after a pop shares the prefix through the push's call" (14.14). | `checkStep` (930 pops, 368 slides, 747 notes) |
+| Every cut begins at a cut point of the view before it, or past one by a stretch 12.11 lists, and a server that keeps a save point at the cut points alone goes back no further. | "for every pop, exchange, slide and summary that could come next, the first message that changes is one a cut point stands in" (12.11). | `departs` (26,023 cuts of 6,000 sessions, 1,830 of them past) |
 | A prompt of the turn a pop is made in is never removed by it. | "A pop spares the prompt rows of the turn it is made in" (4.2). | `checkStep` |
 | A tool call is never separated from its result. | "a call and its result are never on opposite sides of a cut" (4.1). | `TestSpecProperties` (the repairs a view needs are those it needs with nothing cut) |
 | Nothing in the newest round, which is the open top frame's latest, is ever removed. | 8.3c: the cut ends "before a later assistant row that has a tool call"; 4.1: the pop round stays whole. | `TestSpecProperties`; `TestViewProperties` |
@@ -384,6 +390,7 @@ The loop (`internal/agent`) decides when a slide is tried and how much it
 must free (8.2), holds the pending estimate against the provider's counts
 (10.2 to 10.4), places cache marks (12.2) and writes the summary (12.1,
 LOOP-60 to 65). The join writes the pop's result (5), forgets reads (6),
-writes the frame line and the slide's line (7, 8.6), computes the fresh
+writes the frame line and the slide's line (7, 8.6), names the newest turn
+and the open exchange for the cut points (12.11), computes the fresh
 guard (9), and tells the person (8.6, 10). mem refuses what it refuses
 (4.6, 9). `doc.go` says how the join uses this package, in order.

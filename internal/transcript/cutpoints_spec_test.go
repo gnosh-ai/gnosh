@@ -100,9 +100,8 @@ func show(units []unit, at int) string {
 
 // departs checks what a cut, written as the entry e, did to what had been
 // sent: "for every pop, exchange, slide and summary that could come next,
-// the first message of the request that differs is one the request before
-// it names"; or the name stands below it by one of the stretches the
-// section lists.
+// the first message that changes is one a cut point stands in", in the view
+// before it; or it begins past one by a stretch the section lists.
 func departs(fail func(string, ...any), n *specCounts, e *Entry, plain bool, before []core.Message, info0 ViewInfo, after []core.Message, info1 ViewInfo) {
 	kind := string(e.Op)
 	switch {
@@ -124,7 +123,7 @@ func departs(fail func(string, ...any), n *specCounts, e *Entry, plain bool, bef
 	if f == d {
 		return
 	}
-	n.below[kind]++
+	n.past[kind]++
 	between := was[max(f, 0):d]
 	every := func(ok func(u unit) bool) bool {
 		return f >= 0 && !slices.ContainsFunc(between, func(u unit) bool { return !ok(u) })

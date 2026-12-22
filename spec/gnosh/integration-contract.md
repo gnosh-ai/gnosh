@@ -266,7 +266,7 @@ token total at that moment for 6.5.3).
 |---|---|---|---|
 | 6.3.1 | The model-facing history skips every row flagged popped. | §11 | P0 |
 | 6.3.2 | Within a turn, before every model call: put back what earlier steps injected (folded prompts, reminders) at its recorded position; drop the messages inside every range of this session, keeping the spared prompt messages; append each range's note to its push's answer. | §4, §11 | P0 (drop); P1 (notes, sparing) |
-| 6.3.3 | The list stays valid: no call without its result. The provider's cache marks are placed on the cut list. | §11, §12.2 | P0 |
+| 6.3.3 | The list stays valid: no call without its result. The provider's cache marks, and the cut points a llama.cpp server is told of, are placed on the cut list. | §11, §12.2, §12.11 | P0 |
 | 6.3.4 | A summary's request is built from the same cut list with the same notes. | §12.1 | P1 |
 | 6.3.5 | Human-facing readers (chat, export, rewind's scan, erasure scans) and the goal judge read the full list. | §11 | P1 |
 

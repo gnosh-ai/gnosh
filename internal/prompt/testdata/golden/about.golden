@@ -96,9 +96,9 @@ Frames and the context. The model's context is a call stack. Entering a todo pus
 
 - **Nothing is deleted.** The session's file keeps it all, the user still sees it, and changes to files stay.
 - **What should outlive a pop** is kept as a thought, `mem.Think("…")`. The prompt being answered is never cut. What the user said in earlier turns inside the frame goes with it, but every message of theirs is also in mem.
-- **When the window fills first**, gnosh slides instead of summarizing: the oldest rounds leave, first those before the first frame, then the lower frames, last the oldest of the todo in hand. mem still has their plan, results and thoughts. A summary is made only when nothing can slide, or when the user types `/compact`.
+- **When the window fills first**, gnosh slides instead of summarizing: the oldest rounds leave, first those before the first frame, then the lower frames, last the oldest of the todo in hand. mem still has their plan, results and thoughts. A summary is made only when nothing can slide, or on `/compact`.
 - **What the user types** is popped too, once answered and moved on from: all of it if beside the work (a line names its changes), else only its calls, if they all just looked. `/btw` asks a question that never enters.
-- **What it costs.** A pop cuts the end of the conversation, so a model server keeps what it read before that, and the next reply starts soon. A slide cuts near the start, so the server reads what follows again: minutes, for a long conversation on the user's own machine. A todo left open for days keeps growing until it slides. Finishing todos is what keeps replies quick.
+- **What it costs.** A pop cuts the end of the conversation, so a model server keeps what it read before, and the next reply starts soon (some models go back only to save points: about-speed). A slide cuts near the start, so what follows is read again: minutes, for a long conversation on the user's machine. A todo left open for days grows until it slides. Finishing todos keeps replies quick.
 
 The list above the prompt shows the todos, and the status line how full the context is. `/context` says what fills it.
 
@@ -123,14 +123,14 @@ What starts or keeps work going with nobody typing (a turn ends when a reply cal
 - **The pace check.** Beside a long turn, about 1, 4, 9 and 16 minutes in, a short look asks if there is a faster way or the work is stuck. Work that looks to take over seven minutes is planned for time first. It needs side requests to have their own place on the model server (`sideExtraBody`).
 
 === the page about-speed ===
-Speed and the model. The wait for an answer is made of these, and the line under the prompt says which one it is.
+Speed and the model. The wait for an answer is made of these, and the line under the prompt says which it is.
 
-- **Reading the prompt.** A model server on the user's own machine keeps what it has read of a conversation and reads only what is new, which takes seconds. It reads everything again, minutes for a long one, when the server restarted, when another conversation took its slot, or when the start of the conversation changed: after a slide (unless `cacheReuse` moves what stays), or a new system prompt or tool list.
-- **Thinking.** The model reasons before each reply, up to a budget: 4,096 tokens on a llama.cpp server unless the model's `thinkingBudget` says otherwise, which is about a minute and a half at 45 tokens a second. `/effort` sets how much it thinks, and Alt+T turns it on and off.
-- **Rounds.** Every tool call means one more reply, with thinking of its own. A question that needs three look-ups takes four replies.
-- **Side requests** (names for todos, the review of a close, the pace check) wait their turn on a server with one slot; `sideExtraBody` in the provider's settings gives them a slot of their own. They ask for the least thinking the model has: its lowest effort, with room for a short thought, when it cannot stop.
+- **Reading the prompt.** A model server on the user's machine keeps what it read of a conversation and reads only what is new, in seconds. It reads everything again, minutes for a long one, when it restarted, another conversation took its slot, or the conversation's start changed: after a slide (unless `cacheReuse` moves what stays), or a new system prompt or tool list. With a sliding-window or recurrent model, often also when a long question or todo is popped, unless it has save points where gnosh may cut (see `/status`). Stock llama.cpp goes back 16 replies or 65,536 tokens with `--ctx-checkpoints 32 --checkpoint-min-step 65536`.
+- **Thinking.** The model reasons before each reply, up to a budget: 4,096 tokens on a llama.cpp server unless the model's `thinkingBudget` says otherwise, about 90 seconds at 45 a second. `/effort` sets how much it thinks, and Alt+T turns it on and off.
+- **Rounds.** Every tool call means one more reply, with thinking of its own: three look-ups take four.
+- **Side requests** (names for todos, the review of a close, the pace check) wait their turn on a server with one slot; `sideExtraBody` in the provider's settings gives them their own. They ask for the least thinking the model has: its lowest effort, with room for a short thought, when it cannot stop.
 
-What gnosh does about it: the work of finished todos leaves the context, so there is less to read. A question about gnosh itself comes with a page of this guide, and its answer is thought about only briefly. A session that sits idle has a server that was started again load the conversation from its disk, or reads it to the server, before the next prompt. `fallbackModel` names models to go on with when the model's server does not answer.
+What gnosh does about it: the work of finished todos leaves the context, so there is less to read. An idle session has a restarted server load the conversation from its disk, or read it, before the next prompt. `fallbackModel` names models to go on with when the server does not answer.
 
 Servers and models are declared in gnosh.json under `providers` and `models`. `/model` switches.
 

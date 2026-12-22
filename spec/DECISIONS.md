@@ -11859,6 +11859,76 @@ or kept with the reason said (27).
     server takes it and made new where it does not, and the levels kept
     when the server says nothing.
 
+483. **A llama.cpp server is told in every request where the conversation
+    may later be cut, so that it can keep a save point at each place
+    (`cache_marks`).** Jae, 21 December 2026, of the warning that a side
+    question of several replies makes the next message read the whole chat
+    again: "why? how do we fix this?"; and of the plan, "make the general
+    elegant solution "the right way" for everything", a todo popped after a
+    slide included. A model with a sliding window or recurrent layers can go
+    back only to a save point its server kept, and the server cannot know
+    which message a cut will come back to until it has read past it. A stock
+    llama.cpp (b13494, a model with a window of 2,048 tokens) read 62 tokens
+    again when a side question of 12 replies and 6,800 tokens was popped, and
+    the whole conversation after one of 30 short ones; started with
+    `--ctx-checkpoints 8`, after one of 5. With `--ctx-checkpoints 32
+    --checkpoint-min-step 65536` the place was lost after 17 replies, and
+    after 6 that came to 70,000 tokens. gnosh knows the places before they are
+    read. The rulings:
+    - *A cut point wherever a cut yet to come can begin* (frames.md 12.11):
+      for every pop, exchange, slide and summary that could come next, the
+      first message that changes is one a cut point stands in. One list of
+      the stretches a slide can cut serves the slide and the cut points, so
+      that they cannot drift apart. Whether a turn is an exchange is known
+      only at its end, so where each turn begins is one from its start, named
+      by the join: the view cannot tell a turn that ended on a tool's result
+      from one that goes on.
+    - *A flag on the block*, set on the view's own copy (`json:"-"`): what is
+      built from the view (a turn's request, a side request about the
+      conversation, the reading while idle, a summary's) carries it, and
+      nothing is stored.
+    - *Always sent, with no setting and nothing asked first*, to a provider
+      of type llamacpp: a server that does not know the field ignores it, and
+      one that is still loading must not decide what a session sends.
+      `cacheReuse` is as item 481 made it.
+    - *The whole list every time, by message.* Nothing is remembered between
+      two requests, so a server started again makes its save points as it
+      reads. By message and not by token, since only the server knows where a
+      message begins in its prompt, and gnosh's own count is wrong after the
+      first slide.
+    - *What it says:* a server that knows the field says in its `/props` how
+      many places it keeps. `/status` asks it each time, since a server can be
+      replaced under an open session, and repeats it. For a stock server the
+      README and the config's text name those two flags, and say that
+      `cacheReuse` is not for a model with recurrent layers there.
+    Weighed against: more save points alone (the same wall, further back, and
+    a slide still drops them); save points of the server's own at doubling
+    distances (nothing to agree on, but a pop still reads thousands of tokens
+    again); one place by its count of tokens (llama.cpp's open pull request
+    35062); names the server remembers (lost when it restarts); leaving a
+    long question in the context (it changes what the model is sent to spare
+    a server that can be told); asking `/props` what to send. What it costs:
+    a save point is 118 MiB with Muse Glimmer, and a chat has five to eight
+    cut points. Gaps: the five cuts of frames.md 12.11 that are read again from
+    further back; a chat template that gives a tool's result no opening of its
+    own leaves the server only the reply that called, or the turn's prompt, to
+    save at; a rewind of more than the newest turn goes on from the cut point
+    before it. Not built: one of Anthropic's four cache marks at the innermost
+    cut point (frames.md 12.2), until a paid check shows that a shorter marked
+    prefix is kept alive by reads of a longer one. Tests: the places, one by
+    one; random sessions with exchanges, plain slides and summaries (in 6,000
+    of them each of 26,023 cuts began at a message the request before it
+    named, or past one by a stretch the spec lists, and a simulated server
+    that keeps save points there alone went back no further); and 19 whole
+    sessions (a question popped, gone on with first, after a stop, a halt
+    and a restart; a todo popped, after slides and a summary; `/compact`,
+    `/rewind`, a sub-agent) against a scripted llama.cpp server, moving and
+    not, with 8 save points of its own in place of llama.cpp's 32, so that a
+    test's short session goes past them: a question of eight replies, popped,
+    had 11,900 tokens read in all, and 19,700 by the same server without the
+    cut points. With GNOSH_CUTPOINT_BODIES set to a folder that test writes
+    its requests there, to be sent to a real server.
+
 484. **Under a standing order the session does not idle.** Jae, 21 December
     2026, of the chat on a machine at home: "i told [it] to not idle and
     yet it keeps idling, waiting for "idle · goes on by itself at 19:23"...

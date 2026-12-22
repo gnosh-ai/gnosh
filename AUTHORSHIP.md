@@ -1919,6 +1919,40 @@ server cannot show the kept tools beside the new; the thinking levels kept
 in the same file, and Muse Glimmer named; the template's date pinned only
 where the template reads one, with a note when the day turns; the tests.
 
+On 21 December 2026, of Claude's warning that a side question of several
+replies makes the next message read the whole chat again:
+
+> why? how do we fix this?
+
+Then, offered three ideas of the NeuralSplice project (a client that names
+the server's save points; one command that sets up the fastest server;
+drafting from the chat's own text), and told of a last case left open, a todo
+popped after a slide:
+
+> steal the good parts as you mentioned, and make the general elegant solution "the right way" for everything including the last thing you mentioned, not just for ai2 or whatever. review plan until convergence, and let me know when you have the plan completed and reviewed, will switch to opus for impl. or you switch to opus if you can to impl
+
+On 22 December, asked whether to rent a server to build the model server's
+half on, and to push gnosh's half to its public repository once it passes its
+checks:
+
+> yes
+
+and a little later:
+
+> and make sure gnosh.ai website i poperly updated too, documentation etc.
+
+Set: a llama.cpp server is told where the conversation may later be cut
+(`spec/DECISIONS.md` item 483). His: that it be mended, in general and not
+for one machine, a todo popped after a slide included; a plan reviewed until
+nothing more was found, before anything was built; gnosh's half public; the
+documents brought up to date. NeuralSplice's: that the client names the save
+points; its other two ideas are not in this change. Claude's own: the cut
+point, its rule and its places, the join naming where a turn began; the field
+`cache_marks`, the whole list in every request and no setting; the line of
+`/status` and the flags for a stock server; the cuts read again from further
+back, named and tested; the tests. Claude Fable 5.2 wrote the plan, three
+Claude Opus reviewers read it, and Claude Opus 5.6 built it.
+
 On 21 December 2026, of the chat on a machine at home, which he had told to
 keep working:
 

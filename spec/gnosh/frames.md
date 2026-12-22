@@ -210,6 +210,9 @@ Precisely, given the push call id and the pop call id:
    row when there is none; either way removal begins at the first assistant
    row from there, as in step 4. Such a range carries no note (§4.4).
 
+Where a pop would begin to cut is known from the push on: it is a cut point
+(§12.11).
+
 ### 4.2 What stays of the user's words (changed 2026-11-04)
 
 **A pop spares the prompt rows of the turn it is made in:** the prompt the
@@ -698,6 +701,9 @@ own requests only, never a sub-agent's), slides are **plain**:
 
 The server keeps the n_swa tokens before where it resumes; a slide keeps
 the newest rounds, so the kept tail is at least n_swa tokens in practice.
+What a later pop then reads again is in §12.11. A stock llama.cpp that moves
+what a model with recurrent layers has read can go on from a state that holds
+what was cut: `cacheReuse` is not for one.
 
 ---
 
@@ -863,6 +869,8 @@ worker death and found kept (`machines.md` §9.5).
   pop or slide (they were not in the context).
 - After a summary the session is given the mem digest again, and mem is told
   of the summary first so that recall may repeat what it gave before.
+- The view begins anew at the summary: the server goes on from the end of the
+  system prompt and the tools (§12.11).
 - One wording to settle: a summary tells the model where the "full
   transcript" is; after pops that file holds the model's list, not the full
   one.
@@ -881,16 +889,21 @@ follows." [D]
 - Measured (README, llama.cpp log of a real run): "the request after a
   3K-token pop re-read 2,572 tokens instead of the whole 20K-token
   conversation, and the requests after it were back to a few hundred each".
-- On a model with recurrent layers (the box's Qwen: 49 of 65) the server
-  restores the nearest checkpoint below the cut, taken every 8,192 tokens of
-  reading: "at most 8K tokens re-read once". All-attention models re-read
-  nothing.
+- A model that looks back over all of its prompt re-reads nothing. One with a
+  sliding window or recurrent layers goes back only to a **save point** its
+  server kept (llama.cpp's context checkpoint), and reads on from there. A
+  stock llama.cpp (b13494) makes one or two a reply, keeps 32 unless told
+  otherwise, the oldest going first, and drops nearly all that are more than
+  8,192 tokens back: a pop of more than that, or of more than 16 replies (some
+  more when each reads little), can have the whole conversation read again. A
+  server that is told where gnosh may cut keeps one at each place (§12.11).
 - **A slide cuts early rounds**, so "everything after the cut is re-read".
   That is why it cuts enough (at least half the body) to be rare. On a
   server that moves what a slide keeps (`cacheReuse`, §8.9) the request
   after a slide reads about its own new round instead.
 - On a provider with explicit cache breakpoints, a hit on the prefix through
-  the push "needs a cache breakpoint set at or before it and still live". A
+  the push "needs a cache breakpoint set at or before it and still live".
+  gnosh sets none there yet; a cut point (§12.11) says where. A
   prefix-cache test for each provider family is in the design's test list.
 - A hidden prompt row inserted mid-turn (the mem reminder, the slide line,
   the large-step line) breaks the prefix cache on some chat templates
@@ -982,6 +995,55 @@ a report showed work that never happened.
 - The header's context figure drops at the next answer.
 - "Nothing is deleted: you still see all of it, the transcript keeps it, and
   nothing the agent did is undone. Only the model's context shrinks." [G]
+
+### 12.11 Cut points (DECISIONS 483)
+
+Jae, 21 December 2026, on a side question whose answers made the next
+message read a whole chat again: "why? how do we fix this?"
+
+A model with a sliding window or recurrent layers goes back in what it has
+read only to a save point (§12.2), and only gnosh knows, before the server
+reads a message, whether a cut may come back to it. So it says so. A **cut
+point** is a block of the view at which a cut yet to come can begin. The
+rule: **for every pop, exchange, slide and summary that could come next, the
+first message that changes is one a cut point stands in.** They stand at
+
+1. the first message: a summary begins the view anew;
+2. for each frame on the stack, the answer to its push, where the pop's note
+   goes (§4.4). Where the view has no such answer: the first row from where
+   the pop would begin (after the push's round, or at the first reply after a
+   summary the push is behind), and the first reply from there on, since a
+   pop spares the prompts of its own turn;
+3. where a slide outside the frames begins (§8.3), in each of its two
+   stretches: the answer that takes its note, also where its anchor will be
+   the round that entered the bottom frame, once that frame is popped; or,
+   when slides are plain (§8.9), what follows its anchor's round (one inside
+   a frame begins in the push's round, which 2 serves);
+4. the first entry of the newest turn, which may turn out an exchange, and
+   of the exchange that is open (§16). The join names both to the view,
+   which cannot tell a turn that ended on a tool's result from one that goes
+   on.
+
+The view flags the block on its own copy (`core.Block.CutPoint`); nothing is
+stored. How a server is told, and what it does then, is LM-17
+(`harness-local-models.md`): it reads the next request again from the first
+message that changed.
+
+Five cuts are read again from further back:
+
+- an answered exchange (§16.4), from where it began: its own words stay;
+- a plain slide that begins a round later (§8.9), from the round before;
+- a slide that puts no line on its anchor's answer (a plain one in a frame, or
+  after the round of a frame whose pop took nothing; one where a pop's line
+  stands): from that answer;
+- a cut that begins at a row the view no longer has (a slide took it, or the
+  push is lost), where what it leaves joins the user's message in front:
+  from the cut point before that message;
+- after a slide on a server that moves (§8.9), a pop to a cut point nearer
+  to the slide's cut than the model's window: from where the slide began.
+
+A cut that changes the summary's own message (a prompt a pop spares joins it)
+reads the summary again.
 
 ---
 
@@ -1087,7 +1149,8 @@ mem.Pop("README.md fully renamed klash→gnosh (title, prose, build/usage snippe
 13. No round between push and pop: the "nothing came between" text, nothing
     flagged, nothing forgotten.
 14. Prefix cache: the request after a pop shares the prefix through the
-    push's call.
+    push's call, and changes first in a message the request before it named
+    as a cut point (§12.11).
 15. The slide: instead of compaction; lower frame first; before the prompt;
     before a hidden prompt; the rounds before the first frame go first; when
     compaction gave up; rows behind a summary neither counted nor cut; a
@@ -1348,6 +1411,10 @@ kept. One whose calls read more than 400 files is
 let go, since a cut that forgot only some of them would leave the model
 free to change a file from a copy it no longer has.
 
+Whether a turn is an exchange is known only at its end, and its rounds are
+read long before. So where it begins is a cut point from its first request on
+(§12.11).
+
 ### 16.3 When it is popped
 
 Before the next prompt **that starts a turn** is stored:
@@ -1579,7 +1646,8 @@ every typed message is, and closed by the check.
 ### 16.6 What it costs, and what it does not cover
 
 - **On the model server** the cut is a pop's: the list is the same up to
-  the exchange, so everything read before it is kept. After an aside the
+  the exchange, which begins at a cut point (§12.11), so everything read
+  before it is kept. After an aside the
   next request reads only its own prompt, and the line if the aside left
   one; after an answered exchange, what the model said in it and the
   line as well.

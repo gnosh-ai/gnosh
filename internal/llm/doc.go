@@ -262,6 +262,11 @@
 //	                    ignores both)
 //	Request.Tools       parallel_tool_calls: true when there are tools; the
 //	                    server allows one call per answer otherwise
+//	Block.CutPoint      cache_marks: the places in messages at which a later
+//	                    request may first differ (a cut point: spec/gnosh/
+//	                    frames.md section 12.11), ascending, 0 left out, and
+//	                    no field when there are none. A server that knows it
+//	                    keeps a save point at each; others ignore it
 //	MaxTokens           max_tokens
 //
 // The stream also carries timings in its last chunks. They give the usage

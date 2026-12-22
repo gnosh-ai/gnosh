@@ -256,7 +256,8 @@ The rule: every default is chosen for a model server on the user's own
 machine with a few slots and one prompt cache per slot, and every request is
 shaped so that such a server re-reads as little as possible. In particular:
 **the bytes gnosh sends for the earlier part of a conversation never change**
-(LM-10), side requests never push the main conversation out of the server's
+(LM-10), the server is told where a cut can take a conversation back to
+(LM-17), side requests never push the main conversation out of the server's
 cache (LM-14), and gnosh waits as long as a local server takes (LM-1). All of
 `harness-local-models.md` is P0 or P1.
 

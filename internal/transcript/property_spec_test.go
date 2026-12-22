@@ -97,8 +97,8 @@ func flat(msgs []core.Message) (blocks []string, starts []int) {
 type specCounts struct {
 	appended, pushes, pops, slides, notes, spared, previews, early, rounds int
 	// How many cuts of each kind changed what had been sent, and how
-	// many of them began below the first message changed (departs).
-	departs, below map[string]int
+	// many of them began past the cut point (departs).
+	departs, past map[string]int
 	// How many requests a model server read again from a cut on (reader).
 	resumed int
 }
@@ -108,7 +108,7 @@ func TestSpecProperties(t *testing.T) {
 	if testing.Short() || raceDetector {
 		seeds = 50
 	}
-	n := specCounts{departs: map[string]int{}, below: map[string]int{}}
+	n := specCounts{departs: map[string]int{}, past: map[string]int{}}
 	for seed := range seeds {
 		checkSession(t, seed, &n)
 	}
@@ -136,7 +136,7 @@ func FuzzSpecProperties(f *testing.F) {
 		f.Add(1000 + seed)
 	}
 	f.Fuzz(func(t *testing.T, seed uint64) {
-		n := specCounts{departs: map[string]int{}, below: map[string]int{}}
+		n := specCounts{departs: map[string]int{}, past: map[string]int{}}
 		checkSession(t, seed, &n)
 	})
 }

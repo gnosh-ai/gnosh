@@ -216,7 +216,8 @@ What this forbids, each of which the earlier gnosh did at some point:
 
 A test for this: build a session's requests one after another against a
 stand-in server that reports, for each, how long a prefix it shares with the
-one before. Anything less than "all of it" is a failure with a reason.
+one before. Anything less than "all of it" is a failure with a reason. A cut
+is one (LM-17).
 
 ### LM-11 The fixed part is identical across sessions (P0)
 
@@ -237,6 +238,10 @@ global context files are part of what must stay stable between sessions.
 
 One cost that remains and is accepted: the first session after a new build
 that changes the instructions reads them once.
+
+The end of the fixed part is a cut point (LM-17), so that a summary, or a new
+session in the slot, goes on from there with a model that needs a save point
+for it.
 
 ### LM-12 A summary request begins as the conversation does (P1)
 
@@ -321,6 +326,38 @@ headroom (the earlier gnosh raised one from 400 to 1,500).
   model server unless that is the point of the check, and then they wait
   for it to be idle and name exactly one model (LM-30). The rule on the
   box: while Jae is using gnosh, nothing else posts to the model server.
+
+### LM-17 The server is told where a cut can come (P1)
+
+A model with a sliding window or recurrent layers goes back in a
+conversation only to a save point its server kept (`frames.md` §12.2), and
+where those should be only gnosh knows: at its cut points (`frames.md`
+§12.11). So every chat request to a provider of type `llamacpp` names the
+messages they stand in, by their places in `messages`, ascending:
+
+    "cache_marks": [1, 7, 12]
+
+There is no setting, and the server is not asked first: one that does not
+know the field ignores it. (A request that only counts tokens goes without.)
+
+A server that knows it:
+
+- saves its state at the start of each message named as it reads past it, and
+  keeps for each the newest save point at or before it, apart from those it
+  keeps by itself. Asked for more than it holds, it keeps the lowest and the
+  highest. 0, repeats and places past the end mean nothing;
+- takes every request's list for the whole of it: a request without the field
+  gives them all up;
+- changes nothing of what the model reads;
+- says so in its `/props`: `"cache": {"marks": 16, "move": true, "carry":
+  true}`: how many places of a conversation it keeps a save point for (0
+  where that is turned off, left out where the model needs none), whether it
+  can move what a slide keeps (`frames.md` §8.9), and whether the save points
+  come along. `/status` asks for it each time and repeats it.
+
+A test for this: whole sessions against LM-10's stand-in server, which keeps
+save points as such a server does. Every request is read again from the first
+message that changed, or from where `frames.md` §12.11 says.
 
 ---
 
@@ -448,6 +485,7 @@ help the user see them (P2). Each cost Jae hours.
 | **One slot** | Every side request evicts the main conversation. Two slots at least. |
 | **Total context is split across slots** | Three slots of 256K need a total of 786K. |
 | **The RAM prompt cache's size** | With it too small, a long conversation's saved state is discarded every turn and re-read cold (eight minutes for a one-word reply at 109K tokens). An entry costs about 1 GB plus 55 KB per token on this model. |
+| **Few save points, with a model that needs them** (a sliding window, recurrent layers) | A pop, or a question let go, can have the whole conversation read again once it takes out more than they cover: 16 replies or 8,192 tokens, whichever comes first, as llama.cpp is started by default, and 65,536 tokens in place of the 8,192 with `--ctx-checkpoints 32 --checkpoint-min-step 65536`. A server that knows `cache_marks` keeps one at each place (LM-17). |
 | **A low slot-similarity threshold** | Lets a new conversation that merely begins like an old one take the old one's warm slot instead of an idle one. |
 | **A vision projector loaded for a coding model** | Makes the server read media markers out of plain text (SAFE-20). |
 | **A crash in the prompt-cache save** | On this box, a GPU allocation limit crashed the server about hourly with several slots and the cache on; every crash wiped all slots. A setting fixed it. |

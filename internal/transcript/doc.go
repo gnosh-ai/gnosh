@@ -311,6 +311,12 @@
 //     takes at least half of what it could; unless the slide is plain and
 //     the server moves what follows the cut.
 //
+// With some models a server goes back only to a state it saved, and it must
+// save it before it knows of the cut. So the view also flags the blocks at
+// which the cuts yet to come can begin, the cut points (core.Block.CutPoint;
+// spec section 12.11): the first message a pop, a slide, a summary or the
+// end of an exchange changes is one of those, but for the cases listed there.
+//
 // # What the loop does with it
 //
 // The loop is joined to this package by an adapter. The view is all the
