@@ -612,6 +612,14 @@ type Contribution struct {
 	// see Stored for what may be called from here.
 	Slid func(ctx context.Context, cuts []transcript.Cut)
 
+	// CutFrom, when not nil, names the entries of the session's file at
+	// which a cut the feature may yet make begins (an exchange's): each is
+	// a cut point of the requests until then
+	// (transcript.ViewOptions.CutFrom). It is asked for every view of the
+	// conversation of the session the person is in, and for none of a
+	// sub-agent's: it returns at once and waits on nothing.
+	CutFrom func() []string
+
 	// StopGrace, when more than the loop's own ten seconds, is how long a
 	// stopped turn waits for a call of one of the feature's tools to come
 	// back. A tool that must finish its bookkeeping even when the turn is

@@ -69,6 +69,14 @@ type Block struct {
 	// MediaType and Data are an image block's type ("image/png") and bytes.
 	MediaType string `json:"media_type,omitempty"`
 	Data      []byte `json:"data,omitempty"`
+
+	// CutPoint says that a later cut of the conversation (a pop, an
+	// exchange popped, a slide, a summary) can begin at this block: the
+	// request after it is this one up to the message the block is in, and
+	// other from there on. transcript.View sets it, on its own copy of the
+	// block, and an adapter may tell its server of it. It is stored
+	// nowhere (spec/gnosh/frames.md section 12.11).
+	CutPoint bool `json:"-"`
 }
 
 // Message is one turn of the conversation.

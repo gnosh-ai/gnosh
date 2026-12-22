@@ -111,42 +111,10 @@ func (c *conv) planSlides(st *derived, need int, opts ViewOptions) []cut {
 		return func(a int) int { return c.partial(a, last, end, need, k) }
 	}
 
-	// The root, when the session stands in no frame: its oldest rounds go
-	// as the rounds before a first frame do in (a), the turns before the
-	// prompt first and then the turn's own, and its newest stay as a
-	// frame's do in (c).
-	if len(st.stack) == 0 {
-		end := len(c.rows)
-		if prompt >= c.start {
-			if a := c.firstRound(c.start, prompt-1); a >= 0 {
-				if slide(-1, a, upTo(prompt-1, prompt, 1)) {
-					return out
-				}
-			}
-			if a := c.firstRound(prompt+1, end-1); a >= 0 {
-				slide(-1, a, upTo(end-1, end, keep))
-			}
-		} else if a := c.firstRound(c.start, end-1); a >= 0 {
-			slide(-1, a, upTo(end-1, end, keep))
-		}
-		return out
-	}
-
-	// (a) The rounds before the first frame.
-	bottom := push[0]
-	if prompt >= c.start && prompt < bottom {
-		if a := c.firstRound(c.start, prompt-1); a >= 0 {
-			if slide(-1, a, upTo(prompt-1, prompt, 1)) {
-				return out
-			}
-		}
-		if a := c.firstRound(prompt+1, bottom); a >= 0 {
-			if slide(-1, a, upTo(bottom, bottom, 1)) {
-				return out
-			}
-		}
-	} else if a := c.firstRound(c.start, bottom); a >= 0 {
-		if slide(-1, a, upTo(bottom, bottom, 1)) {
+	// (a) The rounds outside the frames: before the first, or with none on
+	// the stack the root's.
+	for _, g := range c.regions(st, prompt, keep) {
+		if slide(-1, g.anchor, upTo(g.last, g.end, g.keep)) {
 			return out
 		}
 	}
@@ -164,14 +132,52 @@ func (c *conv) planSlides(st *derived, need int, opts ViewOptions) []cut {
 	}
 
 	// (c) The frame the session stands in.
-	if len(push) == len(st.stack) {
-		a := push[len(push)-1]
+	if n := len(push); n > 0 && n == len(st.stack) {
+		a := push[n-1]
 		last, end, k := len(c.rows)-1, len(c.rows), keep
 		if prompt > a {
 			last, end, k = prompt-1, prompt, 1
 		}
-		slide(len(push)-1, a, upTo(last, end, k))
+		slide(n-1, a, upTo(last, end, k))
 	}
+	return out
+}
+
+// region is a stretch of rows outside every frame whose oldest rounds a
+// slide can take. The round of the reply anchor stays in front of the cut,
+// which may end before any round up to the row last, less the newest
+// keep-1; end is where the stretch ends.
+type region struct{ anchor, last, end, keep int }
+
+// regions lists them in the order a slide takes them: the rounds before
+// the first frame, or, when the session stands in no frame, all of the
+// conversation, of which the newest keep rounds stay. When the prompt the
+// model is answering (its row, or -1) lies in it, that is two: the turns
+// before the prompt, and then the turn's own rounds. The round that entered
+// the bottom frame anchors its stretch when no other comes before it: there is
+// nothing to take after it yet, and a slide begins there once that frame is
+// popped. There is none while the model no longer has that round.
+func (c *conv) regions(st *derived, prompt, keep int) []region {
+	last, end := len(c.rows)-1, len(c.rows)
+	if len(st.stack) > 0 {
+		bottom := st.stack[0].row
+		if bottom < 0 || !c.present(bottom) {
+			return nil
+		}
+		last, end, keep = bottom, bottom, 1
+	}
+	var out []region
+	add := func(from, last, end, keep int) {
+		if a := c.firstRound(from, last); a >= 0 {
+			out = append(out, region{a, last, end, keep})
+		}
+	}
+	from := c.start
+	if prompt >= c.start && prompt < end {
+		add(from, prompt-1, prompt, 1)
+		from = prompt + 1
+	}
+	add(from, last, end, keep)
 	return out
 }
 

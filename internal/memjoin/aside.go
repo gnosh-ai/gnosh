@@ -494,6 +494,19 @@ func (j *join) asideStored(e agent.Entry, written []transcript.Entry) {
 	}
 }
 
+// cutFrom is Contribution.CutFrom: the entries at which an exchange may yet
+// be cut are the first of the turn in hand, or of the last one, and the
+// first of the exchange that is open.
+func (j *join) cutFrom() []string {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	from := []string{j.aside.first}
+	if j.aside.open != nil {
+		from = append(from, j.aside.open.From)
+	}
+	return from
+}
+
 // asideCallLine is a tool call in short, as a check is shown it and as the
 // line an aside leaves names it: the tool, and the file it names, or else
 // the command's line, the code, or its arguments as they were written.

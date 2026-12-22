@@ -60,6 +60,9 @@ type sessionLog struct {
 	afterStored []func(ctx context.Context, e agent.Entry, written []transcript.Entry)
 	// slid are told what a slide took out of the view.
 	slid []func(ctx context.Context, cuts []transcript.Cut)
+	// cutFrom are the features' names for the entries at which a cut of
+	// theirs may yet begin (Contribution.CutFrom).
+	cutFrom []func() []string
 	// onCut is called when part of the conversation has left the view (a
 	// pop a feature recorded, or a slide), so that what was given in it
 	// can be given again.
@@ -89,6 +92,9 @@ type sessionLog struct {
 	prompts map[string]string
 	// last is the entry of the newest prompt.
 	last string
+	// keep is the entry of the newest prompt that is no nudge: what a slide
+	// in the turn keeps, with all after it (agent.RoomRequest.Protect).
+	keep string
 }
 
 // shownFile is a file a call named, as the model is told of it: relative
@@ -166,10 +172,18 @@ func newSessionLog(ts *transcript.Session, texts *prompt.Set) *sessionLog {
 	for _, te := range ts.Entries() {
 		if f, ok := loopOf(&te); ok && f.Kind == agent.EntryPrompt {
 			l.prompts[f.ID] = te.UUID
-			l.last = te.UUID
+			l.noteLast(te.UUID, agent.Entry{Kind: f.Kind, Hidden: f.Hidden, Source: f.Source})
 		}
 	}
 	return l
+}
+
+// noteLast notes that the newest prompt is e, written as the entry uuid.
+func (l *sessionLog) noteLast(uuid string, e agent.Entry) {
+	l.last = uuid
+	if !e.Nudge() || l.keep == "" {
+		l.keep = uuid
+	}
 }
 
 // loopOf reads the loop's own fields out of an entry.
@@ -287,13 +301,29 @@ func (l *sessionLog) summaryLead() string {
 // (transcript.ViewOptions.PlainSlides).
 func (l *sessionLog) plainSlides() bool { return l.plain != nil && l.plain() }
 
+// viewOptions is what the session's view is made with. The prompt a slide
+// in the turn would keep and the entries a feature may cut at are named
+// for its cut points.
+func (l *sessionLog) viewOptions() transcript.ViewOptions {
+	l.mu.Lock()
+	keep := l.keep
+	l.mu.Unlock()
+	opts := transcript.ViewOptions{Prompt: keep, SummaryLead: l.summaryLead(), PartLead: l.partLead(), PlainSlides: l.plainSlides()}
+	for _, f := range l.cutFrom {
+		func() {
+			defer func() { _ = recover() }()
+			opts.CutFrom = append(opts.CutFrom, f()...)
+		}()
+	}
+	return opts
+}
+
 // viewTraced is View with, for each message, the session-file entries it
 // came from.
 func (l *sessionLog) viewTraced() ([]core.Message, [][]string) {
-	l.mu.Lock()
-	last := l.last
-	l.mu.Unlock()
-	msgs, info := l.ts.View(transcript.ViewOptions{Prompt: last, SummaryLead: l.summaryLead(), PartLead: l.partLead(), Trace: true, PlainSlides: l.plainSlides()})
+	opts := l.viewOptions()
+	opts.Trace = true
+	msgs, info := l.ts.View(opts)
 	return msgs, info.Sources
 }
 
@@ -473,7 +503,7 @@ func (l *sessionLog) Append(ctx context.Context, entries ...agent.Entry) error {
 	for i, e := range entries {
 		if e.Kind == agent.EntryPrompt && at[i] < len(written) {
 			l.prompts[e.ID] = written[at[i]].UUID
-			l.last = written[at[i]].UUID
+			l.noteLast(written[at[i]].UUID, e)
 			went = append(went, l.last)
 		}
 	}
@@ -524,13 +554,9 @@ func companions(f func(agent.Entry) []transcript.Entry, e agent.Entry) (out []tr
 }
 
 // View returns the conversation as the model is to read it: what the
-// session file's own rule makes of its entries. The prompt the model is
-// answering is named to it, so that nothing the view plans can take it.
+// session file's own rule makes of its entries.
 func (l *sessionLog) View(ctx context.Context) (agent.View, error) {
-	l.mu.Lock()
-	last := l.last
-	l.mu.Unlock()
-	msgs, _ := l.ts.View(transcript.ViewOptions{Prompt: last, SummaryLead: l.summaryLead(), PartLead: l.partLead(), PlainSlides: l.plainSlides()})
+	msgs, _ := l.ts.View(l.viewOptions())
 	return agent.View{Messages: msgs}, nil
 }
 

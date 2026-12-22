@@ -436,3 +436,62 @@ func TestCutForgetsOnlyTheFilesItTook(t *testing.T) {
 		t.Errorf("the file still in view is given a second time: %v", again)
 	}
 }
+
+// The session's view names where its next cuts would begin
+// (spec/gnosh/frames.md section 12.11): a slide's, which in the middle of a
+// turn keeps the prompt the turn was sent and not a nudge after it, and
+// those the features name; and a session opened again names the same.
+func TestLogNamesItsCutPoints(t *testing.T) {
+	ctx := context.Background()
+	log, ts, _ := newTestLog(t)
+	feature := func() []string { return []string{log.prompts["p2"], "no such entry"} }
+	log.cutFrom = append(log.cutFrom, func() []string { panic("a feature that fails names nothing") }, feature)
+	nudge := promptEntry("n1", "t2", "answer")
+	nudge.Hidden, nudge.Source = true, "nudge:empty"
+	entries := []agent.Entry{
+		promptEntry("p1", "t1", "fix the bug"),
+		callEntry("t1", "c1", "Read", `{}`), resultEntry("t1", "c1", "Read", "one"),
+		answerEntry("t1", "fixed"),
+		promptEntry("p2", "t2", "and the tests?"),
+		callEntry("t2", "c2", "Bash", `{}`), resultEntry("t2", "c2", "Bash", "two"),
+		nudge,
+		callEntry("t2", "c3", "Bash", `{}`), resultEntry("t2", "c3", "Bash", "three"),
+	}
+	if err := log.Append(ctx, entries...); err != nil {
+		t.Fatal(err)
+	}
+	points := func(l *sessionLog) string {
+		v, err := l.View(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, m := range v.Messages {
+			for _, b := range m.Blocks {
+				if b.CutPoint {
+					out = append(out, b.Text+b.ToolUseID)
+				}
+			}
+		}
+		return strings.Join(out, ", ")
+	}
+	const want = "fix the bug, c1, and the tests?, c2"
+	if got := points(log); got != want {
+		t.Errorf("the cut points are %q, want %q", got, want)
+	}
+	again := newSessionLog(ts, prompt.Builtin())
+	again.cutFrom = append(again.cutFrom, feature)
+	if got := points(again); got != want {
+		t.Errorf("opened again, the cut points are %q, want %q", got, want)
+	}
+
+	// The slide begins there: what it took lies after the answer to c1 and
+	// after the answer to c2.
+	room, err := log.MakeRoom(ctx, agent.RoomRequest{Need: 1 << 20, Moment: agent.RoomMidTurn, Protect: "p2", EstimateMessage: func(core.Message) int { return 100 }})
+	if err != nil || room.Freed == 0 {
+		t.Fatalf("no room was made: %+v, %v", room, err)
+	}
+	if got := points(log); got != want {
+		t.Errorf("after the slide the cut points are %q, want %q", got, want)
+	}
+}

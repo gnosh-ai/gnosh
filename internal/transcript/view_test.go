@@ -206,7 +206,13 @@ func script(t testing.TB, src string) []Entry {
 // blocks joined by " + ". A tool call is call(id); its result is
 // result(id), with a * when a note was added to it, or interrupted(id)
 // when the view had to make one up; a summary is summary(text).
-func render(msgs []core.Message) string {
+func render(msgs []core.Message) string { return renderAs(msgs, false) }
+
+// renderPoints is render with a ^ in front of each block that is a cut
+// point.
+func renderPoints(msgs []core.Message) string { return renderAs(msgs, true) }
+
+func renderAs(msgs []core.Message, points bool) string {
 	var lines []string
 	for _, m := range msgs {
 		who := "U"
@@ -243,6 +249,9 @@ func render(msgs []core.Message) string {
 			default:
 				parts = append(parts, string(b.Type))
 			}
+			if points && b.CutPoint {
+				parts[len(parts)-1] = "^" + parts[len(parts)-1]
+			}
 		}
 		lines = append(lines, who+": "+strings.Join(parts, " + "))
 	}
@@ -274,7 +283,9 @@ func mustView(t testing.TB, entries []Entry, opts ViewOptions) ([]core.Message, 
 	if !reflect.DeepEqual(msgs, again) || !reflect.DeepEqual(info, info2) {
 		t.Fatalf("the view is not the same when computed again:\n%s\n--- then ---\n%s", render(msgs), render(again))
 	}
-	if !bytes.Equal(before, jsonl(t, entries)) {
+	if !bytes.Equal(before, jsonl(t, entries)) || slices.ContainsFunc(entries, func(e Entry) bool {
+		return slices.ContainsFunc(e.Message.Blocks, func(b core.Block) bool { return b.CutPoint })
+	}) {
 		t.Fatalf("View changed its input")
 	}
 	if info.Messages != len(msgs) {

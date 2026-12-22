@@ -2,6 +2,7 @@ package agent
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/core"
@@ -204,6 +205,14 @@ func (p Prompt) Typed() bool { return typed(p.Hidden, p.Source) }
 
 // Typed reports whether e is a prompt the person typed (Prompt.Typed).
 func (e Entry) Typed() bool { return e.Kind == EntryPrompt && typed(e.Hidden, e.Source) }
+
+// Nudge reports whether e is a prompt the loop put between two rounds of a
+// turn itself (ownPrompt): a nudge, a driver's objection, a checkpoint. The
+// prompt the turn was sent stands before it, and that is the one a slide
+// keeps, with all after it (RoomRequest.Protect).
+func (e Entry) Nudge() bool {
+	return e.Kind == EntryPrompt && e.Hidden && (strings.HasPrefix(e.Source, "nudge:") || strings.HasPrefix(e.Source, "driver:"))
+}
 
 // typed is the rule of Typed. "prompt" is what a session file that gnosh
 // did not write says of a typed prompt.

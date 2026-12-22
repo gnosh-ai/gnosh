@@ -218,17 +218,7 @@ func (c *conv) popCut(f frame, ev event, e *Entry) cut {
 		cut.reason = "the frame was entered and left in one reply"
 		return cut
 	}
-	from, lead := f.at, f.row
-	noteRow := -1
-	if f.row >= 0 {
-		from = c.lastAnswer(f.row) + 1
-		noteRow = c.answerRow(f.row, f.call)
-	} else {
-		for from < popRow && c.rows[from].kind != rowAssistant {
-			from++
-		}
-		lead = from
-	}
+	from, lead, noteRow := c.popFrom(f)
 	if from >= popRow {
 		cut.reason = "nothing came between entering the frame and leaving it"
 		return cut
@@ -238,6 +228,22 @@ func (c *conv) popCut(f frame, ev event, e *Entry) cut {
 	cut.noteRow, cut.noteCall = noteRow, f.call
 	cut.turn = c.turnStart(popRow)
 	return cut
+}
+
+// popFrom returns where a pop of the frame f begins to cut, whenever it is
+// made: the first row after the round of the push's reply; that reply, the
+// lead of the cut; and the row of the answer to the push call, where the
+// pop's note goes, or -1. Without the push's reply the cut is led by the
+// first reply after the push entry, and begins at it.
+func (c *conv) popFrom(f frame) (from, lead, answer int) {
+	if f.row >= 0 {
+		return c.lastAnswer(f.row) + 1, f.row, c.answerRow(f.row, f.call)
+	}
+	from = f.at
+	for from < len(c.rows) && c.rows[from].kind != rowAssistant {
+		from++
+	}
+	return from, from, -1
 }
 
 // slideCut works out what the recorded slide e takes out: the rows after

@@ -1,0 +1,105 @@
+package transcript
+
+import (
+	"slices"
+
+	"github.com/gnosh-ai/gnosh/internal/core"
+)
+
+// This file is the cut points of a view (spec/gnosh/frames.md section
+// 12.11): the places at which a cut yet to come can begin. The request
+// after such a cut is this one up to that place and other from there on, so
+// a model server that is told of the places can keep what it needs to go on
+// from each. The view flags the block each stands at
+// (core.Block.CutPoint), on its own copy.
+
+// cutPoints notes where the cuts yet to come can begin. It is asked once
+// every cut there is has been applied.
+//
+//   - A pop: for each frame on the stack, the answer to its push, where the
+//     pop's note goes. When the push's reply is there and that answer is
+//     lost, what follows its round; when the push is behind the summary,
+//     the first reply after the summary; and in both cases also the first
+//     reply from there on, since a pop leaves the prompts of its own turn.
+//   - A slide outside the frames: in each region it can cut, the answer that
+//     takes its note, or, when slides are plain, what follows the anchor's
+//     round. (A slide inside a frame begins in the round that entered it, and
+//     so does a plain one once that frame is popped: the pop's place serves
+//     both.)
+//   - An exchange: the entries the caller names (ViewOptions.CutFrom).
+//
+// Where a summary cuts, the first message, is flagged on the finished view
+// (View).
+func (c *conv) cutPoints(st *derived, opts ViewOptions) {
+	for _, f := range st.stack {
+		from, lead, answer := c.popFrom(f)
+		if lead < c.start {
+			from, answer = c.cont, -1
+		}
+		c.cutPoint(from, answer, f.call)
+		if answer < 0 || !c.present(answer) {
+			for from < len(c.rows) && !(c.present(from) && c.rows[from].kind == rowAssistant) {
+				from++
+			}
+			c.cutPoint(from, -1, "")
+		}
+	}
+	for _, g := range c.regions(st, c.promptRow(opts.Prompt), 1) {
+		if c.plain && len(st.stack) > 0 && g.anchor == st.stack[0].row {
+			continue
+		}
+		answer, call := -1, firstToolUse(c.rows[g.anchor].blocks)
+		if !c.plain && call != "" {
+			answer = c.answerRow(g.anchor, call)
+		}
+		c.cutPoint(c.lastAnswer(g.anchor)+1, answer, call)
+	}
+	for _, uuid := range opts.CutFrom {
+		if at, ok := c.bounds[uuid]; ok && at >= c.start {
+			c.cutPoint(at, -1, "")
+		}
+	}
+}
+
+// cutPoint notes one: at the answer to call in the row answer, or, where
+// the view has no such row, at the first row it has from the row from on.
+func (c *conv) cutPoint(from, answer int, call string) {
+	r := answer
+	if r < 0 || !c.present(r) {
+		call = ""
+		r = max(from, c.start)
+		for r < len(c.rows) && !c.present(r) {
+			r++
+		}
+		if r == len(c.rows) {
+			return
+		}
+	}
+	if c.points == nil {
+		c.points = map[int][]string{}
+	}
+	if !slices.Contains(c.points[r], call) {
+		c.points[r] = append(c.points[r], call)
+	}
+}
+
+// flagAnswer returns blocks with the answer to call flagged as a cut point,
+// in a copy.
+func flagAnswer(blocks []core.Block, call string) []core.Block {
+	blocks = slices.Clone(blocks)
+	for i := range blocks {
+		if blocks[i].Type == core.BlockToolResult && blocks[i].ToolUseID == call {
+			blocks[i].CutPoint = true
+			break
+		}
+	}
+	return blocks
+}
+
+// flagFirst returns blocks with the first flagged as a cut point, in a
+// copy.
+func flagFirst(blocks []core.Block) []core.Block {
+	blocks = slices.Clone(blocks)
+	blocks[0].CutPoint = true
+	return blocks
+}

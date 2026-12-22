@@ -23,12 +23,13 @@ func traced(entries []Entry) ([]core.Message, ViewInfo) {
 }
 
 // uncut returns the entries with their frame entries turned into entries
-// of a type the view does not know: the same conversation, rewinds and
-// summary and all, with nothing popped and nothing slid.
+// of a type the view does not know, the exchanges popped excepted: the
+// same conversation, rewinds, summary, exchanges and all, with nothing of
+// a frame popped and nothing slid.
 func uncut(entries []Entry) []Entry {
 	out := slices.Clone(entries)
 	for i := range out {
-		if out[i].Type == TypeFrame {
+		if out[i].Type == TypeFrame && !out[i].Op.exchange() {
 			out[i].Type = "not-a-frame"
 		}
 	}
@@ -95,6 +96,11 @@ func flat(msgs []core.Message) (blocks []string, starts []int) {
 // specCounts says how often each property found something to check.
 type specCounts struct {
 	appended, pushes, pops, slides, notes, spared, previews, early, rounds int
+	// How many cuts of each kind changed what had been sent, and how
+	// many of them began below the first message changed (departs).
+	departs, below map[string]int
+	// How many requests a model server read again from a cut on (reader).
+	resumed int
 }
 
 func TestSpecProperties(t *testing.T) {
@@ -102,13 +108,24 @@ func TestSpecProperties(t *testing.T) {
 	if testing.Short() || raceDetector {
 		seeds = 50
 	}
-	var n specCounts
+	n := specCounts{departs: map[string]int{}, below: map[string]int{}}
 	for seed := range seeds {
 		checkSession(t, seed, &n)
 	}
 	t.Logf("checked: %+v", n)
-	if s := int(seeds); n.appended < 50*s || n.pushes < 2*s || n.pops < 2*s || n.slides < s/2 || n.notes < 2*s || n.spared < s || n.previews < 3*s || n.early < 2*s || n.rounds < s*4/5 {
+	if s := int(seeds); n.appended < 50*s || n.pushes < 2*s || n.pops < 2*s || n.slides < s/2 || n.notes < 2*s || n.spared < s || n.previews < 3*s || n.early < 2*s || n.rounds < s*4/5 || n.resumed < s {
 		t.Errorf("the random transcripts did not reach what the properties are about: %+v", n)
+	}
+	// most is how many in a hundred of a kind may begin past a cut point, each
+	// for a reason departs accepts: of the slides it is plain ones in a frame
+	// above all, of the answered exchanges those whose first words stay.
+	for kind, most := range map[string]int{"pop": 5, "slide": 35, "aside": 5, "answered": 60, "summary": 5} {
+		if n.departs[kind] < int(seeds)/4 {
+			t.Errorf("only %d cuts of the kind %q changed what had been sent: %+v", n.departs[kind], kind, n)
+		}
+		if 100*n.past[kind] > most*n.departs[kind] {
+			t.Errorf("%d of the %d cuts of the kind %q begin past a cut point, more than %d in a hundred: %+v", n.past[kind], n.departs[kind], kind, most, n)
+		}
 	}
 }
 
@@ -119,7 +136,7 @@ func FuzzSpecProperties(f *testing.F) {
 		f.Add(1000 + seed)
 	}
 	f.Fuzz(func(t *testing.T, seed uint64) {
-		var n specCounts
+		n := specCounts{departs: map[string]int{}, below: map[string]int{}}
 		checkSession(t, seed, &n)
 	})
 }
@@ -207,17 +224,30 @@ func checkSession(t *testing.T, seed uint64, n *specCounts) {
 	}
 
 	// The rest looks at the session one entry at a time: the view
-	// before entry i was written, and the view after.
+	// before entry i was written, and the view after, each as the program
+	// asks for it; and a model server reads the request of each reply.
+	// (A file with entries missing in the middle may hold a cut made when
+	// they were there, which nothing that is left foretells.)
+	unbroken := len(entries) == 0 || entries[len(entries)-1].UUID == fmt.Sprintf("e%d", len(entries))
+	plain := plainSeed(seed)
 	before, info0 := traced(nil)
+	var srv reader
 	for i := range entries {
-		after, info1 := traced(entries[:i+1])
-		checkStep(fail, n, entries, i, before, info0, after, info1)
+		if unbroken {
+			srv.answer(fail, n, &entries[i], before, info0)
+		}
+		after, info1 := View(entries[:i+1], joined(entries[:i+1], plain))
+		if unbroken {
+			departs(fail, n, &entries[i], plain, before, info0, after, info1)
+		}
+		checkStep(fail, n, entries, i, plain, before, info0, after, info1)
+		srv.wrote(&entries[i], after, info1)
 		before, info0 = after, info1
 	}
 }
 
 // checkStep checks what writing entry i did to the view.
-func checkStep(fail func(string, ...any), n *specCounts, entries []Entry, i int, before []core.Message, info0 ViewInfo, after []core.Message, info1 ViewInfo) {
+func checkStep(fail func(string, ...any), n *specCounts, entries []Entry, i int, plain bool, before []core.Message, info0 ViewInfo, after []core.Message, info1 ViewInfo) {
 	e := &entries[i]
 	switch {
 	case e.Type == TypeUser, e.Type == TypeAssistant, e.Type == TypeTitle, e.Type == TypeMeta, e.Type == TypeUsage, e.Type == "mystery":
@@ -380,6 +410,9 @@ func checkStep(fail func(string, ...any), n *specCounts, entries []Entry, i int,
 	}
 	session := ViewOptions{Session: e.SessionID}
 	cuts, stack := Preview(entries[:k], entries[k:i+1], session)
+	if plain && cut.Kind == OpSlide && len(cuts) > 0 {
+		cuts[len(cuts)-1].Note = "" // (a plain slide puts none)
+	}
 	if len(cuts) == 0 || !reflect.DeepEqual(cuts[len(cuts)-1], *cut) || !reflect.DeepEqual(stack, info1.Stack) {
 		fail("entry %d (%s): previewed, the cut was\n%+v\nstored, it is\n%+v\nstacks %+v and %+v", i, e.UUID, cuts, *cut, stack, info1.Stack)
 	}

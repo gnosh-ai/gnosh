@@ -8,6 +8,7 @@ import (
 	"math/rand/v2"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -23,8 +24,14 @@ type maker struct {
 	stack    []string // the frames the session stands in
 	old      []string // tool calls of earlier rounds
 	n, calls int
+	words    int
 	session  string
 	sessions int
+	plain    bool   // its server moves what a slide keeps, so its slides are plain
+	turn     int    // the turn that is running, counted
+	first    string // the first entry of that turn
+	fit      bool   // the turn can be an exchange: nothing in it rules that out
+	open     string // the entry at which an exchange that is open begins
 }
 
 func (m *maker) add(e Entry) string {
@@ -32,10 +39,58 @@ func (m *maker) add(e Entry) string {
 	e.UUID = fmt.Sprintf("e%d", m.n)
 	e.SessionID = m.session
 	e.V = Version
+	if e.Type == TypeUser || e.Type == TypeAssistant {
+		// Each names the turn it is of, as the program has it.
+		e.Extra = map[string]json.RawMessage{"turn": json.RawMessage(strconv.Itoa(m.turn))}
+		if m.first == "" {
+			m.first = e.UUID
+		}
+	}
 	m.entries = append(m.entries, e)
 	return e.UUID
 }
 
+// begin ends the turn and begins another with a prompt, as the program
+// does. The exchange that is open, or that the turn may have been, is cut
+// before the prompt is stored, or the new turn goes on with it, or it is
+// let go.
+func (m *maker) begin() {
+	from := m.open
+	switch {
+	case !m.fit:
+		from = ""
+	case from == "":
+		from = m.first
+	}
+	p := m.r.IntN(4)
+	if p < 2 && from != "" {
+		e := AsideEntry(from, "a question")
+		if p == 1 {
+			e = AnsweredEntry(from, "a question")
+		}
+		if m.r.IntN(2) == 0 {
+			e.Result = m.text()
+		}
+		m.add(e)
+	}
+	if p != 2 {
+		from = ""
+	}
+	m.leave(from)
+	m.turn, m.first, m.fit = m.turn+1, "", true
+	m.add(PromptEntry(m.text()))
+}
+
+// leave notes that an exchange is open, begun at the entry from, or that
+// none is, as the program keeps it in the session's file.
+func (m *maker) leave(from string) {
+	if from != m.open {
+		m.open = from
+		m.add(MetaEntry("open", from))
+	}
+}
+
+// text is some words, no two alike.
 func (m *maker) text() string {
 	words := []string{"read", "the", "file", "then", "fix", "it", "please", "port", "8080", "tests"}
 	n := 1 + m.r.IntN(30)
@@ -43,7 +98,8 @@ func (m *maker) text() string {
 	for i := range out {
 		out[i] = words[m.r.IntN(len(words))]
 	}
-	return strings.Join(out, " ")
+	m.words++
+	return fmt.Sprintf("%d %s", m.words, strings.Join(out, " "))
 }
 
 // sync reads the stack back from the entries, after something that may
@@ -98,7 +154,7 @@ func (m *maker) round() {
 		answered = ids[:m.r.IntN(len(ids))]
 	}
 	result := func(id string) core.Block {
-		res := core.TextResult(strings.Repeat("x", m.r.IntN(300)))
+		res := core.TextResult(id + strings.Repeat("x", m.r.IntN(300)))
 		res.IsError = m.r.IntN(8) == 0
 		return core.ToolResultBlock(id, res)
 	}
@@ -156,6 +212,7 @@ func (m *maker) round() {
 		}
 		call := pick(true)
 		m.add(PopEntry(id, "", "result of "+id, call))
+		m.fit = false
 		popped = true
 		if m.r.IntN(2) == 0 {
 			if !slices.Contains(ids, call) {
@@ -167,6 +224,7 @@ func (m *maker) round() {
 	if !popped && m.r.IntN(5) == 0 {
 		call := pick(false)
 		m.add(PushEntry(fmt.Sprintf("f%d", m.r.IntN(6)), "a label", call))
+		m.fit = false
 		if m.r.IntN(6) == 0 {
 			// Entered on the way: two frames by one call.
 			m.add(PushEntry(fmt.Sprintf("f%d", m.r.IntN(6)), "a label", call))
@@ -181,7 +239,11 @@ func (m *maker) round() {
 func (m *maker) step() {
 	switch p := m.r.IntN(100); {
 	case p < 16:
-		m.add(PromptEntry(m.text()))
+		if m.r.IntN(3) == 0 {
+			m.add(PromptEntry(m.text())) // typed into the turn that runs
+		} else {
+			m.begin()
+		}
 	case p < 60:
 		m.round()
 	case p < 66:
@@ -207,14 +269,19 @@ func (m *maker) step() {
 	case p < 77:
 		m.add(RewindEntry(m.earlier()))
 		m.sync()
+		m.fit, m.open = false, ""
+		m.add(MetaEntry("open", ""))
+		m.begin()
 	case p < 79:
 		covers := ""
 		if m.r.IntN(3) == 0 {
 			covers = m.earlier()
 		}
 		m.add(SummaryEntry(m.text(), covers))
+		m.fit = false
+		m.leave("")
 		if m.r.IntN(2) == 0 {
-			m.add(UserEntry(core.UserText("carry on"), SourceNotice))
+			m.add(UserEntry(core.UserText(m.text()), SourceNotice))
 		}
 	case p < 82:
 		switch m.r.IntN(4) {
@@ -229,7 +296,12 @@ func (m *maker) step() {
 		}
 	case p < 86:
 		// The view is over a budget, and its slides are recorded.
-		_, info := View(m.entries, ViewOptions{Budget: 50 + m.r.IntN(600)})
+		opts := ViewOptions{Budget: 50 + m.r.IntN(600), PlainSlides: m.plain}
+		if m.r.IntN(2) == 0 {
+			// In the middle of a turn: its prompt is kept.
+			opts.Prompt = joined(m.entries, m.plain).Prompt
+		}
+		_, info := View(m.entries, opts)
 		for _, s := range info.NewSlides {
 			m.add(s)
 		}
@@ -240,6 +312,8 @@ func (m *maker) step() {
 		m.session = fmt.Sprintf("s%d", m.sessions)
 		m.add(Entry{Type: TypeBranch, FromSession: from, FromUUID: at})
 		m.sync()
+		m.fit = false
+		m.leave("")
 	default:
 		m.round()
 	}
@@ -249,8 +323,8 @@ func (m *maker) step() {
 // with entries missing, as after a crash or a corrupt line.
 func randomTranscript(seed uint64) ([]Entry, *rand.Rand) {
 	r := rand.New(rand.NewPCG(seed, 0x9e3779b97f4a7c15))
-	m := &maker{r: r, session: "s0"}
-	m.add(PromptEntry(m.text()))
+	m := &maker{r: r, session: "s0", plain: plainSeed(seed)}
+	m.begin()
 	for range 5 + r.IntN(120) {
 		m.step()
 	}
@@ -268,6 +342,31 @@ func randomTranscript(seed uint64) ([]Entry, *rand.Rand) {
 		entries = kept
 	}
 	return entries, r
+}
+
+// plainSeed says whether the session of a seed has plain slides.
+func plainSeed(seed uint64) bool { return seed%2 == 1 }
+
+// joined is what the program gives View for a session that holds entries
+// (sessionLog, internal/app): the prompt a slide would keep, and the
+// entries at which it may yet cut, which are the first of the newest turn
+// and of an exchange that is open.
+func joined(entries []Entry, plain bool) ViewOptions {
+	var prompt, turn, first, open string
+	for _, e := range Conversation(entries) {
+		switch {
+		case e.Type == TypeMeta && e.Key == "open":
+			open = e.Value
+		case e.Type == TypeUser || e.Type == TypeAssistant:
+			if n := string(e.Extra["turn"]); n != turn {
+				turn, first = n, e.UUID
+			}
+			if e.Type == TypeUser && e.Source == SourcePrompt {
+				prompt = e.UUID
+			}
+		}
+	}
+	return ViewOptions{Trace: true, PlainSlides: plain, Prompt: prompt, CutFrom: []string{first, open}}
 }
 
 // set gathers the UUIDs of a view's sources.

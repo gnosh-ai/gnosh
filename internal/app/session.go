@@ -681,6 +681,9 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 		if c.c.AfterStored != nil {
 			l.log.afterStored = append(l.log.afterStored, c.c.AfterStored)
 		}
+		if c.c.CutFrom != nil {
+			l.log.cutFrom = append(l.log.cutFrom, c.c.CutFrom)
+		}
 	}
 	l.log.onCut = func() { forgetGone(l.log, l.instr) }
 	l.log.onPrompt = l.promptGoesOut

@@ -129,11 +129,12 @@ func (p *process) session(ctx context.Context, s *app.Session) (*app.Contributio
 	}
 	if j.main {
 		// A sub-agent gets none of what follows: no digest, no mem line,
-		// no frame line, no reminder, no goal and no task list.
+		// no frame line, no reminder, no goal, no task list and no exchange.
 		c.PromptLines = []func(context.Context, agent.LineInfo) ([]agent.Part, error){j.promptLines}
 		c.BeforeRequest = []func(context.Context, agent.RequestInfo) ([]agent.Part, error){j.beforeRequest}
 		c.AfterSummary = j.afterSummary
 		c.TurnEnded = j.turnEnded
+		c.CutFrom = j.cutFrom
 		c.RunEnd = j.runEnd
 		c.RunPrompt = j.runPrompt
 		c.Slash = j.slash()

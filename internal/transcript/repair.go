@@ -166,7 +166,11 @@ func repair(in []piece, info *ViewInfo) ([]core.Message, [][]int) {
 		want, got = nil, nil
 	}
 
+	// cut says that a cut point stands at the next block kept: at the first
+	// of its piece, or, when all of that was dropped, of the piece after.
+	cut := false
 	for _, p := range in {
+		cut = cut || p.cut
 		blocks := clean(p.blocks, func() { note(RepairDroppedBlock, "") })
 		if p.role == core.RoleUser {
 			blocks = filter(blocks, func(b *core.Block) bool {
@@ -185,6 +189,9 @@ func repair(in []piece, info *ViewInfo) ([]core.Message, [][]int) {
 				return true
 			})
 			if len(blocks) > 0 {
+				if cut {
+					blocks, cut = flagFirst(blocks), false
+				}
 				add(core.RoleUser, blocks, p.src)
 			}
 			continue
@@ -214,6 +221,9 @@ func repair(in []piece, info *ViewInfo) ([]core.Message, [][]int) {
 			note(RepairAddedOpening, "")
 		}
 		settle()
+		if cut {
+			blocks, cut = flagFirst(blocks), false
+		}
 		add(core.RoleAssistant, blocks, p.src)
 		want, got = ids, make([]bool, len(ids))
 	}

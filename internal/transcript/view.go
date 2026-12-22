@@ -33,6 +33,12 @@ type ViewOptions struct {
 	// Prompt is the UUID of the prompt the model is answering, if any. A
 	// slide never cuts it.
 	Prompt string
+	// CutFrom names the entries at which a cut yet to come can begin where
+	// the entries do not tell: the first entry of the newest turn, whether it
+	// runs or has ended, and of an exchange that is open. The view flags
+	// where it has them, with the places it knows itself
+	// (core.Block.CutPoint, cutpoints.go).
+	CutFrom []string
 	// Session is the id of the session whose frames make the stack. Empty
 	// means the session of the last entry. Frames entered under another
 	// session id (the session a branch came from) are not on the stack.
@@ -276,7 +282,8 @@ const SummaryPrefix = "The earlier part of this conversation is no longer shown 
 // View computes the messages the model is sent from a session's entries.
 // It applies, in order: rewinds; the latest summary; the cuts of popped
 // frames and recorded slides; a new slide when the result is over budget;
-// and repairs that make the result a valid conversation. It is a pure
+// and repairs that make the result a valid conversation. It flags the
+// blocks at which a later cut can begin (core.Block.CutPoint). It is a pure
 // function: it reads nothing but its arguments, changes none of them, and
 // gives the same answer every time. doc.go has the rules in full.
 func View(entries []Entry, opts ViewOptions) ([]core.Message, ViewInfo) {
@@ -300,7 +307,12 @@ func View(entries []Entry, opts ViewOptions) ([]core.Message, ViewInfo) {
 	}
 	c.report(st, &info)
 
+	c.cutPoints(st, opts)
 	msgs, srcs := repair(c.pieces(), &info)
+	if len(msgs) > 0 {
+		// A summary replaces the view from its first message on.
+		msgs[0].Blocks[0].CutPoint = true
+	}
 	info.Messages = len(msgs)
 	for _, m := range msgs {
 		info.Tokens += c.est(m)
@@ -570,9 +582,13 @@ type conv struct {
 	turns      []turn
 	turnsBuilt bool
 	// bounds holds, for each entry an aside names as where its cut begins or
-	// ends, how many rows come before that entry; -1 until the entry is met.
-	// It is nil in a conversation with no aside.
+	// ends, or the caller as where one may begin (ViewOptions.CutFrom), how
+	// many rows come before that entry; -1 until the entry is met. It is nil
+	// when none is named.
 	bounds map[string]int
+	// points holds, by row, the cut points of the view (cutPoints): the call
+	// whose answer in the row is one, or "" for the row's first block.
+	points map[int][]string
 }
 
 // newConv lays the entries out as rows.
@@ -609,17 +625,23 @@ func newConv(entries []Entry, opts ViewOptions, info *ViewInfo) *conv {
 	}
 
 	// An aside, or an answered exchange, names the entries that bound its
-	// cut, which are of any kind: their places among the rows are noted as
-	// the rows are laid out.
-	for _, i := range alive {
-		if e := &entries[i]; e.Type == TypeFrame && e.Op.exchange() {
+	// cut, which are of any kind, and the caller those one may yet begin at:
+	// their places among the rows are noted as the rows are laid out.
+	name := func(uuids ...string) {
+		for _, uuid := range uuids {
+			if uuid == "" {
+				continue
+			}
 			if c.bounds == nil {
 				c.bounds = map[string]int{}
 			}
-			c.bounds[e.Anchor] = -1
-			if e.Until != "" {
-				c.bounds[e.Until] = -1
-			}
+			c.bounds[uuid] = -1
+		}
+	}
+	name(opts.CutFrom...)
+	for _, i := range alive {
+		if e := &entries[i]; e.Type == TypeFrame && e.Op.exchange() {
+			name(e.Anchor, e.Until)
 		}
 	}
 
@@ -791,6 +813,7 @@ type piece struct {
 	role   core.Role
 	blocks []core.Block
 	src    []int
+	cut    bool // a cut point stands where it begins
 }
 
 // pieces returns the view before repair: the summary, then every row the
@@ -810,7 +833,15 @@ func (c *conv) pieces() []piece {
 		if said, ok := c.said[r]; ok {
 			blocks = said
 		}
-		out = append(out, piece{role: row.role(), blocks: blocks, src: []int{row.ent}})
+		p := piece{role: row.role(), blocks: blocks, src: []int{row.ent}}
+		for _, call := range c.points[r] {
+			if call == "" {
+				p.cut = true
+			} else {
+				p.blocks = flagAnswer(p.blocks, call)
+			}
+		}
+		out = append(out, p)
 	}
 	return out
 }
