@@ -11911,7 +11911,7 @@ or kept with the reason said (27).
     long question in the context (it changes what the model is sent to spare
     a server that can be told); asking `/props` what to send. What it costs:
     a save point is 118 MiB with Muse Glimmer, and a chat has five to eight
-    cut points. Gaps: the five cuts of frames.md 12.11 that are read again from
+    cut points. Gaps: the cuts of frames.md 12.11 that are read again from
     further back; a chat template that gives a tool's result no opening of its
     own leaves the server only the reply that called, or the turn's prompt, to
     save at; a rewind of more than the newest turn goes on from the cut point
@@ -12043,3 +12043,57 @@ or kept with the reason said (27).
     through gnosh ssh, a script opened byte for byte. TextEdit alone, the
     characters that turn the order and text's own limits came of an
     independent review.
+
+486. **A frame entered for something the person asked begins at their
+    message.** Jae, 22 December 2026, of the chat on a machine at home:
+    "when i say just print something, it does this... read, and then
+    gnovm_run mem.Frame("asked-just-print-resolve").Push() println("in")....
+    and then pop. doesn't that defeat the point of the frame if it reads
+    before frame?" It did. A pop takes out what lies between the push's
+    round and its own (frames.md section 4.1), so the read before the push
+    stayed and the frame held nothing to take out; the bench had seen the
+    habit before (section 9, fix A: models do the work, then enter the todo
+    to close it). The rulings:
+    - *An ask's frame begins at the ask.* When the todo gnosh filed for the
+      person's message (item 435) is entered with nothing but looks between
+      the message and the push, the push names the message, and the pop
+      cuts from the first reply after it: the looks before the push go
+      with the rest, the push's round too, and no note is left (section
+      4.1 step 6). A push and pop made by two calls of one reply still take
+      what came before.
+    - *Only a message that began its own turn, and only looks.* One typed
+      into a running turn comes while the model is at the todo it stands
+      in, whose next replies may be that work. A call that changed
+      something or moved the shell, or that the permission gate does not
+      know to read only, may be that work too; a line told once (a
+      command's end, another session's message) must stay; and so must
+      what came after another frame was entered or left, a summary, or a
+      prompt the person did not type. Any of them leaves the frame to
+      begin at its push, as before.
+    - *Save points where it begins* (item 483, frames.md 12.11): at the
+      message, which was named one as it was first sent since it began its
+      turn, at the first reply after it, and at the push's answer, for a
+      slide inside the frame. The pop is read again from the message: the
+      reply after it was read before the frame named it.
+    - *Nothing the model reads changes.* The frame line, the push's receipt
+      and the pop's words stay as they were (the pop's still says "since you
+      entered"; its sentence on forgotten reads covers what was read before
+      the push), so no text goes through item 459's review, and no
+      conversation is read again by its model server.
+    Weighed against: telling the model to enter the todo first (words it may
+    not follow, and they change a text the model reads); entering it for
+    the person as the message arrives (most messages are a go-ahead or a
+    question, which item 475 already clears as an exchange); beginning
+    every frame at the last message (the reads a plan was made from would
+    leave with its first todo). What it costs: the model reads again a file
+    it looked at before the push. Gaps: a message typed into a running turn
+    gets the rule of any frame; a push and a pop in one call are refused by
+    the close check (close-check.md 3.1) whatever came before. Tests: the
+    rule as the spec's examples (a pop in a later turn, a message behind
+    the summary or not typed, a frame inside an asked one, a pop before the
+    push) and against its second reading over random transcripts with asked
+    pushes; when the lead holds and each thing that lets it go; a session
+    where the model reads, enters the message's todo and pops it (the read
+    is gone), and one where it writes first (the read stays). An
+    independent review asked for the conditions on the message's turn, the
+    shell, the lines told once and the summary.

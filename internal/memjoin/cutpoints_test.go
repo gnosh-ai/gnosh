@@ -191,6 +191,20 @@ func TestCutPointsInSessions(t *testing.T) {
 				f.say(ctx, c, asideBack)
 			})
 		}, []apptest.Cut{{Why: "exchange", Below: 1}}},
+		// A message of the person's own turn inside a todo, whose todo the
+		// model enters after three reads for it, and pops: the frame begins at
+		// the message (spec/DECISIONS.md item 486), and so does the cut. The
+		// first reply after the message was read before the frame named it,
+		// so the request is read anew from the message.
+		{"asked", func(w *world) {
+			w.plays(plan, w.looks("part", 2, fair), these(says("Two files read. Shall I go on?")),
+				w.looks("license", 3, fair), these(
+					reply(memCall("a1", `mem.Frame("asked-note-what-license").Push()`)),
+					reply(memCall("a2", `mem.Pop("the license is MIT")`)),
+					says("The license is MIT."),
+				))
+			w.talks("review the files", "note what the license says")
+		}, []apptest.Cut{{Why: "pop", Below: 1}}},
 		// A todo of eight replies popped, and the plan after it.
 		{"todo", func(w *world) {
 			w.plays(plan, w.looks("part", 7, fair), done)

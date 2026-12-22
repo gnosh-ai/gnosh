@@ -19,7 +19,10 @@ import (
 // rounds of tool calls, frames entered and left, rewinds, summaries,
 // slides, a branch now and then, and the odd thing gone wrong.
 type maker struct {
-	r        *rand.Rand
+	r *rand.Rand
+	// asked chooses the asked frames, apart from r, so that the
+	// transcripts r makes stay what they were before there were any.
+	asked    *rand.Rand
 	entries  []Entry
 	stack    []string // the frames the session stands in
 	old      []string // tool calls of earlier rounds
@@ -223,7 +226,19 @@ func (m *maker) round() {
 	}
 	if !popped && m.r.IntN(5) == 0 {
 		call := pick(false)
-		m.add(PushEntry(fmt.Sprintf("f%d", m.r.IntN(6)), "a label", call))
+		push := PushEntry(fmt.Sprintf("f%d", m.r.IntN(6)), "a label", call)
+		if m.asked.IntN(3) == 0 {
+			// An asked frame: entered for the person's last message, or
+			// naming some other entry, or one that is not there.
+			push.Anchor = fmt.Sprintf("e%d", 1+m.asked.IntN(m.n+2))
+			for i := len(m.entries) - 1; i >= 0 && m.asked.IntN(2) == 0; i-- {
+				if e := &m.entries[i]; e.Type == TypeUser && e.Source == SourcePrompt {
+					push.Anchor = e.UUID
+					break
+				}
+			}
+		}
+		m.add(push)
 		m.fit = false
 		if m.r.IntN(6) == 0 {
 			// Entered on the way: two frames by one call.
@@ -323,7 +338,7 @@ func (m *maker) step() {
 // with entries missing, as after a crash or a corrupt line.
 func randomTranscript(seed uint64) ([]Entry, *rand.Rand) {
 	r := rand.New(rand.NewPCG(seed, 0x9e3779b97f4a7c15))
-	m := &maker{r: r, session: "s0", plain: plainSeed(seed)}
+	m := &maker{r: r, asked: rand.New(rand.NewPCG(seed, 486)), session: "s0", plain: plainSeed(seed)}
 	m.begin()
 	for range 5 + r.IntN(120) {
 		m.step()

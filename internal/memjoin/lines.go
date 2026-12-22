@@ -163,6 +163,8 @@ func (j *join) promptLines(ctx context.Context, info agent.LineInfo) ([]agent.Pa
 		return parts, nil
 	}
 	others, filed := j.fileAsk(ctx, info.Prompt.Text)
+	// (Its frame may begin at the message: asklead.go.)
+	j.fileLead(info, filed)
 	parts = append(parts, agent.Part{Source: srcMemLine, Text: j.texts.MemLine(others...)})
 	if line := j.frameLine(filed); line != "" {
 		parts = append(parts, agent.Part{Source: srcFrameLine, Text: line})

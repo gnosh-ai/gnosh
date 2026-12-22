@@ -32,7 +32,9 @@ import (
 //	fail ID...           results that say the calls failed
 //	mixed ID... | TEXT   one user entry with results and a typed prompt
 //	usage IN OUT         a usage entry: IN prompt tokens, OUT written
-//	push F ID            frame F entered by tool call ID ("-" for none)
+//	push F ID [@P]      frame F entered by tool call ID ("-" for none);
+//	                     @P makes it an asked frame, entered for the
+//	                     message at entry P
 //	pop F ID [RESULT]    frame F left by tool call ID
 //	aside @A [@U] [| TEXT]
 //	                     a recorded aside: the rows from entry A on, up to
@@ -155,6 +157,9 @@ func script(t testing.TB, src string) []Entry {
 			e = UsageEntry(core.Usage{InputTokens: in, OutputTokens: out}, "qwen", 0)
 		case "push":
 			e = PushEntry(args[0], "label "+args[0], dash(args[1]))
+			if len(args) > 2 && strings.HasPrefix(args[2], "@") {
+				e = AskedPushEntry(args[0], "label "+args[0], dash(args[1]), dash(args[2]))
+			}
 		case "pop":
 			e = PopEntry(args[0], "", strings.Join(args[2:], " "), dash(args[1]))
 		case "move":

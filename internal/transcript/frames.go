@@ -25,6 +25,10 @@ type frame struct {
 	at        int    // how many rows come before its push entry
 	ent       int    // its push entry
 	total     int    // the session's token total when it was entered
+	// asked is the first row of the person's message an asked frame was
+	// entered for (AskedPushEntry), when it is in the conversation and
+	// before the push's reply; -1 for every other frame.
+	asked int
 }
 
 // cut is one pop or slide: the rows it covers and what it left behind.
@@ -117,10 +121,18 @@ func (c *conv) derive() *derived {
 		c.walk(ev.at)
 		switch e.Op {
 		case OpPush:
-			s.stack = append(s.stack, frame{
+			f := frame{
 				id: e.Frame, label: e.Label, call: e.ToolUseID, row: c.callRow(e.ToolUseID),
-				at: ev.at, ent: ev.ent, total: ev.total,
-			})
+				at: ev.at, ent: ev.ent, total: ev.total, asked: -1,
+			}
+			// (An asked frame: the message it names, a prompt the person
+			// typed that began a turn of its own, before the push's reply
+			// and not behind the summary.)
+			if r, ok := c.bounds[e.Anchor]; e.Anchor != "" && ok && r >= c.start && f.row >= 0 && r < f.row &&
+				c.rows[r].kind == rowPrompt && !c.rows[r].hidden && c.entries[c.rows[r].ent].UUID == e.Anchor && c.startsTurn(r) {
+				f.asked = r
+			}
+			s.stack = append(s.stack, f)
 		case OpPop:
 			k := len(s.stack) - 1
 			for k >= 0 && s.stack[k].id != e.Frame {
@@ -201,7 +213,13 @@ func (c *conv) derive() *derived {
 //     because its store knew a push only by its call. Here a push is an
 //     entry with a place of its own, so the frame's start is still known,
 //     and what came before it stays, as the rule itself says.)
-//  6. The prompt rows of the turn the pop is made in are spared.
+//  6. An asked frame (AskedPushEntry) begins at the person's message it was
+//     entered for: the cut starts at the first reply after that message, so
+//     what the model looked at for it before the push goes too, the push's
+//     round with it, and no note is left. Its push and pop may then share a
+//     reply.
+//  7. The prompt rows of the turn the pop is made in are spared (section
+//     4.2).
 func (c *conv) popCut(f frame, ev event, e *Entry) cut {
 	cut := cut{
 		kind: OpPop, frame: f.id, label: cmp.Or(e.Label, f.label), result: e.Result,
@@ -214,7 +232,11 @@ func (c *conv) popCut(f frame, ev event, e *Entry) cut {
 		return cut
 	}
 	cut.hi = popRow
-	if f.row == popRow {
+	if f.asked >= 0 && popRow < f.row {
+		// (A pop made before the push: step 2's, not step 6's.)
+		f.asked = -1
+	}
+	if f.row == popRow && f.asked < 0 {
 		cut.reason = "the frame was entered and left in one reply"
 		return cut
 	}
@@ -234,8 +256,17 @@ func (c *conv) popCut(f frame, ev event, e *Entry) cut {
 // made: the first row after the round of the push's reply; that reply, the
 // lead of the cut; and the row of the answer to the push call, where the
 // pop's note goes, or -1. Without the push's reply the cut is led by the
-// first reply after the push entry, and begins at it.
+// first reply after the push entry, and begins at it. An asked frame's cut
+// is led by the first reply after the person's message, begins at it, and
+// leaves no note (section 4.1 step 6).
 func (c *conv) popFrom(f frame) (from, lead, answer int) {
+	if f.asked >= 0 {
+		from = f.asked
+		for from < len(c.rows) && c.rows[from].kind != rowAssistant {
+			from++
+		}
+		return from, from, -1
+	}
 	if f.row >= 0 {
 		return c.lastAnswer(f.row) + 1, f.row, c.answerRow(f.row, f.call)
 	}
@@ -522,6 +553,15 @@ func (c *conv) turnStart(at int) int {
 		return c.start
 	}
 	return c.turns[i-1].start
+}
+
+// startsTurn reports whether the typed prompt row r is in a run of prompt
+// rows that starts a turn (section 4.3): the message began a turn of its
+// own, and was not folded into one already running.
+func (c *conv) startsTurn(r int) bool {
+	c.turnStart(r) // (the turns are found the first time it is asked)
+	i, _ := slices.BinarySearchFunc(c.turns, r+1, func(t turn, at int) int { return cmp.Compare(t.start, at) })
+	return i > 0 && c.turns[i-1].start <= r && r <= c.turns[i-1].prompt
 }
 
 // stays reports whether row r of the cut is left in the view: a prompt of

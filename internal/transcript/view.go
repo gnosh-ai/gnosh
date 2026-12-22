@@ -152,7 +152,10 @@ type Cut struct {
 	// the conversation, and then nothing is cut. PushReply is empty when
 	// the reply that made the push is not: the cut then begins at the first
 	// reply after the push entry and leaves no note. When the two are the
-	// same reply nothing is cut.
+	// same reply nothing is cut. An asked frame's cut (AskedPushEntry)
+	// begins at the first reply after the person's message instead, the
+	// push's round within it, and takes that much even when one reply both
+	// entered and left the frame.
 	PushReply string
 	PopReply  string
 	// Above lists the frames that stood above a popped frame on the stack.
@@ -625,8 +628,9 @@ func newConv(entries []Entry, opts ViewOptions, info *ViewInfo) *conv {
 	}
 
 	// An aside, or an answered exchange, names the entries that bound its
-	// cut, which are of any kind, and the caller those one may yet begin at:
-	// their places among the rows are noted as the rows are laid out.
+	// cut, which are of any kind, an asked frame's push the message it was
+	// entered for, and the caller those one may yet begin at: their places
+	// among the rows are noted as the rows are laid out.
 	name := func(uuids ...string) {
 		for _, uuid := range uuids {
 			if uuid == "" {
@@ -640,8 +644,12 @@ func newConv(entries []Entry, opts ViewOptions, info *ViewInfo) *conv {
 	}
 	name(opts.CutFrom...)
 	for _, i := range alive {
-		if e := &entries[i]; e.Type == TypeFrame && e.Op.exchange() {
+		switch e := &entries[i]; {
+		case e.Type != TypeFrame:
+		case e.Op.exchange():
 			name(e.Anchor, e.Until)
+		case e.Op == OpPush:
+			name(e.Anchor)
 		}
 	}
 

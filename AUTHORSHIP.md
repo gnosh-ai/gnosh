@@ -1980,6 +1980,19 @@ macOS alone, and the `.txt` ending that keeps a script from running; the
 `showText` option and the line in the Deliver result; `/show` by label and
 path; the limits; the tests.
 
+On 22 December 2026, of the same chat:
+
+> also, when i say just print something, it does this... read, and then gnovm_run mem.Frame("asked-just-print-resolve").Push() println("in").... and then pop. doesn't that defeat the point of the frame if it reads before frame?
+
+Set: a frame entered for something the person asked begins at their message
+(`spec/DECISIONS.md` item 486). His: that what the model does for an ask be
+inside the ask's frame, whatever it does first. Claude's own: the push
+naming the message, in the frame entry's `anchor`; only for a message that
+began its own turn, with nothing but looks before the push, no shell moved,
+no line told once, and no other frame, summary or prompt between; the cut
+from the first reply after the message, with no note; no text the model
+reads changed; the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

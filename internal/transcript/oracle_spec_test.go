@@ -47,6 +47,7 @@ type specFrame struct {
 	id, call string
 	pushRow  int // the assistant row that holds the push call, or -1
 	pos      int // how many rows come before the push entry
+	asked    int // of an asked frame, the first row of the message it names; -1
 }
 
 // specCut is what one pop or recorded slide comes to.
@@ -363,7 +364,26 @@ func specView(entries []Entry, session string, plain bool) specResult {
 		stack := stacks[e.SessionID]
 		switch e.Op {
 		case OpPush:
-			stacks[e.SessionID] = append(stack, specFrame{id: e.Frame, call: e.ToolUseID, pushRow: find(ev.pos, e.ToolUseID), pos: ev.pos})
+			f := specFrame{id: e.Frame, call: e.ToolUseID, pushRow: find(ev.pos, e.ToolUseID), pos: ev.pos, asked: -1}
+			// Section 4.1, the asked frame: "the person's message it was
+			// entered for", when that message is a prompt row they typed,
+			// before the push's reply and not behind the summary. The
+			// entry's first row is the message.
+			for r := 0; e.Anchor != "" && r < f.pushRow; r++ {
+				if alive[rows[r].ent].UUID == e.Anchor {
+					// ("A message that began a turn of its own": the run of
+					// prompt rows that ends at it starts a turn, by section 4.3.)
+					run := r
+					for run-1 >= first && rows[run-1].kind == 'P' {
+						run--
+					}
+					if rows[r].kind == 'P' && !rows[r].hidden && r >= first && turnStart(r+1) == run {
+						f.asked = r
+					}
+					break
+				}
+			}
+			stacks[e.SessionID] = append(stack, f)
 		case OpPop:
 			// "a pop removes the topmost frame with that id"
 			k := len(stack) - 1
@@ -382,14 +402,23 @@ func specView(entries []Entry, session string, plain bool) specResult {
 			// Section 4.1.
 			from, to, lead, turn, at := 0, 0, 0, len(rows), place{-1, f.call}
 			pop := find(ev.pos, e.ToolUseID)
+			asked := pop >= 0 && f.asked >= 0 && f.pushRow <= pop
 			switch {
 			case pop < 0:
 				// Step 1: the pop call is not among the rows.
-			case pop == f.pushRow:
+			case pop == f.pushRow && !asked:
 				// Step 2: pushed and popped in one input.
 			default:
 				to = pop
-				if f.pushRow >= 0 {
+				if asked {
+					// The asked frame: "the cut starts at the first
+					// reply after that message ... and no note is left".
+					from = f.asked
+					for from < pop && !reply(from) {
+						from++
+					}
+					lead = from
+				} else if f.pushRow >= 0 {
 					// Step 3.
 					from, lead = roundEnd(f.pushRow)+1, f.pushRow
 					at.row = answer(f.pushRow, f.call)

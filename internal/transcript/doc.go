@@ -182,9 +182,13 @@
 // keep their results, and no call is ever parted from its result. If the
 // pop's reply cannot be found, or it is the reply that made the push,
 // nothing is cut. If the push's reply cannot be found, the cut starts at
-// the first reply after the push entry. Frames nest: an inner pop cuts its
-// own range at once, and the outer pop later takes what is left between
-// its push and its pop, the inner push and pop rounds included.
+// the first reply after the push entry. A push that names the person's
+// message it was entered for (AskedPushEntry, an asked frame) begins at
+// that message: the cut starts at the first reply after it, the push's
+// round goes too, no note is left, and a push and pop in one reply still
+// take what came between. Frames nest: an inner pop cuts its own range at
+// once, and the outer pop later takes what is left between its push and
+// its pop, the inner push and pop rounds included.
 //
 // Two things in a cut stay. The prompt rows of the turn the pop is made
 // in are spared: the prompt the model is answering, prompts folded into

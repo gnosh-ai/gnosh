@@ -413,6 +413,9 @@ func (j *join) asideStored(e agent.Entry, written []transcript.Entry) {
 	if e.Kind == agent.EntryResult && j.s != nil && j.s.Looked != nil {
 		gate, known = j.s.Looked(e.ToolUseID)
 	}
+	// (And whether an asked frame may still begin at the person's message:
+	// asklead.go.)
+	j.leadStored(e, written, gate, known)
 	if len(written) == 0 {
 		return
 	}

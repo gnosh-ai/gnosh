@@ -705,6 +705,263 @@ func TestSpec4_1_Step5_ThePushIsNotAmongTheRows(t *testing.T) {
 	})
 }
 
+// Section 4.1, the asked frame (spec/DECISIONS.md item 486): a todo filed
+// for the person's message, which began a turn of its own, and entered with
+// nothing but looks since then begins at the message. Its pop takes out the
+// looks before the push and the push's round with them, and leaves no note;
+// the message stays, and so does the pop's round. Without the message named,
+// or for one typed into a running turn, the rule is the one above, and the
+// look before the push stays.
+func TestSpec4_1_AnAskedFrameBeginsAtTheMessage(t *testing.T) {
+	const work = `
+		prompt fix the flaky test
+		call t1:gnovm_run
+		results t1
+		push fix t1
+		call t2:Read=/w/a.go
+		results t2
+		say It looks like a race. Shall I go on?
+		@m prompt just print the date
+		call t3:Read=/w/date.txt
+		results t3
+		tell On it. | t4:gnovm_run
+		results t4
+		push asked-print t4 %s
+		call t5:Bash=date
+		results t5
+		tell Done. | t6:gnovm_run
+		results t6
+		@p pop asked-print t6 printed it
+		say It is Monday.
+	`
+	t.Run("asked", func(t *testing.T) {
+		info := expectView(t, fmt.Sprintf(work, "@m"), ViewOptions{Trace: true}, `
+			U: fix the flaky test
+			A: call(t1)
+			U: result(t1)
+			A: call(t2)
+			U: result(t2)
+			A: It looks like a race. Shall I go on?
+			U: just print the date
+			A: Done. + call(t6)
+			U: result(t6)
+			A: It is Monday.
+		`)
+		c := cutBy(t, info, "p")
+		if c.Note != "" || c.Between != 6 || c.PushCall != "t4" || c.PushReply == "" {
+			t.Errorf("cut = %+v", c)
+		}
+		if got := ids(info.Stack); got != "fix" {
+			t.Errorf("the stack is %q, want fix", got)
+		}
+	})
+	t.Run("not asked", func(t *testing.T) {
+		expectView(t, fmt.Sprintf(work, ""), ViewOptions{}, `
+			U: fix the flaky test
+			A: call(t1)
+			U: result(t1)
+			A: call(t2)
+			U: result(t2)
+			A: It looks like a race. Shall I go on?
+			U: just print the date
+			A: call(t3)
+			U: result(t3)
+			A: On it. + call(t4)
+			U: result(t4)*
+			A: Done. + call(t6)
+			U: result(t6)
+			A: It is Monday.
+		`)
+	})
+	t.Run("typed into a running turn, the message is not followed", func(t *testing.T) {
+		folded := strings.Replace(fmt.Sprintf(work, "@m"), "say It looks like a race. Shall I go on?\n", "", 1)
+		expectView(t, folded, ViewOptions{}, `
+			U: fix the flaky test
+			A: call(t1)
+			U: result(t1)
+			A: call(t2)
+			U: result(t2) + just print the date
+			A: call(t3)
+			U: result(t3)
+			A: On it. + call(t4)
+			U: result(t4)*
+			A: Done. + call(t6)
+			U: result(t6)
+			A: It is Monday.
+		`)
+	})
+	t.Run("pushed and popped in one reply, the looks before it still go", func(t *testing.T) {
+		expectView(t, `
+			@m prompt just print it
+			call t1:Read=/w/x
+			results t1
+			call t2:gnovm_run
+			results t2
+			push asked-x t2 @m
+			pop asked-x t2 printed
+			say ok
+		`, ViewOptions{}, `
+			U: just print it
+			A: call(t2)
+			U: result(t2)
+			A: ok
+		`)
+	})
+	t.Run("a named entry that is no message before the push is not followed", func(t *testing.T) {
+		for _, named := range []string{"@r", "@late", "@gone"} {
+			expectView(t, `
+				prompt go
+				@r call t1:Read=/w/x
+				results t1
+				call t2:gnovm_run
+				results t2
+				push asked-x t2 `+named+`
+				call t3:Edit=/w/x
+				results t3
+				@late prompt and also
+				call t4:gnovm_run
+				results t4
+				pop asked-x t4 done
+			`, ViewOptions{}, `
+				U: go
+				A: call(t1)
+				U: result(t1)
+				A: call(t2)
+				U: result(t2)* + and also
+				A: call(t4)
+				U: result(t4)
+			`)
+		}
+	})
+	t.Run("a message behind the summary, or a line the person did not type, is not followed", func(t *testing.T) {
+		expectView(t, `
+			@m prompt just print it
+			call t1:Read=/w/x
+			results t1
+			summary so far
+			notice carry on
+			call t2:gnovm_run
+			results t2
+			push asked-x t2 @m
+			call t3:Bash=date
+			results t3
+			call t4:gnovm_run
+			results t4
+			pop asked-x t4 done
+		`, ViewOptions{}, `
+			U: summary(so far) + carry on
+			A: call(t2)
+			U: result(t2)*
+			A: call(t4)
+			U: result(t4)
+		`)
+		expectView(t, `
+			prompt go
+			@h notice the harness says so
+			call t1:Read=/w/x
+			results t1
+			call t2:gnovm_run
+			results t2
+			push asked-x t2 @h
+			call t3:Bash=date
+			results t3
+			call t4:gnovm_run
+			results t4
+			pop asked-x t4 done
+		`, ViewOptions{}, `
+			U: go + the harness says so
+			A: call(t1)
+			U: result(t1)
+			A: call(t2)
+			U: result(t2)*
+			A: call(t4)
+			U: result(t4)
+		`)
+	})
+	t.Run("popped in a later turn, that turn's words stay", func(t *testing.T) {
+		expectView(t, `
+			@m prompt just print the date
+			call t1:Read=/w/date.txt
+			results t1
+			call t2:gnovm_run
+			results t2
+			push asked-print t2 @m
+			say Which format?
+			prompt plain
+			call t3:Bash=date
+			results t3
+			call t4:gnovm_run
+			results t4
+			pop asked-print t4 printed
+			say Monday.
+		`, ViewOptions{}, `
+			U: just print the date + plain
+			A: call(t4)
+			U: result(t4)
+			A: Monday.
+		`)
+	})
+	t.Run("a frame inside an asked frame, and the asked one, popped in turn", func(t *testing.T) {
+		expectView(t, `
+			prompt fix it
+			call t1:gnovm_run
+			results t1
+			push fix t1
+			say Fixing it.
+			@m prompt print it
+			call t2:Read=/w/x
+			results t2
+			call t3:gnovm_run
+			results t3
+			push asked-p t3 @m
+			call t4:gnovm_run
+			results t4
+			push asked-p/inner t4
+			call t5:Bash=date
+			results t5
+			call t6:gnovm_run
+			results t6
+			pop asked-p/inner t6 inner done
+			call t7:gnovm_run
+			results t7
+			pop asked-p t7 printed
+			say ok
+		`, ViewOptions{}, `
+			U: fix it
+			A: call(t1)
+			U: result(t1)
+			A: Fixing it.
+			U: print it
+			A: call(t7)
+			U: result(t7)
+			A: ok
+		`)
+	})
+	t.Run("a pop whose reply comes before the push's takes nothing", func(t *testing.T) {
+		expectView(t, `
+			@m prompt go
+			call t1:gnovm_run
+			results t1
+			call t2:Read=/w/x
+			results t2
+			call t3:gnovm_run
+			results t3
+			push asked-x t3 @m
+			pop asked-x t1 stale
+			say ok
+		`, ViewOptions{}, `
+			U: go
+			A: call(t1)
+			U: result(t1)
+			A: call(t2)
+			U: result(t2)
+			A: call(t3)
+			U: result(t3)
+			A: ok
+		`)
+	})
+}
+
 // Section 4.1: "Nothing is rewritten and nothing synthetic is inserted in
 // place of the removed stretch, with one exception: a short note appended
 // to the push's answer."

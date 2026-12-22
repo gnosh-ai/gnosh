@@ -355,3 +355,51 @@ func TestCutPoints(t *testing.T) {
 		})
 	}
 }
+
+// An asked frame on the stack (section 4.1 step 6, spec/DECISIONS.md item
+// 486): its pop begins at the first reply after the person's message, so a
+// cut point stands there, at the message, which what the pop spares joins,
+// and at its push's answer, where a slide inside it begins. Once it is
+// popped, nothing before that reply has changed.
+func TestCutPointsOfAnAskedFrame(t *testing.T) {
+	const asked = `
+		prompt fix the bug
+		call t1:mem
+		results t1
+		push fix t1
+		say Fixing it.
+		@m prompt just print the date
+		call t2:Read
+		results t2
+		call t3:mem
+		results t3
+		push asked-print t3 @m
+		call t4:Bash
+		results t4
+	`
+	msgs, _ := mustView(t, script(t, asked), ViewOptions{})
+	want := tidy(`
+		U: ^fix the bug
+		A: call(t1)
+		U: ^result(t1)
+		A: Fixing it.
+		U: ^just print the date
+		A: ^call(t2)
+		U: result(t2)
+		A: call(t3)
+		U: ^result(t3)
+		A: call(t4)
+		U: result(t4)
+	`)
+	if got := renderPoints(msgs); got != want {
+		t.Errorf("the cut points:\n%s\n--- want ---\n%s", got, want)
+	}
+	popped, _ := mustView(t, script(t, asked+`
+		call t5:mem
+		results t5
+		pop asked-print t5 printed
+	`), ViewOptions{})
+	if got, want := render(popped[:5]), render(msgs[:5]); got != want {
+		t.Errorf("the pop changed what came before the first reply after the message:\n%s\n--- before ---\n%s", got, want)
+	}
+}

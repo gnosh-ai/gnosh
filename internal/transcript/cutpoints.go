@@ -21,6 +21,9 @@ import (
 //     lost, what follows its round; when the push is behind the summary,
 //     the first reply after the summary; and in both cases also the first
 //     reply from there on, since a pop leaves the prompts of its own turn.
+//     An asked frame's pop begins at the first reply after the person's
+//     message (section 4.1 step 6): that reply, the message itself (what
+//     the pop spares joins it), and its push's place, for a slide inside it.
 //   - A slide outside the frames: in each region it can cut, the answer that
 //     takes its note, or, when slides are plain, what follows the anchor's
 //     round. (A slide inside a frame begins in the round that entered it, and
@@ -32,16 +35,13 @@ import (
 // (View).
 func (c *conv) cutPoints(st *derived, opts ViewOptions) {
 	for _, f := range st.stack {
-		from, lead, answer := c.popFrom(f)
-		if lead < c.start {
-			from, answer = c.cont, -1
-		}
-		c.cutPoint(from, answer, f.call)
-		if answer < 0 || !c.present(answer) {
-			for from < len(c.rows) && !(c.present(from) && c.rows[from].kind == rowAssistant) {
-				from++
-			}
-			c.cutPoint(from, -1, "")
+		c.framePoints(f)
+		if f.asked >= 0 && f.row >= 0 {
+			// (The person's message too: what the pop spares of its own
+			// turn joins the message in front of the cut.)
+			c.cutPoint(f.asked, -1, "")
+			f.asked = -1
+			c.framePoints(f)
 		}
 	}
 	for _, g := range c.regions(st, c.promptRow(opts.Prompt), 1) {
@@ -58,6 +58,23 @@ func (c *conv) cutPoints(st *derived, opts ViewOptions) {
 		if at, ok := c.bounds[uuid]; ok && at >= c.start {
 			c.cutPoint(at, -1, "")
 		}
+	}
+}
+
+// framePoints notes where a pop of the frame f, on the stack, begins to cut:
+// at the answer to its push, or the first row there is from where it
+// begins, and then the first reply from there on.
+func (c *conv) framePoints(f frame) {
+	from, lead, answer := c.popFrom(f)
+	if lead < c.start {
+		from, answer = c.cont, -1
+	}
+	c.cutPoint(from, answer, f.call)
+	if answer < 0 || !c.present(answer) {
+		for from < len(c.rows) && !(c.present(from) && c.rows[from].kind == rowAssistant) {
+			from++
+		}
+		c.cutPoint(from, -1, "")
 	}
 }
 

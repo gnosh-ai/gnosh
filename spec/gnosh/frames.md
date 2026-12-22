@@ -209,6 +209,34 @@ Precisely, given the push call id and the pop call id:
    range starts after the last summary row before the pop, or at the first
    row when there is none; either way removal begins at the first assistant
    row from there, as in step 4. Such a range carries no note (§4.4).
+6. **An asked frame begins at the message that asked for it** (DECISIONS
+   486). A todo gnosh filed for the person's message (an ask, §7), entered
+   for a message that began a turn of its own, with nothing but looks
+   between that message and the push, is pushed with the message named
+   (its entry's `anchor`). Its range starts at the first assistant row
+   after the message, not after the push round: what the model looked at
+   for the message before entering the todo goes with the rest, the push
+   round with it, and the range carries no note. Step 3 does not apply,
+   nor step 2 when the pop's reply is the push's: a push and a pop made by
+   two calls of one reply still take what lay between the message and that
+   reply. A pop whose reply comes before the push's takes nothing (step
+   2). A name that is not a prompt row the person typed, before the push's
+   reply and not behind the summary, in a run of prompt rows that starts a
+   turn (§4.3), is not followed, and the frame is cut by steps 1 to 5. (A
+   message that began its turn was named a cut point as it was first sent,
+   §12.11, so a server that keeps save points there can go back to it.) Why (Jae, 22 December 2026): "read, and then gnovm_run
+   mem.Frame("asked-just-print-resolve").Push() println("in").... and then
+   pop. doesn't that defeat the point of the frame if it reads before
+   frame?" A model told to do the ask first (item 474) often looks first,
+   so the frame held nothing and its pop took nothing out. Only looks: a
+   change before the push, or a command that moved the shell, may be the
+   work of the todo the session stood in, which must not leave with the
+   ask; and so may what follows a message typed into a running turn, a
+   line told once (a command's end, another session's message), a summary,
+   another frame entered or left, or a prompt the person did not type.
+   The pop's own words (§5) are not changed: they still say "since you
+   entered", and its sentence on forgotten reads covers what was read
+   before the push.
 
 Where a pop would begin to cut is known from the push on: it is a cut point
 (§12.11).
@@ -265,8 +293,8 @@ line appended to its text [D][F]:
   spared prompt rows are left out of the count.
 - With no tool call among the removed rows: `[Then came N messages of work
   in it, removed from your context when you popped it.]`
-- When every row of the range was spared, or the push is not among the rows:
-  no note.
+- When every row of the range was spared, the push is not among the rows,
+  or the frame was asked (§4.1 step 6): no note.
 
 Why: a pop cuts everything between the push's round and the pop's, so "a
 long session's visible history is a row of mem.Next() answers each followed
@@ -1014,7 +1042,10 @@ first message that changes is one a cut point stands in.** They stand at
    goes (§4.4). Where the view has no such answer: the first row from where
    the pop would begin (after the push's round, or at the first reply after a
    summary the push is behind), and the first reply from there on, since a
-   pop spares the prompts of its own turn;
+   pop spares the prompts of its own turn. An asked frame's pop begins at the
+   first reply after the person's message (§4.1 step 6): that reply, the
+   message, which what the pop spares joins, and the push's place, which
+   serves a slide inside it (DECISIONS 486);
 3. where a slide outside the frames begins (§8.3), in each of its two
    stretches: the answer that takes its note, also where its anchor will be
    the round that entered the bottom frame, once that frame is popped; or,
@@ -1030,9 +1061,11 @@ stored. How a server is told, and what it does then, is LM-17
 (`harness-local-models.md`): it reads the next request again from the first
 message that changed.
 
-Five cuts are read again from further back:
+Six cuts are read again from further back:
 
 - an answered exchange (§16.4), from where it began: its own words stay;
+- an asked frame's pop (§4.1 step 6), from the person's message: the first
+  reply after it was read before the frame named it, one message on;
 - a plain slide that begins a round later (§8.9), from the round before;
 - a slide that puts no line on its anchor's answer (a plain one in a frame, or
   after the round of a frame whose pop took nothing; one where a pop's line

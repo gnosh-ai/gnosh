@@ -112,6 +112,9 @@
 // made by the user and titled with their words: an ask of theirs, which
 // stays open until the check finds it answered or done. A prompt a
 // scheduled task or a /loop sent is not the person's, and is not filed.
+// Entered with nothing but looks since the message, the ask's frame begins
+// at the message (asklead.go, item 486): its push names it, and its pop
+// takes out what the model looked at before entering it.
 //
 // A message the person put on hold (asks.go, held). The check finds it in
 // progress, waiting on the user, as it finds one the agent asked them

@@ -155,7 +155,9 @@ type Entry struct {
 	// the cut ends before. Of an aside or an answered exchange, Anchor is
 	// the UUID of the entry its cut begins at, that entry included, and
 	// Until the UUID of the entry it ends before; with no Until it ends at
-	// the frame entry itself.
+	// the frame entry itself. Of a push, Anchor is the UUID of the person's
+	// message the frame was entered for (AskedPushEntry): its pop's cut
+	// begins after that message, not after the push's round.
 	Anchor string
 	Until  string
 
@@ -223,6 +225,16 @@ func RewindEntry(to string) Entry {
 // the tool call toolUseID.
 func PushEntry(id, label, toolUseID string) Entry {
 	return Entry{Type: TypeFrame, Op: OpPush, Frame: id, Label: label, ToolUseID: toolUseID}
+}
+
+// AskedPushEntry is PushEntry for a frame entered for the person's message
+// at the entry asked, the work for it begun before the push: what came
+// after the message is the frame's, and its pop takes that out too
+// (frames.md section 4.1, the asked frame).
+func AskedPushEntry(id, label, toolUseID, asked string) Entry {
+	e := PushEntry(id, label, toolUseID)
+	e.Anchor = asked
+	return e
 }
 
 // PopEntry makes the frame entry for leaving frame id with result, by the

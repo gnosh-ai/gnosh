@@ -67,6 +67,7 @@ type join struct {
 	wakes  wakeState
 	probes probeState
 	aside  asideState
+	lead   askLead
 }
 
 // session is Feature.Session: it is called once for every session, when

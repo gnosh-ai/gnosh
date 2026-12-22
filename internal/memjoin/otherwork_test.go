@@ -1,10 +1,13 @@
 package memjoin
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/gnosh-ai/gnosh/internal/core"
 	"github.com/gnosh-ai/gnosh/internal/prompt"
+	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
 
 // Other work the person asks for while the session stands in a todo: gnosh
@@ -113,5 +116,93 @@ func TestOtherWorkAskedInATodoIsATodoOfItsOwn(t *testing.T) {
 	}
 	if got := w.Read("LICENSE-NOTES.md"); got != "The license is MIT.\n" {
 		t.Errorf("the other work's file: %q", got)
+	}
+}
+
+// A model told to do what was asked first often looks first and enters the
+// message's todo after: Jae, 22 December 2026, "read, and then gnovm_run
+// mem.Frame("asked-…").Push() … and then pop. doesn't that defeat the point
+// of the frame if it reads before frame?" With nothing but looks between the
+// message and the push, the frame begins at the message (item 486): the push
+// names it, and the pop takes the look out with the rest. Once something was
+// changed before the push, the frame begins at the push, as any other.
+func TestAnAskedFrameBeginsAtTheMessage(t *testing.T) {
+	const (
+		task  = "rename-greeting"
+		other = "asked-note-what-license"
+		asked = "note what the license says"
+	)
+	for _, c := range []struct {
+		name   string
+		before []string // what the model does before entering the todo
+		begins bool
+	}{
+		{"only looks", []string{"Read"}, true},
+		{"a change first", []string{"Read", "Write"}, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w := newWorld(t)
+			w.Write("greet.txt", "hello, world\n")
+			w.Write("LICENSE", "MIT License, the words of the license\n")
+			w.script.add(
+				reply(memCall("c1", `mem.Todo("rename the greeting", "change hello to hi in greet.txt").Push()`)),
+				reply(memCall("c2", `mem.Next()`)),
+				reply(call("c3", "Read", map[string]any{"file_path": "greet.txt"})),
+				says("greet.txt says hello. Shall I change it?"),
+			)
+			w.run("-y", "-p", "rename the greeting to hi").wantCode(t, 0)
+			first := len(w.script.requests())
+
+			for i, tool := range c.before {
+				id := fmt.Sprintf("b%d", i)
+				switch tool {
+				case "Read":
+					w.script.add(reply(call(id, "Read", map[string]any{"file_path": "LICENSE"})))
+				case "Write":
+					w.script.add(reply(call(id, "Write", map[string]any{"file_path": "LICENSE-NOTES.md", "content": "MIT.\n"})))
+				}
+			}
+			w.script.add(
+				reply(memCall("c5", `mem.Frame("`+other+`").Push()`)),
+				reply(memCall("c6", `mem.Pop("the license is MIT")`)),
+				says("The license is MIT. Back to the greeting: shall I change it?"),
+			)
+			w.run("-y", "-c", "-p", asked).wantCode(t, 0)
+			reqs := w.script.requests()[first:]
+			if len(reqs) != len(c.before)+3 {
+				t.Fatalf("the second run made %d requests, want %d", len(reqs), len(c.before)+3)
+			}
+
+			// The push names the message, or not.
+			sessions := w.Sessions()
+			if len(sessions) != 1 {
+				t.Fatalf("session files: %v", sessions)
+			}
+			entries := w.session(sessions[0]).Entries()
+			message, anchor := "", "-"
+			for _, e := range entries {
+				if e.Type == transcript.TypeUser && e.Source == transcript.SourcePrompt && strings.Contains(core.TextOf(e.Message.Blocks), asked) {
+					message = e.UUID
+				}
+				if e.Type == transcript.TypeFrame && e.Op == transcript.OpPush && e.Frame == other {
+					anchor = e.Anchor
+				}
+			}
+			if want := map[bool]string{true: message, false: ""}[c.begins]; message == "" || anchor != want {
+				t.Errorf("the push names %q, want %q (the message is %q)", anchor, want, message)
+			}
+
+			// What the model is sent after the pop: the message and the
+			// pop stay; what it read for the message before the push goes
+			// with the frame, or stays before it.
+			last := conversation(reqs[len(reqs)-1])
+			has(t, "after the pop", last, asked, "the license is MIT", "greet.txt says hello")
+			if read := strings.Contains(last, "the words of the license"); read == c.begins {
+				t.Errorf("after the pop the read is there: %v, and the frame begins at the message: %v\n%s", read, c.begins, last)
+			}
+			if got := stackIDs(w.session(sessions[0]).Stack()); got != task+" "+task+"/change-hello-hi-greet" {
+				t.Errorf("the stack read from disk is %q", got)
+			}
+		})
 	}
 }

@@ -48,7 +48,14 @@ func (j *join) frameEntries(callID string, frames []gnovm.MemFrame) ([]transcrip
 		}
 		switch f.Kind {
 		case "push":
-			entries = append(entries, transcript.PushEntry(f.Id, f.Purpose, callID))
+			// A todo filed for the person's message, entered with nothing
+			// but looks since it: its frame begins at the message
+			// (asklead.go).
+			if asked := j.askedBy(f.Id); asked != "" && len(entries) == 0 {
+				entries = append(entries, transcript.AskedPushEntry(f.Id, f.Purpose, callID, asked))
+			} else {
+				entries = append(entries, transcript.PushEntry(f.Id, f.Purpose, callID))
+			}
 			thoughts = append(thoughts, 0)
 		case "pop":
 			entries = append(entries, transcript.PopEntry(f.Id, f.Purpose, f.Result, callID))
@@ -85,6 +92,7 @@ func (j *join) onMemFrames(_ context.Context, _ string, callID string, frames []
 	if len(entries) == 0 {
 		return ""
 	}
+	j.endLead()
 	cuts, _ := j.ts.Preview(entries, transcript.ViewOptions{})
 	k := &keptCall{entries: entries}
 	var lines []string
@@ -306,6 +314,9 @@ func (j *join) onStored(e agent.Entry) []transcript.Entry {
 		return slices.Clone(k.entries)
 	}
 	entries, _ := j.frameEntries(e.ToolUseID, gnovmtools.FramesOf(e.Result.Meta))
+	if len(entries) > 0 {
+		j.endLead()
+	}
 	return entries
 }
 
