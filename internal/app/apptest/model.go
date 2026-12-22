@@ -70,6 +70,10 @@ type Request struct {
 	Body []byte
 	// JSON is the body, decoded.
 	JSON map[string]any
+	// Reply is what it was answered with, and In and Out the tokens the
+	// server says the request and the answer are.
+	Reply   Reply
+	In, Out int
 }
 
 // Messages returns the request's messages.
@@ -128,6 +132,8 @@ type Model struct {
 	states      map[string]string
 	files       func(SlotCall) (int, map[string]any)
 	fileOps     []SlotCall
+	// keep is what the server keeps of what it reads (SetKeep), or nil.
+	keep *keeper
 }
 
 // Slot is one slot of the model server, as its /slots answers: whether a
@@ -202,6 +208,16 @@ func (m *Model) SetPromptTools(on bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.promptTools = on
+}
+
+// SetKeep makes the server keep save points of what it reads, as k says:
+// its counts say what it did not read again, its /props what it keeps
+// (cache), and its /slots what each slot holds, until SetSlots says
+// otherwise.
+func (m *Model) SetKeep(k Keep) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.keep = &keeper{Keep: k}
 }
 
 // SetModels sets the models the server lists.
@@ -294,6 +310,13 @@ func (m *Model) serve(w http.ResponseWriter, r *http.Request) {
 	template := m.template
 	promptTools := m.promptTools
 	slots, states := m.slots, m.states
+	var cache map[string]any
+	if k := m.keep; k != nil {
+		cache = k.props()
+		if slots == nil {
+			slots = m.kept
+		}
+	}
 	m.mu.Unlock()
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/models":
@@ -348,6 +371,9 @@ func (m *Model) serve(w http.ResponseWriter, r *http.Request) {
 		if promptTools {
 			props["prompt_tools"] = true
 		}
+		if cache != nil {
+			props["cache"] = cache
+		}
 		writeJSON(w, http.StatusOK, props)
 	case r.Method == http.MethodPost && r.URL.Path == "/v1/chat/completions":
 		m.chat(w, r)
@@ -384,6 +410,19 @@ func (m *Model) chat(w http.ResponseWriter, r *http.Request) {
 	default:
 		m.overrun++
 		rep = Reply{Text: "(the scripted model has no more replies)"}
+	}
+	size := len(rep.Text) + len(rep.Thinking)
+	for _, c := range rep.Calls {
+		size += len(c.Args) + len(c.Name)
+	}
+	in, out, cached := rep.In, rep.Out, rep.Cached
+	if in == 0 && out == 0 {
+		in, out = len(body)/4, size/4+1
+	}
+	req.Reply, req.In, req.Out = rep, in, out
+	m.reqs[n] = req
+	if m.keep != nil {
+		cached = m.keep.take(req).Kept
 	}
 	m.mu.Unlock()
 
@@ -466,9 +505,7 @@ func (m *Model) chat(w http.ResponseWriter, r *http.Request) {
 	if !hold() {
 		return
 	}
-	size := len(rep.Text) + len(rep.Thinking)
 	for i, c := range rep.Calls {
-		size += len(c.Args) + len(c.Name)
 		send(chunk(map[string]any{"tool_calls": []any{map[string]any{
 			"index": i, "id": c.ID, "type": "function",
 			"function": map[string]any{"name": c.Name, "arguments": c.Args},
@@ -482,13 +519,9 @@ func (m *Model) chat(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	send(chunk(map[string]any{}, finish))
-	in, out := rep.In, rep.Out
-	if in == 0 && out == 0 {
-		in, out = len(body)/4, size/4+1
-	}
 	usage := map[string]any{"prompt_tokens": in, "completion_tokens": out, "total_tokens": in + out}
-	if rep.Cached > 0 {
-		usage["prompt_tokens_details"] = map[string]any{"cached_tokens": rep.Cached}
+	if cached > 0 {
+		usage["prompt_tokens_details"] = map[string]any{"cached_tokens": cached}
 	}
 	send(map[string]any{
 		"id": "chatcmpl-test", "object": "chat.completion.chunk", "created": 1, "model": model,
