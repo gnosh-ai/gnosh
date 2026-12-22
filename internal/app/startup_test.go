@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -261,12 +262,19 @@ func TestFolderTrust(t *testing.T) {
 	})
 }
 
+// unmarked is a request body without its cut points (cache_marks): they say
+// where a later request may differ and are no part of what a model reads.
+func unmarked(body string) string {
+	return regexp.MustCompile(`"cache_marks":\[[0-9,]*\],`).ReplaceAllString(body, "")
+}
+
 // fixedPart returns the start of a request body up to the first message
 // that is not the system prompt, and the request's tools: the part of a
 // request that must not change from one request to the next, so that a
 // model server reads it once.
 func fixedPart(t *testing.T, body string) (prefix, tools string) {
 	t.Helper()
+	body = unmarked(body)
 	i := strings.Index(body, `,{"content":`)
 	j := strings.Index(body, `"tools":[`)
 	if i < 0 || j < 0 {
@@ -312,7 +320,7 @@ func TestRequestsKeepAStablePrefix(t *testing.T) {
 	for _, w := range []*apptest.World{one, two} {
 		reqs := w.Model.Requests()
 		for i := 1; i < len(reqs); i++ {
-			before, after := string(reqs[i-1].Body), string(reqs[i].Body)
+			before, after := unmarked(string(reqs[i-1].Body)), unmarked(string(reqs[i].Body))
 			end := strings.Index(before, `],"model":`)
 			if end < 0 {
 				t.Fatalf("request %d has no end of messages: %s", i-1, clip(before))

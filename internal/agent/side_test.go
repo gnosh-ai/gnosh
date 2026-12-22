@@ -366,6 +366,52 @@ func TestSideQuestionWhileACallRuns(t *testing.T) {
 	}
 }
 
+// interruptedLog is a session's own log as the loop meets it while a call
+// runs: the call has a result that says it was interrupted, here at a cut
+// point.
+type interruptedLog struct{ *memLog }
+
+func (l interruptedLog) View(ctx context.Context) (View, error) {
+	v, err := l.memLog.View(ctx)
+	if n := len(v.Messages); n > 0 && v.Messages[n-1].Role == core.RoleAssistant {
+		if calls := v.Messages[n-1].ToolUses(); len(calls) > 0 {
+			res := core.ToolResultBlock(calls[0].ID, core.ErrorResult("interrupted"))
+			res.CutPoint = true
+			v.Messages = append(v.Messages, core.Message{Role: core.RoleUser, Blocks: []core.Block{res}})
+		}
+	}
+	return v, err
+}
+
+// A side question is told a call still runs in the place of the result that
+// says it was interrupted, and the cut point there stays.
+func TestSideQuestionKeepsACutPoint(t *testing.T) {
+	started, release := make(chan struct{}), make(chan struct{})
+	r := newRig(t, func(o *Options) {
+		o.Log = interruptedLog{newMemLog()}
+		o.Tools = []core.Tool{tool("Bash", func(ctx context.Context, call core.ToolCall, env *core.ToolEnv) (core.ToolResult, error) {
+			close(started)
+			<-release
+			return core.TextResult("done at last"), nil
+		})}
+	})
+	r.model.push(use(tc("c1", "Bash", `{"command":"sleep 9"}`)))
+	done := make(chan TurnResult, 1)
+	go func() { done <- r.run("run the slow thing") }()
+	<-started
+	r.model.push(say("It sleeps."), say("All done."))
+	if _, err := r.a.Side(context.Background(), SideRequest{Purpose: "btw", Session: true, Prompt: "what is it doing?"}); err != nil {
+		t.Fatal(err)
+	}
+	reqs := r.model.requests()
+	side := reqs[len(reqs)-1]
+	if b := side.Messages[len(side.Messages)-1].Blocks[0]; !strings.Contains(core.TextOf(b.Content), "Still running") || !b.CutPoint {
+		t.Errorf("the running call's result in the side question is %+v, want it still running and a cut point", b)
+	}
+	close(release)
+	<-done
+}
+
 // So too while the call waits on the gate, shown and not yet run: it is
 // not interrupted (seen under load: the call joined the running ones only
 // once the gate let it, and a side question asked between was told it was

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -724,5 +725,85 @@ func TestLlamaCppPromptTools(t *testing.T) {
 	wantOK(t, drain(o.Stream(context.Background(), req([]core.ToolSpec{read}))))
 	if strings.Contains(string(f.last().Body), "prompt_tools") {
 		t.Errorf("another server was sent prompt_tools: %s", f.last().Body)
+	}
+}
+
+// The messages at which a cut point stands go to a llama.cpp server as
+// cache_marks, by their places in the request's messages
+// (spec/gnosh/frames.md section 12.11): a tool result's own message, the
+// user message for any other block of a turn, the one message of a reply;
+// in order, each once, and not the first message of all. Nothing else in
+// the body changes; a token count and other servers get none.
+func TestLlamaCppCutPoints(t *testing.T) {
+	png := core.Block{Type: core.BlockImage, Data: []byte("\x89PNG\r\n\x1a\nfake")}
+	cut := func(b core.Block) core.Block {
+		b.CutPoint = true
+		return b
+	}
+	req := func(flagged bool, system ...string) *core.Request {
+		at := cut
+		if !flagged {
+			at = func(b core.Block) core.Block { return b }
+		}
+		return &core.Request{Model: "m", System: system, Messages: []core.Message{
+			{Role: core.RoleUser, Blocks: []core.Block{at(core.Text("fix the bug"))}},
+			{Role: core.RoleAssistant, Blocks: []core.Block{core.Text("I look."), core.ToolUse("a", "Read", nil), core.ToolUse("b", "Read", nil), core.ToolUse("c", "Shot", nil)}},
+			{Role: core.RoleUser, Blocks: []core.Block{
+				core.ToolResultBlock("a", core.TextResult("one")),
+				at(core.ToolResultBlock("b", core.TextResult("two"))),
+				{Type: core.BlockToolResult, ToolUseID: "c", Content: []core.Block{png}},
+				core.Text("a note"), at(core.Text("and the tests?")), at(png),
+			}},
+			{Role: core.RoleAssistant, Blocks: []core.Block{core.Text("They"), at(core.Text(" pass."))}},
+			{Role: core.RoleUser, Blocks: []core.Block{core.Text("good")}},
+			{Role: core.RoleAssistant, Blocks: []core.Block{core.ToolUse("d", "Shot", nil)}},
+			{Role: core.RoleUser, Blocks: []core.Block{at(core.Block{Type: core.BlockToolResult, ToolUseID: "d", Content: []core.Block{png}})}},
+		}}
+	}
+	f := newFake(t, playing(okStream))
+	body := func(typ string, req *core.Request) map[string]json.RawMessage {
+		t.Helper()
+		wantOK(t, drain(f.provider(typ, nil).Stream(context.Background(), req)))
+		var out map[string]json.RawMessage
+		if err := json.Unmarshal(f.last().Body, &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	for _, tt := range []struct {
+		system, want string
+	}{
+		// 0 the system prompt, 1 the typed message, 2 the reply, 3 to 5 the
+		// results, 6 the words and the pictures, 7 the reply, 8, 9, 10 the
+		// result, 11 its picture.
+		{"Be brief.", "[1,4,6,7,10]"},
+		{"", "[3,5,6,9]"},
+	} {
+		sent := body(TypeLlamaCpp, req(true, tt.system))
+		if got := string(sent["cache_marks"]); got != tt.want {
+			t.Errorf("with the system prompt %q, cache_marks is %s, want %s", tt.system, got, tt.want)
+		}
+		delete(sent, "cache_marks")
+		if plain := body(TypeLlamaCpp, req(false, tt.system)); !reflect.DeepEqual(sent, plain) {
+			t.Errorf("the cut points changed more of the body than cache_marks:\n%s\n--- without them ---\n%s", sent, plain)
+		}
+	}
+	if sent := body(TypeOpenAI, req(true, "Be brief.")); sent["cache_marks"] != nil {
+		t.Errorf("another server was sent cache_marks %s", sent["cache_marks"])
+	}
+
+	// A picture the server takes no more is said in words, and the cut
+	// point stands there still.
+	left := withoutImages(req(true))
+	if b := left.Messages[2].Blocks[5]; b.Type != core.BlockText || !b.CutPoint {
+		t.Errorf("the line in a picture's place is %+v, want the cut point that stood at the picture", b)
+	}
+
+	c := newFake(t, answering(200, nil, `{"input_tokens":9}`))
+	if _, err := c.provider(TypeLlamaCpp, nil).(core.TokenCounter).CountTokens(context.Background(), req(true, "Be brief.")); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(c.last().Body), "cache_marks") {
+		t.Errorf("a token count was asked with cache_marks: %s", c.last().Body)
 	}
 }

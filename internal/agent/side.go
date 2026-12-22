@@ -462,6 +462,7 @@ func (a *Agent) asideRequest(sr SideRequest, m Model, wide bool) (*core.Request,
 					swapped = slices.Clone(msgs[i].Blocks)
 				}
 				swapped[j] = core.ToolResultBlock(b.ToolUseID, core.TextResult(a.texts.AsideRunning))
+				swapped[j].CutPoint = b.CutPoint
 			}
 		}
 		if swapped != nil {

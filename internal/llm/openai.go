@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/gnosh-ai/gnosh/internal/core"
@@ -71,7 +72,14 @@ func (o *openAI) toolsOf(specs []core.ToolSpec) ([]obj, error) {
 // chatBody builds a chat-completions request body, before any extra
 // fields are merged in.
 func (o *openAI) chatBody(req *core.Request, stream bool) (obj, error) {
-	body := obj{"messages": o.messages(req)}
+	msgs, marks := o.messages(req)
+	body := obj{"messages": msgs}
+	if o.kind == TypeLlamaCpp && stream && len(marks) > 0 {
+		// The messages from which a later request may differ from this one:
+		// a server that knows the field keeps what it needs to go on from
+		// each, and any other ignores it (spec/DECISIONS.md item 483).
+		body["cache_marks"] = marks
+	}
 	if req.Model != "" {
 		body["model"] = req.Model
 	}
@@ -130,21 +138,31 @@ func (p *provider) schema(t core.ToolSpec) (json.RawMessage, error) {
 }
 
 // messages turns a request's system prompt and conversation into the
-// format's message list.
-func (o *openAI) messages(req *core.Request) []obj {
-	var out []obj
+// format's message list, and names those at which a cut point stands
+// (core.Block.CutPoint), by their places in it.
+func (o *openAI) messages(req *core.Request) (out []obj, marks []int) {
 	if sys := joinParts(req.System); sys != "" {
 		out = append(out, obj{"role": "system", "content": sys})
 	}
 	names := make(map[string]string) // tool call id -> tool name
 	for _, m := range req.Messages {
 		if m.Role == core.RoleAssistant {
+			if slices.ContainsFunc(m.Blocks, func(b core.Block) bool { return b.CutPoint }) {
+				marks = append(marks, len(out))
+			}
 			out = append(out, o.assistantMessage(m, names))
 		} else {
-			out = append(out, o.userMessages(m, names)...)
+			msgs, cuts := o.userMessages(m, names)
+			for _, k := range cuts {
+				marks = append(marks, len(out)+k)
+			}
+			out = append(out, msgs...)
 		}
 	}
-	return out
+	if len(marks) > 0 && marks[0] == 0 {
+		marks = marks[1:] // (nothing stands before the first message)
+	}
+	return out, marks
 }
 
 // joinParts joins the parts of a system prompt that hold anything, with a
@@ -204,11 +222,18 @@ func (o *openAI) assistantMessage(m core.Message, names map[string]string) obj {
 // with everything else. The format's tool messages hold text only, so the
 // images of a tool result travel in that user message, and the tool
 // message says so. The format has no mark for a result that is a failure
-// either: the result's own words have to say it.
-func (o *openAI) userMessages(m core.Message, names map[string]string) []obj {
-	var out []obj
+// either: the result's own words have to say it. It names the messages at
+// which a cut point stands: a result's own, or the user message for any
+// other block's.
+func (o *openAI) userMessages(m core.Message, names map[string]string) (out []obj, cuts []int) {
 	var fromTools, own []obj // content parts of the user message
+	words := false           // a cut point stands in the user message
 	for _, b := range m.Blocks {
+		if b.CutPoint && b.Type == core.BlockToolResult {
+			cuts = append(cuts, len(out))
+		} else if b.CutPoint {
+			words = true
+		}
 		switch b.Type {
 		case core.BlockToolResult:
 			text := core.TextOf(b.Content)
@@ -260,7 +285,10 @@ func (o *openAI) userMessages(m core.Message, names map[string]string) []obj {
 		// A turn that says nothing is still a turn.
 		out = append(out, obj{"role": "user", "content": ""})
 	}
-	return out
+	if words && out[len(out)-1]["role"] == "user" {
+		cuts = append(cuts, len(out)-1)
+	}
+	return out, cuts
 }
 
 // userContent returns the content of a user message. Text alone is sent

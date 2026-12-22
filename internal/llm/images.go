@@ -306,7 +306,9 @@ func replaceImages(bs []core.Block, with func(core.Block) (string, bool)) (out [
 		switch b.Type {
 		case core.BlockImage:
 			if text, ok := with(b); ok {
+				cut := b.CutPoint
 				b, changed = core.Text(text), true
+				b.CutPoint = cut
 			}
 		case core.BlockToolResult:
 			var c bool

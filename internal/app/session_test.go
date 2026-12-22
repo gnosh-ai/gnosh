@@ -53,8 +53,8 @@ func TestContinueAndResume(t *testing.T) {
 		t.Errorf("-c went on in session %v, want %s", got, id)
 	}
 	reqs := w.Model.Requests()
-	end := strings.Index(string(reqs[0].Body), `],"model":`)
-	if !strings.HasPrefix(string(reqs[1].Body), string(reqs[0].Body)[:end]) {
+	sent, again := unmarked(string(reqs[0].Body)), unmarked(string(reqs[1].Body))
+	if end := strings.Index(sent, `],"model":`); !strings.HasPrefix(again, sent[:end]) {
 		t.Errorf("the request of the continued session does not begin with the bytes of the first run's request")
 	}
 	users := userTexts(reqs[1])
