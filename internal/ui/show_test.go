@@ -147,7 +147,7 @@ func TestPicturesThatDoNotGo(t *testing.T) {
 	}{
 		{"none is one", nil, nil, ""},
 		{"nobody looks", &app.PictureShow{Said: "Nobody looks."}, nil, "note: Nobody looks."},
-		{"an error", nil, errors.New("no picture could be sent: chart (its file is gone)"), "note: The pictures were not sent to your machine: no picture could be sent: chart (its file is gone)."},
+		{"an error", nil, errors.New("no picture could be sent: chart (its file is gone)"), "note: Not sent to your machine: no picture could be sent: chart (its file is gone)."},
 		{"too slow", nil, fmt.Errorf("shrinking: %w", context.DeadlineExceeded), "note: The pictures took too long to make ready, so they were not sent to your machine. /show tries again."},
 	} {
 		g := newRig(t, 140, 24, text.NoColor, func(co *controls) {

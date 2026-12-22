@@ -119,7 +119,7 @@ func (s *session) pasted(name string, err error) {
 	case errors.Is(err, app.ErrClipboardFar):
 		s.flash("Over ssh, the clipboard Ctrl+V would read is on your own machine, out of gnosh's reach. Put the picture in a file here and mention it with @.")
 	case errors.Is(err, app.ErrPictureNotCame):
-		s.flash("No picture came from the machine your terminal is on. Ctrl+V over ssh takes one through gnosh ssh there (gnosh's README: \"Pictures over ssh\"); or put the picture in a file here and mention it with @.")
+		s.flash("No picture came from the machine your terminal is on. Ctrl+V over ssh takes one through gnosh ssh there (gnosh's README: \"Pictures and text over ssh\"); or put the picture in a file here and mention it with @.")
 	case errors.Is(err, context.Canceled):
 		s.flash("Stopped waiting for the picture.")
 	case errors.Is(err, app.ErrNoClipboard):

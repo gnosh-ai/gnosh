@@ -1182,6 +1182,7 @@ func (l *live) sessionFacts() *Session {
 		},
 
 		ShowsPictures: l.showsPictures,
+		ShowsText:     l.showsText,
 	}
 }
 

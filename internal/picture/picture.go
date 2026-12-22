@@ -12,7 +12,9 @@
 // program. Where gnosh runs on the person's own machine, /show opens them
 // with the same viewer. An animation (Moves) is to be seen moving: where the
 // machine's own program shows stills of it, as macOS's Preview does, it is
-// opened as a page that a browser plays (page.go, item 451).
+// opened as a page that a browser plays (page.go, item 451). Files of text
+// the agent delivered go the same way, to TextEdit on a Mac
+// (text.go, item 485).
 //
 // What comes from a far machine is not trusted. A picture is what its bytes
 // say it is, never what its name says: the file it is kept in has an ending
@@ -58,7 +60,8 @@ type Picture struct {
 	Data []byte
 }
 
-// Batch is pictures that are opened together.
+// Batch is pictures that are opened together. A batch of files of text
+// (Viewer.ShowText) has the same form, each Picture a file of text.
 type Batch struct {
 	// Front asks for them in front of the person's other windows, for one
 	// who is at this terminal now. Without it they open behind the window

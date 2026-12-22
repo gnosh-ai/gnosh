@@ -1932,6 +1932,20 @@ a refused call resting it; a running command sent to the background for his
 prompt; scheduled prompts and restarts first; the reasons in the idle line;
 nothing changed where no order stands; the tests.
 
+On 22 December 2026, of the chat on a machine at home:
+
+> when asking for a python script, it gives me a 127.0.0.1 url which i cannot access. how about it open a window with the file on my mac so i can copy paste it?
+
+Set: a file of text the agent delivered opens on the person's own machine
+(`spec/DECISIONS.md` item 485). His: a window on his Mac with the file, to
+copy from, in place of an address he cannot reach. Claude's own: the file
+sent whole through the ssh he is in, as pictures are, under a sequence of
+its own; what counts as text (UTF-8 of at most 1 MiB, nothing that hides
+itself or turns the order it is shown in); TextEdit alone (`open -e`), on
+macOS alone, and the `.txt` ending that keeps a script from running; the
+`showText` option and the line in the Deliver result; `/show` by label and
+path; the limits; the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

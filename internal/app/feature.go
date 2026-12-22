@@ -422,6 +422,9 @@ type Session struct {
 	// there (spec/DECISIONS.md item 448): they came over ssh, and the
 	// showPictures option is on. Nil for a sub-agent.
 	ShowsPictures func() bool
+	// ShowsText reports the same of a file of text, which opens in TextEdit
+	// on their Mac (item 485), by the showText option.
+	ShowsText func() bool
 
 	// Status sets a named fact for the front end's status line: "frame",
 	// the frame the session is in; "goal", the goal it works towards. An

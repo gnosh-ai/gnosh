@@ -364,28 +364,38 @@ func TestNewViewer(t *testing.T) {
 			if got = v.Dir; got != filepath.FromSlash(c.dir) {
 				t.Errorf("%s: the folder is %s, want %q", c.what, got, c.dir)
 			}
+			if want := filepath.Join(filepath.Dir(v.Dir), "text"); v.TextDir != want || (v.OpenText != nil) != (c.goos == "darwin") {
+				t.Errorf("%s: the folder of text is %s, want %s (opens text: %v)", c.what, v.TextDir, want, v.OpenText != nil)
+			}
 		} else if c.dir != "" {
 			t.Errorf("%s: no viewer", c.what)
 		}
 	}
-	open := func(goos string, front bool, files ...string) string {
+	open := func(goos string, text, front bool, files ...string) string {
 		t.Helper()
 		_ = os.Remove(log)
 		v := NewViewer(goos, env("DISPLAY=:0"), look, nil)
 		if v.Stills != (goos == "darwin") {
 			t.Errorf("on %s the program that opens pictures shows an animation as stills: %v", goos, v.Stills)
 		}
-		if err := v.Open(context.Background(), files, front); err != nil {
+		opener := v.Open
+		if text {
+			opener = v.OpenText
+		}
+		if err := opener(context.Background(), files, front); err != nil {
 			t.Fatal(err)
 		}
 		b, _ := os.ReadFile(log)
 		return string(b)
 	}
 	for _, c := range []struct{ got, want string }{
-		{open("darwin", true, "/p/a 1.png", "/p/b.jpg"), "open /p/a 1.png\nopen /p/b.jpg\n"},
-		{open("darwin", false, "/p/a.png"), "open -g\nopen /p/a.png\n"},
-		{open("linux", true, "/p/a.png"), "xdg-open /p/a.png\n"},
-		{open("linux", false, "/p/a.png", "/p/b.png"), "xdg-open /p\n"},
+		{open("darwin", false, true, "/p/a 1.png", "/p/b.jpg"), "open /p/a 1.png\nopen /p/b.jpg\n"},
+		{open("darwin", false, false, "/p/a.png"), "open -g\nopen /p/a.png\n"},
+		{open("linux", false, true, "/p/a.png"), "xdg-open /p/a.png\n"},
+		{open("linux", false, false, "/p/a.png", "/p/b.png"), "xdg-open /p\n"},
+		// Files of text, in TextEdit; elsewhere none.
+		{open("darwin", true, true, "/p/fetch.py.txt", "/p/b.txt"), "open -e\nopen /p/fetch.py.txt\nopen /p/b.txt\n"},
+		{open("darwin", true, false, "/p/a.txt"), "open -g\nopen -e\nopen /p/a.txt\n"},
 	} {
 		if c.got != c.want {
 			t.Errorf("run as %q, want %q", c.got, c.want)

@@ -10,10 +10,11 @@ import (
 )
 
 // This file is the pictures of the session on their way to the person's own
-// screen (spec/DECISIONS.md item 448). Over ssh the session makes them ready
-// as what is to be written to the terminal, for gnosh ssh on the person's
-// machine to open: as a turn of theirs ends that delivered some, and for
-// /show. The interface decides when they go, and writes them.
+// screen (spec/DECISIONS.md item 448), and its files of text (item 485). Over
+// ssh the session makes them ready as what is to be written to the terminal,
+// for gnosh ssh on the person's machine to open: as a turn of theirs ends
+// that delivered some, and for /show. The interface decides when they go,
+// and writes them.
 
 // turnShower is a session that makes the pictures a turn delivered ready to
 // be sent (app's controls.ShowTurn).
@@ -64,7 +65,7 @@ func (s *session) showTurn(res agent.TurnResult) {
 			case errors.Is(err, context.DeadlineExceeded):
 				s.say("The pictures took too long to make ready, so they were not sent to your machine. /show tries again.")
 			case err != nil:
-				s.say("The pictures were not sent to your machine: " + err.Error() + ".")
+				s.say("Not sent to your machine: " + err.Error() + ".")
 			case show != nil:
 				s.sendShow(show)
 			}
@@ -98,7 +99,7 @@ func (s *session) nextShow() {
 		show.Pieces = show.Pieces[1:]
 		if err := s.host.request(piece); err != nil {
 			s.shows = nil
-			s.notice(agent.LevelWarning, "The pictures were not sent to your machine: "+err.Error())
+			s.notice(agent.LevelWarning, "Not sent to your machine: "+err.Error())
 			return
 		}
 		s.host.spawn(func() func() { return s.nextShow })

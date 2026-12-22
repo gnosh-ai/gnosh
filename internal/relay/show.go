@@ -28,28 +28,36 @@ import (
 // put words there. It is held to that: what is no picture by its bytes is
 // not opened, a file is named and given its ending here, and no more are
 // opened in a minute than a person could have asked for.
+//
+// Files of text the agent delivered come the same way under a sequence of
+// their own (term.TextShow, item 485), in pieces joined alike, and open with
+// TextEdit (picture.Viewer.ShowText), held alike: what
+// is no text is not opened, and each opens as a file of text alone.
 
 // maxPiece is the longest body of a piece, after showBody: the batch's
 // name, two numbers of at most six digits, and the base64.
 const maxPiece = nameLen + 1 + 6 + 1 + 6 + 1 + term.PictureShowChunk
 
 // pieceBytes is what a piece carries, the last one aside, and mostPieces
-// how many the largest batch comes in.
+// how many the largest batch comes in; mostTextPieces, the largest batch of
+// files of text.
 const (
-	pieceBytes = term.PictureShowChunk / 4 * 3
-	mostPieces = picture.MostPayload/pieceBytes + 1
+	pieceBytes     = term.PictureShowChunk / 4 * 3
+	mostPieces     = picture.MostPayload/pieceBytes + 1
+	mostTextPieces = picture.MostTextPayload/pieceBytes + 1
 )
 
 // readPiece reads a piece's body: name ; number ; count ; base64. ok is
-// false for one gnosh would not have written.
-func readPiece(body []byte) (name string, i, n int, data []byte, ok bool) {
+// false for one gnosh would not have written, and for one of a batch of more
+// than most pieces.
+func readPiece(body []byte, most int) (name string, i, n int, data []byte, ok bool) {
 	f := bytes.SplitN(body, []byte(";"), 4)
 	if len(f) != 4 || !goodName(string(f[0])) {
 		return "", 0, 0, nil, false
 	}
 	i, err1 := strconv.Atoi(string(f[1]))
 	n, err2 := strconv.Atoi(string(f[2]))
-	if err1 != nil || err2 != nil || i < 1 || i > n || n > mostPieces {
+	if err1 != nil || err2 != nil || i < 1 || i > n || n > most {
 		return "", 0, 0, nil, false
 	}
 	data, err := base64.StdEncoding.DecodeString(string(f[3]))
@@ -67,7 +75,10 @@ const pieceWait = 30 * time.Second
 // batch is joined at a time: a first piece begins one, whatever was under
 // way, and a piece that is not the next of it drops it.
 type joiner struct {
-	now  func() time.Time
+	now func() time.Time
+	// most is how many pieces a batch may come in: mostPieces when it is 0,
+	// mostTextPieces for files of text.
+	most int
 	name string
 	n    int // how many pieces it has
 	next int // the number of the one to come, or 0 when none is under way
@@ -78,7 +89,11 @@ type joiner struct {
 // add takes a piece's body, and returns the batch when the piece made it
 // whole.
 func (j *joiner) add(body []byte) (whole []byte) {
-	name, i, n, data, ok := readPiece(body)
+	most := j.most
+	if most == 0 {
+		most = mostPieces
+	}
+	name, i, n, data, ok := readPiece(body, most)
 	now := j.now()
 	if !ok || i > 1 && (j.next != i || name != j.name || n != j.n || now.Sub(j.last) > pieceWait) {
 		j.drop()
@@ -101,11 +116,14 @@ func (j *joiner) add(body []byte) (whole []byte) {
 func (j *joiner) drop() { j.name, j.n, j.next, j.data = "", 0, 0, nil }
 
 // What is opened in a minute, and how many batches wait for the one that
-// is being opened: more is let go, and the person told once a minute.
+// is being opened: more is let go, and the person told once a minute. A
+// window of text is opened for each file, so fewer of them go.
 const (
-	mostShownAMinute   = 60
-	mostBatchesAMinute = 15
-	mostWaiting        = 3
+	mostShownAMinute       = 60
+	mostBatchesAMinute     = 15
+	mostTextsAMinute       = 20
+	mostTextBatchesAMinute = 10
+	mostWaiting            = 3
 )
 
 // shower opens what the far side sends, a batch at a time, away from the
@@ -114,6 +132,7 @@ type shower struct {
 	show   func(ctx context.Context, b picture.Batch) ([]string, error)
 	notify func(text string)
 	host   string
+	w      words
 	now    func() time.Time
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -134,10 +153,28 @@ type opening struct {
 	n  int
 }
 
-// newShower is a shower of what host sends.
-func newShower(o Options, host string) *shower {
+// words are what a shower calls what it opens, as it tells the person, how
+// it names one, and how many it opens in a minute, in how many batches.
+type words struct {
+	one, many        string
+	name             func(string) string
+	aMinute, batches int
+}
+
+var (
+	pictureWords = words{"picture", "pictures", picture.ShownName, mostShownAMinute, mostBatchesAMinute}
+	textWords    = words{"text file", "text files", picture.TextName, mostTextsAMinute, mostTextBatchesAMinute}
+)
+
+// newShower is a shower of the pictures host sends, or of its files of text
+// where text says so.
+func newShower(o Options, host string, text bool) *shower {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &shower{show: o.Show, notify: o.notify, host: host, now: time.Now, ctx: ctx, cancel: cancel}
+	s := &shower{show: o.Show, notify: o.notify, host: host, w: pictureWords, now: time.Now, ctx: ctx, cancel: cancel}
+	if text {
+		s.show, s.w = o.ShowText, textWords
+	}
+	return s
 }
 
 // offer hands the shower a whole batch.
@@ -181,7 +218,7 @@ func (s *shower) run(done chan struct{}) {
 func (s *shower) open(batch []byte) {
 	b, err := picture.Decode(batch)
 	if err != nil {
-		s.notify("The pictures " + s.host + " sent were not opened: " + err.Error() + ".")
+		s.notify("The " + s.w.many + " " + s.host + " sent were not opened: " + err.Error() + ".")
 		return
 	}
 	if !s.allowed(len(b.Pictures)) {
@@ -191,28 +228,28 @@ func (s *shower) open(batch []byte) {
 	defer cancel()
 	files, err := s.show(ctx, b)
 	if err != nil {
-		s.notify("Not every picture " + s.host + " sent was opened: " + err.Error() + ".")
+		s.notify("Not every " + s.w.one + " " + s.host + " sent was opened: " + err.Error() + ".")
 		return
 	}
 	if !b.Front {
-		what := "a picture, which is"
+		what := "a " + s.w.one + ", which is"
 		if len(files) > 1 {
-			what = fmt.Sprintf("%d pictures, which are", len(files))
+			what = fmt.Sprintf("%d %s, which are", len(files), s.w.many)
 		}
-		s.notify(s.host + " sent " + what + " open behind this window: " + named(b.Pictures) + ".")
+		s.notify(s.host + " sent " + what + " open behind this window: " + named(b.Pictures, s.w.name) + ".")
 	}
 }
 
 // showWait bounds the opening of one batch.
 const showWait = 30 * time.Second
 
-// named is the pictures' names for a notice, the first few of them. They
-// are the far side's words.
-func named(pictures []picture.Picture) string {
+// named is the names of what a batch holds, for a notice, the first few of
+// them, each as name gives it. They are the far side's words.
+func named(pictures []picture.Picture, name func(string) string) string {
 	const most = 4
 	var names []string
 	for _, p := range pictures[:min(len(pictures), most)] {
-		names = append(names, picture.ShownName(p.Name))
+		names = append(names, name(p.Name))
 	}
 	s := strings.Join(names, ", ")
 	if more := len(pictures) - most; more > 0 {
@@ -235,7 +272,7 @@ func (s *shower) allowed(n int) bool {
 			sum += o.n
 		}
 	}
-	if sum > mostShownAMinute || len(lately) >= mostBatchesAMinute {
+	if sum > s.w.aMinute || len(lately) >= s.w.batches {
 		s.opened = lately
 		s.tooMany()
 		return false
@@ -244,12 +281,12 @@ func (s *shower) allowed(n int) bool {
 	return true
 }
 
-// tooMany tells the person, once a minute at most, that pictures were let
-// go. It is called with mu held.
+// tooMany tells the person, once a minute at most, that some were let go.
+// It is called with mu held.
 func (s *shower) tooMany() {
 	if now := s.now(); s.told.IsZero() || now.Sub(s.told) >= time.Minute {
 		s.told = now
-		go s.notify(s.host + " sends more pictures than gnosh ssh opens in a minute, so some were left out. /show there sends them again.")
+		go s.notify(s.host + " sends more " + s.w.many + " than gnosh ssh opens in a minute, so some were left out. /show there sends them again.")
 	}
 }
 

@@ -52,17 +52,27 @@ func relay(path string, o Options) (int, syscall.Signal) {
 		sd = newSender(func(ctx context.Context, name string) { sendPicture(ctx, o, host, send, name) })
 		f.asked = sd.offer
 	}
-	// The pictures it sends are opened on this machine (show.go).
-	var sh *shower
+	// The pictures it sends are opened on this machine (show.go), and its
+	// files of text in TextEdit.
+	if host == "" {
+		host = "the far side"
+	}
+	var sh, st *shower
 	if o.Show != nil {
-		if host == "" {
-			host = "the far side"
-		}
-		sh = newShower(o, host)
+		sh = newShower(o, host, false)
 		jn := joiner{now: time.Now}
 		f.shown = func(piece []byte) {
 			if batch := jn.add(piece); batch != nil {
 				sh.offer(batch)
+			}
+		}
+	}
+	if o.ShowText != nil {
+		st = newShower(o, host, true)
+		jt := joiner{now: time.Now, most: mostTextPieces}
+		f.texts = func(piece []byte) {
+			if batch := jt.add(piece); batch != nil {
+				st.offer(batch)
 			}
 		}
 	}
@@ -89,6 +99,9 @@ func relay(path string, o Options) (int, syscall.Signal) {
 	}
 	if sh != nil {
 		sh.finish(copyWait)
+	}
+	if st != nil {
+		st.finish(copyWait)
 	}
 	return code, sig
 }

@@ -221,7 +221,22 @@ const PictureShowChunk = 4096
 // nothing: what else is written between two of them does no harm. id is the
 // batch's nonce, 32 lower-case hexadecimal digits, by which gnosh ssh tells
 // its pieces from another's.
-func PictureShow(id string, batch []byte) []string {
+func PictureShow(id string, batch []byte) []string { return showPieces(PictureShowBody, id, batch) }
+
+// TextShowBody is what the bodies of gnosh's OSC begin with that carry files
+// of text to the machine the person's terminal is on, for gnosh ssh there to
+// open them in TextEdit (spec/DECISIONS.md item 485). The pieces
+// are PictureShow's; the batch holds files of text. A gnosh ssh older than
+// that passes them over, as a terminal passes over an OSC it does not know.
+const TextShowBody = "46674;text;"
+
+// TextShow is a batch of files of text (picture.Batch.Encode) as the
+// sequences that take it through the terminal, as PictureShow's take
+// pictures.
+func TextShow(id string, batch []byte) []string { return showPieces(TextShowBody, id, batch) }
+
+// showPieces is a batch as the sequences whose bodies begin with body.
+func showPieces(body, id string, batch []byte) []string {
 	const size = PictureShowChunk / 4 * 3
 	id = stripControls(id)
 	n := (len(batch) + size - 1) / size
@@ -229,7 +244,7 @@ func PictureShow(id string, batch []byte) []string {
 	for i := 1; i <= n; i++ {
 		piece := batch[:min(size, len(batch))]
 		batch = batch[len(piece):]
-		seqs = append(seqs, "\x1b]"+PictureShowBody+id+";"+strconv.Itoa(i)+";"+strconv.Itoa(n)+";"+base64.StdEncoding.EncodeToString(piece)+"\x1b\\")
+		seqs = append(seqs, "\x1b]"+body+id+";"+strconv.Itoa(i)+";"+strconv.Itoa(n)+";"+base64.StdEncoding.EncodeToString(piece)+"\x1b\\")
 	}
 	return seqs
 }

@@ -17,16 +17,20 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/clipboard"
 )
 
-// Viewer opens pictures on this machine. Each batch is kept in a folder of
-// its own, which the person alone may read, for a day: the program that
-// shows a picture reads its file when it likes, and the person may want to
-// keep one.
+// Viewer opens pictures on this machine, and files of text (ShowText). Each
+// batch is kept in a folder of its own, which the person alone may read, for
+// a day: the program that shows a picture reads its file when it likes, and
+// the person may want to keep one.
 type Viewer struct {
-	// Dir is the folder the batches' folders are made in.
-	Dir string
+	// Dir is the folder the batches' folders are made in, and TextDir the
+	// one those of files of text are.
+	Dir, TextDir string
 	// Open opens files, which lie in one folder, together: in front of
 	// the person's windows, or behind them.
 	Open func(ctx context.Context, files []string, front bool) error
+	// OpenText opens files of text as Open opens pictures, in TextEdit; nil
+	// where the machine has no such way (on macOS alone it has: text.go).
+	OpenText func(ctx context.Context, files []string, front bool) error
 	// Stills says that the program Open starts shows an animation as stills,
 	// as macOS's Preview does. A batch with one in it is then opened as a
 	// page of its pictures, for the person's browser to play (page.go).
@@ -56,7 +60,7 @@ func NewViewer(goos string, getenv func(string) string, look func(string) (strin
 	if dir == "" {
 		return nil
 	}
-	v := &Viewer{Dir: filepath.Join(dir, "gnosh", "pictures")}
+	v := &Viewer{Dir: filepath.Join(dir, "gnosh", "pictures"), TextDir: filepath.Join(dir, "gnosh", "text")}
 	switch goos {
 	case "darwin":
 		open, err := look("open")
@@ -64,16 +68,22 @@ func NewViewer(goos string, getenv func(string) string, look func(string) (strin
 			return nil
 		}
 		v.Stills = true
-		v.Open = func(ctx context.Context, files []string, front bool) error {
-			// (All in one go: Preview shows files it is handed together
-			// in one window. They are whole paths, which begin with a
-			// slash, so none is read as an option.)
-			args := files
-			if !front {
-				args = append([]string{"-g"}, files...)
+		opener := func(flags ...string) func(ctx context.Context, files []string, front bool) error {
+			return func(ctx context.Context, files []string, front bool) error {
+				// (All in one go: Preview shows files it is handed
+				// together in one window. They are whole paths, which
+				// begin with a slash, so none is read as an option.)
+				args := flags
+				if !front {
+					args = append([]string{"-g"}, args...)
+				}
+				return start(ctx, env, open, append(args, files...)...)
 			}
-			return start(ctx, env, open, args...)
 		}
+		v.Open = opener()
+		// (-e: TextEdit, which shows a file that ends in .txt as plain
+		// text, whatever else the person has for text: text.go.)
+		v.OpenText = opener("-e")
 	case "windows", "plan9", "js", "wasip1":
 		return nil
 	default:
@@ -94,6 +104,8 @@ func NewViewer(goos string, getenv func(string) string, look func(string) (strin
 			}
 			return start(ctx, env, open, what)
 		}
+		// (No files of text: xdg-open may choose the program by what a file
+		// holds, so that a page kept as a .txt opens in a browser.)
 	}
 	return v
 }
@@ -250,8 +262,11 @@ func writeNew(path string, data []byte) error {
 }
 
 // sweep takes away the folders of batches kept longer than a day.
-func (v *Viewer) sweep(now time.Time) {
-	entries, err := os.ReadDir(v.Dir)
+func (v *Viewer) sweep(now time.Time) { sweepDir(v.Dir, now) }
+
+// sweepDir takes away the folders in dir of batches kept longer than a day.
+func sweepDir(dir string, now time.Time) {
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return
 	}
@@ -261,7 +276,7 @@ func (v *Viewer) sweep(now time.Time) {
 		}
 		at, err := time.Parse(stampForm, e.Name()[:len(stampForm)])
 		if err == nil && now.Sub(at) > kept {
-			_ = os.RemoveAll(filepath.Join(v.Dir, e.Name()))
+			_ = os.RemoveAll(filepath.Join(dir, e.Name()))
 		}
 	}
 }
@@ -274,6 +289,22 @@ const mostShown = 60
 // astray by is left out. A name's own picture ending goes too: the file
 // gets the one that is true.
 func fileName(name string) string {
+	s := cleanName(name)
+	for _, e := range []string{".png", ".jpg", ".jpeg", ".gif", ".webp"} {
+		if len(s) > len(e) && strings.EqualFold(s[len(s)-len(e):], e) {
+			s = s[:len(s)-len(e)]
+			break
+		}
+	}
+	if s = trimName(s); s == "" {
+		return "picture"
+	}
+	return s
+}
+
+// cleanName is a name less what a path, a shell or a person's eye could be
+// led astray by, its blanks made one.
+func cleanName(name string) string {
 	var b strings.Builder
 	for _, r := range name {
 		switch {
@@ -289,23 +320,18 @@ func fileName(name string) string {
 			b.WriteRune(r)
 		}
 	}
-	s := strings.Join(strings.Fields(b.String()), " ")
-	for _, e := range []string{".png", ".jpg", ".jpeg", ".gif", ".webp"} {
-		if len(s) > len(e) && strings.EqualFold(s[len(s)-len(e):], e) {
-			s = s[:len(s)-len(e)]
-			break
-		}
-	}
+	return strings.Join(strings.Fields(b.String()), " ")
+}
+
+// trimName cuts a cleaned name to mostShown characters, and takes off the
+// ends a file's name may not begin or end with.
+func trimName(s string) string {
 	if r := []rune(s); len(r) > mostShown {
 		s = string(r[:mostShown])
 	}
 	// (A file that begins with a dot is hidden, and one that begins with a
 	// dash reads as an option.)
-	s = strings.Trim(s, " .-")
-	if s == "" {
-		return "picture"
-	}
-	return s
+	return strings.Trim(s, " .-")
 }
 
 // ShownName is a picture's name as a sentence may hold it: as its file is

@@ -39,3 +39,22 @@ func TestPictureShow(t *testing.T) {
 		t.Errorf("nothing is sent as %q", seqs)
 	}
 }
+
+// Files of text go in the same pieces, under a body of their own, which a
+// gnosh ssh that knows only pictures does not take for theirs.
+func TestTextShow(t *testing.T) {
+	id := strings.Repeat("e5", 16)
+	batch := []byte(strings.Repeat("print('hi')\n", 700))
+	seqs, pics := TextShow(id, batch), PictureShow(id, batch)
+	if len(seqs) != len(pics) || len(seqs) < 2 {
+		t.Fatalf("%d pieces of text, %d of pictures", len(seqs), len(pics))
+	}
+	for i, s := range seqs {
+		if want := strings.Replace(pics[i], "\x1b]"+PictureShowBody, "\x1b]"+TextShowBody, 1); s != want {
+			t.Fatalf("piece %d is %.80q", i+1, s)
+		}
+	}
+	if strings.HasPrefix(TextShowBody, PictureShowBody) || strings.HasPrefix(TextShowBody, PictureAskBody) {
+		t.Error("a body of text begins as one of pictures")
+	}
+}

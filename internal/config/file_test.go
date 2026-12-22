@@ -346,6 +346,7 @@ func TestOptions(t *testing.T) {
     "webSearchUrl": "http://127.0.0.1:8888",
     "deliverablesServer": "127.0.0.1:8123",
     "showPictures": false,
+    "showText": false,
     "debug": true,
     "sidePanel": true,
     "autoSidePanel": false,
@@ -425,6 +426,7 @@ func TestOptions(t *testing.T) {
 	check("webSearchUrl", o.WebSearchURL.V, "http://127.0.0.1:8888")
 	check("deliverablesServer", o.DeliverablesServer, Value[string]{V: "127.0.0.1:8123", Set: true, Origin: at("deliverablesServer")})
 	check("showPictures", o.ShowPictures.V, false)
+	check("showText", o.ShowText.V, false)
 	check("debug", o.Debug.V, true)
 	check("sidePanel", o.SidePanel.V, true)
 	check("autoSidePanel", o.AutoSidePanel.V, false)

@@ -233,6 +233,9 @@
 //	                           terminal is on, where gnosh ssh opens them
 //	                           (true; /show sends them either way; not from
 //	                           a project's file)
+//	  showText                 the same for the files of text it delivered,
+//	                           which open in TextEdit on a Mac
+//	                           (true; not from a project's file)
 //	  debug                    write more to the log
 //	  sidePanel                start with the side panel on (/panel)
 //	  autoSidePanel            in tmux, open gnosh's bar by itself as the

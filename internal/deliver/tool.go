@@ -502,16 +502,20 @@ func (j *join) fromHost(ctx context.Context, req request, before app.Deliverable
 }
 
 // opens adds to the result of a delivery that the file, which is at path on
-// this machine, opens on the person's own when it is a picture and that is
-// so: they came over ssh, and gnosh sends it there as the turn ends
-// (app.Session.ShowsPictures). The front end is told with the result, so that
-// the entry can say how to see it at once.
+// this machine, opens on the person's own when it is a picture or a file of
+// text and that is so: they came over ssh, and gnosh sends it there as the
+// turn ends (app.Session.ShowsPictures, ShowsText). The front end is told
+// with the result, so that the entry can say how to see it at once.
 func (j *join) opens(res core.ToolResult, path string) core.ToolResult {
-	if j.s.ShowsPictures == nil || !app.PictureFile(path) || !j.s.ShowsPictures() {
+	// (recorded writes one block of text.)
+	switch {
+	case j.s.ShowsPictures != nil && app.PictureFile(path) && j.s.ShowsPictures():
+		res.Content[0].Text += "\nIt is a picture, so it is also sent to the user's own machine when this turn ends, if they began it, and opens there; /show sends it at once, or again."
+	case j.s.ShowsText != nil && app.TextFile(path) && j.s.ShowsText():
+		res.Content[0].Text += "\nIt is text, so it is also sent to the user's own machine when this turn ends, if they began it, and opens there in their text editor; /show sends it at once, or again."
+	default:
 		return res
 	}
-	// (recorded writes one block of text.)
-	res.Content[0].Text += "\nIt is a picture, so it is also sent to the user's own machine when this turn ends, if they began it, and opens there; /show sends it at once, or again."
 	res.Meta[app.MetaOpens] = true
 	return res
 }

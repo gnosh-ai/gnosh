@@ -20,14 +20,16 @@ const (
 	stOSCEsc        // in such a body, after ESC: ESC \ ends it
 )
 
-// copyBody, askBody and showBody are how the bodies the scanner looks for
-// begin: a clipboard write (OSC 52); gnosh's request for a picture (its own
-// OSC, term.PictureOSC), whose name follows; and a piece of the pictures
-// gnosh sends to be opened here (the same OSC, show.go).
+// copyBody, askBody, showBody and textBody are how the bodies the scanner
+// looks for begin: a clipboard write (OSC 52); gnosh's request for a picture
+// (its own OSC, term.PictureOSC), whose name follows; a piece of the
+// pictures gnosh sends to be opened here (the same OSC, show.go); and one of
+// the files of text it sends (item 485).
 var (
 	copyBody = []byte("52;")
 	askBody  = []byte(term.PictureAskBody)
 	showBody = []byte(term.PictureShowBody)
+	textBody = []byte(term.TextShowBody)
 )
 
 // nameLen is how long a request's name is: 32 hexadecimal digits.
@@ -44,6 +46,9 @@ type finds struct {
 	// shown gets each piece of pictures to be opened here: its body, less
 	// showBody. It is the scanner's to use again once shown has returned.
 	shown func(piece []byte)
+	// texts gets each piece of files of text to be opened here, as shown
+	// gets those of pictures.
+	texts func(piece []byte)
 }
 
 // scanner finds the clipboard writes in what the far side sends: OSC 52,
@@ -53,9 +58,10 @@ type finds struct {
 // 8-bit forms of the sequence, whose bytes are also parts of UTF-8
 // characters. It finds gnosh's requests for a picture too (Ctrl+V over
 // ssh, spec/DECISIONS.md item 444): ESC ] 46674 ; picture ; name, ended
-// the same way, the name 32 lower-case hexadecimal digits; and the pieces
-// of the pictures gnosh sends to be opened here (item 448): ESC ] 46674 ;
-// show ; and what show.go reads.
+// the same way, the name 32 lower-case hexadecimal digits; the pieces of
+// the pictures gnosh sends to be opened here (item 448): ESC ] 46674 ;
+// show ; and what show.go reads; and those of its files of text (item 485),
+// ESC ] 46674 ; text ; and the same.
 type scanner struct {
 	st   int
 	body []byte
@@ -110,13 +116,15 @@ func (s *scanner) wanted() bool {
 	switch {
 	case n > maxCopy:
 		return false
-	case n <= max(len(askBody), len(showBody)) && !bytes.HasPrefix(s.body, copyBody):
+	case n <= max(len(askBody), len(showBody), len(textBody)) && !bytes.HasPrefix(s.body, copyBody):
 		// Not told apart yet, or only just.
-		return begins(s.body, copyBody) || begins(s.body, askBody) || begins(s.body, showBody)
+		return begins(s.body, copyBody) || begins(s.body, askBody) || begins(s.body, showBody) || begins(s.body, textBody)
 	case bytes.HasPrefix(s.body, askBody):
 		return n <= len(askBody)+nameLen
 	case bytes.HasPrefix(s.body, showBody):
 		return n <= len(showBody)+maxPiece
+	case bytes.HasPrefix(s.body, textBody):
+		return n <= len(textBody)+maxPiece
 	}
 	return true // (a clipboard write: what else began is skipped by now)
 }
@@ -149,7 +157,7 @@ const keptRoom = 64 << 10
 
 // end takes the end of a body, and hands f what it was: a clipboard write
 // with text in it, a request for a picture with a good name, or a piece of
-// pictures to be opened.
+// pictures or of files of text to be opened.
 func (s *scanner) end(f finds) {
 	s.st = stGround
 	defer func() {
@@ -169,6 +177,12 @@ func (s *scanner) end(f finds) {
 	if piece, ok := bytes.CutPrefix(s.body, showBody); ok {
 		if f.shown != nil {
 			f.shown(piece)
+		}
+		return
+	}
+	if piece, ok := bytes.CutPrefix(s.body, textBody); ok {
+		if f.texts != nil {
+			f.texts(piece)
 		}
 		return
 	}

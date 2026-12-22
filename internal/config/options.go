@@ -148,6 +148,10 @@ type Options struct {
 	// ssh, where gnosh ssh opens them (spec/DECISIONS.md item 448). /show
 	// sends them either way.
 	ShowPictures Value[bool]
+	// ShowText sends the files of text the agent delivered in a turn of the
+	// person's so, where gnosh ssh on a Mac opens them in TextEdit
+	// (spec/DECISIONS.md item 485). /show sends them either way.
+	ShowText Value[bool]
 
 	// Debug writes more to the log.
 	Debug Value[bool]
@@ -251,6 +255,7 @@ func defaultOptions() Options {
 	o.MemoryText.V = "lean"
 	o.DeliverablesServer.V = DefaultDeliverablesServer
 	o.ShowPictures.V = true
+	o.ShowText.V = true
 	o.AutoSidePanel.V = true
 	o.ProjectDataDir.V = ".gnosh"
 	return o
@@ -482,6 +487,10 @@ var optionDefs = []optionDef{
 		what: "over ssh, send the pictures a turn of yours delivered to the machine your terminal is on as it ends, where gnosh ssh opens them; false leaves that to /show; not from a project's file",
 		from: fromPlain, ownOnly: true,
 		truth: func(o *Options) *Value[bool] { return &o.ShowPictures }},
+	{key: "showText", kind: oBool, def: "true",
+		what: "over ssh, send the files of text a turn of yours delivered to the machine your terminal is on as it ends, where gnosh ssh on a Mac opens them in TextEdit; false leaves that to /show; not from a project's file",
+		from: fromPlain, ownOnly: true,
+		truth: func(o *Options) *Value[bool] { return &o.ShowText }},
 
 	// gnosh itself.
 	{key: "debug", kind: oBool, def: "false",

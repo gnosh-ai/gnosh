@@ -202,9 +202,10 @@ const (
 	// MetaReplaced holds true when the call delivered a version in the
 	// place of one delivered before.
 	MetaReplaced = "replaced"
-	// MetaOpens holds true when what the call delivered is a picture that
-	// is sent to the person's own machine as the turn ends, to be opened
-	// there (Session.ShowsPictures); /show sends it at any time.
+	// MetaOpens holds true when what the call delivered is a picture or a
+	// file of text that is sent to the person's own machine as the turn
+	// ends, to be opened there (Session.ShowsPictures, ShowsText); /show
+	// sends it at any time.
 	MetaOpens = "opens"
 )
 

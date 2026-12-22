@@ -29,9 +29,10 @@
 //
 // It opens pictures too (spec/DECISIONS.md item 448): those gnosh on the far
 // side sends in the same way, through the ssh the person is in, which are
-// kept here for a day and opened with this machine's own program (show.go).
-// Nothing goes back for them. The far side can put pictures on the person's
-// screen so, and nothing but pictures.
+// kept here for a day and opened with this machine's own program (show.go);
+// and files of text, in TextEdit on a Mac (item 485). Nothing
+// goes back for them. The far side can put pictures and text on the
+// person's screen so, and nothing else.
 package relay
 
 import (
@@ -69,9 +70,10 @@ type Options struct {
 	Notify  func(text string)
 	// Show opens pictures the far side sends on this machine (show.go), and
 	// returns the files they are kept in; nil where there is no desktop to
-	// open them on. When Copy, Picture and Show are all nil, ssh runs with
-	// nothing in between.
-	Show func(ctx context.Context, b picture.Batch) ([]string, error)
+	// open them on. ShowText opens the files of text it sends so, in
+	// TextEdit, and is nil but on macOS. When Copy, Picture, Show and
+	// ShowText are all nil, ssh runs with nothing in between.
+	Show, ShowText func(ctx context.Context, b picture.Batch) ([]string, error)
 	// Incoming is the folder on the far side a picture is written to, as
 	// its shell reads it; empty is $HOME/.gnosh/incoming, where gnosh
 	// there waits for it.
@@ -103,8 +105,11 @@ func Main(args []string) int {
 	}
 	if v := picture.NewViewer(runtime.GOOS, os.Getenv, exec.LookPath, nil); v != nil {
 		o.Show = v.Show
+		if v.OpenText != nil {
+			o.ShowText = v.ShowText
+		}
 	}
-	if o.Picture != nil || o.Show != nil {
+	if o.Picture != nil || o.Show != nil || o.ShowText != nil {
 		o.Notify = notifier(runtime.GOOS, exec.LookPath)
 	}
 	code, sig := run(o)
@@ -129,7 +134,7 @@ func run(o Options) (int, syscall.Signal) {
 		fmt.Fprintf(o.Err, "gnosh ssh: %v\n", err)
 		return 127, 0
 	}
-	if o.Copy == nil && o.Picture == nil && o.Show == nil || !term.IsTerminal(o.In) || !term.IsTerminal(o.Out) || forks(o.Args) {
+	if o.Copy == nil && o.Picture == nil && o.Show == nil && o.ShowText == nil || !term.IsTerminal(o.In) || !term.IsTerminal(o.Out) || forks(o.Args) {
 		return plain(path, o)
 	}
 	return relay(path, o)

@@ -204,8 +204,9 @@ Built:
   Notification hooks with the type `push_notification`).
 - **Deliverables:** the `Deliver` tool, by which the model names what was
   asked for, `/deliverables`, and each delivered file served at an address
-  on this machine. Pictures open on your own screen, over ssh too
-  ("Pictures over ssh" below), and `/show` opens them again.
+  on this machine. Pictures open on your own screen, over ssh too, and
+  files of text in TextEdit on a Mac ("Pictures and text over ssh"
+  below); `/show` opens them again.
 - **`/review` (also `/code-review`), `/security-review` and `/simplify`**,
   as Claude Code's: the model reviews the changes since the branch left the
   default branch, committed or not, for bugs or for ways in, and changes no
@@ -595,10 +596,11 @@ gnosh's. Only what it writes passes through gnosh. Anything shown on the
 far side can write the clipboard, as in terminals that take OSC 52
 themselves; it is read only for a picture gnosh there asks for (below).
 
-## Pictures over ssh
+## Pictures and text over ssh
 
 Pictures go both ways between gnosh on a far machine and your own, through
-the ssh you are in and `gnosh ssh` (above) on your side of it.
+the ssh you are in and `gnosh ssh` (above) on your side of it, and files of
+text come to you the same way.
 
 **To you.** A terminal may draw no pictures (Apple's Terminal does not), and
 you cannot open a file of the far machine. So when a turn of yours ends that
@@ -633,6 +635,21 @@ What runs on the far side can put pictures on your screen this way, as it can
 put words in your terminal, and nothing else; it is not told whether they
 were opened. Where you do not want that of a machine, reach it with plain ssh
 (`command ssh`), which leaves the clipboard alone too.
+
+**Text to you.** A file of text that a turn of yours delivered, a script or a
+note, comes the same way, whole, and opens in TextEdit on macOS, to be read
+and copied: its address on the far machine wants a forwarded port, which may
+be taken. It is text when it is UTF-8 of at most 1 MiB, with no control
+characters but tabs and line and page ends, and none that turn the order
+text is shown in (so what you copy is what you read); a larger file, or one
+that is not text, stays at its address. `gnosh ssh` keeps it in
+`~/Library/Caches/gnosh/text` under the name it was delivered with and
+`.txt`, and opens it in TextEdit whatever else you have for text, so that it
+opens as text and as nothing else: a script is not run, a page not shown as
+one, and no editor reads its lines as commands. Twenty open in a minute at
+most. On other systems a file of text is not opened: the program that opens
+files there may choose by what a file holds. `/show` sends it again, by its
+label or its path, and `"options": {"showText": false}` leaves it to `/show`.
 
 **From you.** Ctrl+V in gnosh pastes the picture on the clipboard. Over ssh that
 clipboard is on your own machine, so gnosh asks for it through the

@@ -45,43 +45,72 @@ func square(t *testing.T, n int, shade uint8) string {
 	return b.String()
 }
 
-// pieceForm is a sequence that carries a piece of pictures, as it reaches
-// the terminal.
-var pieceForm = regexp.MustCompile("^\x1b\\]46674;show;([0-9a-f]{32});[0-9]+;[0-9]+;([A-Za-z0-9+/=]+)\x1b\\\\")
+// pieceForm is a sequence that carries a piece of pictures ("show") or of
+// files of text ("text"), as it reaches the terminal.
+var pieceForm = regexp.MustCompile("^\x1b\\]46674;(show|text);([0-9a-f]{32});[0-9]+;[0-9]+;([A-Za-z0-9+/=]+)\x1b\\\\")
 
-// arrives is the batch that comes out at the other end of a show's pieces:
-// tmux's wrapping taken off, as tmux takes it off, when inTmux says it is
-// there.
+// arrives is the batch of pictures that comes out at the other end of a
+// show's pieces: tmux's wrapping taken off, as tmux takes it off, when
+// inTmux says it is there.
 func arrives(t *testing.T, show *app.PictureShow, inTmux bool) picture.Batch {
 	t.Helper()
-	if show == nil || len(show.Pieces) == 0 {
-		t.Fatalf("nothing was sent: %+v", show)
-	}
-	stream := strings.Join(show.Pieces, "")
-	if inTmux {
-		if n := strings.Count(stream, "\x1bPtmux;\x1b\x1b]46674;show;"); n == 0 {
-			t.Fatalf("in tmux the pieces are not wrapped for it: %.80q", stream)
-		}
-		stream = strings.ReplaceAll(strings.ReplaceAll(stream, "\x1bPtmux;", ""), "\x1b\x1b\\\x1b\\", "\x1b\\")
-		stream = strings.ReplaceAll(stream, "\x1b\x1b", "\x1b")
-	}
-	var payload []byte
-	for stream != "" {
-		m := pieceForm.FindStringSubmatch(stream)
-		if m == nil {
-			t.Fatalf("not a piece of pictures: %.80q", stream)
-		}
-		data, err := base64.StdEncoding.DecodeString(m[2])
-		if err != nil {
-			t.Fatal(err)
-		}
-		payload, stream = append(payload, data...), stream[len(m[0]):]
+	return arrivals(t, show, inTmux, "show")
+}
+
+// arrivesText is the batch of files of text that comes out so.
+func arrivesText(t *testing.T, show *app.PictureShow, inTmux bool) picture.Batch {
+	t.Helper()
+	return arrivals(t, show, inTmux, "text")
+}
+
+// arrivals is the batch of the kind given ("show" or "text") that comes out
+// at the other end of a show's pieces, of which each batch is whole and of
+// one kind, and those of the same kind one batch.
+func arrivals(t *testing.T, show *app.PictureShow, inTmux bool, kind string) picture.Batch {
+	t.Helper()
+	payloads := sent(t, show, inTmux)
+	payload, ok := payloads[kind]
+	if !ok {
+		t.Fatalf("no batch of %s was sent, but of %d kinds", kind, len(payloads))
 	}
 	b, err := picture.Decode(payload)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return b
+}
+
+// sent is what a show's pieces carry, by kind ("show" or "text").
+func sent(t *testing.T, show *app.PictureShow, inTmux bool) map[string][]byte {
+	t.Helper()
+	if show == nil || len(show.Pieces) == 0 {
+		t.Fatalf("nothing was sent: %+v", show)
+	}
+	stream := strings.Join(show.Pieces, "")
+	if inTmux {
+		if n := strings.Count(stream, "\x1bPtmux;\x1b\x1b]46674;"); n == 0 {
+			t.Fatalf("in tmux the pieces are not wrapped for it: %.80q", stream)
+		}
+		stream = strings.ReplaceAll(strings.ReplaceAll(stream, "\x1bPtmux;", ""), "\x1b\x1b\\\x1b\\", "\x1b\\")
+		stream = strings.ReplaceAll(stream, "\x1b\x1b", "\x1b")
+	}
+	payloads := map[string][]byte{}
+	last := ""
+	for stream != "" {
+		m := pieceForm.FindStringSubmatch(stream)
+		if m == nil {
+			t.Fatalf("not a piece of pictures or text: %.80q", stream)
+		}
+		if _, ok := payloads[m[1]]; ok && m[1] != last {
+			t.Fatalf("the pieces of the %s batch are not together", m[1])
+		}
+		data, err := base64.StdEncoding.DecodeString(m[3])
+		if err != nil {
+			t.Fatal(err)
+		}
+		payloads[m[1]], stream, last = append(payloads[m[1]], data...), stream[len(m[0]):], m[1]
+	}
+	return payloads
 }
 
 // names are the names of a batch's pictures.
@@ -138,12 +167,12 @@ func TestATurnsPicturesAreSent(t *testing.T) {
 	w.Write("chart.png", chart)
 	w.Write("photo.png", photo)
 	w.Write("second.png", second)
-	w.Write("notes.txt", "words\n")
+	w.Write("data.bin", "\x00\x01data")
 	replies := func() []apptest.Reply {
 		return []apptest.Reply{
 			{Calls: []apptest.Call{
 				call("1", "Deliver", map[string]any{"label": "the chart", "target": "photo.png"}),
-				call("2", "Deliver", map[string]any{"label": "notes", "target": "notes.txt"}),
+				call("2", "Deliver", map[string]any{"label": "the data", "target": "data.bin"}),
 				call("3", "Deliver", map[string]any{"label": "the photo", "target": "second.png"}),
 				call("4", "Deliver", map[string]any{"label": "The  chart", "target": "chart.png"}),
 				call("5", "Deliver", map[string]any{"label": "a page", "target": "https://example.com/a.png"}),
@@ -215,6 +244,117 @@ func TestATurnsPicturesAreSent(t *testing.T) {
 	}
 }
 
+// The files of text a turn delivered go too, whole and under their labels,
+// in a batch of their own beside the pictures', to open with the person's
+// editor of text: a script whose address they cannot reach (item 485). One
+// too large, and what is no text, stay at their addresses. The model is told
+// what becomes of it; the showText option turns it off alone, and /show
+// still sends it.
+func TestATurnsTextIsSent(t *testing.T) {
+	w := newWorld(t)
+	script, chart := "import sys\nprint(sys.argv)\n", square(t, 30, 10)
+	w.Write("fetch.py", script)
+	w.Write("chart.png", chart)
+	w.Write("big.log", strings.Repeat("x\n", picture.MostText/2+1))
+	w.Write("data.bin", "\x00\x01data")
+	w.Model.Add(apptest.Reply{Calls: []apptest.Call{
+		call("1", "Deliver", map[string]any{"label": "the script", "target": "fetch.py"}),
+		call("2", "Deliver", map[string]any{"label": "the chart", "target": "chart.png"}),
+		call("3", "Deliver", map[string]any{"label": "the log", "target": "big.log"}),
+		call("4", "Deliver", map[string]any{"label": "the data", "target": "data.bin"}),
+	}}, says("There they are."))
+	f, r := w.attachWith([]string{overSSH}, func(ctx context.Context, c app.SessionControls, f *front) int {
+		f.say(ctx, c, "write me a script")
+		turn := f.lastTurn()
+		show, err := c.ShowTurn(ctx, turn, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if b := arrivesText(t, show, false); !slices.Equal(names(b), []string{"the script"}) || string(b.Pictures[0].Data) != script || !b.Front {
+			t.Errorf("sent as text were %q, front %v", names(b), b.Front)
+		}
+		if b := arrives(t, show, false); !slices.Equal(names(b), []string{"the chart"}) {
+			t.Errorf("sent as pictures were %q", names(b))
+		}
+		if want := "Sent to the machine your terminal is on, where gnosh ssh opens them: the script and the chart. /show sends them again."; show.Said != want {
+			t.Errorf("the person is told %q, want %q", show.Said, want)
+		}
+		// With showText off the picture goes alone, and /show still sends
+		// the script.
+		if _, err := c.Command(ctx, "/config showText=false"); err != nil {
+			t.Fatal(err)
+		}
+		show, err = c.ShowTurn(ctx, turn, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if kinds := sent(t, show, false); len(kinds) != 1 || kinds["show"] == nil {
+			t.Errorf("with showText off %d kinds were sent", len(kinds))
+		}
+		res, err := c.Command(ctx, "/show the script")
+		if err != nil || string(arrivesText(t, res.Show, false).Pictures[0].Data) != script {
+			t.Errorf("/show the script says %q, %v", res.Text, err)
+		}
+		has(t, "/show the script", res.Text, "Sent to the machine your terminal is on: the script.", `"Pictures and text over ssh"`)
+		if _, err := c.Command(ctx, "/config showPictures=false"); err != nil {
+			t.Fatal(err)
+		}
+		if show, err := c.ShowTurn(ctx, turn, true); show != nil || err != nil {
+			t.Errorf("with both options off: %+v, %v", show, err)
+		}
+		return 0
+	})
+	r.wantCode(t, 0)
+	const textOpens = "It is text, so it is also sent to the user's own machine when this turn ends, if they began it, and opens there in their text editor"
+	for i, want := range []bool{true, false, false, false} {
+		e := f.ends()[i]
+		if got := strings.Contains(text(e), textOpens); got != want {
+			t.Errorf("call %d: the model is told that it opens as text: %v, want %v\n%s", i+1, got, want, text(e))
+		}
+		if got, _ := e.Result.Meta[app.MetaOpens].(bool); got != (i < 2) {
+			t.Errorf("call %d: the interface is told that it opens: %v", i+1, got)
+		}
+	}
+}
+
+// /show alone sends what the last turn that delivered something delivered,
+// a file of text as much as a picture; /show all sends both kinds.
+func TestShowAfterATurnOfText(t *testing.T) {
+	w := newWorld(t,
+		deliver("1", map[string]any{"label": "the chart", "target": "chart.png"}), says("A chart."),
+		deliver("2", map[string]any{"label": "the script", "target": "fetch.py"}), says("A script."),
+	)
+	chart, script := square(t, 30, 10), "print('hi')\n"
+	w.Write("chart.png", chart)
+	w.Write("fetch.py", script)
+	_, r := w.attachWith([]string{overSSH}, func(ctx context.Context, c app.SessionControls, f *front) int {
+		f.say(ctx, c, "draw a chart")
+		f.say(ctx, c, "write a script")
+		res, err := c.Command(ctx, "/show")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if kinds := sent(t, res.Show, false); len(kinds) != 1 || kinds["text"] == nil {
+			t.Errorf("/show after a turn of text sends %d kinds", len(kinds))
+		} else if b := arrivesText(t, res.Show, false); string(b.Pictures[0].Data) != script {
+			t.Errorf("/show sends %q", names(b))
+		}
+		res, err = c.Command(ctx, "/show all")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if b := arrives(t, res.Show, false); !slices.Equal(names(b), []string{"the chart"}) {
+			t.Errorf("/show all sends pictures %q", names(b))
+		}
+		if b := arrivesText(t, res.Show, false); !slices.Equal(names(b), []string{"the script"}) {
+			t.Errorf("/show all sends text %q", names(b))
+		}
+		has(t, "/show all", res.Text, "Sent to the machine your terminal is on: the chart and the script.")
+		return 0
+	})
+	r.wantCode(t, 0)
+}
+
 // A picture delivered from another machine goes as gnosh's copy of it
 // here, also in a session that is opened again.
 func TestAHostsPictureIsSent(t *testing.T) {
@@ -264,6 +404,7 @@ func TestShowChoosesPictures(t *testing.T) {
 		w.Write(name, data)
 	}
 	w.Write("notes.txt", "words\n")
+	w.Write("blob.bin", "a\x00b")
 	w.Write("broken.png", "\x89PNG\r\n\x1a\nand then words")
 	w.Model.Add(
 		read("1", "a.png"), says("One."),
@@ -290,8 +431,8 @@ func TestShowChoosesPictures(t *testing.T) {
 			}
 			has(t, line, err.Error(), words...)
 		}
-		refused("/show", "there is no picture in this session")
-		refused("/show all", "there is no picture in this session")
+		refused("/show", "there is no picture or text file in this session")
+		refused("/show all", "there is no picture or text file in this session")
 		f.say(ctx, c, "look at one")
 		f.say(ctx, c, "look at two")
 		// Nothing delivered yet: what the model looked at last.
@@ -324,10 +465,14 @@ func TestShowChoosesPictures(t *testing.T) {
 				t.Errorf("%s sends %q, want %s", line, names(b), want)
 			}
 		}
-		refused("/show notes.txt", "notes.txt (it is no PNG, JPEG, GIF or WebP picture, or one of more than 268 million pixels)")
+		// A file of text by its path opens as one.
+		if res, err := c.Command(ctx, "/show notes.txt"); err != nil || string(arrivesText(t, res.Show, false).Pictures[0].Data) != "words\n" {
+			t.Errorf("/show notes.txt says %q, %v", res.Text, err)
+		}
+		refused("/show blob.bin", "blob.bin (it is no PNG, JPEG, GIF or WebP picture, and no text of at most 1 MiB)")
 		refused("/show broken.png", "broken.png (it is no PNG, JPEG, GIF or WebP picture, or one of more than 268 million pixels)")
 		refused("/show a video", `"a video" is not there yet: it is pending`)
-		refused("/show nothing.png", "there is no picture nothing.png", filepath.Join(w.Dir, "nothing.png"))
+		refused("/show nothing.png", "there is no picture or text file nothing.png", filepath.Join(w.Dir, "nothing.png"))
 		// Its file is gone.
 		if err := os.Remove(filepath.Join(w.Dir, "chart.png")); err != nil {
 			t.Fatal(err)
@@ -393,8 +538,9 @@ esac`)
 }
 
 // Where the person sits at the machine, /show opens the pictures with its
-// own program, kept in a folder of gnosh's; and where it has no desktop it
-// says where they are.
+// own program, kept in a folder of gnosh's; a file of text it opens on macOS
+// alone, and elsewhere says where it is; and where it has no desktop it says
+// where they are.
 func TestShowAtTheMachineItself(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("the stand-in is xdg-open")
@@ -403,6 +549,7 @@ func TestShowAtTheMachineItself(t *testing.T) {
 	a := square(t, 20, 1)
 	w.Write("a.png", a)
 	w.Write("b.png", square(t, 21, 2))
+	w.Write("fetch.py", "print('hi')\n")
 	log := filepath.Join(w.Root, "opened")
 	w.Script("../fakebin/xdg-open", `echo "$*" >> `+log)
 	w.PathFirst = append(w.PathFirst, filepath.Dir(w.Path("../fakebin/xdg-open")))
@@ -415,6 +562,16 @@ func TestShowAtTheMachineItself(t *testing.T) {
 		dir := strings.TrimSpace(w.Read(log))
 		if got, _ := os.ReadFile(filepath.Join(dir, "a.png")); string(got) != a || !strings.HasPrefix(dir, filepath.Join(w.Home, ".cache", "gnosh", "pictures")) {
 			t.Errorf("opened was %s, where a.png holds %d bytes", dir, len(got))
+		}
+		if err := os.Remove(log); err != nil {
+			t.Fatal(err)
+		}
+		res, err = c.Command(ctx, "/show fetch.py")
+		if want := "Text files open on macOS alone. It is here:\n" + filepath.Join(w.Dir, "fetch.py"); err != nil || res.Show != nil || res.Text != want {
+			t.Errorf("/show fetch.py says %q, %v, and sends %+v", res.Text, err, res.Show)
+		}
+		if _, err := os.Stat(log); err == nil {
+			t.Errorf("xdg-open was run for a file of text: %q", w.Read(log))
 		}
 		return 0
 	})

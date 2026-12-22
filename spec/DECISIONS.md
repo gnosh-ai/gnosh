@@ -11921,3 +11921,53 @@ or kept with the reason said (27).
     one notice, no suggestion, and a session without an order as it was;
     each rule broken on purpose fails one of them; and the program itself
     in tmux beside the build before it, a question asked while it worked.
+
+485. **A file of text the agent delivered opens on the person's own machine.**
+    Jae, 22 December 2026, of the chat on a machine at home: "when asking for
+    a python script, it gives me a 127.0.0.1 url which i cannot access. how
+    about it open a window with the file on my mac so i can copy paste it?"
+    Deliver's address wants the port forwarded by his ssh, and where another
+    session there already holds that port gnosh serves on another, which
+    nothing forwards. Pictures had a way around addresses (items 448, 451);
+    text had none. The rulings:
+    - *A file of text goes as a picture goes:* whole, through the ssh he is
+      in, as a turn of his that delivered it ends, and with `/show` by its
+      label or path. `gnosh ssh` on macOS opens it in TextEdit (`open -e`),
+      in front or behind as a picture; twenty a minute at most.
+    - *Text is what its bytes say:* UTF-8 of at most 1 MiB, with no control
+      character but tab and line and page ends, and none of the characters
+      that turn the order text is shown in (U+202A to U+202E, U+2066 to
+      U+2069), so that what he copies is what he read. A larger file, or one
+      that is not text, stays at its address.
+    - *It opens as text and as nothing else.* It is kept for a day in a
+      folder of its own (`Caches/gnosh/text`) under its name and `.txt`,
+      and opened in TextEdit whatever else he has for text: a script is not
+      run, a page is not shown as one, and no editor reads its lines as
+      commands (a modeline). Elsewhere than macOS it is not opened: the
+      program that opens files there may choose by what a file holds.
+    - *A sequence of its own* (`46674;text;`), in the pictures' pieces and
+      batch form, so that an older `gnosh ssh` passes it over in silence
+      instead of saying a picture could not be opened.
+    - *The option `showText`*, on unless set off, as `showPictures` is; the
+      model is told in the Deliver result, not in its tool's text or the
+      system prompt, which would have the model's server read each open
+      conversation again.
+    Weighed against: mending the address alone (one port a machine, or one
+    server for its sessions): still a click into a browser, which may save
+    a script rather than show it; the clipboard through `gnosh ssh`: unseen,
+    and he asked for a window; the program a file's own ending names, or
+    his editor of text (`open -t`): one may run a script, another read a
+    modeline or fetch what a page names; the pictures' sequence: older ends
+    would say "no picture". What it costs: a file goes through the terminal
+    at four thirds its size, and each file the turn delivered is read, up
+    to 1 MiB, as it ends, to tell text. Gaps: his Mac needs the new `gnosh
+    ssh`; TextEdit is not seen opening one on a real Mac yet; the port the
+    address moves to is not mended. Tests: what is text and how it is
+    named; the viewer's folder, endings, front and behind, and `open -e`;
+    the relay joining text apart from pictures, its limits and notices; a
+    turn that delivered a script, a picture, a large log and a binary file,
+    each option off, `/show` alone, all, by label and path, a binary
+    refused; `/show` at the machine itself; and the program itself in tmux,
+    through gnosh ssh, a script opened byte for byte. TextEdit alone, the
+    characters that turn the order and text's own limits came of an
+    independent review.
