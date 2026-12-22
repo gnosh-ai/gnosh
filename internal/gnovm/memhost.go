@@ -315,7 +315,7 @@ func (h *memHost) call(ctx context.Context, q memRequest) (memResult, error) {
 	if who == "agent" {
 		// mem keeps no secrets (memsecret.go): an input of the agent's that
 		// would keep one keeps nothing.
-		if why := secretIn(call.Ops, q.Code, call.batch != nil); why != "" {
+		if why := secretIn(call.Ops, q.Code); why != "" {
 			return memResult{Notes: notes, Instance: j.instance}, &refusal{msg: why}
 		}
 		// A woken turn changes only the work it was woken for: an input

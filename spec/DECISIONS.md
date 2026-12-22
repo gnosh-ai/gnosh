@@ -614,13 +614,15 @@ or kept with the reason said (27).
     AIza, hf_, dop_v1_ and the like) with 8 characters or more after it
     and a digit among them; a private key block; a JSON Web Token; a
     random-looking run of 32 characters or more mixing capitals, small
-    letters and digits; and a secret's name (password, token, API key,
-    secret, credential...) followed by "=", ":", "is" or "was" and a
+    letters and digits (item 488: a name is none, and the agent may say
+    that another is no secret); and a secret's name (password, token, API
+    key, secret, credential...) followed by "=", ":", "is" or "was" and a
     value that mixes letters with digits or signs, unless it is a path,
-    a variable or a dotted name. A hash in hex, a UUID and a gno address
-    are not secrets. The person's own inputs (/mem) are theirs to make,
-    and a secret mem does not recognize is still kept until /mem redact
-    takes it out, as GNOMEM.md shows.
+    a variable or a dotted name. A gno address is not a secret, nor is a
+    hash in hex or a UUID unless it is given to a name that speaks of one
+    (item 488). The person's own inputs (/mem) are theirs to make, and a
+    secret mem does not recognize is still kept until /mem redact takes it
+    out, as GNOMEM.md shows.
 47. **--worktree: a session in a git work tree of the repository's
     own,** as Claude Code's (its worktrees page). It is
     .gnosh/worktrees/<name> on the branch worktree-<name>. One of that
@@ -12115,3 +12117,87 @@ or kept with the reason said (27).
     (which showed fewer than four rows), and past 16 KB with spaces, in
     Chinese and in data; in tmux, with a thought streamed a token at a time,
     words had moved sideways in 111 looks of 184 before and in none after.
+
+488. **A name is not taken for a key, and the agent may say that a
+    random-looking text is no secret.** Jae, 22 December 2026, of a model's
+    name on Hugging Face that mem refused as "a random-looking key or
+    token": "maybe there should be escaping but only for things that are
+    not passwords?" Item 46's guess asked for 32 characters, with capitals,
+    small letters and digits, spread widely: a long name has all of it. The
+    rulings:
+    - *A random text turns often from one kind of character to another.* A
+      name's capitals begin its words and its digits stand together, so it
+      turns at fewer than one place in four; random text turns at about
+      four in ten. What decides is 32 characters in a row that turn at more
+      than one place in four, or 16 that turn at seven places, so a name
+      before a key does not hide it; five will do in a text that speaks of
+      a secret. Hex (a hash, an address) is taken out first. Of 11,131
+      names of models on Hugging Face long and mixed enough to be looked
+      at, the old guess took 7,533 for keys; the new one takes 23, and 446
+      in a text that speaks of a secret. Of random keys that stand alone it
+      finds about what it found: of 32 letters and digits 98 in 100 (it was
+      96), of 40 over 99; in base64, of 32 characters 94 (96), of 40 and 44
+      characters 96 (97).
+    - *Behind a name that speaks of a secret, nothing the old guess refused
+      is kept*, but an address, which is public by its form. It read
+      NAME=text as one, so behind RAILS_MASTER_KEY= 32 hex digits were
+      enough, and so was a phrase a person made. Such a text is refused as
+      before, and so is one of 16 characters that turns at one place in
+      five, in small letters or hex too: of 16 random characters 9 in 10,
+      of 24 from 95 to 98 in 100. Of 34,194 texts the old guess refused
+      behind the 5,490 names of this kind in a million lines of code and
+      documents, none is kept. Behind another name (SESSION=) a long and
+      mixed one must turn at one place in four.
+    - *A secret's name counts where it is part of a longer one*, or stands
+      in JSON, code or a URL: DB_PASSWORD_PROD=, "SecretAccessKey":,
+      clientSecret:, password := "…", postgres://app:…@db; and a fact of
+      one word is the value of its name (`staging-password`, `hunter22`).
+      A "/" makes a value a path only when it turns seldom, since AWS's
+      keys have one. No value: a variable, a place for one
+      (<YOUR_KEY>), a call or a type in code, a count or a measure
+      (24-char), a way to write it (base64). No secret's name: a public
+      key, a cache's key, a coin's address (the token's mint), a model's
+      first_token.
+    - *The agent may say that a text which only looks random is no secret*,
+      in a comment of its input: `// not a secret: ` and the whole text. An
+      address, a playlist's id or a content id is as random as a key, and
+      no rule can tell them apart. The refusal says how; the prompt does
+      not, so no request grows. The comment names the whole text, so it lets
+      no other through, and the journal keeps it with the code. It holds
+      wherever the refusal told it: of the 7,119 lines in the measured texts
+      that were refused so, naming no word, each was kept with it.
+    - *Never a password.* What is known for a secret by its form (sk-, a
+      private key, recovery words, a signed token) or by the name before it
+      is refused whatever the comment says. So is a random-looking text
+      while it is spoken of as a key, a password, a token or the like: by
+      itself (password-…), the name of its fact or rule, the words beside
+      it, its line of the code, or the comment. The refusal names the word,
+      so that what is no secret can be called what it is.
+    - *The agent may erase a secret.* mem.Redact of one was refused for
+      naming it. What an input takes out of mem is not looked for: the
+      journal loses it too.
+    Of that million lines the old rules refused 7,786 and these 7,135.
+    Weighed against: the better guess alone (an address would be refused
+    for good); the comment alone (two long names in three would cost a call
+    and a turn); a function of mem's (one more name in the text about mem,
+    read with every request, for a rare case); a mark on the whole input
+    (one line would let through every text in it); asking the person (a
+    question for each address). Gaps: a model may say it of a real key that
+    nothing around it calls one; such a key in hex, or shorter than 32
+    characters, is kept with no word said, and so is a fifth to a half of
+    those with 24 to 16 random characters behind a readable beginning
+    (acme_live_…), more than the old guess kept; a password of letters
+    alone reads as a word ("the password is unchanged") and is kept; a text
+    that says "key" or "token" of something else is kept only in other
+    words, and so is a model's name given to such a name (MODEL_KEY=); a
+    message of the person's that holds an address is still filed under a
+    stand-in (item 435). Tests: names and keys the guess tells apart, and
+    how many random keys it finds, alone and behind a name; the comment
+    above, beside and below a call, of two texts, of a part or of another
+    text; each word that speaks of a secret and each that does not; each
+    known kind under a comment; what is refused, or redacted, is in none of
+    mem's files. Independent reviews found four times what hid a key from
+    the new guess, which led to the ruling on such names and to the lower
+    bar in words that speak of one, and texts that took minutes to read;
+    and asked for the whole text in the comment, the ways out for a public
+    key and a coin's address, the word in the refusal, and the erasing.

@@ -761,9 +761,11 @@ back, as a change of yours. `/mem redact` takes a secret's exact text out of
 mem and out of its history. (mem refuses to keep what looks like a secret
 when the agent tries to, such as a key that begins sk- or ghp_ or a
 password with its value, and says why; a secret it does not recognize, as
-here, is kept until you redact it.) and `/mem forget` erases a todo, a fact or a
-rule with its history; both write mem's journal again without it, and
-neither can be undone. `/mem show` shows one item in full.
+here, is kept until you redact it. A text that only looks random, as a public
+address does, the agent may keep by saying `// not a secret: …` of it in its
+input, but not one it calls a key or a password.) and `/mem forget` erases a
+todo, a fact or a rule with its history; both write mem's journal again
+without it, and neither can be undone. `/mem show` shows one item in full.
 
 From a terminal, with no session and no model, `gnosh mem` prints the same
 outline, and `gnosh mem show`, `gnosh mem find` and `gnosh mem log` the rest,

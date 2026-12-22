@@ -2003,6 +2003,20 @@ Set: a folded thought's words stay where they are while it is written
 Claude's own: whole rows moving up, one at a time; the new row every 16 KB of
 a line that does not end; the tests.
 
+On 22 December 2026, of a note mem refused (a model's name left out here):
+
+> " and this input would keep what looks like a random-looking key or toke"... "[a model's name]" is what looked like a key. maybe there should be escaping but only for things that are not passwords?
+
+Set: the agent may say that a text which only looks random is no secret, and
+never of a password (`spec/DECISIONS.md` item 488). His: the escape, and what
+it is not for. Claude's own: the guess mended first, so that a name is no
+longer taken for a key, and measured on model names and on keys made at
+random; the escape as a comment that names the whole text,
+`// not a secret: …`, told by the refusal and not by the prompt; no escape in
+words that speak of a key, a password or a token; a secret found behind its
+name in an environment, JSON, code, a URL and a fact named for one, by a lower
+bar than alone; the agent let to erase a secret; the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude
