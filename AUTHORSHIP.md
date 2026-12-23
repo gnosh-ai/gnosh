@@ -2097,6 +2097,21 @@ lines of his list, or else his message before; the wording, tried on the model
 his machines run; its room; that a message is not listed by its words while its
 label is on the way; the tests.
 
+The same day, to "A helper can bump your chat. A sub-agent's request can land
+in your chat's lane on the server and push your chat out, so your next prompt
+re-reads everything. The fix is a small gnosh change that gives helpers their
+own lane, and it needs a release.":
+
+> […] yes, fix
+
+Set: a sub-agent's requests name a slot of their own on a llama.cpp server of
+one's own (`spec/DECISIONS.md` item 495). His: that it be fixed in gnosh, and
+released. Claude's own: finding it, in llama.cpp's placement and gnosh's
+requests; which slot is taken (neither the conversation's nor the side
+requests', the same while the sub-agent runs, one each side by side, one at
+rest first); how the conversation's slot is told; no setting; the scripted
+server that places requests as llama.cpp does; the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

@@ -303,7 +303,7 @@ func (a *Agent) exchange(ctx context.Context, t *turn, purpose string, req *core
 		send := req
 		if f := a.opts.Outgoing; f != nil {
 			send = cloneRequest(req)
-			f(m.Provider.Name(), send)
+			f(ctx, m.Provider.Name(), send)
 		}
 		a.emit(&RequestEvent{
 			Purpose: purpose, Round: round, Attempt: attempt,

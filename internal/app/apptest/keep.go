@@ -33,13 +33,23 @@ type Keep struct {
 	// slot holds past a cut moved to its new place, and with it the save
 	// points that lie a window or more past the cut.
 	Moves bool
+	// Slots, when above zero, is how many slots the server has, and a
+	// request is put in one as llama.cpp puts it when none is at work
+	// (server_slot_sched::select, build b13494): in the one it names
+	// (id_slot); or else in the one whose prompt begins as the request
+	// does for more than a tenth of the request, the most alike; or else in
+	// an empty one; or else in the one least recently used. With none,
+	// every conversation has a slot of its own and the requests that carry
+	// no tools share one, so that none is ever taken from another.
+	Slots int
 }
 
 // Read is what a server did with one request.
 type Read struct {
 	// Lane is the slot: 0 for the first conversation, 1 for every request
-	// that carries no tools (Side), and 2 and on for further conversations,
-	// as a sub-agent's.
+	// that carries no tools, and 2 and on for further conversations, as a
+	// sub-agent's; with Slots, the one llama.cpp puts it in. Side says the
+	// request carries no tools.
 	Lane int
 	Side bool
 	// New says that the slot held nothing of it.
@@ -57,26 +67,38 @@ type Read struct {
 	Kept, Size int
 }
 
-// keeper is a server that keeps.
+// keeper is a server that keeps. clock counts the requests it has read.
 type keeper struct {
 	Keep
 	lanes []*lane
+	clock int
 }
 
 // lane is a slot of the server: the messages it holds as the model reads
 // them, its own last reply with them; the save points, each as how many
-// bytes come before it, in order; and how many tokens the server says it
-// holds.
+// bytes come before it, in order; how many tokens the server says it
+// holds; and when it was last used, by the keeper's clock.
 type lane struct {
 	text  []string
 	saves []int
 	count int
+	used  int
+}
+
+// newKeeper is a server that keeps as k says, with its slots, when it has
+// a number of them.
+func newKeeper(k Keep) *keeper {
+	kp := &keeper{Keep: k}
+	for range k.Slots {
+		kp.lanes = append(kp.lanes, &lane{})
+	}
+	return kp
 }
 
 // Reads works out what a server that keeps k does with requests, one after
 // the other.
 func (k Keep) Reads(reqs []Request) []Read {
-	kp := &keeper{Keep: k}
+	kp := newKeeper(k)
 	out := make([]Read, len(reqs))
 	for i, r := range reqs {
 		out[i] = kp.take(r)
@@ -175,6 +197,8 @@ func (k *keeper) take(r Request) Read {
 
 	l.text = append(text, said(r.Reply.message()))
 	l.count = r.In + r.Out
+	k.clock++
+	l.used = k.clock
 	return rd
 }
 
@@ -183,8 +207,14 @@ const sideLane = 1
 
 // laneOf is the slot a request is read in: the one whose prompt begins
 // alike, with the same tools and system prompt, or a new one. (There is
-// always a new one here: none is taken from another conversation.)
+// always a new one here: none is taken from another conversation.) With
+// Slots, it is the one llama.cpp puts it in.
 func (k *keeper) laneOf(r Request, text []string) (*lane, Read) {
+	if k.Slots > 0 {
+		no := k.place(r, text)
+		l := k.lanes[no]
+		return l, Read{Lane: no, Side: r.JSON["tools"] == nil, New: len(l.text) == 0}
+	}
 	for len(k.lanes) <= sideLane {
 		k.lanes = append(k.lanes, &lane{})
 	}
@@ -200,6 +230,43 @@ func (k *keeper) laneOf(r Request, text []string) (*lane, Read) {
 	}
 	l := k.lanes[no]
 	return l, Read{Lane: no, Side: no == sideLane, New: len(l.text) == 0}
+}
+
+// place is the slot llama.cpp puts a request in, its slots all at rest, as
+// Keep.Slots says. A slot's likeness is the part of the request its prompt
+// begins with, by bytes (llama.cpp's, by tokens, is more than 0.1 by
+// default: slot_prompt_similarity).
+func (k *keeper) place(r Request, text []string) int {
+	if v, ok := r.JSON["id_slot"].(float64); ok && v >= 0 {
+		return int(v) % len(k.lanes)
+	}
+	all := strings.Join(text, "")
+	best, most := -1, 0.1
+	for i, l := range k.lanes {
+		if len(l.text) == 0 || all == "" {
+			continue
+		}
+		held, n := strings.Join(l.text, ""), 0
+		for n < min(len(held), len(all)) && held[n] == all[n] {
+			n++
+		}
+		if like := float64(n) / float64(len(all)); like > most {
+			best, most = i, like
+		}
+	}
+	if best >= 0 {
+		return best
+	}
+	if i := slices.IndexFunc(k.lanes, func(l *lane) bool { return len(l.text) == 0 }); i >= 0 {
+		return i
+	}
+	lru := 0
+	for i, l := range k.lanes {
+		if l.used < k.lanes[lru].used {
+			lru = i
+		}
+	}
+	return lru
 }
 
 // marks are the places a request names in cache_marks, as far as the server

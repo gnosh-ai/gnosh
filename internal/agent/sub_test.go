@@ -311,6 +311,70 @@ func TestSubAgentQuestionAndStopDriver(t *testing.T) {
 	checkLogValid(t, logs[0])
 }
 
+// A sub-agent's requests go through the Outgoing it was given, in place of
+// its parent's, and what that one changes reaches the provider. A sub-agent
+// given none goes through its parent's.
+func TestSubAgentOutgoing(t *testing.T) {
+	for _, own := range []bool{true, false} {
+		var mu sync.Mutex
+		var parents, subs []string
+		var logs []*memLog
+		r := newRig(t, func(o *Options) {
+			o.System = []string{"the parent's instructions"}
+			o.Outgoing = func(ctx context.Context, _ string, req *core.Request) {
+				mu.Lock()
+				defer mu.Unlock()
+				if ctx.Err() != nil {
+					t.Errorf("the parent's Outgoing was given a context that had ended")
+				}
+				parents = append(parents, req.System[0])
+			}
+			o.Tools = []core.Tool{agentTool(&logs, func(sub *SubOptions) {
+				if !own {
+					return
+				}
+				sub.Outgoing = func(ctx context.Context, _ string, req *core.Request) {
+					mu.Lock()
+					defer mu.Unlock()
+					if ctx.Err() != nil {
+						t.Errorf("the sub-agent's Outgoing was given a context that had ended")
+					}
+					subs = append(subs, req.System[0])
+					req.Extra = map[string]any{"id_slot": 2}
+				}
+			})}
+		})
+		r.model.push(
+			use(tc("a1", "Agent", `{"prompt":"find the port"}`)),
+			use(tc("g1", "Grep", `{"pattern":"Listen"}`)),
+			say("Port 8080."),
+			say("It is 8080."),
+		)
+		r.run("which port?")
+		r.idle()
+		reqs := r.model.requests()
+		if len(reqs) != 4 {
+			t.Fatalf("%d requests", len(reqs))
+		}
+		sub := "You explore the code and change nothing."
+		parent := "the parent's instructions"
+		want, wantSubs := []string{parent, parent}, []string{sub, sub}
+		if !own {
+			want, wantSubs = []string{parent, sub, sub, parent}, nil
+		}
+		mu.Lock()
+		if !slices.Equal(parents, want) || !slices.Equal(subs, wantSubs) {
+			t.Errorf("own %v: the parent's Outgoing saw %q, the sub-agent's %q", own, parents, subs)
+		}
+		mu.Unlock()
+		for i, req := range reqs {
+			if named := req.Extra["id_slot"] == 2; named != (own && (i == 1 || i == 2)) {
+				t.Errorf("own %v: request %d (%s) has id_slot %v", own, i, req.System[0], req.Extra["id_slot"])
+			}
+		}
+	}
+}
+
 func TestSpawnNeedsALog(t *testing.T) {
 	r := newRig(t, nil)
 	if _, err := r.a.Spawn(SubOptions{}); err == nil {

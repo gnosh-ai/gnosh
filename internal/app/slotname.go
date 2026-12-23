@@ -36,9 +36,10 @@ import (
 // the conversation to the server (reread.go), from the looks taken while
 // the stopped request waited for its reply (serverload.go), or from the
 // place the conversation was last seen in. It is the one request, and only
-// within two minutes of the stop; every other request is placed by the
-// server, as before. A session whose requests name a slot of their own
-// (extraBody) is left as it is.
+// within two minutes of the stop; every other request of the session's
+// own is placed by the server, as before. (A sub-agent's requests name a
+// slot of the sub-agent's own: subslot.go.) A session whose requests name
+// a slot of their own (extraBody) is left as it is.
 
 // stoppedFor is how long after a request of the session's was stopped the
 // next one names its slot: a server that has let the slot go by then gives

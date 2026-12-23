@@ -308,6 +308,11 @@ Requirements:
 5. Sub-agents are the unavoidable case: each is a conversation of its own.
    On a server with N slots, more than N conversations at once means
    somebody re-reads. `doctor` can say how many slots the server has (P2).
+6. **A sub-agent never takes the conversation's slot.** On a llama.cpp
+   server of one's own its requests name a slot (`id_slot`) that holds
+   neither the conversation nor the side requests, the same one while it
+   runs, and one each for sub-agents side by side where the server has
+   enough; with too few slots they name none (DECISIONS item 495).
 
 ### LM-15 Side requests are short and do not think (P0)
 

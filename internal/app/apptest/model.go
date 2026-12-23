@@ -219,7 +219,7 @@ func (m *Model) SetPromptTools(on bool) {
 func (m *Model) SetKeep(k Keep) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.keep = &keeper{Keep: k}
+	m.keep = newKeeper(k)
 }
 
 // SetLoading makes the server answer as a llama.cpp server does while it

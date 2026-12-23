@@ -172,7 +172,10 @@ type Options struct {
 	// Outgoing, when not nil, is given every request just before it is
 	// sent, main, summary and side alike, with the name of the provider it
 	// goes to. It may change the request, which is the loop's own copy.
-	Outgoing func(provider string, req *core.Request)
+	// ctx ends when the request would no longer be sent: what it waits for
+	// on the way ends with it. A sub-agent is given its own
+	// (SubOptions.Outgoing), or else this one.
+	Outgoing func(ctx context.Context, provider string, req *core.Request)
 
 	// Day, when not nil, gives the day the session began, as YYYY-MM-DD.
 	// Every request to a model with CacheReuse tells its chat template it is
@@ -325,6 +328,7 @@ type Agent struct {
 	summariesOff bool
 	// holds is what the model's server holds of the conversation by its own
 	// count, the last main request and its reply, and holdsFor the model.
+	// They are written under mu, for Holds.
 	holds    int
 	holdsFor string
 	// afterSlide is the slide that waits for the request after it, on a

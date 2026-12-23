@@ -677,13 +677,25 @@ func (l *live) setupModels(ctx context.Context, pick func(models []string) (stri
 	return nil
 }
 
-// outgoing is the loop's last look at every request before it is sent: for
-// a model that is not on the person's own machine or network, the words
-// of the messages from their other machines are withheld (unless the
-// option inboxToHostedModels lets them go); the conversation is made
-// harmless; and for the servers that take the thinking switch in a field
-// of their own, the switch is put there.
-func (l *live) outgoing(provider string, req *core.Request) {
+// outgoing is the loop's last look at every request of the session's own
+// before it is sent: it is prepared, and may name a slot (slotname.go). A
+// request that carries the conversation may put it in another slot, and
+// the sub-agents look again (subslot.go).
+func (l *live) outgoing(_ context.Context, provider string, req *core.Request) {
+	l.prepare(provider, req)
+	if len(req.Tools) > 0 {
+		l.subSlots.sent()
+	}
+	l.nameSlot(provider, req)
+}
+
+// prepare readies a request, the session's own or a sub-agent's: for a
+// model that is not on the person's own machine or network, the words of
+// the messages from their other machines are withheld (unless the option
+// inboxToHostedModels lets them go); the conversation is made harmless;
+// and for the servers that take the thinking switch in a field of their
+// own, the switch is put there.
+func (l *live) prepare(provider string, req *core.Request) {
 	if l.cfg != nil && !l.cfg.Options.InboxToHostedModels.V && !l.cfg.ProviderLocal(provider) {
 		withholdInbox(req)
 	}
@@ -708,7 +720,6 @@ func (l *live) outgoing(provider string, req *core.Request) {
 			addExtra(req, "chat_template_kwargs", kw)
 		}
 	}
-	l.nameSlot(provider, req)
 }
 
 // withholdInbox takes the words of the messages from the person's other

@@ -327,6 +327,17 @@ Built:
   the request after each slide read anew. Leave it off for a model with
   recurrent layers on a stock llama.cpp, which can then go on from a
   state that has read what was cut.
+- **A slot of its own for a sub-agent**, gnosh's own: a llama.cpp server
+  puts a request that names no slot where a prompt begins as it does, or
+  else in the slot least recently used, and while a session waits for its
+  sub-agent the conversation's slot stands idle. A sub-agent read there
+  would have your next prompt wait for the whole conversation to be read
+  again. So on a llama.cpp server on your machine a sub-agent's requests
+  name a slot (`id_slot`) that holds neither the conversation nor the side
+  requests (`sideExtraBody`), the same one for all of them, and one each
+  for sub-agents side by side where there are enough. That takes a slot
+  more than those two (`--parallel 3` or more); with fewer, they name none,
+  as before. gnosh.log says which slot each takes, and why.
 - **Themes**, as Claude Code's `/theme`: `auto` (for the background the
   terminal says it has), `dark`, `light`, or `ansi` (the terminal's own
   sixteen colours). Bare `/theme` opens a picker; `/theme light` or

@@ -134,7 +134,8 @@
 //	  headers         more request headers, as an object of names and values
 //	  extraBody       an object merged into the body of every request
 //	  sideExtraBody   an object merged into side requests only, such as
-//	                  {"id_slot": 1}: their own slot on a llama.cpp server
+//	                  {"id_slot": 1}: their own slot on a llama.cpp server,
+//	                  which a sub-agent's requests leave to them
 //	  cacheReuse      true for a llama.cpp server that moves what a slide
 //	                  keeps instead of reading it again: a slide is one
 //	                  cut with no note, the request after it asks for the

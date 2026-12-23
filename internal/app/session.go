@@ -360,6 +360,8 @@ type live struct {
 	// stopped is the last request of the session's own that was stopped,
 	// whose slot the next request names (slotname.go).
 	stopped stopNote
+	// subSlots are the slots the sub-agents' requests name (subslot.go).
+	subSlots subSlots
 	// sandboxed says the session's commands run in the sandbox, whose
 	// proxy and folders are the session's own: a restart then carries none
 	// of them over (handover.go). handoverTaken says the session took the

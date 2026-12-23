@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"sync"
@@ -52,6 +53,10 @@ type SubOptions struct {
 	// their own state (core.ToolEnv.Store). Nil makes a new one. It is
 	// never the parent's: what a sub-agent has read, its parent has not.
 	Store *sync.Map
+	// Outgoing, when not nil, is given the sub-agent's requests in place
+	// of its parent's Outgoing (Options.Outgoing): the wiring's, which
+	// knows whose they are.
+	Outgoing func(ctx context.Context, provider string, req *core.Request)
 }
 
 // Spawn makes a sub-agent: a session of its own, run by this same loop,
@@ -101,6 +106,9 @@ func (a *Agent) Spawn(sub SubOptions) (*Agent, error) {
 	opts.Drivers = sub.Drivers
 	opts.OnEvent = nil
 	opts.Store = sub.Store
+	if sub.Outgoing != nil {
+		opts.Outgoing = sub.Outgoing
+	}
 	opts.StartSource = sub.Type
 	// What a server that moves a slide's cache is told is the session's
 	// own: a sub-agent's requests ask it nothing (Model.CacheReuse).

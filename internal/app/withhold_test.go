@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -33,7 +34,7 @@ func TestAHostedModelIsNotToldTheInbox(t *testing.T) {
 	}}
 	sent := func(l *live, provider string) string {
 		req := request()
-		l.outgoing(provider, req)
+		l.outgoing(context.Background(), provider, req)
 		var b strings.Builder
 		for _, m := range req.Messages {
 			for _, bl := range m.Blocks {

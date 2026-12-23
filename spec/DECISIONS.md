@@ -12458,3 +12458,81 @@ or kept with the reason said (27).
     the agent to each). Gap: a label takes that model 10 to 25 seconds,
     nearly all of it thought, and the call that takes the todo up waits.
     Tried on invented messages, on one of his two models.
+
+495. **A sub-agent's requests name a slot of their own, never the
+    conversation's.** Jae, 23 December 2026: "yes, fix". It answered: "A
+    helper can bump your chat. A sub-agent's request can land in your chat's
+    lane on the server and push your chat out, so your next prompt re-reads
+    everything. The fix is a small gnosh change that gives helpers their own
+    lane, and it needs a release." llama.cpp (b13494,
+    `server_slot_sched::select`) puts a request that names no slot in the
+    slot at rest whose prompt begins most as the request's does, when that
+    is more than a tenth of the request; or else in an empty one; or else in
+    the one least recently used. While a session waits for its sub-agent,
+    the conversation's slot stands at rest. A chat template that writes the
+    tools before the system prompt has a sub-agent's request begin as the
+    conversation does; Muse Glimmer's writes the system prompt first, which
+    differs, but once the other slots have been used since (side requests,
+    sub-agents side by side, another session) the conversation's slot is the
+    least recently used. Either way the next prompt reads the whole
+    conversation again, about 300 tokens a second on his machines: many
+    minutes, for 100,000 to 240,000 tokens. A server with no prompt cache in
+    memory (`--cache-ram 0`) keeps nothing of what it put out, and one with
+    it keeps no copy larger than its limit (8 GiB unless set). It had
+    happened before: a sub-agent took the parent's slot, and the parent read
+    75K to 110K tokens again, six to seven minutes each time
+    (harness-local-models.md, LM-14). The rulings:
+    - *Every request of a sub-agent that carries its conversation names a
+      slot* (`id_slot`), on a model server of one's own that shows its slots
+      (llama.cpp's /slots), when the sub-agent has the session's model: one
+      that holds neither the conversation nor the side requests
+      (`sideExtraBody`). A request with no tools, a side request's, is left
+      alone, and so is a session whose `extraBody` names a slot for every
+      request. The session's own requests are placed as before.
+    - *The same slot while it runs.* It looks at the slots before its first
+      request, and names that slot with no other look until a request of the
+      session's own that carries the conversation goes out, which may put it
+      elsewhere. At the next look it keeps the slot unless the conversation
+      is in it now, or another's request is.
+    - *Sub-agents side by side get a slot each,* where there are enough. Of
+      the free slots it takes one at rest; of those, one no other sub-agent
+      of the session holds; where one that has ended was, so that nobody's
+      work is put out (one given more to do with SendMessage finds its
+      own); else the one that holds least. A slot at work is named only when
+      none at rest is free: the server holds the request until the slot is
+      free. With no free slot the request names none, as before.
+    - *The conversation's slot* is the one at rest whose count is about the
+      server's own count of the session's last request and its reply
+      (core.Near, as item 481 finds it); else where the session last saw
+      it (the slot its last request was read in, the place an idle session
+      learned). When neither says, every slot of about its size and every
+      one at work is left alone. The sub-agent's own slot, while its count
+      is about the sub-agent's own, is taken for its own.
+    - *What it says:* gnosh.log has a `slot` line for each request: the slot,
+      and why, or why none.
+
+    Weighed against: one slot for sub-agents in the settings (side by side
+    they would put each other out, and the setting would have to follow the
+    server's `--parallel`); naming the slot of the session's own requests too
+    (they find it by likeness, and one named after a restart could be
+    another conversation's: item 481); keeping sub-agents off the
+    conversation's slot only (a side request, the pace check among them,
+    would wait in its slot behind a sub-agent's, and then put the
+    sub-agent's work out); a setting to turn it off (where it cannot help,
+    it names nothing). Gaps: a sub-agent with another model than the
+    session's names nothing; another session's conversation on the same
+    server is known only by its count, and may be the slot that holds
+    least; a server with three slots gives one sub-agent at a time a slot
+    of its own, and the others share it, each read anew after the other.
+    Tests: the choice case by case (an empty slot; its own kept, and left
+    when the conversation or another's request is in it; a slot each side by
+    side, one shared only when there is no other; where one that ended was;
+    the one that holds least; one at work; none with too few slots, with two
+    of the conversation's size, or with all at work; the place known telling
+    two apart); what is kept between looks; on a scripted llama.cpp server
+    that places requests as llama.cpp does (`apptest.Keep.Slots`), with four
+    slots, a sub-agent's two requests in slot 1 and the session's next
+    request read from its new message on, where without the names the
+    sub-agent is read in the conversation's slot and the next request in
+    full; and nothing named for a provider that names a slot, a server of
+    two slots, or one that does not show them.

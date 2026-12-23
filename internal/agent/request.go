@@ -122,7 +122,21 @@ func (a *Agent) counted(est int, u core.Usage, m Model) {
 		a.held, a.heldFor = 0, modelKey(m)
 	}
 	a.held = max(a.held, real)
+	a.mu.Lock()
 	a.holds, a.holdsFor = real+u.OutputTokens, modelKey(m)
+	a.mu.Unlock()
+}
+
+// Holds returns how many tokens the server of model m holds of the
+// conversation by its own count: the last main request and its reply. It
+// is 0 before a main request to m was counted.
+func (a *Agent) Holds(m Model) int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.holdsFor != modelKey(m) {
+		return 0
+	}
+	return a.holds
 }
 
 // estBlocks guesses the tokens of blocks. thinking says whether reasoning

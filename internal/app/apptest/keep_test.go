@@ -6,6 +6,44 @@ import (
 	"testing"
 )
 
+// With a number of slots, the scripted server puts each request where a
+// llama.cpp server would: in the slot it names, in the one most like it past
+// a tenth of it, in an empty one, or in the one least recently used.
+func TestKeepSlots(t *testing.T) {
+	roles := map[byte]string{'s': "system", 'u': "user"}
+	var reqs []Request
+	asks := []struct {
+		messages   string
+		slot       float64 // the slot it names, or -1
+		lane, from int     // where it is read, and from which message
+	}{
+		{"s1 u1", -1, 0, 0},       // empty: the first
+		{"s2 u2", -1, 1, 0},       // like nothing: the next empty one
+		{"s1 u1 u3", -1, 0, 2},    // like the first: there, from its new message
+		{"s4 u4", -1, 2, 0},       // the last empty one
+		{"s5 u5", -1, 1, 0},       // like nothing, none empty: the least recently used
+		{"s6 u6", 0, 0, 0},        // named: there, whatever it held
+		{"s1 u1 u3 u7", -1, 2, 0}, // its slot taken: the least recently used, read in full
+		{"s5 u5 u8", 4, 1, 2},     // a number past the last goes round
+	}
+	for _, a := range asks {
+		var messages []any
+		for _, name := range strings.Fields(a.messages) {
+			messages = append(messages, map[string]any{"role": roles[name[0]], "content": strings.Repeat(name, 2000)})
+		}
+		r := Request{JSON: map[string]any{"messages": messages, "tools": []any{}}}
+		if a.slot >= 0 {
+			r.JSON["id_slot"] = a.slot
+		}
+		reqs = append(reqs, r)
+	}
+	for i, rd := range (Keep{Slots: 3}).Reads(reqs) {
+		if a := asks[i]; rd.Lane != a.lane || rd.From != a.from {
+			t.Errorf("%q is read in slot %d from message %d, want slot %d from %d", a.messages, rd.Lane, rd.From, a.lane, a.from)
+		}
+	}
+}
+
 // What the scripted server that keeps save points does, on conversations
 // small enough to work out by hand: every message is 1,000 tokens.
 func TestKeep(t *testing.T) {

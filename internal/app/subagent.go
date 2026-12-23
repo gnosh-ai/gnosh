@@ -792,6 +792,9 @@ func (l *live) newSub(ctx context.Context, parent *agent.Agent, owner *subSessio
 		Moments: s.moments(),
 		Drivers: s.drivers(),
 		Cwd:     s.start,
+		// Its requests name a slot of its own on the model server
+		// (subslot.go).
+		Outgoing: l.subOutgoing(s),
 	}
 	if s.wt != nil {
 		sub.Roots = s.roots()
@@ -1278,6 +1281,7 @@ func (s *subSession) close() {
 		l.subMu.Lock()
 		delete(l.subs, s)
 		l.subMu.Unlock()
+		l.subSlots.ended(s.id)
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		for _, c := range slices.Backward(s.contribs) {
