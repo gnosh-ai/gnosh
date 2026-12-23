@@ -33,11 +33,14 @@ var askLineRe = regexp.MustCompile("(?m)^`[^`\n]+`(?:, typed [^\n]*)?:$")
 // the script: each message is answered, so that nothing is sent back and
 // nothing is told. The two checks of a side question (item 465) are
 // answered too, so that they take no reply of the script's: nothing is
-// beside the work, and a message goes on with what came before it.
+// beside the work, and a message goes on with what came before it. So is
+// the request for the label of a message a turn left open (item 493), as
+// one the person stopped does.
 func asksAnswered(w *apptest.World) {
 	system := prompt.Builtin().AskCheck(prompt.AskCheckInput{}).System
 	aside := prompt.Builtin().AsideCheck(prompt.AsideInput{}).System
 	next := prompt.Builtin().AsideNext(prompt.AsideInput{}).System
+	label := prompt.Builtin().AskLabel("words", "").System
 	w.Model.Respond(func(_ int, r apptest.Request) *apptest.Reply {
 		msgs := r.Messages()
 		if len(msgs) < 2 {
@@ -49,6 +52,8 @@ func asksAnswered(w *apptest.World) {
 			return &apptest.Reply{Text: `{"beside": false, "why": "it is about the work"}`}
 		case next:
 			return &apptest.Reply{Text: `{"goes_on": true}`}
+		case label:
+			return &apptest.Reply{Text: "Do what was asked"}
 		default:
 			return nil
 		}
