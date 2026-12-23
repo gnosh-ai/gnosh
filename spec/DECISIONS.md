@@ -12426,3 +12426,35 @@ or kept with the reason said (27).
     every prompt, for a few). Gaps: todos planned before this keep their
     long names; a label not in Latin letters gives the title, and the name
     is `ask`; a small model may label badly, and `/mem show` has the words.
+
+494. **"continue" is labelled by the work it goes on with.** Jae, 23 December
+    2026, of a line of his list, "[>] asked: continue": "this isn't helpful
+    it should be succinct but more descriptive. also, asked... does it matter
+    that i asked?"; and of one that began with "and": "i thought a session
+    already fixed this so it doesn't just copy my prompt". That chat ran a
+    gnosh from before item 493, whose lists have neither. But 493 showed the
+    model that labels only the message and the end of the reply before it,
+    and the one his machines run (Muse Glimmer 1.5) made of "continue"
+    whatever the reply happened to say: "Continue task", "Continue
+    development". The rulings:
+    - *The request shows what the words may point at:* what else is open on
+      the person's list, six lines at most; with nothing open, their last
+      message longer than this one, since "yes" tells nothing of what
+      "continue" goes on with; and the end of the reply, as before.
+    - *It asks for the work by its subject,* in two thirds of the words. The
+      same model then gave "Redraw slides 5 to 9", "Finish login
+      remember-me", "Check the tests".
+    - *The answer has room for a thought that runs over,* 160 tokens, not 32.
+      llama.cpp (b13494) does not hold Glimmer to `reasoning_budget_tokens`,
+      and a wordier request had two labels of five cut off in the thought,
+      which leaves the list with the message's words.
+    - *No list has a message by its words while its label is on the way.* As
+      a turn ended, what it left open was listed so until the label came.
+    - *`mem.Start` takes a todo up as a push does,* so it is labelled first.
+
+    Weighed against: naming it in code, by the todo at the head of the list
+    (every way to say "go on" would have to be known, and the reply often
+    names the next step better); no todo for such a message (item 435 holds
+    the agent to each). Gap: a label takes that model 10 to 25 seconds,
+    nearly all of it thought, and the call that takes the todo up waits.
+    Tried on invented messages, on one of his two models.

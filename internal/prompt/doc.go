@@ -575,8 +575,9 @@
 //   - ask-label and ask-label-request (AskLabel) label a message of the
 //     user's in a few words, as its todo is first entered or left open:
 //     gnosh files a message with no model asked, so its todo began as the
-//     message's own first words. The end of the reply before it is shown,
-//     because "yes, do that" says nothing by itself.
+//     message's own first words. What else is open and the end of the
+//     reply before it are shown, because "continue" and "yes, do that" say
+//     nothing by themselves.
 //   - namer (Namer) names new todos, thoughts and facts: by their own
 //     subject, the thing first and then the action, no two alike. An
 //     earlier instruction, to leave out what all the names share, made a

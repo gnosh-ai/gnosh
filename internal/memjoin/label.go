@@ -12,6 +12,8 @@ import (
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/gnovm"
+	gnovmtools "github.com/gnosh-ai/gnosh/internal/gnovm/tools"
+	"github.com/gnosh-ai/gnosh/internal/prompt"
 )
 
 // This file labels the person's messages (spec/DECISIONS.md item 493). gnosh
@@ -30,6 +32,12 @@ import (
 // (namer.go), and mem gives the todo the label for a title and a name made
 // from it. The name it had still reaches it. With no label to be had, its
 // lines read the message's words, cut short.
+//
+// A message may say nothing by itself. Jae, the same day, of "asked:
+// continue": "this isn't helpful it should be succinct but more
+// descriptive" (item 494). So the request shows what its words may point at:
+// what his list has open, or else what he asked before, and the end of the
+// last reply.
 
 const (
 	// maxLabel is the most characters of a label, and maxShownWords of a
@@ -43,9 +51,15 @@ const (
 	maxLabelAsks = 2
 	// labelWait is the longest mem may take to give a todo its label.
 	labelWait = 20 * time.Second
-	// maxSaidBefore is how much of the reply before a message its label is
-	// made from: "yes, do that" says nothing by itself.
+	// maxLabelOpen is how many open lines of the person's list a label is
+	// made from, and maxSaidBefore how much of what was said before the
+	// message.
+	maxLabelOpen  = 6
 	maxSaidBefore = 600
+	// labelRoom is the room for the answer, in tokens. A label takes ten;
+	// the rest is for a model whose server does not end its thought in time
+	// (llama.cpp with Muse Glimmer: two of five ran past their 256).
+	labelRoom = 160
 )
 
 // askedTitle begins the title mem has for the person's messages (gnovm's
@@ -54,10 +68,11 @@ const (
 const askedTitle = "asked: "
 
 // labelCalled is the tools' BeforeMem slot: code is about to run on mem. A
-// message of the person's that it enters or plans under is given its label
-// first. It returns what the model is told of a todo's new name.
+// message of the person's that it enters, starts or plans under is given its
+// label first. It returns what the model is told of a todo's new name.
 func (j *join) labelCalled(ctx context.Context, _, code string) string {
-	if !j.main || !strings.Contains(code, "Push(") && !strings.Contains(code, "Todo(") {
+	takesUp := func(call string) bool { return strings.Contains(code, call) }
+	if !j.main || !slices.ContainsFunc([]string{"Push(", "Start(", "Todo("}, takesUp) {
 		return ""
 	}
 	var told []string
@@ -86,6 +101,23 @@ func (j *join) labelLeft(ctx context.Context, a *agent.Agent) {
 			return
 		}
 	}
+}
+
+// listFresh ends the wait for the labels of a turn that ended (askState):
+// a message that got none is listed by its words.
+func (j *join) listFresh() {
+	j.mu.Lock()
+	bare := slices.ContainsFunc(j.asks.open, func(r askRecord) bool { return !r.Due && j.asks.unnamed(r) })
+	j.asks.fresh = nil
+	j.mu.Unlock()
+	if bare {
+		j.show()
+	}
+}
+
+// unnamed reports whether r is a fresh message with no label.
+func (a *askState) unnamed(r askRecord) bool {
+	return r.Label == "" && slices.Contains(a.fresh, r.Name)
 }
 
 // unlabelled is the open messages with no label that match, but for those no
@@ -203,13 +235,9 @@ func (j *join) makeLabel(ctx context.Context, r askRecord) (string, error) {
 	if a == nil {
 		return "", errors.New("no agent to ask")
 	}
-	before := ""
-	if j.ts != nil {
-		before = tail(saidBefore(layout(j.ts.Entries(), j.id), r.Words), maxSaidBefore)
-	}
-	req := j.texts.AskLabel(r.Words, before)
+	req := j.texts.AskLabel(j.labelInput(r))
 	res, err := a.Side(ctx, agent.SideRequest{
-		Purpose: "label", System: req.System, Prompt: req.Prompt, MaxTokens: 32, Timeout: 40 * time.Second,
+		Purpose: "label", System: req.System, Prompt: req.Prompt, MaxTokens: labelRoom, Timeout: 40 * time.Second,
 	})
 	if err != nil {
 		return "", err
@@ -217,22 +245,60 @@ func (j *join) makeLabel(ctx context.Context, r askRecord) (string, error) {
 	return cleanLabel(res.Text), nil
 }
 
-// saidBefore is the words of the last reply before the message words; ""
-// when there is none, or the message is not among events.
-func saidBefore(events []event, words string) string {
+// labelInput is message r with what its words may point at: the lines the
+// person's list has open but for its own, or with none their message before
+// it, and the end of the reply it answers.
+func (j *join) labelInput(r askRecord) prompt.AskLabelInput {
+	in := prompt.AskLabelInput{Words: r.Words}
+	j.mu.Lock()
+	list := slices.Clone(j.tasks.list)
+	asks := slices.DeleteFunc(slices.Clone(j.asks.open), func(o askRecord) bool { return o.Name == r.Name })
+	j.mu.Unlock()
+	listed := make([]string, len(list))
+	for i, l := range list {
+		listed[i] = l.Name
+		if l.State != gnovmtools.LineDone && l.Name != r.Name {
+			in.Open = append(in.Open, oneLineClip(askWords(asks, l.Name, l.Title), maxShownWords))
+		}
+	}
+	in.Open = append(in.Open, shownAsks(asks, listed)...)
+	in.Open = in.Open[:min(len(in.Open), maxLabelOpen)]
+	if j.ts == nil {
+		return in
+	}
+	asked, said := saidBefore(layout(j.ts.Entries(), j.id), r.Words)
+	in.Before = tail(said, maxSaidBefore)
+	if len(in.Open) == 0 {
+		in.Asked = oneLineClip(asked, maxSaidBefore)
+	}
+	return in
+}
+
+// saidBefore is what came before the message words: the person's last
+// message that says more than it, since "yes" tells nothing of what
+// "continue" goes on with, and the words of the last reply. Each is "" when
+// there is none, or the message is not among events.
+func saidBefore(events []event, words string) (asked, said string) {
 	words = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(words), "…"))
-	at := -1
+	at, same := -1, false
 	for i, e := range events {
-		if e.kind == evPrompt && words != "" && strings.Contains(e.text, words) {
-			at = i
+		if e.kind != evPrompt || words == "" {
+			continue
+		}
+		// (Another message may hold the words of a short one.)
+		if is := strings.TrimSpace(e.text) == words; is || !same && strings.Contains(e.text, words) {
+			at, same = i, is
 		}
 	}
-	for i := at - 1; i >= 0; i-- {
-		if events[i].kind == evSaid {
-			return events[i].text
+	for i := at - 1; i >= 0 && (asked == "" || said == ""); i-- {
+		switch e := events[i]; {
+		case e.kind == evSaid && said == "":
+			said = e.text
+		case e.kind == evPrompt && asked == "" && len(e.text) > len(words):
+			asked = e.text
 		}
 	}
-	return ""
+	return asked, said
 }
 
 // cleanLabel reads a model's answer as a label: its first line that says

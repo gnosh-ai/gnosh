@@ -220,8 +220,8 @@ todo and typed in another, it closed the wrong one.
 
 **A message of the user's is labelled.** gnosh files it as "asked: " and its
 words, named from those (`asked-first-slide-good`). Before the todo is first
-entered, planned under or left open by a turn, a side model's label takes
-their place (`Mem.Label`, the host's alone): titled "asked: Redo later
+entered, started, planned under or left open by a turn, a side model's label
+takes their place (`Mem.Label`, the host's alone): titled "asked: Redo later
 slides", named `redo-later-slides`, the words kept as a thought. The name it
 had reaches it as a moved todo's does. One taken up already is refused, and
 keeps its name.

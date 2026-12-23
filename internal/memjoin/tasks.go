@@ -312,7 +312,7 @@ func (j *join) showTasks(stack []transcript.Frame) {
 	}
 	j.mu.Lock()
 	list := slices.Clone(j.tasks.list)
-	asks := slices.Clone(j.asks.open)
+	asks := slices.DeleteFunc(slices.Clone(j.asks.open), j.asks.unnamed)
 	j.mu.Unlock()
 	hand := lineInHand(list, stack)
 	tasks := make([]app.Task, 0, len(list))

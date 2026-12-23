@@ -411,8 +411,8 @@ func specs() []spec {
 			when: "The instructions of the request that names new todos, thoughts and facts."},
 		{name: textAskLabel, kind: KindSide,
 			when: "The instructions of the request that labels a message of the user's in a few words, as its todo is first entered or left open."},
-		{name: textAskLabelRequest, kind: KindSide, need: []string{"words"}, may: []string{"before"},
-			when: "What that request shows: the message, after the end of the reply it answered."},
+		{name: textAskLabelRequest, kind: KindSide, need: []string{"words"}, may: []string{"open", "asked", "before"},
+			when: "What that request shows: the message, after what is open, or was asked before it, and the end of the reply it answered."},
 		{name: textTitle, kind: KindSide,
 			when: "The instructions of the request that gives a session its title, after its first turn."},
 	}, guideSpecs()...)

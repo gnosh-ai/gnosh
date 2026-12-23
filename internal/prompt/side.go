@@ -656,19 +656,31 @@ func (s *Set) Title(beginning string) SideRequest {
 // characters: its beginning and its end.
 const maxLabelWords = 1500
 
+// AskLabelInput is a message of the user's to be labelled, with what its
+// words may point at: "continue" says nothing by itself.
+type AskLabelInput struct {
+	// Words is the message.
+	Words string
+	// Open is what the user's list has open beside it, a line each, and
+	// Asked an earlier message of theirs, for a list with nothing open.
+	Open  []string
+	Asked string
+	// Before is the end of the reply the message answers.
+	Before string
+}
+
 // AskLabel returns the request that labels a message of the user's in a few
-// words, for its todo. words is the message, and before the end of the reply
-// it answered, which says what "yes, do that" is about; "" for none. With no
-// words there is nothing to ask, and both fields are empty.
-func (s *Set) AskLabel(words, before string) SideRequest {
-	if words = strings.TrimSpace(words); words == "" {
+// words, for its todo. With no words there is nothing to ask, and both
+// fields are empty.
+func (s *Set) AskLabel(in AskLabelInput) SideRequest {
+	words := strings.TrimSpace(in.Words)
+	if words == "" {
 		return SideRequest{}
 	}
-	vals := values{"words": Indented(clipEnds(words, maxLabelWords))}
-	if before = strings.TrimSpace(before); before != "" {
-		vals["before"] = Indented(before)
-	}
-	return SideRequest{System: s.fill(textAskLabel, nil), Prompt: s.fill(textAskLabelRequest, vals)}
+	return SideRequest{System: s.fill(textAskLabel, nil), Prompt: s.fill(textAskLabelRequest, values{
+		"words": Indented(clipEnds(words, maxLabelWords)), "open": Indented(strings.Join(in.Open, "\n")),
+		"asked": Indented(in.Asked), "before": Indented(in.Before),
+	})}
 }
 
 // Namer returns the request that names the todos, thoughts and facts a

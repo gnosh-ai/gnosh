@@ -2084,6 +2084,19 @@ fault that lost an item of a large mem, found while measuring, and its fix; the
 tests; and a review by a second Claude that found twelve faults before this was
 pushed.
 
+The same day (a line of his list, which began with "and", left out):
+
+> [>] asked: continue .... when i say 'continue'... this isn't helpful it should be succinct but more descriptive. also, asked... does it matter that i asked?
+
+> […] shouldn't start with "and". i thought a session already fixed this so it doesn't just copy my prompt.
+
+Set: "continue" is labelled by the work it goes on with (`spec/DECISIONS.md`
+item 494). His: that such a label be short and say what the work is, and that
+no line copy his prompt. Claude's own: that the label is made from the open
+lines of his list, or else his message before; the wording, tried on the model
+his machines run; its room; that a message is not listed by its words while its
+label is on the way; the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

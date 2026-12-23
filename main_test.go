@@ -40,7 +40,7 @@ func asksAnswered(w *apptest.World) {
 	system := prompt.Builtin().AskCheck(prompt.AskCheckInput{}).System
 	aside := prompt.Builtin().AsideCheck(prompt.AsideInput{}).System
 	next := prompt.Builtin().AsideNext(prompt.AsideInput{}).System
-	label := prompt.Builtin().AskLabel("words", "").System
+	label := prompt.Builtin().AskLabel(prompt.AskLabelInput{Words: "words"}).System
 	w.Model.Respond(func(_ int, r apptest.Request) *apptest.Reply {
 		msgs := r.Messages()
 		if len(msgs) < 2 {

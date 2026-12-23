@@ -310,7 +310,7 @@ func sideKind(r apptest.Request) string {
 		return sideRelook
 	case system == set.Title("x").System:
 		return sideTitle
-	case system == set.AskLabel("x", "").System:
+	case system == set.AskLabel(prompt.AskLabelInput{Words: "x"}).System:
 		return sideLabel
 	}
 	return sideOther

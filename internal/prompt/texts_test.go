@@ -273,7 +273,7 @@ var budgets = map[string]int{
 	textCloseRequest:   184, // with the counts of what a long todo leaves out
 	textGoalRequest:    64,
 	textNamer:          92,
-	textAskLabel:       90,
+	textAskLabel:       63,
 	textCoreAnyRole:    33,
 	textStyleProactive: 135,
 	textStyleConcise:   130,

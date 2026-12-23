@@ -207,6 +207,10 @@ type askState struct {
 	// asked counts the requests for an ask's label that gave none
 	// (label.go).
 	asked map[string]int
+	// fresh names the messages a turn that is ending was about, while its
+	// checks run, which label what it leaves open: meanwhile the person's
+	// list has none of them by its words.
+	fresh []string
 }
 
 // load reads the session's asks from its log: the newest book, the one a
@@ -507,6 +511,14 @@ type askJudged struct {
 // check would make. A check that cannot run sends nobody back; the asks
 // stay due.
 func (j *join) asksDecide(ctx context.Context, te agent.TurnEnd) (agent.Verdict, error) {
+	j.mu.Lock()
+	for _, r := range j.asks.open {
+		if r.Due {
+			j.asks.fresh = append(j.asks.fresh, r.Name)
+		}
+	}
+	j.mu.Unlock()
+	defer j.listFresh()
 	v, err := j.asksJudged(ctx, te)
 	if a := j.theAgent(); err == nil && v.Action == agent.End && a != nil && !typedWaiting(a) && !j.frozen() {
 		// What the turn leaves open stands in the task list from here on.

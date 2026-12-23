@@ -91,9 +91,10 @@ func TestMessageIsLabelledAsItIsTakenUp(t *testing.T) {
 	if len(sides) != 2 {
 		t.Fatalf("%d labels were asked for, want one for each message", len(sides))
 	}
-	has(t, "the first label's request", lastUser(t, sides[0]), words)
-	hasNot(t, "the first label's request", lastUser(t, sides[0]), "Said just before it")
-	has(t, "the second label's request", lastUser(t, sides[1]), "the harbour", "Said just before it:", "Which photo goes on slide three?")
+	if got, want := lastUser(t, sides[0]), "The message:\n  "+words; got != want {
+		t.Errorf("the first label's request shows\n%s\nwant\n%s", got, want)
+	}
+	has(t, "the second label's request", lastUser(t, sides[1]), "the harbour", "Still open:\n  Redo later slides\n  redo slide three\n", "Said just before it:", "Which photo goes on slide three?")
 
 	book := w.askBookOf(w.Sessions()[0])
 	if len(book) != 2 || book[0]["name"] != now || book[0]["label"] != "Redo later slides" || book[0]["words"] != words || book[1]["label"] != "Use the harbour photo" {
@@ -120,11 +121,110 @@ func TestMessageLeftOpenIsLabelled(t *testing.T) {
 	if want := "[ ] Finish slide three (waits on you)"; len(lists) == 0 || lists[len(lists)-1] != want {
 		t.Errorf("the lists are:\n%s\nwant the last to read %q", strings.Join(lists, "\n"), want)
 	}
+	// Nor is it listed by its words while the label is on the way.
+	hasNot(t, "the lists", strings.Join(lists, "\n"), "needs the photo")
 	if n := len(w.script.sides(sideLabel)); n != 1 {
 		t.Errorf("%d labels were asked for, want 1", n)
 	}
 	if book := w.askBookOf(w.Sessions()[0]); len(book) != 1 || book[0]["name"] != "finish-slide-three" {
 		t.Errorf("the session keeps of the message: %v", book)
+	}
+
+	// With no label to be had, its words are listed after all.
+	w = newWorld(t, says("I will, once the photo is here."))
+	w.script.onSide = labelling(func(string) string { return "!!!" })
+	f, res = w.attach(func(ctx context.Context, c app.SessionControls, f *front) int {
+		f.say(ctx, c, "slide three needs the photo, finish it when it comes")
+		c.Quit("prompt_input_exit")
+		return 0
+	}, "-y")
+	res.wantCode(t, 0)
+	lists = f.taskLists(0)
+	if want := "[ ] slide three needs the photo, finish it when it comes (waits on you)"; len(lists) == 0 || lists[len(lists)-1] != want {
+		t.Errorf("with no label, the lists are:\n%s\nwant the last to read %q", strings.Join(lists, "\n"), want)
+	}
+}
+
+// "continue" is labelled by the work it goes on with (spec/DECISIONS.md item
+// 494): Jae's list read "[>] asked: continue". The request shows what the
+// person's list has open, or with nothing open what they asked before, a
+// "yes" passed over; and the end of the last reply. A todo that is started
+// is labelled as one that is entered.
+func TestContinueIsLabelledByItsWork(t *testing.T) {
+	const order = "find out why the nightly backup takes six hours"
+	for _, takeUp := range []string{`mem.Frame("asked-continue").Push()`, `mem.Start("asked-continue")`} {
+		w := newWorld(t,
+			says("It copies every file each night."),
+			says("Good."),
+			reply(memCall("c1", takeUp)),
+			reply(memCall("c2", `mem.Frame("asked-continue").Todo("copy only what changed")`)),
+			says("Shall I try it on one folder?"),
+			says("I will, once you name the folder."),
+		)
+		w.script.onSide = func(kind string, r apptest.Request) *apptest.Reply {
+			switch n := len(w.script.reqs); {
+			case kind == sideAsks && n < 4:
+				return verdicts(r, "answered", "the reply says it")
+			case kind == sideAsks:
+				return verdicts(r, "in progress", "it waits for the folder")
+			case kind == sideLabel && n < 4:
+				return &apptest.Reply{Text: "Speed up nightly backup"}
+			case kind == sideLabel:
+				return &apptest.Reply{Text: "Try new backup"}
+			}
+			return nil
+		}
+		f, res := w.attach(func(ctx context.Context, c app.SessionControls, f *front) int {
+			for _, words := range []string{order, "yes", "continue", "go on"} {
+				f.say(ctx, c, words)
+			}
+			c.Quit("prompt_input_exit")
+			return 0
+		}, "-y")
+		res.wantCode(t, 0)
+		w.script.done()
+
+		sides := w.script.sides(sideLabel)
+		if len(sides) != 2 {
+			t.Fatalf("%s: %d labels were asked for, want one for each message taken up or left open", takeUp, len(sides))
+		}
+		for i, want := range []string{
+			"Asked before it:\n  " + order + "\n\nSaid just before it:\n  Good.\n\nThe message:\n  continue",
+			"Still open:\n  Speed up nightly backup\n  copy only what changed\n\nSaid just before it:\n  Shall I try it on one folder?\n\nThe message:\n  go on",
+		} {
+			if got := lastUser(t, sides[i]); got != want {
+				t.Errorf("%s: label %d is asked for with\n%s\nwant\n%s", takeUp, i+1, got, want)
+			}
+		}
+		lists := strings.Join(f.taskLists(0), "\n")
+		has(t, "the person's lists", lists, "Speed up nightly backup | · [", "] Try new backup (waits on you)")
+		hasNot(t, "the person's lists", lists, "asked", "continue", "go on")
+	}
+}
+
+// What came before a message is found by the message itself, not by a later
+// one that holds its words.
+func TestSaidBefore(t *testing.T) {
+	events := []event{
+		{kind: evPrompt, text: "draw the slides"},
+		{kind: evSaid, text: "Slide one is drawn."},
+		{kind: evPrompt, text: "ok"},
+		{kind: evSaid, text: "Two are left."},
+		{kind: evPrompt, text: "continue"},
+		{kind: evSaid, text: "Slide two is drawn."},
+		{kind: evPrompt, text: "continue with the cover"},
+	}
+	for words, want := range map[string][2]string{
+		"continue":                {"draw the slides", "Two are left."},
+		"continue with the cover": {"", "Slide two is drawn."},
+		"ok":                      {"draw the slides", "Slide one is drawn."},
+		"draw the slides":         {"", ""},
+		"never typed":             {"", ""},
+		"":                        {"", ""},
+	} {
+		if asked, said := saidBefore(events, words); asked != want[0] || said != want[1] {
+			t.Errorf("before %q: asked %q and said %q, want %q", words, asked, said, want)
+		}
 	}
 }
 
