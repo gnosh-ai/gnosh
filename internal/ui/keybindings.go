@@ -47,6 +47,7 @@ var keyActions = map[string]keyAction{
 	"app:toggleTodos":          {ctrlKey('t')},
 	"app:toggleTranscript":     {ctrlKey('o')},
 	"app:toggleAnswers":        {ctrlKey('q')}, // gnosh's own: the answers view
+	"app:find":                 {ctrlKey('f')}, // gnosh's own: the find bar
 	"history:search":           {ctrlKey('r')},
 	"history:previous":         {namedKey(term.KeyUp, 0)},
 	"history:next":             {namedKey(term.KeyDown, 0)},
@@ -290,6 +291,11 @@ func (s *session) rebound(k term.Key) bool {
 		// (The agent view's keys are its own.)
 		return false
 	}
+	typing := s.view != nil && s.view.find != nil && typesText(k)
+	if typing && s.keyHeld == nil {
+		// (What is typed goes into the find bar's field.)
+		return false
+	}
 	s.keysNow()
 	if s.keys == nil || len(s.keys.b.byCtx) == 0 {
 		s.keyHeld = nil
@@ -318,6 +324,9 @@ func (s *session) rebound(k term.Key) bool {
 		// gnosh does with it), and this one after it.
 		if !s.boundKey(ctx, canonKey(*held)) {
 			s.passKey(*held)
+		}
+		if typing {
+			return false
 		}
 	}
 	for _, cx := range []string{ctx, "Global"} {
@@ -382,6 +391,9 @@ func (s *session) doKeyAction(action string) {
 	switch name, command := strings.CutPrefix(action, "command:"); {
 	case action == "":
 		// Taken away.
+	case action == "transcript:exit" && s.view != nil && s.view.find != nil:
+		// (Its own key, q, would go into the find bar's field.)
+		s.closeView()
 	case action == "chat:clearInput":
 		if s.view == nil && s.agents == nil {
 			s.ed.Clear()
@@ -459,6 +471,7 @@ var keyActionWords = map[string]string{
 	"app:toggleTodos":          "hide or show the task list",
 	"app:toggleTranscript":     "the whole transcript: every thought, call and result",
 	"app:toggleAnswers":        "the answer to your last prompt, and nothing else in the way",
+	"app:find":                 "find words anywhere in the conversation",
 	"history:search":           "search the history",
 	"history:previous":         "the history, back",
 	"history:next":             "the history, forward",

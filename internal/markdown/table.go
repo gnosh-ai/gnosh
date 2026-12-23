@@ -1,6 +1,10 @@
 package markdown
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/gnosh-ai/gnosh/internal/text"
+)
 
 // The limits of a table's layout.
 const (
@@ -150,24 +154,57 @@ func (t *tableLeaf) cells(st *state, cfg *config, line string, base uint8) []cel
 	return row
 }
 
+// A drawn is lines of a table, and the runs of the text on them: a cell
+// after the other, so that what a cell says is read, or searched, as one
+// text however many lines it takes.
+type drawn struct {
+	lines []string
+	runs  []text.Run
+}
+
+// add puts more lines, and the runs on them, under the ones there are.
+func (d *drawn) add(lines []string, runs []text.Run) {
+	for _, r := range runs {
+		r.Line += len(d.lines)
+		d.runs = append(d.runs, r)
+	}
+	d.lines = append(d.lines, lines...)
+}
+
+// emitTable writes lines of a table.
+func (st *state) emitTable(cfg *config, d drawn) {
+	at := make([]text.Run, len(d.lines)) // where each line went, and its first cell
+	for i, l := range d.lines {
+		from, _ := st.put(cfg, l)
+		at[i] = text.Run{Line: len(st.out) - 1, From: from}
+	}
+	if st.runs == nil {
+		return
+	}
+	for _, r := range d.runs {
+		line := at[r.Line]
+		r.Line, r.From = line.Line, r.From+line.From
+		if r.To > 0 {
+			r.To += line.From
+		}
+		*st.runs = append(*st.runs, r)
+	}
+}
+
 // row takes a complete row of the table.
 func (t *tableLeaf) row(st *state, cfg *config, line string) {
 	r := t.cells(st, cfg, line, bText)
 	if t.frozen {
 		lines, mark := t.draw(cfg, st.room(cfg), [][]cell{r})
 		t.mark = mark
-		for _, l := range lines {
-			st.emit(cfg, l)
-		}
+		st.emitTable(cfg, lines)
 		return
 	}
 	t.rows = append(t.rows, r)
-	if lines, mark := t.draw(cfg, st.room(cfg), t.rows); len(lines) > cfg.tableLive {
+	if lines, mark := t.draw(cfg, st.room(cfg), t.rows); len(lines.lines) > cfg.tableLive {
 		// Too tall to stay live: what there is becomes final.
 		t.frozen, t.mark, t.rows = true, mark, nil
-		for _, l := range lines {
-			st.emit(cfg, l)
-		}
+		st.emitTable(cfg, lines)
 	}
 }
 
@@ -182,9 +219,7 @@ func (t *tableLeaf) finish(st *state, cfg *config) {
 		}
 	}
 	t.mark, t.rows = mark, nil
-	for _, l := range lines {
-		st.emit(cfg, l)
-	}
+	st.emitTable(cfg, lines)
 }
 
 // layout shares room out among the columns. When all of them can have the
@@ -243,36 +278,36 @@ func (t *tableLeaf) layout(cfg *config, room int) (widths []int, stacked bool) {
 
 // draw returns the lines of rows, with the header before them if it is not
 // written yet, and how far the writing has then got. It changes nothing.
-func (t *tableLeaf) draw(cfg *config, room int, rows [][]cell) ([]string, tableMark) {
+func (t *tableLeaf) draw(cfg *config, room int, rows [][]cell) (drawn, tableMark) {
 	widths, stacked := t.layout(cfg, room)
 	mark := t.mark
-	var out []string
+	var out drawn
 	if stacked {
 		mark.head = true
 		for _, r := range rows {
 			if mark.any {
 				glyph := cfg.theme.RuleChar
-				out = append(out, cfg.theme.TableRule.Render(strings.Repeat(glyph, max(min(room, tableBar)/max(cfg.cells(glyph), 1), 1))))
+				out.add([]string{cfg.theme.TableRule.Render(strings.Repeat(glyph, max(min(room, tableBar)/max(cfg.cells(glyph), 1), 1)))}, nil)
 			}
-			out = append(out, t.record(cfg, room, r)...)
+			out.add(t.record(cfg, room, r))
 			mark.any = true
 		}
 		return out, mark
 	}
 	rule := t.rule(cfg, widths)
 	if !mark.head {
-		out = append(out, t.grid(cfg, widths, t.head)...)
-		out = append(out, rule)
+		out.add(t.grid(cfg, widths, t.head))
+		out.add([]string{rule}, nil)
 		mark.head = true
 	}
 	for _, r := range rows {
-		lines := t.grid(cfg, widths, r)
+		lines, runs := t.grid(cfg, widths, r)
 		multi := len(lines) > 1
 		if mark.any && (mark.multi || multi) {
 			// A row of several lines is fenced off from its neighbours.
-			out = append(out, rule)
+			out.add([]string{rule}, nil)
 		}
-		out = append(out, lines...)
+		out.add(lines, runs)
 		mark.any, mark.multi = true, multi
 	}
 	return out, mark
@@ -292,25 +327,29 @@ func (t *tableLeaf) rule(cfg *config, widths []int) string {
 
 // grid returns one row of the table as lines: each cell wrapped to its
 // column's width and aligned in it.
-func (t *tableLeaf) grid(cfg *config, widths []int, row []cell) []string {
+func (t *tableLeaf) grid(cfg *config, widths []int, row []cell) (out []string, runs []text.Run) {
 	cols := make([][]string, len(widths))
+	at := make([][]text.Run, len(widths))
 	height := 1
 	for i := range widths {
-		cols[i] = cfg.lines(&row[i].buf, widths[i], 0)
+		cols[i], at[i] = cfg.lines(&row[i].buf, widths[i], 0)
 		height = max(height, len(cols[i]))
 	}
-	out := make([]string, height)
+	out = make([]string, height)
 	for y := range out {
 		var b strings.Builder
+		col := 0 // the first cell of the column
 		for i, w := range widths {
 			if i > 0 {
 				b.WriteString(spaces(tableGap))
+				col += tableGap
 			}
 			s := ""
 			if y < len(cols[i]) {
 				s = cols[i][y]
 			}
-			pad := max(w-cfg.m.VisibleWidth(s), 0)
+			wide := cfg.m.VisibleWidth(s)
+			pad := max(w-wide, 0)
 			left := 0
 			switch t.aligns[i] {
 			case 'r':
@@ -318,19 +357,31 @@ func (t *tableLeaf) grid(cfg *config, widths []int, row []cell) []string {
 			case 'c':
 				left = pad / 2
 			}
+			if y < len(at[i]) {
+				at[i][y].From, at[i][y].To = col+left, col+left+wide
+			}
+			col += max(w, wide) // (A wide character in a column of one cell runs over.)
 			b.WriteString(spaces(left))
 			b.WriteString(s)
 			b.WriteString(spaces(pad - left))
 		}
 		out[y] = trimRight(b.String())
 	}
-	return out
+	for _, cell := range at {
+		for _, r := range cell {
+			// (Not of an empty cell: a To of 0 is the end of the line.)
+			if r.To > r.From {
+				runs = append(runs, r)
+			}
+		}
+	}
+	return out, runs
 }
 
 // record returns one row of the table in the stacked layout: a line (or
 // several) for each cell, which starts with the column's header.
-func (t *tableLeaf) record(cfg *config, room int, row []cell) []string {
-	var out []string
+func (t *tableLeaf) record(cfg *config, room int, row []cell) ([]string, []text.Run) {
+	var out drawn
 	for i := range row {
 		var b lineBuf
 		b.txt = append(b.txt, t.head[i].buf.txt...)
@@ -346,10 +397,10 @@ func (t *tableLeaf) record(cfg *config, room int, row []cell) []string {
 		if len(b.txt) == 0 {
 			continue
 		}
-		out = append(out, cfg.lines(&b, room, 2)...)
+		out.add(cfg.lines(&b, room, 2))
 	}
-	if len(out) == 0 {
-		out = append(out, "")
+	if len(out.lines) == 0 {
+		out.add([]string{""}, nil)
 	}
-	return out
+	return out.lines, out.runs
 }

@@ -90,8 +90,51 @@ func Wrap(s string, width int, opts WrapOptions) []string {
 
 // Wrap is like the package's Wrap, with widths counted by m's rules.
 func (m Metrics) Wrap(s string, width int, opts WrapOptions) []string {
+	w := wrapper{m: m, opts: opts}
+	return w.wrap(s, width)
+}
+
+// A Join is what stood in a text between two runs of it (Run).
+type Join uint8
+
+const (
+	// JoinLine is a line break, or nothing: the run is the text's first.
+	JoinLine Join = iota
+	// JoinSpace is the spaces at which a line was wrapped.
+	JoinSpace
+	// JoinNone is nothing: a word longer than a line was cut there, or a
+	// line was wrapped after a hyphen, or between characters that are
+	// written without spaces.
+	JoinNone
+)
+
+// A Run is a stretch of a text on one of the lines the text was laid out
+// in. The runs of a text in their order, each joined to the one before it
+// as Join says, are the text again: so a phrase is found in it wherever it
+// was wrapped.
+type Run struct {
+	// Line is the line the run is on, counted from 0.
+	Line int
+	// From and To are the cells of the line it takes, from From up to, not
+	// including, To. A To of 0 is the end of the line.
+	From, To int
+	// Join is what stood between the run before and this one.
+	Join Join
+}
+
+// WrapRuns is Wrap, with the run of s that each of the lines holds: all of
+// the line but its prefix, and but the indentation that is repeated on a
+// line made by wrapping.
+func (m Metrics) WrapRuns(s string, width int, opts WrapOptions) ([]string, []Run) {
+	w := wrapper{m: m, opts: opts, wantRuns: true, leadFirst: m.VisibleWidth(opts.First), leadRest: m.VisibleWidth(opts.Rest)}
+	return w.wrap(s, width), w.runs
+}
+
+// wrap is Metrics.Wrap.
+func (w *wrapper) wrap(s string, width int) []string {
+	m, opts := w.m, w.opts
 	s = finished(s)
-	w := wrapper{m: m, s: s, opts: opts, roomFirst: unlimited, roomRest: unlimited}
+	w.s, w.roomFirst, w.roomRest = s, unlimited, unlimited
 	// Guesses at the number of lines and at the number of pieces in the
 	// longest paragraph, to save growing the slices.
 	lines, longest := 1, 0
@@ -172,6 +215,14 @@ type wrapper struct {
 	look  look // what is in effect at the point the lines have reached
 	lines []string
 	buf   []byte // scratch for building a line
+
+	// wantRuns says WrapRuns wants the runs. join is what stood before the
+	// line being filled, and leadFirst and leadRest the widths of the
+	// prefixes.
+	wantRuns            bool
+	runs                []Run
+	join                Join
+	leadFirst, leadRest int
 }
 
 // start is where piece i starts in the text.
@@ -280,6 +331,7 @@ func (w *wrapper) room() int {
 // layout decides where the lines of the current paragraph end, and writes
 // them.
 func (w *wrapper) layout() {
+	w.join = JoinLine
 	ps := w.pieces
 	room := w.room()
 
@@ -383,6 +435,7 @@ func (w *wrapper) layout() {
 					end, next = breakEnd, breakNext
 				}
 				w.emit(lead, lineStart, end, next, lineIndent)
+				w.join = w.parted(end+1, next)
 				room = w.roomRest
 				lead, lineStart, lineIndent = next, next, hang
 				used, lastCluster, gap, spaced = hang, -1, 0, false
@@ -487,6 +540,13 @@ func (w *wrapper) wordWidth(i, limit int) int {
 // written before and after the text. indent is the number of spaces to put
 // before the line. A line without text has first greater than last.
 func (w *wrapper) emit(lead, first, last, next, indent int) {
+	if w.wantRuns {
+		from := w.leadRest
+		if len(w.lines) == 0 {
+			from = w.leadFirst
+		}
+		w.runs = append(w.runs, Run{Line: len(w.lines), From: from + indent, Join: w.join})
+	}
 	prefix := w.opts.Rest
 	if len(w.lines) == 0 {
 		prefix = w.opts.First
@@ -524,6 +584,17 @@ func (w *wrapper) emit(lead, first, last, next, indent int) {
 		return
 	}
 	w.lines = append(w.lines, string(b))
+}
+
+// parted is what lies between two lines: the pieces from index from up to
+// to, where the one ended and the other begins.
+func (w *wrapper) parted(from, to int) Join {
+	for i := from; i < to; i++ {
+		if w.pieces[i].kind == wrapSpace {
+			return JoinSpace
+		}
+	}
+	return JoinNone
 }
 
 // absorb takes in the pieces from index from up to to, which lie between the

@@ -1106,6 +1106,9 @@ func (s *session) statusLine(width int) string {
 	if k := s.keyHint("app:toggleAnswers", "Ctrl+Q"); k != "" {
 		segs = append(segs, segment{k + " last answer", th.Status, 35})
 	}
+	if k := s.keyHint("app:find", "Ctrl+F"); k != "" {
+		segs = append(segs, segment{k + " find", th.Status, 34})
+	}
 
 	sep := s.m.Width(th.Sep)
 	for {

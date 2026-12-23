@@ -105,6 +105,33 @@ func wrap(m text.Metrics, s string, width int, first, rest string) []string {
 	return rows
 }
 
+// wrapRuns is wrap, with where the words of s are on the rows.
+func wrapRuns(m text.Metrics, s string, width int, first, rest string) ([]string, []text.Run) {
+	width = max(width, 1)
+	if lead := m.VisibleWidth(first); lead+len(s) <= width && allASCII(s) {
+		// (What the wrapper says of it too, ten times sooner: most of a long
+		// session is output whose lines fit.)
+		return []string{first + s}, []text.Run{{From: lead}}
+	}
+	rows, runs := m.WrapRuns(s, width, text.WrapOptions{First: first, Rest: rest})
+	for i, r := range rows {
+		if m.VisibleWidth(r) > width {
+			rows[i] = m.Truncate(r, width, "")
+		}
+	}
+	return rows, runs
+}
+
+// allASCII reports whether s is nothing but ASCII that takes a cell each.
+func allASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < 0x20 || s[i] > 0x7e {
+			return false
+		}
+	}
+	return true
+}
+
 // fit cuts a styled line to width cells. Nothing is put where it was cut:
 // the lines that are cut are the few-row previews of the live region, and
 // what they stand for is shown whole when it is committed.

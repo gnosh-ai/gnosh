@@ -106,7 +106,7 @@ func (f *flow) advance(st *state, cfg *config, eof bool) {
 		}
 	}
 	used := cfg.wrap(&f.buf, &f.bs, st.room(cfg), f.hang, eof, func(from, to, indent int) {
-		st.emit(cfg, spaces(indent)+f.buf.render(cfg, from, to))
+		st.emitWords(cfg, spaces(indent)+f.buf.render(cfg, from, to), indent, f.bs.join)
 	})
 	f.buf.cut(used)
 }

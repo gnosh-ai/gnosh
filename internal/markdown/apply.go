@@ -231,7 +231,8 @@ func (st *state) definition(cfg *config, p *plan) {
 	if p.title != "" {
 		b.add(` "`+p.title+`"`, style{bits: sDef})
 	}
-	for _, line := range cfg.lines(&b, st.room(cfg), 4) {
-		st.emit(cfg, line)
+	lines, runs := cfg.lines(&b, st.room(cfg), 4)
+	for i, line := range lines {
+		st.emitWords(cfg, line, runs[i].From, runs[i].Join)
 	}
 }

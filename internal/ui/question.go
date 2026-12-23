@@ -101,6 +101,9 @@ type question struct {
 	// answered says an answer was given and its AnswerEvent is on its
 	// way.
 	answered bool
+	// overView says it closed a view of the conversation (Ctrl+O, Ctrl+Q,
+	// Ctrl+F): keys that come before it could be read were meant for that.
+	overView bool
 	// givesWay says the question gives way to the person's writing: gnosh
 	// put it by itself (wayGiver).
 	givesWay bool

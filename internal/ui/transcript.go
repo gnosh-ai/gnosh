@@ -10,7 +10,6 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/core"
-	"github.com/gnosh-ai/gnosh/internal/markdown"
 	"github.com/gnosh-ai/gnosh/internal/term"
 	"github.com/gnosh-ai/gnosh/internal/text"
 )
@@ -63,12 +62,20 @@ type transcriptView struct {
 	// out: the answers view says so under the last turn.
 	busy bool
 	// shown is how many entries the view shows, and looked when it last
-	// asked for them. base is their lines, and tail those of the
-	// reasoning that is arriving, which the file has only once the reply
-	// is over.
+	// asked for them. base is their lines, and tail those of the reply
+	// that is arriving, its reasoning and its answer, which the file has
+	// only once it is over.
 	shown      int
 	looked     time.Time
 	base, tail []string
+	// log is the transcript as it was laid out, and tailWords the words of
+	// tail: what the find bar searches. find is that bar while it is open
+	// (find.go), and searches counts the searches made, so that each has a
+	// number of its own.
+	log       transcriptLog
+	tailWords []*passage
+	find      *finder
+	searches  int
 	// held is what the session drew meanwhile.
 	held heldScreen
 	// panel says the side panel was on, and comes back after.
@@ -131,11 +138,11 @@ func (s *session) toggleView() {
 }
 
 // openView takes the screen for the transcript view.
-func (s *session) openView() { s.openViewAs(false) }
+func (s *session) openView() { s.openViewAs(false, nil) }
 
 // openViewAs takes the screen for the transcript view, or with answers
-// for the answers view.
-func (s *session) openViewAs(answers bool) {
+// for the answers view, and with find with that find bar open in it.
+func (s *session) openViewAs(answers bool, find *finder) {
 	if _, ok := s.c.(transcriber); !ok {
 		s.flash("The transcript view (Ctrl+O) is not joined to this build.")
 		return
@@ -156,8 +163,9 @@ func (s *session) openViewAs(answers bool) {
 		}
 		return
 	}
-	s.view = &transcriptView{p: p, panel: panel, answers: answers, point: -1}
+	s.view = &transcriptView{p: p, panel: panel, answers: answers, point: -1, find: find, all: find != nil}
 	p.SetStill(answers)
+	s.keep(p.SetMarks(s.findMarks))
 	s.setPlace()
 	// (Outside tmux the answers view leaves the mouse to the terminal,
 	// whose own selection then works on it: viewReportsMouse.)
@@ -181,6 +189,7 @@ func (s *session) closeView() {
 	if v == nil {
 		return
 	}
+	s.keepFind()
 	_, err := v.p.Close()
 	s.keep(err)
 	s.view, s.r = nil, s.inline
@@ -202,6 +211,9 @@ func (s *session) closeView() {
 func (s *session) viewInput(ev term.Event) {
 	v := s.view
 	s.dirty = true
+	if v.find != nil && s.findInput(ev) {
+		return
+	}
 	switch ev := ev.(type) {
 	case term.Mouse:
 		s.viewMouse(ev)
@@ -218,6 +230,8 @@ func (s *session) viewInput(ev term.Event) {
 			} else {
 				s.closeView()
 			}
+		case k.Is('f', term.ModCtrl), typedRune(k, '/'):
+			s.openFind()
 		case k.Is('q', term.ModCtrl):
 			s.toggleAnswers()
 		case v.answers && typedRune(k, 'c'):
@@ -505,6 +519,7 @@ func typedRune(k term.Key, r rune) bool {
 // it last looked, and its last row, which says where the view is and
 // which keys it takes.
 func (s *session) viewFrame() {
+	seen := s.findSeen()
 	s.refreshView(false)
 	v := s.view
 	if v.answers && v.point >= 0 && !v.p.Shows(v.point) {
@@ -512,12 +527,35 @@ func (s *session) viewFrame() {
 		s.pointAt(-1)
 	}
 	th := &s.th
-	cols, _ := v.p.Size()
+	cols, rows := v.p.Size()
+	hint := ""
 	if s.hint != "" && s.now().Before(s.hintUntil) {
 		// What a key or the mouse just did (c copied the answer, a drag
 		// copied what it marked) is said here, where the box's hint line
 		// is out of sight.
-		s.keep(v.p.SetLive([]string{fit(s.m, th.Hint.Render(oneLine(s.hint)), cols)}, -1, 0))
+		hint = fit(s.m, th.Hint.Render(oneLine(s.hint)), cols)
+	}
+	if v.find != nil {
+		s.findOn()
+		lines, row, col := s.findBar(cols, rows)
+		if hint != "" {
+			// (Over the bar, whose parts stay in reach.)
+			lines, row = append([]string{hint}, lines...), row+1
+		}
+		s.keep(v.p.SetLive(lines, row, col))
+		if v.p.Top() > 0 {
+			// From now on what was found stays where it is while the session
+			// writes on. (A conversation shorter than the screen is left at
+			// the bottom of it: held still it would go to the top.)
+			v.p.SetStill(true)
+		}
+		if seen {
+			s.findHold()
+		}
+		return
+	}
+	if hint != "" {
+		s.keep(v.p.SetLive([]string{hint}, -1, 0))
 		return
 	}
 	if v.answers {
@@ -539,6 +577,9 @@ func (s *session) viewFrame() {
 		} else {
 			parts = append(parts, k+" shows all")
 		}
+	}
+	if k := s.keyHint("app:find", "Ctrl+F"); k != "" {
+		parts = append(parts, k+" finds")
 	}
 	parts = append(parts, "drag to copy", "{ } between prompts")
 	if k := s.keyHint("app:toggleAnswers", "Ctrl+Q"); k != "" {
@@ -593,230 +634,96 @@ func (s *session) refreshView(force bool) {
 	cols, _ := v.p.Size()
 	changed := force
 	// Laid out anew for another size, or with more or less in it, the
-	// answers view stays at the lines it was at.
+	// view stays at the lines it was at.
 	at := func() {}
-	if entries := tr.Transcript(); force || len(entries) != v.shown || v.answers && s.busy != v.busy {
-		if v.answers && force {
-			point, off, pointed := v.where(v.point)
-			top, below, topped := v.where(v.p.Top())
-			at = func() {
-				if topped {
-					v.p.ScrollTo(v.rowAt(top, below))
-				}
-				if pointed {
-					s.pointAt(v.rowAt(point, off))
-				}
+	switch {
+	case v.answers && force:
+		point, off, pointed := v.where(v.point)
+		top, below, topped := v.where(v.p.Top())
+		at = func() {
+			if topped {
+				v.p.ScrollTo(v.rowAt(top, below))
+			}
+			if pointed {
+				s.pointAt(v.rowAt(point, off))
 			}
 		}
+	case force:
+		at = s.stayAtWords(v.p.Back() == 0)
+	case !v.answers && (v.find != nil || v.p.Back() > 0):
+		// (More may come over what is on the screen: the result of a call that
+		// ran beside others, or more of a thought.)
+		at = s.stayAtWords(false)
+	}
+	if entries := tr.Transcript(); force || len(entries) != v.shown || v.answers && s.busy != v.busy {
 		v.shown, v.busy = len(entries), s.busy
-		pg := s.layView(v.answers, entries, cols, v.all)
-		v.base, v.prompts, v.at, v.spots = pg.lines, pg.prompts, pg.at, pg.spots
+		if v.answers {
+			pg := s.layView(true, entries, cols, v.all)
+			v.base, v.prompts, v.at, v.spots = pg.lines, pg.prompts, pg.at, pg.spots
+		} else {
+			if force {
+				v.log = transcriptLog{}
+			}
+			v.log.look = s.transcriptLook(cols, v.all)
+			v.log.update(entries)
+			v.base, v.prompts, v.at, v.spots = v.log.lines, v.log.prompts, v.log.at, nil
+		}
 		changed = true
 	}
-	tail := s.viewTail(cols)
-	if v.answers {
-		// The answers view shows no thoughts.
-		tail = nil
+	var tail []string
+	var words []*passage
+	if !v.answers {
+		// (The answers view shows no thoughts.)
+		tail, words = s.viewTail(cols, len(v.base))
 	}
 	if changed || !slices.Equal(tail, v.tail) {
-		v.tail = tail
-		s.keep(v.p.SetLines(append(v.base[:len(v.base):len(v.base)], tail...)...))
+		v.tail, v.tailWords = tail, words
+		lines := append(v.base[:len(v.base):len(v.base)], tail...)
+		if v.find != nil && !force && len(lines) > v.p.Page()+1 {
+			// (A conversation that outgrows the screen goes on under it.)
+			v.p.SetStill(true)
+		}
+		s.keep(v.p.SetLines(lines...))
 		at()
 	}
 }
 
-// viewTail lays out the reasoning of the reply that is arriving.
-func (s *session) viewTail(width int) []string {
-	if s.reply.think.Len() == 0 {
-		return nil
+// stayAtWords notes the words at the top of the transcript view, and returns
+// what has them there again once the conversation was laid out anew: for
+// another width, with its long parts whole, or cut, or with more in it over
+// them. With end the view goes to its end.
+func (s *session) stayAtWords(end bool) func() {
+	v := s.view
+	top, below := v.p.Top(), 0
+	down := s.findRow()
+	if f := v.find; f != nil && f.down >= 0 {
+		down, f.down = f.down, -1
 	}
-	return append([]string{s.th.Quiet.Render(fit(s.m, "─ now ─", width))}, s.viewThought(s.reply.think.String(), width)...)
-}
-
-// viewThought lays out reasoning, its blank lines left out.
-func (s *session) viewThought(words string, width int) []string {
-	return thoughtLines(&s.th, s.m, words, width)
-}
-
-// thoughtLines is viewThought in the look th.
-func thoughtLines(th *Theme, m text.Metrics, words string, width int) []string {
-	var out []string
-	lead := th.Quiet.Render(th.ThinkMark) + " "
-	for _, l := range safeLines(words) {
-		if strings.TrimSpace(l) == "" {
-			continue
-		}
-		out = append(out, wrap(m, th.Thinking.Render(l), width, lead, "  ")...)
-		lead = "  "
-	}
-	return out
-}
-
-// transcriptLines lays entries out at width: their lines, and the rows
-// the person's prompts start at. With all, nothing is cut.
-func (s *session) transcriptLines(entries []app.TranscriptEntry, width int, all bool) (lines []string, prompts []int) {
-	return layTranscript(&s.th, s.m, entries, width, all, s.keyHint("transcript:toggleShowAll", "Ctrl+E"))
-}
-
-// layTranscript is transcriptLines in the look th. showAll is the key
-// that shows a long part whole, named under one that is cut, or "".
-func layTranscript(th *Theme, m text.Metrics, entries []app.TranscriptEntry, width int, all bool, showAll string) (lines []string, prompts []int) {
-	width = max(width, 10)
-	// Each call is shown with its result, which comes in the entry after
-	// the reply that made the call.
-	results := map[string]core.Block{}
-	for _, e := range entries {
-		if e.Kind != "results" {
-			continue
-		}
-		for _, b := range e.Message.Blocks {
-			if b.Type == core.BlockToolResult {
-				results[b.ToolUseID] = b
-			}
+	var was *passage
+	var at int32
+	if n := v.passageOn(top); n >= 0 {
+		was = v.passageAt(n)
+		was.make(s.m)
+		at, below = was.on(top)
+		if top >= was.row+len(was.lines) && n+1 < v.passageCount() {
+			// (On a row between two: the one under it stays, for a call's result
+			// comes in between.)
+			was, at = v.passageAt(n+1), 0
+			below = top - was.row
 		}
 	}
-	shown := map[string]bool{}
-	add := func(rows ...string) { lines = append(lines, rows...) }
-	// text lays out outside text, safe to draw, a row per line of it,
-	// wrapped: first leads its first row and rest the others. With prose,
-	// blank lines are left out.
-	rowsOf := func(words string, style func(string) string, first, rest string, prose bool) []string {
-		var out []string
-		lead := first
-		for _, l := range safeLines(words) {
-			if prose && strings.TrimSpace(l) == "" {
-				continue
-			}
-			out = append(out, wrap(m, style(l), width, lead, rest)...)
-			lead = rest
+	return func() {
+		if end {
+			v.p.Scroll(-1 << 30)
+		} else if was == nil {
+			v.p.ScrollTo(top)
+		} else if k := v.again(s.m, was, at); k >= 0 {
+			v.p.ScrollTo(max(v.passageAt(k).rowOf(at)+below, 0))
 		}
-		return out
-	}
-	quiet := func(l string) string { return th.Quiet.Render(l) }
-	plain := func(l string) string { return l }
-	// part is a long part, cut at viewPart rows until everything is shown.
-	part := func(rows []string) []string {
-		if all || len(rows) <= viewPart {
-			return rows
-		}
-		more := "    … " + count(len(rows)-viewPart, "more line", "more lines")
-		if showAll != "" {
-			more += ": " + showAll + " shows all"
-		}
-		return append(rows[:viewPart:viewPart], quiet(more))
-	}
-	call := func(b core.Block) {
-		add(wrap(m, th.Tool.Render(th.ToolMark)+" "+th.ToolName.Render(oneLine(b.Name)), width, "", "  ")...)
-		add(part(rowsOf(viewJSON(b.Input), quiet, "    ", "    ", false))...)
-		r, ok := results[b.ID]
-		if !ok {
-			return
-		}
-		shown[b.ID] = true
-		style, first := plain, "  ⎿ "
-		if r.IsError {
-			style, first = func(l string) string { return th.Fail.Render(l) }, "  "+th.Fail.Render(th.FailMark)+" "
-		}
-		out := rowsOf(resultText(r), style, first, "    ", false)
-		if len(out) == 0 {
-			out = []string{"  ⎿ " + quiet("(nothing)")}
-		}
-		add(part(out)...)
-	}
-	for _, e := range entries {
-		when := e.Time.Local().Format("15:04:05")
-		switch e.Kind {
-		case "prompt":
-			prompts = append(prompts, len(lines))
-			texts := blockTexts(e.Message)
-			mark := th.Prompt.Render(th.PromptMark)
-			if e.Hidden {
-				mark = quiet(th.PromptMark)
-			}
-			if len(texts) == 0 {
-				add(mark + quiet(when))
-				continue
-			}
-			add(rowsOf(texts[0], plain, mark, strings.Repeat(" ", m.Width(th.PromptMark)), false)...)
-			// The rest came with the prompt: what gnosh and the hooks added.
-			for _, t := range texts[1:] {
-				add(part(rowsOf(unwrapped(t), quiet, "  + ", "    ", false))...)
-			}
-		case "reply":
-			head := when
-			if e.Model != "" {
-				head += th.Sep + e.Model
-			}
-			switch {
-			case e.Stop == core.StopCancelled && e.Closed:
-				head += th.Sep + "cut off when the session closed"
-			case e.Stop == core.StopCancelled:
-				// What arrived before the person stopped it: often a
-				// thought cut off half way (spec/DECISIONS.md item 476).
-				head += th.Sep + "stopped by you"
-			case e.Stop == core.StopError:
-				head += th.Sep + "cut off when the request failed"
-			}
-			add(quiet(fit(m, "─ "+head+" ─", width)))
-			for _, b := range e.Message.Blocks {
-				switch b.Type {
-				case core.BlockThinking:
-					add(thoughtLines(th, m, b.Text, width)...)
-				case core.BlockText:
-					md := markdown.New(markdown.Options{Width: width, Profile: th.Profile, Theme: th.Markdown, Metrics: m})
-					add(append(md.Write(b.Text), md.Close()...)...)
-				case core.BlockToolUse:
-					call(b)
-				}
-			}
-		case "results":
-			// A result whose call the view did not show (its reply was cut
-			// off), and what came with the results.
-			for _, b := range e.Message.Blocks {
-				switch {
-				case b.Type == core.BlockToolResult && !shown[b.ToolUseID]:
-					add(part(rowsOf(resultText(b), plain, quiet("  ⎿ "+oneLine(b.ToolUseID)+": "), "    ", false))...)
-				case b.Type == core.BlockText:
-					add(part(rowsOf(unwrapped(b.Text), quiet, "  + ", "    ", false))...)
-				}
-			}
-		case "hook":
-			for _, t := range blockTexts(e.Message) {
-				add(part(rowsOf(unwrapped(t), quiet, "  hook: ", "    ", false))...)
-			}
-		case "notice":
-			if e.Text != "" {
-				label := th.NoteLabel.Render("note:")
-				switch e.Level {
-				case agent.LevelWarning:
-					label = th.WarnLabel.Render("warning:")
-				case agent.LevelError:
-					label = th.ErrorLabel.Render("error:")
-				}
-				add(rowsOf(e.Text, plain, label+" ", "  ", true)...)
-				continue
-			}
-			for _, t := range blockTexts(e.Message) {
-				add(part(rowsOf(unwrapped(t), quiet, "  gnosh: ", "    ", false))...)
-			}
-		case "summary":
-			add(part(rowsOf(e.Text, quiet, "※ what came before, in short: ", "  ", true))...)
-		case "frame":
-			switch e.Op {
-			case "push":
-				add(rowsOf(e.Frame+": "+e.Label, quiet, "⇥ step ", "  ", true)...)
-			case "pop":
-				add(rowsOf(e.Frame+" done: "+e.Text, quiet, "⇤ step ", "  ", true)...)
-			case "aside":
-				add(rowsOf(e.Label, quiet, "⋯ a side question left what the model is sent: ", "  ", true)...)
-			case "move":
-				add(rowsOf(e.Frame+" is now "+e.Text, quiet, "⇄ step ", "  ", true)...)
-			default:
-				add(quiet(fit(m, "⋯ older work slid out of what the model is sent", width)))
-			}
+		if v.find != nil {
+			s.findStay(down, end)
 		}
 	}
-	return lines, prompts
 }
 
 // unwrapped is a text gnosh added, without the marker around it (the

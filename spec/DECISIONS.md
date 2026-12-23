@@ -12305,3 +12305,57 @@ or kept with the reason said (27).
     at once; and under the scrub a stopped command's exit code is
     bubblewrap's, 143, whatever its own. Tried with bubblewrap 0.5.0, 0.6.1,
     0.9.0 and 0.13.1, as root and as nobody, and in the program under tmux.
+
+492. **Ctrl+F finds words anywhere in the conversation.** Jae, 22 December
+    2026: "i want gnosh feature where i can ctrl-f (if not that, something
+    similar) that shows a bottom bar, left aligned, with the standard search
+    features, next, previous, case match, regex, thoughts, some of these as
+    checkmarks for options, etc to search the log". The scrollback, which a
+    terminal's own search reads, has a thought as one line and only the end
+    of a long result. The rulings:
+    - *The bar is the last row of the transcript view* (item 49), which
+      Ctrl+F opens from the chat: the scrollback can be neither marked nor
+      moved, and lacks what is folded. Esc goes back to where the bar was
+      opened, what is in the prompt box untouched. In the transcript view
+      `/` opens it too, as in `less`.
+    - *Words are searched, not rows:* a phrase cut by a row's end, in a
+      table's cell too, is found, and marked on both rows. The model's name
+      over each reply is not searched: it would be a match over every one.
+    - *The newest first:* the search goes up from the last row on the
+      screen, as the words are typed. Enter and Up go on to the older
+      match, Down and Shift+Enter to the newer, round at the ends, with
+      "16 of 17" beside the field. Every letter is searched for from where
+      the typing began, so a slip does not carry the view away.
+    - *Ticks:* match case, whole word, regex (Go's, which no expression can
+      make hang), thoughts and tools (calls and results), the last two set
+      at first. Tab goes to them and Space turns one, and all of the bar
+      takes a click. When only what they leave out has a match, the bar says
+      so ("3 left out"). No Alt keys: in tmux, Esc and a letter typed within
+      half a second arrive as Alt with that letter, so Esc and "thanks"
+      turned a tick; the bar reads it as the Esc and the letter it was.
+    - *What was found stays put* while the session writes on, on the same
+      row of the screen, and more is counted as it comes. The answer being
+      written is in the transcript view too, and is searched.
+    - *A question that closes a view gets none of its keys:* what is typed
+      before the question can be read was meant for the bar, and goes
+      nowhere. (It went to the prompt box, where the Enter among it sent a
+      half-written prompt.) A release's question waits for the view to
+      close.
+    - *The next bar has the last words, chosen, and the ticks as they were,*
+      until gnosh ends.
+    - *Ctrl+F no longer moves the prompt box's cursor,* as in emacs: → does.
+      `app:find` in `keybindings.json` gives it another key.
+
+    The transcript is laid out an entry at a time and kept while it is open:
+    2,000 replies (16 MB) open in 0.6 s (0.9 s before), and one more takes
+    2 ms, where all of it was laid out again. The first search of that takes
+    0.1 s, or 0.6 s with a regex, 15 ms at a time, so that keys are never
+    kept waiting.
+
+    Weighed against: tmux's own search in its copy mode (no thoughts, no
+    ticks, and only in tmux); a bar under the chat itself (what it finds is
+    in the scrollback, out of gnosh's reach); all matches as a list (Jae
+    asked for next and previous). Gaps: other sessions are not searched;
+    a match does not run from one part into the next, as from an answer into
+    the command after it; a table too wide for the terminal is drawn as a
+    list with its headings in every row, and has that many matches more.

@@ -39,7 +39,7 @@ type codeLeaf struct {
 // begin starts a new line of the block.
 func (c *codeLeaf) begin(st *state, cfg *config) {
 	for ; c.blanks > 0; c.blanks-- {
-		st.emit(cfg, "")
+		st.emitWords(cfg, "", 0, text.JoinLine)
 		st.keep("\n")
 	}
 	c.whole = cfg.highlight != nil && c.kind != cHTML
@@ -134,16 +134,20 @@ func (c *codeLeaf) row(st *state, cfg *config, in int, row string) {
 			margin = t.CodeMark.Render(t.WrapMark) + spaces(in-w)
 		}
 	}
+	join := text.JoinLine
+	if c.rows > 0 {
+		join = text.JoinNone
+	}
 	c.rows++
 	look := t.CodeBlock
 	if c.kind == cHTML {
 		look = t.HTML
 	}
 	if strings.TrimRight(row, " ") == "" {
-		st.emit(cfg, "")
+		st.emitWords(cfg, "", 0, join)
 		return
 	}
-	st.emit(cfg, margin+look.Render(row))
+	st.emitWords(cfg, margin+look.Render(row), in, join)
 }
 
 // endLine ends the current line and writes what is left of it.
@@ -161,7 +165,7 @@ func (c *codeLeaf) endLine(st *state, cfg *config) {
 	}
 	c.flush(st, cfg, true)
 	if c.rows == 0 {
-		st.emit(cfg, "")
+		st.emitWords(cfg, "", 0, text.JoinLine)
 	}
 	if c.kind != cHTML {
 		st.keep("\n")

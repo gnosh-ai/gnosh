@@ -239,6 +239,55 @@ func checkWrap(t *testing.T, m Metrics, s string, width int, opts WrapOptions, l
 	}
 }
 
+// checkRuns checks what WrapRuns says of the lines that Wrap gave: the same
+// lines, and runs that are the text again when they are joined as they say,
+// but for how many blanks stood where a line was wrapped.
+func checkRuns(t *testing.T, m Metrics, s string, width int, opts WrapOptions, lines []string) {
+	t.Helper()
+	got, runs := m.WrapRuns(s, width, opts)
+	if !slices.Equal(got, lines) {
+		t.Fatalf("WrapRuns(%q, %d) gives the lines %q, and Wrap %q", s, width, got, lines)
+	}
+	if len(runs) != len(lines) {
+		t.Fatalf("WrapRuns(%q, %d) gives %d runs of %d lines", s, width, len(runs), len(lines))
+	}
+	var b strings.Builder
+	for i, r := range runs {
+		if r.Line != i || r.To != 0 {
+			t.Fatalf("WrapRuns(%q, %d): run %d is %+v", s, width, i, r)
+		}
+		switch {
+		case i == 0 && r.Join != JoinLine:
+			t.Fatalf("WrapRuns(%q, %d): the first run is joined to nothing by %d", s, width, r.Join)
+		case i == 0 || r.Join == JoinNone:
+		case r.Join == JoinSpace:
+			b.WriteByte(' ')
+		default:
+			b.WriteByte('\n')
+		}
+		prefix := opts.Rest
+		if i == 0 {
+			prefix = opts.First
+		}
+		rest := strings.TrimPrefix(Strip(lines[i]), Strip(prefix))
+		indent := r.From - m.VisibleWidth(prefix)
+		if indent < 0 || indent > len(rest) || strings.Trim(rest[:indent], " ") != "" {
+			t.Fatalf("WrapRuns(%q, %d): run %d begins at cell %d of %q", s, width, i, r.From, lines[i])
+		}
+		b.WriteString(rest[indent:])
+	}
+	want := strings.Split(Strip(finished(s)), "\n")
+	said := strings.Split(b.String(), "\n")
+	if len(said) != len(want) {
+		t.Fatalf("WrapRuns(%q, %d) join to %q", s, width, b.String())
+	}
+	for i := range want {
+		if !slices.Equal(strings.Fields(said[i]), strings.Fields(want[i])) {
+			t.Fatalf("WrapRuns(%q, %d) join to %q", s, width, b.String())
+		}
+	}
+}
+
 // TestWrapProperties runs the checks of the fuzz test over the seeds at every
 // width, so that they are part of the ordinary test run.
 func TestWrapProperties(t *testing.T) {
@@ -247,7 +296,9 @@ func TestWrapProperties(t *testing.T) {
 		for width := -1; width <= 24; width++ {
 			for _, opts := range options {
 				for _, m := range []Metrics{{}, {AmbiguousWide: true}} {
-					checkWrap(t, m, s, width, opts, m.Wrap(s, width, opts))
+					lines := m.Wrap(s, width, opts)
+					checkWrap(t, m, s, width, opts, lines)
+					checkRuns(t, m, s, width, opts, lines)
 				}
 			}
 		}
@@ -269,6 +320,7 @@ func FuzzWrap(f *testing.F) {
 		m := Metrics{AmbiguousWide: pick >= 128}
 		lines := m.Wrap(s, width, opts)
 		checkWrap(t, m, s, width, opts, lines)
+		checkRuns(t, m, s, width, opts, lines)
 
 		// Without a limit, and with nothing to carry over, the lines are
 		// the text split at its newlines.

@@ -213,9 +213,10 @@ func lineBytes(room int) int {
 
 // A breakState is what wrap remembers between two calls for the same text.
 type breakState struct {
-	later  bool  // a line of the text has been ended: the next is not its first
-	cont   bool  // the line being filled starts where the one before was wrapped
-	before uint8 // the class of the character before the line being filled
+	later  bool      // a line of the text has been ended: the next is not its first
+	cont   bool      // the line being filled starts where the one before was wrapped
+	before uint8     // the class of the character before the line being filled
+	join   text.Join // what stood between the line before and the one being filled
 }
 
 // wrap breaks the text of b into lines of at most room cells and calls emit
@@ -253,13 +254,21 @@ func (cfg *config) wrap(b *lineBuf, bs *breakState, room, hang int, eof bool, em
 		candBefore        uint8
 		last              = bs.before
 	)
-	newLine := func(at int, cont bool, before uint8) {
-		bs.later, bs.cont, bs.before = true, cont, before
+	newLine := func(at int, join text.Join, before uint8) {
+		bs.later, bs.cont, bs.before, bs.join = true, true, before, join
 		avail, indent = room-hang, hang
 		start, pos, end = at, at, at
 		used, gap, filled = 0, 0, false
 		candEnd, candNext = -1, -1
 		last = before
+	}
+	// parted is what stood between two lines, by the class of the character
+	// before the second.
+	parted := func(before uint8) text.Join {
+		if before&kMask == kSpace {
+			return text.JoinSpace
+		}
+		return text.JoinNone
 	}
 	for pos < n {
 		cl, w, whole := cfg.cluster(s[pos:], avail)
@@ -270,7 +279,7 @@ func (cfg *config) wrap(b *lineBuf, bs *breakState, room, hang int, eof bool, em
 		switch k & kMask {
 		case kBreak:
 			emit(start, end, indent)
-			newLine(pos+1, true, kSpace)
+			newLine(pos+1, text.JoinLine, kSpace)
 			continue
 		case kSpace:
 			pos++
@@ -304,14 +313,14 @@ func (cfg *config) wrap(b *lineBuf, bs *breakState, room, hang int, eof bool, em
 			end, filled, last = pos, true, k
 		case can:
 			emit(start, end, indent)
-			newLine(pos, true, last)
+			newLine(pos, parted(last), last)
 		case candNext >= 0:
 			e, next, before := candEnd, candNext, candBefore
 			emit(start, e, indent)
-			newLine(next, true, before)
+			newLine(next, parted(before), before)
 		default:
 			emit(start, end, indent)
-			newLine(pos, true, last)
+			newLine(pos, parted(last), last)
 		}
 	}
 	if !eof {
@@ -325,14 +334,14 @@ func (cfg *config) wrap(b *lineBuf, bs *breakState, room, hang int, eof bool, em
 }
 
 // lines returns the whole text of b broken into lines of at most room
-// cells, each drawn in its styles.
-func (cfg *config) lines(b *lineBuf, room, hang int) []string {
-	var out []string
+// cells, each drawn in its styles, and the runs of the text on them.
+func (cfg *config) lines(b *lineBuf, room, hang int) (out []string, runs []text.Run) {
 	var bs breakState
 	cfg.wrap(b, &bs, room, hang, true, func(from, to, indent int) {
+		runs = append(runs, text.Run{Line: len(out), From: indent, Join: bs.join})
 		out = append(out, spaces(indent)+b.render(cfg, from, to))
 	})
-	return out
+	return out, runs
 }
 
 // cutRows cuts s, which is clean and holds no escape sequences, into rows

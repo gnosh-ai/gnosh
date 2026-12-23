@@ -679,11 +679,17 @@ func (s *session) pointAt(row int) {
 	s.dirty = true
 }
 
-// viewRow is the row the open view is at: the one it points at while the
-// screen shows it, else the last prompt's when the view is at its end,
-// where that prompt may stand lower than the top, else its top row.
+// viewRow is the row the open view is at: the match the find bar is at, or the
+// line the answers view points at, while the screen shows it, else the last
+// prompt's when the view is at its end, where that prompt may stand lower than
+// the top, else its top row.
 func (s *session) viewRow() int {
 	v := s.view
+	if f := v.find; f != nil && f.at != nil {
+		if row, _ := f.span(); v.p.Shows(row) {
+			return row
+		}
+	}
 	if v.answers && v.point >= 0 && v.p.Shows(v.point) {
 		return v.point
 	}
@@ -798,7 +804,7 @@ func (s *session) openAnswers() {
 		s.flash("Nothing you typed has an answer yet: there is no prompt of yours in this session.")
 		return
 	}
-	s.openViewAs(true)
+	s.openViewAs(true, nil)
 	if v := s.view; v != nil && len(v.at) > 0 {
 		s.viewTo(v.at[len(v.at)-1])
 	}

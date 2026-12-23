@@ -162,6 +162,12 @@ had thought (DECISIONS 476). In tmux a click on a folded thought opens it
 in a tmux popup (scroll, copy, q); tmux catches the click, so gnosh still
 never takes the mouse (UI-1; DECISIONS 477).
 
+Ctrl+F finds words anywhere in the conversation, thoughts and whole results
+too: a bar at the bottom left with the words, previous and next, and ticks
+for match case, whole word, regex, thoughts and tools. What was found stays
+on the screen while the session works on, and Esc goes back to the chat
+(DECISIONS 492).
+
 ### UI-23 Tool calls on screen (P1)
 
 - A call is headed by **what it will do, as the model writes it** (the
@@ -238,6 +244,7 @@ behaviour are in `spec/cc/`; gnosh's differences are in the file named.
 | A long paste (over ten lines) | Becomes an attachment, and hooks see its text (HOOK-15). |
 | `!` at the start of a line | Runs the rest as a shell command of the user's own (as CC). |
 | Ctrl-C | As CC's (`spec/cc`). On the way out gnosh prints how to resume the session. |
+| Ctrl-F | Finds words anywhere in the conversation (UI-22). |
 
 Keys of the earlier interface that he used, and what replaces them:
 

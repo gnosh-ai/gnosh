@@ -260,13 +260,14 @@
 //	Ctrl+Z                 suspend gnosh; fg brings it back. Where no shell could bring it
 //	                       back, nothing is stopped and the key says so (cc 3)
 //	Ctrl+O                 the transcript view: the whole conversation on the whole screen, every
-//	                       thought, call and result, with each reply's time and model (cc 3; ui
-//	                       UI-22). Up, Down, PageUp, PageDown, Home, End and the wheel move it;
-//	                       a drag marks text, which is copied when the button is let go (two
-//	                       presses a word, three a line; item 446); { and } go between prompts;
-//	                       Ctrl+E shows what is cut, or cuts it again; [ writes it all into the
-//	                       scrollback, where the terminal's own search reaches it; v opens it in
-//	                       your editor; q, Esc, Ctrl+C or Ctrl+O go back. A question closes it
+//	                       thought, call and result, with each reply's time and model, and what
+//	                       there is of the one being written (cc 3; ui UI-22). Up, Down, PageUp,
+//	                       PageDown, Home, End and the wheel move it; a drag marks text, which
+//	                       is copied when the button is let go (two presses a word, three a
+//	                       line; item 446); { and } go between prompts; Ctrl+E shows what is
+//	                       cut, or cuts it again; [ writes it all into the scrollback, where the
+//	                       terminal's own search reaches it; v opens it in your editor; q, Esc,
+//	                       Ctrl+C or Ctrl+O go back. A question closes it
 //	Ctrl+Q                 the answer to your last prompt (own, items 442, 446 and 452): the
 //	                       answers view, which is the transcript view at your last prompt, with
 //	                       under each of your prompts each turn until the next, as one line for
@@ -285,6 +286,17 @@
 //	                       left to the terminal, whose own selection works on it. The status
 //	                       line names it; once a turn you did not start has begun after your
 //	                       last prompt, the empty prompt box does too
+//	Ctrl+F                 find words anywhere in the conversation (own, item 492): the transcript
+//	                       view with a bar as its last row; in that view / does the same. The
+//	                       search goes up from the bottom of the screen as the words are
+//	                       typed. Enter, Up, Ctrl+P or Shift+F3 go to the match before; Down,
+//	                       Shift+Enter, Alt+Enter, Ctrl+J, Ctrl+N, Ctrl+G or F3 to the one
+//	                       after. Tab goes over the ticks (match case, whole word, regex,
+//	                       thoughts, tools) and Space or Enter turns one; all of the bar
+//	                       takes a click. PageUp, PageDown and the wheel scroll, and a drag
+//	                       copies. Esc or Ctrl+C go back to where the bar was opened; Ctrl+O
+//	                       leaves the transcript open at what was found, and Ctrl+Q the
+//	                       answers to that prompt
 //	Ctrl+T                 hide or show the session's task list (cc 3)
 //	Alt+T                  thinking on or off from now on, kept for later sessions: on and off of
 //	                       a model with that switch, the next level of one with a dial (cc 3)
@@ -326,7 +338,7 @@
 //	                       (cc 2.7); a paste of picture files' paths becomes @ mentions of them
 //	Ctrl+X Ctrl+K          twice within three seconds: stop every sub-agent that runs in the
 //	                       background; the background commands go on (cc 3)
-//	every other key        as in the editor: see its table
+//	every other key        as in the editor: see its table (but for Ctrl+F, above)
 //
 //	A question has the keys
 //	Enter, 1 to 9, arrows  choose, as in the menu: see its table

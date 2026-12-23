@@ -90,7 +90,8 @@
 //	\ then Enter                   new line; a shell line keeps the backslash (cc 2.1; the shell part own)
 //
 //	Moving
-//	Left, Right, Ctrl+F            one character (emacs; Ctrl+B is left to the application: cc 3, ui UI-31)
+//	Left, Right, Ctrl+F            one character (emacs; Ctrl+B is left to the application: cc 3, ui UI-31; in
+//	                               gnosh Ctrl+F finds words before the box sees it: item 492)
 //	Alt+B, Alt+F                   one word: a run of letters and digits (cc 2.3)
 //	Alt+Left/Right, Ctrl+Left/Right the same (own; what terminals send for these keys)
 //	Up, Down, Ctrl+P, Ctrl+N       one row, keeping to the column; from the first row or the last, the history (cc 2.4)

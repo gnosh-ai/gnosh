@@ -260,6 +260,24 @@ func Render(src string, opts Options) []string {
 	return append(out, r.Close()...)
 }
 
+// RenderRuns is Render, with the runs of the text's words on its lines
+// (text.Run), so that a phrase can be found in them however the lines were
+// broken: a paragraph wrapped over several, a cell of a table. What is only
+// drawn belongs to no run: the marks and margins at the start of a line, a
+// rule, the blank line between two blocks.
+func RenderRuns(src string, opts Options) ([]string, []text.Run) {
+	var runs []text.Run
+	r := New(opts)
+	r.st.runs = &runs
+	out := r.Write(src)
+	n := len(runs)
+	last := r.Close()
+	for i := range runs[n:] {
+		runs[n+i].Line += len(out)
+	}
+	return append(out, last...), runs
+}
+
 // A CodeBlock is one code block of a Markdown text.
 type CodeBlock struct {
 	// Lang is the language named on the block's fence, as it was written,

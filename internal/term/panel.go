@@ -67,6 +67,8 @@ type Panel struct {
 	// shown underlined (Point), counted from 1; 0 is none.
 	still bool
 	point int
+	// marks are the stretches of a line that are drawn marked (SetMarks).
+	marks func(line int) []Mark
 	buf   []byte // what must go out first: a whole clear of the screen
 }
 
@@ -79,10 +81,10 @@ const (
 	panelSideMin = 24
 	panelSideMax = 48
 	// panelKeep is how many committed rows the panel keeps to scroll back
-	// through, and viewKeep how many a view does: a long session's whole
-	// transcript.
+	// through. A view keeps every line it is given: the caller has them all
+	// too, and counts the rows by them.
 	panelKeep = 10000
-	viewKeep  = 200000
+	viewKeep  = 1 << 30
 )
 
 // The sequences only the panel writes.
@@ -269,12 +271,26 @@ func (p *Panel) setLinesLocked(lines []string, top int) {
 			marked = append(marked, p.hist[line].plain)
 		}
 	}
+	// (A line that stands where it stood is kept as it was prepared: a long
+	// view that grows at its end costs only what is new.)
+	old := p.hist
 	p.hist, p.since = p.hist[:0], p.since[:0]
-	for _, l := range lines {
-		for _, part := range strings.Split(l, "\n") {
-			part = strings.TrimSuffix(part, "\r")
+	put := func(part string) {
+		part = strings.TrimSuffix(part, "\r")
+		if i := len(p.hist); i < len(old) && old[i].raw == part {
+			p.hist = append(p.hist, old[i])
+		} else {
 			p.hist = append(p.hist, p.left.prepare(part))
-			p.since = append(p.since, part)
+		}
+		p.since = append(p.since, part)
+	}
+	for _, l := range lines {
+		if strings.IndexByte(l, '\n') < 0 {
+			put(l)
+			continue
+		}
+		for _, part := range strings.Split(l, "\n") {
+			put(part)
 		}
 	}
 	if over := len(p.hist) - p.keep; over > 0 {
@@ -559,6 +575,11 @@ func (p *Panel) paintLocked() error {
 			l = p.hist[start+y]
 			if start+y == p.point-1 {
 				l.text = underlined(l.text)
+			}
+			if p.marks != nil {
+				if marks := p.marks(start + y); len(marks) > 0 {
+					l.text = withMarks(l.text, marks)
+				}
 			}
 			if from, to, any := p.selCells(start+y, selA, selB); any {
 				l.text, l.width = p.marked(l, from, to)

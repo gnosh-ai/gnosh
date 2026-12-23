@@ -91,7 +91,7 @@ func (s *session) toThread(row int) {
 	if s.jumpTo(entries, spot, off, line) {
 		return
 	}
-	s.openViewAs(false)
+	s.openViewAs(false, nil)
 	s.viewTo(spot.entry)
 	s.flash("tmux's history no longer holds that place: this is the whole conversation.")
 }

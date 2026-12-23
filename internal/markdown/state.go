@@ -3,6 +3,8 @@ package markdown
 import (
 	"strings"
 	"unicode/utf8"
+
+	"github.com/gnosh-ai/gnosh/internal/text"
 )
 
 // The kinds of container a line can stand in.
@@ -65,9 +67,10 @@ type state struct {
 
 	out []string
 
-	trace *[]string // for tests: the blocks as they open and close
-	code  *[][]byte // for CodeBlocks: the code of each block, as written
-	langs *[]string // and the language named on each
+	trace *[]string   // for tests: the blocks as they open and close
+	code  *[][]byte   // for CodeBlocks: the code of each block, as written
+	langs *[]string   // and the language named on each
+	runs  *[]text.Run // for RenderRuns: where the text's words are in out
 }
 
 // note records, for the tests that ask for it, that a block has opened or
@@ -87,7 +90,7 @@ func (st *state) clone() state {
 	c.frames = append([]frame(nil), st.frames...)
 	c.leaf = st.leaf.clone()
 	c.refsOwned = false
-	c.trace, c.code, c.langs = nil, nil, nil
+	c.trace, c.code, c.langs, c.runs = nil, nil, nil, nil
 	return c
 }
 
@@ -262,10 +265,31 @@ func (st *state) rests(cfg *config, depth int) string {
 	return b.String()
 }
 
-// emit writes one line of the open leaf: the blank line that is due before
+// emit writes one line of the open leaf that holds none of the text's
+// words: a rule, a blank line.
+func (st *state) emit(cfg *config, content string) { st.put(cfg, content) }
+
+// emitWords is emit for a line of the text's words, and notes them as a run
+// for RenderRuns: all of content but its first lead cells, and before them
+// the number of the list item that begins on the line. join is what stood
+// before them.
+func (st *state) emitWords(cfg *config, content string, lead int, join text.Join) {
+	from, number := st.put(cfg, content)
+	if number >= 0 {
+		from, lead = number, 0
+	}
+	if st.runs != nil {
+		*st.runs = append(*st.runs, text.Run{Line: len(st.out) - 1, From: from + lead, Join: join})
+	}
+}
+
+// put writes one line of the open leaf: the blank line that is due before
 // it, if one is, then the marks of the containers, then content. A list
-// item's marker goes on the first line written inside the item.
-func (st *state) emit(cfg *config, content string) {
+// item's marker goes on the first line written inside the item. It returns
+// the cell content begins at, and the one the number of a list item does,
+// or -1.
+func (st *state) put(cfg *config, content string) (from, number int) {
+	number = -1
 	if st.gap {
 		st.gap = false
 		if st.levelAt(st.gapDepth).emitted {
@@ -283,6 +307,9 @@ func (st *state) emit(cfg *config, content string) {
 		case f.kind == fItem && !f.marked:
 			f.marked = true
 			if fits {
+				if number < 0 && strings.ContainsAny(f.plain, "0123456789") {
+					number = used
+				}
 				b.WriteString(f.first)
 				used += f.width
 				break
@@ -293,6 +320,7 @@ func (st *state) emit(cfg *config, content string) {
 				st.out = append(st.out, b.String()+cfg.theme.ListMark.Render(row))
 			})
 			b.Reset()
+			number = -1
 			b.WriteString(st.rests(cfg, i))
 		case fits:
 			b.WriteString(f.rest)
@@ -305,6 +333,7 @@ func (st *state) emit(cfg *config, content string) {
 		line = trimRight(line)
 	}
 	st.out = append(st.out, line)
+	return used, number
 }
 
 // popFrame closes the innermost container.

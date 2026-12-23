@@ -208,6 +208,8 @@ type Theme struct {
 	// for an address: the mark is the one touch of colour on a
 	// deliverable's line. DeliverLabel is its label, in one plain colour.
 	DeliverFile, DeliverLink, DeliverLabel text.Style
+	// Found is a match of the find bar, and FoundNow the one it is at.
+	Found, FoundNow text.Style
 	// Link is an address a person can open: underlined, as people expect
 	// a link to be.
 	Link text.Style
@@ -301,6 +303,8 @@ func NewTheme(p text.Profile, pal Palette) Theme {
 		DeliverLink:  plain.Fg(pal.Gold),
 		DeliverLabel: plain.Bold(),
 		Link:         plain.Fg(pal.Purple).Underline(),
+		Found:        plain.Fg(pal.Pink).Underline(),
+		FoundNow:     plain.Fg(pal.Pink).Bold().Reverse(),
 	}
 
 	if p != text.NoColor {

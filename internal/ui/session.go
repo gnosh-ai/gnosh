@@ -169,6 +169,9 @@ type reply struct {
 	think      strings.Builder
 	thinkRest  string
 	thinkBegun bool
+	// said is the answer so far, as the model wrote it, for the transcript
+	// view (viewTail).
+	said strings.Builder
 	// stopped says the person stopped the reply: a thought that was
 	// arriving folds as stopped (spec/DECISIONS.md item 476).
 	// (It is set as the reply ends and goes with the reply.)
@@ -210,6 +213,8 @@ type session struct {
 	inline *term.Renderer
 	panel  *term.Panel
 	view   *transcriptView
+	// found is what the last find bar was asked for (find.go).
+	found findMemory
 	// agents is the agent view while it is open over the session, and
 	// leftAt when ← was pressed in the empty box (agentsover.go).
 	// agentsHintUntil is when the status line stops saying "← for
@@ -812,6 +817,9 @@ func (s *session) resize(cols, rows int) {
 		// The view is laid out again for the new size; what the session
 		// says meanwhile is laid out for the scrollback's.
 		s.view.resized = s.view.drag
+		if f := s.view.find; f != nil {
+			f.down = s.findRow()
+		}
 		s.keep(s.view.p.Resize(cols, rows))
 		s.refreshView(true)
 		s.relayout(cols)
@@ -869,6 +877,10 @@ func (s *session) tick() {
 		s.hint = ""
 		s.dirty = true
 	}
+	if s.findPending() {
+		s.findOn()
+		s.dirty = true
+	}
 	if s.busy || s.cmdRun != "" || s.q != nil || s.ed.Hint() != editor.HintNone {
 		// Something on the screen counts seconds.
 		s.dirty = true
@@ -918,6 +930,9 @@ func (s *session) wake() time.Time {
 	}
 	if s.hint != "" {
 		soon(s.hintUntil)
+	}
+	if s.findPending() {
+		soon(now)
 	}
 	if s.busy || s.cmdRun != "" || s.q != nil || s.ed.Hint() != editor.HintNone {
 		soon(now.Add(time.Second).Truncate(time.Second))

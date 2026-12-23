@@ -193,7 +193,7 @@ func (s *session) input(ev term.Event) {
 			k, key := ev.(term.Key)
 			switch {
 			case !key:
-				if _, paste := ev.(term.Paste); paste {
+				if _, paste := ev.(term.Paste); paste && s.view.find == nil {
 					s.pasteAside(ev)
 					s.flash("The paste went into the prompt box.")
 					return
@@ -202,6 +202,9 @@ func (s *session) input(ev term.Event) {
 			case k.Is('l', term.ModCtrl):
 				// Draw the view again.
 				s.keep(s.view.p.Clear())
+			case s.view.find != nil && k.Mod&term.ModAlt != 0:
+				// (There Alt with a key is Esc and the key: findKey.)
+				s.viewInput(ev)
 			case k.Is('z', term.ModCtrl), k.Is('t', term.ModCtrl), k.Is('t', term.ModAlt), k.Is('b', term.ModCtrl):
 				// The keys of every state (doc.go) work here too: they did
 				// nothing (the TUI review of 2026-11-19). A stop gives the
@@ -273,6 +276,11 @@ func (s *session) typed(ev term.Event, k *term.Key) {
 		// meant for the prompt box, and goes there. The question waits
 		// for a pause.
 		q.quiet = now.Add(guardPause)
+		if q.overView && k != nil {
+			// (It was meant for the view the question closed: the words of a
+			// search, and the Enter after them, which sent what was in the box.)
+			return
+		}
 		s.box(ev, k)
 		if s.q == q && q.givesWay && !s.ed.IsEmpty() {
 			// (A prompt brought back with Up: words to send, which the
@@ -375,6 +383,8 @@ func (s *session) global(k term.Key) bool {
 		s.toggleView()
 	case k.Is('q', term.ModCtrl):
 		s.toggleAnswers()
+	case k.Is('f', term.ModCtrl):
+		s.openFind()
 	case k.Is('t', term.ModAlt):
 		s.toggleThinking()
 	case k.Is('p', term.ModAlt) && s.q == nil:
@@ -1198,9 +1208,10 @@ func (s *session) ask(q agent.Question, sub string) {
 // open makes qs the question on the screen. It takes no key until the
 // person has had time to see it and has stopped typing. A question that
 // gives way to the person's writing is not put while the prompt box holds
-// words of theirs: its asker is told, and puts it again later.
+// words of theirs, nor while a view is open: its asker is told, and puts it
+// again later.
 func (s *session) open(qs *question) {
-	if qs.givesWay && !s.ed.IsEmpty() {
+	if qs.givesWay && (!s.ed.IsEmpty() || s.view != nil) {
 		// (Answered a moment before from elsewhere when this fails: there
 		// is nothing to put.)
 		_ = s.c.Answer(qs.q.ID, agent.Answer{Choice: app.NotPut})
@@ -1208,6 +1219,7 @@ func (s *session) open(qs *question) {
 	}
 	// A question is for the person: the transcript view gives the screen
 	// back, so that it is seen.
+	qs.overView = s.view != nil
 	s.closeView()
 	s.dropHeldKey()
 	now := s.now()
@@ -1404,6 +1416,7 @@ func (s *session) help() {
 		{"Shift+Tab", "the next permission mode; it is always on the status line"},
 		{"Ctrl+O", "the whole transcript: every thought, call and result"},
 		{"Ctrl+Q", "the answer to your last prompt, and nothing else in the way"},
+		{"Ctrl+F", "find words anywhere in the conversation"},
 		{"Alt+T", "thinking on or off (or the next level)"},
 		{"Alt+P", "switch the model, keeping what is typed"},
 		{"Ctrl+B, Ctrl+X b", "move the running command to the background"},

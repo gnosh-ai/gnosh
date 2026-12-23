@@ -530,6 +530,9 @@ func (s *session) text(piece string) {
 		})
 	}
 	rp.fed += len(piece)
+	if rp.said.Len() < 1<<20 {
+		rp.said.WriteString(piece)
+	}
 	s.answer(rp.md.Write(piece))
 }
 

@@ -2050,6 +2050,21 @@ finding, from a test that failed now and then; the stop told to the
 sandbox's first process; commands run under the credential scrub no longer
 dying with their parent; the tests.
 
+On 22 December 2026 (the start, of something else, left out):
+
+> i want gnosh feature where i can ctrl-f (if not that, something similar) that shows a bottom bar, left aligned, with the standard search features, next, previous, case match, regex, thoughts, some of these as checkmarks for options, etc to search the log.
+
+Set: Ctrl+F finds words anywhere in the conversation (`spec/DECISIONS.md` item
+492). His: the key, the bar and where it stands, next and previous, match case,
+regex and thoughts, and that options be ticks. Claude's own: the bar in the
+transcript view, since the scrollback can be neither marked nor moved; whole
+word and tools as ticks too; the newest match first, and Enter to the older;
+words found over a row's end; the count, the marks' looks, the mouse and `/`;
+what was found staying put while the session writes; the answer being written
+in the transcript view, and searched; keys typed as a question closes a view
+going nowhere; the last words and ticks kept for the next time; the tests, and
+a review by a second Claude that found ten faults before this was pushed.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude
