@@ -80,6 +80,44 @@ func TestEditDiff(t *testing.T) {
 	})
 }
 
+// A Write that sent a whole file to change a small part of it says so
+// under its diff, from its result's facts as a tool gave them or as JSON
+// gives them back; a Write that changed most of a file says nothing of it
+// (item 490).
+func TestWriteOfAWholeFileForAPart(t *testing.T) {
+	var b strings.Builder
+	for i := 1; i <= 40; i++ {
+		fmt.Fprintf(&b, "line %d\n", i)
+	}
+	before := b.String()
+	after := strings.Replace(before, "line 20\n", "line twenty\n", 1)
+	write := func(g *rig, meta map[string]any) {
+		args := map[string]any{"file_path": "/home/jae/src/proj/long.txt", "content": after}
+		g.ev(toolCall("c1", "Write"), replyEnd(core.StopToolUse), toolStart("c1", "Write", args))
+		g.ev(toolEnd("c1", "Write", args, core.ToolResult{
+			Content: []core.Block{core.Text("Wrote /home/jae/src/proj/long.txt (40 lines, 331 B), replacing its 40 lines.")},
+			Display: &core.Display{Kind: "diff", Path: "/home/jae/src/proj/long.txt", Before: before, After: after},
+			Meta:    meta,
+		}, 0))
+	}
+	each(t, func(t *testing.T, cols int) {
+		for _, meta := range []map[string]any{
+			{"type": "update", "lines": 40, "changedLines": 1, "wholeForPart": true},
+			{"type": "update", "lines": float64(40), "changedLines": float64(1), "wholeForPart": true},
+		} {
+			g := newRig(t, cols, 30, text.NoColor)
+			g.keys(`"fix line 20" <Enter>`).start()
+			write(g, meta)
+			g.once("Write long.txt +1 -1", "sent all 40 lines to change 1")
+			g.show("a whole file written for one line")
+		}
+		g := newRig(t, cols, 30, text.NoColor)
+		g.keys(`"fix line 20" <Enter>`).start()
+		write(g, map[string]any{"type": "update", "lines": 40})
+		g.once("Write long.txt +1 -1").committedLacks("sent all")
+	})
+}
+
 // A command that prints a flood: the live region shows its last lines and
 // stays small; the scrollback gets the end of the output, a count of what
 // was left out, and how the command ended.

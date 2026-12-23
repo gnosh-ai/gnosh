@@ -851,10 +851,14 @@ func (s *session) endBlock(c *call, ev *agent.ToolEndEvent) (rows []string, comp
 			for _, l := range lines[1:] {
 				rows = append(rows, "  "+l)
 			}
+			whole := wholeForPart(res.Meta)
+			if whole != "" {
+				rows = append(rows, s.note(whole))
+			}
 			for _, line := range c.hooks {
 				rows = append(rows, wrap(s.m, th.Quiet.Render(line), s.cols, "  ", "    ")...)
 			}
-			return rows, len(lines) == 1 && len(c.hooks) == 0
+			return rows, len(lines) == 1 && whole == "" && len(c.hooks) == 0
 		}
 		summary = took
 	default:
@@ -877,6 +881,20 @@ func (s *session) endBlock(c *call, ev *agent.ToolEndEvent) (rows []string, comp
 	// A call that is its heading alone, on however many rows, stands
 	// right under the one before it.
 	return rows, len(under) == 0 && len(h.body) == 0 && c.subs == 0 && len(c.hooks) == 0
+}
+
+// wholeForPart is the note under a Write that sent a whole file to change
+// a small part of it, as its result says (item 490), or "".
+func wholeForPart(meta map[string]any) string {
+	if part, _ := meta["wholeForPart"].(bool); !part {
+		return ""
+	}
+	lines, ok := metaInt(meta, "lines")
+	changed, ok2 := metaInt(meta, "changedLines")
+	if !ok || !ok2 {
+		return ""
+	}
+	return "sent all " + count(lines, "line", "lines") + " to change " + grouped(changed)
 }
 
 // resultSummary says what came of a call that went well and is neither a

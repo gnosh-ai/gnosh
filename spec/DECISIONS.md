@@ -12216,3 +12216,31 @@ or kept with the reason said (27).
     well (a second place to raise, and every build from source would fetch a
     Go). Gap: nobody is told of a newer Go; whoever makes a release looks
     (`tools/release/release.sh` says so).
+
+490. **A whole file written to change a few of its lines says so.** Jae, 22
+    December 2026, of the chat on a machine at home: "when gnosh [...] edits
+    a file it seems to print the diff and then i think it writes the whole
+    file... that's redundant, is this what' going on"; and, asked whether
+    its log might be read to tell: "no i want you to figure it out without
+    looking at it". From the code alone: nothing is sent or written twice.
+    The model makes a change with Edit, which sends the old and the new
+    text, or with Write, which sends every line; the diff is gnosh's own,
+    drawn from the file before and after; and gnosh puts the file on disk
+    whole either way, as any editor saves. While a call is written the
+    screen shows only a count ("Write x.py · 9,812 bytes written"), so a
+    count that climbs to the file's size and then a diff of a few lines is
+    a Write of the whole file for a small change, and on a model run at home
+    each line sent costs time. Nothing told the model: Write's result said
+    "replacing its 400 lines" whatever had changed. The rulings:
+    - *Write's result says it:* "Only 3 of its 400 lines changed: Edit
+      would have sent just those." That is when what Edit would have sent,
+      the lines removed and added and a line above and below each change in
+      both strings, is a quarter of the lines written or less, in a file of
+      twenty lines or more. A line changed counts once.
+    - *The person reads it under the diff:* "sent all 400 lines to change 3".
+    - *Nothing is refused:* the content has come already, and a refusal
+      would cost it all again.
+    - *The result, not the prompt or the tool's description:* a result goes
+      at the end, so no chat reads its start again (item 482), and it
+      speaks of the call just made. Write's description already says that
+      Edit sends less.

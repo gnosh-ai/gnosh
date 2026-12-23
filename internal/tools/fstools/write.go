@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/gnosh-ai/gnosh/internal/core"
+	"github.com/gnosh-ai/gnosh/internal/diff"
 )
 
 // change is a change to one file, worked out in full and not yet made.
@@ -429,8 +430,63 @@ func (t *writeTool) Run(ctx context.Context, call core.ToolCall, env *core.ToolE
 	} else if n := otherNames(c.old); n > 0 {
 		text += fmt.Sprintf(" It had %s by hard links, which still hold the old content.", countOf(n, "other name", "other names"))
 	}
+	if c.old != nil && c.shown {
+		if changed, ok := partChanged(c.before, c.after, lines); ok {
+			just := "just those"
+			if changed == 1 {
+				just = "just that one"
+			}
+			text += fmt.Sprintf(" Only %d of its %d lines changed: %s would have sent %s.", changed, lines, o.EditName, just)
+			meta["changedLines"] = changed
+			meta["wholeForPart"] = true
+		}
+	}
 	res := core.TextResult(text)
 	res.Display = c.display()
 	res.Meta = meta
 	return res, nil
+}
+
+// A file written whole to change a small part of it is said to be, to the
+// model in the result and to the person under the diff (item 490): every
+// line the model sends costs it time, and Edit sends only what changes.
+const (
+	// partOfFile: the lines written are at least this many times what
+	// Edit would have sent.
+	partOfFile = 4
+	// leastWholeLines is the fewest lines it is said of: a short file is
+	// about as quick to write out as to edit.
+	leastWholeLines = 20
+)
+
+// partChanged reports how many lines a whole file written over before
+// changed, when that is a small part of it: what Edit would have sent
+// instead, the lines removed and added with a line above and below each
+// change in both of its strings, is at most a partOfFile'th of the
+// written lines. A line changed counts once, as do a line added and a
+// line removed.
+func partChanged(before, after string, written int) (changed int, small bool) {
+	if written < leastWholeLines {
+		return 0, false
+	}
+	removed, added, sent := 0, 0, 0
+	place := func() {
+		if removed+added > 0 {
+			changed += max(removed, added)
+			sent += removed + added + 4
+		}
+		removed, added = 0, 0
+	}
+	for _, e := range diff.Compare(before, after, diff.Options{}).Edits {
+		switch e.Op {
+		case diff.Delete:
+			removed += len(e.Lines)
+		case diff.Insert:
+			added += len(e.Lines)
+		default:
+			place()
+		}
+	}
+	place()
+	return changed, changed > 0 && sent*partOfFile <= written
 }

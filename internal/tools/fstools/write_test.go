@@ -707,3 +707,78 @@ func TestWritesToDifferentFilesAtOnce(t *testing.T) {
 		noTempFiles(t, f.path(fmt.Sprintf("dir%d", d)))
 	}
 }
+
+// A whole file written over to change a few of its lines says so, with the
+// counts, and that Edit would have sent just those; a rewrite of most of a
+// file, a short file, a new file and changes in many places say nothing of
+// it (item 490).
+func TestWriteSaysWhenEditWouldHaveSentLess(t *testing.T) {
+	numbered := func(n int) string {
+		var b strings.Builder
+		for i := 1; i <= n; i++ {
+			fmt.Fprintf(&b, "line %d\n", i)
+		}
+		return b.String()
+	}
+	f := newFixture(t, Options{})
+	before := numbered(40)
+	p := f.file("long.txt", before)
+	f.ok(f.read, in{"file_path": p})
+
+	said := func(content string, wants ...string) core.ToolResult {
+		t.Helper()
+		res := f.run(f.write, in{"file_path": p, "content": content})
+		if res.IsError {
+			t.Fatalf("the write failed: %s", core.TextOf(res.Content))
+		}
+		if f.content(p) != content {
+			t.Fatalf("the file does not hold what was written")
+		}
+		mustContain(t, core.TextOf(res.Content), wants...)
+		return res
+	}
+	saysNothing := func(content string) {
+		t.Helper()
+		res := f.run(f.write, in{"file_path": p, "content": content})
+		mustNotContain(t, core.TextOf(res.Content), "Only ", "would have sent")
+		if _, ok := res.Meta["wholeForPart"]; ok {
+			t.Errorf("Meta says a part changed: %v", res.Meta)
+		}
+	}
+
+	one := strings.Replace(before, "line 20\n", "line twenty\n", 1)
+	res := said(one, "Wrote "+p, "Only 1 of its 40 lines changed: Edit would have sent just that one.")
+	if metaOf(t, res, "wholeForPart") != true || metaOf(t, res, "changedLines") != 1 {
+		t.Errorf("Meta = %v", res.Meta)
+	}
+
+	// Three lines in one place: what Edit sends, with a line above and
+	// below in both strings, is ten, a quarter of the forty.
+	three := strings.Replace(one, "line 10\nline 11\nline 12\n", "ten\neleven\ntwelve\n", 1)
+	res = said(three, "Only 3 of its 40 lines changed: Edit would have sent just those.")
+	if metaOf(t, res, "changedLines") != 3 {
+		t.Errorf("Meta = %v", res.Meta)
+	}
+	// Four lines there are more than a quarter.
+	f.run(f.write, in{"file_path": p, "content": one})
+	saysNothing(strings.Replace(three, "line 13\n", "thirteen\n", 1))
+
+	// Most of the file.
+	saysNothing(strings.ToUpper(f.content(p)))
+	// A line in each of many places.
+	many := numbered(40)
+	f.run(f.write, in{"file_path": p, "content": many})
+	for i := 5; i <= 40; i += 5 {
+		many = strings.Replace(many, fmt.Sprintf("line %d\n", i), fmt.Sprintf("line %d!\n", i), 1)
+	}
+	saysNothing(many)
+
+	// A short file, and a new one.
+	short := f.file("short.txt", numbered(10))
+	f.ok(f.read, in{"file_path": short})
+	res = f.run(f.write, in{"file_path": short, "content": strings.Replace(numbered(10), "line 5\n", "five\n", 1)})
+	mustNotContain(t, core.TextOf(res.Content), "Only ")
+	res = f.run(f.write, in{"file_path": filepath.Join(f.dir, "new.txt"), "content": numbered(40)})
+	mustContain(t, core.TextOf(res.Content), "Created ")
+	mustNotContain(t, core.TextOf(res.Content), "Only ")
+}

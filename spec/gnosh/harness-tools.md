@@ -204,6 +204,9 @@ And the reverse, **what the agent read and no longer holds**:
   had "changed" at the year 1.)
 - An edit or write that went in whole says the file **need not be read
   back**, as CC's do.
+- **A whole file written to change a few of its lines says so**: "Only 3 of
+  its 400 lines changed: Edit would have sent just those", and "sent all 400
+  lines to change 3" under the diff. It is never refused (item 490).
 - Line endings are kept as they were.
 - What a file held before each change is kept, so `/rewind` can restore it
   (UI-23). Changes made through the shell are not tracked, and the rewind

@@ -2025,6 +2025,21 @@ as 1.23.1, a scan having found 18 known flaws in the Go it was built with:
 Set: the Go a release is built with, and the release (`spec/DECISIONS.md` item
 489). Claude's own: the scan; the full check run with the Go that ships.
 
+On 22 December 2026, of the chat on a machine at home:
+
+> when gnosh [...] edits a file it seems to print the diff and then i think it writes the whole file... that's redundant, is this what' going on
+
+and, asked whether its log might be read to tell:
+
+> no i want you to figure it out without looking at it
+
+Set: a whole file written to change a few of its lines says so, to the model
+and under the diff (`spec/DECISIONS.md` item 490). His: the question, and that
+it be worked out without his chat. Claude's own: the reading of the code that
+nothing is sent twice and the waste is Write in place of Edit; the words in
+the result and the note; a quarter and twenty lines as the bar; nothing
+refused; the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude
