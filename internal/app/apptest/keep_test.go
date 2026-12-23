@@ -44,6 +44,27 @@ func TestKeepSlots(t *testing.T) {
 	}
 }
 
+// Two requests with the same tools and other system prompts begin alike for
+// the tools when the template writes them first, and are put in one slot;
+// with the system prompt first, for the opening of the first message only,
+// and the second is put in an empty slot.
+func TestKeepSystemFirst(t *testing.T) {
+	tools := []any{map[string]any{"type": "function", "function": map[string]any{"name": "Read", "description": strings.Repeat("reads a file ", 400)}}}
+	ask := func(system string) Request {
+		return Request{JSON: map[string]any{"tools": tools, "messages": []any{
+			map[string]any{"role": "system", "content": system},
+			map[string]any{"role": "user", "content": "go"},
+		}}}
+	}
+	reqs := []Request{ask("You are the coding agent."), ask("You are a sub-agent.")}
+	if rd := (Keep{Slots: 2}).Reads(reqs); rd[1].Lane != 0 {
+		t.Errorf("with the tools first the second request is read in slot %d, want 0", rd[1].Lane)
+	}
+	if rd := (Keep{Slots: 2, SystemFirst: true}).Reads(reqs); rd[1].Lane != 1 {
+		t.Errorf("with the system prompt first the second request is read in slot %d, want 1", rd[1].Lane)
+	}
+}
+
 // What the scripted server that keeps save points does, on conversations
 // small enough to work out by hand: every message is 1,000 tokens.
 func TestKeep(t *testing.T) {

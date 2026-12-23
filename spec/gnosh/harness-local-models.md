@@ -309,10 +309,12 @@ Requirements:
    On a server with N slots, more than N conversations at once means
    somebody re-reads. `doctor` can say how many slots the server has (P2).
 6. **A sub-agent never takes the conversation's slot.** On a llama.cpp
-   server of one's own its requests name a slot (`id_slot`) that holds
-   neither the conversation nor the side requests, the same one while it
-   runs, and one each for sub-agents side by side where the server has
-   enough; with too few slots they name none (DECISIONS item 495).
+   server of one's own each of its requests looks at the slots and names
+   one (`id_slot`) at rest that holds neither the conversation nor the side
+   requests, the same one while it holds the sub-agent's work, and one each
+   for sub-agents side by side where the server has enough; never a slot at
+   work that may hold the session's own request; with none free a request
+   names none (DECISIONS item 495).
 
 ### LM-15 Side requests are short and do not think (P0)
 

@@ -42,6 +42,11 @@ type Keep struct {
 	// every conversation has a slot of its own and the requests that carry
 	// no tools share one, so that none is ever taken from another.
 	Slots int
+	// SystemFirst says the chat template writes the system prompt before
+	// the tools, as Muse Glimmer's does, where by default it writes the
+	// tools first: requests with other system prompts then begin alike
+	// for no more than the first message's opening.
+	SystemFirst bool
 }
 
 // Read is what a server did with one request.
@@ -132,7 +137,7 @@ func (m *Model) kept() []Slot {
 
 // take reads a request, and answers it.
 func (k *keeper) take(r Request) Read {
-	text := spoken(r)
+	text := spoken(r, k.SystemFirst)
 	at := offsets(text)
 	end := at[len(text)]
 	l, rd := k.laneOf(r, text)
@@ -354,8 +359,8 @@ func offsets(text []string) []int {
 }
 
 // spoken is each message of a request as the model reads it, with the tools
-// before the first.
-func spoken(r Request) []string {
+// before the first, or with systemFirst after it.
+func spoken(r Request, systemFirst bool) []string {
 	var out []string
 	for _, m := range r.Messages() {
 		out = append(out, said(m))
@@ -365,7 +370,11 @@ func spoken(r Request) []string {
 		tools = r.JSON["tools"]
 	}
 	if raw, _ := json.Marshal(tools); tools != nil && len(out) > 0 {
-		out[0] = "<tools>" + string(raw) + out[0]
+		if systemFirst {
+			out[0] += "<tools>" + string(raw)
+		} else {
+			out[0] = "<tools>" + string(raw) + out[0]
+		}
 	}
 	return out
 }

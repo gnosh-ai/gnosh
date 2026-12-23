@@ -2107,10 +2107,12 @@ own lane, and it needs a release.":
 Set: a sub-agent's requests name a slot of their own on a llama.cpp server of
 one's own (`spec/DECISIONS.md` item 495). His: that it be fixed in gnosh, and
 released. Claude's own: finding it, in llama.cpp's placement and gnosh's
-requests; which slot is taken (neither the conversation's nor the side
-requests', the same while the sub-agent runs, one each side by side, one at
-rest first); how the conversation's slot is told; no setting; the scripted
-server that places requests as llama.cpp does; the tests.
+requests; a look at the slots before each request; which slot is taken
+(neither the conversation's nor the side requests', at rest, the same while
+it holds the sub-agent's work, one each side by side, never one at work but
+another sub-agent's); how the conversation's slot is told; no setting; the
+scripted server that places requests as llama.cpp does; the tests; and the
+mending of what a second Claude's review found in the first version.
 
 ## Standing rules of his that shaped the build
 

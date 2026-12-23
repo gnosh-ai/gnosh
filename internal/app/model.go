@@ -679,13 +679,9 @@ func (l *live) setupModels(ctx context.Context, pick func(models []string) (stri
 
 // outgoing is the loop's last look at every request of the session's own
 // before it is sent: it is prepared, and may name a slot (slotname.go). A
-// request that carries the conversation may put it in another slot, and
-// the sub-agents look again (subslot.go).
+// sub-agent's requests have their own (subslot.go).
 func (l *live) outgoing(_ context.Context, provider string, req *core.Request) {
 	l.prepare(provider, req)
-	if len(req.Tools) > 0 {
-		l.subSlots.sent()
-	}
 	l.nameSlot(provider, req)
 }
 

@@ -12485,31 +12485,55 @@ or kept with the reason said (27).
     - *Every request of a sub-agent that carries its conversation names a
       slot* (`id_slot`), on a model server of one's own that shows its slots
       (llama.cpp's /slots), when the sub-agent has the session's model: one
-      that holds neither the conversation nor the side requests
+      at rest that holds neither the conversation nor the side requests
       (`sideExtraBody`). A request with no tools, a side request's, is left
       alone, and so is a session whose `extraBody` names a slot for every
-      request. The session's own requests are placed as before.
-    - *The same slot while it runs.* It looks at the slots before its first
-      request, and names that slot with no other look until a request of the
-      session's own that carries the conversation goes out, which may put it
-      elsewhere. At the next look it keeps the slot unless the conversation
-      is in it now, or another's request is.
+      request (`-1`, the server's choice, too). The session's own requests
+      are placed as before.
+    - *It looks before each request.* llama.cpp answers /slots while it
+      computes (b13494 serves it while it yields to its queue, and sends
+      only the counts), in milliseconds. A look once per sub-agent kept
+      answers that went stale: a slot another client had taken since, no
+      slot found when one had come free, a slot shared after another had
+      come free. A request keeps the slot its sub-agent's last one named
+      while that one is at rest, free, and still holds the sub-agent's work
+      by its count; one it shares with another sub-agent is left as soon as
+      one of its own is free.
     - *Sub-agents side by side get a slot each,* where there are enough. Of
-      the free slots it takes one at rest; of those, one no other sub-agent
-      of the session holds; where one that has ended was, so that nobody's
-      work is put out (one given more to do with SendMessage finds its
-      own); else the one that holds least. A slot at work is named only when
-      none at rest is free: the server holds the request until the slot is
-      free. With no free slot the request names none, as before.
+      the free slots at rest it takes one no other sub-agent of the session
+      holds; an empty one, which puts nobody's work out; one where a
+      sub-agent that has ended was, whose work is the session's and done
+      (one given more to do with SendMessage finds its own while nobody has
+      taken it); else the one that holds least, which may be another
+      session's conversation.
+    - *Never a slot at work, but another sub-agent's.* A server holds a
+      request that names a slot at work until the slot is free, and then
+      puts it there; a slot at work may hold a request of the session's own
+      (beside a sub-agent in the background, a question about the
+      conversation, the reading while idle), and the sub-agent would put
+      the conversation out after it. Another sub-agent's slot at work is
+      named only when no free slot is at rest. With none, the request names
+      no slot, as before, and the next one looks again.
     - *The conversation's slot* is the one at rest whose count is about the
       server's own count of the session's last request and its reply
-      (core.Near, as item 481 finds it); else where the session last saw
-      it (the slot its last request was read in, the place an idle session
-      learned). When neither says, every slot of about its size and every
-      one at work is left alone. The sub-agent's own slot, while its count
+      (core.Near, as item 481 finds it), not counting a slot of one of the
+      session's sub-agents, which may hold it too. With two such slots or
+      none, every one of them may hold it, and so may the slots the session
+      last knew it in (the one its last request was seen read in, the place
+      an idle session learned): a place remembered adds slots to leave
+      alone, and never frees one. The sub-agent's own slot, while its count
       is about the sub-agent's own, is taken for its own.
+    - *The side requests' slot is where the server puts them:* the number
+      `sideExtraBody` names, taken round the server's slots, as llama.cpp
+      takes it.
     - *What it says:* gnosh.log has a `slot` line for each request: the slot,
       and why, or why none.
+
+    A second Claude's review of the first version, pushed and not yet
+    released, found five faults, mended above. The worst: with a request of
+    the session's own at work and another slot of about the conversation's
+    size at rest, a sub-agent could name the slot at work, and the server
+    would have put it there once the session's request was done.
 
     Weighed against: one slot for sub-agents in the settings (side by side
     they would put each other out, and the setting would have to follow the
@@ -12518,21 +12542,38 @@ or kept with the reason said (27).
     another conversation's: item 481); keeping sub-agents off the
     conversation's slot only (a side request, the pace check among them,
     would wait in its slot behind a sub-agent's, and then put the
-    sub-agent's work out); a setting to turn it off (where it cannot help,
-    it names nothing). Gaps: a sub-agent with another model than the
-    session's names nothing; another session's conversation on the same
-    server is known only by its count, and may be the slot that holds
-    least; a server with three slots gives one sub-agent at a time a slot
-    of its own, and the others share it, each read anew after the other.
-    Tests: the choice case by case (an empty slot; its own kept, and left
-    when the conversation or another's request is in it; a slot each side by
-    side, one shared only when there is no other; where one that ended was;
-    the one that holds least; one at work; none with too few slots, with two
-    of the conversation's size, or with all at work; the place known telling
-    two apart); what is kept between looks; on a scripted llama.cpp server
-    that places requests as llama.cpp does (`apptest.Keep.Slots`), with four
-    slots, a sub-agent's two requests in slot 1 and the session's next
+    sub-agent's work out); a look before a sub-agent's first request only,
+    or again after a request of the session's own (its answers went stale,
+    as above); a setting to turn it off (where it cannot help, it names
+    nothing). Gaps: a sub-agent with another model than the session's names
+    nothing; another session's conversation on the same server is known
+    only by its count, and may be the slot that holds least; a server with
+    three slots gives one sub-agent at a time a slot of its own, and the
+    others share it, each read anew after the other; an older llama.cpp
+    answers a look only between two chunks of a prompt it reads, so there a
+    sub-agent's request may wait a few seconds more. Tests: the choice case
+    by case (an empty slot; its own kept, and left when another prompt was
+    read in it, when the conversation is in it, when a request is, or when
+    it shares it and one of its own is free; a slot each side by side, one
+    shared only when there is no other, at rest before at work; an empty
+    one before where one that ended was, and that before one that holds
+    less; none at work that is no sub-agent's, the session's own request at
+    work beside one of about its size at rest, that one nobody's, one that
+    ended, or a sub-agent's between its requests; none with too few slots,
+    with two of the conversation's size, or with all at work; a place
+    remembered that tells two apart not taken for it, and one left alone
+    with none of the size at rest; a side slot past the last taken round);
+    what is kept from one look to the next, and three sub-agents looking at
+    once; on a scripted llama.cpp server that places requests as llama.cpp
+    does (`apptest.Keep.Slots`): with four slots and the tools written
+    first, a sub-agent's two requests in slot 1 and the session's next
     request read from its new message on, where without the names the
     sub-agent is read in the conversation's slot and the next request in
-    full; and nothing named for a provider that names a slot, a server of
-    two slots, or one that does not show them.
+    full; with three slots and the system prompt written first, as Muse
+    Glimmer's template does, three sub-agents in turn in slot 1, where
+    without the names the third is read in the conversation's slot, the
+    least recently used by then; a sub-agent in the background that looks
+    while the session's request is at work names no slot, where the first
+    version named that one; and nothing named for a provider that names a
+    slot or leaves it to the server, a server of two slots, or one that
+    does not show them.
