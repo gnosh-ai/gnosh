@@ -51,7 +51,7 @@ func TestTranscriptView(t *testing.T) {
 		{Kind: "results", Time: at.Add(2 * time.Second), Message: core.Message{Role: core.RoleUser, Blocks: []core.Block{
 			core.ToolResultBlock("c1", core.ToolResult{Content: []core.Block{core.Text(long.String())}}),
 		}}},
-		{Kind: "frame", Op: "push", Frame: "fix", Label: "make the test pass"},
+		{Kind: "frame", Op: "push", Frame: "fix", Label: "asked: make the test pass"},
 		{Kind: "frame", Op: "aside", Label: "how tall is it?"},
 		{Kind: "notice", Level: agent.LevelWarning, Text: "a background command ended"},
 		{Kind: "prompt", Time: at.Add(time.Minute), Message: core.UserText("and the other one")},

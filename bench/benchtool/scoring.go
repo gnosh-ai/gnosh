@@ -91,6 +91,8 @@ var memRules = [][2]string{
 	{"not closed: the check of", "close refused by the close review"},
 	{"is a name, not a task", "a todo name given where a task text is wanted"},
 	{"has open todos", "pop of a todo whose own todos are still open"},
+	{" open todos, ", "pop of a todo whose own todos are still open"},
+	{" has an open todo, ", "pop of a todo whose own todos are still open"},
 	{"name mem not declared", "mem code run without name \"mem\""},
 	{"not declared", "undeclared name in the Gno code"},
 	{"expected", "Gno syntax error"},

@@ -211,7 +211,7 @@ func (j *join) workInHand() (roots, asks []string) {
 func (j *join) notePlans(goals []gnovm.MemGoal) {
 	var added []string
 	for _, g := range goals {
-		if g.Added && !strings.HasPrefix(g.Title, "asked: ") {
+		if g.Added && !strings.HasPrefix(g.Title, askedTitle) {
 			added = append(added, g.Name)
 		}
 	}

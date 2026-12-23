@@ -390,7 +390,7 @@ func (y *laying) entry(e *app.TranscriptEntry) {
 		var runs []text.Run
 		switch e.Op {
 		case "push":
-			rows, runs = y.words(e.Frame+": "+e.Label, quiet, "⇥ step ", "  ", true)
+			rows, runs = y.words(e.Frame+": "+strings.TrimPrefix(e.Label, "asked: "), quiet, "⇥ step ", "  ", true)
 		case "pop":
 			rows, runs = y.words(e.Frame+" done: "+e.Text, quiet, "⇤ step ", "  ", true)
 		case "aside":

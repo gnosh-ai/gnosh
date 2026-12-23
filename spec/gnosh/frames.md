@@ -352,7 +352,9 @@ nothing is cut.
 
 The pop's tool result is built in this order (`machines.md` §9.5):
 
-1. **mem's own lines** [K]: `done `id` "title" → result`; `its thoughts,
+1. **mem's own lines** [K]: `done `id``, whose result is in the pop itself,
+   which stays, and follows as ` → <result>` only when the pop's code computed
+   it (`spec/DECISIONS.md` item 493); `its thoughts,
    kept: `name`: text; …` (word for word, five at most); then either the
    push receipt of the next frame (when a Next follows in the same input),
    or the `next: …` hint; and, when the pop closes a top-level todo, the

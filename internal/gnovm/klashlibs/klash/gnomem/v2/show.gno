@@ -364,6 +364,12 @@ func (m *Mem) showName(sb *strings.Builder, name string) {
 	if shown {
 		return
 	}
+	// The end of a todo's name, as receipts give it, from where the session
+	// stands.
+	if n, _ := m.means(name); n != "" && m.get(n).Status != "forgotten" {
+		m.showItem(sb, n, m.get(n))
+		shown = true
+	}
 	// A group: its facts and rules with their text, as Show lists facts,
 	// so reading one needs no other call.
 	var under []string
@@ -391,14 +397,16 @@ func (m *Mem) showName(sb *strings.Builder, name string) {
 		}
 		return
 	}
-	sb.WriteString(m.miss(name) + "\n")
+	if !shown {
+		sb.WriteString(m.miss(name) + "\n")
+	}
 }
 
 // Has reports whether Show shows something under name: an item, a fact, a
 // rule, or a group of facts and rules. gnosh mem's reads use it to say
 // that a name is not there, which Show itself only writes.
 func (m *Mem) Has(name string) bool {
-	if it := m.get(m.now(name)); it != nil && it.Status != "forgotten" {
+	if n, _ := m.means(name); n != "" && m.get(n).Status != "forgotten" {
 		return true
 	}
 	if m.getFact(name) != nil || m.getRule(name) != nil {
@@ -537,6 +545,39 @@ func (m *Mem) refs(names []string) string {
 		parts = append(parts, ref(n, m.get(n).Title))
 	}
 	return joinList(parts)
+}
+
+// short is how a receipt or a refusal names item id to this session: the
+// end of its name that reaches it from where the session stands (resolve),
+// mostly its last part, since the names above it are those of the todos the
+// session is in. A name nothing shorter reaches is given whole. (Jae,
+// 23 December 2026, of a refusal that gave four names of three parts each,
+// with their titles: "this is really too long and verbose".)
+func (m *Mem) short(id string) string {
+	for i := len(id) - 1; i > 0; i-- {
+		if id[i] != '/' {
+			continue
+		}
+		if n, other := m.means(id[i+1:]); n == id && other == "" {
+			return id[i+1:]
+		}
+	}
+	return id
+}
+
+// at is item id's short name, in backticks.
+func (m *Mem) at(id string) string { return "`" + m.short(id) + "`" }
+
+// say names item id by its short name and title.
+func (m *Mem) say(id, title string) string { return ref(m.short(id), title) }
+
+// ats lists items by their short names, in backticks.
+func (m *Mem) ats(ids []string) string {
+	var short []string
+	for _, id := range ids {
+		short = append(short, m.short(id))
+	}
+	return names(short)
 }
 
 // names lists names in backticks.

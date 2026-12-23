@@ -45,6 +45,8 @@ func (j *join) memSlash(ctx context.Context, c *app.SlashContext) error {
 		c.Say("Once the Gno machines can be started, /mem repair builds mem's store and index again from its journal.")
 		return errors.New("/mem did nothing: mem cannot be reached")
 	}
+	j.p.labels.Lock()
+	defer j.p.labels.Unlock()
 	text, erased, err := client.MemCommand(ctx, j.project, j.id, args, j.titles(ctx))
 	if err != nil {
 		// What mem says of a failure may quote what was typed, so it is

@@ -68,6 +68,26 @@ func covers(said []string, tok string) bool {
 	return slices.ContainsFunc(said, func(s string) bool { return strings.HasPrefix(strings.Trim(s, edges), tok) })
 }
 
+// codeSays reports whether one string of code holds text word for word, runs
+// of spaces and line breaks counted as one space.
+func codeSays(code, text string) bool {
+	text = strings.Join(strings.Fields(text), " ")
+	var s scanner.Scanner
+	s.Init(token.NewFileSet().AddFile("", -1, len(code)), []byte(code), nil, 0)
+	for {
+		_, tok, lit := s.Scan()
+		if tok == token.EOF {
+			return false
+		}
+		if tok != token.STRING {
+			continue
+		}
+		if v, err := strconv.Unquote(lit); err == nil && strings.Contains(strings.Join(strings.Fields(v), " "), text) {
+			return true
+		}
+	}
+}
+
 // codeLine is a line of an input's code: its text, with what is in its
 // strings as it reads, so that a text in one is the text mem would keep; and
 // what of it stands outside its strings.

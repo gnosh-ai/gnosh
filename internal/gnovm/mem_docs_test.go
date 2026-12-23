@@ -42,7 +42,7 @@ func TestDocMemKeepsWhatAnEarlierBuildKept(t *testing.T) {
 	}
 	require.Contains(t, memOK(t, h, `mem.Find("staging database")`).Output, "fact `staging-db` = the staging database is db-stg-7")
 	require.Contains(t, memOK(t, h, `mem.Done("release-v2/1", "now 2.0.0")`).Output,
-		"done `release-v2/1` \"bump the version\" → now 2.0.0; next: `release-v2/2` \"tag v2.0.0\"")
+		"done `release-v2/1`; next: `release-v2/2`")
 
 	// The store as a later layout leaves it, which the Gnosh still running
 	// from before that upgrade finds on its next call.

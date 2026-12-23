@@ -2065,6 +2065,25 @@ in the transcript view, and searched; keys typed as a question closes a view
 going nowhere; the last words and ticks kept for the next time; the tests, and
 a review by a second Claude that found ten faults before this was pushed.
 
+On 23 December 2026, with three lines of a chat on a machine at home (left out
+here but for the first):
+
+> gnosh.... the todos names/labels whatever... isn't right. like "  [>] asked: the first frame is good but everything else is junk. just" that's not really a succinct descriptive label.
+
+> this is really too long and verbose and the path parts don't even make sense, i guess that's part of the prior issue?
+
+> the done response lines are like way too verbose, most of that is already printed before
+
+Set: a message's todo is labelled before it is seen, and mem's lines say only
+what is new (`spec/DECISIONS.md` item 493). His: that a todo's label be short
+and say what it is, that refusals be short and their names make sense, and that
+a close not repeat the call. Claude's own: the label made by a side request, and
+only for a message about to be seen; the old name still reaching the todo; the
+short names; which words each line keeps, on the screen and for the model; the
+fault that lost an item of a large mem, found while measuring, and its fix; the
+tests; and a review by a second Claude that found twelve faults before this was
+pushed.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

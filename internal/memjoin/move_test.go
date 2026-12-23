@@ -70,7 +70,7 @@ func TestTodoMovedToTheTopKeepsItsSessionInIt(t *testing.T) {
 		t.Fatalf("the request after the pop does not hold its call:\n%s", conversation(second[3]))
 	}
 	has(t, "the pop's result", messagesOf(second[3])[popped+1].text,
-		"done `"+moved+"` \"fix the login page\" → page.html posts its form",
+		"done `"+moved+"`\n",
 		"next: you are back in `"+task+"` \"sort the photos\", where you took this one up: go on with it from where you left it, and pop it once it is done",
 		"Everything since you entered `"+moved+"` was removed from your context")
 	if find(second[3], "<form action=/login>") >= 0 {
@@ -143,7 +143,7 @@ func TestTodoMovedByThePersonKeepsItsSessionInIt(t *testing.T) {
 		t.Fatalf("the request after the pop does not hold its call:\n%s", conversation(second[2]))
 	}
 	has(t, "the pop's result", messagesOf(second[2])[popped+1].text,
-		"done `"+moved+"` \"fix the login page\" → page.html posts its form",
+		"done `"+moved+"`\n",
 		"next: you are back in `"+task+"` \"sort the photos\", where you took this one up",
 		"Everything since you entered `"+moved+"` was removed from your context")
 	if got := stackIDs(w.session(sessions[0]).Stack()); got != task {

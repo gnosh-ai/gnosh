@@ -461,7 +461,7 @@ func (sc *scrubber) asks(value *string) bool {
 		if name != r.Name {
 			r.Name, changed = name, true
 		}
-		for _, s := range []*string{&r.Words, &r.Found} {
+		for _, s := range []*string{&r.Words, &r.Label, &r.Found} {
 			if sc.text(s) {
 				changed = true
 			}

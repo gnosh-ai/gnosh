@@ -149,8 +149,8 @@ func (m *Mem) waitOn(name string) string {
 	return ""
 }
 
-// whatNext ends a receipt: "; next: `x` "title"" for goal name, or what it
-// waits on, or that it can be closed.
+// whatNext ends a receipt: "; next: `x`" for goal name, or what it waits
+// on, or that it can be closed. The push of the next one says its task.
 func (m *Mem) whatNext(goal string) string {
 	g := m.get(goal)
 	if g == nil || g.Status != "" {
@@ -165,7 +165,7 @@ func (m *Mem) whatNext(goal string) string {
 	case n == goal:
 		return "; next: `" + goal + "` itself: mem.Done(\"" + goal + "\", \"…\") once it holds"
 	case n != "":
-		return "; next: " + ref(n, m.get(n).Title)
+		return "; next: " + m.at(n)
 	}
 	names, why := m.held(goal, g, session)
 	if len(names) == 0 {
@@ -181,11 +181,11 @@ func (m *Mem) holds(names, why []string) string {
 		it := m.get(n)
 		switch why[i] {
 		case "user":
-			parts = append(parts, "`"+n+"` is for the user")
+			parts = append(parts, m.at(n)+" is for the user")
 		case "session":
-			parts = append(parts, "`"+n+"` was started by "+who(m.doer(n, it))+", "+ago(it.Changed))
+			parts = append(parts, m.at(n)+" was started by "+who(m.doer(n, it))+", "+ago(it.Changed))
 		default:
-			parts = append(parts, "`"+n+"`"+waitText(m.waitOn(n)))
+			parts = append(parts, m.at(n)+waitText(m.waitOn(n)))
 		}
 	}
 	return joinList(parts)

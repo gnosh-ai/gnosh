@@ -279,10 +279,12 @@ func (r *memRealm) apply(ops []memOp, ats []int64) (memCall, error) {
 // What a mem call may use, unless its memContext says otherwise: about ten
 // seconds of work, a minute of wall clock, and 128 MB.
 const (
-	memGas      = 10_000_000_000
-	memWall     = time.Minute
-	memCapBytes = 128 << 20
+	memGas  = 10_000_000_000
+	memWall = time.Minute
 )
+
+// (A test lowers it.)
+var memCapBytes int64 = 128 << 20
 
 // memLimit bounds a mem call: its gas, how long it may take, and what
 // cancels it. Zero values are the defaults above.
@@ -334,6 +336,7 @@ func (r *memRealm) call(code string, ctx memContext) (call memCall, err error) {
 	ctx.waits = &call.Waits
 	ctx.closes = &call.Closes
 	ctx.pushedAt = map[string]int{}
+	ctx.code = code
 	if ctx.today == "" {
 		ctx.today = now.Format(time.DateOnly)
 	}
@@ -369,7 +372,12 @@ func (r *memRealm) call(code string, ctx memContext) (call memCall, err error) {
 			}
 		}
 	}()
-	opts := gno.MachineOptions{Output: out, Store: tx, Context: ctx, BoundedPanicRender: true, GasMeter: meter, Alloc: gno.NewAllocator(memCapBytes)}
+	// Nothing the call loaded is let go of before it ends (noEvictStore):
+	// past memCapBytes the GnoVM collects, and it evicted objects the call
+	// had changed. Loaded again they were as before the change, and the
+	// store then lost some that were still in use (spec/DECISIONS.md item
+	// 493).
+	opts := gno.MachineOptions{Output: out, Store: noEvictStore{tx}, Context: ctx, BoundedPanicRender: true, GasMeter: meter, Alloc: gno.NewAllocator(memCapBytes)}
 	m := gno.NewMachineWithOptions(opts)
 	defer m.Release()
 	_, pv := m.RunMemPackage(mpkg, false)

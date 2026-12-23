@@ -1066,7 +1066,7 @@ func (s *session) statusLine(width int) string {
 		}
 		segs = append(segs, segment{words, th.Status, keep})
 	}
-	if v := oneLine(s.facts["frame"]); v != "" {
+	if v := oneLine(lastPart(s.facts["frame"])); v != "" {
 		segs = append(segs, segment{"in " + v, th.Status, 50})
 	}
 	if v := oneLine(s.facts["goal"]); v != "" {

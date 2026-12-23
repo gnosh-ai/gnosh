@@ -41,7 +41,7 @@ func TestTaskListShowsWorkAskedForMeanwhile(t *testing.T) {
 		inHand = "[>] rename the greeting | · [>>] change hello to hi in greet.txt"
 		under  = "· · [ ] check the spelling of hi"
 		rest   = "· [ ] note the change in NOTES.md"
-		back   = "[ ] then back to `" + todo1 + "` \"change hello to hi in greet.txt\""
+		back   = "[ ] then back to \"change hello to hi in greet.txt\""
 	)
 	b := newBench(t, Options{}, nil)
 	j := b.join()
@@ -112,7 +112,7 @@ func TestTaskListShowsWorkAskedForMeanwhile(t *testing.T) {
 	b.work("ports.txt")
 	b.mem(`mem.Later("look up the port list").Push()`)
 	want("in other work entered from other work",
-		"[>>] look up the port list | [ ] then back to `answer-port-question` \"answer the port question\" | "+back)
+		"[>>] look up the port list | [ ] then back to \"answer the port question\" | "+back)
 	b.work("portlist.txt")
 	b.mem(`mem.Pop("8080 and 9090 are taken")`)
 	want("one step back", "[>>] answer the port question | "+back)
@@ -209,7 +209,7 @@ func TestTaskListDrawsTheStackAsATree(t *testing.T) {
 		" | · [>] round two"+
 		" | · · [>>] run every test"+
 		" | · · · [ ] fix the failing one"+
-		" | [ ] then back to `sort-photos/find-folder` \"find the folder\"")
+		" | [ ] then back to \"find the folder\"")
 	if got, _ := b.fact("frame"); got != "build-importer/round-two/run-every-test" {
 		t.Errorf("the status line's frame after the move: %q", got)
 	}
@@ -219,7 +219,7 @@ func TestTaskListDrawsTheStackAsATree(t *testing.T) {
 	b.mem(`mem.Drop("fix-failing-one", "none fails")`)
 	b.mem(`mem.Pop("every test passes")`)
 	want("back in round two", "[>] build the importer | · [x] round one | · [>>] round two | · · [x] run every test"+
-		" | [ ] then back to `sort-photos/find-folder` \"find the folder\"")
+		" | [ ] then back to \"find the folder\"")
 }
 
 // How the lines that are not steps of the task in hand read.

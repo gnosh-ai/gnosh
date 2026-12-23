@@ -130,6 +130,28 @@ func (h *memHost) fileAsk(ctx context.Context, session, words string, at time.Ti
 	return filed, askStatesOf(goals[1:]), nil
 }
 
+// labelAsk gives ask name a label in place of the first words of the
+// message, by one input of the user's (Mem.Label): it is titled askPrefix
+// and the label, and named from the label, and the name it had still reaches
+// it. mem refuses once the todo was taken up, and it then keeps its name. A
+// label that looks as if it holds a secret is refused.
+func (h *memHost) labelAsk(ctx context.Context, session, name, label string) (AskFiled, error) {
+	label = strings.Join(strings.Fields(strings.ToValidUTF8(label, "?")), " ")
+	if what, _ := looksSecret(label); what != "" {
+		return AskFiled{}, &refusal{"the label holds what looks like " + what}
+	}
+	code := "f := mem.Label(" + strconv.Quote(name) + ", " + strconv.Quote(label) + ")\nprint(mem.JSON(f.Id))"
+	res, err := h.call(ctx, memRequest{Code: code, Session: session, User: true})
+	if err != nil {
+		return AskFiled{}, err
+	}
+	goals, err := lastGoalsJSON(res.Output, 1)
+	if err != nil {
+		return AskFiled{}, err
+	}
+	return AskFiled{Name: goals[0].Name, Title: goals[0].Title}, nil
+}
+
 // askStates reads where each of names, asks of the session's, stands in
 // mem; with show, with what mem shows of each that it has.
 func (h *memHost) askStates(ctx context.Context, session string, names []string, show bool) ([]AskState, error) {
@@ -208,6 +230,15 @@ func (h *Host) FileAsk(ctx context.Context, project, session, words string, at t
 	defer h.mu.Unlock()
 	h.ensureBase()
 	return h.mem(project).fileAsk(ctx, session, words, at, others)
+}
+
+// LabelAsk gives an ask nothing was done with yet a label for a title, and a
+// name made from it; see labelAsk.
+func (h *Host) LabelAsk(ctx context.Context, project, session, name, label string) (AskFiled, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.ensureBase()
+	return h.mem(project).labelAsk(ctx, session, name, label)
 }
 
 // AskStates reads where a session's asks stand; see askStates.

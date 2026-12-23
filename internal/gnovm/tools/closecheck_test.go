@@ -68,14 +68,14 @@ func TestRunToolChecksCloses(t *testing.T) {
 	refuse = ""
 	asked = nil
 	out = mem("mem.Pop(\"Min added in stats.go\")\nmem.Next()")
-	require.Contains(t, out, "done `"+minTodo+"`")
-	require.Contains(t, out, "in `"+maxTodo+"`")
+	require.Contains(t, out, "done `add-min-test`\n")
+	require.Contains(t, out, "in `add-max-test` ")
 	require.Len(t, asked, 1, "approved once, then kept on the second run")
 	require.Equal(t, []string{task, maxTodo}, stack)
 
 	asked = nil
 	out = mem("mem.Pop(\"Max added in stats.go\")\nmem.Pop(\"Min and Max added\")")
-	require.Contains(t, out, "done `"+task+"` ")
+	require.Contains(t, out, "done `"+task+"`\n")
 	require.Len(t, asked, 1, "the task, closed on its todos, is not checked")
 	require.Equal(t, maxTodo, asked[0].Id)
 

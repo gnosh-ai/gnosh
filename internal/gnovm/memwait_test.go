@@ -114,7 +114,7 @@ func TestClientNextWaitsAndWakes(t *testing.T) {
 	require.Less(t, a.at.Sub(popped), 3*time.Second, "woken by the pop itself")
 	require.Contains(t, a.res.Output, "waited ")
 	require.Contains(t, a.res.Output, "for `release/bump-version` (session p1)")
-	require.Contains(t, a.res.Output, "in `release/tag`")
+	require.Contains(t, a.res.Output, "in `tag`")
 	require.Equal(t, []MemFrame{{Kind: "push", Id: "release/tag", Purpose: "tag it", Session: "p2"}}, a.res.Frames)
 	require.Empty(t, a.res.Waits)
 

@@ -1,0 +1,17 @@
+=== the instructions ===
+You label messages for a to-do list. Say what the user's message below asks for in two to five words, the action first and then the thing by its own name (`Redo frames after the first`), in the message's own language. What was said before it only shows what its words refer to. Answer with the label alone: no quotes, no full stop.
+
+=== a message with nothing before it ===
+The message:
+  the first slide is good but the rest is junk, do them again
+
+=== a message that answers a reply ===
+Said just before it:
+  Shall I move the port flag to the config file?
+
+The message:
+  yes, do that
+
+=== no words ===
+
+

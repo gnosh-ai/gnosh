@@ -50,7 +50,7 @@ func TestCloseWindow(t *testing.T) {
 	b.call("Read", map[string]any{"file_path": readme})
 	b.call("Edit", map[string]any{"file_path": readme, "old_string": "color", "new_string": "colour"})
 	out := b.mem("mem.Next()\nmem.Pop(\"README.md now says colour\")")
-	has(t, "a todo of a plan, entered and closed after its work was done at the plan's root", out, "done `tidy-docs/fix-typo-readme-md`")
+	has(t, "a todo of a plan, entered and closed after its work was done at the plan's root", out, "done `fix-typo-readme-md`")
 
 	// Closed by its name from the plan's root, with a claim about a file
 	// nothing has touched: refused, in the words for a close by name.
@@ -62,7 +62,7 @@ func TestCloseWindow(t *testing.T) {
 	b.call("Read", map[string]any{"file_path": notes})
 	b.call("Edit", map[string]any{"file_path": notes, "old_string": "notes", "new_string": "notes: README.md says colour"})
 	out = b.mem(`mem.Done("tidy-docs/add-note", "NOTES.md now says what changed")`)
-	has(t, "a close by name whose claim is backed", out, "done `tidy-docs/add-note`")
+	has(t, "a close by name whose claim is backed", out, "done `add-note`")
 
 	// A close by its name outside any plan: only what came after the
 	// session's last push or pop is the todo's. The exact words of the
@@ -117,7 +117,7 @@ func TestCloseCheckOfAStoppedTurn(t *testing.T) {
 	if got := j.checkCloses(context.Background(), j.id, "closing", closes); got != "" {
 		t.Errorf("a close whose review cannot run was refused: %q", got)
 	}
-	has(t, "what the person was told", b.told(), "The close of `fix-flaky-test/find-cause` could not be checked, so it was kept unchecked: there is no model to ask")
+	has(t, "what the person was told", b.told(), "The close of `find-cause` could not be checked, so it was kept unchecked: there is no model to ask")
 }
 
 // A repeated call on mem is found repeated though its answers differ in

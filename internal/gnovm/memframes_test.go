@@ -68,8 +68,8 @@ func TestHostFrames(t *testing.T) {
 		{Kind: "pop", Id: "fix-flaky-test/find-why-fails", Purpose: "find why it fails", Result: "it races on the shared port", Thoughts: 1, Session: "s1"},
 		{Kind: "push", Id: "fix-flaky-test/rerun-suite", Purpose: "rerun the suite", Session: "s1"},
 	}, res.Frames)
-	require.Contains(t, res.Output, "done `fix-flaky-test/find-why-fails` \"find why it fails\" → it races on the shared port\n")
-	require.Contains(t, res.Output, "in `fix-flaky-test/rerun-suite` \"rerun the suite\": do it now, with your tools")
+	require.Contains(t, res.Output, "done `find-why-fails`\n")
+	require.Contains(t, res.Output, "in `rerun-suite` \"rerun the suite\": do it now, with your tools")
 	require.NotContains(t, res.Output, "next:")
 	stack = []string{"fix-flaky-test", "fix-flaky-test/rerun-suite"}
 
@@ -150,7 +150,7 @@ func TestHostFramesFresh(t *testing.T) {
 	stack := []string{"fix-flaky-test", "fix-flaky-test/find-why-fails"}
 
 	res = run(stack, "fix-flaky-test/find-why-fails", "mem.Pop(\"it races on the shared port\")\nmem.Next()")
-	require.ErrorContains(t, res.Err, "not popped: nothing came between your entering `fix-flaky-test/find-why-fails` \"find why it fails\" and this pop, so it is not done. Do it, or check that it is done, then pop it.")
+	require.ErrorContains(t, res.Err, "not popped: nothing came between your entering `fix-flaky-test/find-why-fails` and this pop, so it is not done. Do it, or check that it is done, then pop it.")
 	require.Empty(t, res.Frames, "a refused input records no event")
 	show := run(stack, "", `println(mem.Show("fix-flaky-test/find-why-fails"))`)
 	require.Contains(t, show.Output, "[ ] `fix-flaky-test/find-why-fails`", "still open")

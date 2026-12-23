@@ -105,6 +105,11 @@ func waitOn(id, session string)
 // works for its parent and never waits.
 func subAgent() bool
 
+// written reports whether this input's code holds text, word for word, in
+// one string: who reads the input's receipt has read it there. What the
+// code computed, it does not hold.
+func written(text string) bool
+
 // help is how to use mem: given "", the calls to know, with an example
 // each; given a call's name, "Todo" or "Frame.Push", what it does and
 // takes, from gnomem's own source. It answers anywhere.

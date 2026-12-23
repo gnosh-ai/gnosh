@@ -221,7 +221,7 @@ func (m *Mem) doneByOthers(id, session string) string {
 			if len(lines) == maxDoneBy {
 				more++
 			} else {
-				lines = append(lines, "its todo `"+step+"` was done by "+who(s.Did)+arrow(s.Result))
+				lines = append(lines, "its todo "+m.at(step)+" was done by "+who(s.Did)+arrow(s.Result))
 			}
 		}
 		return false

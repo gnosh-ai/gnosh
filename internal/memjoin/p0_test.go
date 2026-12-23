@@ -148,7 +148,7 @@ func TestP0PlanPushPopAndTheContextShrinks(t *testing.T) {
 	}
 	has(t, "the answer to the plan", messagesOf(first[1])[3].text,
 		"added `"+task+"` \"rename the greeting\"", "added `"+todo1+"`", "added `"+todo2+"`", "in `"+task+"`")
-	has(t, "the answer to mem.Next()", messagesOf(first[2])[5].text, "in `"+todo1+"` \"change hello to hi in greet.txt\"")
+	has(t, "the answer to mem.Next()", messagesOf(first[2])[5].text, "in `"+lastPart(todo1)+"` \"change hello to hi in greet.txt\"")
 
 	// The session's file holds the two pushes, and nothing was started
 	// outside the test's own directories.
@@ -220,8 +220,8 @@ func TestP0PlanPushPopAndTheContextShrinks(t *testing.T) {
 	}
 	receipt := messagesOf(after)[pop+1].text
 	has(t, "the pop's result", receipt,
-		"done `"+todo1+"` \"change hello to hi in greet.txt\" → greet.txt now says hi\n",
-		"in `"+todo2+"` \"note the change in NOTES.md\"",
+		"done `"+lastPart(todo1)+"`\n",
+		"in `"+lastPart(todo2)+"` \"note the change in NOTES.md\"",
 		// The file was read in the process before this one, which kept no
 		// record of it here, so no read was there to forget: the sentence
 		// about reads is said only when it is true.
@@ -259,7 +259,7 @@ func TestP0PlanPushPopAndTheContextShrinks(t *testing.T) {
 	hasNot(t, "the request after the second pop", string(second[4].Body), "Notes on the greeting.")
 	pop2 := find(second[4], "NOTES.md says the greeting changed")
 	has(t, "the second pop's result", messagesOf(second[4])[pop2+1].text,
-		"done `"+todo2+"` \"note the change in NOTES.md\" → NOTES.md says the greeting changed\n",
+		"done `"+lastPart(todo2)+"`\n",
 		"Everything since you entered `"+todo2+"` was removed from your context: this result stays; the user still sees all of it. In it you edited NOTES.md. Your reads inside it are forgotten: read a file again before you edit it.\n")
 	samePrefix(t, "the requests before and after the second pop", second[3], second[4], pop+1)
 	if got := messagesOf(second[4])[pop+1].text; !strings.HasSuffix(got, "\n[Then came the work in it, 2 tool calls (Edit 1, Read 1), removed from your context when you popped it.]") {

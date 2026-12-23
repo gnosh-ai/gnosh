@@ -481,6 +481,8 @@ func (h *Host) goal(ctx context.Context, req goalReq) (goalResp, error) {
 		resp.Text, err = h.GoalClear(ctx, req.Project, req.Session, req.Binding)
 	case "ask-file":
 		resp.Ask, resp.Asks, err = h.FileAsk(ctx, req.Project, req.Session, req.Words, time.Unix(req.At, 0), req.Names)
+	case "ask-label":
+		resp.Ask, err = h.LabelAsk(ctx, req.Project, req.Session, req.Binding.Name, req.Words)
 	case "ask-states":
 		resp.Asks, err = h.AskStates(ctx, req.Project, req.Session, req.Names, req.Show)
 	case "ask-close":

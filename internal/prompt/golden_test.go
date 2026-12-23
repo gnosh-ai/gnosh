@@ -668,6 +668,21 @@ func goldenFiles() []goldenFile {
 			},
 		},
 		{
+			file:  "ask-label",
+			texts: []string{textAskLabel, textAskLabelRequest},
+			cases: func(s *Set) []goldenCase {
+				first := s.AskLabel("the first slide is good but the rest is junk, do them again", "")
+				yes := s.AskLabel("yes, do that", "Shall I move the port flag to the config file?")
+				none := s.AskLabel(" \n", "Done.")
+				return []goldenCase{
+					{"the instructions", first.System},
+					{"a message with nothing before it", first.Prompt},
+					{"a message that answers a reply", yes.Prompt},
+					{"no words", none.System + none.Prompt},
+				}
+			},
+		},
+		{
 			file:  "namer",
 			texts: []string{textNamer},
 			cases: func(s *Set) []goldenCase {

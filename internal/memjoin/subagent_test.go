@@ -74,7 +74,7 @@ func TestSubAgentsAndMem(t *testing.T) {
 	}
 	has(t, "the session's system prompt", system(t, reqs[0]), memory)
 	has(t, "the session's first prompt", lastUser(t, reqs[0]), memLine)
-	has(t, "the session's step into the plan", lastResult(t, reqs[2]), "in `"+circle+"` \"circle\"")
+	has(t, "the session's step into the plan", lastResult(t, reqs[2]), "in `"+lastPart(circle)+"` \"circle\"")
 
 	// The stock sub-agent: no gnovm tool, and nothing of mem's.
 	stock := reqs[3]
@@ -131,7 +131,7 @@ func TestSubAgentsAndMem(t *testing.T) {
 
 	// It took the todo that was free, though the session that started it
 	// holds the other one and is at work.
-	has(t, "the sub-agent's step into the plan", lastResult(t, reqs[6]), "in `"+square+"` \"square\"")
+	has(t, "the sub-agent's step into the plan", lastResult(t, reqs[6]), "in `"+lastPart(square)+"` \"square\"")
 
 	// Its pop is its own: the receipt is in its result, the work it did
 	// is gone from what it is sent, and its own log holds the push and
@@ -140,7 +140,7 @@ func TestSubAgentsAndMem(t *testing.T) {
 	// waits for it, since that session is waiting for the sub-agent.
 	popped := lastResult(t, reqs[8])
 	has(t, "the sub-agent's pop", popped,
-		"done `"+square+"` \"square\" → square.txt holds a square of four lines",
+		"done `"+square+"`\n",
 		"no next todo: `"+group+"` \"build the shapes\": nothing in it can be done now: `"+circle+"` is held by session ",
 		"Everything since you entered `"+square+"` was removed from your context: this result stays; the user still sees all of it. Your reads inside it are forgotten: read a file again before you edit it.",
 		"ok · mem · ")

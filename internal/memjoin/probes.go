@@ -388,17 +388,41 @@ func (j *join) unguard(todo string) {
 // they are away takes it up (asks.go). A todo that is no message of theirs
 // is left as it is.
 func (j *join) askAgain(todo, title string) {
-	words, ok := strings.CutPrefix(title, "asked: ")
+	words, ok := strings.CutPrefix(title, askedTitle)
 	if !ok {
 		return
 	}
 	j.unguard(todo)
+	// The message as the session last had it open: its todo's title may be
+	// its label, which is not what the person typed.
+	was := lastAsk(j.ts.Entries(), todo)
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if slices.ContainsFunc(j.asks.open, func(r askRecord) bool { return r.Name == todo }) {
 		return
 	}
-	j.asks.open = append(j.asks.open, askRecord{Name: todo, Words: words, At: j.now(), Found: "not done: its probe fails again"})
+	if was.Name == "" {
+		was = askRecord{Words: words, At: j.now()}
+	}
+	j.asks.open = append(j.asks.open, askRecord{
+		Name: todo, Words: was.Words, Label: was.Label, At: was.At,
+		Found: "not done: its probe fails again",
+	})
+}
+
+// lastAsk is the message whose todo is name as the session's newest book
+// that has it open keeps it; one with no name for none.
+func lastAsk(entries []transcript.Entry, name string) askRecord {
+	for i := len(entries) - 1; i >= 0; i-- {
+		var b askBook
+		if e := &entries[i]; e.Type != transcript.TypeMeta || e.Key != metaAsks || json.Unmarshal([]byte(e.Value), &b) != nil {
+			continue
+		}
+		if k := slices.IndexFunc(b.Open, func(r askRecord) bool { return r.Name == name }); k >= 0 {
+			return b.Open[k]
+		}
+	}
+	return askRecord{}
 }
 
 // guardAfterTurnEnd runs a round of guards as a turn ends, off the loop.

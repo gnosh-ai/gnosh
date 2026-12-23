@@ -143,8 +143,8 @@ func TestPeersRootWaitAndJoin(t *testing.T) {
 	p2.run(`mem.Pop("2 pi r")`, false)
 	res = p5.run(`mem.Next()`, true)
 	require.Equal(t, "make-geom-pass-tests/circle", p5.top(), res.Output)
-	require.Contains(t, res.Output, "its todo `make-geom-pass-tests/circle/circle-area` was done by session p1 → pi r squared")
-	require.Contains(t, res.Output, "its todo `make-geom-pass-tests/circle/circle-perimeter` was done by session p2 → 2 pi r")
+	require.Contains(t, res.Output, "its todo `circle-area` was done by session p1 → pi r squared")
+	require.Contains(t, res.Output, "its todo `circle-perimeter` was done by session p2 → 2 pi r")
 }
 
 // In an ordered todo a todo being worked on holds up the ones after it;
@@ -222,7 +222,7 @@ func TestPeersPlannerAndFrames(t *testing.T) {
 	require.Equal(t, "make-geom-pass-tests/square/square-perimeter", pl.top(), res.Output)
 	pl.run(`mem.Pop("4 side")`, false)
 	res = pl.run(`mem.Pop("square passes")`, false)
-	require.Contains(t, res.Output, "done `make-geom-pass-tests/square`")
+	require.Contains(t, res.Output, "done `square`")
 	res = pl.run(`mem.Next()`, true)
 	require.Equal(t, "make-geom-pass-tests/circle/circle-perimeter", pl.top(), "nothing beside it is free: it helps inside the circle p1 holds: %s", res.Output)
 
@@ -236,8 +236,8 @@ func TestPeersPlannerAndFrames(t *testing.T) {
 
 	pl.run(`mem.Pop("2 pi r")`, false)
 	res = p1.run(`mem.Next()`, true)
-	require.Contains(t, res.Output, "no next todo: `make-geom-pass-tests/circle` has no open todo: pop it")
-	require.Contains(t, res.Output, "its todo `make-geom-pass-tests/circle/circle-perimeter` was done by session planner → 2 pi r", "the session to pop it is told what the others found")
+	require.Contains(t, res.Output, "no next todo: `circle` has no open todo: pop it")
+	require.Contains(t, res.Output, "its todo `circle-perimeter` was done by session planner → 2 pi r", "the session to pop it is told what the others found")
 	p1.run(`mem.Pop("circle passes")`, false)
 
 	// Only the planner's own pop is left: a root peer does not wait for it.
@@ -318,7 +318,7 @@ y.Todo("tape")`, false)
 	p1.run(`mem.Pop("box ready")`, false)
 	res = p3.run(`mem.Next()`, true)
 	require.Equal(t, "ship/pack", p3.top(), res.Output)
-	require.Contains(t, res.Output, "its todo `ship/pack/box` was done by session p1 → box ready")
+	require.Contains(t, res.Output, "its todo `box` was done by session p1 → box ready")
 }
 
 // A session entering a todo while others work is told so; the hint after a

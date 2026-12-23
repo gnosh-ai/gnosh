@@ -830,6 +830,9 @@ func (s *session) endBlock(c *call, ev *agent.ToolEndEvent) (rows []string, comp
 				text = text[:i+len(" so nothing ran.")]
 			}
 		}
+		if ev.Name == "gnovm_run" && !s.detail {
+			text = briefReceipt(text, str(argsOf(input), "code"))
+		}
 		under = s.clipHead(safeLines(text), s.limit(errorLines))
 	case res.Display != nil && res.Display.Kind == "diff":
 		// An edit is shown as its diff. The diff's own first line names
@@ -863,8 +866,7 @@ func (s *session) endBlock(c *call, ev *agent.ToolEndEvent) (rows []string, comp
 		summary = took
 	default:
 		if ev.Name == "gnovm_run" {
-			// The receipt quotes again what the code just above says.
-			text = withoutEchoes(text, str(argsOf(input), "code"))
+			text = s.receipt(text, input)
 		}
 		summary, under = s.resultSummary(ev.Name, res, text)
 		summary = join(summary, took)

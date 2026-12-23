@@ -307,6 +307,13 @@ func erase(entries []memEntry, er memErasure) ([]memEntry, MemErasure) {
 			rename(memItemOf(op.Name))
 			if op.Kind == "move" {
 				rename(op.New)
+				// A message of the user's moves to the name its label makes
+				// (Mem.Label), beside where it was: of two names both erased,
+				// the second is another, since nothing moves to where it is.
+				if now := memRenamed(renamed, op.New); now == memRenamed(renamed, op.Name) {
+					renamed[op.New] = memJoinID(memParentOf(now), "forgotten-"+strconv.Itoa(next))
+					next++
+				}
 			}
 		}
 	}
@@ -349,7 +356,14 @@ func erase(entries []memEntry, er memErasure) ([]memEntry, MemErasure) {
 					wipe = memForgotten
 				}
 			}
-			if er.holds(op.Old) || er.holds(op.New) {
+			switch {
+			case op.Kind == "move":
+				// (The id a move gives is renamed below, as every id is, and
+				// not scrubbed as a text: the entries after it go by it.)
+				if er.nameHolds(op.Name) || er.nameHolds(op.New) {
+					wipe = memRedacted
+				}
+			case er.holds(op.Old) || er.holds(op.New):
 				op.Old, op.New = er.scrub(op.Old), er.scrub(op.New)
 				wipe = memRedacted
 			}

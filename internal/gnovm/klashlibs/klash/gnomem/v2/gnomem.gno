@@ -86,6 +86,56 @@ func (m *Mem) Bind(title string, replacing ...string) *Frame {
 	return m.frame(id)
 }
 
+// askedTitle begins the title of the todo gnosh files a message of the
+// user's as (Bind): it is never the title of a plan the agent makes for the
+// same words.
+const askedTitle = "asked: "
+
+// Label gives the todo of a message of the user's, id, a label in place of
+// the first words of the message: its title, and a name made from it. What
+// the title said is kept as a thought, when none holds the message in full,
+// the todo keeps its place among the others, and the name it had still
+// reaches it. Only a todo nothing was done with yet is labelled. Only gnosh
+// calls it, before the todo is first entered.
+func (m *Mem) Label(id, label string) *Frame {
+	if caller() != "user" {
+		panic("only gnosh labels what the user asked; mem.Todo(…) makes a todo with a task of its own")
+	}
+	id = m.now(id)
+	it := m.openItem(id)
+	label = clip(text("the label", label), maxTitle-len(askedTitle))
+	switch {
+	case label == "":
+		panic("a label needs words")
+	case parentOf(id) != "" || !strings.HasPrefix(it.Title, askedTitle):
+		panic("`" + id + "` is no message of the user's")
+	case len(it.Steps) > 0 || it.Doing != "" || it.Via != "" || it.Resume != "" || it.Wait != "" || it.For != "" || it.Result != "":
+		panic("`" + id + "` was taken up already, and keeps its name")
+	}
+	name := m.freeName(nameOf(label, "ask"), m.freeTop)
+	// No Op changes a title, and a new one would be a new layout, which
+	// shuts out every session of an older gnosh: the todo is taken back and
+	// made again, then moved to its name and its place.
+	title, order, by, notes := it.Title, it.Order, it.By, it.Notes
+	for i := len(notes) - 1; i >= 0; i-- {
+		m.do(Op{Kind: "unnote", Name: id + "#" + notes[i].Name, Old: notes[i].Text})
+	}
+	m.do(Op{Kind: "unadd", Name: id, Old: title, By: by})
+	m.do(Op{Kind: "add", Name: id, New: askedTitle + label, By: by})
+	for _, n := range notes {
+		m.do(Op{Kind: "note", Name: id + "#" + n.Name, New: n.Text})
+	}
+	kept := false
+	for _, n := range notes {
+		kept = kept || strings.HasPrefix(n.Text, "the user's words")
+	}
+	if !kept {
+		m.note(id, m.get(id), "the user's words: "+title[len(askedTitle):])
+	}
+	m.do(Op{Kind: "move", Name: id, New: name, Field: strconv.Itoa(order), Old: strconv.Itoa(m.get(id).Order)})
+	return m.frame(name)
+}
+
 // freeStep is base, or base-2, base-3, …, whichever names no step of
 // parent yet, and none that was moved away: the id a moved item had is not
 // given again, since it still reaches that item.
@@ -113,25 +163,26 @@ func (m *Mem) Ask(name, question string) {
 		panic("a question needs words: mem.Ask(\"" + name + "\", \"what to ask the user\")")
 	}
 	var asked string
+	name = m.resolve(name)
 	if name == "" {
 		m.refuseOpenTitle(question)
 		asked = m.freeName(nameOf("q "+question, "ask"), func(n string) bool { return m.freeTop(n) })
 	} else {
 		parent := m.openItem(name)
 		if parent.For != "" {
-			panic(ref(name, parent.Title) + " is for the user already")
+			panic(m.at(name) + " is for the user already")
 		}
 		if len(parent.Steps) >= maxSteps {
-			panic(ref(name, parent.Title) + " has " + strconv.Itoa(maxSteps) + " todos, the most an item may have")
+			panic(m.at(name) + " has " + strconv.Itoa(maxSteps) + " todos, the most an item may have")
 		}
 		asked = name + "/" + m.freeStep(name, nameOf(question, "ask"))
 	}
 	m.do(Op{Kind: "add", Name: asked, New: question, By: caller()})
 	m.do(Op{Kind: "set", Name: asked, Field: "for", New: "user"})
-	msg := "asked " + ref(asked, question) + " (for the user)"
+	msg := "asked " + m.say(asked, question) + " (for the user)"
 	if name != "" {
 		// "waits on it" says why, when nothing else in the todo is free.
-		msg += "; `" + name + "` waits on it"
+		msg += "; " + m.at(name) + " waits on it"
 		if g := goalOf(name); m.nextFor(g, m.get(g), caller()) != "" {
 			msg += m.whatNext(g)
 		}
@@ -150,19 +201,19 @@ func (m *Mem) Start(name string) {
 	name = m.resolve(name)
 	it := m.openItem(name)
 	if it.For != "" {
-		panic(ref(name, it.Title) + " is for the user: only they can do it")
+		panic(m.at(name) + " is for the user: only they can do it")
 	}
 	m.refuseWait(name)
 	me := caller()
 	if it.Doing == me {
-		println(ref(name, it.Title) + " is started already, by this session")
+		println(m.at(name) + " is started already, by this session")
 		return
 	}
 	if m.holder(name, it, me) != "" {
 		panic(m.heldText(name, it))
 	}
 	m.do(Op{Kind: "set", Name: name, Field: "doing", Old: it.Doing, New: me})
-	println("started " + ref(name, it.Title))
+	println("started " + m.at(name))
 }
 
 // Done closes open item name with what came of it, if anything is given,
@@ -191,10 +242,10 @@ func (m *Mem) Done(name string, result ...string) {
 	}
 	switch it.Status {
 	case "done":
-		println(ref(name, it.Title) + " is already done" + arrow(it.Result))
+		println(m.at(name) + " is already done" + arrow(it.Result))
 		return
 	case "dropped":
-		panic(ref(name, it.Title) + " was dropped: " + it.Result + "; mem.Reopen(\"" + name + "\") to take it up again")
+		panic(m.at(name) + " was dropped: " + it.Result + "; mem.Reopen(\"" + m.short(name) + "\") to take it up again")
 	}
 	m.refuseInside(stack, name)
 	if name == top(stack) {
@@ -205,7 +256,7 @@ func (m *Mem) Done(name string, result ...string) {
 	}
 	m.refuseHeld(name, it)
 	if it.OpenSteps > 0 {
-		panic(ref(name, it.Title) + " has open todos " + m.refs(m.openSteps(name)) + ": Done or Drop them first")
+		panic(m.stillOpen(name) + " first")
 	}
 	r := clip(text("the result", strings.Join(result, " ")), maxText)
 	if !m.workedUnder(name, it) && it.For == "" {
@@ -225,7 +276,36 @@ func (m *Mem) Done(name string, result ...string) {
 	if it.For != "" {
 		verb = "answered "
 	}
-	println(verb + ref(name, it.Title) + arrow(r) + m.whatNext(goalOf(name)))
+	println(verb + m.at(name) + came(result...) + m.whatNext(goalOf(name)))
+}
+
+// stillOpen begins the refusal to close item id over its open todos, by
+// their names alone: whoever closes it planned them, or reads them in Show.
+func (m *Mem) stillOpen(id string) string {
+	open := m.openSteps(id)
+	if len(open) == 1 {
+		return m.at(id) + " has an open todo, " + m.at(open[0]) + ": do or drop it"
+	}
+	return m.at(id) + " has " + strconv.Itoa(len(open)) + " open todos, " + m.ats(open) + ": do or drop them"
+}
+
+// came is what the receipt of a close says of its result: nothing where the
+// call's own code holds it word for word, which stands just above (Jae, 23
+// December 2026, of done lines that gave the name, the task, the result and
+// the next todo's task: "most of that is already printed before"), but for
+// one cut to what mem keeps; and the result where the code computed it, which
+// nobody has read yet.
+func came(result ...string) string {
+	r := strings.TrimSpace(strings.Join(result, " "))
+	for _, s := range result {
+		if r != "" && !written(s) {
+			return " → " + line(r, maxText)
+		}
+	}
+	if len(r) > maxText {
+		return ", its result cut to " + strconv.Itoa(maxText) + " bytes"
+	}
+	return ""
 }
 
 // wordsForDone says what to send for mem.Done(words): the todo whose task
@@ -233,14 +313,14 @@ func (m *Mem) Done(name string, result ...string) {
 func (m *Mem) wordsForDone(words string) string {
 	msg := "mem.Done takes a todo's name, then what came of it"
 	if id := m.taskNamed(words); id != "" {
-		return msg + ": " + strconv.Quote(words) + " is the task of `" + id + "`, so mem.Done(\"" + id + "\", \"what came of it\")"
+		return msg + ": " + strconv.Quote(words) + " is the task of " + m.at(id) + ", so mem.Done(\"" + m.short(id) + "\", \"what came of it\")"
 	}
 	at := top(frames())
 	if at == "" {
 		at = bound()
 	}
 	if at != "" && at == top(frames()) {
-		return msg + "; to close `" + at + "`, the todo you are in, with those words: mem.Pop(" + quote(line(words, 200)) + ")"
+		return msg + "; to close " + m.at(at) + ", the todo you are in, with those words: mem.Pop(" + quote(line(words, 200)) + ")"
 	}
 	if at != "" {
 		return msg + "; to close `" + at + "`, this session's /goal, with those words: mem.Done(\"" + at + "\", " + quote(line(words, 200)) + ")"
@@ -271,11 +351,7 @@ func (m *Mem) Drop(name, why string) {
 		return
 	}
 	dropped := m.drop(name, it, why)
-	msg := "dropped " + ref(name, it.Title)
-	if len(dropped) > 0 {
-		msg += ", with its open todos " + names(outlineOrder(dropped))
-	}
-	println(msg + m.whatNext(goalOf(name)))
+	println("dropped " + m.at(name) + m.withTodos(name, dropped) + m.whatNext(goalOf(name)))
 }
 
 // refuseBound refuses to drop or forget (verb) the goal the user's /goal
@@ -285,6 +361,24 @@ func (m *Mem) refuseBound(name, verb string) {
 	if name != "" && name == bound() {
 		panic("`" + name + "` is the user's /goal for this session, so this session does not " + verb + " it: close it with mem.Done(\"" + name + "\", \"…\") once it holds, or \"stopped: …\" when the goal says to stop; the user clears it with /goal clear")
 	}
+}
+
+// withTodos names steps, the open todos of item id that were dropped with
+// it, by their names under it, but for one whose name there is another
+// todo's from where the session stands.
+func (m *Mem) withTodos(id string, steps []string) string {
+	if len(steps) == 0 {
+		return ""
+	}
+	var names []string
+	for _, s := range outlineOrder(steps) {
+		name := s[len(id)+1:]
+		if at, _ := m.means(name); at != "" && at != s {
+			name = m.short(s)
+		}
+		names = append(names, "`"+name+"`")
+	}
+	return ", with its open todos " + joinList(names)
 }
 
 // outlineOrder is ids, which a bottom-up walk listed, in outline order.
@@ -329,7 +423,7 @@ func (m *Mem) Reopen(name string, why ...string) {
 	it := m.item(name)
 	reason := clip(text("why", strings.Join(why, " ")), maxText)
 	if it.Status == "" {
-		println(ref(name, it.Title) + " is open")
+		println(m.at(name) + " is open")
 		return
 	}
 	// The closed items above it, from the top, then it.
@@ -350,9 +444,9 @@ func (m *Mem) Reopen(name string, why ...string) {
 	if reason != "" {
 		m.note(name, m.get(name), "reopened: "+reason)
 	}
-	msg := "reopened " + ref(name, it.Title)
+	msg := "reopened " + m.at(name)
 	if len(others) > 0 {
-		msg += ", with " + names(others)
+		msg += ", with " + m.ats(others)
 	}
 	println(msg + m.whatNext(goalOf(name)))
 }
@@ -395,7 +489,7 @@ func (m *Mem) Note(name, text_ string) {
 		panic("a note needs words: mem.Note(\"" + name + "\", \"what you found\")")
 	}
 	tname := m.note(name, it, text_)
-	println("noted on " + ref(name, it.Title) + " as thought `" + tname + "`")
+	println("noted on " + m.at(name) + " as thought `" + tname + "`")
 }
 
 // note keeps text on item it, named name, as a thought named from the
@@ -429,14 +523,14 @@ func (m *Mem) Wait(name, until string) {
 	until = m.parseWait(until)
 	switch {
 	case until == it.Wait && until == "":
-		println(ref(name, it.Title) + " waits for nothing" + why)
+		println(m.at(name) + " waits for nothing" + why)
 		return
 	case until == it.Wait:
-		println(ref(name, it.Title) + waitText(it.Wait) + " already")
+		println(m.at(name) + waitText(it.Wait) + " already")
 		return
 	}
 	m.do(Op{Kind: "set", Name: name, Field: "wait", Old: it.Wait, New: until})
-	msg := ref(name, it.Title) + waitText(until) + why
+	msg := m.at(name) + waitText(until) + why
 	if goalOf(name) != name {
 		msg += m.whatNext(goalOf(name))
 	}
@@ -562,7 +656,9 @@ func (m *Mem) Forget(name string) {
 			println("forgot rule `" + name + "`; gnosh erases its text from its files")
 			return
 		}
-		m.item(name) // refuses, saying why
+		name = m.resolve(name)
+		it = m.item(name) // refuses what names nothing, saying why
+		m.refuseBound(name, "forget")
 	}
 	verb := "forgot"
 	switch it.Status {

@@ -76,6 +76,11 @@ type process struct {
 	vms   *gnovm.Lazy
 	dir   string
 	joins map[string]*join
+
+	// labels is held while a todo is given its label, and while the person's
+	// /mem runs: a label is made from their words, and one made from words
+	// they had taken out meanwhile would bring those back (label.go).
+	labels sync.Mutex
 }
 
 // New returns the feature that makes mem and frames work in the program.

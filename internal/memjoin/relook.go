@@ -129,6 +129,9 @@ func (j *join) relookSoon() {
 // so closes it at the person's word alone, and whatever else closed it was
 // not an older gnosh's check.
 func closedAsks(entries []transcript.Entry, session string) []askRecord {
+	// (A message is told by its words and when it was typed: its todo's name
+	// changes once it is labelled.)
+	key := func(r askRecord) string { return r.At.UTC().Format(time.RFC3339Nano) + "\n" + r.Words }
 	var last askBook
 	seen := map[string]askRecord{}
 	for i := range entries {
@@ -141,13 +144,13 @@ func closedAsks(entries []transcript.Entry, session string) []askRecord {
 			continue
 		}
 		for _, r := range b.Open {
-			seen[r.Name] = r
+			seen[key(r)] = r
 		}
 		last = b
 	}
 	var out []askRecord
-	for name, r := range seen {
-		if !r.Standing && !slices.ContainsFunc(last.Open, func(o askRecord) bool { return o.Name == name }) {
+	for id, r := range seen {
+		if !r.Standing && !slices.ContainsFunc(last.Open, func(o askRecord) bool { return key(o) == id }) {
 			out = append(out, r)
 		}
 	}
@@ -231,7 +234,7 @@ func (j *join) relook(ctx context.Context) bool {
 		}
 		j.asks.wrote = time.Now()
 		j.mu.Unlock()
-		lines = append(lines, fmt.Sprintf("Taken up again as a standing order: %q (`%s`). The gnosh before this update had closed it; it stands until you tell the agent to stop.", oneLineClip(r.Words, 120), r.Name))
+		lines = append(lines, fmt.Sprintf("Taken up again as a standing order: %s. The gnosh before this update had closed it; it stands until you tell the agent to stop.", r.quoted()))
 	}
 	through()
 	if len(lines) > 0 {

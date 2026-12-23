@@ -558,7 +558,7 @@ func TestHostRunsMem(t *testing.T) {
 	// number, and calls joined with commas, as a list.
 	res = call(`m := mem.Todo("add Median to stats"); m.Todo("implement Median"); m.Todo("add tests"); mem.Start("add-median-stats/implement-median")`)
 	require.NoError(t, res.Err)
-	require.Contains(t, res.Output, "started `add-median-stats/implement-median` \"implement Median\"")
+	require.Contains(t, res.Output, "started `add-median-stats/implement-median`")
 	res = call(`tt := mem.Todo("tidy the tests"); tt.Todo("a"); tt.Todo("b"); mem.Start("tidy-tests/1")`)
 	require.ErrorContains(t, res.Err, "no item `tidy-tests/1`; `tidy-tests` has the todos `tidy-tests/a` and `tidy-tests/b`")
 	res = call("mem.Done(\"add-median-stats/implement-median\", \"done\"),\nmem.Done(\"add-median-stats/add-tests\", \"done\")")
@@ -612,7 +612,7 @@ func TestHostRunsMem(t *testing.T) {
 	// rest is: a Frame takes it, as it takes mem's other verbs on a todo.
 	res = call(`mem.Todo("rotate the staging key").Note("it expires Friday")`)
 	require.NoError(t, res.Err)
-	require.Contains(t, res.Output, "noted on `rotate-staging-key` \"rotate the staging key\" as thought `expires-friday`")
+	require.Contains(t, res.Output, "noted on `rotate-staging-key` as thought `expires-friday`")
 }
 
 // A failed input's refusal names what its receipts said it added and set.
@@ -1166,10 +1166,10 @@ func TestMemStartRefusesAWaitAndReopenKeepsWhy(t *testing.T) {
 	}
 	memOK(t, h, `mem.Todo("renew the TLS cert").Wait("2026-11-03")`)
 	require.ErrorContains(t, start(`mem.Start("renew-tls-cert")`),
-		"`renew-tls-cert` \"renew the TLS cert\" waits until 2026-11-03: start it then, or clear the wait with mem.Wait(\"renew-tls-cert\", \"\")")
+		"`renew-tls-cert` waits until 2026-11-03: start it then, or clear the wait with mem.Wait(\"renew-tls-cert\", \"\")")
 	memOK(t, h, `tag := mem.Todo("tag the release"); tag.Todo("push the tag"); tag.Wait("PR #6399 merged")`)
 	require.ErrorContains(t, start(`mem.Start("tag-release/push-tag")`),
-		"`tag-release` \"tag the release\" waits for \"PR #6399 merged\": start it then, or clear the wait with mem.Wait(\"tag-release\", \"\")")
+		"`tag-release` waits for \"PR #6399 merged\": start it then, or clear the wait with mem.Wait(\"tag-release\", \"\")")
 	memOK(t, h, `mem.Todo("check the backups").Wait("2026-10-30")`)
 	require.Contains(t, memOK(t, h, `mem.Start("check-backups")`).Output, "started `check-backups`", "its day has come")
 

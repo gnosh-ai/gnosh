@@ -69,19 +69,20 @@ func TestTodoFiledUnderAnotherIsMovedToTheTop(t *testing.T) {
 	// The names they had still reach them, whole or as a todo under one;
 	// what is shown is under the names they have.
 	got = s.said("s1", `mem.Note("`+chain+`/pass-two", "starts from pass one's rows")`)
-	require.Contains(t, got, "noted on `write-importer/pass-two` \"pass two\"")
+	require.Contains(t, got, "noted on `pass-two` as thought `")
 	got = s.said("s2", `println(mem.Show("`+chain+`"))`)
 	require.Contains(t, got, "`"+chain+"` was moved: it is `write-importer` now")
 	require.Contains(t, got, "[ ] `write-importer` \"write the importer\"")
 	require.Contains(t, got, "taken up from `fix-login-page` \"fix the login page\"")
 	got = s.said("s2", `mem.Ask("sort-photos/fix-login-page", "which form?")`)
-	require.Contains(t, got, "error: `sort-photos/fix-login-page` was moved: it is `fix-login-page` now")
+	require.Contains(t, got, "asked `fix-login-page/which-form` \"which form?\" (for the user); `fix-login-page` waits on it")
+	s.said("s2", `mem.Drop("fix-login-page/which-form", "the short one")`)
 	got = s.said("s1", `mem.Thought("suite-time")`)
 	require.Contains(t, got, "thought `suite-time` on `write-importer/pass-one`: the suite takes ten minutes")
 
 	// A name a moved todo had is not given again: it reaches that todo.
 	got = s.said("s1", `mem.Frame("sort-photos").Todo("fix the login page")`)
-	require.Contains(t, got, "added `sort-photos/fix-login-page-2` \"fix the login page\"")
+	require.Contains(t, got, "added `fix-login-page-2` \"fix the login page\"")
 	s.said("s1", `mem.Drop("sort-photos/fix-login-page-2", "made for the test")`)
 
 	// At the top there is nowhere to move it to.
@@ -250,7 +251,7 @@ func TestHostFollowsAMovedTodo(t *testing.T) {
 	// handed the move: its own record follows from there.
 	res = ok("s1", stack, `mem.Think("tag", "the page posts a plain form")`)
 	require.Equal(t, []MemFrame{{Kind: "move", Id: "sort-photos/fix-login-page", To: "fix-login-page", Session: "s1"}}, res.Frames)
-	require.Contains(t, res.Output, "thought `tag` kept on `fix-login-page/find-form`")
+	require.Contains(t, res.Output, "thought `tag` kept on `find-form`")
 	require.NotNil(t, res.MemList)
 	require.Equal(t, "fix-login-page/find-form", res.MemList.In)
 	require.Equal(t, "fix-login-page", res.MemList.Goals[0].Name)

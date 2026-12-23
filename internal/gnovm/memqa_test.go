@@ -79,6 +79,10 @@ func addedNames(out string) []string {
 	return names
 }
 
+// last is the last part of a todo's name, by which receipts name one of a
+// todo the session is in.
+func last(name string) string { return name[strings.LastIndexByte(name, '/')+1:] }
+
 // Next from the root enters the todo with the todos above it, so that the
 // stack matches the plan: popping the last todo and then "the parent", in
 // one call, closes both (QA, 2026-11-04: the parent was never on the
@@ -173,7 +177,7 @@ func TestMemLeaveKeepsTheTodoOpen(t *testing.T) {
 	s.ok(`mem.Next()`)
 	require.Equal(t, []string{task, changelog}, s.stack)
 	res := s.ok(`mem.Leave("the user wants the changelog later")`)
-	require.Contains(t, res.Output, "left `"+changelog+"` \"write the changelog\" open: it stays a todo, held by nobody")
+	require.Contains(t, res.Output, "left `"+last(changelog)+"` open: it stays a todo, held by nobody")
 	require.Contains(t, res.Output, "to take another todo of `"+task+"`: mem.Frame(\"name\").Push()")
 	require.NotContains(t, res.Output, "next:", "no hint sends it back into what it left")
 	require.Equal(t, []string{task}, s.stack)
@@ -226,7 +230,7 @@ func TestMemVerbsOnTheTodo(t *testing.T) {
 	require.Contains(t, res.Output, "thought `sign-key` kept on `"+names[2]+"`")
 	res = s.ok(`mem.Frame("` + names[2] + `").Push().Ask("which key signs the tag?")`)
 	require.Contains(t, res.Output, "thoughts on it: `sign-key`: sign the tag with the 2026 key")
-	require.Contains(t, res.Output, "asked `"+names[2]+"/")
+	require.Contains(t, res.Output, "asked `which-key-signs-tag` \"which key signs the tag?\" (for the user); `"+last(names[2])+"` waits on it")
 }
 
 // mem.Fact(name) reads a fact whole, shown once whether printed or not;
@@ -285,12 +289,12 @@ func TestMemTakesTheShapesModelsWrite(t *testing.T) {
 	require.Len(t, names, 3)
 	s.ok(`mem.Next()`)
 	res := s.run(`mem.Done("All typos fixed in README.md")`)
-	require.ErrorContains(t, res.Err, "mem.Done takes a todo's name, then what came of it; to close `"+names[1]+"`, the todo you are in, with those words: mem.Pop(\"All typos fixed in README.md\")")
+	require.ErrorContains(t, res.Err, "mem.Done takes a todo's name, then what came of it; to close `"+last(names[1])+"`, the todo you are in, with those words: mem.Pop(\"All typos fixed in README.md\")")
 	res = s.ok(`mem.Pop("All typos fixed in README.md")`)
-	require.Contains(t, res.Output, "done `"+names[1]+"`")
+	require.Contains(t, res.Output, "done `"+last(names[1])+"`")
 	s.ok(`mem.Next()`)
 	res = s.ok(`mem.Pop("` + names[2] + `", "two links fixed")`)
-	require.Contains(t, res.Output, "done `"+names[2]+"`")
+	require.Contains(t, res.Output, "done `"+last(names[2])+"`")
 	res = s.run(`mem.Pop("` + names[1] + `", "again")`)
 	require.ErrorContains(t, res.Err, "you are in `"+names[0]+"`, not `"+names[1]+"`")
 	res = s.ok(`mem.Thought("wiki", "two links point at the old wiki")`)
@@ -310,12 +314,12 @@ func TestMemTakesTheShapesModelsWrite(t *testing.T) {
 	s2.ok(`mem.Next()`)
 	require.Equal(t, more[:2], s2.stack)
 	res = s2.run(`mem.Done("fix the dates")`)
-	require.ErrorContains(t, res.Err, "\"fix the dates\" is the task of `"+more[2]+"`, so mem.Done(\""+more[2]+"\", \"what came of it\")")
+	require.ErrorContains(t, res.Err, "\"fix the dates\" is the task of `"+last(more[2])+"`, so mem.Done(\""+last(more[2])+"\", \"what came of it\")")
 	res = s2.ok(`mem.Done("` + more[2] + `", "dates are ISO 8601 now")`)
-	require.Contains(t, res.Output, "done `"+more[2]+"`")
+	require.Contains(t, res.Output, "done `"+last(more[2])+"`")
 	require.Equal(t, more[:2], s2.stack, "the present todo stays open")
-	res = s2.ok(`mem.Pop("` + more[1][strings.LastIndexByte(more[1], '/')+1:] + `", "spelling fixed")`)
-	require.Contains(t, res.Output, "done `"+more[1]+"`")
+	res = s2.ok(`mem.Pop("` + last(more[1]) + `", "spelling fixed")`)
+	require.Contains(t, res.Output, "done `"+last(more[1])+"`")
 	res = s2.ok(`mem.Pop("tidy more", "both fixed")`)
 	require.Contains(t, res.Output, "done `"+more[0]+"`")
 }

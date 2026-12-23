@@ -143,6 +143,13 @@ type Options struct {
 	// the call's id. Nil means nothing is refused as fresh.
 	MemFresh func(ctx context.Context, sessionID, callID string) string
 
+	// BeforeMem is told the code of a call whose name is "mem" before
+	// anything else is asked for it, and may itself change mem: gnosh
+	// labels a message of the person's there as the call is about to enter
+	// it. What it returns stands in the result of a call mem kept, before
+	// what OnMemFrames says. Nil means nothing.
+	BeforeMem func(ctx context.Context, sessionID, code string) string
+
 	// Namer returns names for the texts a call keeps in mem without naming
 	// them, by text (RunRequest.Names): each a short lowercase dashed name.
 	// A text it leaves out, or names with something mem will not take, is

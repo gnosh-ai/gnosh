@@ -46,7 +46,7 @@ func TestFreshGuardAndTheSendBack(t *testing.T) {
 	w.script.done()
 	reqs := w.script.requests()
 
-	const refusal = "not popped: nothing came between your entering `" + docsTypo + "` \"fix the typo in README.md\" and this pop, so it is not done. Do it, or check that it is done, then pop it."
+	const refusal = "not popped: nothing came between your entering `" + docsTypo + "` and this pop, so it is not done. Do it, or check that it is done, then pop it."
 	first := lastResult(t, reqs[3])
 	has(t, "the first pop's result", first, "ERROR — nothing from this call was kept: "+refusal)
 	hasNot(t, "the first pop's result", first, "removed from your context")
@@ -84,7 +84,7 @@ func TestFreshGuardAndTheSendBack(t *testing.T) {
 	// After real work the pop is kept, and the turn ends: the model is
 	// sent back once a turn, and not again.
 	kept := lastResult(t, reqs[9])
-	has(t, "the kept pop's result", kept, "done `"+docsTypo+"`", "Everything since you entered `"+docsTypo+"` was removed from your context")
+	has(t, "the kept pop's result", kept, "done `"+lastPart(docsTypo)+"`", "Everything since you entered `"+docsTypo+"` was removed from your context")
 	if strings.Count(r.err, "the agent goes back to it") != 1 {
 		t.Errorf("the model was sent back more than once:\n%s", r.err)
 	}
@@ -192,7 +192,7 @@ func TestCloseCheck(t *testing.T) {
 
 	// The close that holds is kept, and the context is cut.
 	kept := lastResult(t, reqs[10])
-	has(t, "the kept pop's result", kept, "done `"+docsTypo+"`", "In it you edited README.md.")
+	has(t, "the kept pop's result", kept, "done `"+lastPart(docsTypo)+"`", "In it you edited README.md.")
 }
 
 // When the review cannot be read the close is kept unchecked, and the
@@ -217,8 +217,8 @@ func TestCloseReviewFailsOpenAndCanBeTurnedOff(t *testing.T) {
 		}
 		r := w.run("-y", "-p", "tidy the docs")
 		r.wantCode(t, 0)
-		has(t, "the pop's result", lastResult(t, w.script.requests()[4]), "done `"+docsTypo+"`")
-		has(t, "stderr", r.err, "The close of `"+docsTypo+"` could not be checked, so it was kept unchecked: the review's answer could not be read: I think it is probably fine.")
+		has(t, "the pop's result", lastResult(t, w.script.requests()[4]), "done `"+lastPart(docsTypo)+"`")
+		has(t, "stderr", r.err, "The close of `"+lastPart(docsTypo)+"` could not be checked, so it was kept unchecked: the review's answer could not be read: I think it is probably fine.")
 	})
 	t.Run("the option turned off", func(t *testing.T) {
 		w := newWorld(t, script...)
@@ -226,7 +226,7 @@ func TestCloseReviewFailsOpenAndCanBeTurnedOff(t *testing.T) {
 		w.Settings(`{"options": {"memReviewCloses": false}}`)
 		r := w.run("-y", "-p", "tidy the docs")
 		r.wantCode(t, 0)
-		has(t, "the pop's result", lastResult(t, w.script.requests()[4]), "done `"+docsTypo+"`")
+		has(t, "the pop's result", lastResult(t, w.script.requests()[4]), "done `"+lastPart(docsTypo)+"`")
 		if n := len(w.script.sides(sideReview)); n != 0 {
 			t.Errorf("the review was asked %d times with the option off", n)
 		}

@@ -105,6 +105,9 @@ type askRecord struct {
 	Name  string    `json:"name"`
 	Words string    `json:"words"`
 	At    time.Time `json:"at"`
+	// Label is what it asks for in a few words (label.go), once one was
+	// made.
+	Label string `json:"label,omitempty"`
 	// Due says a turn touched it since the check last judged it: it is
 	// judged as the next turn ends.
 	Due bool `json:"due,omitempty"`
@@ -201,6 +204,9 @@ type askState struct {
 	// failed says a message could not be filed and the person was told,
 	// which they are once until one is filed again.
 	failed bool
+	// asked counts the requests for an ask's label that gave none
+	// (label.go).
+	asked map[string]int
 }
 
 // load reads the session's asks from its log: the newest book, the one a
@@ -257,7 +263,16 @@ func (j *join) fileAsk(ctx context.Context, text string) ([]prompt.Ask, string) 
 	var filed gnovm.AskFiled
 	var states []gnovm.AskState
 	if err == nil {
-		filed, states, err = client.FileAsk(ctx, j.project, j.id, words, at, names)
+		// The same words again, while the first are open, are the same ask,
+		// whatever mem calls it by now.
+		if k := slices.IndexFunc(others, func(r askRecord) bool { return r.Words == clipText(words, maxAskKept) }); k >= 0 {
+			if states, err = client.AskStates(ctx, j.project, j.id, names, false); err == nil && states[k].Status == "" {
+				filed = gnovm.AskFiled{Name: states[k].Name, Title: states[k].Title}
+			}
+		}
+		if err == nil && filed.Name == "" {
+			filed, states, err = client.FileAsk(ctx, j.project, j.id, words, at, names)
+		}
 	}
 	if err != nil {
 		if ctx.Err() == nil {
@@ -265,6 +280,7 @@ func (j *join) fileAsk(ctx context.Context, text string) ([]prompt.Ask, string) 
 		}
 		return askLines(others, ""), ""
 	}
+	others = j.followed(others, states)
 	j.mu.Lock()
 	j.asks.wrote = time.Now()
 	j.asks.told = nil
@@ -491,6 +507,16 @@ type askJudged struct {
 // check would make. A check that cannot run sends nobody back; the asks
 // stay due.
 func (j *join) asksDecide(ctx context.Context, te agent.TurnEnd) (agent.Verdict, error) {
+	v, err := j.asksJudged(ctx, te)
+	if a := j.theAgent(); err == nil && v.Action == agent.End && a != nil && !typedWaiting(a) && !j.frozen() {
+		// What the turn leaves open stands in the task list from here on.
+		j.labelLeft(ctx, a)
+	}
+	return v, err
+}
+
+// asksJudged is asksDecide's check and its verdict.
+func (j *join) asksJudged(ctx context.Context, te agent.TurnEnd) (agent.Verdict, error) {
 	end := agent.Verdict{Action: agent.End}
 	if j.frozen() {
 		return end, nil
@@ -568,6 +594,7 @@ func (j *join) asksDecide(ctx context.Context, te agent.TurnEnd) (agent.Verdict,
 	var judged []askJudged
 	var gone []string
 	touched := false
+	all = j.followed(all, states)
 	for i, r := range all {
 		if s := states[i]; keepOpen(r, s) {
 			judged = append(judged, askJudged{rec: r, state: s, heard: i >= len(due)})
@@ -1010,7 +1037,7 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 			continue
 		}
 		r, open := x.rec, x.state.Status == ""
-		words := oneLineClip(r.Words, 120)
+		words := r.quoted()
 		if r.Standing && typed && open && v.holds() {
 			// A standing order the person's word ended or paused, in a turn
 			// they typed in: it is over, and they are told. Saying it again
@@ -1024,7 +1051,7 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 			wrote = true
 			closed = append(closed, r.Name)
 			delete(back, r.Name)
-			ended = append(ended, fmt.Sprintf("Standing order ended: %q (`%s`): %s.", words, r.Name, reasonOr(v.reason, "the check found your word that it is over")))
+			ended = append(ended, fmt.Sprintf("Standing order ended: %s: %s.", words, reasonOr(v.reason, "the check found your word that it is over")))
 			continue
 		}
 		if r.Standing && !x.heard {
@@ -1052,7 +1079,7 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 			if open && v.holds() {
 				r.Waits, r.On, r.Found, r.Word = true, onUser, "in progress: "+v.reason, heldWords(asked, r.Words)
 				changed = append(changed, r)
-				waiting = append(waiting, fmt.Sprintf("Waiting on you: %q (`%s`): %s. Nothing goes on with it by itself until you say so.", words, r.Name, reasonOr(v.reason, "the check found it waiting on you")))
+				waiting = append(waiting, fmt.Sprintf("Waiting on you: %s: %s. Nothing goes on with it by itself until you say so.", words, reasonOr(v.reason, "the check found it waiting on you")))
 			}
 			continue
 		}
@@ -1086,7 +1113,7 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 			closed = append(closed, r.Name)
 			delete(back, r.Name)
 			if v.verdict == verdictDone {
-				lines = append(lines, fmt.Sprintf("Done: %q (`%s`): %s", words, r.Name, v.reason))
+				lines = append(lines, fmt.Sprintf("Done: %s: %s", words, v.reason))
 			}
 		case verdictWaits:
 			if !open {
@@ -1095,12 +1122,12 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 			if v.on == onUser && !wasHeld && !typed {
 				// Found on hold in a turn the person did not type in: no
 				// reply of that turn tells them, so a line does.
-				waiting = append(waiting, fmt.Sprintf("Waiting on you: %q (`%s`): %s. Nothing goes on with it by itself until you say so.", words, r.Name, reasonOr(v.reason, "the check found it waiting on you")))
+				waiting = append(waiting, fmt.Sprintf("Waiting on you: %s: %s. Nothing goes on with it by itself until you say so.", words, reasonOr(v.reason, "the check found it waiting on you")))
 			}
 			if wasHeld && v.on != onUser {
 				// It was on hold, and now waits on a thing that runs: they
 				// are told, as of any hold that ends.
-				waiting = append(waiting, fmt.Sprintf("No longer waiting on you: %q (`%s`): it waits on %s (%s).", words, r.Name, v.on, reasonOr(v.reason, "the check found it so")))
+				waiting = append(waiting, fmt.Sprintf("No longer waiting on you: %s: it waits on %s (%s).", words, v.on, reasonOr(v.reason, "the check found it so")))
 			}
 			// The words kept with it are those of the turn that first found
 			// it waiting on them. Found so again after work was done, what
@@ -1126,7 +1153,7 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 			if j.s.WorksOn != nil && !j.s.WorksOn() {
 				goes = "But work on its own is off here, so it stops as each turn ends: /away on turns it on"
 			}
-			stood = append(stood, fmt.Sprintf("Held as a standing order: %q (`%s`): %s. %s.", words, r.Name, reasonOr(v.reason, "the check found it so"), goes))
+			stood = append(stood, fmt.Sprintf("Held as a standing order: %s: %s. %s.", words, reasonOr(v.reason, "the check found it so"), goes))
 		case verdictNotDone:
 			if !open {
 				wrote = j.reopenAsk(ctx, client, x, v.reason) || wrote
@@ -1139,7 +1166,7 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 				// own, which does. They are told, so that a check that got
 				// it wrong is theirs to see.
 				r.Due = goesOn
-				waiting = append(waiting, fmt.Sprintf("No longer waiting on you: %q (`%s`): %s.", words, r.Name, reasonOr(v.reason, "the check found it not done")))
+				waiting = append(waiting, fmt.Sprintf("No longer waiting on you: %s: %s.", words, reasonOr(v.reason, "the check found it not done")))
 				changed = append(changed, r)
 				continue
 			}
@@ -1153,7 +1180,7 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 				r.Due = false
 				if !told[r.Name] {
 					told[r.Name] = true
-					stuck = append(stuck, fmt.Sprintf("Still not done after three tries: %q (%s). It waits for you.", words, strings.TrimRight(v.reason, ". ")))
+					stuck = append(stuck, fmt.Sprintf("Still not done after three tries: %q (%s). It waits for you.", r.shown(), strings.TrimRight(v.reason, ". ")))
 				}
 			case back[r.Name] < maxSendBacks:
 				r.Due = true
@@ -1265,9 +1292,9 @@ func (j *join) asksTurnEnded(res agent.TurnResult) {
 }
 
 // shownAsks is the asks the task list shows after mem's own lines, whose
-// names are listed: those the check has looked at and found still open, in
-// the person's words. One that is due is the turn's own work, and one that
-// mem's list has a line of, or of a todo under it, is not shown twice.
+// names are listed: those the check has looked at and found still open, by
+// their labels (label.go). One that is due is the turn's own work, and one
+// that mem's list has a line of, or of a todo under it, is not shown twice.
 func shownAsks(open []askRecord, listed []string) []string {
 	var out []string
 	for _, r := range open {
@@ -1277,10 +1304,10 @@ func shownAsks(open []askRecord, listed []string) []string {
 		if r.held() {
 			// On hold at their word, or for their answer: the line says
 			// whose move it is.
-			out = append(out, oneLineClip(r.Words, 100)+" (waits on you)")
+			out = append(out, r.shown()+" (waits on you)")
 			continue
 		}
-		out = append(out, oneLineClip(r.Words, 120))
+		out = append(out, r.shown())
 	}
 	return out
 }

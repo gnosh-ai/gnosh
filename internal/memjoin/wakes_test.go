@@ -145,7 +145,7 @@ func TestWokenTurnIsKeptToTheWorkThatSetIt(t *testing.T) {
 	has(t, "the call for the older plan", refused, "not this turn's work: this turn was woken by background command bg", "` is outside it. Nothing of this call was kept, and the turn ends here")
 	has(t, "what the person was told", strings.Join(f.noticed(0), "\n"), "reached for other work in mem; that work waits for your next message")
 	// The person's word: the same Next goes through.
-	has(t, "the person's turn", w.resultIn(path, "on the person's word"), "in `fix-video-player/")
+	has(t, "the person's turn", w.resultIn(path, "on the person's word"), "in `read-player-code` ")
 	hasNot(t, "the person's turn", w.resultIn(path, "on the person's word"), "not this turn's work")
 	hasNot(t, "the person's prompt", lastUser(t, reqs[7]), "This turn was woken by")
 
@@ -189,7 +189,7 @@ func TestWokenTurnGoesOnWithThePlanItsMessageBegan(t *testing.T) {
 	w.script.done()
 	path := w.Sessions()[0]
 	has(t, "the pop of the page", w.resultIn(path, "the page is written"), "next: `build-site/")
-	has(t, "the next todo of the plan", w.resultIn(path, "the page is done"), "in `build-site/")
+	has(t, "the next todo of the plan", w.resultIn(path, "the page is done"), "in `deploy` ")
 	hasNot(t, "the next todo of the plan", w.resultIn(path, "the page is done"), "not this turn's work")
 	if plans := w.wakesOf(path).Plans; len(plans) != 1 {
 		t.Errorf("the plans kept: %v, want the site's, for the message", plans)

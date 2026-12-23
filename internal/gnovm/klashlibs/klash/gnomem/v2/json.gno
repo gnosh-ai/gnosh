@@ -47,7 +47,7 @@ func (m *Mem) JSON(names ...string) string {
 		j.key("goals")
 		j.open("[")
 		for _, n := range names {
-			m.goalJSON(&j, n, true)
+			m.goalJSON(&j, m.now(n), true)
 		}
 		j.close("]")
 		j.close("}")

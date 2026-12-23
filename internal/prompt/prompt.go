@@ -147,6 +147,8 @@ const (
 	textPaceNote         = "pace-note"
 	textPlanNote         = "plan-note"
 	textNamer            = "namer"
+	textAskLabel         = "ask-label"
+	textAskLabelRequest  = "ask-label-request"
 	textTitle            = "title"
 )
 
@@ -407,6 +409,10 @@ func specs() []spec {
 			when: "What that look is shown: the task, the time so far, the steps with their times, what the agent does now, and the earlier looks."},
 		{name: textNamer, kind: KindSide,
 			when: "The instructions of the request that names new todos, thoughts and facts."},
+		{name: textAskLabel, kind: KindSide,
+			when: "The instructions of the request that labels a message of the user's in a few words, as its todo is first entered or left open."},
+		{name: textAskLabelRequest, kind: KindSide, need: []string{"words"}, may: []string{"before"},
+			when: "What that request shows: the message, after the end of the reply it answered."},
 		{name: textTitle, kind: KindSide,
 			when: "The instructions of the request that gives a session its title, after its first turn."},
 	}, guideSpecs()...)

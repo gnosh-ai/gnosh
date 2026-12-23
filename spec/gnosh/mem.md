@@ -173,9 +173,8 @@ and every todo under it get the ids of where they are now, and nothing else
 of them changes. An id a todo had is kept (`Mem.moved`, layout 8): it is
 never given to another todo, and wherever a call takes a name it reaches
 the todo that had it, since a model writes the names in its context and
-those from before a move are the old ones. A call that takes a name without
-resolving it (Ask, Forget) refuses with "`old` was moved: it is `new` now".
-A todo moved back to the top takes the name it had there again.
+those from before a move are the old ones. A todo moved back to the top takes
+the name it had there again.
 
 **Made names.** When the model gives only text (`mem.Todo(task)`,
 `mem.Think(text)`, `mem.Fact(text)`), the name is made in two stages:
@@ -211,8 +210,21 @@ with its whole plan under it, and the next session could enter nothing.
 
 **A short name is resolved from where the model stands.** Standing in `x`,
 `y` means `x/y` when nothing else is called `y` (also under frames lower on
-the stack, nearest first). Why: models name todos by their last part all the
-time.
+the stack, nearest first; and after those, beside each frame and beside each
+todo above it). Why: models name todos by their last part all the time. mem
+names them so too: a line gives a todo by the shortest end of its name that is
+resolved to it from there, which from the root is the whole name
+(`spec/DECISIONS.md` item 493). A short name that another open todo has as
+well is refused, with both whole names, and no line gives one: read in one
+todo and typed in another, it closed the wrong one.
+
+**A message of the user's is labelled.** gnosh files it as "asked: " and its
+words, named from those (`asked-first-slide-good`). Before the todo is first
+entered, planned under or left open by a turn, a side model's label takes
+their place (`Mem.Label`, the host's alone): titled "asked: Redo later
+slides", named `redo-later-slides`, the words kept as a thought. The name it
+had reaches it as a moved todo's does. One taken up already is refused, and
+keeps its name.
 
 **Wrong names are answered with the right one**: wrong case ("names are
 lowercase, typed as printed: `release-v2`"), a title given for a name
@@ -588,15 +600,15 @@ operations in one step of the model."
 
 ```
 added `fix-flaky-test` "fix the flaky test"
-in `fix-flaky-test/find-cause` "find why TestFlaky fails": do it now, with your tools; once what they return shows it done, pop it with that and what the next todo needs. Everything from here until the pop is removed from your context then, what you were told included; what matters after, keep as a thought first. Your result stays, and nothing you did is undone.
+in `find-cause` "find why TestFlaky fails": do it now, with your tools; once what they return shows it done, pop it with that and what the next todo needs. Everything from here until the pop is removed from your context then, what you were told included; what matters after, keep as a thought first. Your result stays, and nothing you did is undone.
 thoughts on it: `test-shape`: table-driven, named TestPortDefaults
-thought `shared-port-8080` kept on `fix-flaky-test/find-cause`
-done `fix-flaky-test/find-cause` "find why TestFlaky fails" → TestFlaky races on the shared port; …
+thought `shared-port-8080` kept on `find-cause`
+done `find-cause`
 its thoughts, kept: `shared-port-8080`: the shared port is 8080
-next: `fix-flaky-test/rerun` "rerun the suite 20 times": mem.Next()
-left `x/y` "…" open: it stays a todo, held by nobody, and is off your stack
-dropped `x` "…", with its open todos `x/a`, `x/b`
-That closes `rename-project`, the whole plan: its work is done and stays done, though it is out of your context now. Tell the user what came of it from the results above.
+next: `rerun`: mem.Next(), if what you were asked goes on to it; if not, stop and say what is done
+left `y` open: it stays a todo, held by nobody, and is off your stack
+dropped `x`, with its open todos `a`, `b`
+That closes `rename-project`, the whole plan: its work is done and stays done, though it is out of your context now. Tell the user what came of it.
 ```
 
 The push receipt has variants: for a todo with open todos under it, "its
@@ -626,7 +638,7 @@ Each of these wordings answers a seen failure (all QA, 2026-11-04/05):
   lost model called what it was shown.
 
 After a pop with no push following in the same input, the host appends the
-**next hint** (`mem.NextHint`): `next: `x` "…": mem.Next()`; or
+**next hint** (`mem.NextHint`): `next: `x`: mem.Next()`; or
 `mem.Frame("x").Push()` when the next todo is not where Next would go; or
 `next: pop `parent` with the evidence that it holds`; or `next:
 mem.Done("parent", "…") once it holds` (the parent is not on the stack). With
@@ -634,9 +646,10 @@ other sessions working it never names a todo: "next: mem.Next(), by itself,
 which says which todo is yours while <sessions> work on this plan: it may
 not be the one after this, so read which before you open a file".
 
-A finding kept for later (not built): the pop receipt's "done … → result"
-line echoes the result the model just wrote, about a third of each pop's
-receipt, ~80 tokens.
+A close does not say its title and result back (`spec/DECISIONS.md` item
+493): the call has them, and stays. They were about a third of each pop's
+receipt, ~80 tokens. Only a result cut to what mem keeps is told of: "done
+`x`, its result cut to 1000 bytes".
 
 ### 6.3 Next with nothing to step into [K]
 
@@ -662,8 +675,8 @@ said was added: "nothing was kept, so `x`, added above, is not in mem".
 Examples: "nothing to pop: you are at the root, in no todo; from here a todo
 is closed by its name: mem.Done("name", "…")"; "say what came of `x`, even
 "nothing found": mem.Pop("…"); to step out of it and leave it open:
-mem.Leave("why")"; "`x` "…" has open todos `x/a` "…": push and pop them, or
-drop them, first"; "`x` is already on your stack"; "`x` is held by session
+mem.Leave("why")"; "`x` has 3 open todos, `a`, `b` and `c`: do or drop
+them first"; "`x` is already on your stack"; "`x` is held by session
 ab12cd34: only it can pop, close or drop it, and the user can resume that
 session if it has ended. Do not look for it yourself: go on with what is
 free, or tell the user" (the last sentence was added after a model spent 25

@@ -169,6 +169,7 @@ func (j *join) tools() []core.Tool {
 		BoundGoal:   j.boundGoal,
 		MemFence:    j.memFence,
 		MemFresh:    j.memFresh,
+		BeforeMem:   j.labelCalled,
 		Namer:       j.namer,
 		CheckCloses: j.checkCloses,
 		ClosesKept:  j.closesKept,

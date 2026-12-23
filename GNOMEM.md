@@ -16,13 +16,13 @@ mem.Todo("release v2", "bump the version", "tag the release", "CI is green").Pus
 // added `release-v2/bump-version` "bump the version"
 // added `release-v2/tag-release` "tag the release"
 // added `release-v2/ci-green` "CI is green"
-// in `release-v2` "release v2": its todos are its work, mem.Next() steps into `release-v2/bump-version` "bump the version"; once they are closed, pop it with what came of them and what the next todo needs. Everything from here until the pop is removed from your context then, what you were told included; what matters after, keep as a thought first. Your result stays, and nothing you did is undone.
+// in `release-v2` "release v2": its todos are its work, mem.Next() steps into `bump-version` "bump the version"; once they are closed, pop it with what came of them and what the next todo needs. Everything from here until the pop is removed from your context then, what you were told included; what matters after, keep as a thought first. Your result stays, and nothing you did is undone.
 mem.Next()
-// in `release-v2/bump-version` "bump the version": do it now, with your tools; once what they return shows it done, pop it with that and what the next todo needs. …
+// in `bump-version` "bump the version": do it now, with your tools; once what they return shows it done, pop it with that and what the next todo needs. …
 mem.Pop("now 2.0.0")
 mem.Next()
-// done `release-v2/bump-version` "bump the version" → now 2.0.0
-// in `release-v2/tag-release` "tag the release": do it now, with your tools; once what they return shows it done, pop it with that and what the next todo needs. …
+// done `bump-version`
+// in `tag-release` "tag the release": do it now, with your tools; once what they return shows it done, pop it with that and what the next todo needs. …
 mem.Show()
 // mem: 1 todo open
 // todos:
@@ -86,17 +86,17 @@ r.Todo("make test runs the tests")
 // added `build-greet/make-test-runs-tests` "make test runs the tests"
 mem.Frame("build-greet").Push()
 mem.Next()
-// in `build-greet` "build greet": its todos are its work, mem.Next() steps into `build-greet/go-mod` "go.mod"; once they are closed, pop it with what came of them and what the next todo needs. Everything from here until the pop is removed from your context then, what you were told included; what matters after, keep as a thought first. Your result stays, and nothing you did is undone.
-// in `build-greet/go-mod` "go.mod": do it now, with your tools; once what they return shows it done, pop it with that and what the next todo needs. …
+// in `build-greet` "build greet": its todos are its work, mem.Next() steps into `go-mod` "go.mod"; once they are closed, pop it with what came of them and what the next todo needs. Everything from here until the pop is removed from your context then, what you were told included; what matters after, keep as a thought first. Your result stays, and nothing you did is undone.
+// in `go-mod` "go.mod": do it now, with your tools; once what they return shows it done, pop it with that and what the next todo needs. …
 mem.Pop("module greet, go 1.22")
-// done `build-greet/go-mod` "go.mod" → module greet, go 1.22
-// next: `build-greet/hello-greet-go` "Hello in greet.go": mem.Next(), if what you were asked goes on to it; if not, stop and say what is done
-mem.Note("build-greet/make-test-runs-tests", "make is not installed here")
-mem.Drop("build-greet/make-test-runs-tests", "no make on this machine")
+// done `go-mod`
+// next: `hello-greet-go`: mem.Next(), if what you were asked goes on to it; if not, stop and say what is done
+mem.Note("make-test-runs-tests", "make is not installed here")
+mem.Drop("make-test-runs-tests", "no make on this machine")
 mem.Todo("test.sh runs the tests")
-// noted on `build-greet/make-test-runs-tests` "make test runs the tests" as thought `make-not-installed-here`
-// dropped `build-greet/make-test-runs-tests` "make test runs the tests"; next: `build-greet/hello-greet-go` "Hello in greet.go"
-// added `build-greet/test-sh-runs-tests` "test.sh runs the tests"
+// noted on `make-test-runs-tests` as thought `make-not-installed-here`
+// dropped `make-test-runs-tests`; next: `hello-greet-go`
+// added `test-sh-runs-tests` "test.sh runs the tests"
 mem.Show("build-greet")
 // [ ] `build-greet` "build greet" (1/4 done)
 //   held by this session
@@ -163,6 +163,10 @@ What you type is held to the same standard. Every message you type in a
 session that has mem is filed there by gnosh as it goes out, a top-level
 todo made by you, titled "asked: " and your words, and it stays open until
 it is done: an order the agent answered with words alone is not done.
+Before you first see it as a todo it gets a label that says what it asks
+for: "the first slide is good but everything else is junk. just redo them"
+reads "Redo later slides", and is `redo-later-slides`; your words are kept
+on it, and the name it had still reaches it.
 `mem.Next()` from the root passes over it while nothing is planned under
 it; the agent takes it up by its name. As each
 turn ends, one check reads what happened to the messages the turn touched.
@@ -350,16 +354,16 @@ mem.Todo("rerun the suite 20 times")
 mem.Next()
 // added `fix-flaky-test` "fix the flaky test"
 // in `fix-flaky-test` "fix the flaky test": do it now, with your tools; once what they return shows it done, pop it with that and what the next todo needs. Everything from here until the pop is removed from your context then, what you were told included; what matters after, keep as a thought first. Your result stays, and nothing you did is undone.
-// added `fix-flaky-test/find-why-testflaky-fails` "find why TestFlaky fails"
-// added `fix-flaky-test/rerun-suite-20-times` "rerun the suite 20 times"
-// in `fix-flaky-test/find-why-testflaky-fails` "find why TestFlaky fails": do it now, with your tools; once what they return shows it done, pop it with that and what the next todo needs. …
+// added `find-why-testflaky-fails` "find why TestFlaky fails"
+// added `rerun-suite-20-times` "rerun the suite 20 times"
+// in `find-why-testflaky-fails` "find why TestFlaky fails": do it now, with your tools; once what they return shows it done, pop it with that and what the next todo needs. …
 mem.Think("the shared port is 8080")
-// thought `shared-port-8080` kept on `fix-flaky-test/find-why-testflaky-fails`
+// thought `shared-port-8080` kept on `find-why-testflaky-fails`
 mem.Pop("TestFlaky races on the shared port; fixed by picking a free port in setup (internal/net/listen_test.go:41)")
 mem.Next()
-// done `fix-flaky-test/find-why-testflaky-fails` "find why TestFlaky fails" → TestFlaky races on the shared port; fixed by picking a free port in setup (internal/net/listen_test.go:41)
+// done `find-why-testflaky-fails`
 // its thoughts, kept: `shared-port-8080`: the shared port is 8080
-// in `fix-flaky-test/rerun-suite-20-times` "rerun the suite 20 times": do it now, with your tools; once what they return shows it done, pop it with that and what the next todo needs. …
+// in `rerun-suite-20-times` "rerun the suite 20 times": do it now, with your tools; once what they return shows it done, pop it with that and what the next todo needs. …
 mem.Thought("shared-port-8080")
 // thought `shared-port-8080` on `fix-flaky-test/find-why-testflaky-fails`: the shared port is 8080
 ```
@@ -702,7 +706,7 @@ after ❯; the notice is what the next session starts with; the rest is you:
   added `release-v2` "release v2"
   added `release-v2/bump-version` "bump the version"
   added `release-v2/tag-release` "tag the release"
-  asked `release-v2/which-day-suits-you` "which day suits you for the release?" (for the user); `release-v2` waits on it; next: `release-v2/bump-version` "bump the version"
+  asked `release-v2/which-day-suits-you` "which day suits you for the release?" (for the user); `release-v2` waits on it; next: `release-v2/bump-version`
 ❯ mem.Fact("staging-db", "The staging database is db-stg-7.")
   fact `staging-db` is new
 ❯ mem.Fact("deploy", "Deploy with the key live-4f9a2c-2026, then run make deploy.")

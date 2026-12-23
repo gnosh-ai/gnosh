@@ -69,6 +69,8 @@ type memContext struct {
 	// subAgent is set for a sub-agent's session: it is not told of peers
 	// or sent on to other todos, since it works for its parent.
 	subAgent bool
+	// code is the input itself, for written().
+	code string
 	// checkCloses has closing() hand gnosh each close it has not approved
 	// (checked holds MemClose.Checked of those it has), in closes; pushedAt
 	// is how many Ops the call had made when it entered each todo it
@@ -94,7 +96,7 @@ type memOp struct {
 var memNativeGas = gno.NativeGasInfo{Base: 1000, SlopeIdx: -1, SlopeKind: gno.SizeFlat}
 
 func init() {
-	for _, name := range []gno.Name{"caller", "today", "bound", "frames", "fresh", "pushed", "popped", "moved", "nameMade", "record", "pending", "find", "holding", "working", "workKnown", "closing", "mayWait", "waitOn", "subAgent", "help", "quote", "jsonString"} {
+	for _, name := range []gno.Name{"caller", "today", "bound", "frames", "fresh", "pushed", "popped", "moved", "nameMade", "record", "pending", "find", "holding", "working", "workKnown", "closing", "mayWait", "waitOn", "subAgent", "written", "help", "quote", "jsonString"} {
 		info := memNativeGas
 		gno.RegisterNativeGas(memLibPath, name, &info)
 	}
@@ -224,6 +226,10 @@ func memNative(name gno.Name) func(*gno.Machine) {
 	case "subAgent":
 		return func(m *gno.Machine) {
 			memPush(m, memCallContext(m, "subAgent").subAgent)
+		}
+	case "written":
+		return func(m *gno.Machine) {
+			memPush(m, codeSays(memCallContext(m, "written").code, memArg(m, 0)))
 		}
 	case "waitOn":
 		return func(m *gno.Machine) {

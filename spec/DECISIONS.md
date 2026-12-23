@@ -12359,3 +12359,70 @@ or kept with the reason said (27).
     a match does not run from one part into the next, as from an answer into
     the command after it; a table too wide for the terminal is drawn as a
     list with its headings in every row, and has that many matches more.
+
+493. **A message's todo is labelled before it is seen, and mem's lines say
+    only what is new.** Jae, 23 December 2026, of a line of his task list,
+    "[>] asked: the first frame is good but everything else is junk. just":
+    "that's not really a succinct descriptive label"; of a refusal that gave
+    four todos by whole name and title: "this is really too long and verbose
+    and the path parts don't even make sense"; and of a close's answer: "the
+    done response lines are like way too verbose, most of that is already
+    printed before". gnosh files a message by its first words, with no model
+    asked (item 435); they were its todo's title and name, and headed the
+    name of every todo planned under it. The rulings:
+    - *A label is made when the todo is first to be seen:* before a call on
+      mem that enters it or plans under it, or as a turn ends that leaves it
+      open. Most messages are answered and closed in their turn, and cost
+      nothing. It is one side request of 32 tokens, with the end of the
+      reply before the message, since "yes, do that" says nothing by itself.
+      The todo is titled with the label and named from it
+      (`redo-later-slides`), the message's words stay on it as a thought,
+      and the name it had still reaches it, which the call's answer says.
+    - *A todo taken up already keeps its name,* which is in use: the label is
+      then the person's list's alone. With no label to be had, the list reads
+      the message's words, cut at 80 characters; one no model answered for is
+      asked for once more. "asked:" is mem's and the model's; no list shows
+      it.
+    - *A label follows its message.* One made while the person took words out
+      of the message, or while it was closed, is not given; a turn stopped as
+      one is given waits for it; a session whose message another one labelled
+      goes by the new name from its next prompt on; and labels at a turn's
+      end give way to a prompt that waits.
+    - *No new Op.* The todo is taken back, made again and moved: an Op of its
+      own would be a new layout of mem, which shuts out the sessions of an
+      older gnosh.
+    - *A line names a todo by the shortest end of its name that reaches it*
+      from where the session stands, and a name that is typed reaches, after
+      the todos of every frame, those beside them. One that may be either of
+      two is refused, with both: read in one todo and typed in another, it
+      closed the wrong one. From the root names stay whole, for the model to
+      type; the person's screen shows the last part, unless two in one answer
+      end alike.
+    - *What the call says is not said back:* a close leaves out the title and
+      the result, `next:` the title, and a refusal the titles. "done; next:
+      `rerun-suite`". A result the code computed is said, since nobody has
+      read it, and one mem cut short is told of.
+      The screen leaves out as well what is said to the model alone (what
+      left its context, how to work a todo); Ctrl+O shows all of it.
+
+    Labelling takes mem 0.1 s among a few hundred todos, 0.5 s among 3,000
+    and 3 s among 20,000: a move looks at every item.
+
+    *Found by that measure:* a mem call that went past its 128 MB while it
+    wrote could lose an item. The GnoVM collects there, and evicted objects
+    the call had changed; loaded again they were as before the change. A mem
+    of 3,000 built in batches of over 1,000 Ops, as a rebuild from the
+    journal builds it, could no longer be read whole. The agent's own VMs
+    had a guard against it; mem's calls have the same one now.
+
+    A second Claude's review found twelve faults before this was pushed. The
+    worst: a labelled message that was forgotten left a journal that moved a
+    todo to where it was, and no session could read the project's mem.
+
+    Weighed against: labelling each message as it is typed (a request for
+    every one, and most are never seen as a todo); better words of the
+    message with no model (its first clause here, "the first frame is good",
+    is the part that asks for nothing); having the agent name it (words in
+    every prompt, for a few). Gaps: todos planned before this keep their
+    long names; a label not in Latin letters gives the title, and the name
+    is `ask`; a small model may label badly, and `/mem show` has the words.

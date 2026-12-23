@@ -35,13 +35,13 @@ import (
 // call used and the memory it holds.
 var (
 	vmStatusRe  = regexp.MustCompile(`· \S+ of (\S+) gas \(≈\S+ at (\S+) ns/gas; ran \S+\) · memory \S+ MB of (\S+) MB ·`)
-	memStatusRe = regexp.MustCompile(`· mem · ran \S+ ·`)
+	memStatusRe = regexp.MustCompile(`· mem · ran \S+`)
 )
 
 // steady is a result with what differs from run to run made the same.
 func steady(s string) string {
 	s = vmStatusRe.ReplaceAllString(s, "· GAS of $1 gas (≈T at $2 ns/gas; ran T) · memory M MB of $3 MB ·")
-	return memStatusRe.ReplaceAllString(s, "· mem · ran T ·")
+	return memStatusRe.ReplaceAllString(s, "· mem · ran T")
 }
 
 // A run in the session's scratch VM shows the value, then the output under
@@ -388,7 +388,7 @@ func TestStatusLine(t *testing.T) {
 	mem.Journaled, mem.Seq = false, 0
 	require.Equal(t, "ok · mem · ran 31ms · nothing to keep", statusLine(&mem))
 	mem.Err = errors.New("nothing to pop")
-	require.Equal(t, "failed · mem · ran 31ms · nothing kept", statusLine(&mem))
+	require.Equal(t, "failed · mem · ran 31ms", statusLine(&mem))
 }
 
 // renderRun puts a result together in the order of machines.md section
@@ -407,7 +407,7 @@ func TestRenderRun(t *testing.T) {
 	require.Equal(t, "ERROR — nothing from this call was kept: nothing to pop: you are at the root\n"+
 		"output before it stopped:\n"+
 		"added `y` \"do y\"\n"+
-		"failed · mem · ran 1ms · nothing kept\n", renderRun(&res, ""))
+		"failed · mem · ran 1ms\n", renderRun(&res, ""))
 
 	res = gnovm.RunResult{VM: "v", Value: "3", GasLimit: 1e9, NsPerGas: 1, MemCap: 1 << 20}
 	require.Equal(t, "3\nok · VM v · 0 of 1G gas (≈0s at 1 ns/gas; ran 0s) · memory 0.0 MB of 1.0 MB · nothing to keep\n", renderRun(&res, ""))
@@ -901,7 +901,7 @@ func TestAfterAKeptCall(t *testing.T) {
 	require.True(t, resp.IsError)
 	require.Empty(t, order, "nothing of a failed call was kept, so nobody is told")
 	require.Nil(t, resp.Meta)
-	require.Equal(t, "ERROR — nothing from this call was kept: nothing to pop: you are at the root\nfailed · mem · ran 1ms · nothing kept\n", resp.Content)
+	require.Equal(t, "ERROR — nothing from this call was kept: nothing to pop: you are at the root\nfailed · mem · ran 1ms\n", resp.Content)
 }
 
 // The close-check loop of integration-contract.md section 5.3.5: while a
@@ -968,7 +968,7 @@ func TestCloseCheckLoop(t *testing.T) {
 	resp = callAs(t, context.Background(), "session-1", run, "toolu_close", input)
 	require.True(t, resp.IsError)
 	require.Equal(t, "ERROR — nothing from this call was kept: not popped: the check of `stats/min` found: no edit of stats.go is shown. Do what is missing.\n"+
-		"failed · mem · ran 2ms · nothing kept\n"+
+		"failed · mem · ran 2ms\n"+
 		"note: a note\n", resp.Content)
 	require.Equal(t, 1, len(f.reqs))
 	require.Equal(t, []string{"session-1 toolu_close false"}, kept)
@@ -1178,9 +1178,9 @@ func TestMemSession(t *testing.T) {
 	// The pop: mem's lines, then the frames layer's, then the status line.
 	resp = mem(`mem.Pop("TestFlaky races on the shared port")`)
 	require.False(t, resp.IsError, resp.Content)
-	require.Equal(t, "done `find-why-testflaky-fails` \"find why TestFlaky fails\" → TestFlaky races on the shared port\n"+
+	require.Equal(t, "done `find-why-testflaky-fails`\n"+
 		"its thoughts, kept: `shared-port-8080`: the shared port is 8080\n"+
-		"That closes `find-why-testflaky-fails`, the whole plan: its work is done and stays done, though it is out of your context now. Tell the user what came of it from the results above.\n"+
+		"That closes `find-why-testflaky-fails`, the whole plan: its work is done and stays done, though it is out of your context now. Tell the user what came of it.\n"+
 		"Everything since you entered `find-why-testflaky-fails` was removed from your context: this result stays.\n"+
 		"ok · mem · ran T · kept as entry 3\n", steady(resp.Content))
 	require.Equal(t, []gnovm.MemFrame{{Kind: "pop", Id: "find-why-testflaky-fails", Purpose: "find why TestFlaky fails", Result: "TestFlaky races on the shared port", Thoughts: 1, Session: "session-1"}}, FramesOf(resp.Meta))
@@ -1201,7 +1201,7 @@ func TestMemSession(t *testing.T) {
 	resp = mem(`mem.Pop("again")`)
 	require.True(t, resp.IsError)
 	require.True(t, strings.HasPrefix(resp.Content, "ERROR — nothing from this call was kept: nothing to pop: you are at the root"), resp.Content)
-	require.True(t, strings.HasSuffix(steady(resp.Content), "\nfailed · mem · ran T · nothing kept\n"), resp.Content)
+	require.True(t, strings.HasSuffix(steady(resp.Content), "\nfailed · mem · ran T\n"), resp.Content)
 	require.Nil(t, resp.Meta)
 	require.Empty(t, told)
 }
@@ -1254,7 +1254,7 @@ func TestMemIsToldWhatTheHarnessKnows(t *testing.T) {
 	fresh = "flaky-cause"
 	resp = mem(`mem.Pop("fixed")`)
 	require.True(t, resp.IsError)
-	require.True(t, strings.HasPrefix(resp.Content, "ERROR — nothing from this call was kept: not popped: nothing came between your entering `flaky-cause` \"find why TestFlaky fails\" and this pop, so it is not done. Do it, or check that it is done, then pop it."), resp.Content)
+	require.True(t, strings.HasPrefix(resp.Content, "ERROR — nothing from this call was kept: not popped: nothing came between your entering `flaky-cause` and this pop, so it is not done. Do it, or check that it is done, then pop it."), resp.Content)
 	require.Equal(t, []string{"flaky-cause"}, stack, "a refused pop pops nothing")
 	require.Nil(t, resp.Meta)
 	fresh = ""

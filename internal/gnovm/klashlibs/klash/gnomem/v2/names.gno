@@ -263,31 +263,58 @@ func (m *Mem) item(name string) *Todo {
 	panic(m.miss(name))
 }
 
-// resolve is the item name means: name itself, when it names one or holds
-// a "/"; else, standing in a frame, the todo of that last part under it, or
-// under a frame below it on the stack, the nearest first. A model in `x`
-// names its todo `x/y` by its last part: a Drop of `slug-lowercase`, the
-// todo being `slug-test-add/slug-lowercase`, was refused, and the call
-// with it (QA, 2026-11-04). A name an item had before it was moved is the
-// name it has now: a model writes the names it read, and the ones in its
-// context from before a move are the old ones. Anything else is left as
-// given, for the refusal to name.
-func (m *Mem) resolve(name string) string {
-	if name == "" || m.get(name) != nil {
-		return name
+// means is the item name means, "" for none, and another, open, that it may
+// mean as well. It is name itself, when it names an item, or the name one
+// had before it was moved: a model writes the names it read, and the ones in
+// its context from before a move are the old ones. Else, standing in a
+// frame, it is the todo of that name (`y`, or `y/z`) under it, or under a
+// frame below it on the stack, the nearest first, and after those one beside
+// it or beside a todo above it. Receipts name todos so (short), and a model
+// in `x` names its todo `x/y` by its last part: a Drop of `slug-lowercase`,
+// the todo being `slug-test-add/slug-lowercase`, was refused, and the call
+// with it (QA, 2026-11-04).
+func (m *Mem) means(name string) (id, other string) {
+	if name == "" {
+		return "", ""
+	}
+	if m.get(name) != nil {
+		return name, ""
 	}
 	if n := m.now(name); n != name && m.get(n) != nil {
-		return n
+		return n, ""
 	}
-	if strings.Contains(name, "/") {
-		return name
-	}
-	for _, f := range m.framesDown() {
-		if full := f + "/" + name; m.get(full) != nil {
-			return full
+	in := m.framesDown()
+	for _, f := range in {
+		for p := parentOf(f); p != "" && !onStack(in, p); p = parentOf(p) {
+			in = append(in, p)
 		}
 	}
-	return name
+	for _, f := range in {
+		full := f + "/" + name
+		it := m.get(full)
+		switch {
+		case it == nil || full == id:
+		case id == "":
+			id = full
+		case it.Status == "":
+			return id, full
+		}
+	}
+	return id, ""
+}
+
+// resolve is the item name means, or name as given when it means none, for
+// the refusal to name. A name that may mean two is refused: a short one,
+// read where the session stood before, closed the wrong todo without a word.
+func (m *Mem) resolve(name string) string {
+	id, other := m.means(name)
+	if other != "" {
+		panic("`" + name + "` may be `" + id + "` or `" + other + "`: write the whole name")
+	}
+	if id == "" {
+		return name
+	}
+	return id
 }
 
 // openItem is open item name. A closed one is refused with what came of
@@ -301,9 +328,9 @@ func (m *Mem) openItem(name string) *Todo {
 	case "":
 		return it
 	case "done":
-		panic(ref(name, it.Title) + " is done" + arrow(it.Result) + ". That is what came of it, and the work stays done though it is out of your context: answer from it. Reopen it only if the user wants more done: mem.Reopen(\"" + name + "\", \"why\")")
+		panic(m.at(name) + " is done" + arrow(it.Result) + ". That is what came of it, and the work stays done though it is out of your context: answer from it. Reopen it only if the user wants more done: mem.Reopen(\"" + m.short(name) + "\", \"why\")")
 	}
-	panic(ref(name, it.Title) + " is " + it.Status + arrow(it.Result) + "; mem.Reopen(\"" + name + "\", \"why\") takes it up again, if the user wants it")
+	panic(m.at(name) + " is " + it.Status + arrow(it.Result) + "; mem.Reopen(\"" + m.short(name) + "\", \"why\") takes it up again, if the user wants it")
 }
 
 // miss says why name names no item, and what it might have been.

@@ -652,6 +652,25 @@ func (s *Set) Title(beginning string) SideRequest {
 	}
 }
 
+// maxLabelWords is how much of a message its label is made from, in
+// characters: its beginning and its end.
+const maxLabelWords = 1500
+
+// AskLabel returns the request that labels a message of the user's in a few
+// words, for its todo. words is the message, and before the end of the reply
+// it answered, which says what "yes, do that" is about; "" for none. With no
+// words there is nothing to ask, and both fields are empty.
+func (s *Set) AskLabel(words, before string) SideRequest {
+	if words = strings.TrimSpace(words); words == "" {
+		return SideRequest{}
+	}
+	vals := values{"words": Indented(clipEnds(words, maxLabelWords))}
+	if before = strings.TrimSpace(before); before != "" {
+		vals["before"] = Indented(before)
+	}
+	return SideRequest{System: s.fill(textAskLabel, nil), Prompt: s.fill(textAskLabelRequest, vals)}
+}
+
 // Namer returns the request that names the todos, thoughts and facts a
 // mem call is about to make from their texts alone. One text is asked for
 // one name; several are asked for in one request, numbered, and the answer

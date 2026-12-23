@@ -24,6 +24,10 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
 
+// lastPart is the last part of a todo's name, by which a receipt names one
+// of a todo the session is in.
+func lastPart(name string) string { return name[strings.LastIndexByte(name, '/')+1:] }
+
 // safeBuffer is a buffer several goroutines may write to and read.
 type safeBuffer struct {
 	mu sync.Mutex
@@ -208,6 +212,7 @@ const (
 	sideNext   = "aside-next"
 	sideRelook = "relook"
 	sideTitle  = "title"
+	sideLabel  = "ask-label"
 	sideOther  = "other"
 )
 
@@ -305,6 +310,8 @@ func sideKind(r apptest.Request) string {
 		return sideRelook
 	case system == set.Title("x").System:
 		return sideTitle
+	case system == set.AskLabel("x", "").System:
+		return sideLabel
 	}
 	return sideOther
 }
@@ -348,7 +355,7 @@ func (s *script) respond(n int, r apptest.Request) *apptest.Reply {
 	}
 	// A namer that answers with nothing a name can be made of: mem then
 	// names from the words, which is what the tests' names are written
-	// for.
+	// for. The same of a label: the person's messages keep their words.
 	return &apptest.Reply{Text: "!!!"}
 }
 

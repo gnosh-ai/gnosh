@@ -562,7 +562,7 @@ func (j *join) reviewClose(ctx context.Context, w window, callID string, cl gnov
 	}
 
 	unchecked := func(why string) string {
-		j.tell(agent.LevelWarning, "mem", fmt.Sprintf("The close of `%s` could not be checked, so it was kept unchecked: %s", cl.Id, why))
+		j.tell(agent.LevelWarning, "mem", fmt.Sprintf("The close of `%s` could not be checked, so it was kept unchecked: %s", cl.Id[strings.LastIndexByte(cl.Id, '/')+1:], why))
 		return ""
 	}
 	if ctx.Err() != nil {

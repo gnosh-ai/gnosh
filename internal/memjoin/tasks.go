@@ -318,7 +318,10 @@ func (j *join) showTasks(stack []transcript.Frame) {
 	tasks := make([]app.Task, 0, len(list))
 	listed := make([]string, 0, len(list))
 	for i, l := range list {
-		task := app.Task{Content: lineWords(l), ActiveForm: l.AtWork, Status: taskStatus(l.State), Depth: l.Depth, InHand: i == hand}
+		if words := askWords(asks, l.Name, l.Title); words != l.Title {
+			l.Title, l.AtWork = words, words
+		}
+		task := app.Task{Content: shownWords(l), ActiveForm: l.AtWork, Status: taskStatus(l.State), Depth: l.Depth, InHand: i == hand}
 		if l.Kind != gnovmtools.LineStep {
 			task.ActiveForm = task.Content
 		}
@@ -382,6 +385,15 @@ func lineWords(l gnovmtools.TaskLine) string {
 		return fmt.Sprintf("then back to `%s` %q", l.Name, l.Title)
 	}
 	return l.Title
+}
+
+// shownWords is how the person's list reads l: as the model's does, but for
+// the way back to a todo with words of its own, which goes by those alone.
+func shownWords(l gnovmtools.TaskLine) string {
+	if l.Kind == gnovmtools.LineBack && l.Title != "" && l.Title != gnovmtools.LineTitle(l.Name, "") {
+		return fmt.Sprintf("then back to %q", l.Title)
+	}
+	return lineWords(l)
 }
 
 // onMemRules is the tools' OnMemRules slot: a kept call set, changed or

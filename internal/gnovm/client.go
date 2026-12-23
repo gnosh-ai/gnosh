@@ -854,6 +854,13 @@ func (c *Client) FileAsk(ctx context.Context, project, session, words string, at
 	return resp.Ask, resp.Asks, err
 }
 
+// LabelAsk gives an ask nothing was done with yet a label for a title, and a
+// name made from it; see Host.LabelAsk.
+func (c *Client) LabelAsk(ctx context.Context, project, session, name, label string) (AskFiled, error) {
+	resp, err := c.goal(ctx, goalReq{Op: "ask-label", Project: project, Session: session, Binding: GoalBinding{Name: name}, Words: label})
+	return resp.Ask, err
+}
+
 // AskStates reads where a session's asks stand; see Host.AskStates.
 func (c *Client) AskStates(ctx context.Context, project, session string, names []string, show bool) ([]AskState, error) {
 	resp, err := c.goal(ctx, goalReq{Op: "ask-states", Project: project, Session: session, Names: names, Show: show})

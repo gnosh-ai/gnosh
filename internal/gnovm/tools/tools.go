@@ -312,6 +312,10 @@ func (t runTool) run(ctx context.Context, p RunParams, call core.ToolCall, env *
 	if err != nil {
 		return core.ErrorResult("the Gno VMs are not available: " + err.Error()), nil
 	}
+	before := ""
+	if o.BeforeMem != nil && p.Name == gnovm.MemVM {
+		before = o.BeforeMem(ctx, session, p.Code)
+	}
 	req := gnovm.RunRequest{Project: project, Session: session, Name: p.Name, Code: p.Code, Gas: gas, Reset: p.Reset, Req: call.ID, SubAgent: o.SubAgent != nil && o.SubAgent(ctx, session)}
 	if o.BoundGoal != nil && p.Name == gnovm.MemVM {
 		req.Goal = o.BoundGoal(ctx, session)
@@ -406,7 +410,7 @@ func (t runTool) run(ctx context.Context, p RunParams, call core.ToolCall, env *
 			frames = strings.TrimLeft(frames+"\n"+said, "\n")
 		}
 	}
-	text := renderRun(res, frames)
+	text := renderRun(res, strings.Trim(before+"\n"+frames, "\n"))
 	// So is what else mem kept: the todos shown, an erasure's
 	// copies, the rules.
 	kept := context.WithoutCancel(ctx)
@@ -624,7 +628,12 @@ func statusLine(res *gnovm.RunResult) string {
 	}
 	if res.VM == gnovm.MemVM {
 		// mem is not a VM with a gas budget and a memory cap of its own.
-		return fmt.Sprintf("%s · mem · ran %s · %s", state, res.Wall.Round(time.Millisecond), kept)
+		line := fmt.Sprintf("%s · mem · ran %s", state, res.Wall.Round(time.Millisecond))
+		if res.Err != nil {
+			// The error's own line says nothing was kept.
+			return line
+		}
+		return line + " · " + kept
 	}
 	return fmt.Sprintf("%s · %s · %s of %s gas (≈%s at %g ns/gas; ran %s) · memory %s of %s · %s",
 		state, vm, count(res.Gas), count(res.GasLimit), est.Round(time.Microsecond), res.NsPerGas,

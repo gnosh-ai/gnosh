@@ -1174,7 +1174,7 @@ func (f *plain) statusLine() string {
 		facts = more.Status()
 	}
 	if v := facts["frame"]; v != "" {
-		parts = append(parts, "in "+visible(oneLine(v, 60)))
+		parts = append(parts, "in "+visible(oneLine(v[strings.LastIndexByte(v, '/')+1:], 60)))
 	}
 	if v := facts["background"]; v != "" {
 		parts = append(parts, v+" in the background")

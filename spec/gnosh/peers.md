@@ -258,7 +258,7 @@ lock): nobody counts as working, every hold stands, and Next never waits.
 By mem's receipts [K]:
 
 - **Entering a todo whose todos other sessions did**: what each came to, one
-  shortened line each, five at most: "its todo `x/y` was done by session
+  shortened line each, five at most: "its todo `y` was done by session
   ab12cd34 → result", then "and N more done by others: mem.Show("x")". The
   same before "pop it with its result". So "the session that pops it, and
   the judge that checks it, see the work".

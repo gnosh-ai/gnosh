@@ -324,19 +324,19 @@ func (m *Mem) todoUnder(parent, task string) *Frame {
 		m.refuseOpenTitle(task)
 		id := m.freeName(m.madeName(task, "todo"), func(n string) bool { return m.freeTop(n) })
 		m.do(Op{Kind: "add", Name: id, New: task, By: caller()})
-		println("added " + ref(id, task))
+		println("added " + m.say(id, task))
 		return m.frame(id)
 	}
 	p := m.openItem(parent)
 	m.eachStep(parent, func(_ string, s *Todo) bool {
 		if s.Status == "" && sameTitle(s.Title) == sameTitle(task) {
-			panic(ref(parent, p.Title) + " already has an open todo " + strconv.Quote(task))
+			panic(m.at(parent) + " already has an open todo " + strconv.Quote(task))
 		}
 		return false
 	})
 	id := parent + "/" + m.freeStep(parent, m.madeName(task, "todo"))
 	m.addStep(parent, id, task)
-	println("added " + ref(id, task))
+	println("added " + m.say(id, task))
 	return m.frame(id)
 }
 
@@ -344,10 +344,10 @@ func (m *Mem) todoUnder(parent, task string) *Frame {
 func (m *Mem) addStep(parent, id, title string) {
 	p := m.openItem(parent)
 	if p.For != "" {
-		panic(ref(parent, p.Title) + " is for the user: it has no todos")
+		panic(m.at(parent) + " is for the user: it has no todos")
 	}
 	if len(p.Steps) >= maxSteps {
-		panic(ref(parent, p.Title) + " has " + strconv.Itoa(maxSteps) + " todos, the most an item may have")
+		panic(m.at(parent) + " has " + strconv.Itoa(maxSteps) + " todos, the most an item may have")
 	}
 	m.do(Op{Kind: "add", Name: id, New: title, By: caller()})
 }
@@ -578,16 +578,16 @@ func (m *Mem) Leave(why ...string) {
 		result += ": " + reason
 	}
 	popped(id, it.Title, result, len(it.Notes))
-	msg := "left " + ref(id, it.Title) + " open: it stays a todo, held by nobody, and is off your stack"
+	msg := "left " + m.at(id) + " open: it stays a todo, held by nobody, and is off your stack"
 	if p := parentOf(id); p != "" && onStack(frames(), p) {
-		msg += "; to take another todo of `" + p + "`: mem.Frame(\"name\").Push(), mem.Show(\"" + p + "\") lists them (mem.Next() would take this one again)"
+		msg += "; to take another todo of " + m.at(p) + ": mem.Frame(\"name\").Push(), mem.Show(\"" + m.short(p) + "\") lists them (mem.Next() would take this one again)"
 	} else if now := top(frames()); now != "" {
 		// Entered from a todo it is not under: the session is back there.
 		title := ""
 		if q := m.get(now); q != nil {
 			title = q.Title
 		}
-		msg += "; you are back in " + ref(now, title) + ", where you took this one up: go on with it"
+		msg += "; you are back in " + m.say(now, title) + ", where you took this one up: go on with it"
 	}
 	println(msg)
 }
@@ -607,11 +607,11 @@ func (m *Mem) enter(id, thought string, above bool) {
 	case id == "":
 		panic("the root is not a frame to enter: push a todo, or make one: mem.Todo(\"…\").Push(); to add a todo at the top from inside a frame: mem.Frame(\"\").Todo(\"…\")")
 	case id == bound():
-		panic("you are in `" + id + "` already: it is this session's /goal; push its todos")
+		panic("you are in " + m.at(id) + " already: it is this session's /goal; push its todos")
 	}
 	it := m.openItem(id)
 	if it.For != "" {
-		panic(ref(id, it.Title) + " is asked of the user: end your turn so they can answer, or mem.Drop(\"" + id + "\", \"why\")")
+		panic(m.at(id) + " is asked of the user: end your turn so they can answer, or mem.Drop(\"" + m.short(id) + "\", \"why\")")
 	}
 	m.refuseWait(id)
 	me := caller()
@@ -623,12 +623,12 @@ func (m *Mem) enter(id, thought string, above bool) {
 		// pushed a todo it was under, and was told only that it was there).
 		top := stack[len(stack)-1]
 		if top == id {
-			panic("you are in `" + id + "` already: go on with its work, and pop it with what came of it once it is done")
+			panic("you are in " + m.at(id) + " already: go on with its work, and pop it with what came of it once it is done")
 		}
-		panic("`" + id + "` is on your stack already, under `" + top + "`, the todo you are in now: finish `" + top + "` and pop it with what came of it, or mem.Leave(\"why\") to leave it open, and so on up to `" + id + "`")
+		panic(m.at(id) + " is on your stack already, under " + m.at(top) + ", the todo you are in now: finish " + m.at(top) + " and pop it with what came of it, or mem.Leave(\"why\") to leave it open, and so on up to " + m.at(id))
 	}
 	if s := deepestUnder(stack, id); s != "" {
-		panic("`" + id + "` cannot go above its own todo `" + s + "`, which is on your stack: pop or drop that first")
+		panic(m.at(id) + " cannot go above its own todo " + m.at(s) + ", which is on your stack: pop or drop that first")
 	}
 	if above {
 		if it.Via != me {
@@ -640,7 +640,7 @@ func (m *Mem) enter(id, thought string, above bool) {
 			m.do(Op{Kind: "set", Name: id, Field: "resume", Old: it.Resume})
 		}
 		pushed(id, it.Title)
-		println("in " + ref(id, it.Title) + ", the todo above the next one")
+		println("in " + m.say(id, it.Title) + ", the todo above the next one")
 		return
 	}
 	if it.Doing != me {
@@ -666,7 +666,7 @@ func (m *Mem) enter(id, thought string, above bool) {
 		if it.Resume != under {
 			m.do(Op{Kind: "set", Name: id, Field: "resume", Old: it.Resume, New: under})
 		}
-		println(ref(under, title) + " stays open under it, and held by you: mem keeps it as where you go on, and popping this one brings you back to it; if it is done already, pop it then with what came of it.")
+		println(m.say(under, title) + " stays open under it, and held by you: mem keeps it as where you go on, and popping this one brings you back to it; if it is done already, pop it then with what came of it.")
 	} else if it.Resume != "" {
 		// Entered from the root, or from the todo it is under: nobody goes
 		// on from it to another todo now.
@@ -721,14 +721,14 @@ func (f *Frame) Parallel() *Frame {
 func (m *Mem) parallel(id string) {
 	it := m.openItem(id)
 	if it.For != "" {
-		panic(ref(id, it.Title) + " is asked of the user: it has no todos")
+		panic(m.at(id) + " is asked of the user: it has no todos")
 	}
 	if it.Parallel {
-		println("`" + id + "`'s todos may already be done at once")
+		println(m.at(id) + "'s todos may already be done at once")
 		return
 	}
 	m.do(Op{Kind: "set", Name: id, Field: "parallel", New: "yes"})
-	println("`" + id + "`'s todos may be done at once, by any session")
+	println(m.at(id) + "'s todos may be done at once, by any session")
 }
 
 // pushText is what a push of todo id, it, says: where the model is, what
@@ -739,16 +739,16 @@ func (m *Mem) parallel(id string) {
 // todos under it are its work, so Next is named: told to do it, models did
 // its first todo's work in the task's own frame (A13).
 func (m *Mem) pushText(id string, it *Todo, thought string) string {
-	head := "in " + ref(id, it.Title)
+	head := "in " + m.say(id, it.Title)
 	if it.Title == "" && thought != "" {
-		head = "in `" + id + "` (thought: " + quote(line(thought, 80)) + ")"
+		head = "in " + m.at(id) + " (thought: " + quote(line(thought, 80)) + ")"
 	}
 	what := ": do it now, with your tools; once what they return shows it done, pop it with that and what the next todo needs. "
 	switch nt := m.nextTodo(id); {
 	case it.OpenSteps > 0 && nt != nil:
-		what = ": its todos are its work, mem.Next() steps into " + ref(nt.Id, nt.Purpose) + "; once they are closed, pop it with what came of them and what the next todo needs. "
+		what = ": its todos are its work, mem.Next() steps into " + m.say(nt.Id, nt.Purpose) + "; once they are closed, pop it with what came of them and what the next todo needs. "
 	case it.OpenSteps > 0:
-		what = ": its todos are its work, and none can be done now (mem.Show(\"" + id + "\") says why); once they are closed, pop it with what came of them and what the next todo needs. "
+		what = ": its todos are its work, and none can be done now (mem.Show(\"" + m.short(id) + "\") says why); once they are closed, pop it with what came of them and what the next todo needs. "
 	case m.workedUnder(id, it):
 		what = ": its todos are done; pop it with what came of them and what the next todo needs. "
 	}
@@ -791,18 +791,18 @@ func (m *Mem) nothingNext() string {
 	}
 	it := m.get(p)
 	if it.OpenSteps > 0 {
-		return "no next todo: nothing in `" + p + "` can be done now: " + m.holdsOf(p) + "."
+		return "no next todo: nothing in " + m.at(p) + " can be done now: " + m.holdsOf(p, m.short) + "."
 	}
 	if len(frames()) == 0 {
 		return "no next todo: `" + p + "` is this session's /goal and has no open todo: mem.Todo(\"…\") to plan more, or mem.Done when it holds."
 	}
 	if it.Status != "" {
-		return "no next todo: `" + p + "` is " + it.Status + " already" + arrow(it.Result) + ": mem.Pop(\"…\") takes it off your stack."
+		return "no next todo: " + m.at(p) + " is " + it.Status + " already" + arrow(it.Result) + ": mem.Pop(\"…\") takes it off your stack."
 	}
 	if h := m.holder(p, it, caller()); h != "" {
-		return "no next todo: `" + p + "` has no open todo, and " + who(h) + " holds it now and pops it: mem.Leave() steps out of it."
+		return "no next todo: " + m.at(p) + " has no open todo, and " + who(h) + " holds it now and pops it: mem.Leave() steps out of it."
 	}
-	return m.doneByOthers(p, caller()) + "no next todo: `" + p + "` has no open todo: pop it with its result."
+	return m.doneByOthers(p, caller()) + "no next todo: " + m.at(p) + " has no open todo: pop it with its result."
 }
 
 // notNow says why Next at the root found nothing to do in open top-level
@@ -813,7 +813,7 @@ func (m *Mem) notNow(task string, g *Todo) string {
 	case g.For != "":
 		return msg + " is asked of the user"
 	case g.OpenSteps > 0:
-		return msg + ": nothing in it can be done now: " + m.holdsOf(task)
+		return msg + ": nothing in it can be done now: " + m.holdsOf(task, m.short)
 	case h != "":
 		return msg + " has no open todo and is held by " + who(h) + ", which pops it with its result"
 	case m.waiting(g):
@@ -823,17 +823,18 @@ func (m *Mem) notNow(task string, g *Todo) string {
 }
 
 // holdsOf says what holds back each open todo of frame id that NextTodo
-// passed over: asked of the user, waiting, or held by another session.
-func (m *Mem) holdsOf(id string) string {
+// passed over: asked of the user, waiting, or held by another session. short
+// is how it names them.
+func (m *Mem) holdsOf(id string, short func(string) string) string {
 	var parts []string
 	m.eachStep(id, func(step string, s *Todo) bool {
 		switch m.state(step, s) {
 		case "asked":
-			parts = append(parts, "`"+step+"` is asked of the user: end your turn so they can answer, or mem.Drop(\""+step+"\", \"why\")")
+			parts = append(parts, "`"+short(step)+"` is asked of the user: end your turn so they can answer, or mem.Drop(\""+short(step)+"\", \"why\")")
 		case "waiting":
-			parts = append(parts, "`"+step+"`"+waitText(m.waitOn(step)))
+			parts = append(parts, "`"+short(step)+"`"+waitText(m.waitOn(step)))
 		case "doing":
-			parts = append(parts, "`"+step+"` is held by "+who(m.doer(step, s)))
+			parts = append(parts, "`"+short(step)+"` is held by "+who(m.doer(step, s)))
 		}
 		return false
 	})
@@ -853,7 +854,7 @@ func (m *Mem) heldText(id string, it *Todo) string {
 		msg += "; it is on your stack from before it took it: mem.Leave() steps out of it"
 	}
 	if nt := m.nextTodo(id); nt != nil {
-		msg += "; its todo " + ref(nt.Id, nt.Purpose) + " is free: mem.Frame(" + quote(nt.Id) + ").Push() steps into it"
+		msg += "; its todo " + m.say(nt.Id, nt.Purpose) + " is free: mem.Frame(" + quote(m.short(nt.Id)) + ").Push() steps into it"
 	}
 	return msg
 }
@@ -894,7 +895,7 @@ func (m *Mem) refuseInside(stack []string, name string) {
 		in = stack[len(stack)-1]
 	}
 	if in != "" {
-		panic("you are still in `" + in + "`: pop or drop it before `" + name + "`")
+		panic("you are still in " + m.at(in) + ": pop or drop it before " + m.at(name))
 	}
 }
 
@@ -907,7 +908,7 @@ func (m *Mem) refuseWait(id string) {
 			if !isDay(w.Wait) {
 				until = "for " + strconv.Quote(w.Wait)
 			}
-			panic(ref(p, w.Title) + " waits " + until + ": start it then, or clear the wait with mem.Wait(\"" + p + "\", \"\")")
+			panic(m.at(p) + " waits " + until + ": start it then, or clear the wait with mem.Wait(\"" + m.short(p) + "\", \"\")")
 		}
 	}
 }
@@ -962,14 +963,15 @@ func (m *Mem) Pop(result ...string) {
 	var r string
 	switch len(result) {
 	case 0:
-		panic("say what came of `" + id + "`, even \"nothing found\": mem.Pop(\"…\"); to step out of it and leave it open: mem.Leave(\"why\")")
+		panic("say what came of " + m.at(id) + ", even \"nothing found\": mem.Pop(\"…\"); to step out of it and leave it open: mem.Leave(\"why\")")
 	case 1:
 		r = result[0]
 	case 2:
 		// The shape of Done, its name first: models write it (QA,
 		// 2026-11-04).
-		if n := result[0]; m.resolve(n) != id && n != stepName(id) && sameTitle(n) != sameTitle(it.Title) {
-			panic("you are in `" + id + "`, not " + named(result[0]) + ": mem.Pop(\"…\") closes `" + id + "`, and mem.Done(\"name\", \"…\") closes a todo by its name")
+		n := result[0]
+		if at, _ := m.means(n); at != id && n != stepName(id) && sameTitle(n) != sameTitle(it.Title) {
+			panic("you are in " + m.at(id) + ", not " + named(n) + ": mem.Pop(\"…\") closes " + m.at(id) + ", and mem.Done(\"name\", \"…\") closes a todo by its name")
 		}
 		r = result[1]
 	default:
@@ -1035,7 +1037,8 @@ func (m *Mem) refuseTaken(id string, it *Todo) {
 // the tests only to have something between).
 func (m *Mem) refuseFresh(id string, it *Todo) {
 	if id == fresh() && !(m.workedUnder(id, it) && it.OpenSteps == 0) {
-		panic("not popped: nothing came between your entering " + ref(id, it.Title) + " and this pop, so it is not done. Do it, or check that it is done, then pop it.")
+		// (Named whole: gnosh reads from it which todo was refused.)
+		panic("not popped: nothing came between your entering `" + id + "` and this pop, so it is not done. Do it, or check that it is done, then pop it.")
 	}
 }
 
@@ -1044,7 +1047,7 @@ func (m *Mem) refuseFresh(id string, it *Todo) {
 // Nothing changes in mem; the stack is told.
 func (m *Mem) popClosed(id string, it *Todo) {
 	popped(id, it.Title, it.Result, len(it.Notes))
-	println("`" + id + "` was already " + it.Status + arrow(it.Result) + ": it is off your stack now")
+	println(m.at(id) + " was already " + it.Status + arrow(it.Result) + ": it is off your stack now")
 	m.printKept(it)
 }
 
@@ -1054,26 +1057,22 @@ func (m *Mem) pop(id string, it *Todo, result string, dropped bool) {
 	r := clip(text("the result", result), maxText)
 	if r == "" {
 		if dropped {
-			panic("say why: mem.Drop(\"" + id + "\", \"why\")")
+			panic("say why: mem.Drop(\"" + m.short(id) + "\", \"why\")")
 		}
-		panic("say what came of `" + id + "`, even \"nothing found\"")
+		panic("say what came of " + m.at(id) + ", even \"nothing found\"")
 	}
 	if dropped {
 		steps := m.drop(id, it, r)
 		popped(id, it.Title, "dropped: "+r, len(it.Notes))
-		msg := "dropped " + ref(id, it.Title)
-		if len(steps) > 0 {
-			msg += ", with its open todos " + names(outlineOrder(steps))
-		}
-		println(msg)
+		println("dropped " + m.at(id) + m.withTodos(id, steps))
 		m.printKept(it)
 		return
 	}
 	if it.OpenSteps > 0 {
 		if w := m.workers(id, caller()); w != "" {
-			panic(ref(id, it.Title) + " has open todos " + m.refs(m.openSteps(id)) + ", and " + w + " works on some of them now: mem.Next() steps into a free one, or waits for them")
+			panic(m.stillOpen(id) + " first; " + w + " works on some of them now: mem.Next() steps into a free one, or waits for them")
 		}
-		panic(ref(id, it.Title) + " has open todos " + m.refs(m.openSteps(id)) + ": push and pop them, or drop them, first")
+		panic(m.stillOpen(id) + " first")
 	}
 	if !m.workedUnder(id, it) && it.For == "" {
 		closing(id, it.Title, r, thoughtTexts(it.Notes))
@@ -1087,13 +1086,15 @@ func (m *Mem) pop(id string, it *Todo, result string, dropped bool) {
 	m.do(Op{Kind: "set", Name: id, Field: "status", New: "done", By: caller()})
 	m.do(Op{Kind: "set", Name: id, Field: "result", New: r})
 	popped(id, it.Title, r, len(it.Notes))
-	println("done " + ref(id, it.Title) + " → " + line(r, maxText))
+	// (Named from where the session stands now: a name that was short inside
+	// it may be another todo's here.)
+	println("done " + m.at(id) + came(result))
 	m.printKept(it)
 	if parentOf(id) == "" {
 		// The close that ends a plan cuts the plan's work from the
 		// context; with none of it in sight, models took the plan for
 		// undone and started it again (QA, 2026-11-04).
-		println("That closes `" + id + "`, the whole plan: its work is done and stays done, though it is out of your context now. Tell the user what came of it from the results above.")
+		println("That closes `" + id + "`, the whole plan: its work is done and stays done, though it is out of your context now. Tell the user what came of it.")
 	}
 }
 
@@ -1161,8 +1162,17 @@ func thoughtLines(notes []note, max int) string {
 
 // NextHint is what to do after frame id was popped, for gnosh to end the
 // receipt with when no push follows in the same input; "" for nothing.
-// Gnosh calls it with the stack as it stands after the pop.
-func (m *Mem) NextHint(id string) string {
+// Gnosh calls it with the stack as it stands after the pop; whole gives
+// every name whole, for gnosh to hold against what a woken turn may do.
+func (m *Mem) NextHint(id string, whole ...bool) string {
+	all := len(whole) > 0 && whole[0]
+	short := func(id string) string {
+		if all {
+			return id
+		}
+		return m.short(id)
+	}
+	at := func(id string) string { return "`" + short(id) + "`" }
 	parent := parentOf(id)
 	if it := m.get(id); it == nil || it.Status == "" {
 		// Left open (Leave): its receipt says what to do.
@@ -1181,7 +1191,7 @@ func (m *Mem) NextHint(id string) string {
 		if q := m.get(present); q != nil {
 			title = q.Title
 		}
-		return "next: you are back in " + ref(present, title) + ", where you took this one up: go on with it from where you left it, and pop it once it is done"
+		return "next: you are back in " + ref(short(present), title) + ", where you took this one up: go on with it from where you left it, and pop it once it is done"
 	}
 	if parent == "" {
 		return ""
@@ -1221,19 +1231,19 @@ func (m *Mem) NextHint(id string) string {
 		// (long-goal-sessions, box 2, 2026-11-16).
 		const ifAsked = ", if what you were asked goes on to it; if not, stop and say what is done"
 		if parent == present || present == "" && m.nextAtRoot() == nt.Id {
-			return "next: " + ref(nt.Id, nt.Purpose) + ": mem.Next()" + ifAsked
+			return "next: " + at(nt.Id) + ": mem.Next()" + ifAsked
 		}
-		return "next: " + ref(nt.Id, nt.Purpose) + ": mem.Frame(" + quote(nt.Id) + ").Push()" + ifAsked
+		return "next: " + at(nt.Id) + ": mem.Frame(" + quote(short(nt.Id)) + ").Push()" + ifAsked
 	}
 	switch {
 	case p.OpenSteps > 0:
-		return "next: nothing in `" + parent + "` can be done now: " + m.holdsOf(parent)
+		return "next: nothing in " + at(parent) + " can be done now: " + m.holdsOf(parent, short)
 	case parent == present && onStack(frames(), parent) && m.holder(parent, p, caller()) != "":
-		return "next: `" + parent + "` is held by " + who(m.holder(parent, p, caller())) + " now, which pops it: mem.Leave() steps out of it"
+		return "next: " + at(parent) + " is held by " + who(m.holder(parent, p, caller())) + " now, which pops it: mem.Leave() steps out of it"
 	case parent == present && onStack(frames(), parent):
-		return m.doneByOthers(parent, caller()) + "next: pop `" + parent + "` with the evidence that it holds"
+		return m.doneByOthers(parent, caller()) + "next: pop " + at(parent) + " with the evidence that it holds"
 	}
-	return "next: mem.Done(" + quote(parent) + ", \"…\") once it holds"
+	return "next: mem.Done(" + quote(short(parent)) + ", \"…\") once it holds"
 }
 
 // Think keeps a thought on the present frame and returns it: one journal
@@ -1272,7 +1282,7 @@ func (m *Mem) thinkOn(p string, args ...string) Thought {
 		panic("Think takes a thought, or a name and a thought: mem.Think(\"port-env\", \"the port is read from an env var\")")
 	}
 	m.do(Op{Kind: "note", Name: p + "#" + name, New: thought})
-	println("thought `" + name + "` kept on `" + p + "`")
+	println("thought `" + name + "` kept on " + m.at(p))
 	return Thought{name: name, Text: thought, frame: p, m: m}
 }
 
@@ -1323,7 +1333,7 @@ func (m *Mem) probeOn(p, command string) Thought {
 	}
 	name := m.freeThought("probe")
 	m.do(Op{Kind: "note", Name: p + "#" + name, New: probeMark + c})
-	println("probe `" + name + "` kept on `" + p + "`: gnosh runs `" + c + "` as the todo closes, keeps the todo open while it fails, and runs it again after")
+	println("probe `" + name + "` kept on " + m.at(p) + ": gnosh runs `" + c + "` as the todo closes, keeps the todo open while it fails, and runs it again after")
 	return Thought{name: name, Text: probeMark + c, frame: p, m: m}
 }
 
@@ -1552,7 +1562,7 @@ func (m *Mem) pushThought(t Thought, why ...string) {
 	step := parent + "/" + m.freeStep(parent, t.name)
 	m.addStep(parent, step, purpose)
 	m.do(Op{Kind: "set", Name: frame + "#" + t.name, Field: "frame", Old: n.Step, New: step})
-	println("thought `" + t.name + "` is now the todo `" + step + "`")
+	println("thought `" + t.name + "` is now the todo " + m.at(step))
 	if present == "" {
 		m.pushChain(step, n.Text)
 		return

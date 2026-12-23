@@ -81,7 +81,7 @@ func TestOtherWorkAskedInATodoIsATodoOfItsOwn(t *testing.T) {
 	}
 	has(t, "the answer to the push", messagesOf(second[1])[pushed+1].text,
 		"in `"+other+"`",
-		"`"+todo1+"` \"change hello to hi in greet.txt\" stays open under it, and held by you: mem keeps it as where you go on, and popping this one brings you back to it")
+		"`"+lastPart(todo1)+"` \"change hello to hi in greet.txt\" stays open under it, and held by you: mem keeps it as where you go on, and popping this one brings you back to it")
 	hasNot(t, "the answer to the push", messagesOf(second[1])[pushed+1].text, "added `")
 
 	// Its close says where the session stands again.
@@ -90,8 +90,8 @@ func TestOtherWorkAskedInATodoIsATodoOfItsOwn(t *testing.T) {
 		t.Fatalf("the request after the pop does not hold its call:\n%s", conversation(second[4]))
 	}
 	has(t, "the pop's result", messagesOf(second[4])[popped+1].text,
-		"done `"+other+"` \"asked: note what the license says\" → LICENSE-NOTES.md says the license is MIT",
-		"next: you are back in `"+todo1+"` \"change hello to hi in greet.txt\", where you took this one up: go on with it from where you left it, and pop it once it is done",
+		"done `"+other+"`\n",
+		"next: you are back in `"+lastPart(todo1)+"` \"change hello to hi in greet.txt\", where you took this one up: go on with it from where you left it, and pop it once it is done",
 		"Everything since you entered `"+other+"` was removed from your context")
 
 	// mem's outline: the other work done at the top, the first todo open

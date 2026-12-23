@@ -63,7 +63,7 @@ func TestTurnLockAndThePlanAnotherSessionHolds(t *testing.T) {
 	third := w.run("-y", "-p", "close the task if it is done")
 	third.wantCode(t, 0)
 	reqs = w.script.requests()
-	has(t, "closing the plan once its session is idle", lastResult(t, reqs[len(reqs)-1]), "done `"+task+"` \"read the notes\"")
+	has(t, "closing the plan once its session is idle", lastResult(t, reqs[len(reqs)-1]), "done `"+task+"`\n")
 	w.script.done()
 
 	// The task was closed by the session's own call, so it was judged as
@@ -153,7 +153,7 @@ func TestNextOfAnotherSessionWaitsForTheOneAtWork(t *testing.T) {
 	w.script.done()
 	reqs := w.script.requests()
 	has(t, "what the waiting session read when the wait ended", lastResult(t, reqs[len(reqs)-1]),
-		"done `"+square+"` \"square\" → square.txt holds a square of four lines",
+		"done `"+square+"`\n",
 		"`"+circle+"` is held by session ")
 }
 

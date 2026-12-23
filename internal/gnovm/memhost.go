@@ -387,7 +387,7 @@ func (h *memHost) call(ctx context.Context, q memRequest) (memResult, error) {
 		// call, and no hint points it on to other work.
 		res.FenceDone = true
 		res.Output += fenceDoneLine(q.Fence) + "\n"
-	} else if hint := nextHint(r, caller, q.Goal, q.Frames, call.Frames, call.NilPush, mc.working, q.SubAgent); hint != "" {
+	} else if hint := nextHint(r, caller, q.Goal, q.Frames, call.Frames, call.NilPush, mc.working, q.SubAgent, q.Fence != nil); hint != "" {
 		res.Output += fencedHint(q.Fence, hint) + "\n"
 	}
 	h.tellPeers(q, who, &res)
@@ -413,13 +413,14 @@ func (h *memHost) tellPeers(q memRequest, who string, res *memResult) {
 // in the same input, a push of nil included: what mem.NextHint says to do
 // next, with the stack as it stands after the call (FRAMES.md), and who is
 // working (PARALLEL.md). "" when the call ended with no pop, or the hint
-// cannot be read.
-func nextHint(r *memRealm, caller, bound string, stack []string, events []MemFrame, nilPush int, working func(session, id string) bool, subAgent bool) string {
+// cannot be read. whole has it give every name whole, for fencedHint to
+// read.
+func nextHint(r *memRealm, caller, bound string, stack []string, events []MemFrame, nilPush int, working func(session, id string) bool, subAgent, whole bool) string {
 	if len(events) == 0 || events[len(events)-1].Kind != "pop" || nilPush == len(events) {
 		return ""
 	}
 	last := events[len(events)-1]
-	call, err := r.call("print(mem.NextHint("+strconv.Quote(last.Id)+"))", memContext{caller: caller, bound: bound, stack: stackAfter(stack, events), working: working, subAgent: subAgent})
+	call, err := r.call("print(mem.NextHint("+strconv.Quote(last.Id)+", "+strconv.FormatBool(whole)+"))", memContext{caller: caller, bound: bound, stack: stackAfter(stack, events), working: working, subAgent: subAgent})
 	if err != nil {
 		slog.Warn("mem's next hint could not be read", "error", err)
 		return ""
