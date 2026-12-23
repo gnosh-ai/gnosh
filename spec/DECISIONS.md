@@ -12201,3 +12201,18 @@ or kept with the reason said (27).
     bar in words that speak of one, and texts that took minutes to read;
     and asked for the whole text in the comment, the ways out for a public
     key and a coin's address, the word in the refusal, and the erasing.
+
+489. **A release is built with the newest Go of its line, and the check runs
+    with that one.** `tools/release/GOVERSION` had named go1.27.1 since the
+    first release (item 416), and nothing says when a newer one is out. On
+    22 December 2026, after 1.23.0, govulncheck found 18 known flaws of Go
+    1.27.1's library that gnosh's code can reach, most of them ways to crash
+    or slow a program that speaks HTTP; with go1.27.5 it finds none. Jae said
+    yes to the raise and to a release of it, 1.23.1. The full check ran with
+    the devbox's own Go, which would now have tested another Go than the one
+    that ships: `tools/dev/remote-ci.sh` runs the one the commit names.
+    Weighed against: a newer Go on the devbox (other work shares it, and the
+    two would part again at the next raise); a `toolchain` line in go.mod as
+    well (a second place to raise, and every build from source would fetch a
+    Go). Gap: nobody is told of a newer Go; whoever makes a release looks
+    (`tools/release/release.sh` says so).

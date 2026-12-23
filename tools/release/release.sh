@@ -26,6 +26,8 @@
 # What is released is what is on GitHub's main, whatever the checkout this
 # runs in holds: commit and push first. Run the whole check on that commit
 # first too (tools/dev/remote-ci.sh): the release is built, not tested.
+# And see whether a newer Go of the same line is out (https://go.dev/dl): it
+# mends known flaws, and tools/release/GOVERSION is raised by hand.
 # A change that is no release needs none of this: it is pushed to main as
 # ever, and no gnosh is told.
 #

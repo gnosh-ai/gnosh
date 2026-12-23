@@ -97,8 +97,8 @@ on disk. It is written in Go, from scratch (see PROVENANCE.md).
 
 Go builds and tests never run on the Mac. `tools/dev/remote-ci.sh` sends
 the committed tree to a clean directory on the devbox and builds, vets and
-tests all of it; that is the check a commit is held to. While working on
-one package, from the repo root:
+tests all of it with the Go a release is built with; that is the check a
+commit is held to. While working on one package, from the repo root:
 
     tools/dev/remote-test.sh [-race] [-v] [-run REGEX] internal/yourpkg [more dirs]
 

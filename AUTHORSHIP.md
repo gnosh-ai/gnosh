@@ -2017,6 +2017,14 @@ words that speak of a key, a password or a token; a secret found behind its
 name in an environment, JSON, code, a URL and a fact named for one, by a lower
 bar than alone; the agent let to erase a secret; the tests.
 
+On 22 December 2026, asked whether to move gnosh to Go 1.27.5 and release that
+as 1.23.1, a scan having found 18 known flaws in the Go it was built with:
+
+> yes
+
+Set: the Go a release is built with, and the release (`spec/DECISIONS.md` item
+489). Claude's own: the scan; the full check run with the Go that ships.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

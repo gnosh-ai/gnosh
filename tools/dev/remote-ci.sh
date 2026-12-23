@@ -17,6 +17,10 @@
 #   -tidy    run go mod tidy in the copy first and print the go.mod that
 #            results, without touching this tree
 #
+# The Go it runs is the one a release is built with, which the commit names
+# (tools/release/GOVERSION): what is tested is what ships. The devbox's own
+# Go fetches that one when it is another.
+#
 # The exit status is the remote one.
 set -eu
 cd "$(dirname "$0")/../.."
@@ -60,7 +64,7 @@ prep="ls -1dt $ROOT/gnosh-* 2>/dev/null | tail -n +9 | xargs -r rm -rf; mkdir -p
 # shellcheck disable=SC2086,SC2029
 git archive "$sha" | $SSH "$HOST" "$prep; rm -rf $dir && mkdir -p $dir && tar -x -C $dir"
 
-run="cd $dir && export PATH=/usr/local/go/bin:\$PATH && echo \"commit $sha in $dir\""
+run="cd $dir && export PATH=/usr/local/go/bin:\$PATH GOTOOLCHAIN=\"\$(cat tools/release/GOVERSION 2>/dev/null)\" && echo \"commit $sha in $dir, with \$(go version)\""
 if [ "$tidy" = 1 ]; then
 	run="$run && go mod tidy && echo '--- go.mod after tidy:' && cat go.mod && echo '--- end go.mod'"
 fi
