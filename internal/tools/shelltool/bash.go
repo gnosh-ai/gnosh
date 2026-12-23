@@ -392,12 +392,17 @@ func (m *Manager) leftNote(j *job, e *ending) (string, []int) {
 		return fmt.Sprintf("the command ended but left a process running that still held its output open: %s. Too many processes left like that are already being listened to, so this one was stopped. For a process that should keep running, use %s.",
 			groups, argBackground), nil
 	}
-	targets := make([]string, len(pgids))
-	for i, pgid := range pgids {
-		targets[i] = fmt.Sprintf("-%d", pgid)
+	sooner := "to stop it now: kill --"
+	for _, pgid := range pgids {
+		sooner += fmt.Sprintf(" -%d", pgid)
 	}
-	return fmt.Sprintf("the command ended but left a process running that still holds its output open: %s. What that prints from now on goes only to %s. It will be stopped when the session ends; to stop it now: kill -- %s",
-		groups, j.out.path, strings.Join(targets, " ")), pgids
+	if m.opt.Isolate != nil {
+		// (bubblewrap holds the output of whatever is left, so that one
+		// with processes of its own always comes to this note.)
+		sooner = "no later command can stop it, as each sees only its own processes"
+	}
+	return fmt.Sprintf("the command ended but left a process running that still holds its output open: %s. What that prints from now on goes only to %s. It will be stopped when the session ends; %s",
+		groups, j.out.path, sooner), pgids
 }
 
 // startedResult is the result of a command started in the background.

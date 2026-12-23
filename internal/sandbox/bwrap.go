@@ -30,13 +30,13 @@ func bwrapArgs(bwrap string, p Policy, dir string, argv []string, stat func(stri
 		a = append(a, "--unshare-user", "--disable-userns")
 	}
 	a = append(a, "--unshare-pid", "--unshare-ipc")
-	if filters(p) {
+	if filters(p) || p.asPid1 {
 		// gnosh, the relay or the filter, is the sandbox's first process,
 		// in place of bubblewrap's own init: that one is dumpable and has
 		// no filter, so where any process of the same user may be traced
 		// (kernel.yama.ptrace_scope 0, as on Debian and Fedora) a command
 		// could have it make a Unix socket for it (the third sandbox
-		// review).
+		// review); and it cannot be told to stop the command (TakesStop).
 		a = append(a, "--as-pid-1")
 	}
 	if !p.Network {
@@ -61,11 +61,11 @@ func bwrapArgs(bwrap string, p Policy, dir string, argv []string, stat func(stri
 		}
 	}
 	if p.FilesystemOff {
-		if p.Proxy != "" && p.Relay != "" && there(p.Proxy) {
+		if relays(p) && there(p.Proxy) {
 			a = append(a, "--ro-bind", p.Proxy, p.Proxy) // (pinned: below)
 		}
 		a = append(a, "--chdir", filepath.Clean(dir), "--")
-		if p.Proxy != "" && p.Relay != "" {
+		if relays(p) {
 			// (The proxy's socket where it is: the machine's /tmp is the
 			// sandbox's.)
 			a = append(a, p.Relay, RelayWord, p.Proxy)
@@ -171,7 +171,7 @@ func bwrapArgs(bwrap string, p Policy, dir string, argv []string, stat func(stri
 	// in sight wherever it lies (under the real /tmp, in a denied folder),
 	// and not for the command to change, as it runs outside later too.
 	var self []string
-	if _, ok := insideTemp(p); ok && p.Relay != "" {
+	if relays(p) {
 		self = append(self, p.Relay)
 	}
 	if filters(p) && p.Filter != p.Relay {
@@ -195,6 +195,14 @@ func bwrapArgs(bwrap string, p Policy, dir string, argv []string, stat func(stri
 	return append(a, filterFirst(p, argv)...)
 }
 
+// TakesStop reports whether argv, a program line of Wrap's, has gnosh as
+// the sandbox's first process, the child of the process started: a stop is
+// then StopSignal, sent to that one.
+func TakesStop(argv []string) bool {
+	i := slices.Index(argv, "--")
+	return i > 0 && slices.Contains(argv[:i], "--as-pid-1")
+}
+
 // filters reports whether the command is to run behind the filter that
 // refuses it new Unix sockets.
 func filters(p Policy) bool { return p.Filter != "" && !p.AllUnixSockets && canFilter() }
@@ -207,6 +215,16 @@ func filterFirst(p Policy, argv []string) []string {
 		return argv
 	}
 	return append([]string{p.Filter, FilterWord}, argv...)
+}
+
+// relays reports whether the command is to run behind the relay to the
+// proxy.
+func relays(p Policy) bool {
+	if p.FilesystemOff {
+		return p.Proxy != "" && p.Relay != ""
+	}
+	_, ok := insideTemp(p)
+	return ok && p.Relay != ""
 }
 
 // insideTemp is the proxy's socket as the sandbox sees it: in its /tmp,

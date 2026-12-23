@@ -228,6 +228,11 @@
 // keeps looking at the session, and sends the signal to any process that
 // was not there when it went out, or has become another program since.
 //
+// A command in Linux's sandbox is stopped by way of the sandbox's first
+// process, a gnosh, which sends SIGTERM to everything inside and stays
+// until all of it has ended. bubblewrap, whose group it is, would end at a
+// SIGTERM and take everything inside with it at once.
+//
 // Nothing waits without a limit. If a process is still alive
 // Options.KillWait after SIGKILL, the result names it and says that it
 // could not be stopped.
@@ -269,7 +274,8 @@
 // Sessions on the books whose processes have all ended are forgotten as
 // new ones come. One that started a session of its own (setsid) is left
 // alone, at Close too: that is the way to keep a process past the
-// session.
+// session. Under Options.Isolate there is none: all of a command's
+// processes end with the first of them, which is in its session.
 //
 // # Output
 //

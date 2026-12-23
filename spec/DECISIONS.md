@@ -5582,7 +5582,9 @@ or kept with the reason said (27).
     with bubblewrap's init, checked), orphans are reaped, and SIGTERM,
     SIGINT, SIGHUP and SIGQUIT are taken and let be, as the command,
     of the same process group, is sent the same and ends as it likes
-    (the relay serves its connections meanwhile). Where bubblewrap is
+    (the relay serves its connections meanwhile; but bubblewrap, of that
+    group too, ended first and took the command with it, so a stop now
+    comes by the first process: 491). Where bubblewrap is
     too old for --as-pid-1, the filter's trial fails and the sandbox
     runs without the filter, saying so (369). Tested under bubblewrap
     0.9 as root and as nobody: the first process's files under /proc
@@ -5863,7 +5865,8 @@ or kept with the reason said (27).
     commands one already; a command that runs outside it, with the scrub
     on, runs under bubblewrap with the files as they are and a /proc of
     its own (--dev-bind / / --unshare-pid --proc /proc): tried on the
-    devbox, it sees five processes, not gnosh's. Where bubblewrap cannot
+    devbox, it sees five processes, not gnosh's (how one is stopped, and
+    what it leaves running: 491). Where bubblewrap cannot
     make one, the person is told. On macOS another process's environment
     is not readable (sysctl's KERN_PROCARGS2 gives its arguments alone,
     inside the sandbox and out: tried), so the scrub needs no more there.
@@ -12244,3 +12247,61 @@ or kept with the reason said (27).
       at the end, so no chat reads its start again (item 482), and it
       speaks of the call just made. Write's description already says that
       Edit sends less.
+
+491. **A command in the sandbox has its time to clean up when it is
+    stopped.** A stop sends SIGTERM, and SIGKILL two seconds later. In
+    Linux's sandbox the SIGTERM went to bubblewrap too, the first of the
+    command's process group, which ended; and since the sandbox dies with
+    its parent, so as not to outlive gnosh, everything inside was killed
+    with it: Esc on a command took 80 ms, whatever it was in the middle of.
+    Item 372 said the command "ends as it likes"; it seldom lived to. A test
+    that failed one time in 180 led to it, on 22 December 2026, and Jae said
+    yes to the fix. The rulings:
+    - *gnosh inside is told, not bubblewrap:* the sandbox's first process, a
+      gnosh since item 372, is sent a signal of its own (SIGPWR, as LXC
+      tells a container's first process to shut down). It sends SIGTERM to
+      everything inside, and ends once all of it has, not with the shell,
+      which is often gone at once while the program it ran still cleans up.
+      The time is counted outside, and SIGKILL ends it all, as before. A
+      SIGTERM a command sends the first process still does nothing.
+    - *Until everything inside has been told, gnosh outside sends nothing
+      in:* it tells what was forked too late for a stop, and a program told
+      so ahead of its shell ended, and the shell, not stopped yet, went on
+      to its next step (18 stops in 4,500, in the review of a first
+      version). The first process leaves bubblewrap's process group once it
+      has told them all, which shows from outside.
+    - *The command has a process group of its own,* as outside the sandbox:
+      a cleanup that signals its group (`kill 0`) ended bubblewrap.
+    - *Before the command has begun, all of it is killed at once:* there is
+      nothing to clean up, and a bubblewrap ended halfway left its other
+      half waiting for it until the two seconds were over.
+    - *The relay is the first process without the filter too*
+      (`allowAllUnixSockets`): bubblewrap's own cannot be told, and ends
+      with the shell. A bubblewrap before 0.2 cannot leave it the place, and
+      a stop there is what it was.
+    - *The scrub's PID namespace (item 385) no longer dies with its parent.*
+      A stop was as short there; and a server a command left running (`&`)
+      was killed as the command ended, with no word said, and a background
+      command at a /restart that said it ran on (11 times in 12). Outside
+      the sandbox there is nothing to keep from outliving gnosh, so these
+      commands now clean up, leave things running and cross a restart. What
+      they leave still ends with the session, though, one started with
+      setsid too: the namespace ends with bubblewrap's own first process,
+      which is in the command's session. So a run about to end does not tell
+      the model to keep one with setsid there, and the note on what was left
+      offers no `kill`, which no later command, seeing its own processes
+      alone, could do.
+
+    Weighed against: a signal from outside to each process but bubblewrap
+    (the shell's end would still end the sandbox under a program that cleans
+    up); bubblewrap started with SIGTERM ignored (the command would ignore
+    it too where no gnosh is first); a sandbox that does not die with its
+    parent (it would outlive a gnosh that is killed). Gaps: a program that a
+    cleanup starts (`docker compose down`) is told to stop as well, in the
+    sandbox and out of it, since it looks like one forked as the signal went
+    out; a SIGTERM to every process at once from elsewhere (a machine going
+    down) still ends bubblewrap first; a sandbox with neither relay nor
+    filter (every Unix socket let, and the proxy could not start) still ends
+    at once; and under the scrub a stopped command's exit code is
+    bubblewrap's, 143, whatever its own. Tried with bubblewrap 0.5.0, 0.6.1,
+    0.9.0 and 0.13.1, as root and as nobody, and in the program under tmux.

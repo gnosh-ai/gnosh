@@ -45,7 +45,8 @@ type Options struct {
 	// machine that runs outside the sandbox, and returns the one to run in
 	// its place: on Linux with the scrub on, one with a PID namespace of
 	// its own, so that it reads no other process's environment through
-	// /proc, as Claude Code runs it.
+	// /proc, as Claude Code runs it. Whatever a command leaves running
+	// then ends with the session (Manager.Isolates).
 	Isolate func(argv []string) []string
 
 	// EnvFile is a shell file that runs before each command on this

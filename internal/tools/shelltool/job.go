@@ -159,6 +159,11 @@ type job struct {
 	// the command's own variables.
 	sandboxed  bool
 	sandboxEnv []string
+	// takesStop says the first process inside the command's sandbox is a
+	// gnosh, which is told when the command is to stop, and isolated that
+	// the command runs under bubblewrap outside the sandbox
+	// (Options.Isolate). Both are for signalAll.
+	takesStop, isolated bool
 	// sandboxWas is what Options.Sandbox.Before returned for the command.
 	sandboxWas any
 	roots      []string // the session's folders, for the sandbox
@@ -286,9 +291,9 @@ func (j *job) launch(dir, name string) error {
 				w.Close()
 				return fail(err)
 			}
-			argv = wrapped
+			argv, j.takesStop = wrapped, sandbox.TakesStop(wrapped)
 		} else if m.opt.Isolate != nil {
-			argv = m.opt.Isolate(argv)
+			argv, j.isolated = m.opt.Isolate(argv), true
 		}
 		cmd = exec.Command(argv[0], argv[1:]...)
 		cmd.Stdout, cmd.Stderr = w, w
@@ -621,6 +626,11 @@ func (j *job) finish(why endReason, limit time.Duration) {
 	if e.reaped = closed(j.exited); e.reaped {
 		if st, ok := j.exitStatus(); ok {
 			e.code, e.sig = st.code, st.sig
+			if j.takesStop && why != endExited && st.code == 128+int(syscall.SIGTERM) {
+				// (How the sandbox says that the stop's SIGTERM ended the
+				// shell, which is no news of a command that was stopped.)
+				e.sig = syscall.SIGTERM
+			}
 		} else {
 			e.waitErr = j.waitErr
 		}

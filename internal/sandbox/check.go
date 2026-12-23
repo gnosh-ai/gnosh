@@ -26,6 +26,9 @@ type Status struct {
 	// for the person.
 	UsernsRefused, Filters bool
 	Weaker, NoFilter       string
+	// AsPid1 says a program run in the sandbox can be its first process
+	// (bubblewrap's --as-pid-1, from 0.2).
+	AsPid1 bool
 }
 
 // Notes is what the sandbox cannot do here, in a sentence: Weaker, unless

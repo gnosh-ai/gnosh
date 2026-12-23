@@ -8,6 +8,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/gnosh-ai/gnosh/internal/sandbox"
 )
 
 // How a command is stopped.
@@ -36,6 +38,14 @@ import (
 // So the session is looked at again and again during the wait, and a
 // process that was not there when the signal went out, or has become a
 // different program since, is sent the signal by itself.
+//
+// In Linux's sandbox the process started is bubblewrap, not the shell. It
+// ends at a SIGTERM, and everything inside is killed when it does, since
+// the sandbox must not outlive gnosh. So its group is not sent one: the
+// sandbox's first process, a gnosh, is told to stop, and it sends SIGTERM
+// to everything inside and ends once all of it has (sandbox.StopSignal;
+// spec/DECISIONS.md 491). What is forked too late for that is sent its own
+// from here, as outside the sandbox. SIGKILL goes to the groups, as ever.
 
 // procKey names one process for good: a pid alone can be handed out again.
 type procKey struct {
@@ -43,12 +53,21 @@ type procKey struct {
 	start uint64
 }
 
+// record is what a signal has gone to: each process, as the program it was
+// at the time. by, when it is not 0, is the first process of a sandbox,
+// which sends the signal to the others: until it has (passedOn), none is
+// sent one from here.
+type record struct {
+	as map[procKey]string
+	by int
+}
+
 // toldAll returns the record that every process in procs has been sent a
-// signal: each process, with the program it was at the time.
-func toldAll(procs []procInfo) map[procKey]string {
-	told := make(map[procKey]string, len(procs))
+// signal.
+func toldAll(procs []procInfo) record {
+	told := record{as: make(map[procKey]string, len(procs))}
 	for _, p := range procs {
-		told[procKey{p.pid, p.start}] = p.image
+		told.as[procKey{p.pid, p.start}] = p.image
 	}
 	return told
 }
@@ -85,18 +104,63 @@ func (j *job) kill(hard bool) []procInfo {
 	return alive
 }
 
-// signalAll sends sig to every process group of the command, and returns
-// the record of the processes that were in its session just before.
-func (j *job) signalAll(sig syscall.Signal) map[procKey]string {
+// signalAll sends sig to every process group of the command (a SIGTERM to
+// one in the sandbox goes by way of the sandbox's first process), and
+// returns the record of the processes that were in its session just before.
+func (j *job) signalAll(sig syscall.Signal) record {
 	m := j.m
 	reaped := closed(j.exited)
 	procs, err := m.procs(j.pid)
+	if sig == syscall.SIGTERM && (j.takesStop || j.isolated && lists(procs, j.pid)) {
+		first := firstInside(procs, j.pid)
+		switch {
+		case first == 0:
+			// Nothing inside has begun that could clean up, and a bubblewrap
+			// told to end halfway can leave its other half waiting for good.
+			// (Or, in the sandbox, the processes cannot be listed. There is
+			// no other way to tell them, and a SIGTERM to bubblewrap would
+			// end them just as soon.)
+			sig = syscall.SIGKILL
+		case j.takesStop:
+			m.signal(first, sandbox.StopSignal)
+			// (To its group, which is bubblewrap's: the first process may
+			// have been stopped, and bubblewrap, which must see it end.)
+			m.signal(-j.pid, syscall.SIGCONT)
+			told := toldAll(procs)
+			told.by = first
+			return told
+		}
+	}
 	// The shell's own group is signalled without looking for as long as the
 	// shell is there to keep its id from being given to anything else: that
 	// one call reaches every process in the group at once. It is also all
 	// there is on a system where the session cannot be listed.
 	m.signalGroups(sig, procs, j.pid, !reaped || err != nil)
 	return toldAll(procs)
+}
+
+// lists reports whether pid is among procs.
+func lists(procs []procInfo, pid int) bool {
+	return slices.ContainsFunc(procs, func(p procInfo) bool { return p.pid == pid })
+}
+
+// firstInside returns the first of the processes that bubblewrap, outer,
+// has given a command for its own, once that one has started the command,
+// and 0 before: from then on a stop can be told.
+func firstInside(procs []procInfo, outer int) int {
+	for _, p := range procs {
+		if p.ppid == outer && slices.ContainsFunc(procs, func(q procInfo) bool { return q.ppid == p.pid }) {
+			return p.pid
+		}
+	}
+	return 0
+}
+
+// passedOn reports whether the sandbox's first process has sent a stop's
+// SIGTERM to everything inside: it has left bubblewrap's process group
+// (sandbox.StopSignal), or is gone.
+func passedOn(procs []procInfo, first int) bool {
+	return !slices.ContainsFunc(procs, func(p procInfo) bool { return p.pid == first && p.pgid != p.pid })
 }
 
 // signalGroups sends sig to the process group of every process in procs,
@@ -135,7 +199,7 @@ func (m *Manager) signalGroups(sig syscall.Signal, procs []procInfo, leader int,
 // the program it now is: such a one was forked too late for the signal its
 // group got, or changed groups just then, or has become another program
 // since and may have lost the signal in doing so.
-func (m *Manager) outwait(sid int, exited <-chan struct{}, d time.Duration, sig syscall.Signal, told map[procKey]string, only func([]procInfo) []procInfo) bool {
+func (m *Manager) outwait(sid int, exited <-chan struct{}, d time.Duration, sig syscall.Signal, told record, only func([]procInfo) []procInfo) bool {
 	deadline := time.NewTimer(d)
 	defer deadline.Stop()
 	pause := time.Millisecond
@@ -152,12 +216,16 @@ func (m *Manager) outwait(sid int, exited <-chan struct{}, d time.Duration, sig 
 			err := m.signal(-sid, 0)
 			empty = err != nil && !errors.Is(err, syscall.EPERM)
 		}
-		for _, p := range procs {
+		late := procs
+		if told.by != 0 && !passedOn(procs, told.by) {
+			late = nil
+		}
+		for _, p := range late {
 			key := procKey{p.pid, p.start}
-			if image, ok := told[key]; (ok && image == p.image) || p.pid <= 1 || p.pid == os.Getpid() {
+			if image, ok := told.as[key]; (ok && image == p.image) || p.pid <= 1 || p.pid == os.Getpid() {
 				continue
 			}
-			told[key] = p.image
+			told.as[key] = p.image
 			m.signal(p.pid, sig)
 			if sig == syscall.SIGTERM {
 				m.signal(p.pid, syscall.SIGCONT)

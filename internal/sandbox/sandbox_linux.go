@@ -64,6 +64,11 @@ func withFilter(st Status, bwrap string, p Policy, dir, filter string) Status {
 			st.Filters = true
 		}
 	}
+	// (The filter's trial ran as the first process.)
+	if st.AsPid1 = st.Filters; !st.AsPid1 {
+		p.Filter, p.asPid1 = "", true
+		st.AsPid1 = try(bwrapArgs(bwrap, p, dir, []string{"/bin/sh", "-c", ":"}, statPath)) == ""
+	}
 	return st
 }
 
@@ -79,6 +84,7 @@ func Wrap(p Policy, dir string, argv []string) ([]string, error) {
 		// (It could not be put on here: said at startup and in /sandbox.)
 		p.Filter = ""
 	}
+	p.asPid1 = st.AsPid1 && relays(p)
 	// The paths mounted on, and the folder the command starts in, with
 	// their links resolved: bubblewrap finds where to mount inside the
 	// sandbox it is making, where a link to an absolute path leads

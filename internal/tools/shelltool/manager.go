@@ -475,6 +475,11 @@ func (m *Manager) LeftRunning() []string {
 	return out
 }
 
+// Isolates reports whether commands run with processes of their own
+// (Options.Isolate). What one leaves running then ends with the session,
+// whether it started a session of its own (setsid) or not.
+func (m *Manager) Isolates() bool { return m.opt.Isolate != nil }
+
 // StopLeftRunning stops what finished commands left running, as Close
 // does at the end, and returns what LeftRunning said of it: a run about to
 // end stops them before it tells the model, so that one started again to

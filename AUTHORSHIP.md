@@ -2040,6 +2040,16 @@ nothing is sent twice and the waste is Write in place of Edit; the words in
 the result and the note; a quarter and twenty lines as the bar; nothing
 refused; the tests.
 
+On 22 December 2026, asked whether to fix that a command stopped in the
+sandbox was killed at once, with no time to clean up:
+
+> yes
+
+Set: it has that time (`spec/DECISIONS.md` item 491). Claude's own: the
+finding, from a test that failed now and then; the stop told to the
+sandbox's first process; commands run under the credential scrub no longer
+dying with their parent; the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

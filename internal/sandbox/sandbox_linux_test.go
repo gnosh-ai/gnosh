@@ -318,10 +318,10 @@ func TestBubblewrapRefusesUnixSockets(t *testing.T) {
 // Unix socket for it (the third sandbox review): not dumpable, so its
 // files under /proc are closed to an unprivileged command. It is an init
 // as bubblewrap's is: the command's status comes back, a signal's as 128
-// and its number; what the command leaves running ends with it; and a
-// SIGTERM to the process group reaches the command, which ends as it
-// likes, while the first process lets it be. Skipped where bubblewrap
-// cannot run.
+// and its number; what the command leaves running ends with it. It takes a
+// stop (StopSignal): the command is sent SIGTERM and ends as it likes,
+// while a SIGTERM to the first process itself is let be. Skipped where
+// bubblewrap cannot run.
 func TestFilterIsTheSandboxsInit(t *testing.T) {
 	if st := Check(); !st.OK {
 		t.Skip(st.Why)
@@ -384,7 +384,9 @@ func TestFilterIsTheSandboxsInit(t *testing.T) {
 	if got := run("sleep 30 & echo left"); got != "left" || time.Since(began) > 10*time.Second {
 		t.Errorf("what the command left running held the sandbox %v: %q", time.Since(began), got)
 	}
-	cmd := start(`trap 'echo caught; exit 3' TERM; echo ready; sleep 30 & wait`)
+	// (Ready once sleep runs: what is forked as a stop comes misses it,
+	// and is for the gnosh outside to find.)
+	cmd := start(`trap 'echo caught; exit 3' TERM; sleep 30 & until [ "$(cat /proc/$!/comm)" = sleep ]; do :; done; echo ready; wait`)
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -396,18 +398,80 @@ func TestFilterIsTheSandboxsInit(t *testing.T) {
 	if line, _ := r.ReadString('\n'); line != "ready\n" {
 		t.Fatalf("the command began with %q", line)
 	}
-	// (bubblewrap itself, of the group, ends at the SIGTERM: what the
-	// command did with its own is what is looked at.)
 	began = time.Now()
-	_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
+	_ = syscall.Kill(childOf(t, cmd.Process.Pid), StopSignal)
 	rest, _ := io.ReadAll(r)
-	_ = cmd.Wait()
-	if string(rest) != "caught\n" || time.Since(began) > 10*time.Second {
-		t.Errorf("SIGTERM to the group: %q after %v", rest, time.Since(began))
+	err = cmd.Wait()
+	var ee *exec.ExitError
+	if string(rest) != "caught\n" || !errors.As(err, &ee) || ee.ExitCode() != 3 || time.Since(began) > 10*time.Second {
+		t.Errorf("a stop: %q and %v after %v", rest, err, time.Since(began))
 	}
 	// A signal to the first process alone ends nothing.
 	if got := run("kill -TERM 1; kill -INT 1; kill -HUP 1; sleep 0.2; echo still"); got != "still" {
 		t.Errorf("the first process sent SIGTERM, SIGINT and SIGHUP: %q", got)
+	}
+}
+
+// childOf returns the one child of process pid: of a bubblewrap, the
+// sandbox's first process.
+func childOf(t *testing.T, pid int) int {
+	t.Helper()
+	data, err := os.ReadFile(fmt.Sprintf("/proc/%d/task/%d/children", pid, pid))
+	child, convErr := strconv.Atoi(strings.TrimSpace(string(data)))
+	if err != nil || convErr != nil {
+		t.Fatalf("the child of %d: %q %v", pid, data, err)
+	}
+	return child
+}
+
+// gnosh is the sandbox's first process, and takes a stop, with the relay
+// as with the filter; without either it is bubblewrap's own, as it is with
+// a bubblewrap too old to leave the place to another (before 0.2), whose
+// sandbox runs all the same.
+func TestTakesStop(t *testing.T) {
+	if st := Check(); !st.OK {
+		t.Skip(st.Why)
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := filepath.Join(t.TempDir(), "bwrap")
+	if err := os.WriteFile(old, []byte("#!/bin/sh\nfor a; do [ \"$a\" = --as-pid-1 ] && { echo 'bwrap: Unknown option --as-pid-1' >&2; exit 1; }; done\nexec "+lookFor("bwrap")+" \"$@\"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	temp, err := os.MkdirTemp("", "gnosh-tk-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(temp) })
+	proxy, err := net.Listen("unix", filepath.Join(temp, "proxy"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { proxy.Close() })
+	for _, c := range []struct {
+		what string
+		p    Policy
+		want bool
+	}{
+		{"neither", Policy{}, false},
+		{"the filter", Policy{Filter: exe}, canFilter()},
+		{"the relay", Policy{Proxy: proxy.Addr().String(), Relay: exe}, true},
+		{"the relay, the files left open", Policy{Proxy: proxy.Addr().String(), Relay: exe, FilesystemOff: true}, true},
+		{"both, an old bubblewrap", Policy{Proxy: proxy.Addr().String(), Relay: exe, Filter: exe, Bwrap: old}, false},
+	} {
+		c.p.Temp = temp
+		argv, err := Wrap(c.p, "/", []string{"/bin/sh", "-c", "echo ran"})
+		if err != nil {
+			t.Fatalf("%s: %v", c.what, err)
+		}
+		if got := TakesStop(argv); got != c.want {
+			t.Errorf("%s: takes a stop: %v, want %v: %q", c.what, got, c.want, argv)
+		}
+		if out, err := exec.Command(argv[0], argv[1:]...).CombinedOutput(); err != nil || string(out) != "ran\n" {
+			t.Errorf("%s: %q %v", c.what, out, err)
+		}
 	}
 }
 

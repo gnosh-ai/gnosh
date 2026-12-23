@@ -57,6 +57,14 @@ func (l *live) scriptCaps() map[string]int {
 // own, so that it reads neither gnosh's environment nor the person's
 // other processes' through /proc (whose credentials the scrub took out of
 // its own). nil, and the person told, where bubblewrap cannot make one.
+//
+// bubblewrap is not asked to die with its parent, as the sandbox's is: that
+// killed a command at once when it was stopped, whatever it was cleaning
+// up, killed what a command left running, and killed a background command
+// at a /restart (spec/DECISIONS.md 491). What a command leaves running
+// still ends with the session, one started with setsid too, which otherwise
+// lives on: the first of its processes is bubblewrap's, in the command's
+// session, and all of them end with that one.
 func (l *live) pidIsolation() func([]string) []string {
 	st := sandbox.Check()
 	if !st.OK || st.Tool == "" {
@@ -65,7 +73,7 @@ func (l *live) pidIsolation() func([]string) []string {
 	}
 	tool := st.Tool
 	return func(argv []string) []string {
-		return append([]string{tool, "--dev-bind", "/", "/", "--unshare-pid", "--proc", "/proc", "--die-with-parent", "--"}, argv...)
+		return append([]string{tool, "--dev-bind", "/", "/", "--unshare-pid", "--proc", "/proc", "--"}, argv...)
 	}
 }
 

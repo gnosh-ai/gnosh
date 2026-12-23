@@ -2127,10 +2127,11 @@ func (c *controls) LeftRunning() []string {
 // its port free (a copy started beside the old one could not take it, the
 // old one would answer the check, and the end would then stop it: two
 // FrontierHarness tasks were lost so). It reports whether the note went to
-// the model.
+// the model: not where one started with setsid would end with the run too
+// (the scrub's pidIsolation), and the run just ends.
 func (c *controls) TellLeftRunning(left []string) bool {
 	l := c.cur()
-	if l.agent == nil || l.closing.Load() {
+	if l.agent == nil || l.closing.Load() || l.shell != nil && l.shell.Isolates() {
 		return false
 	}
 	if l.shell != nil {

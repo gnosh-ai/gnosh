@@ -109,6 +109,10 @@ type Policy struct {
 	// blockUserns refuses it user namespaces: set by Wrap, where the
 	// machine's bubblewrap can and the policy does not let it make them.
 	blockUserns bool
+	// asPid1 makes the relay the sandbox's first process where no filter
+	// is on (with one, gnosh always is): set by Wrap, where the machine's
+	// bubblewrap can.
+	asPid1 bool
 	// noLinks are the folders not there yet on the way to a path kept
 	// from the command, where it may make no link (onTheWay): set by Wrap
 	// on macOS.

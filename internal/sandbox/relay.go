@@ -58,8 +58,9 @@ func RelayMain(args []string) int {
 		fmt.Fprintf(os.Stderr, "gnosh: %v\n", err)
 		return 127
 	}
-	// (With the filter on it is the sandbox's first process, its init:
-	// bubblewrap's own, which a command could attach to, is not there.)
+	// (With a bubblewrap that lets it, it is the sandbox's first process,
+	// its init: bubblewrap's own, which a command could attach to, is not
+	// there.)
 	return runChild(path, argv)
 }
 

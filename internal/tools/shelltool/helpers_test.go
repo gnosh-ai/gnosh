@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/core"
+	"github.com/gnosh-ai/gnosh/internal/sandbox"
 )
 
 // mark is a variable that every command these tests start carries in its
@@ -28,6 +29,14 @@ var mark = fmt.Sprintf("GNOSH_SHELLTOOL_TEST=%d-%d", os.Getpid(), time.Now().Uni
 // processes, and goroutines of the managers. Either is a failure. A process
 // is killed, so that it does not stay on the machine.
 func TestMain(m *testing.M) {
+	if len(os.Args) > 1 && (os.Args[1] == sandbox.RelayWord || os.Args[1] == sandbox.FilterWord) {
+		// This process was started as the first one inside a sandbox, as
+		// gnosh's own main starts it. No test runs in it.
+		if os.Args[1] == sandbox.RelayWord {
+			os.Exit(sandbox.RelayMain(os.Args[2:]))
+		}
+		os.Exit(sandbox.FilterMain(os.Args[2:]))
+	}
 	if dir := os.Getenv(standInEnv); dir != "" {
 		// This process was started as the stand-in for ssh: see
 		// standin_test.go. No test runs in it.

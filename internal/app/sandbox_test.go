@@ -12,8 +12,10 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
 	"github.com/gnosh-ai/gnosh/internal/config"
@@ -499,4 +501,64 @@ func runSandboxJob(name string) int {
 		return 1
 	}
 	return 0
+}
+
+// A command the model stops has its time to clean up, and what a command
+// leaves running is there for the next one, whether commands run as they
+// are or in processes of their own (the scrub's); in the sandbox, which
+// ends with its command, the first holds as well (DECISIONS 491). Skipped
+// where the sandbox cannot run.
+func TestStoppedCommandsCleanUpUnderBubblewrap(t *testing.T) {
+	if st := sandbox.Check(); !st.OK || runtime.GOOS != "linux" {
+		t.Skip("Linux's alone: " + st.Why)
+	}
+	for _, c := range []struct {
+		how, settings, env, left string
+		told                     bool // to start again with setsid what the run is to leave
+	}{
+		{"as they are", `{}`, "", "[runs]", true},
+		{"scrubbed", `{}`, "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1", "[runs]", false}, // (that would end with the run too)
+		{"in the sandbox", `{"sandbox": {"enabled": true}}`, "", "[gone]", false},
+		{"in the sandbox, any Unix socket let", `{"sandbox": {"enabled": true, "network": {"allowAllUnixSockets": true}}}`, "", "[gone]", false},
+	} {
+		t.Run(c.how, func(t *testing.T) {
+			t.Parallel()
+			w := apptest.NewWorld(t)
+			w.Settings(c.settings)
+			// (It waits without starting a program, which would be told to
+			// stop as well.)
+			w.Write("clean.sh", "mkfifo never; exec 3<>never\ntrap 'read -t 0.4 <&3; echo cleaned > cleaned.txt; exit 0' TERM\necho > up.txt\nsleep 300 & wait\n")
+			w.Write("beat.sh", "while [ -e beat.sh ]; do echo >> beats.txt; sleep 0.05; done\n")
+			for i, command := range []string{
+				`{"command":"bash clean.sh; echo > after.txt","run_in_background":true}`,
+				`{"command":"bash beat.sh > /dev/null 2>&1 & until [ -s up.txt ] && [ -s beats.txt ]; do sleep 0.02; done; echo up"}`,
+				`{"command":"was=$(wc -l < beats.txt); sleep 0.5; [ $(wc -l < beats.txt) -gt $was ] && echo '[runs]' || echo '[gone]'"}`,
+			} {
+				w.Model.Add(apptest.Reply{Calls: []apptest.Call{{ID: "c" + strconv.Itoa(i+1), Name: "Bash", Args: command}}})
+			}
+			w.Model.Add(apptest.Reply{Calls: []apptest.Call{{ID: "c4", Name: "TaskStop", Args: `{"task_id":"bg1"}`}}}, apptest.Reply{Text: "Done."})
+			if c.told {
+				w.Model.Add(apptest.Reply{Text: "None is to stay."})
+			}
+			o := testOptions(w, "-y", "-p", "try it")
+			if c.env != "" {
+				o.Environ = append(o.Environ, c.env)
+			}
+			runWith(t, t.Context(), o).wantCode(t, 0)
+			has(t, "what a command left running, for the next", toolResult(t, w, 3, "c3"), c.left)
+			if !w.Exists("cleaned.txt") || w.Exists("after.txt") {
+				t.Errorf("the stopped command cleaned up: %v; went on to what came after: %v; %s", w.Exists("cleaned.txt"), w.Exists("after.txt"), toolResult(t, w, 4, "c4"))
+			}
+			w.Model.Done()
+			if told := len(w.Model.Requests()) == 6 && strings.Contains(requestText(t, w, 5), "start it again with setsid"); told != c.told {
+				t.Errorf("%d requests; told of setsid as the run ends: %v, want %v", len(w.Model.Requests()), told, c.told)
+			}
+			// The session's end stops what a command left running.
+			was := w.Read("beats.txt")
+			time.Sleep(300 * time.Millisecond)
+			if w.Read("beats.txt") != was {
+				t.Error("what a command left running outlived the session")
+			}
+		})
+	}
 }

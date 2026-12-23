@@ -10,6 +10,10 @@ import (
 	"syscall"
 )
 
+// StopSignal is for the first process of Linux's sandbox; nothing is sent
+// it here (TakesStop).
+const StopSignal = syscall.SIGTERM
+
 // runChild runs the program at path and returns its status as a shell
 // gives it. (The relay runs only in Linux's sandbox.)
 func runChild(path string, argv []string) int {
