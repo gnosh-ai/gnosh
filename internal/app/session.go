@@ -1593,6 +1593,7 @@ func (l *live) deliver(ev any) {
 	l.loadMoment(ev)
 	l.rereadMoment(ev)
 	l.stopMoment(ev)
+	l.subSlotMoment(ev)
 	l.statusPoke(ev)
 	l.relayEvent(ev)
 	// A command may have moved to the background, or one there may have

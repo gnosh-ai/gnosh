@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
 	"github.com/gnosh-ai/gnosh/internal/core"
 )
@@ -122,6 +123,12 @@ func TestSubSlotPick(t *testing.T) {
 		{"and before one of nobody's",
 			[]core.SlotLoad{held, at(27000), at(9000), at(200)}, side, nil, -1, 0, nil, []int{1},
 			1, "at rest, where a sub-agent that has ended was (slot 0 the conversation's, slot 3 the side requests')"},
+		{"what is found may be another conversation of its size: one that ended holding the real one is taken, as counts tell nothing more",
+			[]core.SlotLoad{at(conv - 1500), at(conv + 100), work(9000), at(200)}, side, nil, -1, 0, nil, []int{1},
+			1, "at rest, where a sub-agent that has ended was (slot 0 the conversation's, slot 2 at work, slot 3 the side requests')"},
+		{"but not where the session last saw its conversation, found or not",
+			[]core.SlotLoad{at(conv - 1500), at(conv + 100), work(9000), at(200)}, side, []int{1}, -1, 0, nil, []int{1},
+			-1, "none of the server's 4 slots is at rest and free of the conversation and the side requests (slot 0 the conversation's, slot 1 maybe the conversation's, slot 2 at work, slot 3 the side requests')"},
 		{"the conversation not found, a sub-agent's slot of about its size may hold it",
 			[]core.SlotLoad{work(conv + 500), at(26000), at(0), at(200)}, side, nil, -1, 0, []int{1}, nil,
 			2, "at rest and empty (slot 0 at work, slot 1 maybe the conversation's, slot 3 the side requests')"},
@@ -150,28 +157,39 @@ func TestSubSlotPick(t *testing.T) {
 // A request after one of the sub-agent's that broke off unanswered a moment
 // ago names its slot at work, which as like as not is still at work on that
 // one, and goes on there from what was read of it; not after one that was
-// answered, nor in a slot another sub-agent shares.
+// answered, nor in a slot another sub-agent shares, nor where the session
+// last saw its conversation, nor in one at work on a request of the
+// conversation's size and not of the sub-agent's.
 func TestSubSlotAfterABreak(t *testing.T) {
+	held := core.SlotLoad{Prompt: 30100}
+	decoy := core.SlotLoad{Prompt: 28500} // another conversation of its size
 	for _, c := range []struct {
-		name    string
-		slot1   core.SlotLoad
-		dropped bool
-		others  []int
-		want    int
-		why     string
+		name         string
+		slot0, slot1 core.SlotLoad
+		dropped      bool
+		others       []int
+		known        []int
+		want         int
+		why          string
 	}{
-		{"at work on it", core.SlotLoad{Busy: true, Prompt: 5000}, true, nil,
+		{"at work on it", held, core.SlotLoad{Busy: true, Prompt: 5000}, true, nil, nil,
 			1, "the one it named before, at work on its last request, which broke off: the server holds this one until it is free"},
-		{"at work, its last request answered", core.SlotLoad{Busy: true, Prompt: 5000}, false, nil,
+		{"at work, its last request answered", held, core.SlotLoad{Busy: true, Prompt: 5000}, false, nil, nil,
 			2, "at rest and empty"},
-		{"at work, and another sub-agent's", core.SlotLoad{Busy: true, Prompt: 5000}, true, []int{1},
+		{"at work, and another sub-agent's", held, core.SlotLoad{Busy: true, Prompt: 5000}, true, []int{1}, nil,
 			2, "at rest and empty"},
-		{"at rest, holding what was read of it", core.SlotLoad{Prompt: 9000}, true, nil,
+		{"at rest, holding what was read of it", held, core.SlotLoad{Prompt: 9000}, true, nil, nil,
 			1, "the one it named before"},
+		{"at work on a request of the conversation's size", decoy, core.SlotLoad{Busy: true, Prompt: 30900}, true, nil, nil,
+			2, "at rest and empty (slot 0 the conversation's, slot 1 at work, slot 3 the side requests')"},
+		{"at work where the session last saw its conversation", decoy, core.SlotLoad{Busy: true, Prompt: 30900}, true, nil, []int{1},
+			2, "at rest and empty (slot 0 the conversation's, slot 1 maybe the conversation's, slot 3 the side requests')"},
+		{"at rest where the session last saw its conversation", decoy, core.SlotLoad{Prompt: 9000}, true, nil, []int{1},
+			2, "at rest and empty"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			p := slotPick{load: core.ServerLoad{Slots: []core.SlotLoad{{Prompt: 30100}, c.slot1, {}, {Prompt: 200}}},
-				size: 30000, side: []int{3}, own: 1, ownSize: 4000, dropped: c.dropped, others: map[int]bool{}, left: map[int]bool{}}
+			p := slotPick{load: core.ServerLoad{Slots: []core.SlotLoad{c.slot0, c.slot1, {}, {Prompt: 200}}},
+				size: 30000, known: c.known, side: []int{3}, own: 1, ownSize: 4000, dropped: c.dropped, others: map[int]bool{}, left: map[int]bool{}}
 			for _, o := range c.others {
 				p.others[o] = true
 			}
@@ -179,6 +197,76 @@ func TestSubSlotAfterABreak(t *testing.T) {
 				t.Errorf("slot %d (%s), want %d (%s)", got, why, c.want, c.why)
 			}
 		})
+	}
+}
+
+// A request broke off when the server's count of the sub-agent's
+// conversation is what it was when the request went out, and only within
+// two minutes of its break, which the events tell (a try again, a reply cut
+// short); until they do, of the time it went out.
+func TestSubSlotBrokeOff(t *testing.T) {
+	t0 := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	now := t0
+	l := &live{p: &program{now: func() time.Time { return now }}}
+	l.subSlots.on("server")
+	l.subSlots.of["a"] = subSlot{slot: 1, at: t0, holds: 5000}
+	broke := func(ownSize int, at time.Time) bool {
+		t.Helper()
+		l.subSlots.mu.Lock()
+		defer l.subSlots.mu.Unlock()
+		return l.subSlots.of["a"].brokeOff(ownSize, at)
+	}
+	if broke(5300, t0.Add(10*time.Second)) {
+		t.Error("a request that was answered since is taken to have broken off")
+	}
+	if !broke(5000, t0.Add(10*time.Second)) {
+		t.Error("a request with no answer, ten seconds after it went out, is not taken to have broken off")
+	}
+	if broke(5000, t0.Add(3*time.Minute)) {
+		t.Error("a request that went out three minutes ago is taken to have broken off a moment ago")
+	}
+	// Its answer broke off two minutes and a half after it went out: the
+	// window is from then.
+	now = t0.Add(150 * time.Second)
+	l.subSlotMoment(&agent.RetryEvent{Meta: agent.Meta{Agent: "a"}})
+	if !broke(5000, t0.Add(3*time.Minute)) {
+		t.Error("half a minute after its answer broke off, the request is not taken to have broken off")
+	}
+	if broke(5000, t0.Add(5*time.Minute)) {
+		t.Error("two minutes and a half after its answer broke off, the request is taken to have broken off a moment ago")
+	}
+	// Events of the session's own, and replies that ended well, tell nothing.
+	l.subSlots.of["b"] = subSlot{slot: 2, at: t0, holds: 0}
+	now = t0.Add(4 * time.Minute)
+	l.subSlotMoment(&agent.RetryEvent{})
+	l.subSlotMoment(&agent.ReplyEvent{Meta: agent.Meta{Agent: "b"}, StopReason: core.StopEndTurn})
+	if o := l.subSlots.of["b"]; !o.broke.IsZero() {
+		t.Errorf("a reply that ended well set the time of a break: %v", o.broke)
+	}
+	l.subSlotMoment(&agent.ReplyEvent{Meta: agent.Meta{Agent: "b"}, StopReason: core.StopError})
+	if o := l.subSlots.of["b"]; !o.broke.Equal(now) {
+		t.Errorf("a reply cut short by a failure set the time of a break to %v, want %v", o.broke, now)
+	}
+}
+
+// A sub-agent's request after one that was answered does not wait in its
+// slot at work: whoever is at work there now is somebody else.
+func TestSubAgentAnsweredLeavesItsSlotAtWork(t *testing.T) {
+	w := subAgentScript(t)
+	w.Settings(`{"providers": {"local": {"sideExtraBody": {"id_slot": 3}}}}`)
+	var looks atomic.Int64
+	w.Model.SetSlots(func() []apptest.Slot {
+		reqs := w.Model.Requests()
+		slots := []apptest.Slot{{Prompt: reqs[0].In + reqs[0].Out}, {}, {}, {Prompt: 200}}
+		if looks.Add(1) > 1 {
+			slots[1] = apptest.Slot{Busy: true, Prompt: 100}
+		}
+		return slots
+	})
+	r := run(t, w, "-p", "which port does the server use?").wantCode(t, 0)
+	reqs := w.Model.Requests()
+	if len(reqs) != 4 || reqs[1].JSON["id_slot"] != 1.0 || reqs[2].JSON["id_slot"] != 2.0 {
+		t.Fatalf("%d requests, the sub-agent's naming slots %v and %v, want 1, then 2 with 1 at work\nstderr:\n%s", len(reqs), reqs[1].JSON["id_slot"], reqs[2].JSON["id_slot"], r.err)
 	}
 }
 

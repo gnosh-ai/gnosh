@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/core"
 )
 
@@ -55,8 +56,8 @@ import (
 // sub-agent's and the session did not last see its conversation there.
 // With the conversation's slot found, the sub-agents' slots of about its
 // size hold their own work. With two such slots or none, every one of
-// them may hold it, the sub-agents' too, and so may the slots the session
-// last knew it in (serverload.go, reread.go).
+// them may hold it, the sub-agents' too. The slots the session last knew
+// it in (serverload.go, reread.go) may hold it either way.
 
 // subSlotLook is how long a sub-agent's look at the server's slots may
 // take before its request goes on without it (Options.SlotLook). A
@@ -92,13 +93,52 @@ type subSlots struct {
 // subSlot is the slot a sub-agent's last request named, or -1 for none;
 // when, and how many tokens the server had counted of the sub-agent's
 // conversation then (agent.Holds): a request that was answered changes
-// that count, one that broke off does not. done says the sub-agent has
-// ended.
+// that count, one that broke off does not. broke is when a request of the
+// sub-agent's broke off since, as the events tell it (zero for none), and
+// done says the sub-agent has ended.
 type subSlot struct {
 	slot  int
 	at    time.Time
 	holds int
+	broke time.Time
 	done  bool
+}
+
+// brokeOff reports whether the request that named the slot last broke
+// off unanswered a moment ago: the server's count of the sub-agent's
+// conversation, ownSize, is what it was when the request went out, and it
+// broke off within two minutes, as the session's own after a stop
+// (slotname.go). The time it went out stands for the time it broke off
+// until the events tell that.
+func (o subSlot) brokeOff(ownSize int, now time.Time) bool {
+	if o.done || o.slot < 0 || o.holds != ownSize {
+		return false
+	}
+	return now.Sub(o.at) <= stoppedFor || !o.broke.IsZero() && now.Sub(o.broke) <= stoppedFor
+}
+
+// subSlotMoment takes the events as they go by: when a sub-agent's request
+// broke off, which a try again or a reply cut short tells.
+func (l *live) subSlotMoment(ev any) {
+	var id string
+	switch e := ev.(type) {
+	case *agent.RetryEvent:
+		id = e.Agent
+	case *agent.ReplyEvent:
+		if e.StopReason == core.StopError || e.StopReason == core.StopCancelled {
+			id = e.Agent
+		}
+	}
+	if id == "" {
+		return
+	}
+	s := &l.subSlots
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if o, ok := s.of[id]; ok && !o.done {
+		o.broke = l.p.now()
+		s.of[id] = o
+	}
 }
 
 // on makes the slots kept those of server.
@@ -208,7 +248,7 @@ func (l *live) nameSubSlot(ctx context.Context, sub *subSession, provider string
 	if p.size == 0 {
 		p.size = a.Size()
 	}
-	p.dropped = open && last.holds == ownSize && now.Sub(last.at) <= stoppedFor
+	p.dropped = kept && last.brokeOff(ownSize, now)
 	s.mu.Lock()
 	s.on(server)
 	slot, why := s.take(id, p, now)
@@ -327,7 +367,7 @@ func (p slotPick) pick() (int, string) {
 	if len(off) == 0 {
 		taken = ""
 	}
-	if p.dropped && p.own >= 0 && p.own < n && off[p.own] == offWork && !p.others[p.own] {
+	if p.own >= 0 && p.own < n && off[p.own] == offWork && !p.others[p.own] && p.heldBreak() {
 		// (Its own request, as like as not: what the server read of it
 		// is kept for this one.)
 		return p.own, "the one it named before, at work on its last request, which broke off: the server holds this one until it is free" + taken
@@ -399,7 +439,17 @@ func falseFirst(x, y bool) int {
 // was read of its last request, which broke off.
 func (p slotPick) stillOwn() bool {
 	s := p.load.Slots[p.own]
-	return p.dropped || p.ownSize == 0 || s.Prompt == 0 || core.Near(s.Prompt, p.ownSize)
+	return p.heldBreak() || p.ownSize == 0 || s.Prompt == 0 || core.Near(s.Prompt, p.ownSize)
+}
+
+// heldBreak reports whether the sub-agent's own slot may be at work on, or
+// hold what was read of, its last request, which broke off a moment ago:
+// not when its count is about the conversation's, unless it is about the
+// sub-agent's too. (A slot where the session last saw its conversation is
+// none of the sub-agent's: conversation.)
+func (p slotPick) heldBreak() bool {
+	s := p.load.Slots[p.own]
+	return p.dropped && (!core.Near(s.Prompt, p.size) || core.Near(s.Prompt, p.ownSize))
 }
 
 // isSide reports whether slot i is the side requests': a server takes the
@@ -422,8 +472,8 @@ func (p slotPick) isSide(i int) bool {
 // is about the sub-agent's and the session did not last see its
 // conversation there. When it is found, the sub-agents' slots of about its
 // size hold their own work. When two slots or none are such, every one of
-// them may hold it, the sub-agents' too, and so may the slots the session
-// last knew it in.
+// them may hold it, the sub-agents' too. The slots the session last knew
+// it in may hold it either way.
 func (p slotPick) conversation() (conv int, maybe, busy []int) {
 	n := len(p.load.Slots)
 	var near, theirs []int
@@ -441,16 +491,18 @@ func (p slotPick) conversation() (conv int, maybe, busy []int) {
 			}
 		}
 	}
-	if len(near) == 1 {
-		return near[0], nil, busy
-	}
-	maybe = append(theirs, near...)
+	// (The slots the session last knew it in may hold it whether or not
+	// one is found: what is found may be another conversation of its size.)
+	var known []int
 	for _, k := range p.known {
 		if k >= 0 && k < n && !p.isSide(k) {
-			maybe = append(maybe, k)
+			known = append(known, k)
 		}
 	}
-	return -1, maybe, busy
+	if len(near) == 1 {
+		return near[0], known, busy
+	}
+	return -1, slices.Concat(theirs, near, known), busy
 }
 
 // slotWords says which slots are not free, and why: "slot 0 the

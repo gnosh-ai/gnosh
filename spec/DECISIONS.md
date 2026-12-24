@@ -12501,12 +12501,16 @@ or kept with the reason said (27).
       one of its own is free. A look not answered in ten seconds is not
       waited for: the request names the slot its last one named, or none.
     - *A request sent again after its answer broke off keeps its slot at
-      work,* within two minutes, as the session's own after a stop does
-      (slotname.go): the server is likely still at work on the one that
-      broke off, holds this one until it is done, and goes on from what it
-      read. That last request broke off unanswered when the server's count
-      of the sub-agent's conversation is what it was when it went out. Not
-      a slot another sub-agent shares.
+      work,* within two minutes of the break, as the session's own after a
+      stop does (slotname.go): the server is likely still at work on the
+      one that broke off, holds this one until it is done, and goes on from
+      what it read. That last request broke off unanswered when the
+      server's count of the sub-agent's conversation is what it was when it
+      went out; a try again or a reply cut short tells when, and until it
+      does, the time it went out stands for it. Not a slot another
+      sub-agent shares, nor one where the session last saw its
+      conversation, nor one whose count is about the conversation's and not
+      about the sub-agent's.
     - *Sub-agents side by side get a slot each,* where there are enough. Of
       the free slots at rest it takes one no other sub-agent of the session
       holds; an empty one, which puts nobody's work out; one where a
@@ -12531,9 +12535,10 @@ or kept with the reason said (27).
       left none free on a server whose other slots were taken, and the
       request named none, which the server's own placement can then put in
       the conversation's slot. With two such slots or none, every one of
-      them may hold it, the sub-agents' too, and so may the slots the
-      session last knew it in (the one its last request was seen read in,
-      the place an idle session learned): a place remembered adds slots to
+      them may hold it, the sub-agents' too. The slots the session last
+      knew it in (the one its last request was seen read in, the place an
+      idle session learned) may hold it either way, since the one found may
+      be another conversation of its size: a place remembered adds slots to
       leave alone, and never frees one. The sub-agent's own slot, while its
       count is about the sub-agent's own, is taken for its own, unless the
       session last saw its conversation there: put out of its own slot, the
@@ -12553,7 +12558,10 @@ or kept with the reason said (27).
     of the second, released as 1.26.0, found the sub-agents' slots of about
     the conversation's size left alone with the conversation found, and two
     smaller gaps, the slot of a request that broke off and the place
-    remembered; mended above too.
+    remembered; mended above too. Its review of the third found the places
+    remembered not consulted once one slot of the size was found, and the
+    rule for a request that broke off naming a slot that held the
+    conversation, or timed from when it went out; mended above as well.
 
     Weighed against: one slot for sub-agents in the settings (side by side
     they would put each other out, and the setting would have to follow the
@@ -12575,7 +12583,12 @@ or kept with the reason said (27).
     (`saveWhenIdle`), so there a sub-agent's request may wait up to ten
     seconds more; the conversation read anew into a sub-agent's slot in
     less than the few seconds before the looks begin, and of about the
-    sub-agent's size, is taken for the sub-agent's. Tests: the choice case
+    sub-agent's size, is taken for the sub-agent's; with another
+    conversation of its size found and no place remembered, the real one,
+    in a slot where a sub-agent that has ended was, is taken (counts tell
+    nothing more); in the two minutes after a break, a request of somebody
+    else's at work in the sub-agent's slot, not of the conversation's size,
+    is waited for. Tests: the choice case
     by case (an empty slot; its own kept, and left when another prompt was
     read in it, when the conversation is in it, when a request is, or when
     it shares it and one of its own is free; a slot each side by side, one
@@ -12589,11 +12602,14 @@ or kept with the reason said (27).
     with none of the size at rest; a side slot past the last taken round;
     the sub-agents' slots of the conversation's size taken when it is
     found, and left when it is not; its own left where the conversation was
-    last seen; its slot at work kept after a request that broke off, and
-    not after one answered or in a shared slot); what is kept from one look
-    to the next, and three sub-agents looking at once; on a scripted
-    llama.cpp server that places requests as llama.cpp
-    does (`apptest.Keep.Slots`): with four slots and the tools written
+    last seen; a place remembered left alone with one of the size found;
+    its slot at work kept after a request that broke off, and not after one
+    answered, in a shared slot, at work on a request of the conversation's
+    size, or where the session last saw its conversation); when a request
+    broke off, the window from the break and not after an answer; what is
+    kept from one look to the next, and three sub-agents looking at once;
+    on a scripted llama.cpp server that places requests as llama.cpp does
+    (`apptest.Keep.Slots`): with four slots and the tools written
     first, a sub-agent's two requests in slot 1 and the session's next
     request read from its new message on, where without the names the
     sub-agent is read in the conversation's slot and the next request in
@@ -12603,7 +12619,8 @@ or kept with the reason said (27).
     least recently used by then; a sub-agent in the background that looks
     while the session's request is at work names no slot, where the first
     version named that one; a request sent again after its answer broke
-    off names its slot at work again; a look that takes too long is not
-    waited for; and nothing named for a provider that names a slot or
+    off names its slot at work again, and one after an answer does not; a
+    look that takes too long is not waited for; and nothing named for a
+    provider that names a slot or
     leaves it to the server, a server of two slots, or one that does not
     show them.
