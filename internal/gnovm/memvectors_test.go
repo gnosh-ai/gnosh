@@ -44,7 +44,9 @@ type fakeEmbedder struct {
 	model           atomic.Value
 	down            atomic.Bool
 	slowFirst       atomic.Int64
+	wait            atomic.Int64 // how long each request takes
 	conns, answered atomic.Int64
+	now, most       atomic.Int64 // the requests at once, and the most so far
 	mu              sync.Mutex
 	texts           []string
 	seen            map[string]bool
@@ -62,6 +64,11 @@ func newFakeEmbedder(t *testing.T) *fakeEmbedder {
 	f := &fakeEmbedder{seen: map[string]bool{}}
 	f.model.Store("fake-embed")
 	f.Server = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if n := f.now.Add(1); n > f.most.Load() {
+			f.most.Store(n)
+		}
+		defer f.now.Add(-1)
+		time.Sleep(time.Duration(f.wait.Load()))
 		if f.down.Load() || r.URL.Path != "/v1/embeddings" {
 			http.Error(w, "down", http.StatusServiceUnavailable)
 			return
@@ -369,6 +376,12 @@ func newRecallHost(t *testing.T, f *fakeEmbedder) (*Host, *Lazy, func(code strin
 	}
 }
 
+// recallOwn is what MemRecall gives of project's own mem.
+func (l *Lazy) recallOwn(ctx context.Context, project, session, prompt string) string {
+	own, _ := l.MemRecall(ctx, project, session, prompt, false)
+	return own
+}
+
 // A prompt the user types brings what mem holds close to it in meaning, at
 // most five items or facts, each once until the session's next summary;
 // what the <mem> block names is not brought again. A prompt close to
@@ -389,36 +402,36 @@ func TestMemRecall(t *testing.T) {
 	dir := memDir(l.opts.Dir, "/proj")
 	require.NoError(t, fillMemVectorsNow(ctx, dir, newMemEmbedder(f.URL+"/v1")))
 
-	got := l.MemRecall(ctx, "/proj", "s1", "how do we deploy the site?")
+	got := l.recallOwn(ctx, "/proj", "s1", "how do we deploy the site?")
 	require.Equal(t, "<mem>\n"+
 		"From your memory (mem), what may bear on what the user just wrote, found by meaning; `mem.Show(\"name\")` shows one in full:\n"+
 		"- [x] `ship-site/deploy-production` \"deploy to production\" → deployed with scripts/deploy.sh\n"+
 		"</mem>", got, "the goal itself is in the <mem> block the session is given")
-	require.Empty(t, l.MemRecall(ctx, "/proj", "s1", "deploy it again"), "once until the next summary")
-	require.Contains(t, l.MemRecall(ctx, "/proj", "s2", "deploy it again"), "`ship-site/deploy-production`", "another session")
+	require.Empty(t, l.recallOwn(ctx, "/proj", "s1", "deploy it again"), "once until the next summary")
+	require.Contains(t, l.recallOwn(ctx, "/proj", "s2", "deploy it again"), "`ship-site/deploy-production`", "another session")
 	l.MemSummarized("s1")
-	require.Contains(t, l.MemRecall(ctx, "/proj", "s1", "deploy it again"), "`ship-site/deploy-production`")
+	require.Contains(t, l.recallOwn(ctx, "/proj", "s1", "deploy it again"), "`ship-site/deploy-production`")
 
-	require.Empty(t, l.MemRecall(ctx, "/proj", "s3", "write a haiku about autumn"))
-	require.Contains(t, l.MemRecall(ctx, "/proj", "s4", "run the testing suite"), "- fact `cmd/test` = go test -race ./...\n")
-	block := l.MemBlock("/proj", "s5")
+	require.Empty(t, l.recallOwn(ctx, "/proj", "s3", "write a haiku about autumn"))
+	require.Contains(t, l.recallOwn(ctx, "/proj", "s4", "run the testing suite"), "- fact `cmd/test` = go test -race ./...\n")
+	block := l.MemBlock("/proj", "s5", false)
 	require.Contains(t, block, "`ship-site`")
-	got = l.MemRecall(ctx, "/proj", "s5", "ship the site to production")
+	got = l.recallOwn(ctx, "/proj", "s5", "ship the site to production")
 	require.Contains(t, got, "`ship-site/deploy-production`")
 	require.NotContains(t, got, "`ship-site`", "the block named it")
 
 	f.down.Store(true)
 	start := time.Now()
-	require.Empty(t, l.MemRecall(ctx, "/proj", "s6", "run the testing suite"))
+	require.Empty(t, l.recallOwn(ctx, "/proj", "s6", "run the testing suite"))
 	require.Less(t, time.Since(start), 2*time.Second)
-	require.Empty(t, NewLazy(ClientOptions{Options: Options{Dir: l.opts.Dir}}).MemRecall(ctx, "/proj", "s7", "run the testing suite"),
+	require.Empty(t, NewLazy(ClientOptions{Options: Options{Dir: l.opts.Dir}}).recallOwn(ctx, "/proj", "s7", "run the testing suite"),
 		"no server set")
 	f.down.Store(false)
-	require.Empty(t, l.MemRecall(ctx, "/elsewhere", "s8", "run the testing suite"))
+	require.Empty(t, l.recallOwn(ctx, "/elsewhere", "s8", "run the testing suite"))
 	_, err := os.Stat(memDir(l.opts.Dir, "/elsewhere"))
 	require.ErrorIs(t, err, os.ErrNotExist, "a project with no mem gets none made")
 	sent, _ := f.embedded("")
-	l.MemRecall(ctx, "/elsewhere", "s8", "run the testing suite")
+	l.recallOwn(ctx, "/elsewhere", "s8", "run the testing suite")
 	again, _ := f.embedded("")
 	require.Equal(t, sent, again, "nor is its prompt sent anywhere")
 }
@@ -430,7 +443,7 @@ func TestMemChanged(t *testing.T) {
 	dir := t.TempDir()
 	h := newTestHost(t, dir)
 	l := NewLazy(ClientOptions{Options: Options{Dir: dir}})
-	require.Empty(t, l.MemChanged("/proj", "s1", time.Time{}), "no mem")
+	require.Empty(t, l.MemChanged("/proj", "s1", time.Time{}, false), "no mem")
 	res, err := h.Run(context.Background(), RunRequest{Project: "/proj", Session: "s2", Name: MemVM, Code: `mem.Fact("cmd/test", "go test ./...")`})
 	require.NoError(t, err)
 	require.NoError(t, res.Err)
@@ -438,8 +451,8 @@ func TestMemChanged(t *testing.T) {
 	require.True(t, ok)
 	require.InDelta(t, testNow().Unix(), st.At, 60, "when mem changed, by the host's clock")
 
-	require.Contains(t, l.MemChanged("/proj", "s1", time.Unix(st.At-60, 0)), "`cmd/test` = go test ./...", "changed since")
-	require.Empty(t, l.MemChanged("/proj", "s1", time.Unix(st.At, 0)), "not since")
+	require.Contains(t, l.MemChanged("/proj", "s1", time.Unix(st.At-60, 0), false), "`cmd/test` = go test ./...", "changed since")
+	require.Empty(t, l.MemChanged("/proj", "s1", time.Unix(st.At, 0), false), "not since")
 }
 
 // /mem says whether mem finds by meaning too, and how much of it the
@@ -564,19 +577,19 @@ func TestMemRecallKeepsNothingStale(t *testing.T) {
 	mem(`mem.Fact("cmd/test", "go test -race ./...")`)
 	require.NoError(t, fillMemVectorsNow(ctx, dir, e))
 	l.show("s1", []string{"-"}) // shown nothing of mem yet, the block aside
-	require.Contains(t, l.MemRecall(ctx, "/proj", "s1", "run the testing suite"), "go test -race")
+	require.Contains(t, l.recallOwn(ctx, "/proj", "s1", "run the testing suite"), "go test -race")
 
 	mem(`mem.Fact("cmd/test", "make testing-check")`)
 	require.NoError(t, fillMemVectorsNow(ctx, dir, e))
 	l.show("s2", []string{"-"})
-	got := l.MemRecall(ctx, "/proj", "s2", "run the testing suite")
+	got := l.recallOwn(ctx, "/proj", "s2", "run the testing suite")
 	require.Contains(t, got, "make testing-check")
 	require.NotContains(t, got, "go test -race")
 
 	mem(`mem.Redact("testing-check")`)
 	require.NoError(t, fillMemVectorsNow(ctx, dir, e))
 	l.show("s3", []string{"-"})
-	require.NotContains(t, l.MemRecall(ctx, "/proj", "s3", "run the testing suite"), "testing-check")
+	require.NotContains(t, l.recallOwn(ctx, "/proj", "s3", "run the testing suite"), "testing-check")
 }
 
 // Recall's kept read is read again after any write to the vectors, even
@@ -595,13 +608,13 @@ func TestMemRecallSeesAFillThatKeepsTheCount(t *testing.T) {
 	// A recall before the fill: the new text has no vector yet, and the
 	// read is kept. It starts a fill, which is let finish.
 	l.show("s1", []string{"-"})
-	require.Empty(t, l.MemRecall(ctx, "/proj", "s1", "run the testing suite"))
+	require.Empty(t, l.recallOwn(ctx, "/proj", "s1", "run the testing suite"))
 	waitMemFills(t, dir)
 	require.NoError(t, fillMemVectorsNow(ctx, dir, e))
 	n, _ := memVectorCount(t, dir)
 	require.Equal(t, 1, n, "as many vectors as before: the new text's in, the old one's out")
 	l.show("s2", []string{"-"})
-	require.Contains(t, l.MemRecall(ctx, "/proj", "s2", "run the testing suite"), "make testing-check")
+	require.Contains(t, l.recallOwn(ctx, "/proj", "s2", "run the testing suite"), "make testing-check")
 }
 
 // A text the server refuses (too long for its batch, say) is sent again
@@ -635,4 +648,15 @@ func TestMemFillPassesOverARefusedText(t *testing.T) {
 	require.NoError(t, fillMemVectorsNow(context.Background(), dir, h.embed))
 	n, _ := memVectorCount(t, dir)
 	require.Equal(t, 2, n, "every row but the refused one")
+}
+
+// An embedding server that sends a request on to another is not followed there.
+func TestTheEmbedderFollowsNobody(t *testing.T) {
+	t.Parallel()
+	f := newFakeEmbedder(t)
+	on := httptest.NewServer(http.RedirectHandler(f.URL+"/v1/embeddings", http.StatusPermanentRedirect))
+	t.Cleanup(on.Close)
+	_, _, err := newMemEmbedder(on.URL).query(context.Background(), "the kettle")
+	require.Error(t, err)
+	require.Zero(t, f.answered.Load())
 }

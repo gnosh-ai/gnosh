@@ -1453,7 +1453,7 @@ func (m *Mem) Recall(words string) []Namable {
 	if words == "" {
 		panic("Recall needs words: mem.Recall(\"shared port\")")
 	}
-	names, kinds, _ := find(words, maxRecall*2)
+	names, kinds, _, _ := find(words, maxRecall*2)
 	promoted := map[string]bool{}
 	for i, k := range kinds {
 		if k == "thought" {

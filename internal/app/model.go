@@ -684,19 +684,25 @@ func (l *live) setupModels(ctx context.Context, pick func(models []string) (stri
 // before it is sent: it is prepared, and may name a slot (slotname.go). A
 // sub-agent's requests have their own (subslot.go).
 func (l *live) outgoing(_ context.Context, provider string, req *core.Request) {
-	l.prepare(provider, req)
+	l.prepare(l.log, provider, req)
 	l.nameSlot(provider, req)
 }
 
-// prepare readies a request, the session's own or a sub-agent's: for a
-// model that is not on the person's own machine or network, the words of
-// the messages from their other machines are withheld (unless the option
-// inboxToHostedModels lets them go); the conversation is made harmless;
-// and for the servers that take the thinking switch in a field of their
-// own, the switch is put there.
-func (l *live) prepare(provider string, req *core.Request) {
-	if l.cfg != nil && !l.cfg.Options.InboxToHostedModels.V && !l.cfg.ProviderLocal(provider) {
-		withholdInbox(req)
+// prepare readies a request, the session's own or a sub-agent's, of the
+// conversation log keeps: for a model that is not on the person's own machine
+// or network, the words of the messages from their other machines are
+// withheld, and what mem's search found outside the project (private.go),
+// unless the options inboxToHostedModels and memReads let them go; the
+// conversation is made harmless; and for the servers that take the thinking
+// switch in a field of their own, the switch is put there.
+func (l *live) prepare(log *sessionLog, provider string, req *core.Request) {
+	if l.cfg != nil && !l.cfg.ProviderLocal(provider) {
+		if !l.cfg.Options.InboxToHostedModels.V {
+			withholdInbox(req)
+		}
+		if !l.cfg.Options.ReadsHosted() {
+			log.withhold(req)
+		}
 	}
 	defuseRequest(req)
 	l.typeMu.Lock()

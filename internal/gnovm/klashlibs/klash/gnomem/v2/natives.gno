@@ -64,8 +64,10 @@ func pending() (kinds, names, fields, olds, news, bys []string, ats []int64)
 // ("item", "thought", "fact" or "rule"). how is "meaning" when it looked by
 // meaning as well as by the words, which it does when gnosh has an
 // embedding server; "words" when the server did not answer this search; ""
-// otherwise.
-func find(words string, max int) (names, kinds []string, how string)
+// otherwise. elsewhere is what it found outside this mem, where the user has
+// it look (their notes, other projects' mem), as Find shows it; "" for
+// nothing.
+func find(words string, max int) (names, kinds []string, how, elsewhere string)
 
 // holding is where the journal, and this call's Ops, ever held text or its
 // name form: names with their kinds, and whether statements of past inputs

@@ -18,6 +18,7 @@ import (
 const (
 	srcDigest    = "mem:digest"
 	srcRecall    = "mem:recall"
+	srcElsewhere = "mem:elsewhere"
 	srcMemLine   = "mem:line"
 	srcFrameLine = "mem:frame-line"
 	srcReminder  = "mem:reminder"
@@ -71,7 +72,8 @@ type reminderState struct {
 //   - the digest of mem, with the first prompt a session ever sends (a
 //     hidden one too: a /goal directive), and again with a typed prompt
 //     when mem was changed elsewhere since the session last spoke;
-//   - what mem recalls for the prompt, when an embedding server is set;
+//   - what mem recalls for the prompt, when an embedding server is set, and
+//     what its search finds elsewhere (reach.go);
 //   - the mem line, last on every prompt a person types in a session that
 //     has gnovm_run, naming after its words the person's earlier messages
 //     that are still open in mem;
@@ -122,7 +124,7 @@ func (j *join) promptLines(ctx context.Context, info agent.LineInfo) ([]agent.Pa
 	block := ""
 	switch {
 	case info.First:
-		block = j.vms.MemBlock(j.project, j.id)
+		block = j.vms.MemBlock(j.project, j.id, j.wide())
 	case typed:
 		if since, ok := j.newestMessage(); ok {
 			// What the check of the asks closed after the session last
@@ -132,7 +134,7 @@ func (j *join) promptLines(ctx context.Context, info agent.LineInfo) ([]agent.Pa
 				since = j.asks.wrote
 			}
 			j.mu.Unlock()
-			block = j.vms.MemChanged(j.project, j.id, since)
+			block = j.vms.MemChanged(j.project, j.id, since, j.wide())
 		}
 	}
 	if block != "" {
@@ -154,8 +156,12 @@ func (j *join) promptLines(ctx context.Context, info agent.LineInfo) ([]agent.Pa
 		j.tell(agent.LevelWarning, "mem", j.vms.MemNotice(j.project))
 	}
 
-	if recall := j.vms.MemRecall(ctx, j.project, j.id, info.Prompt.Text); recall != "" {
+	recall, elsewhere := j.vms.MemRecall(ctx, j.project, j.id, info.Prompt.Text, j.wide())
+	if recall != "" {
 		parts = append(parts, agent.Part{Source: srcRecall, Text: recall})
+	}
+	if elsewhere != "" {
+		parts = append(parts, agent.Part{Source: srcElsewhere, Text: elsewhere})
 	}
 	if !j.run || j.planMode() {
 		// Plan mode, and a session without the tool: the digest and what
@@ -396,7 +402,7 @@ func remindLines(list []gnovmtools.TaskLine, stack []transcript.Frame) []gnovmto
 // what the session is handed after the summary.
 func (j *join) afterSummary(context.Context, agent.SummaryInfo) ([]agent.Part, error) {
 	j.vms.MemSummarized(j.id)
-	if block := j.vms.MemBlock(j.project, j.id); block != "" {
+	if block := j.vms.MemBlock(j.project, j.id, j.wide()); block != "" {
 		return []agent.Part{{Source: srcDigest, Text: block}}, nil
 	}
 	return nil, nil

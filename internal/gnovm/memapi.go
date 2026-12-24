@@ -179,7 +179,7 @@ func memHelp(call string) string {
 
 // memHelpText is mem.Help()'s list of the calls to know.
 const memHelpText = `mem is your memory, kept by gnosh for this project. The calls to know:
-  mem.Todo("make the port configurable", "add a --port flag", "document it").Push()  plan a task with its todos, in order, and step into it
+  mem.Todo("make the port configurable", "add a --port flag", "document it", "review it against what was asked").Push()  plan a task with its todos, in order, and step into it
   mem.Next()  step into the next todo; from the top, the first open one, in the order made
   mem.Pop("what came of it")  close the todo you are in, done, with its result
   mem.Leave("why")  step out of the todo you are in and leave it open

@@ -86,6 +86,7 @@ func (l *live) buildTools() error {
 		PersonSandboxed:     l.cfg.Sandbox.Scrubbed && runtime.GOOS == "linux",
 		ScriptCaps:          l.scriptCaps(),
 		EnvFile:             l.envFile(),
+		With:                l.withPush,
 		SpoolDir:            l.spoolDir(),
 		Now:                 l.p.now,
 		DefaultTimeout:      limits.BashDefaultTimeout.V,

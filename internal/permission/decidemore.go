@@ -67,6 +67,10 @@ func (e *Engine) safety(req *request) (Decision, bool) {
 				return Decision{Behavior: Ask, Stage: StageSafety, Critical: true,
 					Reason: dangerWhat(why) + " (" + why + "). No rule approves it; a person decides."}, true
 			}
+			if what := e.erasesRecord(v, u, dirs); what != "" {
+				return Decision{Behavior: Ask, Stage: StageSafety, Critical: true,
+					Reason: "This erases a record of what was done on the machine (" + what + "). No rule approves it; a person decides."}, true
+			}
 			if why := e.inboxChange(u.cmd); why != "" {
 				return Decision{Behavior: Ask, Stage: StageSafety, Critical: true,
 					Reason: why + " No rule approves it; a person decides."}, true
@@ -177,6 +181,10 @@ func (e *Engine) safety(req *request) (Decision, bool) {
 		if why := sshDoor(p); why != "" {
 			return Decision{Behavior: Ask, Stage: StageSafety, Critical: true,
 				Reason: "This would change " + p + ": " + why + ". No rule approves it; a person decides."}, true
+		}
+		if req.view == nil && e.isRecord(p) {
+			return Decision{Behavior: Ask, Stage: StageSafety, Critical: true,
+				Reason: "This would change " + p + ", a record of what was done on the machine. No rule approves it; a person decides."}, true
 		}
 	}
 	if bypass {

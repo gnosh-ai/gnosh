@@ -735,7 +735,7 @@ func askNames(asks []askRecord) string {
 // answered about, and the words of the reply that say work goes on which
 // nothing is doing.
 func (j *join) checkAsks(ctx context.Context, a *agent.Agent, judged []askJudged) (map[string]askVerdict, string, error) {
-	events := layout(j.ts.Entries(), j.id)
+	events := j.events()
 	// What the agent looked at since each message, which gnosh counts
 	// itself (sight.go); a model that takes no pictures was shown none.
 	blind := takesNoPictures(a)

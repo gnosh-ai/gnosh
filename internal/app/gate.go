@@ -179,8 +179,12 @@ func (g *gate) Check(ctx context.Context, req agent.GateRequest) (dec agent.Deci
 	// machine (left blank, or named "local") as the call for this machine
 	// that it is, and any other as a command on another machine, which
 	// always asks.
-	d := l.reach(req.AgentID, cwd, call, action, l.engine.DecideFor(req.AgentID, cwd, call.Name, call, action))
+	d, private := l.judge(req.AgentID, cwd, call, action)
+	defer func() { dec.Private = dec.Allow && private }()
 	d = l.resumeAsStart(ctx, req.AgentID, cwd, call, d).WithHook(verdict, hookReason)
+	if cannot == nil {
+		d = l.askOfPush(cwd, call, action, d)
+	}
 	// 2b. Above the mode: what holds every change to the person's own yes,
 	// the inbox hold (Contribution.Holds), and work begun under it, which
 	// carries it (hold.go). A call that only looks runs as the mode lets
@@ -237,7 +241,7 @@ func (g *gate) Check(ctx context.Context, req agent.GateRequest) (dec agent.Deci
 			// (No ExitPlanMode is offered to present a plan with.)
 			why = strings.Replace(why, permission.PresentPlan, planInAnswer, 1)
 		}
-		return agent.Decision{Reason: "This call did not run. " + why + " Do the work another way if there is one, or say what you could not do."}, nil
+		return agent.Decision{Reason: "This call did not run. " + why + " Do what you can without it, and say what you could not do."}, nil
 	}
 
 	// 3. Somebody has to say yes.
@@ -397,7 +401,8 @@ func (l *live) holds() string {
 //     the tool's own answer stands.)
 //
 // Nothing here makes an answer milder than the engine's own.
-func (l *live) reach(who, cwd string, call core.ToolCall, action core.Action, own permission.Decision) permission.Decision {
+// (layer is DecideWithout's.)
+func (l *live) reach(layer, who, cwd string, call core.ToolCall, action core.Action, own permission.Decision) permission.Decision {
 	if own.Behavior == permission.Deny || !l.featureTool(call.Name) {
 		return own
 	}
@@ -428,7 +433,7 @@ func (l *live) reach(who, cwd string, call core.ToolCall, action core.Action, ow
 		}
 		input := json.RawMessage(`{"command":` + string(quoted) + `,"host":` + string(host) + `}`)
 		own = stricter(own, call.Name+" runs a command on another machine for this call, which is judged as that command is.",
-			l.engine.DecideFor(who, cwd, shelltool.BashName,
+			l.engine.DecideWithout(layer, who, cwd, shelltool.BashName,
 				core.ToolCall{ID: call.ID, Name: shelltool.BashName, Input: input},
 				core.Action{Kind: core.ActionExecute, Command: action.Command, Summary: action.Summary}))
 	case core.ActionRead:
@@ -441,7 +446,7 @@ func (l *live) reach(who, cwd string, call core.ToolCall, action core.Action, ow
 			if err != nil {
 				continue
 			}
-			d := l.engine.DecideFor(who, cwd, read,
+			d := l.engine.DecideWithout(layer, who, cwd, read,
 				core.ToolCall{ID: call.ID, Name: read, Input: json.RawMessage(`{"file_path":` + string(quoted) + `}`)},
 				core.Action{Kind: core.ActionRead, Paths: []string{path}, Summary: action.Summary})
 			if d.Stage == permission.StageTool {
@@ -586,10 +591,10 @@ func (l *live) unattended(d permission.Decision) string {
 	why := strings.TrimSuffix(d.Reason, ".")
 	if l.cfg.Permissions.DenyInsteadOfPrompting.V {
 		return "This call did not run: it needs approval, and the user's settings refuse what would ask instead of asking (permissions.denyInsteadOfPrompting) (" + why +
-			"). Do the work another way if there is one, or say what you could not do. Do not send this call again."
+			"). Do what you can without it, and say what you could not do. Do not send this call again."
 	}
 	text := "This call did not run: it needs a person's approval, and nobody is here to give it (" + why +
-		"). Do the work another way if there is one, or say what you could not do."
+		"). Do what you can without it, and say what you could not do."
 	if l.inv.PermissionPrompts == "none" {
 		text += " Nobody answers permission questions in this run: do not send this call again."
 	}

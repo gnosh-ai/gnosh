@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/url"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/gnosh-ai/gnosh/internal/core"
@@ -196,14 +197,22 @@ func (e *Engine) DecideAt(dir, tool string, call core.ToolCall, action core.Acti
 // layers kept to another sub-agent (Layer.Agent: a forked skill another
 // sub-agent runs) play no part.
 func (e *Engine) DecideFor(agent, dir, tool string, call core.ToolCall, action core.Action) Decision {
+	return e.DecideWithout("", agent, dir, tool, call, action)
+}
+
+// DecideWithout is DecideFor as it would be without the layers of that name
+// ("" leaves none out): a call that DecideFor allows and this does not runs
+// only because of them.
+func (e *Engine) DecideWithout(layerName, agent, dir, tool string, call core.ToolCall, action core.Action) Decision {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
-	v := e.forAgent(agent)
-	if !strings.HasPrefix(dir, "/") {
-		return v.decideLocked(tool, call, action)
+	at := *e.forAgent(agent)
+	if layerName != "" {
+		at.layers = slices.DeleteFunc(slices.Clone(at.layers), func(ly *layer) bool { return ly.Name == layerName })
 	}
-	at := *v
-	at.cur = path.Clean(dir)
+	if strings.HasPrefix(dir, "/") {
+		at.cur = path.Clean(dir)
+	}
 	return at.decideLocked(tool, call, action)
 }
 

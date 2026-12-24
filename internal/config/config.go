@@ -550,6 +550,9 @@ type Switches struct {
 	SafeMode Value[bool]
 	// DebugPage serves a debugging page on loopback.
 	DebugPage Value[bool]
+	// PushLook looks at what the model's commands push (internal/pushlook).
+	// It is on, and off by GNOSH_PUSH_LOOK alone.
+	PushLook Value[bool]
 }
 
 // ContextFiles says which instruction files the model is given, as data

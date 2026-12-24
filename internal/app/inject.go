@@ -118,7 +118,7 @@ func (l *live) injectOne(env *core.ToolEnv, command string, run bool) (string, e
 			return "", refused(why)
 		}
 	}
-	if d := l.reach(who, cwd, call, action, l.engine.DecideFor(who, cwd, call.Name, call, action)); d.Behavior != permission.Allow {
+	if d := l.askOfPush(cwd, call, action, l.judgeUnmarked(who, cwd, call, action)); d.Behavior != permission.Allow {
 		return "", refused(firstOf(strings.TrimRight(d.Reason, "."), "no rule lets it run") + ". A skill's commands never ask: its allowed-tools can let them run")
 	}
 	if !run {
@@ -157,7 +157,13 @@ func (l *live) runInjected(command, dir string) (string, int, error) {
 	// (BASH_ENV, SHELLOPTS, PS4, exported functions) is left out. Appended
 	// to the whole environment, a taken-away variable stayed (the config
 	// review of 2026-11-19).
-	cmd.Env = l.p.childEnv(shelltool.CommandEnv(l.p.o.Environ, dir, l.cfg.CommandEnv()))
+	first, with := l.withPush(command)
+	cmd.Env = l.p.childEnv(shelltool.CommandEnv(l.p.o.Environ, dir, append(l.cfg.CommandEnv(), with...)))
+	for i, kv := range cmd.Env {
+		if path, ok := strings.CutPrefix(kv, "PATH="); ok && first != "" {
+			cmd.Env[i] = "PATH=" + first + ":" + path
+		}
+	}
 	cmd.WaitDelay = 2 * time.Second
 	groupOf(cmd)
 	out := &injectOut{stop: cancel}

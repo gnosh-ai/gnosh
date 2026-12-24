@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -170,7 +171,7 @@ func TestAHostedFallbackWaitsForTheYes(t *testing.T) {
 	if err := l.inboxFallback("home/x", agent.Model{Local: true}); err != nil {
 		t.Errorf("a local fallback: %v", err)
 	}
-	l.inboxYes.Store(true)
+	l.letGo(false, []string{heldInbox})
 	if err := l.inboxFallback("cloud/x", agent.Model{}); err != nil {
 		t.Errorf("a hosted fallback after the person's yes: %v", err)
 	}
@@ -225,4 +226,42 @@ func TestHostedSecretsFollowTheModel(t *testing.T) {
 	}
 	s.typeLine("/exit")
 	s.exit()
+}
+
+// Nor does a sub-agent with a hosted model of its own read them, in a session
+// on the person's.
+func TestHostedSecretsAreClosedToAHostedSubAgent(t *testing.T) {
+	w := apptest.NewWorld(t)
+	w.Settings(`{"providers": {"cloud": {"type": "llamacpp", "baseUrl": "` + strings.Replace(w.Model.URL, "127.0.0.1", "0.0.0.0", 1) + `"}}}`)
+	var file string
+	o := testOptions(w, "-p", "have it read")
+	o.Features = append(o.Features, Feature{Name: "held", HostedSecrets: func(d Dirs) []string {
+		file = w.Write(filepath.Join(d.Session, "held", "copy.txt"), "HELD-SECRET\n")
+		return []string{filepath.Dir(file)}
+	}})
+	var mu sync.Mutex
+	n := 0
+	w.Model.Respond(func(int, apptest.Request) *apptest.Reply {
+		mu.Lock()
+		defer mu.Unlock()
+		n++
+		switch n {
+		case 1:
+			return &apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Agent", Args: `{"description": "read", "prompt": "Read it.", "model": "cloud/test-model"}`}}}
+		case 2:
+			return &apptest.Reply{Calls: []apptest.Call{{ID: "c2", Name: "Read", Args: `{"file_path": "` + file + `"}`}}}
+		}
+		return &apptest.Reply{Text: "Done."}
+	})
+	runWith(t, context.Background(), o).wantCode(t, 0)
+	refused := false
+	for _, r := range w.Model.Requests() {
+		if strings.Contains(string(r.Body), "HELD-SECRET") {
+			t.Errorf("the sub-agent read the file:\n%s", r.Body)
+		}
+		refused = refused || strings.Contains(string(r.Body), "of a sub-agent's refuses this")
+	}
+	if !refused {
+		t.Error("the sub-agent was not refused the file")
+	}
 }

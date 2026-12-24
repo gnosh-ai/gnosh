@@ -151,10 +151,14 @@ type live struct {
 	// /model one switch at a time.
 	modelMu  sync.Mutex
 	switchMu sync.Mutex
-	// inboxYes is the person's yes, once a session, to its conversation,
-	// which was told messages from their other machines, going on with a
-	// hosted model (inboxgate.go).
-	inboxYes atomic.Bool
+	// letGone holds what the person let go to a hosted model when asked, each
+	// once a session (inboxgate.go).
+	letGone sync.Map
+	// notesOpen is that a rule lets the folders of notes mem's search reads be
+	// read without a question (private.go); it is set as the session starts.
+	notesOpen bool
+	// subShown notes, once, that a sub-agent was shown something private.
+	subShown sync.Once
 	// hostedSecrets are the features' files a hosted model may not read
 	// (Feature.HostedSecrets), held while a model of the session is hosted.
 	hostedSecrets []string
@@ -659,15 +663,17 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 	if err := l.agentModel(ctx); err != nil {
 		return l, err
 	}
+	l.log = newSessionLog(l.ts, l.texts)
 	// A conversation that was told messages from the person's other
-	// machines starts on a hosted model only on their yes (inboxgate.go).
+	// machines, or shown the person's notes, starts on a hosted model only on
+	// their yes (inboxgate.go).
 	if err := l.inboxGateAtStart(front); err != nil {
 		return l, err
 	}
 	l.holdHostedSecrets()
+	l.letNotesBeRead()
 
 	// The log, and the agent.
-	l.log = newSessionLog(l.ts, l.texts)
 	l.log.cwd = l.cwd
 	l.log.startedWith = "gnosh " + p.o.BuildID
 	if name := l.agentName(); name != "" && name != l.storedAgent() {
@@ -1172,6 +1178,7 @@ func (l *live) sessionFacts() *Session {
 		Status:      l.setStatus,
 		Mode:        func() string { return string(l.engine.Mode()) },
 		Held:        func() string { return l.holdFor("") },
+		Hosted:      l.hosted,
 		HoldAccount: l.holdAccount,
 		Getenv:      l.p.getenv,
 		Now:         l.p.now,

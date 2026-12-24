@@ -55,6 +55,11 @@ type Options struct {
 	// CLAUDE_ENV_FILE). Empty means none.
 	EnvFile string
 
+	// With, when set, says what each of the model's commands on this machine is
+	// run with besides: a folder that goes first on its PATH, whatever EnvFile
+	// makes of that, and variables laid over Env. Both may be empty.
+	With func(command string) (first string, env []string)
+
 	// Sandbox, when not nil, runs this machine's commands inside the
 	// operating system's sandbox (internal/sandbox), but those it says run
 	// outside it.

@@ -361,6 +361,7 @@ var ownEnv = []envVar{
 	{"GNOSH_DATA_DIR", "reads", "the directory to use in place of the user's state directory", fromPlain + ", after GNOSH_CONFIG_DIR"},
 	{"GNOSH_SAFE_MODE", "reads", "the same as --safe-mode", fromClaudeCode + ": CLAUDE_CODE_SAFE_MODE"},
 	{"GNOSH_DEBUG_PAGE", "reads", "serve a debugging page on loopback", fromPlain},
+	{"GNOSH_PUSH_LOOK", "reads", "off: what the model's commands push is not looked at", fromPlain},
 	// What gnosh sets for the commands and hooks it starts. A gnosh started
 	// from inside one of those inherits them. A hook's variables are named
 	// for the fields of Claude Code's hook input, in upper case behind

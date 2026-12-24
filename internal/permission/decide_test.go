@@ -797,3 +797,37 @@ func TestLayerKeptToOneAgent(t *testing.T) {
 	want("sub-1", "touch sub.txt", Ask)
 	want("sub-1", "touch all.txt", Allow)
 }
+
+// DecideWithout is the answer as it would be without the layers of a name:
+// what a call needs them for is told by the two together, and what allows it
+// besides counts.
+func TestDecideWithoutALayer(t *testing.T) {
+	e := engine(t, ModeDefault, rules{allow: []string{"Read(//own/**)"}})
+	for _, ly := range []Layer{
+		{Scope: ScopeSession, Name: "notes", Allow: []string{"Read(//notes/**)", "Read(//own/**)"}},
+		{Scope: ScopeSession, Name: "other", Allow: []string{"Read(//other/**)"}},
+	} {
+		if err := e.AddLayer(ly); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(without, path string) Behavior {
+		return e.DecideWithout(without, "", "", "Read", core.ToolCall{Name: "Read", Input: input("file_path", path)}, core.Action{Kind: core.ActionRead, Paths: []string{path}}).Behavior
+	}
+	for _, c := range []struct {
+		path        string
+		with, alone Behavior
+	}{
+		{"/notes/tea.md", Allow, Ask}, {"/own/tea.md", Allow, Allow}, {"/other/tea.md", Allow, Allow}, {"/none/tea.md", Ask, Ask},
+	} {
+		if got := read("", c.path); got != c.with {
+			t.Errorf("%s: %s, want %s", c.path, got, c.with)
+		}
+		if got := read("notes", c.path); got != c.alone {
+			t.Errorf("%s without the notes: %s, want %s", c.path, got, c.alone)
+		}
+	}
+	if got := read("", "/notes/tea.md"); got != Allow {
+		t.Errorf("the layer was lost by the asking: %s", got)
+	}
+}

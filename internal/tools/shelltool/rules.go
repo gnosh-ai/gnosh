@@ -105,32 +105,10 @@ var (
 )
 
 // programOf returns the program a command runs, as it was written but
-// without its quotes: the first word that is not a variable setting, a
-// keyword of the shell, or a wrapper with its options. It returns "" when
-// there is none, and for a command that only looks a program up
-// (command -v).
+// without its quotes, or "" when there is none.
 func programOf(text string) string {
-	words := shellWords(text)
-	for len(words) > 0 {
-		w := words[0]
-		switch {
-		case isAssignment(w):
-			words = words[1:]
-		case !w.quoted && slices.Contains(keywords, w.text):
-			words = words[1:]
-		case slices.Contains(wrappers, path.Base(w.text)):
-			words = words[1:]
-			if path.Base(w.text) == "command" && len(words) > 0 && (words[0].text == "-v" || words[0].text == "-V") {
-				return ""
-			}
-			// Its own options, the variables env sets, and a number such
-			// as the time timeout is given.
-			for len(words) > 0 && (strings.HasPrefix(words[0].text, "-") || isAssignment(words[0]) || isAmount(words[0].text)) {
-				words = words[1:]
-			}
-		default:
-			return w.text
-		}
+	if words := commandWords(text); len(words) > 0 {
+		return words[0]
 	}
 	return ""
 }
@@ -523,8 +501,10 @@ func buildsHere(command string) string {
 }
 
 // commandWords returns the words of a command from its program on, without
-// their quotes: after the variable settings, the shell's keywords and the
-// wrappers with their options that stand before it (programOf).
+// their quotes: from the first word that is not a variable setting, a
+// keyword of the shell, or a wrapper with its options. It returns nil when
+// there is none, and for a command that only looks a program up
+// (command -v).
 func commandWords(text string) []string {
 	words := shellWords(text)
 	for len(words) > 0 {
@@ -539,15 +519,13 @@ func commandWords(text string) []string {
 			if path.Base(w.text) == "command" && len(words) > 0 && (words[0].text == "-v" || words[0].text == "-V") {
 				return nil
 			}
+			// Its own options, the variables env sets, and a number such
+			// as the time timeout is given.
 			for len(words) > 0 && (strings.HasPrefix(words[0].text, "-") || isAssignment(words[0]) || isAmount(words[0].text)) {
 				words = words[1:]
 			}
 		default:
-			out := make([]string, len(words))
-			for i, w := range words {
-				out[i] = w.text
-			}
-			return out
+			return texts(words)
 		}
 	}
 	return nil

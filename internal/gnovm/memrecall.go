@@ -10,9 +10,12 @@
 package gnovm
 
 import (
+	"cmp"
 	"context"
 	"regexp"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -31,13 +34,29 @@ const (
 )
 
 // MemBlock is what session is told of project's mem as it starts, and
-// again after each summary: the <mem> block (MemBlock). What it names is
-// not recalled to the session until its next summary.
-func (l *Lazy) MemBlock(project, session string) string {
+// again after each summary: the <mem> block (MemBlock), and, when wide, that
+// mem's search reads elsewhere too (memReach). What it names is not recalled
+// to the session until its next summary.
+func (l *Lazy) MemBlock(project, session string, wide bool) string {
 	block := MemBlock(l.opts.Dir, project)
 	l.show(session, memNamesIn(block))
 	fillMemVectors(memDir(l.opts.Dir, project), newMemEmbedder(l.opts.Embeddings))
+	keepMemPlace(l.opts.Dir, project)
+	if far := l.reach(project, wide); far != nil {
+		far.warmSoon()
+		block = strings.TrimSuffix(cmp.Or(block, "<mem>\n</mem>"), "</mem>") +
+			"`mem.Find(\"words\")` also searches, and never changes, " + far.what() + ".\n</mem>"
+	}
 	return block
+}
+
+// reach is what the search of project's mem reads besides it, for a session
+// that may be shown that (wide); nil for nothing.
+func (l *Lazy) reach(project string, wide bool) *memReach {
+	if !wide {
+		return nil
+	}
+	return newMemReach(l.opts.Options, project)
 }
 
 // MemChanged is the <mem> block for session, resumed, when mem changed
@@ -46,12 +65,12 @@ func (l *Lazy) MemBlock(project, session string) string {
 // since. Both are whole seconds, so a change in the very second the turn
 // ended is not seen. "" when mem has not changed since, or holds nothing
 // to tell.
-func (l *Lazy) MemChanged(project, session string, since time.Time) string {
+func (l *Lazy) MemChanged(project, session string, since time.Time, wide bool) string {
 	st, ok := readMemStatus(memDir(l.opts.Dir, project))
 	if !ok || st.At <= since.Unix() {
 		return ""
 	}
-	return l.MemBlock(project, session)
+	return l.MemBlock(project, session, wide)
 }
 
 // MemSummarized is told that session was summarized: what it was shown
@@ -65,29 +84,48 @@ func (l *Lazy) MemSummarized(session string) {
 // MemRecall is what project's mem holds close in meaning to prompt, which
 // the user typed in session: a <mem> block of at most memRecalls items or
 // facts, in about memRecallMax bytes, that the session was not shown since
-// its last summary. It is "" when there are none, when no embedding server
-// is set, or when the server or mem's lock takes longer than memEmbedWait.
-func (l *Lazy) MemRecall(ctx context.Context, project, session, prompt string) string {
+// its last summary. When wide, what is elsewhere (memReach) shares that room,
+// a row of it counting as memFarMargin less close and having to stand out
+// from the rest there (memFarStands), and far is its own block.
+// Each is "" when there is none of it, when no embedding server is set, or
+// when the server or mem's lock takes longer than memEmbedWait.
+func (l *Lazy) MemRecall(ctx context.Context, project, session, prompt string, wide bool) (own, far string) {
 	e := newMemEmbedder(l.opts.Embeddings)
 	if e == nil || strings.TrimSpace(prompt) == "" {
-		return ""
+		return "", ""
 	}
 	ctx, cancel := context.WithTimeout(ctx, memEmbedWait)
 	defer cancel()
+	// What is elsewhere is read while the server works on the prompt: a
+	// folder that is slow to answer takes nothing from the project's own.
+	reach := l.reach(project, wide)
+	var places []farPlace
+	var reading sync.WaitGroup
+	if reach != nil {
+		reading.Go(func() { places = reach.places(ctx) })
+	}
 	dir := memDir(l.opts.Dir, project)
 	s, ok, err := keptMemSnapshot(ctx, dir)
 	if err != nil || !ok {
-		return ""
+		s = memSnapshot{}
 	}
-	if s.lacksVectors() {
+	if len(s.vecs) == 0 && reach == nil {
+		if s.lacksVectors("") {
+			fillMemVectors(dir, e)
+		}
+		return "", ""
+	}
+	var q memQueryVecs
+	q.vecs, q.model, err = e.query(ctx, prompt)
+	reading.Wait()
+	if s.lacksVectors(e.model()) {
 		fillMemVectors(dir, e)
 	}
-	if len(s.vecs) == 0 {
-		return ""
+	if reach != nil {
+		reach.warmSoon()
 	}
-	qs, model, err := e.query(ctx, prompt)
 	if err != nil {
-		return ""
+		return "", ""
 	}
 	// A session this process has told nothing yet is given the <mem> block
 	// with its first prompt, after this, or was given it as it started:
@@ -95,34 +133,52 @@ func (l *Lazy) MemRecall(ctx context.Context, project, session, prompt string) s
 	if !l.hasShown(session) {
 		l.show(session, memNamesIn(MemBlock(l.opts.Dir, project)))
 	}
+	told := map[string]bool{} // the texts of its own rows the session was shown
+	for _, r := range s.rows {
+		told[r.title] = told[r.title] || l.wasShown(session, r.name)
+	}
+	near := s.nearest(q.vecs, q.model, memRecallScore, "item", "thought", "fact")
+	near = slices.DeleteFunc(near, func(r memScored) bool { return l.wasShown(session, r.name) })
+	others := nearFar(places, q, memRecallScore+memFarMargin, true, func(r farRow) bool { return told[r.title] || l.wasShown(session, r.key()) })
 	var b strings.Builder
 	var names []string
-	for _, r := range s.nearest(qs, model, memRecallScore, "item", "thought", "fact") {
-		if len(names) == memRecalls {
-			break
-		}
-		if l.wasShown(session, r.name) {
+	var rows []farRow
+	for size := 0; len(names) < memRecalls && len(near)+len(others) > 0; {
+		if len(others) == 0 || len(near) > 0 && near[0].score >= others[0].score-memFarMargin {
+			line := memRecallLine(near[0].memRow)
+			if size += len(line); size > memRecallMax {
+				break
+			}
+			b.WriteString(line)
+			names = append(names, near[0].name)
+			others = slices.DeleteFunc(others, func(r farRow) bool { return r.title == near[0].title })
+			near = near[1:]
 			continue
 		}
-		line := memRecallLine(r.memRow)
-		if b.Len()+len(line) > memRecallMax {
-			break
+		// One that does not fit, behind a long path, leaves its room to the
+		// next.
+		if line := others[0].line(); size+len(line) <= memRecallMax {
+			size += len(line)
+			rows, names = append(rows, others[0]), append(names, others[0].key())
 		}
-		b.WriteString(line)
-		names = append(names, r.name)
-	}
-	if len(names) == 0 {
-		return ""
+		others = others[1:]
 	}
 	l.show(session, names)
-	return "<mem>\nFrom your memory (mem), what may bear on what the user just wrote, found by meaning; `mem.Show(\"name\")` shows one in full:\n" + b.String() + "</mem>"
+	if b.Len() > 0 {
+		own = "<mem>\nFrom your memory (mem), what may bear on what the user just wrote, found by meaning; `mem.Show(\"name\")` shows one in full:\n" + b.String() + "</mem>"
+	}
+	if len(rows) > 0 {
+		far = "<mem>\n" + farBlock(rows) + "</mem>"
+	}
+	return own, far
 }
 
-// memRecallLine is how recall shows a row: a fact with its text; an item
-// marked as mem marks it, with its title and, once closed, its result.
+// memRecallLine is how recall shows a row: a fact or a rule with its text;
+// an item marked as mem marks it, with its title and, once closed, its
+// result.
 func memRecallLine(r memRow) string {
-	if r.kind == "fact" {
-		return "- fact `" + r.name + "` = " + memEscape(memLine(r.title, 200)) + "\n"
+	if r.kind == "fact" || r.kind == "rule" {
+		return "- " + r.kind + " `" + r.name + "` = " + memEscape(memLine(r.title, 200)) + "\n"
 	}
 	mark := "[-]"
 	switch r.status {

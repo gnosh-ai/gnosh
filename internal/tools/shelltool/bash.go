@@ -258,6 +258,12 @@ func (m *Manager) finishedResult(j *job, a bashArgs, env *core.ToolEnv, person b
 	case e.code != 0:
 		notes = append(notes, fmt.Sprintf("exit code %d", e.code))
 	}
+	switch {
+	case e.hidden != "" && e.reason == endExited && e.code == 0:
+		notes = append(notes, "the pipe hides a failure: "+e.hidden+"; exit code 0 is only that of its last stage")
+	case e.hidden != "" && e.reason == endExited:
+		notes = append(notes, "before that, in its pipe, "+e.hidden)
+	}
 	if !person {
 		notes = append(notes, m.hints(a, e, body, own && !far.unsure && e.reaped && e.sig == 0)...)
 		if n := m.sandboxHint(a, e, body); n != "" {

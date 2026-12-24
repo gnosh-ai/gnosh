@@ -919,7 +919,7 @@ func (s *source) options(f jfield) {
 					}
 				}
 				value, at := it.str, s.at(it.line)
-				if def.kind == oPathList {
+				if def.kind == oPathList && !slices.Contains(def.words, value) {
 					base := s.baseDir
 					if def.fromCwd {
 						base = s.cwd

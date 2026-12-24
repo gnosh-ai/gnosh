@@ -75,14 +75,10 @@ type join struct {
 // sub-agent the session starts, with the sub-agent's own facts.
 func (p *process) session(ctx context.Context, s *app.Session) (*app.Contribution, error) {
 	dir := DataDir(s.Dirs.State)
-	embeddings := ""
-	if s.Config != nil {
-		embeddings = s.Config.Options.MemEmbeddingsURL.V
-	}
 	j := &join{
 		p:        p,
 		s:        s,
-		vms:      p.client(dir, embeddings),
+		vms:      p.client(dir, s.Config),
 		dir:      dir,
 		project:  s.Dirs.ProjectRoot,
 		id:       s.ID,
@@ -180,6 +176,7 @@ func (j *join) tools() []core.Tool {
 		OnMemList:   j.onMemList,
 		OnMemErased: j.onMemErased,
 		OnMemRules:  j.onMemRules,
+		MemWide:     func(context.Context, string) bool { return j.wide() },
 	})
 	tools, run := j.given(set)
 	j.run = run

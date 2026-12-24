@@ -168,7 +168,7 @@ func (s *subSlots) ended(id string) {
 // sub-agent's own in place of one of the session's.
 func (l *live) subOutgoing(sub *subSession) func(context.Context, string, *core.Request) {
 	return func(ctx context.Context, provider string, req *core.Request) {
-		l.prepare(provider, req)
+		l.prepare(sub.log, provider, req)
 		l.nameSubSlot(ctx, sub, provider, req)
 	}
 }

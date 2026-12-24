@@ -1110,6 +1110,56 @@ From your memory (mem), what may bear on what the user just wrote, found by mean
 - Nothing when no server is set, when it is down, or when it or mem's lock
   takes longer than the deadline.
 
+**What else the search reads.** `memReads`, a list in the user's own
+`gnosh.json` (never a project's; default none), names folders of Markdown
+notes and, with the word `projects`, the mem of every other project on this
+machine (`spec/DECISIONS.md` item 496). They are read, never written.
+
+- *A folder:* its `.md` files and those of the folders below, but hidden
+  ones, and not `MEMORY.md`, an index of the others. A row is a paragraph, or
+  an entry of a list, with its heading before it, and a note's
+  `description`; a paragraph that is links alone, or holds a secret, is none.
+  The files are looked through again once that is ten seconds old. Only the
+  vectors are kept, under `<data>/gnosh/gnovm/.notes/`; until they are made,
+  in the background, a note is found by its words.
+- *Another project:* its rules, facts, todos and thoughts, named with its
+  folder, which is kept beside its mem in the file `project`. One whose
+  folder is gone is passed over.
+- *With a prompt,* what is found there shares recall's five lines and 1,000
+  bytes, each once a session and one paragraph of a note at a time. A row
+  must be 0.05 closer than recall asks of the project's own, and as much
+  closer than one of those to come before it; and once there are 200 rows,
+  0.32 above the average of them all, for one part of the prompt: a long
+  prompt is rather close to everything. It is a block of its own [K]:
+
+```
+<mem>
+From outside this project's mem, read-only: it may be old, or hold only where it was learned. Read a note's file for the whole of it. `gnosh mem --cwd DIR show NAME` shows another project's in full.
+- note /home/u/notes/sites.md (2026-10-02): Deploy: ship the site from the build machine
+- in /home/u/other: rule `ship/ask` = deploy to production only after a yes
+</mem>
+```
+
+- *`mem.Find`* gives five of them after mem's own answer: those holding all
+  the words, then those close in meaning.
+- *Never to a hosted model,* unless the list says `hosted` too. They are
+  shown while every model that is sent what the session reads is on the
+  person's own machine or network: for a sub-agent, its own and those it
+  works for. Reads and read-only commands then open the folders without a
+  question. Whatever shows some is marked in the session's file, and is
+  withheld from every request to a hosted model the conversation comes to
+  later (`/model`, a resume, a fork, a sub-agent). What a model wrote of it
+  cannot be told apart, so the person is asked first, once a session: before
+  the conversation goes to a hosted model, and before a hosted sub-agent is
+  given a task by it. A run nobody attends is refused.
+- *The embedding server* is sent them only when it is on the person's own
+  machine or network and named in their own settings, or the list says
+  `hosted`.
+- *They stay where they are:* an agent's input that would copy what Find
+  showed of them into this mem as it stands keeps nothing.
+- *It is said:* the block a session starts with names what else `mem.Find`
+  searches, and `/mem` how many notes and projects that is.
+
 Not built: recall by words alone when there is no embedder.
 
 Jae's own lane did not have the option set as of the notes (2026-10-30);
@@ -1577,7 +1627,9 @@ the session (stderr in a non-interactive run) [F]:
 
 **Erasures.** After a Redact or Forget, by the agent or by `/mem`, the
 harness takes the erased text out of **its own copies of mem's text**, in
-every session of the project (`MemErasure.Scrub`):
+every session of the project (`MemErasure.Scrub`), and in the sessions of
+other projects that were shown some of it (`memReads`), out of what mem's
+search put there and their summaries:
 
 - a session's `/goal` binding: a renamed todo is bound under its new name;
   the condition, title, verdict and asked text lose the erased text;

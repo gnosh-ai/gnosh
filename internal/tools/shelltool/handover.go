@@ -174,6 +174,7 @@ type handEnding struct {
 	Swept       bool          `json:"swept,omitempty"`
 	Unread      bool          `json:"unread,omitempty"`
 	FinalDir    string        `json:"finalDir,omitempty"`
+	Hidden      string        `json:"hidden,omitempty"`
 	SandboxNote string        `json:"sandboxNote,omitempty"`
 	Mem         *handMem      `json:"mem,omitempty"`
 }
@@ -542,6 +543,7 @@ func (j *job) handJob(m *Manager) handJob {
 			Swept:       e.swept,
 			Unread:      e.unread,
 			FinalDir:    e.finalDir,
+			Hidden:      e.hidden,
 			SandboxNote: e.sandboxNote,
 			Mem:         handStopOf(e.guard),
 		}
@@ -970,6 +972,7 @@ func (m *Manager) take(r *handJob) (j *job, start func(), lost string) {
 			swept:       e.Swept,
 			unread:      e.Unread,
 			finalDir:    e.FinalDir,
+			hidden:      e.Hidden,
 			sandboxNote: e.SandboxNote,
 			guard:       stopOf(e.Mem),
 		}

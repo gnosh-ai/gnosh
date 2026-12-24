@@ -173,6 +173,7 @@ func mergeRuns(prev, next *RunResult) *RunResult {
 	out.Frames = append(out.Frames, next.Frames...)
 	out.Wall += next.Wall
 	out.Journaled = out.Journaled || next.Journaled
+	out.Elsewhere = out.Elsewhere || next.Elsewhere
 	if next.Seq > 0 {
 		out.Seq = next.Seq
 	}

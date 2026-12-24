@@ -41,7 +41,7 @@ func (l *live) runProbe(_ context.Context, command string) (string, int, string,
 	if writes, unknown := l.engine.CommandWrites(cwd, command); len(writes) > 0 || unknown != "" {
 		return "", -1, "a probe only looks, and this one writes " + firstOf(strings.Join(writes, ", "), "a file it names as it runs"), nil
 	}
-	if d := l.reach("", cwd, call, action, l.engine.DecideFor("", cwd, call.Name, call, action)); d.Behavior != permission.Allow {
+	if d := l.askOfPush(cwd, call, action, l.judgeUnmarked("", cwd, call, action)); d.Behavior != permission.Allow {
 		return "", -1, "the user's permissions would ask before it runs (" + firstOf(strings.TrimRight(d.Reason, "."), "no rule lets it run") + "), and gnosh runs a probe without asking", nil
 	}
 	out, code, err := l.runInjected(command, cwd)

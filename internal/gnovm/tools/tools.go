@@ -320,6 +320,9 @@ func (t runTool) run(ctx context.Context, p RunParams, call core.ToolCall, env *
 	if o.BoundGoal != nil && p.Name == gnovm.MemVM {
 		req.Goal = o.BoundGoal(ctx, session)
 	}
+	if o.MemWide != nil && p.Name == gnovm.MemVM {
+		req.Wide = o.MemWide(ctx, session)
+	}
 	if o.MemFence != nil && p.Name == gnovm.MemVM {
 		req.Fence = o.MemFence(ctx, session)
 	}
@@ -390,7 +393,7 @@ func (t runTool) run(ctx context.Context, p RunParams, call core.ToolCall, env *
 		return out, nil
 	}
 	if res.Err != nil {
-		return core.ErrorResult(renderRun(res, "")), nil
+		return private(core.ErrorResult(renderRun(res, "")), res), nil
 	}
 	// (A memory-only VM started over lost what it held, though nothing
 	// of the call was kept.)
@@ -436,7 +439,19 @@ func (t runTool) run(ctx context.Context, p RunParams, call core.ToolCall, env *
 		}
 		out.Meta[MetaFenceDone] = "the work this turn was woken for (" + req.Fence.Why + ") is closed"
 	}
-	return out, nil
+	return private(out, res), nil
+}
+
+// private marks a result that shows what mem's search found outside the
+// project (core.MetaPrivate).
+func private(out core.ToolResult, res *gnovm.RunResult) core.ToolResult {
+	if res.Elsewhere {
+		if out.Meta == nil {
+			out.Meta = map[string]any{}
+		}
+		out.Meta[core.MetaPrivate] = true
+	}
+	return out
 }
 
 // withFrames keeps the frames a call to mem pushed and popped with its

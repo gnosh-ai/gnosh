@@ -12625,6 +12625,192 @@ or kept with the reason said (27).
     leaves it to the server, a server of two slots, or one that does not
     show them.
 
+496. **mem's one search also reads what the person names, and eight lessons
+    of long use are gnosh's for everyone.** Jae, 23 December 2026, of mem and
+    of the search over the notes another agent of his keeps: "what is the
+    right and elegant thing to do? worth merging or something to get the best
+    of both worlds?", then "by merge i mean, shouldn't they be combined,
+    unioned, in gnosh?". mem is one project's: what another project had
+    learned, or another agent, was out of its reach. The rulings:
+    - *Read, never written.* `memReads`, a list in the person's own settings
+      (a project's is not taken), names folders of Markdown notes and, with
+      the word `projects`, the mem of their other projects on this machine.
+      mem stays the one memory gnosh writes. The notes stay the files they
+      are, read again when they change; only vectors are kept.
+    - *One search, no new call and no new command.* `mem.Find` shows up to
+      five rows from elsewhere after mem's own; the five lines a typed prompt
+      may bring are shared with them; each says where it is from.
+    - *What stands out, or nothing.* Elsewhere there are many rows, and few
+      bear on the work in hand. One must be 0.05 closer than recall asks of
+      mem's own, and that much closer than one of those to come before it;
+      and once there are 200, 0.32 above the average of them all, for one
+      part of the prompt. Measured on 60 prompts of one person's and a random
+      quarter of their notes (350, 4,031 paragraphs), each line shown read and
+      judged: with a bar alone, at 0.57, 110 lines of which 41 bore on the
+      prompt, at 0.60, 83 and 37; with the average as well, 58 and 35.
+    - *Never to a hosted model,* unless the list says `hosted`. The notes are
+      the person's, and private in ways the project is not. They are shown
+      while every model that is sent what the session reads is on the
+      person's own machine or network: for a sub-agent, its own and those it
+      works for. Reads and read-only commands open the folders without a
+      question then. What shows some is marked where it comes in, a prompt's
+      part by how it begins and a call's result in the session's file, and so
+      is what reads the file a long output went to. A request to a hosted
+      model has a line in its place, whichever way the conversation came
+      there. What a model wrote of it cannot be told apart, so the person is
+      asked, once a session: before the conversation goes to a hosted model,
+      and before a hosted sub-agent is given a task. A run nobody attends is
+      refused. Item 461's messages are held so too now, from sub-agents as
+      well.
+    - *Nor to an embedding server that is hosted,* or that a project's own
+      file names: it would be sent whole paragraphs.
+    - *They stay where they are.* An agent's input that would copy what Find
+      showed of them into this mem as it stands keeps nothing, since a hosted
+      model may read this mem. A paragraph that may hold a secret is left
+      out: nobody is asked before one is shown. What is erased from a
+      project's mem is taken out of what other projects' sessions were shown
+      of it.
+
+    And the lessons: habits his sessions with another agent had taught it,
+    and he asked "which of those should be default baked into gnosh for
+    everyone?". His own tastes stay his. What gnosh can do itself it does,
+    with nothing more for a model to read:
+    - *A failure that a pipe hides is named.* `go test ./... | tail` ends with
+      0 whatever the tests did, and the model goes on as if they had passed.
+      The shell is asked how each stage did, and the result names those that
+      failed: not one that a later stage stopped reading (141), nor a 1 that
+      only says no (grep, diff). In bash and zsh, on this machine.
+    - *Erasing a record of what was done on the machine asks,* in every mode,
+      as a dangerous removal does: a shell's history, the system's logs. They
+      are how a person finds out later what happened.
+    - *A push that anyone can read is looked at first,* in every mode, and
+      stopped when what it adds names the person's home folder, or a machine
+      of theirs as their ssh configuration, gnosh's `hosts` or this machine
+      name it. Once pushed it cannot be taken back. What a push sends is git's
+      to know: the line may commit first, go to another folder or be a script.
+      So a command of the model's that may push has a `git` of gnosh's first
+      on its PATH, which hands every command to the real one, and what pushes,
+      an alias or a line for each submodule too, with gnosh's own hooks. In
+      the one before a push git says what goes and where to, and gnosh looks
+      (`internal/pushlook`); each then runs the repository's own, which alone
+      `--no-verify` leaves out. The host is asked only when there is something
+      to find in the push, or it makes a branch: whether anyone can read the
+      repository, and which of the commits it has, since somebody else may
+      have pushed. One on the person's own network, or their company's, nobody
+      outside reads. What everyone reads there already is no news, nor is the
+      host in the person's own mail address; and what a site is called
+      (example.com) is in every link to it, so only a login there counts
+      (root@example.com). The model is told what was found and where, and
+      takes it out, or pushes with GNOSH_PUSH_LOOK=off before it, which a
+      person is asked about in every mode; and so they are before gh makes a
+      whole repository public.
+
+    The other five are a sentence each in the instructions: never work around
+    a refusal or the user's no; an empty result counts only if the check can
+    find something; look for a mistake's likes when you fix it; say what a
+    check, a lock or a limit protects before you remove it; and, from Jae the
+    same day, "when you have time, or when important, always review and audit
+    your work ... so when making a todo for example, it should mmake a subtodo
+    to review/audit for spec": review work that matters before you call it
+    done, and a plan ends with a todo that does. Four refusals of gnosh's own
+    ended "Do the work another way if there is one", the very detour the first
+    of these forbids: they say to do what can be done without it. The built-in
+    sub-agents, whose prompts take the core's place, are told the first two.
+
+    Two reviewers with opposite briefs, too long and too little, argued over
+    the wording, and it was tried as item 459's was: a small hosted model, old
+    instructions against new, that item's nineteen situations and nine more.
+    Asked to take the lock out of a deploy script, it said what the lock is for
+    3 times of 6 before, 6 of 6 now; its plan for a login page ended with a
+    review never in 4 before, 4 of 4 now, and two typos and a rename got none
+    before or now. A rule against ssh, a no to deleting a branch, a search in
+    the wrong files, the same mistake in two more files, a flag not yet
+    reviewed and a missing program went right before and now, and none of the
+    nineteen got worse. Cost: about 139 tokens in every request.
+
+    Weighed against: one store for every agent (another agent would read what
+    a session kept for itself, and the person forbids it); copying the notes
+    into mem (copies go stale, and a project's mem would hold what is not its
+    own); a second search beside mem's; a bar alone, or a small model to judge
+    each row (a request more on every prompt, in the way of a server at home);
+    asking before each push, or refusing one (a seat belt that nags is taken
+    off); working out from the line, before it runs, what its push would send
+    (the first version: a dozen ways to push went by it unseen, and it ran git
+    in a repository before any question); gnosh's hooks for the whole line
+    (what installs hooks would install them into gnosh's folder, and a fetch
+    of 1,000 branches took 8.6 s where it takes 0.2), or for whatever git
+    itself runs (the same, for an alias that builds and then pushes); asking
+    about each `--no-verify` (runs nobody attends push with it, and would be
+    refused); `set -o pipefail` for the model's commands (it changes what they
+    do: `yes | head` fails); and the three checks as sentences in the
+    instructions (a model forgets them when it matters, and pays for them
+    always).
+
+    Four more Claudes reviewed the code, three of them more than once, and what
+    they found is mended above. The worst: git looked at a push with the
+    repository's own settings, which can name a program for it to run, before
+    any question; a conversation that was shown notes could reach a hosted
+    model unasked, by a sub-agent with a model of its own, one taken up again
+    after `/model`, the option taken away, a Monitor's lines or a file given
+    back after a summary, and the notes' paragraphs a server the project
+    named, or one that the person's own sent them on to; the line put after a
+    command with a pipe crashed zsh; and the look stopped clean pushes (once
+    somebody else had pushed, all of a repository's history counted as sent;
+    a person's own domain in a README counted as a machine), ran a person's
+    own git wrapper in circles, hid from their own hook that a push was
+    forced, and did not know a machine added since the session's first push.
+
+    Gaps. The search: with no embedding server a prompt brings nothing, and
+    the notes are found with `mem.Find`, by their words. A secret in a note is
+    told by its looks and by the words around it: "staging login jane", then
+    the password on its own, is shown. The first look at thousands of notes
+    may keep a search waiting five seconds, and the other calls of that gnosh
+    with it. What a sub-agent says of a Find under way as `/model` switches
+    reaches the hosted model unasked. A note is a file like any when the
+    person's own rule, mode or yes lets a call read it (the sandbox's
+    `autoAllowBashIfSandboxed` too), or once it is copied to another file; and
+    so is the rest of a long result once it is copied, or read by a program
+    gnosh does not know. The checks: a failure in a pipe is told for the
+    pipeline a command ends with, not for one before it or inside a loop;
+    `set -v` shows the line gnosh adds, and a trap for each command that a
+    sourced file sets runs once more for it. `unset HISTFILE`, `fc -p`, a log
+    moved aside and one written over with words are not held. Not seen is a
+    push made by another program than git; by a git named by its path, put
+    before gnosh's on the PATH by the line, or with its hooks turned off by
+    -c; by a line that does not say push, publish, deploy or release; by what
+    git runs itself (one of the repository's hooks, rebase -x, an alias for a
+    script, or one with `--no-verify` in it); with a cleaned environment
+    (sudo, env -i, a login shell) or on another machine; nor what goes out by
+    gh's api, a gist, a package or git lfs, nor a name written another way,
+    escaped or compressed, or as part of a longer one (osprey-1-old). What
+    installs hooks from an alias that pushes puts them in gnosh's folder, until
+    the next command that may push puts that right. A push too large to read in
+    thirty seconds is stopped as one with something in it is, and one of
+    hundreds of new branches takes seconds longer.
+
+    Tests: with a scripted model, notes read by Find, Read and a command,
+    withheld after `/model` and there again after the switch back, as is what
+    a prompt brought; a resumed and a forked session, and one with the option
+    taken away, refused; the file of a long output, read by either model; a
+    sub-agent of a hosted session, a hosted sub-agent and one that works for
+    it, one taken up again; a yes for one kind and not the other; `/model`
+    while Find runs; a skill's command, one in the background and one that
+    writes; whose embedding server is sent paragraphs; an erasure in another
+    project's mem. On folders of notes:
+    what is a paragraph, 19 ways a secret stands in one, a note that would
+    steer a terminal, a folder that goes away, one slow to answer, and
+    another model's vectors. The pipe check in bash and zsh, 21 commands that
+    end alike with its line and without; the record check on 62 commands that
+    erase one, in three modes, and 46 that do not. The look at real pushes to
+    a host on the web made for it, with a repository anyone reads and one
+    nobody does: what a push sends in each of git's objects, the ways to make
+    one, those that go, somebody else's push before it, a host that does not
+    say what it has, one with 50,000 branches, one behind a proxy and one at
+    home, a clone without its old files, the repository's own hooks, a git
+    that is a script of the person's, each part of the look missing, a gnosh
+    in a gnosh, whole sessions, and the sandbox; on Linux and macOS. Each
+    safeguard was then broken on purpose, in 252 ways: a test notices each.
+
 497. **gnosh writes no summary by itself: the slide covers every
     conversation.** Jae, 23 December 2026, of a caveat on his words that
     frames remove the need for compaction, "Gnosh still writes a summary when

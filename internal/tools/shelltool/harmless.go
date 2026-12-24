@@ -31,7 +31,13 @@ func harmlessExit(command string) string {
 	if len(words) == 0 || words[0].quoted {
 		return ""
 	}
-	switch path.Base(words[0].text) {
+	return meansNo(texts(words))
+}
+
+// meansNo is harmlessExit for the words of one simple command, from its
+// program on.
+func meansNo(words []string) string {
+	switch path.Base(words[0]) {
 	case "grep", "egrep", "fgrep", "rg":
 		return "no line matched"
 	case "find":
@@ -147,6 +153,15 @@ func shellWords(s string) []shellWord {
 	return words
 }
 
+// texts are the words without their quotes.
+func texts(words []shellWord) []string {
+	out := make([]string, len(words))
+	for i, w := range words {
+		out[i] = w.text
+	}
+	return out
+}
+
 // isAssignment reports whether a word sets a variable for the command that
 // follows it: NAME=value.
 func isAssignment(w shellWord) bool {
@@ -166,9 +181,9 @@ func isAssignment(w shellWord) bool {
 
 // gitSubcommand finds git's subcommand among the words after "git",
 // stepping over git's own options and the values of -C and -c.
-func gitSubcommand(args []shellWord) string {
+func gitSubcommand(args []string) string {
 	for i := 0; i < len(args); i++ {
-		switch w := args[i].text; {
+		switch w := args[i]; {
 		case w == "-C" || w == "-c":
 			i++
 		case strings.HasPrefix(w, "-"):

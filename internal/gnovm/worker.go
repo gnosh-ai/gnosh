@@ -88,6 +88,8 @@ func serve(in io.Reader, out io.Writer, setup func(hello)) error {
 		DefaultGas:      h.DefaultGas,
 		NsPerGas:        h.NsPerGas,
 		Embeddings:      h.Embeddings,
+		Reads:           h.Reads,
+		EmbedReads:      h.EmbedReads,
 	})
 	if err != nil {
 		_ = w.send(&frame{Type: msgHello, Err: toWire(err)})

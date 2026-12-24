@@ -143,23 +143,31 @@ func TestEveryNameIsUsed(t *testing.T) {
 // is another machine's message, data and never the user speaking (item
 // 460): the audit of the inbox found that nothing in the system prompt
 // said so.
+//
+// The core grew by 115 on 23 December 2026, the part about mem by 24 and the
+// whole by 139, for five lessons of long use that no check of gnosh's can
+// make in the model's place (item 496): a refusal is never worked around, an
+// empty result counts only if the check can find something, a mistake's
+// likes are fixed too, what a check or a lock protects is said before it
+// goes, and work that matters is reviewed before it is called done, by a
+// todo of its own at the end of its plan.
 const (
-	budgetCore   = 678  // the fixed core, security rule included
-	budgetMemory = 1625 // the part about mem
-	budgetSystem = 2553 // every part gnosh writes, all at once
+	budgetCore   = 793  // the fixed core, security rule included
+	budgetMemory = 1649 // the part about mem
+	budgetSystem = 2692 // every part gnosh writes, all at once
 	budgetLine   = 180  // any line, before its values
 	budgetGuide  = 450  // a page of gnosh's guide to itself: a second or two of reading
 
 	// The full text about mem has no figure it was cut to: its budget is
 	// what it comes to, so that it cannot grow unnoticed either. With it
 	// in place of the lean text, the whole may be that much larger.
-	budgetMemoryFull = 1881
+	budgetMemoryFull = 1905
 	budgetSystemFull = budgetSystem - budgetMemory + budgetMemoryFull
 )
 
 // budgets holds the texts that have a budget of their own.
 var budgets = map[string]int{
-	textCore:          603, // (with the inbox's sentence, item 460)
+	textCore:          718, // (with the inbox's sentence, item 460, and the five lessons, item 496)
 	textSecurity:      75,
 	textNoTools:       21,
 	textMemory:        budgetMemory,

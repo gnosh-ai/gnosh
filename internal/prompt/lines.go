@@ -951,6 +951,10 @@ func inboxBlock(m InboxNews, most int) string {
 // a request to a hosted model (WithholdInbox).
 const InboxWithheld = "[withheld from a hosted model; /inbox shows it]"
 
+// PrivateWithheld stands in a request to a hosted model for what mem's search
+// found in the person's notes or other projects, and for a note read there.
+const PrivateWithheld = "[withheld from a hosted model: it is from the user's notes or another project of theirs]"
+
 // WithholdInbox returns text with the words of every block of a message
 // from another machine (InboxMessage) replaced by InboxWithheld, and ok
 // set when there was one: for a request to a model that is not on the

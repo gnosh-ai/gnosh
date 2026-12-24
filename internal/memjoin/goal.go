@@ -532,7 +532,7 @@ func (j *join) judge(ctx context.Context, condition, show string) (goalVerdict, 
 	if a == nil {
 		return goalVerdict{}, errors.New("there is no model to ask")
 	}
-	events := layout(j.ts.Entries(), j.id)
+	events := j.events()
 	zero := 0.0
 	req := j.texts.GoalJudge(prompt.GoalJudgeInput{
 		Condition:    condition,

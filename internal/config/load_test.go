@@ -496,6 +496,14 @@ func TestOnOffVariables(t *testing.T) {
 	if cfg, _ := with(); cfg.Switches.DebugPage.Set || cfg.Switches.DebugPage.V {
 		t.Errorf("the debugging page with nothing set: %+v", cfg.Switches.DebugPage)
 	}
+	for _, set := range [][]string{nil, {"GNOSH_PUSH_LOOK=on"}} {
+		if cfg, _ := with(set...); !cfg.Switches.PushLook.V {
+			t.Errorf("%q: %+v", set, cfg.Switches.PushLook)
+		}
+	}
+	if cfg, _ := with("GNOSH_PUSH_LOOK=off"); cfg.Switches.PushLook.V || cfg.Switches.PushLook.Origin.Name != "$GNOSH_PUSH_LOOK" {
+		t.Errorf("GNOSH_PUSH_LOOK=off: %+v", cfg.Switches.PushLook)
+	}
 	if cfg, _ := with("GNOSH_DEBUG_PAGE=1"); !cfg.Switches.DebugPage.V || cfg.Switches.DebugPage.Origin.Name != "$GNOSH_DEBUG_PAGE" {
 		t.Errorf("GNOSH_DEBUG_PAGE=1: %+v", cfg.Switches.DebugPage)
 	}

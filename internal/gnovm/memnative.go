@@ -58,7 +58,7 @@ type memContext struct {
 	limit memLimit
 	// find and holding answer from mem's index and journal; nil finds
 	// nothing. holding is also handed the Ops this call has made so far.
-	find    func(words string, max int) (names, kinds []string, how string)
+	find    func(words string, max int) (names, kinds []string, how, elsewhere string)
 	holding func(text string, ops []memOp) (names, kinds []string, statements bool)
 	// working says whether another session is working on a todo now
 	// (PARALLEL.md); nil: none is. mayWait is whether the input's Next may
@@ -166,14 +166,15 @@ func memNative(name gno.Name) func(*gno.Machine) {
 		return func(m *gno.Machine) {
 			ctx := memCallContext(m, "find")
 			var names, kinds []string
-			how := ""
+			how, elsewhere := "", ""
 			if ctx.find != nil {
 				max := m.LastBlock().GetPointerTo(nil, gno.NewValuePathBlock(1, 1, "")).TV.GetInt()
-				names, kinds, how = ctx.find(memArg(m, 0), int(max))
+				names, kinds, how, elsewhere = ctx.find(memArg(m, 0), int(max))
 			}
 			memPush(m, names)
 			memPush(m, kinds)
 			memPush(m, how)
+			memPush(m, elsewhere)
 		}
 	case "holding":
 		return func(m *gno.Machine) {

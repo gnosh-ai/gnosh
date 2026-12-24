@@ -64,7 +64,8 @@ Built:
 - **Tools:** the file and shell tools (Read gives a PDF's text page by
   page where poppler is installed, a Jupyter notebook's cells, which
   NotebookEdit changes one at a time, in a project that holds a notebook,
-  and a large picture shrunk to fit),
+  and a large picture shrunk to fit; a failure that a pipe hides, as in
+  `go test | tail`, is named),
   WebFetch (a page read by the small model with the model's request, from
   the open web only; a PDF, a picture or an archive is saved to a file
   instead), WebSearch on a
@@ -90,9 +91,14 @@ Built:
   and `/dev/udp` (`cat </dev/tcp/host/80` opens a connection) is reaching
   the network, never a read: a command or a file tool that names one asks
   in every mode but bypassPermissions, whatever rule or working directory,
-  and gnosh does not look at the path to decide. The model's own
-  questions (AskUserQuestion) can close by themselves after a while
-  without a key, so that a session you left goes on
+  and gnosh does not look at the path to decide. A command that erases a
+  record of what was done on the machine (shell history, the system's
+  logs) asks in every mode, `-y` too. A `git push` of the model's that
+  would show everyone your home folder, or the name or address of one of
+  your machines, is stopped before it sends anything, and goes on your yes
+  alone (`GNOSH_PUSH_LOOK=off` before `gnosh` turns the look off). The
+  model's own questions (AskUserQuestion) can close by themselves after a
+  while without a key, so that a session you left goes on
   (`"options": {"askUserQuestionTimeout": "5m"}`, or 60s or 10m).
 - **Sandbox:** Claude Code's `"sandbox": {"enabled": true}` runs the
   shell's commands inside the operating system's own sandbox (bubblewrap
@@ -167,7 +173,10 @@ Built:
   with, as Claude Code's do (one shared with Claude Code for a kind
   defined in a `.claude` folder).
 - **`mem`** and frames, with the close check, `/goal`, the slide, peers'
-  turn locks, and `gnosh mem`.
+  turn locks, and `gnosh mem`. Its search reads your notes and your other
+  projects' mem as well once you name them (`"options": {"memReads":
+  ["projects", "~/notes"]}`), and shows them to models on your own machines
+  only (GNOMEM.md).
 - **Commands:** `gnosh doctor`, `gnosh trust`, `gnosh mcp` (add, add-json,
   get, list and remove, with Claude Code's local, project and user scopes),
   `gnosh ssh` (ssh that puts what the far side copies on this machine's
@@ -772,9 +781,10 @@ go: each message's block goes with a line in place of the words, and the
 long messages' copies are closed to a hosted model and leave the session's
 folder; but what the conversation already holds of the messages otherwise
 goes as it is: the model's own replies, any part of a long message it read
-before, and a summary of the conversation. "On your own machine or network"
-is the model's address: a server here that hands requests on to a hosted
-model counts as yours.
+before, and a summary of the conversation. A sub-agent on a hosted model is
+given a task by such a conversation only on your yes too, once a session. "On
+your own machine or network" is the model's address: a server here that hands
+requests on to a hosted model counts as yours.
 
 The model does not run what changes the inbox: `gnosh inbox take` (a message
 as another machine's), `allow … --write` and `pair` (another machine let in

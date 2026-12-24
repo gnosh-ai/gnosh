@@ -2114,6 +2114,29 @@ another sub-agent's); how the conversation's slot is told; no setting; the
 scripted server that places requests as llama.cpp does; the tests; and the
 mending of what a second Claude's reviews found in the first two versions.
 
+The same day, of mem and of the search over the notes that another agent of his
+keeps (what named his machines and his other work, left out):
+
+> what is the right and elegant thing to do? worth merging or something to get the best of both worlds? review your answer until convergence
+
+> […] by merge i mean, shouldn't they be combined, unioned, in gnosh?
+
+Then, of the habits those notes hold:
+
+> […] which of those should be default baked into gnosh for everyone?
+
+> […] add another rule... phrased more elegantly/improved, when you have time, or when important, always review and audit your work. or when important,review and audit before considering something done. so when making a todo for example, it should mmake a subtodo to review/audit for spec .
+
+Set: mem's search also reads the notes and the other projects the person names,
+and eight lessons are gnosh's for everyone (`spec/DECISIONS.md` item 496). His:
+that the two be one, in gnosh; that lessons be baked in for everyone; the rule
+to review, and that a plan end with it. Claude's own: that the rest be read and
+never written, named in one option, and kept from hosted models unless he says
+so; how much closer a row from elsewhere must be, and the reading of real
+prompts behind it; the other seven lessons, and that gnosh does three of them
+itself; the wording, argued over by two more Claudes and tried on a small model;
+the tests; and the mending of what the reviews by four Claudes found.
+
 The same day, of two caveats on what his interview says of gnosh:
 
 > - The score: it comes from the early build, still based on Crush, and Codex ran without its patch tool. In the later small-task test (https://github.com/gnosh-ai/gnosh/blob/main/bench/README.md), Gnosh passed 15 of 17 with its memory on and 12 of 12 with it off.

@@ -52,7 +52,10 @@ func newMemEmbedder(base string) *memEmbedder {
 	if base == "" {
 		return nil
 	}
-	return &memEmbedder{base: strings.TrimSuffix(base, "/"), client: &http.Client{}}
+	// (A server that sends the request on to another address is not followed:
+	// what it is sent may be the person's notes.)
+	stay := func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &memEmbedder{base: strings.TrimSuffix(base, "/"), client: &http.Client{CheckRedirect: stay}}
 }
 
 const (
@@ -123,7 +126,23 @@ func (e *memEmbedder) embed(ctx context.Context, texts []string) ([][]int8, stri
 		}
 		vecs[d.Index] = quantize(d.Embedding)
 	}
+	memModels.Store(e.base, out.Model)
 	return vecs, out.Model, nil
+}
+
+// memModels is, for each embedding server, the model it last answered with in
+// this process: a vector another model made is as good as none.
+var memModels sync.Map
+
+// model is the model e's server last answered with; "" when it has not yet,
+// and for no server.
+func (e *memEmbedder) model() string {
+	if e == nil {
+		return ""
+	}
+	m, _ := memModels.Load(e.base)
+	name, _ := m.(string)
+	return name
 }
 
 // query is the vectors of a search's words (memQueries), or an error when
@@ -275,15 +294,22 @@ func memCut(s string, n int) string {
 	return s[:n]
 }
 
-// memRow is a row of mem's index: an item, fact or rule, with its text.
+// memRow is a row of mem's index: an item, fact or rule, with its text; or a
+// paragraph of a note (memnotes.go), named by its file, with the day that was
+// last written.
 type memRow struct {
 	kind, name, title, result, wait, notes, status string
+	day                                            string
 }
 
 // text is what a row is embedded as: its name and text, then its result
-// and notes.
+// and notes. A note's name is its file's, without the folder.
 func (r memRow) text() string {
-	s := r.name + ": " + r.title
+	name := r.name
+	if r.kind == "note" {
+		name = strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))
+	}
+	s := name + ": " + r.title
 	for _, more := range []string{r.result, r.notes} {
 		if more != "" {
 			s += "\n" + more
@@ -426,6 +452,15 @@ func (v *memVectors) hashes() (map[string]bool, error) {
 	return out, rows.Err()
 }
 
+// madeBy is the hashes of the texts that have a vector model made, or, for "",
+// any did: put clears another model's before it keeps one.
+func (v *memVectors) madeBy(model string) (map[string]bool, error) {
+	if had, err := v.model(); err != nil || model != "" && had != model {
+		return map[string]bool{}, err
+	}
+	return v.hashes()
+}
+
 // keepOnly deletes the vectors of texts no row has now, in one write.
 func (v *memVectors) keepOnly(rows []memRow) error {
 	have, err := v.hashes()
@@ -528,8 +563,12 @@ func readMemSnapshot(ctx context.Context, dir string) (s memSnapshot, ok bool, e
 	return s, ok && err == nil, err
 }
 
-// lacksVectors reports whether a row of s has no vector yet.
-func (s memSnapshot) lacksVectors() bool {
+// lacksVectors reports whether a row of s has no vector yet that model made,
+// or, for "", any did.
+func (s memSnapshot) lacksVectors(model string) bool {
+	if model != "" && s.model != model {
+		return len(s.rows) > 0
+	}
 	for i := range s.rows {
 		if s.vecs[s.hash(i)] == nil {
 			return true
@@ -635,20 +674,27 @@ type memScored struct {
 // nearest is the rows of s whose kind is in kinds, closest first, at least
 // least close to one of qs, which model made.
 func (s memSnapshot) nearest(qs [][]int8, model string, least float64, kinds ...string) []memScored {
-	if qs == nil || model != s.model {
-		return nil
-	}
-	if s.hashes == nil {
-		s.hashes = make([]string, len(s.rows))
-		for i, r := range s.rows {
-			s.hashes[i] = r.hash()
+	var out []memScored
+	s.each(qs, model, kinds, func(r memRow, near []float64) {
+		if best := slices.Max(near); best >= least {
+			out = append(out, memScored{r, best})
 		}
+	})
+	sort.SliceStable(out, func(i, j int) bool { return out[i].score > out[j].score })
+	return out
+}
+
+// each calls f with every row of s that has a vector and whose kind is in
+// kinds, and how close it is to each of qs, which model made. near is f's
+// only until it returns.
+func (s memSnapshot) each(qs [][]int8, model string, kinds []string, f func(r memRow, near []float64)) {
+	if len(qs) == 0 || model != s.model {
+		return
 	}
-	qn := make([]float64, len(qs))
+	qn, near := make([]float64, len(qs)), make([]float64, len(qs))
 	for i, q := range qs {
 		qn[i] = norm(q)
 	}
-	var out []memScored
 	for i, r := range s.rows {
 		if !slices.Contains(kinds, r.kind) || r.status == "forgotten" {
 			continue
@@ -656,34 +702,33 @@ func (s memSnapshot) nearest(qs [][]int8, model string, least float64, kinds ...
 		// Each row's length once, then a dot product per query: a recall
 		// over 10k rows with a prompt of five parts ranked in 114 ms with
 		// both lengths worked out per query.
-		v, best := s.vecs[s.hash(i)], 0.0
-		if vn := norm(v); vn > 0 {
-			best = -1
-			for i, q := range qs {
-				if qn[i] > 0 {
-					best = max(best, float64(dot(q, v))/(qn[i]*vn))
-				}
+		v := s.vecs[s.hash(i)]
+		vn := norm(v)
+		if vn == 0 {
+			continue
+		}
+		for i, q := range qs {
+			near[i] = -1
+			if qn[i] > 0 {
+				near[i] = float64(dot(q, v)) / (qn[i] * vn)
 			}
 		}
-		if best >= least {
-			out = append(out, memScored{r, best})
-		}
+		f(r, near)
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].score > out[j].score })
-	return out
 }
 
 // finder answers the find native from the index x of journal j: the rows
 // holding all the words, then those closest in meaning, and, when neither
 // finds any, the rows holding one of the words. how says how it looked
-// (see nearest). An index that cannot answer finds nothing, and the error
-// is logged.
-func (h *memHost) finder(ctx context.Context, x *memIndex, j *journal) func(words string, max int) (names, kinds []string, how string) {
-	return func(words string, max int) (names, kinds []string, how string) {
+// (see nearest), and elsewhere is what far, when not nil, finds outside this
+// mem, as it is shown; its rows are added to *shown. An index that cannot answer finds
+// nothing, and the error is logged.
+func (h *memHost) finder(ctx context.Context, x *memIndex, j *journal, far *memReach, shown *[]farRow) func(words string, max int) (names, kinds []string, how, elsewhere string) {
+	return func(words string, max int) (names, kinds []string, how, elsewhere string) {
 		all, any, err := x.find(words, max)
 		if err != nil {
 			slog.Warn("mem's index could not search", "error", err)
-			return nil, nil, ""
+			return nil, nil, "", ""
 		}
 		seen := map[string]bool{}
 		add := func(r memRow) {
@@ -695,51 +740,63 @@ func (h *memHost) finder(ctx context.Context, x *memIndex, j *journal) func(word
 		for _, r := range all {
 			add(r)
 		}
-		near, how := h.nearest(ctx, x, j, words)
+		near, q, how := h.nearest(ctx, x, j, words, far != nil)
 		for _, r := range near {
 			add(r.memRow)
+		}
+		if far != nil {
+			rows := far.find(ctx, words, q)
+			elsewhere, *shown = farBlock(rows), append(*shown, rows...)
 		}
 		if len(names) == 0 {
 			for _, r := range any {
 				add(r)
 			}
 		}
-		return names, kinds, how
+		return names, kinds, how, elsewhere
 	}
 }
 
-// nearest is the rows of x close in meaning to words, closest first. how is
-// "meaning" when it looked by meaning; "words" when the embedding server
-// did not answer the search, so that only the words were matched; and ""
-// when there is no server, no vectors yet, or vectors of another model.
-func (h *memHost) nearest(ctx context.Context, x *memIndex, j *journal, words string) (rows []memScored, how string) {
+// memQueryVecs is the words of a search as the embedding server made them,
+// and the model that did; empty when it was not asked or did not answer.
+type memQueryVecs struct {
+	vecs  [][]int8
+	model string
+}
+
+// nearest is the rows of x close in meaning to words, closest first, and
+// the words' own vectors, which are made with no vectors in mem as well when
+// wide: another place is searched with them. how is "meaning" when it looked
+// by meaning; "words" when the embedding server did not answer the search,
+// so that only the words were matched; and "" when there is no server, no
+// vectors yet, or vectors of another model.
+func (h *memHost) nearest(ctx context.Context, x *memIndex, j *journal, words string, wide bool) (rows []memScored, q memQueryVecs, how string) {
 	if h.embed == nil {
-		return nil, ""
+		return nil, q, ""
 	}
 	v, err := openMemVectors(memVectorsPath(h.dir, j.generation))
 	if err != nil {
 		slog.Warn("mem's vectors could not be read", "error", err)
-		return nil, ""
+		return nil, q, ""
 	}
 	defer v.close()
 	vecs, had, err := v.all()
-	if err != nil || len(vecs) == 0 {
-		return nil, ""
+	if err != nil || len(vecs) == 0 && !wide {
+		return nil, q, ""
 	}
 	all, err := x.rows()
 	if err != nil {
 		slog.Warn("mem's index could not be read", "error", err)
-		return nil, ""
+		return nil, q, ""
 	}
-	qs, model, err := h.embed.query(ctx, words)
-	switch {
-	case err != nil:
-		return nil, "words"
-	case model != had:
-		return nil, ""
+	if q.vecs, q.model, err = h.embed.query(ctx, words); err != nil {
+		return nil, memQueryVecs{}, "words"
+	}
+	if len(vecs) == 0 || q.model != had {
+		return nil, q, "" // mem itself was searched by words
 	}
 	s := memSnapshot{gen: j.generation, rows: all, vecs: vecs, model: had}
-	return s.nearest(qs, model, memFindScore, "item", "thought", "fact", "rule"), "meaning"
+	return s.nearest(q.vecs, q.model, memFindScore, "item", "thought", "fact", "rule"), q, "meaning"
 }
 
 // meaningLine is what /mem says of finding by meaning: which model, and how
@@ -841,7 +898,7 @@ func fillMemVectorsNow(ctx context.Context, dir string, e *memEmbedder) error {
 			if err != nil {
 				return err
 			}
-			have, err := v.hashes()
+			have, err := v.madeBy(e.model())
 			if err != nil {
 				return err
 			}
@@ -867,22 +924,9 @@ func fillMemVectorsNow(ctx context.Context, dir string, e *memEmbedder) error {
 			if hdr, _, err := readJournalHeader(filepath.Join(dir, "journal.jsonl")); err != nil || hdr.Generation != gen {
 				return err
 			}
-			texts := make([]string, len(batch))
-			for i, r := range batch {
-				texts[i] = r.text()
-			}
-			vecs, model, err := e.embedEach(ctx, texts)
+			hashes, made, model, err := e.fillBatch(ctx, batch, refused)
 			if err != nil {
 				return err
-			}
-			var hashes []string
-			var made [][]int8
-			for i, r := range batch {
-				if vecs[i] == nil {
-					refused[r.hash()] = true
-					continue
-				}
-				hashes, made = append(hashes, r.hash()), append(made, vecs[i])
 			}
 			kept, err := atMem(ctx, dir, gen, func(_ string, _ *memIndex, v *memVectors) error {
 				return v.put(model, hashes, made)
@@ -892,6 +936,28 @@ func fillMemVectorsNow(ctx context.Context, dir string, e *memEmbedder) error {
 			}
 		}
 	}
+}
+
+// fillBatch is what the server makes of the rows of batch, for a fill: their
+// hashes and vectors, without those of a text it refuses, whose hash goes
+// into refused.
+func (e *memEmbedder) fillBatch(ctx context.Context, batch []memRow, refused map[string]bool) (hashes []string, made [][]int8, model string, err error) {
+	texts := make([]string, len(batch))
+	for i, r := range batch {
+		texts[i] = r.text()
+	}
+	vecs, model, err := e.embedEach(ctx, texts)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	for i, r := range batch {
+		if vecs[i] == nil {
+			refused[r.hash()] = true
+			continue
+		}
+		hashes, made = append(hashes, r.hash()), append(made, vecs[i])
+	}
+	return hashes, made, model, nil
 }
 
 // embedEach is embed for a fill: when the server refuses the batch, each

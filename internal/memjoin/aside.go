@@ -396,7 +396,7 @@ func (j *join) keepAside() {
 // and the line that gives a side question back, which is of the aside it
 // goes on with: a turn that holds no others was put nothing before the
 // model that would be lost with it.
-var asideLines = []string{srcMemLine, srcFrameLine, srcRecall, srcAsideBack}
+var asideLines = []string{srcMemLine, srcFrameLine, srcRecall, srcElsewhere, srcAsideBack}
 
 // asideStored is told each entry the loop has stored, with what was written
 // for it. It notes where the turn in hand begins in the session's file,

@@ -417,6 +417,12 @@ type Session struct {
 	// does not know.
 	Looked func(callID string) (Looked, bool)
 
+	// Hosted names a model that is not on the person's own machine or network
+	// and is sent what this session's agent reads: one of the session's, or for
+	// a sub-agent also its own and those of the sub-agents it works for. "" is
+	// that every one is the person's own.
+	Hosted func() string
+
 	// ShowsPictures reports whether a picture delivered in a turn the person
 	// began is sent to their own machine as the turn ends, to be opened
 	// there (spec/DECISIONS.md item 448): they came over ssh, and the

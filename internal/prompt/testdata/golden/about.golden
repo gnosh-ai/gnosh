@@ -64,29 +64,30 @@ Rules. gnosh has three kinds. The first two are words the model is given and fol
 Where words disagree, what the user says now comes first, then the instruction files and mem's rules, then the rest of mem. Hooks stand beside the third kind: programs of the user's that can block a call or keep a turn from ending.
 
 === the page about-permissions ===
-Permissions. Before a tool call runs, gnosh's own code decides whether it runs, is refused, or is put to the user. The model has no say in it. The first of these that has something to say settles the call:
+Permissions. gnosh's own code decides whether a tool call runs, is refused, or is put to the user; the model has no say. The first of these that speaks settles the call:
 
-1. a hook that runs before the call: a block always wins;
-2. `deny` rules, from any settings file; no allow rule makes an exception to one;
+1. a hook before the call: a block always wins;
+2. `deny` rules, from any settings file; no allow rule lifts one;
 3. `ask` rules;
-4. checks no allow rule passes: a change to a protected path (`.git`, `.ssh`, shell startup files, gnosh's own settings), a removal that would destroy much; and, in every mode, a change to `authorized_keys` or to the inbox;
+4. checks no allow rule passes: a change to a protected path (`.git`, `.ssh`, shell startup files, gnosh's own settings); and, in every mode, a removal that would destroy much, a change to `authorized_keys` or the inbox, erasing shell history or system logs, and making a repository public;
 5. `allow` rules;
 6. the permission mode.
 
-- **Modes**, which Shift+Tab and `/permissions` switch between: default runs what only reads and asks for the rest; acceptEdits also runs file edits in the working folders; plan looks and changes nothing; dontAsk refuses what would have been asked; bypassPermissions (`gnosh -y`, or `/permissions` after a yes) runs everything but what a deny or ask rule, a hook or the check for dangerous removals stops.
-- **Rules** look like `Bash(git push *)`, `Read(.env)` or `WebFetch(domain:example.com)`, under `permissions` in gnosh.json: the user's own in `~/.config/gnosh/`, a project's beside its code. "Yes, and don't ask again" keeps an allow rule for the project. `/permissions` shows each rule with where it came from.
+- **Modes** (Shift+Tab or `/permissions`): default runs what only reads and asks for the rest; acceptEdits also runs file edits in the working folders; plan only looks; dontAsk refuses what would ask; bypassPermissions (`gnosh -y`, or `/permissions` after a yes) runs all but what a deny or ask rule, a hook or an every-mode check stops.
+- **Rules** look like `Bash(git push *)`, `Read(.env)` or `WebFetch(domain:example.com)`, under `permissions` in gnosh.json: the user's own in `~/.config/gnosh/`, a project's beside its code. "Yes, and don't ask again" keeps an allow rule for the project. `/permissions` shows each with its source.
 - **A shell command** is read as bash reads it, and every command inside it is judged. What gnosh cannot read, it asks about.
-- **Trust.** A folder's own settings, hooks and MCP servers count only once the user has trusted the folder.
+- **A git push** that would show everyone the user's home folder or machines is stopped, and goes only on their yes.
+- **Trust.** A folder's own settings, hooks and MCP servers count only once the user trusts it.
 - **Sandbox.** With `"sandbox": {"enabled": true}` in gnosh.json, the shell's commands run in the operating system's sandbox: they write only in the session's folders and reach no network.
 
 === the page about-mem ===
-mem, the model's memory. One for each project, kept on this machine, with no size limit. It is a program in Gno; the model writes statements to it through the tool gnovm_run, such as `mem.Todo("…")` or `mem.Fact("name", "…")`.
+mem, the model's memory. One for each project, kept on this machine, with no size limit. It is a program in Gno; the model writes statements to it through gnovm_run, such as `mem.Todo("…")` or `mem.Fact("name", "…")`.
 
 - **What it holds.** Todos, in a tree, each with its result once it is done; thoughts kept on a todo; facts; the user's standing rules; questions for the user.
-- **How a session gets it.** With its first prompt the model is given the rules in full, what is due, what waits on the user, the open todos and the newest facts. The rest it looks up (`mem.Show`, `mem.Find`). Once another session changed mem, the user's next prompt brings it again.
+- **How a session gets it.** With its first prompt the model is given the rules in full, what is due, what waits on the user, the open todos and the newest facts. The rest it looks up (`mem.Show`, `mem.Find`), also in the notes and other projects' mem the option `memReads` names. Once another session changed mem, the user's next prompt brings it again.
 - **The user's messages** are filed there too, by gnosh itself: each is a todo of theirs, with a short label once it shows in a list, until a check, as a turn would end, finds it answered or done. One that asked for something not done yet sends the model back to it, at most twice in a row. Typed inside other work, one that asks for other work is done first, in its own todo, whose pop brings the model back.
-- **Closing a todo is checked** against what happened in it, and refused when nothing shows the result. A todo can carry a probe: a command that gnosh runs itself to see whether it holds.
-- **On disk**, under `~/.local/share/gnosh/gnovm`, mem is a journal of every change with who made it; its store and its search index are built from that. Several sessions can use one mem at once.
+- **Closing a todo is checked** against what happened in it, and refused when nothing shows the result. A todo can carry a probe: a command gnosh runs to see whether it holds.
+- **On disk**, under `~/.local/share/gnosh/gnovm`, mem is a journal of every change with who made it; its store and index are built from that. Several sessions can share one mem.
 - **The user's hand in it.** `/mem` shows it, `/mem log` lists the changes, `/mem undo` takes one back, `/mem forget` and `/mem redact` erase for good. `gnosh mem` prints it from a shell.
 
 What the user writes for the model is an instruction file, such as GNOSH.md. mem is what the model keeps.
@@ -158,15 +159,15 @@ A hook beside a rule: a rule in mem or GNOSH.md is words the model follows; a pe
 Tools. The model reaches the machine only through tools, and every call passes the hooks and the permission rules.
 
 - **Files:** Read, Write, Edit, Glob, Grep. An edit to a file the model has not read is refused. Read shows a picture, a GIF as several moments in one.
-- **Commands:** Bash, in the foreground or the background; Monitor watches what one prints, and TaskStop stops one. In a session, a foreground command that sleeps a minute or more is refused. With `noLocalBuilds`, builds and tests here are refused. A command that fills memory or a disk is stopped (Linux).
+- **Commands:** Bash, in the foreground or the background; Monitor watches what one prints, and TaskStop stops one. In a session, a foreground command that sleeps a minute or more is refused. A failure a pipe hides is named. With `noLocalBuilds`, builds and tests here are refused. A command that fills memory or a disk is stopped (Linux).
 - **Other machines:** the ones under `hosts` in gnosh.json, named in a Bash call. gnosh does the ssh itself. Paired by `gnosh inbox pair`, the user's machines message each other (`gnosh inbox send`); a session is told each at once, as the sender's words, and changes ask till the user types. `/inbox` lists them.
 - **The web:** WebFetch reads a page. WebSearch asks the SearXNG server the option `webSearchUrl` names; without one there is no such tool.
-- **MCP servers:** from `~/.config/gnosh/mcp.json`, a trusted project's `.mcp.json`, or `gnosh mcp add`. Their tools are named `mcp__server__tool`, and `/mcp` shows them.
+- **MCP servers:** from `~/.config/gnosh/mcp.json`, a trusted project's `.mcp.json`, or `gnosh mcp add`. Their tools are `mcp__server__tool`; `/mcp` shows them.
 - **mem and the Gno machines:** gnovm_run and the three beside it.
 - **Towards the user:** Deliver hands over a file at an address on this machine; a picture also opens on the user's own machine when they reach this one with `gnosh ssh`. AskUserQuestion puts a question, PushNotification calls them back.
 - **More of itself:** Agent starts a sub-agent, Skill loads a skill, CronCreate schedules a prompt, Restart starts gnosh again.
 
-A session's tools are fixed as it starts, because a model server keeps the list as part of what it has read. A tool that is new comes with a `/restart`.
+A session's tools are fixed as it starts, because a model server keeps the list as part of what it has read. A new tool comes with a `/restart`.
 
 === the page about-gno ===
 Gno inside gnosh. Gno is gno.land's language: Go without goroutines, channels or select, run by an interpreter, the GnoVM, which gnosh carries inside itself. Nothing of mem or the machines goes to a chain: they run and stay on this machine.

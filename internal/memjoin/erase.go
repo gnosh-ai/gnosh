@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
+	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/core"
 	"github.com/gnosh-ai/gnosh/internal/gnovm"
 	"github.com/gnosh-ai/gnosh/internal/transcript"
@@ -80,7 +81,8 @@ func quoted(names []string) string {
 }
 
 // scrub takes what e erased out of gnosh's own copies of mem's text in
-// every session of the project.
+// every session of the project, and in those of other projects that were
+// shown some.
 func (j *join) scrub(ctx context.Context, e gnovm.MemErasure) scrubbed {
 	var out scrubbed
 	if len(e.Texts) == 0 && len(e.Names) == 0 && len(e.Renamed) == 0 {
@@ -94,6 +96,7 @@ func (j *join) scrub(ctx context.Context, e gnovm.MemErasure) scrubbed {
 	sort.Strings(files)
 	mine := j.vms.MemStatusPath(j.project)
 	same := map[string]bool{}
+	buf := make([]byte, 1<<20)
 	for _, path := range files {
 		id := strings.TrimSuffix(filepath.Base(path), ".jsonl")
 		cwd := startCwd(path)
@@ -108,10 +111,12 @@ func (j *join) scrub(ctx context.Context, e gnovm.MemErasure) scrubbed {
 			belongs = j.vms.MemStatusPath(cwd) == mine
 			same[cwd] = belongs
 		}
-		if !belongs {
+		// Of another project's session only what mem's search showed it of
+		// other projects is gone through (reach.go).
+		if !belongs && !shownElsewhere(path, buf) {
 			continue
 		}
-		sc := &scrubber{e: e}
+		sc := &scrubber{e: e, far: !belongs}
 		var changed int
 		var err error
 		switch open := j.p.open(id); {
@@ -140,6 +145,30 @@ func (j *join) scrub(ctx context.Context, e gnovm.MemErasure) scrubbed {
 		}
 	}
 	return out
+}
+
+// shownElsewhere reports whether the session file at path holds anything
+// mem's search found outside its project. buf is where it is read to.
+func shownElsewhere(path string, buf []byte) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	mark := []byte(gnovm.FarHead)
+	for n := 0; ; {
+		m, err := f.Read(buf[n:])
+		n += m
+		if bytes.Contains(buf[:n], mark) {
+			return true
+		}
+		if err != nil {
+			return false
+		}
+		kept := min(n, len(mark)-1)
+		copy(buf, buf[n-kept:n])
+		n = kept
+	}
 }
 
 // startCwd reads the working directory a session was started in from the
@@ -197,6 +226,9 @@ func (j *join) reload() {
 // what it sees of the session on the way.
 type scrubber struct {
 	e gnovm.MemErasure
+	// far is that the session is another project's: its own mem's text is not
+	// what was erased.
+	far bool
 	// shown says a visible message holds a redacted secret, and held that
 	// one of gnosh's own copies holds something that was erased.
 	shown bool
@@ -273,6 +305,9 @@ func (sc *scrubber) visible(blocks []core.Block) {
 
 // edit is the function handed to transcript.Redact.
 func (sc *scrubber) edit(en *transcript.Entry) bool {
+	if sc.far && (en.Type == transcript.TypeFrame || en.Type == transcript.TypeMeta || en.Type == saidEntry) {
+		return false
+	}
 	changed := false
 	switch en.Type {
 	case transcript.TypeTitle:
@@ -294,11 +329,25 @@ func (sc *scrubber) edit(en *transcript.Entry) bool {
 		// A hidden part: the digest, what was recalled, a line, a
 		// reminder, a goal's directive, what a hook added.
 		for i := range en.Message.Blocks {
-			if sc.text(&en.Message.Blocks[i].Text) {
-				changed = true
+			// (The head of what was found elsewhere stays: the harness knows the
+			// part by it.)
+			b := &en.Message.Blocks[i]
+			text, found := strings.CutPrefix(b.Text, app.ElsewhereHead)
+			switch {
+			case sc.far && !found || !sc.text(&text):
+				continue
+			case found:
+				text = app.ElsewhereHead + text
 			}
+			b.Text, changed = text, true
 		}
 	case transcript.TypeSummary:
+		if sc.far {
+			// (Its own todos may have the names of those forgotten.)
+			all := sc.e
+			sc.e = gnovm.MemErasure{Texts: all.Texts}
+			defer func() { sc.e = all }()
+		}
 		changed = sc.text(&en.Summary)
 	case transcript.TypeFrame:
 		if sc.text(&en.Label) {
@@ -339,10 +388,12 @@ func (sc *scrubber) edit(en *transcript.Entry) bool {
 		return false
 	}
 	// What the loop keeps beside such an entry (a summary's own blocks)
-	// is a copy of the same text.
-	for name, raw := range en.Extra {
-		if out, ok := sc.raw(raw); ok {
-			en.Extra[name], changed = out, true
+	// is a copy of the same text; beside a hidden part it is gnosh's own words.
+	if en.Type != transcript.TypeUser {
+		for name, raw := range en.Extra {
+			if out, ok := sc.raw(raw); ok {
+				en.Extra[name], changed = out, true
+			}
 		}
 	}
 	if changed {

@@ -253,8 +253,12 @@ func knownSecret(text string) (what, secret string) {
 			return "a signed token (JWT)", tok
 		}
 	}
-	denied := denials.FindAllStringIndex(names, -1)
-	for _, at := range secretNames.FindAllStringIndex(names, -1) {
+	var denied [][]int
+	at := secretNamesIn(names)
+	if len(at) > 0 {
+		denied = denials.FindAllStringIndex(names, -1)
+	}
+	for _, at := range at {
 		name, value := names[at[0]:at[1]], namedValue(names, at[0], at[1])
 		if value == "" {
 			continue
@@ -273,6 +277,15 @@ func knownSecret(text string) (what, secret string) {
 		}
 	}
 	return "", ""
+}
+
+// secretNamesIn is where secretNames stand in text.
+func secretNamesIn(text string) [][]int {
+	low := lowerASCII(text)
+	if !slices.ContainsFunc([]string{"pass", "pwd", "key", "secret", "token", "credential"}, func(w string) bool { return strings.Contains(low, w) }) {
+		return nil // each of them has one of these in it, and is slow to look for
+	}
+	return secretNames.FindAllStringIndex(text, -1)
 }
 
 // The BIP-0039 English word list, the 2048 words wallets write a recovery

@@ -25,25 +25,26 @@ import (
 //
 // The trap is how a cd outlives the shell: when the shell exits, by
 // reaching the end, by exit, or by an error that ends it, it writes the
-// directory it is in to a file. The trap is written so that it can neither
-// print anything nor change the shell's exit code, whatever state the
-// command left the shell in.
+// directory it is in to a file, and after a NUL the exit codes of the
+// pipeline the command ended with, where they were kept (stages.go). The
+// trap is written so that it can neither print anything nor change the
+// shell's exit code, whatever state the command left the shell in.
 //
 // The script is one line, so that the line numbers in the shell's messages
 // are the command's own. Its third argument is the environment file
-// (Options.EnvFile), which runs first when it is not empty. It leaves three
-// variables of its own in the shell, __gnosh_cwd, __gnosh_cmd and
-// __gnosh_env, and no arguments.
+// (Options.EnvFile), which runs first when it is not empty, its fourth the
+// line that goes after the command (afterCommand), and its fifth a folder to go
+// first on the PATH (Options.With). It leaves variables of its own in the
+// shell, whose names begin with __gnosh_, and no arguments.
 const (
-	exitTrap = `trap '{ command pwd -P >"${__gnosh_cwd:-/dev/null}"; } 2>/dev/null || :' EXIT`
-	envFirst = `if [ -n "$__gnosh_env" ] && [ -s "$__gnosh_env" ]; then . "$__gnosh_env"; fi`
-	// wrapper takes the file for the final directory, the command and the
-	// environment file.
-	wrapper = `__gnosh_cwd=$1 __gnosh_cmd=$2 __gnosh_env=$3; set --; ` + exitTrap + `; ` + envFirst + `; eval "$__gnosh_cmd"`
-	// fileWrapper takes the file for the final directory, a file that
-	// holds the command and the environment file. It is for commands too
-	// long to be an argument.
-	fileWrapper = `__gnosh_cwd=$1 __gnosh_env=$3; __gnosh_cmd=$(command cat "$2") || exit 126; set --; ` + exitTrap + `; ` + envFirst + `; eval "$__gnosh_cmd"`
+	exitTrap = `trap '{ { command pwd -P; command printf "\000%s" "${__gnosh_ps-}"; } >"${__gnosh_cwd:-/dev/null}"; } 2>/dev/null || :' EXIT`
+	envFirst = `if [ -n "$__gnosh_env" ] && [ -s "$__gnosh_env" ]; then . "$__gnosh_env"; fi; [ ! -r "$__gnosh_first" ] || PATH=$__gnosh_first:$PATH`
+	// wrapper takes the file for the final directory, the command, the
+	// environment file, the line after the command and the folder.
+	wrapper = `__gnosh_cwd=$1 __gnosh_cmd=$2$4 __gnosh_env=$3 __gnosh_first=$5 __gnosh_ps=; set --; ` + exitTrap + `; ` + envFirst + `; eval "$__gnosh_cmd"`
+	// fileWrapper takes the same, but a file that holds the command. It is
+	// for commands too long to be an argument.
+	fileWrapper = `__gnosh_cwd=$1 __gnosh_env=$3 __gnosh_first=$5 __gnosh_ps=; __gnosh_cmd=$(command cat "$2") || exit 126; __gnosh_cmd=$__gnosh_cmd$4; set --; ` + exitTrap + `; ` + envFirst + `; eval "$__gnosh_cmd"`
 )
 
 // endReason says why a command ended.
@@ -103,6 +104,9 @@ type ending struct {
 	unread   bool           // the last of the output had not been read when the command's end was recorded
 	finalDir string         // the directory the shell said it ended in, or empty
 	guard    *guardStop     // why a guard stopped it, when reason is endMemory or endDisk
+	// hidden names what failed in the pipeline the command ended with and
+	// the exit code does not tell of (hiddenFailures), or is empty.
+	hidden string
 	// sandboxNote says what the sandbox took away that the command made
 	// (Options.Sandbox.After), or is empty.
 	sandboxNote string
@@ -271,6 +275,11 @@ func (j *job) launch(dir, name string) error {
 	}
 	var cmd *exec.Cmd
 	var said, saidEnd *os.File // the pipe for what ssh itself says, and its writing end
+	var first string
+	var with []string
+	if j.host == nil && !j.person && m.opt.With != nil {
+		first, with = m.opt.With(j.command)
+	}
 	if j.host == nil {
 		j.cwdFile = filepath.Join(dir, name+".cwd")
 		script, arg := wrapper, j.command
@@ -283,7 +292,7 @@ func (j *job) launch(dir, name string) error {
 			}
 			script, arg = fileWrapper, j.cmdFile
 		}
-		argv := []string{m.shell, "-c", oomFirst + script, filepath.Base(m.shell), j.cwdFile, arg, m.opt.EnvFile}
+		argv := []string{m.shell, "-c", oomFirst + script, filepath.Base(m.shell), j.cwdFile, arg, m.opt.EnvFile, afterCommand(m.shell, j.command), first}
 		if j.sandboxed {
 			wrapped, err := j.sandbox(argv)
 			if err != nil {
@@ -316,7 +325,7 @@ func (j *job) launch(dir, name string) error {
 	cmd.Dir = j.dir
 	// The mark goes last, where the settings' own env cannot take it out;
 	// the sandbox's own places for temporary files and caches before it.
-	cmd.Env = commandEnv(m.opt.Environ(), j.dir, append(append(slices.Clip(m.opt.Env), j.sandboxEnv...), m.markEntry()))
+	cmd.Env = commandEnv(m.opt.Environ(), j.dir, slices.Concat(m.opt.Env, with, j.sandboxEnv, []string{m.markEntry()}))
 	if m.opt.Scrub {
 		cmd.Env = envscrub.Env(cmd.Env)
 	}
@@ -635,7 +644,9 @@ func (j *job) finish(why endReason, limit time.Duration) {
 			e.waitErr = j.waitErr
 		}
 	}
-	e.finalDir = j.finalDir()
+	var codes string
+	e.finalDir, codes = j.lastWords()
+	e.hidden = hiddenFailures(j.command, codes, e.code)
 	if sb := m.opt.Sandbox; j.sandboxed && sb != nil && sb.After != nil {
 		e.sandboxNote = sb.After(j.sandboxWas)
 	}
@@ -745,30 +756,33 @@ func (j *job) catchUp() {
 // that is read: a path is far shorter.
 const maxCwdFile = 64 << 10
 
-// finalDir reads, and removes, the file in which the shell said where it
-// ended. It returns that directory with its symbolic links resolved, or ""
-// when the shell said nothing usable. The file is written by the shell the
-// command ran in, so it is checked, not believed: only a directory that is
-// there counts, and it is resolved here again, so that nothing written into
-// the file can pass a link off as a place inside the session's roots.
-func (j *job) finalDir() string {
+// lastWords reads, and removes, the file in which the shell said where it
+// ended, and gives the exit codes of the pipeline the command ended with as
+// the shell wrote them there (stages.go). It returns that directory with its
+// symbolic links resolved, or "" when the shell said nothing usable of it.
+// The file is written by the shell the command ran in, so it is checked, not
+// believed: only a directory that is there counts, and it is resolved here
+// again, so that nothing written into the file can pass a link off as a
+// place inside the session's roots.
+func (j *job) lastWords() (dir, codes string) {
 	data, err := readCwdFile(j.cwdFile)
 	os.Remove(j.cwdFile)
 	if err != nil {
-		return ""
+		return "", ""
 	}
-	dir := strings.TrimSuffix(string(data), "\n")
+	dir, codes, _ = strings.Cut(string(data), "\x00")
+	dir = strings.TrimSuffix(dir, "\n")
 	if !filepath.IsAbs(dir) {
-		return ""
+		return "", codes
 	}
 	dir, err = filepath.EvalSymlinks(dir)
 	if err != nil {
-		return ""
+		return "", codes
 	}
 	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
-		return ""
+		return "", codes
 	}
-	return dir
+	return dir, codes
 }
 
 // tell sends a status line to whoever is watching the command live.

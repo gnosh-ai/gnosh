@@ -58,6 +58,9 @@ type memHost struct {
 	// embed is the embedding server mem.Find looks by meaning with; nil
 	// looks by words alone.
 	embed *memEmbedder
+	// far is what mem.Find reads besides this mem, for a call that may
+	// (memRequest.Wide); nil for nothing.
+	far *memReach
 	// data is gnosh's gnovm data directory, where sessions' turn locks are
 	// (mempeers.go); "" when there is none, as in some tests.
 	data string
@@ -118,6 +121,8 @@ type memRequest struct {
 	// Fence is the work the agent's woken turn may change (RunRequest.Fence,
 	// fenceRefusal); nil for none.
 	Fence *Fence
+	// Wide has mem.Find look in far too (RunRequest.Wide).
+	Wide bool
 	// Run is set for the agent's own gnovm_run call (Host.runMem), which
 	// carries the session's stack in Frames: only such a call keeps the
 	// session's peers record (afterCall). gnosh's own reads for a session,
@@ -156,6 +161,8 @@ type memResult struct {
 	FenceDone bool
 	// Probes are the probes the input kept (RunResult.Probes).
 	Probes []MemProbe
+	// Elsewhere says a Find showed rows from elsewhere (RunResult.Elsewhere).
+	Elsewhere bool
 }
 
 // MemGoal is a goal a mem call changed, as a session's task list shows it:
@@ -273,6 +280,11 @@ func (h *memHost) call(ctx context.Context, q memRequest) (memResult, error) {
 	if err := h.b.warmMem(); err != nil {
 		return memResult{}, err
 	}
+	var far *memReach
+	if q.Wide && h.far != nil && strings.Contains(q.Code, "Find") {
+		far = h.far
+		far.ready(ctx) // while mem is not locked yet
+	}
 	release, err := h.lock(ctx)
 	if err != nil {
 		return memResult{}, err
@@ -300,12 +312,13 @@ func (h *memHost) call(ctx context.Context, q memRequest) (memResult, error) {
 	// back what changed, so that the session's own record follows.
 	followed := h.follow(r, caller, &q)
 	mayWait := q.MayWait || q.Pipe != "" && !q.SubAgent && who == "agent" && endsWithBareNext(q.Code) && h.pendingPipe(q.Pipe)
+	var elsewhere []farRow
 	mc := memContext{
-		caller: caller, bound: q.Goal, stack: q.Frames, fresh: q.Fresh, names: q.Names, find: h.finder(ctx, x, j), holding: h.holding(j), limit: memLimit{ctx: ctx},
+		caller: caller, bound: q.Goal, stack: q.Frames, fresh: q.Fresh, names: q.Names, find: h.finder(ctx, x, j, far, &elsewhere), holding: h.holding(j), limit: memLimit{ctx: ctx},
 		working: h.workingFor(), mayWait: mayWait, subAgent: q.SubAgent, checkCloses: q.CheckCloses && who == "agent", checked: q.Checked,
 	}
 	call, err := r.call(q.Code, mc)
-	res := memResult{Output: call.Output, Ops: call.Ops, Frames: call.Frames, Notes: notes, Instance: j.instance}
+	res := memResult{Output: call.Output, Ops: call.Ops, Frames: call.Frames, Notes: notes, Instance: j.instance, Elsewhere: len(elsewhere) > 0}
 	if err != nil {
 		return res, err
 	}
@@ -317,6 +330,11 @@ func (h *memHost) call(ctx context.Context, q memRequest) (memResult, error) {
 		// would keep one keeps nothing.
 		if why := secretIn(call.Ops, q.Code); why != "" {
 			return memResult{Notes: notes, Instance: j.instance}, &refusal{msg: why}
+		}
+		// Nor what Find showed from elsewhere, as it stands: a hosted model
+		// may read this mem, and is shown none of that.
+		if slices.ContainsFunc(call.Ops, func(op memOp) bool { return copyOf(elsewhere, op.New) }) {
+			return memResult{Notes: notes, Instance: j.instance}, &refusal{msg: "this input would copy what Find showed from outside this project's mem into it. Keep what you learned of it, in your own words"}
 		}
 		// A woken turn changes only the work it was woken for: an input
 		// that reaches outside it keeps nothing, before any close of it is
@@ -330,7 +348,7 @@ func (h *memHost) call(ctx context.Context, q memRequest) (memResult, error) {
 		// is kept, nobody is woken, and the session's peers record stays,
 		// as for an input that failed. gnosh runs it again once it
 		// approves them all.
-		return memResult{Output: call.Output, Closes: call.Closes, Notes: notes, Instance: j.instance}, errClosesToCheck
+		return memResult{Output: call.Output, Closes: call.Closes, Notes: notes, Instance: j.instance, Elsewhere: len(elsewhere) > 0}, errClosesToCheck
 	}
 	if call.batch == nil {
 		h.tellPeers(q, who, &res)
@@ -1178,8 +1196,8 @@ func memRules(ops []memOp) []MemRule {
 // runMem runs a gnovm_run call against the project's mem.
 func (h *Host) runMem(ctx context.Context, req RunRequest) (*RunResult, error) {
 	start := time.Now()
-	res, err := h.mem(req.Project).call(ctx, memRequest{Code: req.Code, Session: req.Session, Req: req.Req, Goal: req.Goal, Frames: req.Frames, Fresh: req.Fresh, Names: req.Names, Pipe: req.WaitPipe, SubAgent: req.SubAgent, CheckCloses: req.CheckCloses, Checked: req.Checked, Fence: req.Fence, Run: true})
-	out := &RunResult{VM: MemVM, Output: res.Output, Journaled: res.Seq > 0, Seq: res.Seq, Notes: res.Notes, Wall: time.Since(start), MemGoals: res.Goals, MemList: res.List, Erased: res.Erased, Frames: res.Frames, Waits: res.Waits, Closes: res.Closes, FenceDone: res.FenceDone, Probes: res.Probes}
+	res, err := h.mem(req.Project).call(ctx, memRequest{Code: req.Code, Session: req.Session, Req: req.Req, Goal: req.Goal, Frames: req.Frames, Fresh: req.Fresh, Names: req.Names, Pipe: req.WaitPipe, SubAgent: req.SubAgent, CheckCloses: req.CheckCloses, Checked: req.Checked, Fence: req.Fence, Wide: req.Wide, Run: true})
+	out := &RunResult{VM: MemVM, Output: res.Output, Journaled: res.Seq > 0, Seq: res.Seq, Notes: res.Notes, Wall: time.Since(start), MemGoals: res.Goals, MemList: res.List, Erased: res.Erased, Frames: res.Frames, Waits: res.Waits, Closes: res.Closes, FenceDone: res.FenceDone, Probes: res.Probes, Elsewhere: res.Elsewhere}
 	if res.Seq > 0 {
 		out.Rules = memRules(res.Ops)
 	}
@@ -1218,6 +1236,7 @@ func (h *Host) mem(project string) *memHost {
 		m.now = h.opts.Now
 		m.data = h.opts.Dir
 		m.embed = newMemEmbedder(h.opts.Embeddings)
+		m.far = newMemReach(h.opts, project)
 		h.mems[dir] = m
 	}
 	m.b = h.base

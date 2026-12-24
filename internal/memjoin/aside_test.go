@@ -611,6 +611,7 @@ func TestAsideTurnAsStored(t *testing.T) {
 			{Kind: agent.EntryNote, Turn: "t1", Source: srcMemLine},
 			{Kind: agent.EntryNote, Turn: "t1", Source: srcFrameLine},
 			{Kind: agent.EntryNote, Turn: "t1", Source: srcRecall},
+			{Kind: agent.EntryNote, Turn: "t1", Source: srcElsewhere},
 			{Kind: agent.EntryAssistant, Turn: "t1", Message: core.AssistantText("an answer")},
 			{Kind: agent.EntryNotice, Turn: "t1"},
 			{Kind: agent.EntryTurn, Turn: "t1"},

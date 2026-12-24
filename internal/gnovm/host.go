@@ -100,6 +100,15 @@ type Options struct {
 	// text, and what the user types, are sent there. "" finds by words
 	// alone, and sends nothing anywhere.
 	Embeddings string
+	// Reads is what mem's search reads besides the project's mem, and never
+	// writes: folders of Markdown notes, as absolute paths, and the words
+	// ReadsProjects and ReadsHosted (memreach.go). A call reads them only when
+	// it is asked to (RunRequest.Wide).
+	Reads []string
+	// EmbedReads lets what Reads names be sent to Embeddings too, to be found by
+	// meaning: the caller's to say, who knows whose server that is. Without it,
+	// it is found by its words, and by the vectors it has.
+	EmbedReads bool
 }
 
 // NewClientID returns a fresh id for a gnosh process.
@@ -723,6 +732,11 @@ type RunRequest struct {
 	// (FenceError). nil for a turn the person's own prompt started, and
 	// for every call but the agent's own.
 	Fence *Fence `json:",omitempty"`
+	// Wide has mem.Find search what Options.Reads names too. It is not set
+	// for a session with a hosted model, unless the person lets one be shown
+	// that (ReadsHosted): their notes and other projects are not this
+	// project's, which they chose the model for.
+	Wide bool `json:",omitempty"`
 }
 
 // Fence is RunRequest.Fence: the todos a woken turn may work in, each with
@@ -794,6 +808,9 @@ type RunResult struct {
 	// Probes are the probes a call to mem kept on todos (mem.Probe): gnosh
 	// runs each itself (gnovm_run hands them to OnMemProbes).
 	Probes []MemProbe `json:",omitempty"`
+	// Elsewhere says that mem.Find showed rows from outside this mem
+	// (Options.Reads): gnovm_run marks its result private (core.MetaPrivate).
+	Elsewhere bool `json:",omitempty"`
 	// Err is the run's failure; nothing from the call was kept. (The wire
 	// carries it apart, keeping its kind; see wireRun.)
 	Err error `json:"-"`

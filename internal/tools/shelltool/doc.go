@@ -150,8 +150,8 @@
 // dollars, backslashes, here-documents and several lines mean what they
 // mean at a prompt, and a mistake in the command is reported by the shell
 // in its own words. Two things differ from "sh -c": the shell's messages
-// say "eval" where they would say "-c", and the shell holds two variables
-// of the wrapper's, __gnosh_cwd and __gnosh_cmd.
+// say "eval" where they would say "-c", and the shell holds a few variables
+// of the wrapper's, whose names begin with __gnosh_.
 //
 // On Linux the shell first sets its oom_score_adj to 1000, the most, which
 // what it starts inherits: when the machine runs out of memory the kernel
@@ -298,8 +298,9 @@
 // A result is the line that says where the command ran, then the output,
 // with a line above it when the command did not simply end ("[timed out
 // after 120 s and was stopped; the output so far is below]") and bracketed
-// notes under it: the exit code when it is not 0, a process left running,
-// where the working directory is now. A non-zero exit code makes the
+// notes under it: the exit code when it is not 0, what failed in the pipe
+// the command ends with (stages.go), a process left running, where the
+// working directory is now. A non-zero exit code makes the
 // result an error, except exit code 1 from the programs for which 1 is an
 // answer and not a failure (grep and its kin, find, diff, test, git diff,
 // git grep; see harmlessExit). The exit code of a command that ran is

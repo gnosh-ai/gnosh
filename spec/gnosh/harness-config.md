@@ -534,6 +534,7 @@ location was not yet known.
 | `GNOSH_GLOBAL_CONFIG`, `GNOSH_GLOBAL_DATA` | Use these directories instead of the XDG ones. Tests and checks set both so they can never touch the user's real files (PRIN-15). |
 | `GNOSH_SAFE_MODE` | The same as `--safe-mode` (CLI-20). CC's `CLAUDE_CODE_SAFE_MODE` is read too. |
 | `GNOSH_PROFILE` | Serve a debugging page on loopback so a stuck session can be examined without killing it (LOOP-70). If the usual port is taken, a free one is used and logged. |
+| `GNOSH_PUSH_LOOK` | `off` has gnosh not look at what the model's commands push (DECISIONS 496). |
 | `GNOSH_DISABLE_METRICS` | `1` forces analytics off; `0` turns them on; unset leaves it to the other settings. `DO_NOT_TRACK=1` beats everything. |
 | `GNOSH_METRICS_URL` | As the option of the same name. |
 

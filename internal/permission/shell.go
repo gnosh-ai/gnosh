@@ -100,6 +100,9 @@ type simpleCmd struct {
 	// in it is then no sure move, wherever it stands in the group ("true
 	// || { pwd; cd d; } && c" runs c where the line was).
 	cond bool
+	// compound is set for the redirections of a compound command, which
+	// stand as a command with no words of its own.
+	compound bool
 	// timeCut is set for a command that starts with bash's keyword time
 	// when a redirection stands among the words the keyword takes for its
 	// own (-p, --, a second time): it is how many words stood before the
@@ -1119,7 +1122,7 @@ func (p *parser) trailingRedirs() {
 	if p.failed {
 		return
 	}
-	cmd := &simpleCmd{sep: p.sep, nest: p.nest}
+	cmd := &simpleCmd{sep: p.sep, nest: p.nest, compound: true}
 	for !p.failed {
 		p.blanks()
 		if !p.redirAt() {

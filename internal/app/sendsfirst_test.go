@@ -20,9 +20,10 @@ import (
 // same change, and raises the figure here: the core's sentence that an
 // inbox-message block is another machine's message, never the user
 // speaking (item 460), added 57. NotebookEdit, offered only in a project
-// that holds a notebook (item 462), took 842 away: this world has none.
+// that holds a notebook (item 462), took 842 away: this world has none. Five
+// lessons in the core (item 496) added 463.
 func TestWhatARunSendsFirst(t *testing.T) {
-	const budget = 15087 // bytes of system prompt and tool list, as sent
+	const budget = 15550 // bytes of system prompt and tool list, as sent
 
 	w := apptest.NewWorld(t, apptest.Reply{Text: "ok"})
 	run(t, w, "-p", "hi").wantCode(t, 0)

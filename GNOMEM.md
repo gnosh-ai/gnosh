@@ -585,6 +585,25 @@ With the option set, mem's text and the prompts you type go to that server;
 unset, nothing is sent anywhere. `/mem` then ends with a line that says so, as
 `mem also finds by meaning, with qwen3-embedding-0.6b (all 32 entries read)`.
 
+### Your notes and your other projects, if you name them
+
+mem is one project's. What it finds can come from further: name, in your own
+`gnosh.json`, folders of Markdown notes, and `projects` for the mem of your
+other projects on this machine:
+
+```json
+{ "options": { "memReads": ["projects", "~/notes"] } }
+```
+
+`mem.Find` then shows up to five of those after its own, and a prompt brings
+what stands out there, within the same five lines, each with where it is
+from. gnosh only reads them. It shows them to models on your own machines,
+not to a hosted one, unless you add the word `hosted`. When a conversation
+that was shown some goes to a hosted model, gnosh holds them back, and asks
+you first, since what the model wrote about them goes along. `/mem` says how
+many it reads. A paragraph that looks like it holds a password or a key is
+left out, as well as gnosh can tell: keep those out of your notes.
+
 ### A reminder for next time
 
 > **You:** Before we wrap up: remind me next time we talk to rotate the

@@ -578,6 +578,15 @@
 // command that hides what it runs (a script it wrote, a copy of gnosh
 // under another name) gets past them as past every other check.
 //
+// Two more ask in every mode in the same way (spec/DECISIONS.md item 496).
+// A command that erases a record of what was done on the machine, a
+// shell's history or the system's logs (erasesRecord: rm and its like, a
+// file overwritten with nothing, history -c, journalctl --vacuum-time), or
+// a file tool that writes one. And what puts a repository before everyone:
+// gh making one public (MakesPublic), and a push that is to go past the look
+// internal/pushlook takes at what it sends, where the caller puts the question
+// over the decision (Decision.ForPerson).
+//
 // A command that reads a folder with all that is in it (grep -r, rg, ag,
 // git grep, find with -exec, cp -r, rsync -r, scp -r, tar, zip -r, 7z a,
 // diff -r: readsDown) reads the files the Read rules name inside it, as a

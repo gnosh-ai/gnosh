@@ -104,8 +104,10 @@ func (h *Host) memAnswer(ctx context.Context, project, session, args string, tit
 			}
 		}
 		out, err := m.userIn(ctx, session, stack, "mem.Show("+strings.Join(names, ", ")+")", titles, via, reply)
-		if line := m.meaningLine(ctx); err == nil && len(names) == 0 && line != "" {
-			out = strings.TrimRight(out, "\n") + "\n" + line + "\n"
+		for _, line := range []string{m.meaningLine(ctx), m.far.line(ctx)} {
+			if err == nil && len(names) == 0 && line != "" {
+				out = strings.TrimRight(out, "\n") + "\n" + line + "\n"
+			}
 		}
 		if err == nil && len(names) > 0 && !m.has(ctx, session, names) {
 			reply.refused = true // Show writes a miss as text
@@ -208,7 +210,7 @@ func (h *memHost) user(ctx context.Context, session, code string, titles map[str
 // its stack of frames, which the realm reads as frames() and changes
 // nothing by.
 func (h *memHost) userIn(ctx context.Context, session string, stack []string, code string, titles map[string]string, via string, reply *memReply) (string, error) {
-	res, err := h.call(ctx, memRequest{Code: code, Session: session, User: true, Frames: stack})
+	res, err := h.call(ctx, memRequest{Code: code, Session: session, User: true, Frames: stack, Wide: via == "/mem"})
 	reply.erased = res.Erased
 	var busy *busyError
 	if errors.As(err, &busy) {

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/config"
@@ -21,10 +23,12 @@ import (
 // session starts on such a model (a session resumed or forked with another
 // model, a fallback or small model that is hosted, -p --resume) and as
 // /model switches to one; and a session nobody attends is refused. A
-// fallback that is hosted is not used without that yes either. The
-// person's own option inboxToHostedModels lets all of it go (Jae's rule:
-// his private material never reaches hosted models; spec/DECISIONS.md item
-// 461).
+// fallback that is hosted is not used without that yes either, and a
+// sub-agent with a hosted model of its own is given no task. The person's
+// own option inboxToHostedModels lets all of it go (Jae's rule: his private
+// material never reaches hosted models; spec/DECISIONS.md item 461).
+// So it is with what mem's search found in their notes and other projects
+// (private.go).
 
 // inboxSource is the source of the inbox's notes as the session's file
 // keeps them: the inbox feature's part source.
@@ -72,42 +76,96 @@ func (l *live) toldInbox() bool {
 	return false
 }
 
-// inboxHeld reports whether the conversation is to be kept from a hosted
-// model: it was told messages, the person has not said yes to it in this
-// session, and their option does not let it go.
-func (l *live) inboxHeld() bool {
-	return l.cfg != nil && !l.cfg.Options.InboxToHostedModels.V && !l.inboxYes.Load() && l.toldInbox()
+// The words for what is held (live.held); forTasks stands before them where
+// the person's yes was to the tasks of sub-agents alone (live.letGo).
+const (
+	heldInbox = "messages from your other machines (gnosh inbox)"
+	heldNotes = "what gnosh found in your notes or your other projects' memory (the option memReads)"
+	forTasks  = "tasks: "
+)
+
+// held is what the conversation was told that a hosted model is not sent
+// without the person's yes, to each once a session: the messages from their
+// other machines, and what mem's search found outside the project
+// (private.go), unless their options let them go. With tasks, it is what a
+// sub-agent on a hosted model is given no task without. nil for nothing.
+func (l *live) held(tasks bool) []string {
+	if l.cfg == nil {
+		return nil
+	}
+	gone := func(what string) bool {
+		_, all := l.letGone.Load(what)
+		_, some := l.letGone.Load(forTasks + what)
+		return all || tasks && some
+	}
+	var held []string
+	if !l.cfg.Options.InboxToHostedModels.V && !gone(heldInbox) && l.toldInbox() {
+		held = append(held, heldInbox)
+	}
+	if !l.cfg.Options.ReadsHosted() && !gone(heldNotes) && l.log.shownPrivate() {
+		held = append(held, heldNotes)
+	}
+	return held
 }
 
-// inboxQuestion asks the person whether the conversation goes to who, a
-// hosted model; no, the first answer and the one the cursor starts on,
-// says what is kept.
-func inboxQuestion(who, no string) agent.Question {
+// letGo keeps the person's yes to what they were asked about.
+func (l *live) letGo(tasks bool, held []string) {
+	for _, what := range held {
+		if tasks {
+			what = forTasks + what
+		}
+		l.letGone.Store(what, true)
+	}
+}
+
+// inboxQuestion asks the person whether the conversation, which was told
+// held, goes to who, a hosted model; no, the first answer and the one the
+// cursor starts on, says what is kept.
+func inboxQuestion(who, no string, held []string) agent.Question {
+	text := "This conversation was told " + strings.Join(held, " and ") + ", and " + who + " is hosted: not on your own machine or network."
+	of := "of it"
+	if slices.Contains(held, heldInbox) {
+		of = "of the messages"
+		text += " gnosh holds back each message's block from what it sends there, and the model may not read the messages' copies; but what the conversation already holds of them otherwise goes along: the model's own replies, and any part of a long message it read."
+	}
+	if slices.Contains(held, heldNotes) {
+		text += " gnosh holds back what it found in your notes and projects; what the model wrote about it goes along."
+	}
+	if len(held) > 1 {
+		of = "of them"
+	}
 	return agent.Question{
 		Kind:  "inbox-hosted",
 		Title: "Send this conversation to a hosted model?",
-		Text: "This conversation was told messages from your other machines (gnosh inbox), and " + who + " is hosted: not on your own machine or network. " +
-			"gnosh holds back each message's block from what it sends there, and the model may not read the messages' copies; but what the conversation already holds of them otherwise goes along: the model's own replies, and any part of a long message it read.",
+		Text:  text,
 		Choices: []agent.Choice{
 			{Key: "no", Label: no},
-			{Key: "yes", Label: "Yes: send it, with what the conversation holds of the messages"},
+			{Key: "yes", Label: "Yes: send it, with what the conversation holds " + of},
 		},
 	}
 }
 
-// inboxRefusal is why a conversation that was told messages does not go to
-// who, a hosted model, where nobody is asked.
-func inboxRefusal(who string) error {
-	return fmt.Errorf("this conversation was told messages from your other machines (gnosh inbox), and %s is hosted, not on your own machine or network: the model's own replies about them would go along with the conversation, so nothing was sent to it. Go on with a model of your own machine or network, or set the option inboxToHostedModels in your own settings", who)
+// inboxRefusal is why a conversation that was told held does not go to who,
+// a hosted model, where nobody is asked.
+func inboxRefusal(who string, held []string) error {
+	return fmt.Errorf("this conversation was told %s, and %s is hosted, not on your own machine or network: the model's own replies about them would go along with the conversation, so nothing was sent to it. Go on with a model of your own machine or network, or %s in your own settings",
+		strings.Join(held, " and "), who, letsGo(held))
 }
 
-// inboxGateAtStart holds a session as it starts: when its conversation was
-// told messages and a model of its is hosted, the person is asked, and a
-// session nobody attends is refused.
-func (l *live) inboxGateAtStart(front Frontend) error {
-	if !l.inboxHeld() {
-		return nil
+// letsGo is what the person would set to let held go without a question.
+func letsGo(held []string) string {
+	var set []string
+	if slices.Contains(held, heldInbox) {
+		set = append(set, "set the option inboxToHostedModels")
 	}
+	if slices.Contains(held, heldNotes) {
+		set = append(set, `add "hosted" to the option memReads`)
+	}
+	return strings.Join(set, " and ")
+}
+
+// hosted is HostedModel for the session as it stands.
+func (l *live) hosted() string {
 	var model *agent.Model
 	l.modelMu.Lock()
 	if l.large != nil {
@@ -115,37 +173,52 @@ func (l *live) inboxGateAtStart(front Frontend) error {
 		model = &m
 	}
 	l.modelMu.Unlock()
-	who := HostedModel(l.cfg, model)
+	return HostedModel(l.cfg, model)
+}
+
+// inboxGateAtStart holds a session as it starts: when its conversation was
+// told what is held and a model of its is hosted, the person is asked, and a
+// session nobody attends is refused.
+func (l *live) inboxGateAtStart(front Frontend) error {
+	held := l.held(false)
+	if len(held) == 0 {
+		return nil
+	}
+	who := l.hosted()
 	if who == "" {
 		return nil
 	}
 	asker, ok := front.(Asker)
 	if !ok || !l.interactive {
-		return inboxRefusal(who)
+		return inboxRefusal(who, held)
 	}
-	ans, err := asker.AskBefore(inboxQuestion(who, "No: do not start it"))
+	ans, err := asker.AskBefore(inboxQuestion(who, "No: do not start it", held))
 	if err != nil || ans.Choice != "yes" {
-		return errors.New("the session was not started: its conversation was told messages from your other machines, and " + who + " is hosted. Start it with a model of your own machine or network")
+		return errors.New("the session was not started: its conversation was told " + strings.Join(held, " and ") + ", and " + who + " is hosted. Start it with a model of your own machine or network")
 	}
-	l.inboxYes.Store(true)
+	l.letGo(false, held)
 	return nil
 }
 
 // inboxBeforeSwitch holds /model: a switch to a hosted model, of a
-// conversation that was told messages, waits for the person's yes.
+// conversation that was told what is held, waits for the person's yes.
 func (l *live) inboxBeforeSwitch(ctx context.Context, c *SlashContext, from string, to agent.Model) error {
-	if to.Local || !l.inboxHeld() {
+	if to.Local {
+		return nil
+	}
+	held := l.held(false)
+	if len(held) == 0 {
 		return nil
 	}
 	who := HostedModel(l.cfg, &to)
-	ans, err := c.Agent.Ask(ctx, inboxQuestion(who, "No, keep "+from))
+	ans, err := c.Agent.Ask(ctx, inboxQuestion(who, "No, keep "+from, held))
 	switch {
 	case errors.Is(err, agent.ErrNobodyToAsk):
-		return fmt.Errorf("the model was not changed: %w", inboxRefusal(who))
+		return fmt.Errorf("the model was not changed: %w", inboxRefusal(who, held))
 	case err != nil || ans.Choice != "yes":
 		return fmt.Errorf("the model was not changed: it is still %s", from)
 	}
-	l.inboxYes.Store(true)
+	l.letGo(false, held)
 	return nil
 }
 
@@ -182,15 +255,8 @@ func (l *live) holdHostedSecrets() {
 	if len(l.hostedSecrets) == 0 || l.engine == nil || l.cfg == nil {
 		return
 	}
-	var model *agent.Model
-	l.modelMu.Lock()
-	if l.large != nil {
-		m := l.large.model
-		model = &m
-	}
-	l.modelMu.Unlock()
 	l.engine.RemoveLayer(permission.ScopeCLI, hostedSecretsLayer)
-	if l.cfg.Options.InboxToHostedModels.V || HostedModel(l.cfg, model) == "" {
+	if l.cfg.Options.InboxToHostedModels.V || l.hosted() == "" {
 		return
 	}
 	ly := secretLayer(l.hostedSecrets)
@@ -200,11 +266,65 @@ func (l *live) holdHostedSecrets() {
 	}
 }
 
-// inboxFallback holds a fallback model as it is made: a hosted one is not
-// used for a conversation that was told messages without the person's yes.
-func (l *live) inboxFallback(name string, m agent.Model) error {
-	if m.Local || !l.inboxHeld() {
+// holdSecretsFrom is holdHostedSecrets for a sub-agent that has a hosted
+// model of its own, for as long as it runs.
+func (l *live) holdSecretsFrom(id string) {
+	if len(l.hostedSecrets) == 0 || l.engine == nil || l.cfg.Options.InboxToHostedModels.V {
+		return
+	}
+	ly := secretLayer(l.hostedSecrets)
+	ly.Name, ly.Agent = hostedSecretsLayer+" of a sub-agent's", id
+	if err := l.engine.AddLayer(ly); err != nil {
+		l.notice(agent.LevelWarning, "inbox", "The long messages' copies could not be closed to the sub-agent's hosted model: "+err.Error())
+	}
+}
+
+// inboxBeforeSub holds a sub-agent with a hosted model of its own, called
+// name: the task it is given is the words of a model that was told what is
+// held, so it waits for the person's yes. What it returns is told to the
+// model that would start it.
+func (l *live) inboxBeforeSub(ctx context.Context, parent *agent.Agent, name string, to agent.Model) error {
+	if to.Local {
 		return nil
 	}
-	return fmt.Errorf("the fallback %s was not used: %w", name, inboxRefusal("the fallback model "+oneLine(name, 80)+","))
+	held := l.held(true)
+	if len(held) == 0 {
+		return nil
+	}
+	name = oneLine(name, 80)
+	ans, err := parent.Ask(ctx, agent.Question{
+		Kind:  "inbox-hosted",
+		Title: "Give a sub-agent on a hosted model its task?",
+		Text:  "This conversation was told " + strings.Join(held, " and ") + ", and the sub-agent's model, " + name + ", is hosted: not on your own machine or network. Its task is in the model's own words, which may speak of that.",
+		Choices: []agent.Choice{
+			{Key: "no", Label: "No: do not start it"},
+			{Key: "yes", Label: "Yes: start it, and others like it in this session"},
+		},
+	})
+	switch {
+	case err != nil && !errors.Is(err, agent.ErrNobodyToAsk):
+		return err
+	case err != nil || ans.Choice != "yes":
+		why := "the user said no"
+		if err != nil {
+			why = "nobody is here to ask (in their own settings the user may " + letsGo(held) + ")"
+		}
+		return fmt.Errorf("its model, %s, is hosted, and this conversation was told what stays on the user's own machines, so it is given a task only with their yes: %s. Do the work here, or give it to a sub-agent on a model of the user's own", name, why)
+	}
+	l.letGo(true, held)
+	return nil
+}
+
+// inboxFallback holds a fallback model as it is made: a hosted one is not
+// used for a conversation that was told what is held without the person's
+// yes.
+func (l *live) inboxFallback(name string, m agent.Model) error {
+	if m.Local {
+		return nil
+	}
+	held := l.held(false)
+	if len(held) == 0 {
+		return nil
+	}
+	return fmt.Errorf("the fallback %s was not used: %w", name, inboxRefusal("the fallback model "+oneLine(name, 80)+",", held))
 }

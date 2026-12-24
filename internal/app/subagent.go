@@ -636,6 +636,7 @@ func (l *live) newSub(ctx context.Context, parent *agent.Agent, owner *subSessio
 		}
 	}
 	s.log = newSessionLog(s.ts, l.texts)
+	s.log.onPrivate = l.subWasShown
 	if s.instr, err = l.readInstructions(ctx); err != nil {
 		return s, err
 	}
@@ -700,6 +701,7 @@ func (l *live) newSub(ctx context.Context, parent *agent.Agent, owner *subSessio
 		Status:      func(string, string) {}, // and no status line
 		Mode:        func() string { return string(l.engine.Mode()) },
 		Held:        func() string { return l.holdFor(s.id) },
+		Hosted:      s.hosted,
 		Getenv:      l.p.getenv,
 		Now:         l.p.now,
 
@@ -814,6 +816,12 @@ func (l *live) newSub(ctx context.Context, parent *agent.Agent, owner *subSessio
 		m, err := l.modelNamed(ctx, name)
 		if err != nil {
 			return s, fmt.Errorf("the model %s cannot be used for it: %w", name, err)
+		}
+		if err := l.inboxBeforeSub(ctx, parent, name, m); err != nil {
+			return s, err
+		}
+		if !m.Local {
+			l.holdSecretsFrom(s.id)
 		}
 		sub.Model = &m
 	}
@@ -1228,6 +1236,7 @@ func (s *subSession) close() {
 		// for, end with it.
 		if l.engine != nil {
 			l.engine.RemoveAgentLayers(s.id, permission.ScopeSkill)
+			l.engine.RemoveAgentLayers(s.id, permission.ScopeCLI)
 		}
 		l.closeAgentMCP(s)
 		if s.dropHooks != nil {

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
@@ -82,6 +83,11 @@ type sessionLog struct {
 	// entry; begun says the file has been looked at for one.
 	startedWith string
 	begun       bool
+	// private is that the file holds something marked (private.go). onPrivate,
+	// when set, is told of each such thing as it is about to be stored: where
+	// the rest of it is (restOf).
+	private   atomic.Bool
+	onPrivate func(rest []string)
 	// runAs names the agent the session runs as, when the file does not
 	// say so yet: it is recorded with the first thing stored.
 	runAs string
@@ -170,6 +176,9 @@ type loopFields struct {
 func newSessionLog(ts *transcript.Session, texts *prompt.Set) *sessionLog {
 	l := &sessionLog{ts: ts, texts: texts, prompts: map[string]string{}}
 	for _, te := range ts.Entries() {
+		if isPrivate(&te) {
+			l.private.Store(true)
+		}
 		if f, ok := loopOf(&te); ok && f.Kind == agent.EntryPrompt {
 			l.prompts[f.ID] = te.UUID
 			l.noteLast(te.UUID, agent.Entry{Kind: f.Kind, Hidden: f.Hidden, Source: f.Source})
@@ -498,6 +507,15 @@ func (l *sessionLog) Append(ctx context.Context, entries ...agent.Entry) error {
 					cut = true
 				}
 				out = append(out, extra)
+			}
+		}
+	}
+	// (Before it is in the file, and so in a view.)
+	for i := range out {
+		if isPrivate(&out[i]) {
+			l.private.Store(true)
+			if l.onPrivate != nil {
+				l.onPrivate(restOf(&out[i]))
 			}
 		}
 	}

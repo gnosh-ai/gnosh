@@ -181,7 +181,7 @@ var defaultTexts = Texts{
 		"and a check that could not be made has not passed.",
 	Denied: "This call did not run: permission for it was refused.",
 	Unattended: "This call did not run: it needs a person's approval, and nobody is here to give it. " +
-		"Do the work another way if there is one, or say what you could not do.",
+		"Do what you can without it, and say what you could not do.",
 	HookFailed: "A check that runs after tool calls could not run (%v), so this call's result was not checked.",
 
 	SummaryRequest: "The conversation above has grown too long to go on with as it is. Write a summary of it that will stand in its place: " +

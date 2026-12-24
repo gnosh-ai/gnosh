@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -27,6 +28,7 @@ type callState struct {
 	parallel bool
 	action   core.Action
 	cannot   error // the tool found that the call cannot run as asked
+	private  bool  // its result is (Decision.Private)
 
 	res         core.ToolResult
 	done        bool // it has its result
@@ -352,6 +354,7 @@ func (r *round) group(g []*callState) {
 			r.refuse(c, dec)
 			continue
 		}
+		c.private = dec.Private
 		if c.cannot != nil {
 			// The gate had nothing against what the call was aimed at, so
 			// the model may now read why it cannot run.
@@ -933,6 +936,11 @@ func (r *round) abandon() {
 func (r *round) record(c *callState) {
 	a := r.a
 	c.done = true
+	if c.private {
+		meta := map[string]any{core.MetaPrivate: true}
+		maps.Copy(meta, c.res.Meta)
+		c.res.Meta = meta
+	}
 	if !c.cleaned {
 		// What the loop itself answers a call with quotes the model and
 		// the gate; it goes through the same filter as a tool's output.

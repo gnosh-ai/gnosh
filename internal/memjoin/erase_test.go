@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/gnovm"
 	gnovmtools "github.com/gnosh-ai/gnosh/internal/gnovm/tools"
 	"github.com/gnosh-ai/gnosh/internal/transcript"
@@ -357,4 +358,27 @@ func TestErasureAndTheSessionOpenElsewhere(t *testing.T) {
 		}
 	}
 	w.script.done()
+}
+
+// Of another project's session only what mem's search showed it is gone
+// through, and its summary for the erased text alone: what is its own may
+// hold the same words, and its todos may have the same names.
+func TestScrubberEditsAnotherProjectsSession(t *testing.T) {
+	e := gnovm.MemErasure{Texts: map[string]string{"on the ninth of March": "(redacted)"}, Names: []string{"plan/launch"}}
+	const line = "- in /home/u/other: fact `plan/date` = on the ninth of March\n"
+	sc := &scrubber{e: e, far: true}
+	found := transcript.UserEntry(coreText(app.ElsewhereHead+", read-only.\n"+line+"</mem>"), transcript.SourceNotice)
+	if !sc.edit(&found) || !sc.held || found.Message.Text() != app.ElsewhereHead+", read-only.\n- in /home/u/other: fact `plan/date` = (redacted)\n</mem>" {
+		t.Errorf("what was found elsewhere: %q", found.Message.Text())
+	}
+	const own = "<mem>\n- fact `plan/launch` = on the ninth of March\n</mem>"
+	digest := transcript.UserEntry(coreText(own), transcript.SourceNotice)
+	frame := transcript.PopEntry("plan/launch", "launch on the ninth of March", "done on the ninth of March", "c1")
+	if sc.edit(&digest) || sc.edit(&frame) || digest.Message.Text() != own || !strings.Contains(frame.Result, "March") {
+		t.Errorf("the session's own: %q, %+v", digest.Message.Text(), frame)
+	}
+	summary := transcript.SummaryEntry("The other project launches on the ninth of March.\nOurs is `plan/launch`.", "")
+	if !sc.edit(&summary) || summary.Summary != "The other project launches (redacted).\nOurs is `plan/launch`." {
+		t.Errorf("the summary: %q", summary.Summary)
+	}
 }

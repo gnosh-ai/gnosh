@@ -56,9 +56,9 @@ All in package `gnovm` unless said. These are gnosh's own interfaces.
 
 | Call | Use |
 |---|---|
-| `MemBlock(project, session) string` | the digest for a session; also notes what it showed, so recall does not repeat it |
-| `MemChanged(project, session, since) string` | the digest again, only if mem changed after `since` |
-| `MemRecall(ctx, project, session, prompt) string` | the recall block for a typed prompt, or "" |
+| `MemBlock(project, session, wide) string` | the digest for a session; also notes what it showed, so recall does not repeat it. `wide`, here and below: the session may be shown what `memReads` names (`mem.md` §11) |
+| `MemChanged(project, session, since, wide) string` | the digest again, only if mem changed after `since` |
+| `MemRecall(ctx, project, session, prompt, wide) (own, far string)` | the recall block for a typed prompt, or "", and the one of what was found elsewhere |
 | `MemSummarized(session)` | the session was summarized: recall may repeat |
 | `MemNotice(project) string` | the one line for the user: what is due, what waits on them |
 | `MemStatusPath(project) string` | where `status.json` is, for hooks |
@@ -126,7 +126,7 @@ harness fills are in §5.2.
 | 4.5 | **The frame line** | With the mem line, while the session's stack is not empty; computed as the prompt goes out (also for a prompt folded into a running turn). Carries the slide's line when one applies. | `frames.md` §7, §8.6 | P0 |
 | 4.6 | **The digest again when mem changed elsewhere** | On a typed prompt of a top-level session that already has prompts: `MemChanged(project, session, time of the session's newest message)`; add it the same way if not empty. | `mem.md` §10.1 | P1 |
 | 4.7 | **After a summary** | Call `MemSummarized(session)`, then include `MemBlock` in what the session is given back after the summary. | `mem.md` §10.1 | P1 |
-| 4.8 | **Recall** | On each typed prompt and channel message, as it goes out (start of a turn or folded in): `MemRecall`; add the result as a hidden part. It returns "" within half a second when there is no server. Never on hidden prompts or for sub-agents. | `mem.md` §11 | P2 |
+| 4.8 | **Recall** | On each typed prompt and channel message, as it goes out (start of a turn or folded in): `MemRecall`; add the result as a hidden part. What it finds elsewhere (`memReads`) is a second part, for a session that may be shown it. It returns "" within half a second when there is no server. Never on hidden prompts or for sub-agents. | `mem.md` §11 | P2 |
 | 4.9 | **The mem reminder** | After ten model replies with no mem call and no reminder (since the last summary), a hidden reminder before the next reply. | `mem.md` §14.3 | P1 |
 | 4.10 | **The notice to the user** | `MemNotice`: in the UI's status area at start, with the first prompt of each new session, and with the first prompt of a new day; on stderr before a non-interactive run starts work. | `mem.md` §10.3 | P1 |
 | 4.11 | **The Gno-project rule** | In a project with Gno code, the prompt adds the audit-todo rule. | `mem.md` §14.1 item 18 | P2 |
@@ -173,6 +173,7 @@ For a call whose `name` is `"mem"`, also:
 | `Names` | names the small model made for the code's unnamed texts, by text (§5.5) | `mem.md` §4 | P1 |
 | `CheckCloses` | true when the close check is wired (§8) | `close-check.md` §2 | P1 |
 | `Checked` | the closes approved so far in this call | same | P1 |
+| `Wide` | true when the session may be shown what `memReads` names: its models, and those a sub-agent reports to, are the person's own, or the option says `hosted` | `mem.md` §11 | P2 |
 | `WaitPipe` | filled by the carried client; leave it | `peers.md` §5 | — |
 
 With `Fresh`, `Names` and `CheckCloses` left out the tool still works: mem
@@ -188,6 +189,7 @@ names from the words and refuses nothing as fresh. That is the P0 run.
 | 5.3.4 | **After a kept call, with a context that cancellation does not reach**, in this order: (a) hand the frame events to the frames layer and put the text it returns into the result (§6.2); (b) hand `MemList` to the task list (§10); (c) hand `Erased` to the scrubber (§11.2); (d) hand `Rules` to the user notice (§11.1). | `frames.md` §11 | P0 (a); P1 (b–d) |
 | 5.3.5 | **The close-check loop**: while the result has an error and `Closes`, check the not-yet-approved ones; on a refusal return it as the call's error with no output; else add them to `Checked` (by id and result, and by id with any result) and run the same request again. Afterwards tell the close check whether the call was kept. | `close-check.md` §2 | P1 |
 | 5.3.6 | **A worker that died before replying**: ask `Kept` (a VM) or `KeptFrames` (mem) and say which; for mem, apply the frames as in 5.3.4. | `machines.md` §9.5 | P1 |
+| 5.3.7 | **A result with `Elsewhere` is private**: it shows rows from outside the project. Mark it so in its metadata, and send a hosted model a line in its place, now and in every later request. | `mem.md` §11 | P2 |
 | 5.3.7 | **A waiting call may take minutes.** No tool timeout on `gnovm_run`; the user's cancel ends it. | `peers.md` §10 | P1 |
 
 ### 5.4 How it shows
@@ -384,6 +386,7 @@ task list is only ever written from mem. There is no separate todo tool.
 | Option | Type, default | Meaning | P |
 |---|---|---|---|
 | `mem_embeddings_url` (rc: `mem-embeddings-url`) | string, unset | The embedding server; unset sends nothing anywhere. Passed to the client at start. | P2 |
+| `memReads` | list, unset; the user's own settings only | What mem's search reads besides the project's mem: folders of notes, and the words `projects` and `hosted` (`mem.md` §11). Passed to the client at start; each call and each recall says whether its session may be shown it. | P2 |
 | `mem_review_closes` (rc: `mem-review-closes`) | bool, true | The close review. | P1 |
 | machine defaults (`memory_budget_mb`, `default_memory_mb`, `default_gas`, `ns_per_gas`, `in_process`), from the user's global config only | designed, never wired | `machines.md` §11 | P2 |
 

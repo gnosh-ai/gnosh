@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
+	"github.com/gnosh-ai/gnosh/internal/pushlook"
 	"github.com/gnosh-ai/gnosh/internal/sandbox"
 )
 
@@ -34,6 +35,9 @@ func TestMain(m *testing.M) {
 	}
 	if len(os.Args) > 1 && os.Args[1] == sandbox.FilterWord {
 		os.Exit(sandbox.FilterMain(os.Args[2:]))
+	}
+	if len(os.Args) > 1 && os.Args[1] == pushlook.Word {
+		os.Exit(pushlook.Main(os.Args[2:], os.Stdin, os.Stderr))
 	}
 	os.Exit(m.Run())
 }

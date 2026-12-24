@@ -279,6 +279,17 @@ func TestWorkerDispatchComesFirst(t *testing.T) {
 	}
 }
 
+// So does the look at a push, which a git hook starts.
+func TestPushLookDispatchComesFirst(t *testing.T) {
+	cmd := exec.Command(binary, "push-look", "--no-such-flag")
+	cmd.Env = []string{"GNOSH_NO_SUCH_VARIABLE=1"}
+	out, err := cmd.CombinedOutput()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 2 || string(out) != "gnosh push-look is started by a git hook of gnosh's own\n" {
+		t.Errorf("gnosh push-look: %v\n%s", err, out)
+	}
+}
+
 // gnosh ssh comes before everything too: every word after it is ssh's,
 // gnosh flags among them, and it ends with ssh's status. Without a
 // terminal it is plain ssh. -h or --help alone shows gnosh's help for it.

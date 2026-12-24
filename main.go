@@ -25,6 +25,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/buildinfo"
 	"github.com/gnosh-ai/gnosh/internal/cli"
 	"github.com/gnosh-ai/gnosh/internal/gnovm"
+	"github.com/gnosh-ai/gnosh/internal/pushlook"
 	"github.com/gnosh-ai/gnosh/internal/relay"
 	"github.com/gnosh-ai/gnosh/internal/sandbox"
 	"github.com/gnosh-ai/gnosh/internal/tools/shelltool"
@@ -70,6 +71,11 @@ func main() {
 		// thought's line opened (internal/ui, thought.go): nothing else is
 		// read.
 		os.Exit(ui.ThoughtMain(os.Args[1:]))
+	}
+	if len(os.Args) > 1 && os.Args[1] == pushlook.Word {
+		// The same program again, started by a git hook of a session's, to
+		// look at what a push sends (internal/pushlook): nothing else is read.
+		os.Exit(pushlook.Main(os.Args[2:], os.Stdin, os.Stderr))
 	}
 	if len(os.Args) > 1 && os.Args[1] == "ssh" && !sshHelp(os.Args[2:]) {
 		// gnosh ssh: every word after ssh is ssh's, so nothing else is

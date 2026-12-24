@@ -196,6 +196,10 @@ func (ld *loader) switches() Switches {
 	if on, set := ld.onOff("GNOSH_DEBUG_PAGE"); set {
 		s.DebugPage.put(on, envOrigin("GNOSH_DEBUG_PAGE"))
 	}
+	s.PushLook.V = true
+	if on, set := ld.onOff("GNOSH_PUSH_LOOK"); set {
+		s.PushLook.put(on, envOrigin("GNOSH_PUSH_LOOK"))
+	}
 	if in.Flags.Debug {
 		b.opts.Debug.put(true, flagOrigin("--debug"))
 	}

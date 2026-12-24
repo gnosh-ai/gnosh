@@ -267,7 +267,7 @@ mem-count facts == 1
 	require.NoError(t, err)
 	require.True(t, ok)
 	require.NotEmpty(t, s.vecs)
-	require.False(t, s.lacksVectors())
+	require.False(t, s.lacksVectors(""))
 }
 
 // TestScenarioEmbeddingsURL checks that the harness finds the embedding

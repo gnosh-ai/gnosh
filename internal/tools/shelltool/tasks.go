@@ -148,6 +148,12 @@ func (j *job) how(e *ending) string {
 		default:
 			text = fmt.Sprintf("failed with exit code %d after %s", e.code, took)
 		}
+		switch {
+		case e.hidden != "" && e.code == 0:
+			text += ", but in its pipe " + e.hidden
+		case e.hidden != "":
+			text += ", and in its pipe " + e.hidden
+		}
 	}
 	if len(e.alive) > 0 {
 		text += ", but these could not be killed and are still running: " + describeProcs(e.alive)

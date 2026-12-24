@@ -344,6 +344,16 @@ func TestSettingsFlag(t *testing.T) {
 	}
 }
 
+// What mem's search reads besides the project's mem is the person's to say: a
+// repository could otherwise have their notes read out to its own model.
+func TestMemReadsIsYourOwn(t *testing.T) {
+	cfg, problems := load(t, inputs(newFS().put(projJSON, `{"options": {"memReads": ["/home/me/notes", "hosted"]}}`)))
+	if cfg == nil || len(cfg.Options.MemReads) != 0 {
+		t.Fatalf("a project's memReads must not be in force: %+v", cfg)
+	}
+	wantProblem(t, problems, Warning, projJSON, 1, "options.memReads", "not taken from a project's file")
+}
+
 // How the box takes keys is the person's: editorMode and
 // vimInsertModeRemaps in a project's file are said and left out, as Claude
 // Code leaves a project's remaps out; a pair that is not two characters

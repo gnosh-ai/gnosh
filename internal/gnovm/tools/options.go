@@ -236,6 +236,11 @@ type Options struct {
 	// as the user's own, and only the user's words become rules. It is
 	// called last, only when the call changed a rule.
 	OnMemRules func(ctx context.Context, sessionID string, rules []gnovm.MemRule)
+
+	// MemWide reports whether the session may be shown what mem.Find finds
+	// outside the project's mem (RunRequest.Wide). It is called once before
+	// every call whose name is "mem". Nil means it may not.
+	MemWide func(ctx context.Context, sessionID string) bool
 }
 
 // Set is the four tools, as New makes them.

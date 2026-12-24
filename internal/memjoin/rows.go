@@ -73,6 +73,9 @@ type event struct {
 	// pictures is how many pictures the call's result holds: what the tool
 	// showed the model.
 	pictures int
+	// private is that the result shows what mem's search found outside the
+	// project (core.MetaPrivate).
+	private bool
 
 	// frame is the todo of a push or a pop, and id then the call that made
 	// it.
@@ -94,9 +97,10 @@ func layout(entries []transcript.Entry, session string) []event {
 	entries = transcript.Conversation(entries)
 	// The result of every call, by the call's id.
 	type answer struct {
-		block *core.Block
-		exit  int
-		has   bool
+		block   *core.Block
+		exit    int
+		has     bool
+		private bool
 	}
 	answers := map[string]answer{}
 	for i := range entries {
@@ -104,10 +108,10 @@ func layout(entries []transcript.Entry, session string) []event {
 		if e.Type != transcript.TypeUser {
 			continue
 		}
-		exit, has := exitCode(e)
+		exit, has, private := resultFacts(e)
 		for k := range e.Message.Blocks {
 			if b := &e.Message.Blocks[k]; b.Type == core.BlockToolResult {
-				answers[b.ToolUseID] = answer{b, exit, has}
+				answers[b.ToolUseID] = answer{b, exit, has, private}
 			}
 		}
 	}
@@ -151,7 +155,7 @@ func layout(entries []transcript.Entry, session string) []event {
 					ev.answered, ev.failed = true, a.block.IsError
 					ev.text = core.TextOf(a.block.Content)
 					ev.pictures = picturesIn(a.block.Content)
-					ev.exit, ev.hasExit = a.exit, a.has
+					ev.exit, ev.hasExit, ev.private = a.exit, a.has, a.private
 				}
 				out = append(out, ev)
 			}
@@ -196,24 +200,23 @@ func callPath(input json.RawMessage) string {
 	return args.Path
 }
 
-// exitCode reads a command's exit code out of what the loop keeps beside
-// a result. The loop keeps a result's facts under the entry's "loop" key;
-// when they are not there, the caller goes by whether the result is a
-// failure.
-func exitCode(e *transcript.Entry) (int, bool) {
+// resultFacts reads out of what the loop keeps beside a result a command's
+// exit code, and whether the result is private (event.private). The loop
+// keeps a result's facts under the entry's "loop" key; with no exit code
+// there, the caller goes by whether the result is a failure.
+func resultFacts(e *transcript.Entry) (exit int, has, private bool) {
 	raw, ok := e.Extra[loopKey]
 	if !ok {
-		return 0, false
+		return 0, false, false
 	}
 	var loop struct {
-		Meta struct {
-			ExitCode *float64 `json:"exitCode"`
-		} `json:"meta"`
+		Meta map[string]any `json:"meta"`
 	}
-	if json.Unmarshal(raw, &loop) != nil || loop.Meta.ExitCode == nil {
-		return 0, false
+	if json.Unmarshal(raw, &loop) != nil {
+		return 0, false, false
 	}
-	return int(*loop.Meta.ExitCode), true
+	code, has := loop.Meta["exitCode"].(float64)
+	return int(code), has, loop.Meta[core.MetaPrivate] == true
 }
 
 // turnStart returns the index of the event at which the turn of the event

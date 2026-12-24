@@ -469,13 +469,14 @@ func (m *Mem) showItem(sb *strings.Builder, name string, it *Todo) {
 }
 
 // Find lists items, closed ones too, facts and rules that match words as
-// they were stored, best first. About 3000 bytes at most.
+// they were stored, best first. About 3000 bytes at most; what gnosh found
+// elsewhere, a few lines, comes after them.
 func (m *Mem) Find(words string) string {
 	words = text("the words", words)
 	if words == "" {
 		panic("Find needs words: mem.Find(\"release key\")")
 	}
-	names, kinds, looked := find(words, 20)
+	names, kinds, looked, elsewhere := find(words, 20)
 	// A search the embedding server did not answer is said to be one, so
 	// it is not taken for a search by meaning that found nothing.
 	late := ""
@@ -497,7 +498,7 @@ func (m *Mem) Find(words string) string {
 			facts = "the newest " + strconv.Itoa(maxShowFacts) + " of " + facts + ", with the groups of the rest"
 		}
 		return "nothing in mem matches " + strconv.Quote(words) + how + "; mem.Show() lists " +
-			plural(m.open.Size()+m.closed.Size(), "todo") + ", " + plural(m.rules.Size(), "rule") + " and " + facts + "\n"
+			plural(m.open.Size()+m.closed.Size(), "todo") + ", " + plural(m.rules.Size(), "rule") + " and " + facts + "\n" + elsewhere
 	}
 	var sb strings.Builder
 	for i, n := range names {
@@ -524,9 +525,9 @@ func (m *Mem) Find(words string) string {
 		}
 	}
 	if late != "" {
-		return cut(sb.String()) + "(" + late + ")\n"
+		return cut(sb.String()) + "(" + late + ")\n" + elsewhere
 	}
-	return cut(sb.String())
+	return cut(sb.String()) + elsewhere
 }
 
 // ref names an item by its name and title: `release-v2` "release v2"; one

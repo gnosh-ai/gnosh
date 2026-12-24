@@ -330,6 +330,9 @@ a sleep of 25 seconds or more.
   nothing (`command -v x`, `which x`) prints nothing, so the same note is
   added to it.
 - **A command's exit code is part of its result** and of the record kept.
+- **A failure that a pipe hides** (`go test ./... | tail` ends with 0): each
+  stage that failed is named, of the pipeline the command ends with; not one
+  that a later stage stopped reading, nor a 1 that only says no (grep, diff).
 
 ---
 
@@ -486,6 +489,19 @@ escaped, never as terminal control sequences.
   keys to the model.
 - Git hooks other than the one that fires on reads run on commands that ask
   anyway (commit, checkout), with no warning.
+
+### TOOL-37 What cannot be taken back (P1; DECISIONS 496)
+
+In every mode, `-y` too:
+
+- Erasing a record of what was done on the machine (a shell's history, the
+  system's logs) asks, as a dangerous removal does.
+- A `git push` of the model's is looked at as git makes it. One that would put
+  the user's home folder, or the name or address of one of their machines,
+  where anyone can read it is stopped, and the model is told what and where.
+  Only a person lets one go past the look (`GNOSH_PUSH_LOOK=off`). Every other
+  command, and a push with nothing to find in it, runs as it would without.
+- gh making a repository public asks a person.
 
 ---
 

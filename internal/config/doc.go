@@ -233,6 +233,9 @@
 //	                           about mem the model is given
 //	  memReviewCloses          review a todo when it is closed
 //	  memEmbeddingsUrl         the embedding server for mem
+//	  memReads                 what mem's search reads besides the project's
+//	                           mem: folders of notes, and the words
+//	                           "projects" and "hosted"
 //	  webSearchUrl             the SearXNG server the WebSearch tool asks;
 //	                           unset, there is no WebSearch tool
 //	  deliverablesServer       where the files the agent delivers are
@@ -350,11 +353,13 @@
 //
 // # The environment
 //
-// gnosh reads four variables of its own: GNOSH_CONFIG_DIR and
+// gnosh reads five variables of its own: GNOSH_CONFIG_DIR and
 // GNOSH_DATA_DIR, which name the two directories above; GNOSH_SAFE_MODE,
-// which is --safe-mode; and GNOSH_DEBUG_PAGE, which serves a debugging
-// page on this machine. Any other variable whose name begins with GNOSH_
-// stops startup: it is most likely a misspelling, and would do nothing.
+// which is --safe-mode; GNOSH_DEBUG_PAGE, which serves a debugging page on
+// this machine; and GNOSH_PUSH_LOOK, which at off has gnosh not look at what
+// the model's commands push (internal/pushlook). Any other variable whose
+// name begins with GNOSH_ stops startup: it is most likely a misspelling, and
+// would do nothing.
 // (The variables gnosh sets for the hooks and commands it runs are known
 // too, since a gnosh started from inside one inherits them.)
 //

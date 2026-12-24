@@ -8,6 +8,7 @@ import (
 
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/cli"
+	"github.com/gnosh-ai/gnosh/internal/config"
 	"github.com/gnosh-ai/gnosh/internal/gnovm"
 	gnovmtools "github.com/gnosh-ai/gnosh/internal/gnovm/tools"
 )
@@ -125,13 +126,17 @@ func New(o Options) app.Feature {
 // itself, and with it a worker, comes only with the first call. One
 // process has one client, so the directory the first caller names stands
 // for the process.
-func (p *process) client(dir, embeddings string) *gnovm.Lazy {
+func (p *process) client(dir string, cfg *config.Config) *gnovm.Lazy {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.vms == nil {
 		p.dir = dir
+		o := gnovm.Options{Dir: dir, Reads: reads(cfg), EmbedReads: embedReads(cfg)}
+		if cfg != nil {
+			o.Embeddings = cfg.Options.MemEmbeddingsURL.V
+		}
 		p.vms = gnovm.NewLazy(gnovm.ClientOptions{
-			Options:   gnovm.Options{Dir: dir, Embeddings: embeddings},
+			Options:   o,
 			InProcess: p.opts.InProcess,
 			Binary:    p.opts.Binary,
 		})
