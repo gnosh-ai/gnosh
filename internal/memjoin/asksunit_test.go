@@ -99,6 +99,34 @@ func TestTypingPressesTheAsksAgain(t *testing.T) {
 	}
 }
 
+// The review of a close is read where GLM-4.7-Flash left out the opening
+// quote of its reason, or its key (spec/DECISIONS.md item 500): its answers
+// in the benchmark of 23 December 2026. An answer that says no "ok", or two,
+// is read as before, or not at all.
+func TestLooseVerdictsAreRead(t *testing.T) {
+	for _, c := range []struct {
+		text string
+		want verdict
+		read bool
+	}{
+		{`{"ok": true, "reason": the agent listed the specific bugs in the result"}`, verdict{ok: true, reason: "the agent listed the specific bugs in the result"}, true},
+		{`{"ok": true, "reason": the agent edited discount.go to change qty/x*y to qty/(x+y)*y, which matches the todo's claim}`, verdict{ok: true, reason: "the agent edited discount.go to change qty/x*y to qty/(x+y)*y, which matches the todo's claim"}, true},
+		{`{"ok": false, "the result says the fix is done but the todo's work is not shown: it changed only the test"}`, verdict{reason: "the result says the fix is done but the todo's work is not shown: it changed only the test"}, true},
+		{"The verdict:\n```json\n{ \"ok\" : false, \"reason\" : \"the test \"TestStack\" was not run\" }\n```", verdict{reason: `the test "TestStack" was not run`}, true},
+		{`{"ok": false, "reason": "the test was not run"}`, verdict{reason: "the test was not run"}, true},
+		{`{"ok": true}`, verdict{ok: true}, true},
+		{`{"ok": true, "reason": the first} or {"ok": false, "reason": the second}`, verdict{}, false},
+		{`{"ok": true, "reason": cut off here`, verdict{}, false},
+		{`{"ok": truest, "reason": no such word}`, verdict{}, false},
+		{`{"verdict": "ok", reason: true}`, verdict{}, false},
+		{`I think it is probably fine.`, verdict{}, false},
+	} {
+		if got, read := readVerdict(c.text); got != c.want || read != c.read {
+			t.Errorf("readVerdict(%s) = %+v, %v; want %+v, %v", c.text, got, read, c.want, c.read)
+		}
+	}
+}
+
 // The check's answer is read by name, and by place when a small model
 // copied a name loosely and gave one entry for each ask; a verdict in other
 // words is read as one of the four, and one that is none of them leaves its
@@ -120,6 +148,28 @@ func TestAskVerdictsAreRead(t *testing.T) {
 	}
 	if _, err := readVerdicts(`I think both are fine.`, judged, nil); err == nil {
 		t.Error("an answer with no JSON was read")
+	}
+	// One message, and an entry for each who spoke, as gpt-oss-120b answers
+	// now and then (spec/DECISIONS.md item 500): the user's is the message's.
+	for _, names := range [][2]string{{"the user", "the agent"}, {"user-request", "agent-report"}} {
+		text := `{"asks":[{"name":"` + names[0] + `","verdict":"done","waits_on":"","reason":"all tests passed"},{"name":"` + names[1] + `","verdict":"answered","waits_on":"","reason":"it reported"}],"goes_on":"","work":"","by":"none"}`
+		got, err = readVerdicts(text, judged[:1], nil)
+		if err != nil || len(got) != 1 || got["asked-fix-typo"] != (askVerdict{verdict: verdictDone, reason: "all tests passed"}) {
+			t.Errorf("one message, and entries for %q: %+v, %v", names, got, err)
+		}
+		// The same beside a message the turn did not touch, which gets no
+		// verdict by it.
+		got, err = readVerdicts(text, []askJudged{{rec: askRecord{Name: "asked-old"}, heard: true}, judged[0]}, nil)
+		if err != nil || len(got) != 1 || got["asked-fix-typo"].verdict != verdictDone {
+			t.Errorf("one message and an untouched one, and entries for %q: %+v, %v", names, got, err)
+		}
+	}
+	// Two for the user, or two messages judged: which is meant is not known.
+	if got, err := readVerdicts(`{"asks":[{"name":"the user","verdict":"done"},{"name":"user","verdict":"not done"}]}`, judged[:1], nil); err == nil {
+		t.Errorf("one message, and two entries for the user: %+v", got)
+	}
+	if got, err := readVerdicts(`{"asks":[{"name":"the user","verdict":"done"},{"name":"the agent","verdict":"answered"},{"name":"the tests","verdict":"done"}]}`, judged, nil); err == nil {
+		t.Errorf("two messages, and an entry for each who spoke: %+v", got)
 	}
 	// In progress, waiting on nothing that is there, is not done
 	// (spec/DECISIONS.md item 455); on the user, it is in progress.

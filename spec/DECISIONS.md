@@ -12762,3 +12762,28 @@ or kept with the reason said (27).
     against the tool; a relative path judged by where it leads; six edits with
     the tab left out, one in two places, refused and then with `replace_all`,
     and five that miss as before.
+
+500. **A check's answer in a small model's loose hand is still read.** Found the
+    same night, by reading every such answer gnosh could not read in the
+    benchmark's runs (`bench/README.md`), which were made before this. The
+    rulings:
+    - *The review of a close counts where only its reason is no JSON.*
+      GLM-4.7-Flash left out the reason's opening quote, or its key, in 18
+      reviews of six runs (`{"ok": false, "the edit is not shown"}`), and each
+      close was kept unchecked, one of them against the review's no. The one
+      `"ok"` of the answer counts now, and what follows it is the reason. An
+      answer with two is not read, as before.
+    - *One message judged, and an entry for "the user" and one for "the
+      agent": the user's is the message's.* gpt-oss-120b answered so in three
+      of its ten runs of two sessions. The message, found done, stayed open; in
+      one of them the next session finished all six changes, was told by the
+      check that it had not stopped after two, and took four out again. With
+      two messages judged, or two entries for the user, nothing is read, as
+      before.
+
+    Weighed against: a server's own JSON mode (not every server has one, and
+    what a model answers when held to a form is to be tried, not guessed); the
+    prompt in other words (a small model slips all the same). Tests: eleven
+    answers of a review, six of them read; entries for the user and the agent
+    with one message judged, with an untouched one beside it, with two, and
+    with two entries for the user.

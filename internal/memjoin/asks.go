@@ -851,12 +851,17 @@ func readVerdicts(text string, judged []askJudged, beside []string) (map[string]
 			rest = append(rest, i)
 		}
 	}
+	users := slices.DeleteFunc(slices.Clone(rest), func(i int) bool { return !namesUser(entries[i].Name) })
 	place := map[int]string{}
 	switch {
 	case len(rest) == len(own):
 		for k, i := range rest {
 			place[i] = own[k]
 		}
+	case len(own) == 1 && len(users) == 1:
+		// One message judged, and an entry for each who spoke, "the user"
+		// and "the agent": the user's is the message's.
+		place[users[0]] = own[0]
 	case len(entries) == len(judged):
 		// One entry for each ask shown, in the order shown.
 		for i := range entries {
@@ -901,6 +906,12 @@ func readVerdicts(text string, judged []askJudged, beside []string) (map[string]
 		return nil, fmt.Errorf("the check's answer gave no verdict that can be read: %s", clipText(text, 200))
 	}
 	return out, nil
+}
+
+// namesUser reports whether the name an entry gives is the user's: "the
+// user", "user-request".
+func namesUser(name string) bool {
+	return slices.Contains(strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return r < 'a' || r > 'z' }), "user")
 }
 
 // An ask in progress waits on something, and the session goes back to it

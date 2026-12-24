@@ -289,7 +289,9 @@ prompt's own [F]:
   missing, in one sentence, said to the agent"}`.
 
 Read the verdict as the JSON object anywhere in the answer, past any
-thinking tags.
+thinking tags. One that is JSON but for its reason, whose opening quote or key
+a small model left out (`{"ok": false, "the edit is not shown"}`), counts all
+the same, where the answer says `"ok"` once.
 
 **Refusal** [F]:
 

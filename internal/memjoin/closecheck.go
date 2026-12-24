@@ -649,7 +649,7 @@ func (j *join) reviewClose(ctx context.Context, w window, callID string, cl gnov
 func readVerdict(text string) (verdict, bool) {
 	obj, ok := agent.JSONObject(text)
 	if !ok {
-		return verdict{}, false
+		return looseVerdict(text)
 	}
 	var v struct {
 		OK     *bool  `json:"ok"`
@@ -659,6 +659,27 @@ func readVerdict(text string) (verdict, bool) {
 		return verdict{}, false
 	}
 	return verdict{ok: *v.OK, reason: strings.TrimSpace(v.Reason)}, true
+}
+
+// verdictOK is where a judge's answer says yes or no.
+var verdictOK = regexp.MustCompile(`\{\s*"ok"\s*:\s*(true|false)\b`)
+
+// looseVerdict reads an answer that is JSON but for its reason, whose
+// opening quote or key a small model left out: {"ok": false, "the edit is
+// not shown"}. Its yes or no stands all the same, where it says one only,
+// and what comes after is the reason.
+func looseVerdict(text string) (verdict, bool) {
+	said := verdictOK.FindAllStringSubmatchIndex(text, 2)
+	end := strings.LastIndexByte(text, '}')
+	if len(said) != 1 || end < said[0][1] {
+		return verdict{}, false
+	}
+	reason := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(text[said[0][1]:end]), ","))
+	if r, ok := strings.CutPrefix(reason, `"reason"`); ok {
+		reason = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(r), ":"))
+	}
+	reason = strings.TrimSuffix(strings.TrimPrefix(reason, `"`), `"`)
+	return verdict{ok: text[said[0][2]:said[0][3]] == "true", reason: strings.TrimSpace(reason)}, true
 }
 
 // closesKept is the tools' ClosesKept slot: after a call whose closes
