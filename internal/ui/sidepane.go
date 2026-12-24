@@ -46,11 +46,13 @@ import (
 // small then, at the session's first artifact; /panel opens and closes it.
 // A click on the wordmark, the count or the time opens and closes the
 // dropdown; a click on an artifact puts its address on the clipboard, or its
-// file when it has no address; either gives the keys back to gnosh's pane.
+// file when it has no address; after a click anywhere on the strip the keys
+// are back in gnosh's pane.
 // Where the terminal knows links (Ghostty, iTerm2, kitty, WezTerm; tmux
 // passes them on to those), an artifact's place is a link to its address,
-// which the terminal's own click opens. q closes the dropdown, and the strip
-// when it is closed. Closed by the person, the strip stays closed in that
+// which the terminal's own click opens. With the keys in the strip, where
+// tmux's own keys put them and no click does, q closes the dropdown, and the
+// strip when it is closed. Closed by the person, the strip stays closed in that
 // pane of tmux, across /restart too (the pane's option @gnosh-side-off),
 // until /panel. It closes when the session ends, and the program in it ends
 // by itself when the gnosh that writes its file is gone.

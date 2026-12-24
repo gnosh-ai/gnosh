@@ -26,7 +26,8 @@ import (
 // artifact and delivers it, and the artifact is at the strip's right. Seen
 // through a terminal joined to the session as a person's is: a click on the
 // artifact puts its address in tmux's buffer and on the terminal's
-// clipboard and gives the keys back to gnosh; a click on the count drops the
+// clipboard and gives the keys back to gnosh, as a click on nothing and a
+// right click do; a click on the count drops the
 // card down, with the day, the Hebrew date and the artifact, and q in the
 // strip folds it up again and then closes the strip; /panel opens it again
 // and closes it, and it closes when gnosh ends. With GNOSH_SHOTS set to a
@@ -112,31 +113,40 @@ func TestSidePaneInTmux(t *testing.T) {
 		}
 		return len([]rune(l[:i])) + 1
 	}
-	click := func(c, r int) {
+	// click presses and lets go a mouse button on the terminal, as it reports
+	// them: 0 is the left one, 2 the right. Clicks come at the pace of a hand:
+	// a second one within tmux's double-click time is a double click to tmux,
+	// which it acts on a moment later in whatever pane is then under the mouse.
+	click := func(button, c, r int) {
+		time.Sleep(700 * time.Millisecond)
 		for _, end := range []string{"M", "m"} {
-			outer("send-keys", "-t", "o", "-l", fmt.Sprintf("\x1b[<0;%d;%d%s", c, r, end))
+			outer("send-keys", "-t", "o", "-l", fmt.Sprintf("\x1b[<%d;%d;%d%s", button, c, r, end))
 		}
 	}
-	click(col("demo video")+2, 1)
+	click(0, col("demo video")+2, 1)
 	p.until("the address is in tmux's buffer", func() bool { return strings.HasPrefix(p.tmux("show-buffer"), "http://127.0.0.1:") })
 	address := p.tmux("show-buffer")
 	if !strings.HasSuffix(address, "/demo.mp4") {
 		t.Errorf("the buffer holds %q", address)
 	}
 	p.until("the address is on the terminal's clipboard", func() bool { return outer("show-buffer") == address })
-	p.until("the keys are back in gnosh's pane", func() bool {
-		return p.tmux("display-message", "-p", "-t", gnoshPane, "#{pane_active}") == "1"
-	})
+	keysBack := func() bool { return p.tmux("display-message", "-p", "-t", gnoshPane, "#{pane_active}") == "1" }
+	p.until("the keys are back in gnosh's pane", keysBack)
 	outer("send-keys", "-t", "o", "-l", "typed after")
 	p.see("> typed after")
 	toGnosh("", "C-u")
 
-	// A click on the count drops the card down. (A second click within
-	// tmux's double-click time is a double click to tmux, which it acts on
-	// a moment later in whatever pane is then under the mouse: clicks come at
-	// the pace of a hand.)
-	time.Sleep(700 * time.Millisecond)
-	click(col("1 artifact")+2, 1)
+	// A click where the strip shows nothing, and a right click there: the
+	// strip has the keys, as tmux gives them to it at any press, and gives
+	// them back. (It kept them.)
+	for _, button := range []int{0, 2} {
+		p.tmux("select-pane", "-t", strip)
+		click(button, col("GNOSH")+20, 1)
+		p.until("the keys are back in gnosh's pane after a click on nothing", keysBack)
+	}
+
+	// A click on the count drops the card down.
+	click(0, col("1 artifact")+2, 1)
 	height := func() int {
 		n, _ := strconv.Atoi(p.tmux("display-message", "-p", "-t", strip, "#{pane_height}"))
 		return n

@@ -113,10 +113,10 @@ func (g *stripRig) click(col, row int) {
 // time at its right; a click on the count opens the dropdown, for which it
 // asks tmux for rows, says the day and the Hebrew date, and lists the
 // artifacts, the newest first; the last login, when last(1) answers, takes a
-// row more. A click on an artifact copies its address and gives the keys
-// back to gnosh's pane; q closes the dropdown, and q again the strip. A new
-// artifact is shown as soon as the file says so, and the strip ends when its
-// gnosh, or its file, is gone.
+// row more. A click on an artifact copies its address, and any click gives
+// the keys back to gnosh's pane; q closes the dropdown, and q again the
+// strip. A new artifact is shown as soon as the file says so, and the strip
+// ends when its gnosh, or its file, is gone.
 func TestTheStrip(t *testing.T) {
 	f := sideFile{Owner: 4242, Pane: "%7", Home: "/home/jae", Artifacts: []sideItem{
 		{Deliverable: app.Deliverable{Label: "gno.land page", URL: "https://gno.land/r/demo/boards"}},
@@ -134,6 +134,14 @@ func TestTheStrip(t *testing.T) {
 	}
 	if !strings.Contains(g.shown(), "copied ✓ demo.mp4   2 artifacts   Sat") {
 		t.Errorf("after the copy: %q", g.shown())
+	}
+	// A click where the strip shows nothing, and a right click on the count:
+	// tmux gave the strip the keys at each, and each gives them back, and
+	// does nothing else.
+	g.click(20, 1)
+	g.v.input(term.Mouse{Action: term.MousePress, Button: 3, Col: g.colOf(1, "2 artifacts"), Row: 1})
+	if len(g.copied) != 1 || g.v.open || strings.Join(g.focused, " ") != "%7 %7 %7" {
+		t.Errorf("a click on nothing and a right click: copied %q, open %v, the keys given to %q", g.copied, g.v.open, g.focused)
 	}
 
 	// The count opens the dropdown: tmux is asked for the card's rows, the

@@ -31,7 +31,7 @@ import (
 //	│ ✧ next video             working…                  │
 //	│ ✦ demo video             demo.mp4 ↗         1.1 MB │
 //	│ ✦ gno.land page          gno.land/r/demo ↗         │
-//	╰─ click copies an address · q closes ───────────────╯
+//	╰─ click copies an address · ▴ closes ───────────────╯
 //
 // The colours are gnosh's own: the GNOSH wordmark's fade, the reply's green
 // for a file, the prompt mark's blue-green for an address and the marks
@@ -488,10 +488,14 @@ func sideCard(th *Theme, m text.Metrics, items []sideItem, cols, rows, top, fram
 		}
 	}
 
-	// The foot.
-	hint := st.quiet.Render("click copies an address · q closes")
-	if len(items) > top+body || top > 0 {
-		hint = st.quiet.Render("↑↓ more · click copies · q closes")
+	// The foot: what a click and the wheel do here. (No click leaves the
+	// keys with the card, so it names none.)
+	hint := st.quiet.Render("▴ closes")
+	switch {
+	case len(items) > top+body || top > 0:
+		hint = st.quiet.Render("wheel ↑↓ · click copies · ▴ closes")
+	case len(items) > 0:
+		hint = st.quiet.Render("click copies an address · ▴ closes")
 	}
 	if note != "" {
 		hint = st.good.Render(oneLine(note))

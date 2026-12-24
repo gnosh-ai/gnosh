@@ -13069,3 +13069,41 @@ or kept with the reason said (27).
     view's line and rows. An independent review found twelve things before
     this was pushed, among them that nothing kept is no read, and that the
     agent view's rows had lost the command to the reason.
+
+503. **`/rename` acts while a turn runs, and gnosh's bar gives the keys back
+    after any click.** Jae, 24 December 2026: "I /rename something and yet the
+    top bar doesn't show the new name". The top bar was gnosh's own, which
+    shows the newest artifact and never the session's name, as he saw himself:
+    nothing was wrong there. Two things were, met while a tmux was set up as
+    his is to look (3.6b, the mouse on, `set-titles` with the pane's title, the
+    bar open):
+    - *`/rename` waited for the turn's end.* It was not among the commands
+      that act at once (`internal/ui/keys.go`), so a session at work kept its
+      old name, in the terminal's title too, until it went idle. Claude Code's
+      acts while it works (its changelog, 2.1.70: "instead of being silently
+      queued"). It names the session at once now, unless a command waits or
+      runs before it: behind a `/clear` or a `/resume` it keeps its place, and
+      names the session that one opens. A name written in the middle of a
+      turn is passed over where a rewind looks back from a prompt for the
+      side question it cut (`asideCutBefore`), as gnosh's own notes are.
+    - *A click on the bar where it shows nothing left the keys with the bar.*
+      tmux gives the keys to the pane a button is pressed in, whichever
+      button; the bar gave them back only after a click on something it
+      shows. What was typed next went to the bar, which acts on keys: a space
+      opened its card, a q closed the bar until `/panel`, and the rest was
+      lost; and the terminal's title fell to the machine's name. The bar gives
+      the keys back after any press (`internal/ui/sidepane_unix.go`), so no
+      click leaves them with it, and the card's foot names what a click and
+      the wheel do in place of keys.
+
+    Weighed against: the bar's pane carrying the session's title, so that the
+    title holds in the moment the bar has the keys (more to keep in step, for
+    a flicker nobody saw); the session's name in the bar (not asked for); the
+    keys left with the open card after a click on its blank part, so that q
+    closed it as its foot said (the same trap, one click later); a foot that
+    names the keys while the strip has them (only tmux's own keys put them
+    there, and q and the arrows still work then).
+    Tests: with the real program, `/rename` typed while a reply is held back
+    retitles the terminal; behind a waiting `/clear` it runs after it; a name
+    between a cut and its prompt; a click on the bar's blank part and a right
+    click, in the bar's own program and in a real tmux.

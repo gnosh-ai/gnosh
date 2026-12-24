@@ -505,6 +505,9 @@ func TestBinaryInTmuxQueueAndSessions(t *testing.T) {
 	p.see("The model's window is", "gnosh's instructions to the model")
 	p.send("/rename the second one", "Enter")
 	p.see(`The session is named "the second one".`)
+	// (Both answer while the turn's own check still runs; /resume opens its
+	// list only once the turn has ended.)
+	p.see("idle")
 	p.send("/resume", "Enter")
 	p.see("Open which session? This one is kept.", "the first session's prompt")
 	if os.Getenv("GNOSH_UI_SHOW") != "" {

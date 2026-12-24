@@ -126,7 +126,8 @@ func (l *live) rewindGroup() (points []RewindPoint, before, queued map[string]st
 // aside's or an answered exchange's (transcript.OpAside, OpAnswered,
 // spec/gnosh/frames.md section 16.4), when one stands
 // right before them with nothing between but what gnosh noted for itself
-// and told the person. The cut is written as the prompt goes out, before
+// and told the person, or a name given to the session meanwhile (/rename
+// acts while a turn runs). The cut is written as the prompt goes out, before
 // the prompt's own entries, so a conversation taken back to before the
 // prompt has the exchange whole in the model's view again, and no line
 // of what the cut left behind: that line is the cut entry's own.
@@ -135,7 +136,7 @@ func asideCutBefore(entries []transcript.Entry, at int) int {
 		switch e := &entries[k]; {
 		case e.Type == transcript.TypeFrame && (e.Op == transcript.OpAside || e.Op == transcript.OpAnswered):
 			return k
-		case e.Type == transcript.TypeMeta, e.Type == typeNotice:
+		case e.Type == transcript.TypeMeta, e.Type == transcript.TypeTitle, e.Type == typeNotice:
 		default:
 			return at
 		}

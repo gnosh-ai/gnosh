@@ -138,7 +138,7 @@ func TestSideCard(t *testing.T) {
 			t.Errorf("line %d is %q, want %q in it", i, lines[i], want)
 		}
 	}
-	for _, want := range []string{"─ ▴ ─╮", " working… ", " demo.mp4 ↗ ", " 1.1 MB │", " gno.land/r/demo/boards ↗ ", "╰─ click copies an address · q closes ─"} {
+	for _, want := range []string{"─ ▴ ─╮", " working… ", " demo.mp4 ↗ ", " 1.1 MB │", " gno.land/r/demo/boards ↗ ", "╰─ click copies an address · ▴ closes ─"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the card lacks %q:\n%s", want, got)
 		}
@@ -164,7 +164,7 @@ func TestSideCard(t *testing.T) {
 	// Fewer rows than it all: the day first, and the list scrolls, which
 	// the foot says.
 	lines, _ = sideCard(&th, m, cardItems, 100, 7, 1, 0, "", day, none)
-	if got := strings.Join(lines, "\n"); !strings.Contains(got, "Last login") || !strings.Contains(got, "demo video") || strings.Contains(got, "next video") || !strings.Contains(got, "↑↓ more") {
+	if got := strings.Join(lines, "\n"); !strings.Contains(got, "Last login") || !strings.Contains(got, "demo video") || strings.Contains(got, "next video") || !strings.Contains(got, "wheel ↑↓ · click copies · ▴ closes") {
 		t.Errorf("seven rows, scrolled one down:\n%s", got)
 	}
 	// Three rows: the artifacts only.
@@ -179,7 +179,7 @@ func TestSideCard(t *testing.T) {
 	}
 	// None yet.
 	lines, _ = sideCard(&th, m, nil, 60, 6, 0, 0, "", day[:1], none)
-	if got := strings.Join(lines, "\n"); !strings.Contains(got, "├─ 0 artifacts") || !strings.Contains(got, "none yet") {
+	if got := strings.Join(lines, "\n"); !strings.Contains(got, "├─ 0 artifacts") || !strings.Contains(got, "none yet") || !strings.Contains(got, "╰─ ▴ closes ─") {
 		t.Errorf("with none:\n%s", got)
 	}
 	// A narrow pane: the card takes it all, and nothing spills over.

@@ -101,6 +101,25 @@ func TestClearStopsTheTurnsThatFollow(t *testing.T) {
 	}
 }
 
+// /rename acts while a turn runs, but keeps its place behind a /clear that
+// waits for the turn to stop: it names the session /clear opens, not the
+// one being left.
+func TestRenameWaitsBehindClear(t *testing.T) {
+	g := newRig(t, 100, 24, text.NoColor, withClear, func(c *controls) {
+		// (Each command answers by its own name.)
+		c.info.Commands, c.command = append(c.info.Commands, "rename"), nil
+	})
+	g.keys(`"first" <Enter>`).start()
+	g.keys(`"/rename this one" <Enter> "/clear" <Enter> "/rename the next one" <Enter>`)
+	if want := []string{"/rename this one"}; !slices.Equal(g.c.commands, want) {
+		t.Fatalf("commands run with the turn still stopping: %q, want %q", g.c.commands, want)
+	}
+	g.ev(turnEnd(agent.EndStopped), idle())
+	if want := []string{"/rename this one", "/clear", "/rename the next one"}; !slices.Equal(g.c.commands, want) {
+		t.Fatalf("commands run: %q, want %q", g.c.commands, want)
+	}
+}
+
 // A /clear taken back out of the queue (Up) stops nothing more.
 func TestClearTakenBackStopsNothingMore(t *testing.T) {
 	g := newRig(t, 100, 24, text.NoColor, withClear)

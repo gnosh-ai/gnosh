@@ -397,8 +397,16 @@ func (v *sideView) input(ev term.Event) bool {
 			v.scroll(-1)
 		case ev.Action == term.MouseWheelDown:
 			v.scroll(1)
-		case ev.Action == term.MousePress && ev.Button == 1:
-			v.click(ev.Col, ev.Row)
+		case ev.Action == term.MousePress:
+			if ev.Button == 1 {
+				v.click(ev.Col, ev.Row)
+			}
+			// tmux gives the keys to the pane a button is pressed in, the
+			// strip's too, whichever button and whatever is under it: they
+			// go back to gnosh's pane, where the person types.
+			if v.data.Pane != "" {
+				v.focus(v.data.Pane)
+			}
 		}
 	}
 	return false
@@ -425,9 +433,7 @@ func (v *sideView) scroll(n int) {
 
 // click takes a click at col, row: on the wordmark, the count, the time or
 // the card's head the dropdown opens or closes, and on an artifact its
-// address goes on the
-// clipboard (its file when it has no address); either way the keys go back
-// to gnosh's pane, where the person was typing.
+// address goes on the clipboard (its file when it has no address).
 func (v *sideView) click(col, row int) {
 	h, ok := hitAt(v.hits, col, row)
 	if !ok {
@@ -448,9 +454,6 @@ func (v *sideView) click(col, row int) {
 		default:
 			v.say("“" + oneLine(it.Label) + "” could not be copied")
 		}
-	}
-	if v.data.Pane != "" {
-		v.focus(v.data.Pane)
 	}
 }
 

@@ -11,7 +11,31 @@ import (
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
+	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
+
+// The cut a prompt made is found past gnosh's notes to itself and to the
+// person, and past a name given to the session meanwhile, where they stand
+// between it and the prompt's own entries. At a reply the look back stops.
+func TestAsideCutBeforeAPrompt(t *testing.T) {
+	for name, c := range map[string]struct {
+		between []transcript.Entry
+		found   bool
+	}{
+		"nothing":          {nil, true},
+		"notes and a name": {[]transcript.Entry{{Type: transcript.TypeMeta}, {Type: transcript.TypeTitle}, {Type: typeNotice}}, true},
+		"a reply":          {[]transcript.Entry{{Type: transcript.TypeAssistant}}, false},
+	} {
+		entries := append([]transcript.Entry{{Type: transcript.TypeUser}, {Type: transcript.TypeFrame, Op: transcript.OpAside}}, c.between...)
+		at, want := len(entries), 1
+		if !c.found {
+			want = at
+		}
+		if got := asideCutBefore(entries, at); got != want {
+			t.Errorf("with %s between the cut and the prompt, what the prompt wrote begins at %d, want %d", name, got, want)
+		}
+	}
+}
 
 // /rewind lists the person's prompts and takes the conversation back to
 // before one of them: the model is then sent what came before it and

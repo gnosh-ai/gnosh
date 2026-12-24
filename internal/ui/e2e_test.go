@@ -784,6 +784,33 @@ func TestClearWhileTheModelWritesWithTheProgram(t *testing.T) {
 	}
 }
 
+// /rename typed while the model writes, with the real program, names the
+// session at once, as Claude Code's does: the terminal's title is the new
+// name while the reply is still held back. (It waited in the queue for the
+// turn's end.)
+func TestRenameWhileTheModelWritesWithTheProgram(t *testing.T) {
+	hold := make(chan struct{})
+	defer close(hold)
+	w := apptest.NewWorld(t, apptest.Reply{Text: "A reply that is held back.", Hold: hold})
+	p := runProgram(t, w)
+	p.has("manual mode", "idle")
+	p.keys(`"the held prompt" <Enter>`)
+	p.has("A reply")
+	p.keys(`"/rename ship it" <Enter>`)
+	p.has(`The session is named "ship it".`)
+	p.eventually("the terminal's title is the new name", func(string) bool {
+		var title string
+		p.ft.look(func(scr *vtest.Screen) { title = scr.Title() })
+		return title == "gnosh: ship it"
+	})
+	p.keys(`<Esc>`)
+	p.has("stopped by you")
+	p.keys(`<Ctrl+D> <Ctrl+D>`)
+	if code := p.end(); code != 0 {
+		t.Fatalf("exit code %d\nstderr:\n%s", code, p.errs.String())
+	}
+}
+
 // Sent at once while a command runs: the command moves to the background,
 // where it goes on, and the model reads the queued prompt in the same
 // turn, which is not stopped.

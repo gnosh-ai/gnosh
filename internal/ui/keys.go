@@ -118,7 +118,7 @@ func (s *session) reportVim() {
 // interactive.md, 2.8), except /clear, which stops the turn and runs as
 // soon as it has stopped (clearNow).
 var atOnce = map[string]bool{
-	"status": true, "tasks": true, "model": true, "permissions": true, "config": true,
+	"status": true, "tasks": true, "model": true, "permissions": true, "config": true, "rename": true,
 	"deliverables": true, "artifacts": true, "show": true,
 	"help": true, "hooks": true, "context": true, "doctor": true, "mem": true,
 	"cost": true, "usage": true, "stats": true, "agents": true, "memory": true, "bashes": true, "diff": true, "mcp": true, "copy": true,
@@ -692,7 +692,10 @@ func (s *session) command(d editor.Draft) {
 			return
 		}
 	}
-	if s.busy && !atOnce[strings.ToLower(word)] {
+	// (/rename keeps its place behind a command that waits: by then /clear
+	// or /resume may have opened another session, the one it was typed for.)
+	word = strings.ToLower(word)
+	if s.busy && (!atOnce[word] || word == "rename" && len(s.cmdq) > 0) {
 		if s.clearCommand(line) {
 			s.clearNow(line)
 			return

@@ -2179,6 +2179,25 @@ transcript view; the limits counted in rows; the reason first, its words, and
 the line on trusting a machine of one's own; the tests; and the mending of the
 twelve things a second Claude's review found before this was pushed.
 
+The same day, of a chat on a machine at home:
+
+> […] I /rename something and yet the top bar doesn't show the new name
+
+> wait, are you sure there was a bug? i just realized that i mistook the artifact entry in the header bar for the title. so you've been making changes for a bug that doesn't exist?
+
+> review. make sure you're improving the codebase. is that always the case or should i be doing dry/review cycles?
+
+Set: `/rename` acts while a turn runs, and gnosh's bar gives the keys back
+after any click (`spec/DECISIONS.md` item 503). His: the report, which was of
+something else (the bar shows the newest artifact, never the session's name);
+catching that himself; and that what stays must improve the code. Claude's own:
+taking "top bar" for the terminal's title without asking him; the two faults
+met on the way, each seen in a tmux set up as his; what was dropped at his word
+(a title on the bar's own pane, for a flicker nobody saw); what a second
+Claude's review found and the mending of it (a `/rename` behind a waiting
+`/clear`, a rewind's look back, the card's foot, tests that could not fail);
+the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude
