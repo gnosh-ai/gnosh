@@ -13133,8 +13133,9 @@ or kept with the reason said (27).
       were cut to pay for the two; the core is 8 tokens more.
     - *The plan's review says what to cut.* Its title (item 496) is now
       "review your changes against the ask; cut extras you added, not tests;
-      retest". mem hands a title back whole up to 80 bytes as the todo is
-      entered, so the words come just before the act. Its changes and what it
+      retest" (reworded the same day: item 505). mem hands a title back
+      whole up to 80 bytes as the todo is entered, so the words come just
+      before the act. Its changes and what it
       added, not the folder's: a person's work that is not committed yet
       stands in the same diff. It stays last, and so says to test again.
     - *A review of changes does not hold by the agent's word.* The check of
@@ -13160,7 +13161,8 @@ or kept with the reason said (27).
     in the check of the person's messages (it would tell them "Done" of a
     fault still there); "simplify" for "improve" in what a session under a
     standing order is told with nothing open (a sweep nobody watches, by a
-    model that breaks code as it shrinks it: left as it is, his to say); a
+    model that breaks code as it shrinks it: left as it is, his to say, and
+    he said it the same day: item 505); a
     count of loose ends as a message ends; a project's lines in and out in
     `/status`; a sweep while the person is away; a reviewer after each
     message; a score; "Grep for a helper first" (the model cannot know what
@@ -13179,3 +13181,40 @@ or kept with the reason said (27).
     owed before a release.
     Tests: the texts' budgets and goldens; `/simplify` on a branch whose only
     change is a new file.
+
+505. **The plan's review holds changes to his standard, and a session told
+    to keep working takes three kinds of work in turn.** Jae, 24 December
+    2026, of two of item 504's wordings. Of the review's "cut extras you
+    added, not tests": 'reword to "changes must be complete, surgical,
+    consistent w/ codebase (unless are refactor improvement w/ complete
+    dependent migrations)"'. Of what a session under a standing order does
+    with nothing open, which 504 had left as his to say: 'reword to
+    "alternate btw/ (1) goal completion, (2) test (maybe new kind of) (3)
+    simplify/dry/polish/make-intuitive codebase/docs/tests"'. The rulings:
+    - *The review's title* is "review your changes: complete, surgical,
+      consistent; refactors migrated; retest": his standard in the 80 bytes
+      mem hands back whole (it is 79). A refactor is the one change that
+      need not be surgical, and it is held to migrating what depends on it,
+      which is what keeps the old from standing beside the new. "Your" and
+      "retest" stay from 504, for the reasons given there.
+    - *With nothing open under a standing order* (`away.md`,
+      `standing-idle.md`), where it said "check, test and improve what was
+      done": "alternate between (1) completing the goal, (2) testing (maybe a
+      new kind of test) and (3) simplifying, DRYing and polishing the
+      codebase, docs and tests, to make them intuitive". 504 weighed
+      "simplify" alone against a sweep nobody watches. In turn with the
+      other two, what is simplified is tested in the round after; and what
+      `away.md` says of deleting and of what cannot be undone stands.
+
+    Weighed against: his sentence whole as the title (over 80 bytes, mem
+    would hand it back cut); the title without "retest", to make room for
+    "fully migrated" (a change made by the review would go untested).
+    Tried, the title only, on a small hosted model, three runs a situation.
+    Of three plans for a feature, each ended with the review in the new
+    words and left the refactor's clause out; of three for a refactor with
+    three callers and a doc, each kept the clause and planned a todo for
+    every caller and for the doc. The seven earlier situations with mem
+    scored as under 504's wording. What a standing order now says was not
+    tried: one reply cannot show work taken in turn. Like 504, a trial on a
+    model of the size gnosh mostly runs is owed before a release.
+    Tests: the texts' budgets and goldens.

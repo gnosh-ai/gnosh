@@ -168,7 +168,9 @@ const (
 	// The full text about mem has no figure it was cut to: its budget is
 	// what it comes to, so that it cannot grow unnoticed either. With it
 	// in place of the lean text, the whole may be that much larger.
-	budgetMemoryFull = 1905
+	// (One more on 24 December 2026: the review's title, in Jae's words,
+	// is three bytes longer: item 505.)
+	budgetMemoryFull = 1906
 	budgetSystemFull = budgetSystem - budgetMemory + budgetMemoryFull
 )
 
@@ -320,8 +322,10 @@ var budgets = map[string]int{
 	// questions to the user are its to answer. Grew on 21 December by that
 	// order's own beginning and end, which stand in the place of the
 	// other's: item 484. The text holds both, and a prompt one of them, so
-	// that one without an order is what it was.)
-	textAway: 500,
+	// that one without an order is what it was. Grew by 33 on 24 December,
+	// for the three kinds of work a standing order with nothing open takes
+	// in turn, in Jae's words: item 505.)
+	textAway: 533,
 	// (With a question about gnosh itself, around the pages of its guide
 	// that answer it: item 449.)
 	textAbout: 177,

@@ -2212,6 +2212,17 @@ mended it; what was weighed and left out, the note on copied code among it;
 that `/review` and `/simplify` see new files; the trial, and saying what it
 cannot show.
 
+Then, of two of those wordings:
+
+> […] "cut extras you added, not tests", reword to "changes must be complete, surgical, consistent w/ codebase (unless are refactor improvement w/ complete dependent migrations)". […] And "check and test, mend what fails, file the rest as asks" reword to "alternate btw/ (1) goal completion, (2) test (maybe new kind of) (3) simplify/dry/polish/make-intuitive codebase/docs/tests"
+
+Set: the plan's review holds changes to his standard, and a session told to
+keep working takes three kinds of work in turn (`spec/DECISIONS.md` item 505).
+His: both wordings, and with the second the answer to what an idle session
+under a standing order is to do. Claude's own: fitting the first into the 80
+bytes a todo's title has, with "your" and "retest" kept; the sentence around
+the second.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude
