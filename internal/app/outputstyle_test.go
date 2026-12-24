@@ -49,7 +49,7 @@ func TestOutputStyles(t *testing.T) {
 
 	style("pirate").wantCode(t, 0)
 	body = told()
-	has(t, "a style of one's own", body, "PIRATE-TEXT", "You are the agent inside gnosh", "A refusal teaches")
+	has(t, "a style of one's own", body, "PIRATE-TEXT", "You are the agent inside gnosh", "Check before you claim")
 	hasNot(t, "the coding agent's role goes", body, "You are the coding agent inside gnosh", "Output style: Concise")
 
 	style("terse").wantCode(t, 0)

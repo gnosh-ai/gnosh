@@ -151,10 +151,17 @@ func TestEveryNameIsUsed(t *testing.T) {
 // likes are fixed too, what a check or a lock protects is said before it
 // goes, and work that matters is reviewed before it is called done, by a
 // todo of its own at the end of its plan.
+//
+// The core grew by 8 on 24 December 2026, and the whole with it, for the
+// two lines that keep code clean (item 504: the smallest change that does
+// all that was asked, with nothing left stale; and a bug made to happen
+// before it is fixed, or else asked about). Five other lines were cut to
+// pay for all but those 8. The part about mem stayed as it was: the plan's
+// review says what to cut, for three cuts elsewhere in it.
 const (
-	budgetCore   = 793  // the fixed core, security rule included
+	budgetCore   = 801  // the fixed core, security rule included
 	budgetMemory = 1649 // the part about mem
-	budgetSystem = 2692 // every part gnosh writes, all at once
+	budgetSystem = 2700 // every part gnosh writes, all at once
 	budgetLine   = 180  // any line, before its values
 	budgetGuide  = 450  // a page of gnosh's guide to itself: a second or two of reading
 
@@ -167,7 +174,7 @@ const (
 
 // budgets holds the texts that have a budget of their own.
 var budgets = map[string]int{
-	textCore:          718, // (with the inbox's sentence, item 460, and the five lessons, item 496)
+	textCore:          726, // (with the inbox's sentence, item 460, the five lessons, item 496, and the two lines for clean code, item 504)
 	textSecurity:      75,
 	textNoTools:       21,
 	textMemory:        budgetMemory,

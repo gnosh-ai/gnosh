@@ -2198,6 +2198,20 @@ Claude's review found and the mending of it (a `/rename` behind a waiting
 `/clear`, a rewind's look back, the card's foot, tests that could not fail);
 the tests.
 
+Then, of what that session had shown:
+
+> put a rule in gnosh or something so that gnosh keeps codebases clean and tidy and doesn't turn a project into spagetti. use subagents to get the best most elegant solution.
+
+Set: code is kept clean by what the model decides before it writes, and by the
+review its plan already ends with (`spec/DECISIONS.md` item 504). His: that
+gnosh keep a project clean by itself, as a rule of its own; and that several
+agents find the way. Claude's own: the three designs and the two attacks on
+the pick; the measuring of this tree; that the rule is words in places gnosh
+already had, and two lines of them; every word of it, as two reviewers cut and
+mended it; what was weighed and left out, the note on copied code among it;
+that `/review` and `/simplify` see new files; the trial, and saying what it
+cannot show.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

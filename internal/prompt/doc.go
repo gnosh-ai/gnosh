@@ -26,9 +26,9 @@
 // about mem, and the size of its fixed prompt was one of the measured
 // reasons it ran 1.3 to 4 times slower than it had to. So:
 //
-//   - The system prompt is small. The fixed core is about 660 tokens with
-//     its security line and the part about mem about 1,600; with every
-//     part on, what gnosh writes comes to about 2,500 (about 2,800 with the
+//   - The system prompt is small. The fixed core is about 790 tokens with
+//     its security line and the part about mem about 1,650; with every
+//     part on, what gnosh writes comes to about 2,700 (about 2,950 with the
 //     fuller of the two texts about mem). The tests hold these as budgets.
 //   - The system prompt is fixed. Nothing in it is a date, a directory, a
 //     model's name or a session's id. What differs from session to session

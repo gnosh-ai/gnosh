@@ -53,6 +53,14 @@ func TestReviewCommands(t *testing.T) {
 	gitIn("commit", "-q", "-m", "one")
 	r = run(t, w, "--trust-folder", "-p", "/review")
 	has(t, "nothing changed", r.out+r.err, "there are no changes since this branch left main")
+	// A new file git does not track yet is a change too, which no diff
+	// shows: the model is given the command that lists such files.
+	w.Write("new.go", "package a\n")
+	run(t, w, "--trust-folder", "-p", "/simplify").wantCode(t, 0)
+	has(t, "/simplify with only a new file", asked(), "The user typed /simplify", "` and, for new files, `git ls-files --others --exclude-standard :/` shows them")
+	if err := os.Remove(w.Path("new.go")); err != nil {
+		t.Fatal(err)
+	}
 
 	gitIn("checkout", "-q", "-b", "feature")
 	w.Write("a.go", "package a\n\nfunc F() {}\n")

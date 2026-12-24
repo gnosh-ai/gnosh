@@ -35,6 +35,13 @@ func (l *live) reviewBase(ctx context.Context, dir string) (reviewRange, error) 
 	if inside, err := l.git(ctx, dir, "rev-parse", "--is-inside-work-tree"); err != nil || inside != "true" {
 		return reviewRange{}, errors.New("this folder is not in a git repository, so there are no changes to review")
 	}
+	// No git diff shows the new files git does not track yet, so the command
+	// that lists them is named beside it. (A branch whose work was all in new
+	// files was told there was nothing to review.)
+	alsoNew := ""
+	if fresh, _ := l.git(ctx, dir, "ls-files", "--others", "--exclude-standard", ":/"); fresh != "" {
+		alsoNew = "` and, for new files, `git ls-files --others --exclude-standard :/"
+	}
 	var base string
 	if ref, err := l.git(ctx, dir, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"); err == nil && ref != "" {
 		base = ref
@@ -52,17 +59,17 @@ func (l *live) reviewBase(ctx context.Context, dir string) (reviewRange, error) 
 			if len(short) > 12 {
 				short = short[:12]
 			}
-			r := reviewRange{diff: "git diff " + short, what: fmt.Sprintf("from where this branch left %s (%s) to the working tree, committed or not", base, short)}
-			if stat, _ := l.git(ctx, dir, "diff", "--stat", mb); stat == "" {
+			r := reviewRange{diff: "git diff " + short + alsoNew, what: fmt.Sprintf("from where this branch left %s (%s) to the working tree, committed or not", base, short)}
+			if stat, _ := l.git(ctx, dir, "diff", "--stat", mb); stat == "" && alsoNew == "" {
 				return reviewRange{}, fmt.Errorf("there are no changes since this branch left %s, so there is nothing to review", base)
 			}
 			return r, nil
 		}
 	}
-	if stat, _ := l.git(ctx, dir, "diff", "--stat", "HEAD"); stat == "" {
+	if stat, _ := l.git(ctx, dir, "diff", "--stat", "HEAD"); stat == "" && alsoNew == "" {
 		return reviewRange{}, errors.New("there is no default branch to compare with (origin's, main or master), and nothing that is not committed, so there is nothing to review")
 	}
-	return reviewRange{diff: "git diff HEAD", what: "not committed yet (there is no default branch to compare with)"}, nil
+	return reviewRange{diff: "git diff HEAD" + alsoNew, what: "not committed yet (there is no default branch to compare with)"}, nil
 }
 
 // slashReview is /review: the changes on this branch, reviewed for bugs;

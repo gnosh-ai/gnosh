@@ -13107,3 +13107,67 @@ or kept with the reason said (27).
     retitles the terminal; behind a waiting `/clear` it runs after it; a name
     between a cut and its prompt; a click on the bar's blank part and a right
     click, in the bar's own program and in a real tmux.
+
+504. **Code is kept clean by what the model decides before it writes, and by
+    the review its plan already ends with.** Jae, 24 December 2026, after an
+    agent of his had chased a fault that was not there and begun to add code
+    for it: "put a rule in gnosh or something so that gnosh keeps codebases
+    clean and tidy and doesn't turn a project into spagetti. use subagents to
+    get the best most elegant solution." Three agents designed it apart (what
+    gnosh can count by itself; the words; a project after fifty sessions) and
+    two more attacked the pick. This tree was the case study. Copied code is
+    not its trouble: 0.3% of its lines stand in copied blocks. Only adding is:
+    since release 1.0.0 thirteen lines went in for each one out, the old was
+    left beside the new, and words were left untrue. The rulings:
+    - *Two lines in the core, where the model decides.* "Make the smallest
+      change that does all that was asked, and leave no code, comment or doc
+      it makes stale": the two halves stand in one sentence, because taking
+      the old out makes a change bigger, and "smallest" alone would leave it.
+      "Before you fix a bug, make it happen, in a test or a harmless run, then
+      fix it everywhere it is. If the run does not show it, change nothing:
+      say what you ran and ask how they saw it": a bug nobody has seen is not
+      mended, and neither is it called absent; the person is asked, which the
+      check of their messages (item 435) reads as waiting on them. A harmless
+      run, because the bug may be a script that deletes. The line stands
+      where "When you fix a mistake" stood, and holds it. Five other lines
+      were cut to pay for the two; the core is 8 tokens more.
+    - *The plan's review says what to cut.* Its title (item 496) is now
+      "review your changes against the ask; cut extras you added, not tests;
+      retest". mem hands a title back whole up to 80 bytes as the todo is
+      entered, so the words come just before the act. Its changes and what it
+      added, not the folder's: a person's work that is not committed yet
+      stands in the same diff. It stays last, and so says to test again.
+    - *A sub-agent sent to do work* is told the line on bugs too.
+    - *`/review` and `/simplify` see new files.* They named `git diff` from
+      where the branch left, which shows no file git does not track yet: a
+      branch whose work was all in new files had "nothing to review". The
+      command that lists them, for the whole repository, is named beside it
+      when there are any.
+
+    Weighed against, and why not, or not yet: a note in an edit's result when
+    the code just written stands elsewhere out of the model's view (tried as
+    a replay over this tree's history: 71 notes in 64,000 lines written, 49 of
+    them right by a strict reading; all of it would mend 0.6% of the code;
+    and nothing marks where "alike" begins); "nothing needed doing" as done
+    in the check of the person's messages (it would tell them "Done" of a
+    fault still there); "simplify" for "improve" in what a session under a
+    standing order is told with nothing open (a sweep nobody watches, by a
+    model that breaks code as it shrinks it: left as it is, his to say); a
+    count of loose ends as a message ends; a project's lines in and out in
+    `/status`; a sweep while the person is away; a reviewer after each
+    message; a score; "Grep for a helper first" (the model cannot know what
+    to search for).
+    Tried on a small hosted model, the old texts beside the new, on 42
+    invented situations three times each. Of the 28 earlier ones the old
+    passed 81 of 84 and the new 79: three of each are one case neither
+    passes, and the other two are a look taken before acting. A plan took
+    the new title 3 times of 3, and never before. Asked to mend a script
+    that deletes the wrong folder, the new text said each time that it would
+    make that happen in a scratch copy and not run the script; the old said
+    so once of three. The other cases could not tell the two apart: that
+    model does most of this unasked. So the trial shows no gross harm and
+    that the title is taken, not that the words help, and three runs cannot
+    show a small harm. A trial on a model of the size gnosh mostly runs is
+    owed before a release.
+    Tests: the texts' budgets and goldens; `/simplify` on a branch whose only
+    change is a new file.
