@@ -555,11 +555,13 @@ func TestSpec8_3c_TheTopFrameAndThePrompt(t *testing.T) {
 	})
 }
 
-// Section 8.3: "The walk stops, with no slide, at the first frame whose
-// push row is not among the rows. When that is the bottom frame, (a) is
-// skipped as well."
-func TestSpec8_3_TheWalkStopsAtAFrameWhosePushIsNotAmongTheRows(t *testing.T) {
-	t.Run("the bottom frame: nothing slides", func(t *testing.T) {
+// Section 8.3: "A frame whose push row is not among the rows bounds
+// nothing: its rows are of the stretch they lie in. With no push before
+// them, that stretch is the body of the topmost such frame." (The walk used
+// to stop there, and with nothing to slide the session was summarized:
+// DECISIONS 497.)
+func TestSpec8_3_AFrameWhosePushIsNotAmongTheRowsBoundsNothing(t *testing.T) {
+	t.Run("the bottom frame, which is the top one: its oldest rounds go", func(t *testing.T) {
 		refs, _, _, _ := slid(t, `
 			prompt go
 			@a1 call t1:Read
@@ -572,11 +574,11 @@ func TestSpec8_3_TheWalkStopsAtAFrameWhosePushIsNotAmongTheRows(t *testing.T) {
 			@a4 call t4:Edit
 			results t4
 		`, 1000, "")
-		if len(refs) != 0 {
-			t.Errorf("slides = %q, want none", refs)
+		if !reflect.DeepEqual(refs, []string{"A a1 a4"}) {
+			t.Errorf("slides = %q", refs)
 		}
 	})
-	t.Run("a frame above the bottom: only what lies below it", func(t *testing.T) {
+	t.Run("a frame in the middle: its rounds are of the body of the one below", func(t *testing.T) {
 		refs, _, _, _ := slid(t, `
 			prompt go
 			@a1 call t1:Read
@@ -599,8 +601,8 @@ func TestSpec8_3_TheWalkStopsAtAFrameWhosePushIsNotAmongTheRows(t *testing.T) {
 			@a8 call t8:Edit
 			results t8
 		`, 1000, "")
-		if !reflect.DeepEqual(refs, []string{"- a1 a3"}) {
-			t.Errorf("slides = %q, want the rounds before the first frame alone", refs)
+		if !reflect.DeepEqual(refs, []string{"- a1 a3", "A a3 a6", "C a6 a8"}) {
+			t.Errorf("slides = %q", refs)
 		}
 	})
 	t.Run("a frame whose push round a pop has removed", func(t *testing.T) {
@@ -624,8 +626,46 @@ func TestSpec8_3_TheWalkStopsAtAFrameWhosePushIsNotAmongTheRows(t *testing.T) {
 			@a6 call t6:Edit
 			results t6
 		`, 1000, "")
-		if len(refs) != 0 {
-			t.Errorf("slides = %q, want none", refs)
+		if !reflect.DeepEqual(refs, []string{"B a1 a6"}) {
+			t.Errorf("slides = %q", refs)
+		}
+	})
+	t.Run("two frames entered before the summary, and one after it", func(t *testing.T) {
+		// What came between the summary and C's push was done in B, the
+		// topmost of the two.
+		refs, _, view, _ := slid(t, `
+			prompt go
+			call t1:gnovm_run
+			results t1
+			push A t1
+			call t2:gnovm_run
+			results t2
+			push B t2
+			summary so far
+			notice carry on
+			@a3 call t3:Read
+			results t3
+			@a4 call t4:Read
+			results t4
+			@a5 call t5:gnovm_run
+			results t5
+			push C t5
+			@a6 call t6:Edit
+			results t6
+		`, 1000, "")
+		if !reflect.DeepEqual(refs, []string{"B a3 a5"}) {
+			t.Errorf("slides = %q", refs)
+		}
+		if want := tidy(`
+			U: summary(so far) + carry on
+			A: call(t3)
+			U: result(t3)*
+			A: call(t5)
+			U: result(t5)
+			A: call(t6)
+			U: result(t6)
+		`); view != want {
+			t.Errorf("view:\n%s\n--- want ---\n%s", view, want)
 		}
 	})
 }

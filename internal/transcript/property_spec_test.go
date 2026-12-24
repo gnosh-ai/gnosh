@@ -103,13 +103,42 @@ type specCounts struct {
 	resumed int
 }
 
+// cutSeeds are sessions in which a slide once parted a call from its result,
+// or took the newest round (DECISIONS 497): too rare for the first few hundred
+// seeds to meet.
+var cutSeeds = []uint64{695, 1664, 1672, 2191, 2238, 2346, 3034, 3120, 3376, 4462, 5287, 5608, 5832}
+
+// lastResorted reports whether a slide of a last resort is among entries: one
+// that begins where the view does, or after a line of words and not a reply.
+func lastResorted(entries []Entry) bool {
+	said := map[string]bool{"": true}
+	for _, e := range entries {
+		if e.Type == TypeUser {
+			said[e.UUID] = true
+		}
+		if e.Type == TypeFrame && e.Op == OpSlide && said[e.Anchor] {
+			return true
+		}
+	}
+	return false
+}
+
+// count lists the seeds from 0 up to n.
+func count(n uint64) []uint64 {
+	out := make([]uint64, n)
+	for i := range out {
+		out[i] = uint64(i)
+	}
+	return out
+}
+
 func TestSpecProperties(t *testing.T) {
 	seeds := uint64(250)
 	if testing.Short() || raceDetector {
 		seeds = 50
 	}
 	n := specCounts{departs: map[string]int{}, past: map[string]int{}}
-	for seed := range seeds {
+	for _, seed := range slices.Concat(count(seeds), cutSeeds) {
 		checkSession(t, seed, &n)
 	}
 	t.Logf("checked: %+v", n)
@@ -183,6 +212,12 @@ func checkSession(t *testing.T, seed uint64, n *specCounts) {
 		return m
 	}
 	was := need(whole)
+	resort := lastResorted(entries)
+	if resort {
+		// (A last resort may leave a reply first in a session that has no lines
+		// of the harness's to open with, and a line is put in front of it.)
+		was[string(RepairAddedOpening)+" "] = 1
+	}
 	budget := ViewOptions{Budget: 1 + r.IntN(max(info.Tokens, 1)), Trace: true}
 	_, tight := mustView(t, entries, budget)
 	for name, v := range map[string]ViewInfo{"view": info, "slid view": tight} {
@@ -196,13 +231,20 @@ func checkSession(t *testing.T, seed uint64, n *specCounts) {
 	// "Nothing in the open top frame's latest round is ever removed":
 	// the newest round of the conversation, which is the newest round
 	// of the frame the session stands in, is in every view that has
-	// not been summarized past it, popped, slid or not.
+	// not been summarized past it, popped, slid or not. ("Unless the talk
+	// went on after it": then it is the newest exchange that stays.)
 	alive := Conversation(entries)
 	in := set(whole.Sources)
 	for p := len(alive) - 1; p >= 0; p-- {
 		e := &alive[p]
 		if e.Type != TypeAssistant || len(e.Message.ToolUses()) == 0 {
+			if resort && e.Type == TypeAssistant && len(e.Message.Blocks) > 0 {
+				break // (what a last resort leaves is the newest reply, words or not)
+			}
 			continue
+		}
+		if goneOnFrom(alive, p) {
+			break
 		}
 		var calls []string
 		for _, b := range e.Message.ToolUses() {
@@ -317,6 +359,9 @@ func checkStep(fail func(string, ...any), n *specCounts, entries []Entry, i int,
 	point := len(was)
 	for k, src := range info0.Sources {
 		if slices.ContainsFunc(src, func(uuid string) bool { return removed[uuid] }) {
+			if k == 1 && len(info0.Sources[0]) == 0 {
+				k = 0 // (the line put in front of a view that began with a reply)
+			}
 			point = starts[k]
 			break
 		}

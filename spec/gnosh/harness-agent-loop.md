@@ -460,21 +460,42 @@ is a count of attempts (PRIN-4).
 
 ### LOOP-50 Never send a request the model cannot hold (P0)
 
-The check is made at **two** points: after each round, and **before a
-prompt goes out**. The second matters when the conversation is already too
-long for the model about to read it: after a switch to a model with a
-smaller window, or a resumed session. (The earlier gnosh checked only after
-a reply, so the first request after such a switch sent everything; the
-model spent six minutes reading it, and the summary that followed had no
-room to be written.)
+The check is made before **every** request, and **before a prompt goes
+out**, with what goes out with it counted. The second matters when the
+conversation is already too long for the model about to read it: after a
+switch to a model with a smaller window, or a resumed session. (The earlier
+gnosh checked only after a reply, so the first request after such a switch
+sent everything; the model spent six minutes reading it, and the summary that
+followed had no room to be written.)
 
 Order of remedies:
 
 1. **Frames**: finished todos are already out of the context (`frames.md`).
-2. **The slide**: the oldest rounds leave, with no summary, in the frames
-   the session stands in, or in the root when it stands in none: the root
-   is a frame too (`frames.md` §8.1, DECISIONS 402).
-3. **A summary**, only when there is nothing to slide (LOOP-60).
+2. **The slide**: the oldest rounds leave, and where they are not enough
+   whole exchanges, in the frames the session stands in, or in the root when
+   it stands in none: the root is a frame too (`frames.md` §8, DECISIONS
+   402).
+3. **The last resort**, when nothing more can go by the slide's rules and the
+   request is still more than the model can hold: all but the prompt, the
+   newest reply with its results, and what the session opened with: the
+   person's instruction files are in every request (`frames.md` §8.5, §8.10).
+
+**None of them is a summary, and gnosh makes none by itself** (DECISIONS
+497).
+
+So that what the last resort leaves always fits, **the results of one reply's
+calls are kept to what the window has room for beside them**: up to the point
+where room is made, less the instructions and tools, the prompt, the reply,
+what the session opened with and the rest of the conversation's first message
+(at most a quarter of the window of that rest).
+A result may take what is left once each call still to come has half an even
+share. One that is cut says so, and how to read the rest. (Five files of a
+quarter of the window each used to end the turn: the round that holds them is
+never cut.)
+
+Two things still end a turn at the limit, each in plain words with what to
+do: a prompt that is too long by itself, and a window smaller than what every
+request begins with.
 
 ### LOOP-51 An unknown window is a small one (P0)
 
@@ -515,21 +536,20 @@ against a stand-in server that reports usage and refuses anything over its
 window. The earlier gnosh's fixed prompt was about 14K tokens (LOOP-104),
 which leaves little of a 32K window; a smaller one is part of the fix.
 
-### LOOP-60 The summary is a backstop (P1)
+### LOOP-60 When room is made (P1)
 
-When it runs: for a large window, when the conversation comes within 20,000
-tokens of it (262,144 gives 242,144); for a smaller one, at four fifths of
-it (131,072 gives 104,858; 32,768 gives 26,214). Where "large" begins is
-inferred from those figures to be about 200,000 tokens (unconfirmed). CC's
-variables and `/autocompact` can make it earlier, never later (CFG-51).
+For a large window, when the conversation comes within 20,000 tokens of it
+(262,144 gives 242,144); for a smaller one, at four fifths of it (131,072
+gives 104,858; 32,768 gives 26,214). Where "large" begins is inferred from
+those figures to be about 200,000 tokens (unconfirmed). CC's variables and
+`/autocompact` can make it earlier, never later (CFG-51).
 
 Jae's direction, 2026-10-31: "what if instead of compaction we do the
 context sliding thing instead and 'pop' the first frame so to speak?" and
-"phrase needed somewhere 'no more compactions'". So with `mem` in use a
-summary should be rare, and every one that happens on his box is worth a
-look.
+"phrase needed somewhere 'no more compactions'". Until DECISIONS 497 a summary
+was still the backstop, for when nothing could slide.
 
-What a summary costs on his machine, measured over 24 real summaries
+What a summary cost on his machine, measured over 24 real summaries
 (2026-11-01): a median of about 4,500 tokens written, at about 13 tokens a
 second: **five to six minutes of silence each**, up to seventeen. Even a
 6K-token context was summarized into 5.6K tokens. The likely cause is the
@@ -555,21 +575,17 @@ long nine-section form (LOOP-63); OQ-16.
   the conversation is kept as it was and the user reads that the summary did
   not fit in the model's context window. (A summary ending in the middle of
   a line of code was once stored as complete, and the session ran on it.)
-- A summary that fails sends the waiting prompt as it is.
 - It can be stopped with Esc.
 
-### LOOP-62 A summary that does not help is not repeated (P1)
+### LOOP-62 Room that cannot be made is not asked for again (P1)
 
-If the conversation is still over the point right after an automatic
-summary, summarizing again will not fix it. With CC's percentage variable
-set to 50, the earlier gnosh once summarized 1,562 times in two minutes.
+A slide that did not make the request smaller is not followed by another
+before that request. With CC's percentage variable set to 50, the earlier
+gnosh once summarized 1,562 times in two minutes.
 
-Rule: after an automatic summary that left the context over the point, drop
-the user's earlier-than-default setting; if it is over the default point
-too, stop automatic summaries for the session, with a warning each time one
-would have run. A summary the user asks for by hand resets this. The slide
-is judged apart from this, so that giving up on summaries never turns the
-slide off.
+An earlier point of the person's is given up for the session, with a warning,
+when what every request begins with comes to more than seven eighths of it
+(`frames.md` §8.2).
 
 ### LOOP-63 What survives a summary (P1)
 
@@ -591,13 +607,10 @@ absence cost a turn:
 - The session's name is kept.
 - `SessionStart` hooks run with source `compact`.
 
-### LOOP-64 Idle compaction (P2)
+### LOOP-64 Idle compaction (struck)
 
-As CC's: a conversation of 200,000 tokens or more left idle for 54 minutes
-is summarized then, so the next prompt sends a summary and a local model
-reads it while the user is away rather than while he waits. Interactive
-sessions only; `option idle-compaction false` turns it off. With frames in
-use this should seldom apply.
+CC summarizes a conversation of 200,000 tokens or more left idle for 54
+minutes. gnosh does not (DECISIONS 497).
 
 ### LOOP-65 Seeing and setting it (P1)
 

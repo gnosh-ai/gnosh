@@ -1906,9 +1906,11 @@ func TestSpec12_1_SummariesAndTheStack(t *testing.T) {
 	`); got != want {
 		t.Errorf("view:\n%s\n--- want ---\n%s", got, want)
 	}
-	// The frame's push is behind the summary, so nothing of it can slide.
-	if slides, _ := Slide(entries, 1000, ViewOptions{Estimate: ten}); len(slides) != 0 {
-		t.Errorf("slid %q with the frame's push behind the summary", slideRefs(slides))
+	// The frame's push is behind the summary, and its rounds after it slide
+	// all the same: the first stays, as a push round does, and the newest.
+	slides, _ := Slide(entries, 1000, ViewOptions{Estimate: ten})
+	if got := slideRefs(slides); !reflect.DeepEqual(got, []string{"A a4 a6"}) {
+		t.Errorf("slid %q with the frame's push behind the summary", got)
 	}
 	// A pop counts what it takes of the six rows after the summary's
 	// continuation, and nothing of the four behind it.

@@ -228,7 +228,7 @@ session busy until the session goes idle**:
   moment; a session open in two processes waits behind the other and logs
   that it waited);
 - never unlinked; the kernel drops it if the process dies;
-- **idle compaction does not take it**; a sub-agent takes its own;
+- a sub-agent takes its own;
 - if it cannot be had, carry on: "the session is then not seen working".
 
 The carried `Lazy.HoldTurn(ctx, session)` does all of this and returns the

@@ -385,7 +385,7 @@ with a recommendation to follow CC.
 | D9 | Untrusted folder | Hooks and `env` from project settings still run | Nothing of the project's runs or grants; only what restricts applies | PRIN-1 | trust-and-safety |
 | D10 | Declining the trust question | (unconfirmed) | Starts with the user's own settings only; asks again next time | Jae's spec, 2026-11-01 | trust-and-safety |
 | D11 | Thinking | An effort level per model | The same, plus `/think` and `/no_think`, which move the model to one end and stick | "They are in the fingers" | agent-loop |
-| D12 | Compaction | The way a long session survives | A backstop only; frames and the slide come first | The other spec set; LOOP-60 | agent-loop |
+| D12 | Compaction | The way a long session survives | Only when asked for; frames and the slide make the room | The other spec set; LOOP-50 | agent-loop |
 | D13 | Session title | A helper model names it as the session starts | Named after the prompt at once; the model's title is asked for after the first turn; never for a sub-agent | A title request at the start evicts a local server's cache | local-models |
 | D14 | Tool calls on other machines | ssh inside the command | A `host` on the call, a stamp on the result | PRIN-11 | tools |
 | D15 | Signing and paying | No such tools | `gnokey`, `x402_fetch`, behind a masked prompt | PRIN-14 | tools |

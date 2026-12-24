@@ -152,12 +152,14 @@ type Entry struct {
 	ToolUseID string
 	// Anchor and Until bound a slide: the UUID of the assistant entry whose
 	// round stays in front of the cut, and the UUID of the assistant entry
-	// the cut ends before. Of an aside or an answered exchange, Anchor is
-	// the UUID of the entry its cut begins at, that entry included, and
-	// Until the UUID of the entry it ends before; with no Until it ends at
-	// the frame entry itself. Of a push, Anchor is the UUID of the person's
-	// message the frame was entered for (AskedPushEntry): its pop's cut
-	// begins after that message, not after the push's round.
+	// the cut ends before. (A slide of whole exchanges ends before what was
+	// said to the model, and one made as a last resort begins right after the
+	// user entry Anchor names, or where the view did with none.) Of an aside
+	// or an answered exchange, Anchor is the UUID of the entry its cut begins
+	// at, that entry included, and Until the UUID of the entry it ends before;
+	// with no Until it ends at the frame entry itself. Of a push, Anchor is the
+	// UUID of the person's message the frame was entered for (AskedPushEntry):
+	// its pop's cut begins after that message, not after the push's round.
 	Anchor string
 	Until  string
 

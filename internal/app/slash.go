@@ -820,9 +820,6 @@ func (l *live) slashStatus(ctx context.Context, c *SlashContext) error {
 		}
 		c.Say("context      about %s of %s tokens (%d%%); the window is %s; room is made at %s",
 			tokenCount(cs.Used), tokenCount(cs.Window), cs.Used*100/cs.Window, known, tokenCount(cs.Point))
-		if cs.AutoOff {
-			c.Say("             automatic summaries are off for this session: one did not help. /compact makes one by hand.")
-		}
 	}
 	st := a.State()
 	switch {
@@ -981,7 +978,7 @@ func (l *live) switchedOff(m agent.Model) []string {
 		off = append(off, "images: the model's server cannot take them, so each is sent as a line saying it was left out")
 	}
 	if !l.cfg.Options.AutoCompactEnabled.V {
-		off = append(off, "automatic summaries, until autoCompactEnabled is on: /compact makes one by hand")
+		off = append(off, "making room by itself in a full window, until autoCompactEnabled is on: /compact makes some by hand")
 	}
 	if l.cfg.HooksOff != "" {
 		off = append(off, "hooks ("+l.cfg.HooksOff+")")

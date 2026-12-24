@@ -324,8 +324,10 @@ the oldest rounds of the frame the agent stands in; mem holds their plan,
 results and thoughts, and the agent is told: "The start of `x` left your
 context to make room; mem.Show("x") has the plan, the results so far and
 the thoughts. Your reads there are forgotten: view a file before you edit
-it." The prompt it is answering is never cut. A summary is made only when
-there is nothing to slide. Nor does a pop cut what you said in the turn it
+it." In a talk with no work in it whole exchanges go, the oldest first. The
+prompt it is answering is never cut, and your instruction files always stay.
+Gnosh writes no summary by itself, however full the context gets: only
+`/compact` asks for one. Nor does a pop cut what you said in the turn it
 is made in: the prompt the agent is answering stays, with what came with
 it; what you said in earlier turns while it stood in the frame goes with
 the frame, and the agent keeps what matters of it as a thought.

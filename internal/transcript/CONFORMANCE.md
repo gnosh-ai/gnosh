@@ -241,16 +241,17 @@ These are the join's duties. The table names the fact each needs.
 
 | Id | Spec | The rule | Code | Test | Before |
 |---|---|---|---|---|---|
-| 8.a | 8.1, LOOP-50 | Standing in frames the session slides instead of summarizing; no summary, no model call; compaction only with no frame to cut. | `Slide`, `planSlides` | `TestSpec8_1_OnlyASessionInFramesSlides` | yes |
+| 8.a | 8.1, LOOP-50 | Every session slides, in frames or at the root; no summary, no model call. | `Slide`, `planSlides` | `TestSpec8_1_TheRootIsAFrameToo`; `TestNoSummaryByItself` (internal/app) | yes |
 | 8.b | 8.2 | When it is tried, and the need: what is over the point and a tenth of the window. | the loop gives `Slide` the need | - | - |
-| 8.c | 8.2 | If nothing can slide, compaction decides. | `Slide` returns nothing | `TestSpec8_1_OnlyASessionInFramesSlides`; `TestSpec8_4_HowMuchAPartialCutTakes` | yes |
+| 8.c | 8.2, 8.10 | If nothing can slide by the rules, the request goes out while the model can hold it; then the last resort. | `Slide` returns nothing; `ViewOptions.LastResort` | `TestSpec8_4_HowMuchAPartialCutTakes`; `TestLastResort` (internal/agent) | - |
 | 8.d | 8.3 | Only rows the model still has are counted or cut. | `present`, `span` | `TestSpec8_3_OnlyRowsTheModelStillHasAreCountedOrCut` | part |
-| 8.e | 8.3a | First the rounds before the first frame; the region's first round stays; the cut ends before a round, the bottom frame's push at the latest. | `planSlides` (a), `firstRound`, `partial` | `TestSpec8_3a_TheRoundsBeforeTheFirstFrameGoFirst` | yes |
-| 8.f | 8.3a | The prompt lies in that region: the turns before it first, then the turn's own rounds. | `planSlides` (a) | `TestSpec8_3a_ThePromptLiesBeforeTheFirstFrame` | yes |
-| 8.g | 8.3b | Then each frame with a frame above it: its whole body, to the next frame's push; a body with nothing left is passed over. | `planSlides` (b) | `TestSpec8_3b_TheLowerFramesWholeBodyThenTheTopFramesOldestRounds` | yes |
-| 8.h | 8.3b | The prompt lies inside that body: only the oldest rounds, up to a row before the prompt. | `planSlides` (b) | `TestSpec8_3b_ThePromptLiesInsideTheLowerFramesBody` | no |
-| 8.i | 8.3c | Last the oldest rounds of the top frame; before the prompt when it lies in its body. | `planSlides` (c) | `TestSpec8_3c_TheTopFrameAndThePrompt` | yes |
-| 8.j | 8.3 | The walk stops at the first frame whose push row is not among the rows; when that is the bottom frame, (a) is skipped. | `planSlides` (`push`) | `TestSpec8_3_TheWalkStopsAtAFrameWhosePushIsNotAmongTheRows` | part |
+| 8.e | 8.3a | First the rounds before the first frame; the region's first round stays; the cut ends before a round, the bottom frame's push at the latest. | `stretches`, `anchor`, `ends`, `partial` | `TestSpec8_3a_TheRoundsBeforeTheFirstFrameGoFirst` | yes |
+| 8.f | 8.3a | The prompt lies in that region: the turns before it first, then the turn's own rounds. | `stretches` | `TestSpec8_3a_ThePromptLiesBeforeTheFirstFrame` | yes |
+| 8.g | 8.3b | Then each frame with a frame above it: its whole body, to the next frame's push; a body with nothing left is passed over. | `stretches` (`whole`) | `TestSpec8_3b_TheLowerFramesWholeBodyThenTheTopFramesOldestRounds` | yes |
+| 8.h | 8.3 | The prompt parts the stretch it lies in in two, wherever that is: what came before it, up to a row before it, then the turn's own rounds. | `stretches` | `TestSpec8_3b_ThePromptLiesInsideTheLowerFramesBody`; `TestSpec8_3_TheRoundsAfterThePromptSlideInAnyFrame` | no |
+| 8.i | 8.3c | Last the oldest rounds of the top frame; before the prompt when it lies in its body. | `stretches` | `TestSpec8_3c_TheTopFrameAndThePrompt` | yes |
+| 8.j | 8.3 | A frame whose push row is not among the rows bounds nothing: its rows are of the stretch they lie in. | `stretches` (`have`) | `TestSpec8_3_AFrameWhosePushIsNotAmongTheRowsBoundsNothing` | - |
+| 8.j2 | 8.3 | Whole exchanges go where rounds do not free the need; whichever frees more goes first. | `planSlides` (`byExchange`), `anchor`, `ends`, `most` | `TestSpec8_3_ATalkSlidesByWholeExchanges`; `TestSpec8_3_RoundsOrExchangesFirst` | - |
 | 8.k | 8.4 | The shortest cut that frees max(need, body/2), else the longest; a cut that frees nothing is no cut. | `partial` | `TestSpec8_4_HowMuchAPartialCutTakes` | yes |
 | 8.l | 8.5 | The prompt being answered is never cut: typed, folded in or hidden, held by id. | `ViewOptions.Prompt`, `promptRow` | `TestSpec8_3c_TheTopFrameAndThePrompt` (three kinds) | part |
 | 8.m | 8.5 | Before a new prompt goes out nothing is protected. | `Prompt` empty | `TestSpec8_3a_ThePromptLiesBeforeTheFirstFrame` | yes |
@@ -268,6 +269,9 @@ These are the join's duties. The table names the fact each needs.
 | 8.y | 8.8 | Measured: the exploration before the first push is what slides; pops do the rest; no summary. | - | `TestSpec8_8_ExplorationSlidesPopsDoTheRest` | no |
 | 8.z | 8.9, DECISIONS 481 | A plain slide puts no note on any answer, a recorded one's included; a pop's note stays. | `ViewOptions.PlainSlides`, `apply` | `TestPlainSlideDropsOnlySlidesNotes`; `TestSpecOracle` (with slides plain) | - |
 | 8.za | 8.9, DECISIONS 481 | A plain slide makes one cut, the first 8.3 would make, and starts it a round later where the rows on its two sides would be of one role. | `planSlides` (`plan`, `joins`) | `TestPlainSlide` | - |
+| 8.zb | 8.10, DECISIONS 497 | The last resort: all may go but the prompt being answered, the newest reply with what follows it (before the prompt too, when the prompt was typed into its turn) and what the view opens with, in the order written there. | `lastCuts`, `inside`, `plan` | `TestSpec8_10_TheLastResort`, `TestSpec8_10_ALastResortLeavesOnlyWhatMustStay`; `TestSpecOracle` and `TestSpecProperties` (with it, one slide in three) | - |
+| 8.zc | 8.6 | A recorded slide anchored by a line of words begins right after it, one with no anchor where the view does, and one whose bounds are not there takes nothing. | `slideCut`, `bound` | `TestSpec8_6_ASlideWhoseBoundsAreUnknownTakesNothing`; `TestSpecOracle` | - |
+| 8.zd | 8.5 | No slide takes what the view opens with, the instruction files among it. | `conv.open`; `ViewOptions.IsPrompt`, `ViewInfo.Opening` | `TestSpec8_10_WhatTheViewOpensWithStays`; `TestWhatASessionOpensWithStays` (internal/agent, internal/app) | - |
 
 ### Sections 9 and 10: the fresh guard's input, the token estimate
 
@@ -317,10 +321,10 @@ These are the join's duties. The table names the fact each needs.
 | 12.m | 12.7 | Each session has its own stack and its own cut. | stacks by session id | `TestSpec3_4_OnlyPushesUnderTheSessionsOwnIDCount` | yes |
 | 12.n | 12.9 | A stream must not print rows again when a pop flags them. | no row is ever rewritten: a pop is one new entry | `TestSpec11_ModelFacingReadersSkipHumanFacingReadersKeep` | yes |
 | 12.o | 12.10 | No change to the removed rows; nothing is deleted. | the file only grows | `mustView` (its input is unchanged) | yes |
-| 12.p | 12.11 | A cut point at the first message, at the answer to the push of each frame on the stack, where a slide outside the frames begins, and at the first entry of the newest turn and of an open exchange. | `conv.cutPoints`, `View`; `ViewOptions.CutFrom` (named by the join) | `TestCutPoints`; `TestSpecProperties` (`departs`) | - |
+| 12.p | 12.11 | A cut point at the first message, at the answer to the push of each frame on the stack, where a slide that takes rounds begins, and at the first entry of the newest turn and of an open exchange. | `conv.cutPoints`, `View`; `ViewOptions.CutFrom` (named by the join) | `TestCutPoints`; `TestSpecProperties` (`departs`) | - |
 | 12.q | 12.11 | Where the view has no answer to the push: where the pop would begin, and the first reply from there on. | `cutPoints` (`popFrom`, `cont`) | `TestCutPoints`; `TestSpecProperties` (`departs`) | - |
 | 12.q2 | 12.11, 4.1.6 | An asked frame on the stack: the first reply after the person's message, where its pop begins; the message, which what the pop spares joins; and the push's place, for a slide inside it. | `cutPoints` (`framePoints`, `popFrom`) | `TestCutPointsOfAnAskedFrame`; `TestSpecProperties` (`departs`, asked pushes) | - |
-| 12.r | 12.11, 8.3 | A slide and the cut points go by one list of the stretches that can be cut. | `regions` | `TestCutPoints`; `TestSpecOracle` (the slide's side) | - |
+| 12.r | 12.11, 8.3 | A slide and the cut points go by one list of the stretches that can be cut. | `stretches`, `anchor` | `TestCutPoints`; `TestSpecOracle` (the slide's side) | - |
 | 12.s | 12.11 | The flag is on the view's own copy, and nothing is stored. | `flagAnswer`, `flagFirst`; `core.Block.CutPoint` (`json:"-"`) | `mustView` (its input is unchanged) | - |
 
 ### Section 13: the worked examples
@@ -350,7 +354,7 @@ These are the join's duties. The table names the fact each needs.
 | 14.12 | 14 | A pop on the round that crosses the compaction point. | `TestSpec14_12_APopOnTheRoundThatCrossesTheCompactionPoint` | no |
 | 14.13 | 14 | No round between push and pop. | `TestSpec14_13_NoRoundBetweenPushAndPop` | yes |
 | 14.14 | 14 | Prefix cache. | `TestSpec12_2_TheRequestAfterAPopSharesThePrefixThroughThePushsCall`; `TestSpecProperties` (`departs`) | no |
-| 14.15 | 14 | The slide: instead of compaction; lower frame first; before the prompt; before a hidden prompt; the rounds before the first frame first; rows behind a summary; a frame popped and pushed again is not slid. ("When compaction gave up" is the loop's.) | the `TestSpec8_…` tests | part |
+| 14.15 | 14 | The slide: instead of compaction; lower frame first; before the prompt; before a hidden prompt; the rounds before the first frame first; rows behind a summary; a frame popped and pushed again is not slid; whole exchanges; the last resort. | the `TestSpec8_…` tests | part |
 | 14.16 | 14 | The fresh guard (the facts). | `TestSpec9_TheFreshGuardsRowsAreAPreviewedPops` | no |
 | 14.17 | 14 | The pop spares this turn's prompts; a cancelled turn ends where it stopped. | `TestSpec4_2_APopSparesThePromptsOfItsOwnTurn`; `TestSpec4_3_WhereATurnStarts` | yes |
 | 14.18 | 14 | The note is the same in the pop's turn, later turns and a summary. | `TestSpec4_4_TheNoteIsSaidInEveryRequestAfterThePop` | no |
@@ -376,13 +380,13 @@ first, the second and the last over arbitrary bytes.
 | `Check(View(…))` holds. | "The list stays valid for every provider" (11). | `mustView` |
 | The view is deterministic. | "worked out once, from the session's rows" (4.4). | `mustView` |
 | The view is the one the spec's words give. | Sections 2 to 4, 8.6, 11. | `TestSpecOracle`, `mustView`, `FuzzView` |
-| An entry written at the end changes no message of the view but the last. | "what one request sent, the next sends again" (4.4). | `checkStep` (21,690 entries) |
+| An entry written at the end changes no message of the view but the last. | "what one request sent, the next sends again" (4.4). | `checkStep` (26,018 entries) |
 | A push changes nothing. | "A push costs nothing on the server" (12.2). | `checkStep` |
-| After a pop, every block before the cut point is as it was, and the push's answer is what was stored with one line at its end. | "the prefix is intact through the push"; "The note is appended at the end of the push's answer" (12.2); "the request after a pop shares the prefix through the push's call" (14.14). | `checkStep` (930 pops, 368 slides, 747 notes) |
-| Every cut begins at a cut point of the view before it, or past one by a stretch 12.11 lists, and a server that keeps a save point at the cut points alone goes back no further. | "for every pop, exchange, slide and summary that could come next, the first message that changes is one a cut point stands in" (12.11). | `departs` (26,023 cuts of 6,000 sessions, 1,830 of them past) |
+| After a pop, every block before the cut point is as it was, and the push's answer is what was stored with one line at its end. | "the prefix is intact through the push"; "The note is appended at the end of the push's answer" (12.2); "the request after a pop shares the prefix through the push's call" (14.14). | `checkStep` (1,058 pops, 581 slides, 816 notes) |
+| Every cut begins at a cut point of the view before it, or past one by a stretch 12.11 lists, and a server that keeps a save point at the cut points alone goes back no further. | "for every pop, exchange, slide and summary that could come next, the first message that changes is one a cut point stands in" (12.11). | `departs` (27,855 cuts of 6,000 sessions, 2,329 of them past) |
 | A prompt of the turn a pop is made in is never removed by it. | "A pop spares the prompt rows of the turn it is made in" (4.2). | `checkStep` |
 | A tool call is never separated from its result. | "a call and its result are never on opposite sides of a cut" (4.1). | `TestSpecProperties` (the repairs a view needs are those it needs with nothing cut) |
-| Nothing in the newest round, which is the open top frame's latest, is ever removed. | 8.3c: the cut ends "before a later assistant row that has a tool call"; 4.1: the pop round stays whole. | `TestSpecProperties`; `TestViewProperties` |
+| Nothing in the newest round, which is the open top frame's latest, is ever removed, unless the talk went on after it: then the newest exchange stays; and a last resort leaves the newest reply with what follows it. | 8.3c: the cut ends "before a later assistant row that has a tool call"; 4.1: the pop round stays whole; 8.5: "Unless the talk went on after it". | `TestSpecProperties`; `TestViewProperties`; `TestSpec8_10_ALastResortLeavesOnlyWhatMustStay` |
 | No entry is needed that is not in the file. | "The stack is derived again from the rows" (12.4). | `TestSpecProperties` (a reload gives the same view, stack and cuts) |
 | What `Preview` says of a pop or slide is what `View` says once it is stored. | IC 6.2.6: "Work out the range's note once and keep it with the range." | `checkStep` |
 

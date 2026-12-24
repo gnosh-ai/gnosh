@@ -472,6 +472,78 @@ func TestLargeStepLineNotSaidAsASubTodoPops(t *testing.T) {
 	}
 }
 
+// A todo is slid whatever the turn: the person types "continue" in the middle
+// of one, and the steps of that turn slide as the first turn's do. (They did
+// not: the slide took a todo's rounds up to the prompt being answered, never
+// after it, and with nothing to take gnosh wrote a summary.)
+func TestSlideOfATodoGoneOnWith(t *testing.T) {
+	const todo = "review-files/read-all-four"
+	w := newWorld(t,
+		reply(memCall("c1", `mem.Todo("review the files", "read all four").Push()`)),
+		reply(memCall("c2", `mem.Next()`)),
+		says("I go on when you say so."),
+		reply(call("c3", "Read", map[string]any{"file_path": "alpha.txt"})),
+		reply(call("c4", "Read", map[string]any{"file_path": "bravo.txt"})),
+		reply(call("c5", "Read", map[string]any{"file_path": "charlie.txt"})),
+		reply(call("c6", "Read", map[string]any{"file_path": "delta.txt"})),
+		says("All four are read."),
+	)
+	for _, name := range []string{"alpha", "bravo", "charlie", "delta"} {
+		w.Write(name+".txt", filler(name, 6000))
+	}
+	w.Model.SetWindow(windowWithRoom(startTokens(t, "review the files")))
+	w.run("-y", "-p", "review the files").wantCode(t, 0)
+	r := w.run("-y", "-c", "-p", "continue")
+	r.wantCode(t, 0)
+	w.script.done()
+	has(t, "stderr", r.err, "slid `"+todo+"`: about ")
+	hasNot(t, "stderr", r.err, "summar")
+	reqs := w.script.requests()
+	last := string(reqs[len(reqs)-1].Body)
+	has(t, "the last request", last, "continue", "alpha line 0005", "delta line 0005")
+	hasNot(t, "the last request", last, "bravo line 0005")
+	for i, req := range reqs {
+		wellFormed(t, fmt.Sprintf("request %d", i), req)
+	}
+}
+
+// A todo that a /compact came in the middle of is slid as any other: its push
+// is behind the summary, and its rounds after it go, the oldest first. (None
+// did: the walk of the slide stopped at a todo whose push the model no longer
+// has.)
+func TestSlideOfATodoBehindASummary(t *testing.T) {
+	const todo = "review-files/read-all-four"
+	w := newWorld(t,
+		reply(memCall("c1", `mem.Todo("review the files", "read all four").Push()`)),
+		reply(memCall("c2", `mem.Next()`)),
+		says("I go on when you say so."),
+		says("SUMMARY: the user wants the four files read; none is yet."),
+		reply(call("c3", "Read", map[string]any{"file_path": "alpha.txt"})),
+		reply(call("c4", "Read", map[string]any{"file_path": "bravo.txt"})),
+		reply(call("c5", "Read", map[string]any{"file_path": "charlie.txt"})),
+		reply(call("c6", "Read", map[string]any{"file_path": "delta.txt"})),
+		says("All four are read."),
+	)
+	for _, name := range []string{"alpha", "bravo", "charlie", "delta"} {
+		w.Write(name+".txt", filler(name, 6000))
+	}
+	w.Model.SetWindow(windowWithRoom(startTokens(t, "review the files")))
+	w.run("-y", "-p", "review the files").wantCode(t, 0)
+	w.run("-y", "-c", "-p", "/compact").wantCode(t, 0)
+	r := w.run("-y", "-c", "-p", "continue")
+	r.wantCode(t, 0)
+	w.script.done()
+	has(t, "stderr", r.err, "slid `"+todo+"`: about ")
+	hasNot(t, "stderr", r.err, "summar")
+	reqs := w.script.requests()
+	last := string(reqs[len(reqs)-1].Body)
+	has(t, "the last request", last, "SUMMARY: the user wants", "continue", "delta line 0005")
+	hasNot(t, "the last request", last, "bravo line 0005")
+	for i, req := range reqs {
+		wellFormed(t, fmt.Sprintf("request %d", i), req)
+	}
+}
+
 // tokensBefore is about how many tokens the first request that holds what
 // carries.
 func tokensBefore(t *testing.T, reqs []apptest.Request, what string) int {

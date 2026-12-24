@@ -34,9 +34,9 @@
 //     file (internal/transcript) as that package's entries, with what the
 //     loop needs to read them back. What the model is sent is the
 //     transcript's own view of the file, so that a request always begins
-//     with the bytes of the one before. When room is needed and the
-//     session stands in a frame, the oldest part slides out of the view
-//     without a summary.
+//     with the bytes of the one before. When room is needed the oldest
+//     part slides out of the view; a summary is made only when the person
+//     asks for one.
 //   - The gate (gate.go). May this tool call run? The person's PreToolUse
 //     hooks first, then the permission rules and the mode, then, when it
 //     comes to a question, the PermissionRequest hooks and the person.

@@ -23,7 +23,6 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/mcp"
 	"github.com/gnosh-ai/gnosh/internal/permission"
 	"github.com/gnosh-ai/gnosh/internal/prompt"
-	"github.com/gnosh-ai/gnosh/internal/tools/fstools"
 	"github.com/gnosh-ai/gnosh/internal/tools/shelltool"
 	"github.com/gnosh-ai/gnosh/internal/transcript"
 	"github.com/gnosh-ai/gnosh/internal/trust"
@@ -973,25 +972,12 @@ func (s *subSession) moments() agent.Moments {
 	m := agent.Moments{
 		SessionStart: s.sessionStart,
 		AfterTool:    s.afterTool,
-		AfterSummary: s.afterSummary,
 		TurnEnded: func(ctx context.Context, res agent.TurnResult) {
 			for _, c := range s.contribs {
 				if c.c.TurnEnded != nil {
 					c.c.TurnEnded(ctx, res)
 				}
 			}
-		},
-		BeforeSummary: func(ctx context.Context, info agent.SummaryInfo) (string, error) {
-			var extra []string
-			for _, c := range s.contribs {
-				if c.c.BeforeSummary == nil {
-					continue
-				}
-				if text, err := c.c.BeforeSummary(ctx, info); err == nil && strings.TrimSpace(text) != "" {
-					extra = append(extra, strings.TrimSpace(text))
-				}
-			}
-			return strings.Join(extra, "\n"), nil
 		},
 	}
 	m.PromptLines = append(m.PromptLines, s.firstLines)
@@ -1084,31 +1070,6 @@ func (s *subSession) turnCap(ctx context.Context, info agent.RequestInfo) ([]age
 func (s *subSession) afterTool(ctx context.Context, done agent.ToolDone) (agent.ToolVerdict, error) {
 	s.calls.Add(1)
 	return s.l.afterToolWith(ctx, done, s.instr, s.contribs, s.env)
-}
-
-// afterSummary says what a sub-agent is given back once its conversation
-// was summarized.
-func (s *subSession) afterSummary(ctx context.Context, info agent.SummaryInfo) ([]agent.Part, error) {
-	var parts []agent.Part
-	// As in the session: no file is written from a copy the sub-agent can
-	// no longer see.
-	fstools.ForgetAll(s.env())
-	s.instr.Forget()
-	if !s.def.OmitInstructions {
-		if text := prompt.Wrap(s.instr.Render()); text != "" {
-			parts = append(parts, agent.Part{Source: "instructions", Text: text})
-		}
-	}
-	parts = append(parts, s.preloaded...)
-	for _, c := range s.contribs {
-		if c.c.AfterSummary == nil {
-			continue
-		}
-		if more, err := c.c.AfterSummary(ctx, info); err == nil {
-			parts = append(parts, more...)
-		}
-	}
-	return parts, nil
 }
 
 // drivers are asked whether the sub-agent may finish: the features'

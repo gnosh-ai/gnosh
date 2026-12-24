@@ -56,7 +56,7 @@ func (a *Agent) fellBack(ctx context.Context, t *turn, purpose string, m Model, 
 	a.mu.Lock()
 	primary := a.model
 	a.mu.Unlock()
-	to, ok := a.fallTo(ctx, m, est, purpose == "summary")
+	to, ok := a.fallTo(ctx, m, est)
 	if ctx.Err() != nil {
 		return false
 	}
@@ -93,9 +93,7 @@ func (a *Agent) fellBack(ctx context.Context, t *turn, purpose string, m Model, 
 // model at a time would unload the one in use to load it), can hold the
 // conversation as it stands without cutting it (est tokens, with a window
 // nobody knows taken to be UnknownWindow), and can be made; it returns it.
-// For a summary, which is there to cut the conversation, it is enough
-// that the fallback can take the request.
-func (a *Agent) fallTo(ctx context.Context, from Model, est int, summary bool) (Model, bool) {
+func (a *Agent) fallTo(ctx context.Context, from Model, est int) (Model, bool) {
 	a.mu.Lock()
 	if a.fellOut == nil {
 		a.fellOut = map[string]bool{}
@@ -152,11 +150,7 @@ func (a *Agent) fallTo(ctx context.Context, from Model, est int, summary bool) (
 		su := a.setup()
 		su.model = m
 		lim, need := a.limits(su), a.predict(est, m)
-		limit := lim.point
-		if summary {
-			limit = lim.hard
-		}
-		if need > limit {
+		if need > lim.point {
 			window := tokens(lim.window) + " tokens"
 			if !lim.known {
 				window = "not known, so taken to be " + window

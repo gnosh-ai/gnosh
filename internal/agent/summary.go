@@ -14,12 +14,15 @@ import (
 // enough to leave the model room to write one.
 var errSummaryDidNotFit = errors.New("the summary did not fit in the model's context window")
 
+// byHand is what a summary's Trigger says: the person asked for it.
+const byHand = "manual"
+
 // errNothingToSummarize means the model has not said anything yet.
 var errNothingToSummarize = errors.New("there is no conversation to summarize yet")
 
-// summarize replaces the conversation by a summary of it. It is the
-// backstop: it is asked for only when nothing can be taken out of the view
-// without one, or when the person asks.
+// summarize replaces the conversation by a summary of it. Only the person
+// asks for one (/compact, and the rewind menu): by itself gnosh slides,
+// whatever fills the window (fit).
 //
 // The request for a summary begins exactly as the session's own requests
 // do (the same system prompt, tools and messages), so that a local model
@@ -30,10 +33,9 @@ var errNothingToSummarize = errors.New("there is no conversation to summarize ye
 // accepted: it is asked for again with less. If nothing fits, the
 // conversation stays as it was.
 //
-// t is the turn the summary is made in, or nil for one the person asked
-// for between turns. part, when not nil, is the part of the conversation
-// the person asked a summary of (SummaryPart).
-func (a *Agent) summarize(ctx context.Context, t *turn, trigger, instructions string, part *SummaryPart) (err error) {
+// It runs between turns. part, when not nil, is the part of the
+// conversation the person asked a summary of (SummaryPart).
+func (a *Agent) summarize(ctx context.Context, instructions string, part *SummaryPart) (err error) {
 	su := a.setup()
 	v, err := a.view()
 	if err != nil {
@@ -55,7 +57,7 @@ func (a *Agent) summarize(ctx context.Context, t *turn, trigger, instructions st
 	if part != nil {
 		full = a.assemble(su, msgs)
 	}
-	info := SummaryInfo{Trigger: trigger, Instructions: instructions, PreTokens: pre, Window: lim.window}
+	info := SummaryInfo{Trigger: byHand, Instructions: instructions, PreTokens: pre, Window: lim.window}
 
 	// The request is gnosh's own line: the asking, then on lines of their
 	// own what the person and their hooks want of the summary, and the
@@ -80,16 +82,11 @@ func (a *Agent) summarize(ctx context.Context, t *turn, trigger, instructions st
 	}
 	ask = a.mark(ask)
 
-	a.emit(&SummaryEvent{Phase: "start", Trigger: trigger, Part: which, PreTokens: pre})
+	a.emit(&SummaryEvent{Phase: "start", Trigger: byHand, Part: which, PreTokens: pre})
 	a.setPhase(PhaseSummary, "writing a summary of the conversation")
 	post := 0
 	defer func() {
-		if errors.Is(err, errFellBack) {
-			// Not a summary that failed: the fallback model is asked for
-			// it, and says so with an end of its own.
-			return
-		}
-		ev := &SummaryEvent{Phase: "end", Trigger: trigger, Part: which, PreTokens: pre, PostTokens: post}
+		ev := &SummaryEvent{Phase: "end", Trigger: byHand, Part: which, PreTokens: pre, PostTokens: post}
 		switch {
 		case errors.Is(err, errStopped):
 			// Not "summarized, about 0 after" (the Mac Studio's screen, 27
@@ -120,7 +117,7 @@ func (a *Agent) summarize(ctx context.Context, t *turn, trigger, instructions st
 			return false, nil
 		}
 		sent = est
-		rep, xerr := a.exchange(ctx, t, "summary", req, est, su.model, false)
+		rep, xerr := a.exchange(ctx, nil, "summary", req, est, su.model, false)
 		if rep == nil {
 			return false, errStopped // stopped between two tries
 		}
@@ -216,7 +213,7 @@ func (a *Agent) summarize(ctx context.Context, t *turn, trigger, instructions st
 		if intro == "" {
 			intro = a.texts.SummaryIntro
 		}
-		if err := a.appendLog(Entry{Kind: EntrySummary, Trigger: trigger, PreTokens: pre, Covers: part.Covers,
+		if err := a.appendLog(Entry{Kind: EntrySummary, Trigger: byHand, PreTokens: pre, Covers: part.Covers,
 			Blocks: []core.Block{core.Text(a.mark(intro)), core.Text(text)}}); err != nil {
 			return err
 		}
@@ -237,21 +234,14 @@ func (a *Agent) summarize(ctx context.Context, t *turn, trigger, instructions st
 	// and a slide that waited for its request has nothing left to move.
 	a.anchor.ok = false
 	a.afterSlide = nil
-	turn := ""
-	if t != nil {
-		turn = t.id
-	}
 	err = a.appendLog(
-		Entry{Kind: EntrySummary, Turn: turn, Trigger: trigger, PreTokens: pre,
+		Entry{Kind: EntrySummary, Trigger: byHand, PreTokens: pre,
 			Blocks: []core.Block{core.Text(a.mark(a.texts.SummaryIntro)), core.Text(text)}},
-		Entry{Kind: EntryNote, Turn: turn, Source: "summary",
+		Entry{Kind: EntryNote, Source: "summary",
 			Blocks: []core.Block{core.Text(a.mark(a.texts.SummaryAfter))}},
 	)
 	if err != nil {
 		return err
-	}
-	if t != nil {
-		t.guard.reset()
 	}
 
 	// What the session is given back: the files it had read, the work
@@ -259,28 +249,20 @@ func (a *Agent) summarize(ctx context.Context, t *turn, trigger, instructions st
 	if f := a.opts.Moments.AfterSummary; f != nil {
 		info.Summary = text
 		parts, ferr, ok := await(ctx, a, "the after-summary moment", func(ctx context.Context) ([]Part, error) { return f(ctx, info) })
-		var h *StopWork
-		halted := errors.As(ferr, &h)
-		if halted && t != nil {
-			// It said stop: the turn the summary was made in ends here,
-			// once what it gave back is kept. (After /compact no turn
-			// runs, and there is nothing to end.)
-			t.halt = firstNonEmpty(h.Reason, "the end of the summary stopped the turn")
-		}
-		if ferr != nil && !halted && ok && ctx.Err() == nil {
+		if ferr != nil && ok && ctx.Err() == nil {
 			// What could not be made is said; what was made is still
 			// given back below (the instructions the session started with,
 			// its skills: lost, they stayed lost for the session).
 			a.notice(LevelWarning, "summary", fmt.Sprintf("Not all of what the session is given back after a summary could be put together (%v).", ferr))
 		}
-		// What the moment made is kept even when the turn is being stopped,
-		// as the summary is, with which it goes; only a moment that did not
-		// finish gives nothing back.
+		// What the moment made is kept even when it is being stopped, as the
+		// summary is, with which it goes; only a moment that did not finish
+		// gives nothing back.
 		if ok {
 			var notes []Entry
 			for _, p := range parts {
 				if strings.TrimSpace(p.Text) != "" {
-					notes = append(notes, Entry{Kind: EntryNote, Turn: turn, Source: p.Source, Blocks: []core.Block{core.Text(p.Text)}})
+					notes = append(notes, Entry{Kind: EntryNote, Source: p.Source, Blocks: []core.Block{core.Text(p.Text)}})
 				}
 			}
 			if err := a.appendLog(notes...); err != nil {

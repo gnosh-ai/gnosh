@@ -28,37 +28,12 @@ func TestSessionStartHalt(t *testing.T) {
 	}
 }
 
-// The end of a summary made in a turn that says stop (a PostCompact
-// hook's "continue": false) ends that turn, once what it gave back is kept.
-func TestAfterSummaryHalt(t *testing.T) {
-	j := &job{want: 14}
-	r := newRig(t, func(o *Options) {
-		o.Model.Info.ContextWindow = 8000
-		o.System = []string{"You are gnosh."}
-		o.Tools = []core.Tool{fileTool(600)}
-		o.Moments.AfterSummary = func(context.Context, SummaryInfo) ([]Part, error) {
-			return []Part{{Source: "files", Text: "kept after the summary"}}, &StopWork{Reason: "review the summary first"}
-		}
-	})
-	r.model.honest = true
-	r.model.window = 8000
-	r.model.answer(j.respond)
-	res := r.run("read fourteen files")
-	if res.Reason != EndHalted || !strings.Contains(res.Detail, "review the summary first") {
-		t.Fatalf("result = %+v", res)
-	}
-	if j.summaryCount() == 0 {
-		t.Fatal("no summary was made")
-	}
-	r.checkLog()
-}
-
-// What the after-summary moment gave back is kept even when the turn was
+// What the after-summary moment gave back is kept even when the summary was
 // stopped while it ran, as the summary is: it finished, and the files it
 // read again count as read (only a moment that does not finish in time is
 // gone on without).
 func TestAfterSummaryPartsAreKeptWhenStopped(t *testing.T) {
-	j := &job{want: 14}
+	j := &job{want: 8}
 	var r *rig
 	r = newRig(t, func(o *Options) {
 		o.Model.Info.ContextWindow = 8000
@@ -73,10 +48,8 @@ func TestAfterSummaryPartsAreKeptWhenStopped(t *testing.T) {
 	r.model.honest = true
 	r.model.window = 8000
 	r.model.answer(j.respond)
-	if res := r.run("read fourteen files"); res.Reason != EndStopped {
-		t.Fatalf("result = %+v", res)
-	}
-	if j.summaryCount() == 0 {
+	r.compacted("read eight files")
+	if len(r.log.of(EntrySummary)) != 1 {
 		t.Fatal("no summary was made")
 	}
 	kept := false
@@ -86,7 +59,7 @@ func TestAfterSummaryPartsAreKeptWhenStopped(t *testing.T) {
 		}
 	}
 	if !kept {
-		t.Error("what the after-summary moment gave back was dropped when the turn was stopped")
+		t.Error("what the after-summary moment gave back was dropped when the summary was stopped")
 	}
 	r.checkLog()
 }
@@ -96,14 +69,14 @@ func TestAfterSummaryPartsAreKeptWhenStopped(t *testing.T) {
 // whole conversation: the model is asked again without tools, and that
 // answer is the summary (the compaction review of 2026-11-19).
 func TestSummaryThatBeginsACallIsRefused(t *testing.T) {
-	j := &job{want: 14}
+	j := &job{want: 8}
 	j.summary = func(_ int, req *core.Request) step {
 		if len(req.Tools) > 0 {
 			s := use(core.ToolCall{ID: "s1", Name: "Read", Input: []byte(`{}`)})
 			s.evs = append([]core.Event{{Type: core.EventTextDelta, Text: "Let me check the failing test first."}}, s.evs...)
 			return s
 		}
-		return say("SUMMARY from the bare try: fourteen files are being read.")
+		return say("SUMMARY from the bare try: eight files were read.")
 	}
 	r := newRig(t, func(o *Options) {
 		o.Model.Info.ContextWindow = 8000
@@ -113,9 +86,7 @@ func TestSummaryThatBeginsACallIsRefused(t *testing.T) {
 	r.model.honest = true
 	r.model.window = 8000
 	r.model.answer(j.respond)
-	if res := r.run("read fourteen files"); res.Reason != EndCompleted {
-		t.Fatalf("result = %+v", res)
-	}
+	r.compacted("read eight files")
 	sums := r.log.of(EntrySummary)
 	if len(sums) == 0 {
 		t.Fatal("no summary was made")
@@ -149,82 +120,43 @@ func TestResultIsCutToAQuarterOfTheWindow(t *testing.T) {
 	}
 }
 
-// What goes out with a prompt (an @-mentioned file) is counted when room
-// is made for the prompt: counted after, it made the first round's summary
-// take the new prompt, unanswered, with the rest (the compaction review of
-// 2026-11-19). The summary comes before the prompt now. (On an 8,000-token
-// window the point is 6,400: a first answer of about 4,000 tokens is under
-// it alone, and over it with 3,500 of the prompt's lines, more than a
-// summary of both could fit.)
+// What goes out with a prompt (an @-mentioned file) is counted when room is
+// made for the prompt, which is before it goes out. (On an 8,000-token
+// window the point is 6,400: a first answer of about 3,000 tokens is under
+// it alone, and over it with 3,700 of the prompt's lines.)
 func TestPromptLinesAreCountedBeforeThePromptGoesOut(t *testing.T) {
+	log := &slideLog{memLog: newMemLog()}
 	r := newRig(t, func(o *Options) {
+		o.Log = log
 		o.Model.Info.ContextWindow = 8000
 		o.Moments.PromptLines = []func(context.Context, LineInfo) ([]Part, error){
 			func(_ context.Context, info LineInfo) ([]Part, error) {
 				if info.Prompt.Text != "fix the nil deref" {
 					return nil, nil
 				}
-				return []Part{{Source: "mention", Text: strings.Repeat("the mentioned file\n", 737)}}, nil
+				return []Part{{Source: "mention", Text: strings.Repeat("the mentioned file\n", 590)}}, nil
 			},
 		}
 	})
 	r.model.honest = true
 	r.model.window = 8000
 	r.model.answer(func(req *core.Request, _ int) step {
-		if isSummaryAsk(req) {
-			return say("SUMMARY: a long answer was given.")
-		}
 		if strings.Contains(lastUserText(req), "tell me a long story") {
-			return say(strings.Repeat("a long answer goes on\n", 727))
+			return say(strings.Repeat("a long answer goes on\n", 410))
 		}
 		return say("fixed")
 	})
 	if res := r.run("tell me a long story"); res.Reason != EndCompleted {
 		t.Fatalf("first turn: %+v", res)
 	}
+	if len(log.asked) != 0 {
+		t.Fatalf("room was asked for under the point: %+v", log.asked)
+	}
 	if res := r.run("fix the nil deref"); res.Reason != EndCompleted || res.Text != "fixed" {
 		t.Fatalf("second turn: %+v", res)
 	}
-	summary, prompt := -1, -1
-	for i, e := range r.log.all() {
-		switch {
-		case e.Kind == EntrySummary:
-			summary = i
-		case e.Kind == EntryPrompt && core.TextOf(e.Blocks) == "fix the nil deref":
-			prompt = i
-		}
+	if len(log.asked) == 0 || log.asked[0].Moment != RoomBeforePrompt || log.asked[0].Need < 800 {
+		t.Errorf("room was asked for as %+v, want it before the prompt went out, with its lines counted", log.asked)
 	}
-	if summary < 0 || prompt < 0 || summary > prompt {
-		t.Errorf("the summary is entry %d and the prompt entry %d: the summary must come before the prompt", summary, prompt)
-	}
-}
-
-// A summary is judged by what it left: a long pasted prompt about to go
-// out, which no summary makes shorter, does not turn automatic summaries
-// off for the session (the compaction review of 2026-11-19).
-func TestLongPasteDoesNotTurnSummariesOff(t *testing.T) {
-	r := newRig(t, func(o *Options) {
-		o.Model.Info.ContextWindow = 8000
-	})
-	r.model.honest = true
-	r.model.window = 8000
-	r.model.answer(func(req *core.Request, _ int) step {
-		switch {
-		case isSummaryAsk(req):
-			return say("SUMMARY: a long answer was given.")
-		case strings.Contains(lastUserText(req), "tell me a long story"):
-			return say(strings.Repeat("a long answer goes on\n", 727))
-		}
-		return say("read it")
-	})
-	if res := r.run("tell me a long story"); res.Reason != EndCompleted {
-		t.Fatalf("first turn: %+v", res)
-	}
-	if res := r.run(strings.Repeat("a long pasted log line\n", 830)); res.Reason != EndCompleted {
-		t.Fatalf("the paste: %+v", res)
-	}
-	r.idle()
-	if r.a.summariesOff {
-		t.Error("a long paste turned automatic summaries off")
-	}
+	r.checkLog()
 }

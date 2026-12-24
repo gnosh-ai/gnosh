@@ -438,23 +438,37 @@ func specView(entries []Entry, session string, plain bool) specResult {
 			take(e.UUID, OpPop, f.id, from, to, lead, turn, at, false)
 		case OpSlide:
 			// Section 8.6: a slide's range is recorded and applied as a
-			// pop's, with nothing spared. Its bounds are two replies.
-			anchor, until := -1, -1
-			for r := 0; r < ev.pos; r++ {
-				if !reply(r) {
-					continue
-				}
-				if uuid := alive[rows[r].ent].UUID; uuid != "" {
-					if uuid == e.Anchor {
-						anchor = r
-					}
-					if uuid == e.Until {
-						until = r
+			// pop's, with nothing spared. Its bounds are the first rows of
+			// two entries, written before it.
+			named := func(uuid string) int {
+				for r := 0; r < ev.pos && uuid != ""; r++ {
+					if rows[r].kind != 'H' && alive[rows[r].ent].UUID == uuid {
+						return r
 					}
 				}
+				return -1
 			}
-			from, to, at := 0, 0, place{-1, ""}
-			if anchor >= 0 && until >= 0 {
+			anchor, until := named(e.Anchor), named(e.Until)
+			from, to, lead, at := 0, 0, anchor, place{-1, ""}
+			switch {
+			case until < 0 || anchor < 0 && e.Anchor != "":
+				// "One whose bounds are not in the conversation takes
+				// nothing."
+			case anchor < 0:
+				// Section 8.10: "with no anchor it begins where the view
+				// did": behind the summary, if that came after it.
+				from, to, lead = first, until, first
+				if sum > ev.ent {
+					lead = first - 1
+				}
+			case !reply(anchor):
+				// "With a line of words as its anchor, right after that line"
+				// (a message that holds results too is two rows).
+				from, to = anchor+1, until
+				for from < until && rows[from].ent == rows[anchor].ent {
+					from++
+				}
+			default:
 				from, to = roundEnd(anchor)+1, until
 				// The note goes on "the first call of the anchor round's
 				// assistant row (the frame's push call for a frame)".
@@ -471,7 +485,7 @@ func specView(entries []Entry, session string, plain bool) specResult {
 					at.row = answer(anchor, at.call)
 				}
 			}
-			take(e.UUID, OpSlide, e.Frame, from, to, anchor, len(rows), at, false)
+			take(e.UUID, OpSlide, e.Frame, from, to, lead, len(rows), at, false)
 		case OpAside, OpAnswered:
 			// Section 16.4: the range of an aside, or of an answered
 			// exchange, runs from the first row of the entry it begins at,

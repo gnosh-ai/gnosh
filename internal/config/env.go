@@ -53,8 +53,8 @@ type Limits struct {
 	// default. Not set, or false, leaves them out, as gnosh's Glob does.
 	GlobNoIgnore Value[bool]
 	// AutoCompactPct is CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: a percentage of
-	// the auto-compact window, which can make the backstop run earlier and
-	// never later. Not set means none.
+	// the auto-compact window, which can have room made earlier and never
+	// later. Not set means none.
 	AutoCompactPct Value[int]
 	// MCPTimeout is MCP_TIMEOUT: how long an MCP server may take to start
 	// and answer the handshake. Default: 30 seconds.

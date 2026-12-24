@@ -123,11 +123,11 @@ type Input struct {
 	LastAssistantMessage string
 
 	// Trigger says, for PreCompact and PostCompact, what started the
-	// summary: manual or auto ("trigger"). Their matchers are tested
-	// against it.
+	// summary: manual, since gnosh makes none by itself ("trigger"). Their
+	// matchers are tested against it, and may name auto, as in Claude Code.
 	Trigger string
 	// CustomInstructions is, for PreCompact, the text typed after
-	// /compact; empty for an automatic summary ("custom_instructions").
+	// /compact ("custom_instructions").
 	CustomInstructions string
 	// CompactSummary is the summary, for PostCompact ("compact_summary").
 	CompactSummary string

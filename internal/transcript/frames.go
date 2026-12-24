@@ -50,6 +50,8 @@ type cut struct {
 	// reply, or a slide's anchor) and hi the reply the cut ends before (the
 	// pop's reply, or a slide's end). Either is -1 when it is not in the
 	// conversation. pushCall and popCall are the tool calls that name them.
+	// (A slide of whole exchanges ends before what was said to the model, a
+	// prompt row; and a last resort's anchor is the prompt, or -1.)
 	lo, hi            int
 	pushCall, popCall string
 
@@ -278,26 +280,29 @@ func (c *conv) popFrom(f frame) (from, lead, answer int) {
 }
 
 // slideCut works out what the recorded slide e takes out: the rows after
-// its anchor's round and before the reply it ends at. stack is the stack of
+// its anchor's round and before the entry it ends at. stack is the stack of
 // the session that wrote it, as it stood then.
+//
+// A last resort's (section 8.10) is of no frame. Its anchor is a line of words,
+// right after which it begins, or none, and then it begins where the view did.
 func (c *conv) slideCut(ev event, e *Entry, stack []frame) cut {
-	cut := cut{kind: OpSlide, frame: e.Frame, ent: ev.ent, pushEnt: -1, of: -1, at: ev.at, noteRow: -1, turn: len(c.rows), lo: -1, hi: -1}
-	anchor := c.entryRow(e.Anchor)
-	until := c.entryRow(e.Until)
-	if e.Frame == "" {
-		if len(stack) > 0 {
-			cut.of, cut.before = stack[0].ent, stack[0].id
+	cut := cut{kind: OpSlide, frame: e.Frame, ent: ev.ent, pushEnt: -1, of: -1, at: ev.at, noteRow: -1, turn: len(c.rows)}
+	cut.lo, cut.hi = c.entryRow(e.Anchor, ev.at), c.entryRow(e.Until, ev.at)
+	switch {
+	case e.Anchor == "" || cut.lo >= 0 && !c.replyAt(cut.lo):
+	case e.Frame != "":
+		if k := topmost(stack, e.Frame, cut.lo); k >= 0 {
+			cut.of = stack[k].ent
 		}
-	} else if k := topmost(stack, e.Frame, anchor); k >= 0 {
-		cut.of = stack[k].ent
+	case len(stack) > 0:
+		cut.of, cut.before = stack[0].ent, stack[0].id
 	}
 	cut.live = cut.of >= 0
-	if anchor < 0 || until < 0 {
-		cut.lo, cut.hi = anchor, until
-		cut.reason = "the replies that bound the slide are not in the conversation"
+	if cut.lo < 0 && e.Anchor != "" || cut.hi < 0 {
+		cut.reason = "what bounds the slide is not in the conversation"
 		return cut
 	}
-	c.bound(&cut, anchor, until, stack)
+	c.bound(&cut, stack)
 	return cut
 }
 
@@ -368,17 +373,32 @@ func topmost(stack []frame, id string, anchor int) int {
 	return found
 }
 
-// bound sets a slide's rows from its anchor and the reply it ends before,
-// and names the two tool calls that mark them the way the spec's stored
-// marker does (frames.md section 8.6): the first call of the anchor's
-// reply, and the first call of the reply the cut ends before; or, when the
-// slide cut a frame's start, the frame's own push call, and the push call
-// of the frame above it if that is where the cut ends. The note goes on
-// the answer to the first of the two.
-func (c *conv) bound(cut *cut, anchor, until int, stack []frame) {
-	cut.lo, cut.hi = anchor, until
-	cut.pushCall = firstToolUse(c.rows[anchor].blocks)
+// bound sets a slide's rows from its anchor (lo) and the row it ends
+// before (hi), and names the two tool calls that mark them the way the
+// spec's stored marker does (frames.md section 8.6): the first call of the
+// anchor's reply, and the first call of the reply the cut ends before; or,
+// when the slide cut a frame's start, the frame's own push call, and the
+// push call of the frame above it if that is where the cut ends. The note
+// goes on the answer to the first of the two. An anchor that is words, or
+// no reply at all, has no answer to put one on.
+func (c *conv) bound(cut *cut, stack []frame) {
+	anchor, until := cut.lo, cut.hi
 	cut.popCall = firstToolUse(c.rows[until].blocks)
+	from, behind := c.start, anchor < c.start
+	switch {
+	case c.replyAt(anchor):
+		from = c.lastAnswer(anchor) + 1
+		cut.pushCall = firstToolUse(c.rows[anchor].blocks)
+	case anchor >= 0:
+		from = anchor + 1
+		for from < until && c.rows[from].ent == c.rows[anchor].ent {
+			from++
+		}
+	default:
+		// (Where the view began when the slide was made: behind the summary,
+		// if that came later.)
+		behind = cut.ent >= 0 && c.summary > cut.ent
+	}
 	for k := range stack {
 		if cut.frame == "" || stack[k].ent != cut.of {
 			continue
@@ -391,29 +411,24 @@ func (c *conv) bound(cut *cut, anchor, until int, stack []frame) {
 		}
 		break
 	}
-	from := c.lastAnswer(anchor) + 1
 	if from >= until {
 		cut.reason = "nothing lies between the slide's bounds"
 		return
 	}
-	cut.from, cut.to = from, until
-	cut.behind = anchor < c.start
+	cut.from, cut.to, cut.behind = from, until, behind
 	if cut.pushCall != "" {
 		cut.noteRow, cut.noteCall = c.answerRow(anchor, cut.pushCall), cut.pushCall
 	}
 }
 
-// walk notes the assistant rows before row at in the lookup tables. The
-// frame entries are walked in order, so a table read while handling one of
-// them knows exactly the rows that come before it.
+// walk notes the calls of the assistant rows before row at. The frame
+// entries are walked in order, so the table read while handling one of them
+// knows exactly the rows that come before it.
 func (c *conv) walk(at int) {
 	for ; c.walked < at && c.walked < len(c.rows); c.walked++ {
 		row := &c.rows[c.walked]
 		if row.kind != rowAssistant {
 			continue
-		}
-		if c.byUUID != nil {
-			c.byUUID[c.entries[row.ent].UUID] = c.walked
 		}
 		for i := range row.blocks {
 			if b := &row.blocks[i]; b.Type == core.BlockToolUse && b.ID != "" {
@@ -432,10 +447,10 @@ func (c *conv) callRow(id string) int {
 	return -1
 }
 
-// entryRow returns the assistant row, among those walked, that came from
-// the entry uuid, or -1.
-func (c *conv) entryRow(uuid string) int {
-	if r, ok := c.byUUID[uuid]; ok && uuid != "" {
+// entryRow returns the first row that came from the entry uuid, a bound of
+// a slide's, when it is among the first at rows of the conversation, or -1.
+func (c *conv) entryRow(uuid string, at int) int {
+	if r, ok := c.bounds[uuid]; ok && uuid != "" && r >= 0 && r < at && c.entries[c.rows[r].ent].UUID == uuid {
 		return r
 	}
 	return -1
@@ -469,6 +484,20 @@ func (c *conv) lastAnswer(a int) int {
 		}
 	}
 	return last
+}
+
+// inside returns the reply whose round goes on past row r, or -1: r was said
+// between the answers to its calls, by a hook, say. A cut that began or
+// ended there would part a call from its answer.
+func (c *conv) inside(r int) int {
+	a := r - 1
+	for a >= c.start && c.rows[a].kind != rowAssistant {
+		a--
+	}
+	if a >= c.start && c.present(a) && c.lastAnswer(a) > r {
+		return a
+	}
+	return -1
 }
 
 // answerRow returns the result row that answers the call id of the
@@ -512,41 +541,7 @@ type turn struct {
 // A reply that holds nothing is not a row, but one that was cancelled or
 // failed still ended its turn: c.halts has where those stand.
 func (c *conv) turnStart(at int) int {
-	if !c.turnsBuilt {
-		c.turnsBuilt = true
-		ended := c.endedBehind // the nearest reply so far was cancelled or failed
-		h := 0                 // the next of c.halts
-		halt := func(r int) bool { return h < len(c.halts) && c.halts[h] <= r }
-		for r := c.start; r < len(c.rows); {
-			for ; halt(r); h++ {
-				ended = true
-			}
-			if c.rows[r].kind != rowPrompt {
-				if c.rows[r].kind == rowAssistant {
-					ended = c.rows[r].ended
-				}
-				r++
-				continue
-			}
-			first, typed := r, -1
-			for ; r < len(c.rows) && c.rows[r].kind == rowPrompt && !(r > first && halt(r)); r++ {
-				if !c.rows[r].hidden {
-					typed = r
-				}
-			}
-			if typed < 0 {
-				continue
-			}
-			starts := first == c.start || ended
-			if !starts {
-				before := &c.rows[first-1]
-				starts = before.kind == rowAssistant && before.calls == 0
-			}
-			if starts {
-				c.turns = append(c.turns, turn{start: first, prompt: typed})
-			}
-		}
-	}
+	c.findTurns()
 	// The turns are in order: take the last whose prompt comes before at.
 	i, _ := slices.BinarySearchFunc(c.turns, at, func(t turn, at int) int { return cmp.Compare(t.prompt, at) })
 	if i == 0 {
@@ -555,11 +550,78 @@ func (c *conv) turnStart(at int) int {
 	return c.turns[i-1].start
 }
 
+// findTurns finds, the first time it is called, the runs of prompt rows that
+// follow nothing, the summary, a reply with no tool call or one that was
+// cancelled or failed: with a prompt in it that the person typed, such a
+// run starts a turn (turnStart), and with one or without, an exchange
+// (exchanges).
+func (c *conv) findTurns() {
+	if c.turnsBuilt {
+		return
+	}
+	c.turnsBuilt = true
+	ended := c.endedBehind // the nearest reply so far was cancelled or failed
+	h := 0                 // the next of c.halts
+	halt := func(r int) bool { return h < len(c.halts) && c.halts[h] <= r }
+	for r := c.start; r < len(c.rows); {
+		for ; halt(r); h++ {
+			ended = true
+		}
+		if c.rows[r].kind != rowPrompt {
+			if c.rows[r].kind == rowAssistant {
+				ended = c.rows[r].ended
+			}
+			r++
+			continue
+		}
+		first, typed := r, -1
+		for ; r < len(c.rows) && c.rows[r].kind == rowPrompt && !(r > first && halt(r)); r++ {
+			if !c.rows[r].hidden {
+				typed = r
+			}
+		}
+		starts := first == c.start || ended
+		if !starts {
+			before := &c.rows[first-1]
+			starts = before.kind == rowAssistant && before.calls == 0
+		}
+		if !starts {
+			continue
+		}
+		c.begins = append(c.begins, [2]int{first, r})
+		if typed >= 0 {
+			c.turns = append(c.turns, turn{start: first, prompt: typed})
+		}
+	}
+}
+
+// exchanges lists the rows at which an exchange begins, for a slide that
+// takes whole ones (section 8.3): of each run of prompt rows that starts
+// one, typed or not (a prompt of gnosh's own starts one too), the first
+// row the model still has. A row that is not the first of its entry, which
+// holds results as well, cannot be named as where a cut ends and is none; nor
+// is one inside a round (a reply that was cancelled, with answers still to
+// come after what a hook said).
+func (c *conv) exchanges() []int {
+	c.findTurns()
+	var out []int
+	for _, run := range c.begins {
+		r := run[0]
+		for r < run[1] && !c.present(r) {
+			r++
+		}
+		if r < run[1] && (r == 0 || c.rows[r-1].ent != c.rows[r].ent) && c.inside(r) < 0 {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 // startsTurn reports whether the typed prompt row r is in a run of prompt
 // rows that starts a turn (section 4.3): the message began a turn of its
 // own, and was not folded into one already running.
 func (c *conv) startsTurn(r int) bool {
-	c.turnStart(r) // (the turns are found the first time it is asked)
+	c.findTurns()
 	i, _ := slices.BinarySearchFunc(c.turns, r+1, func(t turn, at int) int { return cmp.Compare(t.start, at) })
 	return i > 0 && c.turns[i-1].start <= r && r <= c.turns[i-1].prompt
 }

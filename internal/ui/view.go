@@ -780,7 +780,7 @@ func (s *session) activityLine(width int, now time.Time) string {
 			what, brief = what+tail, brief+tail
 			since = s.retrySince
 		case phSummary:
-			what, brief = "writing a summary of the conversation, to make room", "summarizing"
+			what, brief = "writing a summary of the conversation", "summarizing"
 		default:
 			what = firstNonEmpty(s.said(), "working")
 		}

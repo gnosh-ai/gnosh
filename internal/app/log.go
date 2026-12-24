@@ -199,6 +199,13 @@ func loopOf(te *transcript.Entry) (loopFields, bool) {
 	return f, true
 }
 
+// isPrompt reports whether a user entry is a prompt, gnosh's own included, and
+// not a line that goes with one.
+func isPrompt(te *transcript.Entry) bool {
+	f, ok := loopOf(te)
+	return ok && f.Kind == agent.EntryPrompt
+}
+
 // withLoop puts the loop's own fields on an entry. Metadata that cannot be
 // written as JSON is left out rather than losing the entry.
 func withLoop(te transcript.Entry, f loopFields) transcript.Entry {
@@ -308,7 +315,7 @@ func (l *sessionLog) viewOptions() transcript.ViewOptions {
 	l.mu.Lock()
 	keep := l.keep
 	l.mu.Unlock()
-	opts := transcript.ViewOptions{Prompt: keep, SummaryLead: l.summaryLead(), PartLead: l.partLead(), PlainSlides: l.plainSlides()}
+	opts := transcript.ViewOptions{Prompt: keep, IsPrompt: isPrompt, SummaryLead: l.summaryLead(), PartLead: l.partLead(), PlainSlides: l.plainSlides()}
 	for _, f := range l.cutFrom {
 		func() {
 			defer func() { _ = recover() }()
@@ -556,8 +563,8 @@ func companions(f func(agent.Entry) []transcript.Entry, e agent.Entry) (out []tr
 // View returns the conversation as the model is to read it: what the
 // session file's own rule makes of its entries.
 func (l *sessionLog) View(ctx context.Context) (agent.View, error) {
-	msgs, _ := l.ts.View(l.viewOptions())
-	return agent.View{Messages: msgs}, nil
+	msgs, info := l.ts.View(l.viewOptions())
+	return agent.View{Messages: msgs, Opening: info.Opening}, nil
 }
 
 // Recent yields the loop's entries from the newest to the oldest, as they
@@ -580,11 +587,11 @@ func (l *sessionLog) Recent(ctx context.Context) iter.Seq2[agent.Entry, error] {
 	}
 }
 
-// MakeRoom takes the oldest part of the conversation out of the view
-// without a summary: the slide. It cuts in the frames the session stands
-// in, or, standing in none, in the root, which is a frame too (DECISIONS
-// 402). The slide is recorded in the file before MakeRoom returns, so that
-// every later view cuts the same place.
+// MakeRoom takes the oldest part of the conversation out of the view: the
+// slide. It cuts in the frames the session stands in, or, standing in
+// none, in the root, which is a frame too (DECISIONS 402), and as a last
+// resort anywhere. The slide is recorded in the file before MakeRoom
+// returns, so that every later view cuts the same place.
 func (l *sessionLog) MakeRoom(ctx context.Context, req agent.RoomRequest) (agent.Room, error) {
 	l.mu.Lock()
 	keep := l.prompts[req.Protect]
@@ -592,6 +599,8 @@ func (l *sessionLog) MakeRoom(ctx context.Context, req agent.RoomRequest) (agent
 	slides, cuts := transcript.Slide(l.ts.Entries(), req.Need, transcript.ViewOptions{
 		Session:     l.ts.ID(),
 		Prompt:      keep,
+		LastResort:  req.LastResort,
+		IsPrompt:    isPrompt,
 		Estimate:    req.EstimateMessage,
 		Trace:       true,
 		SummaryLead: l.summaryLead(),
@@ -605,28 +614,40 @@ func (l *sessionLog) MakeRoom(ctx context.Context, req agent.RoomRequest) (agent
 		return agent.Room{}, fmt.Errorf("the slide could not be recorded: %w", err)
 	}
 	var room agent.Room
-	var told, root []prompt.Slide
-	var notices []string
+	// What went is told once for each frame, whatever number of cuts it took.
+	var told []prompt.Slide
+	var freed []int
 	names := fstools.Defaults()
 	for _, c := range cuts {
 		room.Freed += c.Tokens
+		sl := prompt.Slide{Frame: c.Frame}
+		if c.Frame == "" {
+			sl = prompt.Slide{Frame: c.Before, Before: c.Before != "", Root: c.Before == ""}
+		}
+		i := slices.IndexFunc(told, func(t prompt.Slide) bool { return t.Frame == sl.Frame && t.Before == sl.Before })
+		if i < 0 {
+			i = len(told)
+			told, freed = append(told, sl), append(freed, 0)
+		}
+		freed[i] += c.Tokens
 		// The files the rounds that went had edited, as the frame line
 		// names them (memjoin liveSlides).
-		var files []string
 		for _, p := range c.EditedPaths(names.EditName, names.WriteName) {
-			files = append(files, l.shownFile(p))
+			if f := l.shownFile(p); !slices.Contains(told[i].Files, f) {
+				told[i].Files = append(told[i].Files, f)
+			}
 		}
+	}
+	var notices []string
+	for i, t := range told {
+		went, of := "the oldest part of the conversation", ""
 		switch {
-		case c.Frame != "":
-			told = append(told, prompt.Slide{Frame: c.Frame, Files: files})
-			notices = append(notices, fmt.Sprintf("slid `%s`: about %s tokens of its start out of the model's context, instead of compacting", c.Frame, tokenCount(c.Tokens)))
-		case c.Before != "":
-			told = append(told, prompt.Slide{Frame: c.Before, Before: true, Files: files})
-			notices = append(notices, fmt.Sprintf("slid what came before `%s`: about %s tokens out of the model's context, instead of compacting", c.Before, tokenCount(c.Tokens)))
-		default:
-			root = append(root, prompt.Slide{Root: true, Files: files})
-			notices = append(notices, fmt.Sprintf("slid the oldest part of the conversation: about %s tokens out of the model's context, instead of compacting", tokenCount(c.Tokens)))
+		case t.Before:
+			went = "what came before `" + t.Frame + "`"
+		case !t.Root:
+			went, of = "`"+t.Frame+"`", " of its start"
 		}
+		notices = append(notices, fmt.Sprintf("slid %s: about %s tokens%s out of the model's context, instead of compacting", went, tokenCount(freed[i]), of))
 	}
 	room.Notice = strings.Join(notices, "; ")
 	// A prompt a person typed is about to carry the frame line, which
@@ -636,9 +657,9 @@ func (l *sessionLog) MakeRoom(ctx context.Context, req agent.RoomRequest) (agent
 	if l.texts != nil {
 		switch {
 		case req.Moment != agent.RoomBeforePrompt:
-			room.Reminder = l.texts.SlideLine(append(told, root...))
-		case len(root) > 0:
-			room.Reminder = l.texts.SlideLine(root)
+			room.Reminder = l.texts.SlideLine(told)
+		default:
+			room.Reminder = l.texts.SlideLine(slices.DeleteFunc(told, func(t prompt.Slide) bool { return !t.Root }))
 		}
 	}
 	for _, f := range l.slid {

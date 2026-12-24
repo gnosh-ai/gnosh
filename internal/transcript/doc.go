@@ -214,26 +214,35 @@
 // furthest stays.
 //
 // 4. The slide. When the view is over its budget (ViewOptions.Budget, in
-// tokens by ViewOptions.Estimate) and the session stands in a frame, the
-// oldest part of the conversation leaves the view without a pop. What
-// goes, in order, until enough is freed: first the rounds before the
-// first frame; then the whole body of each frame that has a frame above
-// it, from the bottom; last the oldest rounds of the frame the session
-// stands in. Every cut starts after a round that stays and ends before a
-// reply with a tool call, so each open frame keeps the round that entered
-// the next one, the frame the session stands in keeps its newest rounds,
-// and the first message of the conversation is never cut. Neither is the
-// prompt the model is answering (ViewOptions.Prompt). Where a cut may end
-// anywhere, it frees what is over the budget and a tenth of the budget
-// besides (ViewOptions.Room), and at least half of what it could: a slide
-// moves the start of what the model reads, so it is made to be rare. The
-// answer in front of each cut gets a line: "[Then came the work in it, 4
-// tool calls (Read 4), removed from your context to make room.]", or
-// "[Then came 2 messages, removed from your context to make room.]". For
-// a frame's start the answer is the one to its own push call; for the
-// rounds before the first frame, the one to the first call of the round
-// that stays. Outside any frame nothing slides; ViewInfo.OverBudget says
-// so, and the caller may summarize.
+// tokens by ViewOptions.Estimate), the oldest part of the conversation
+// leaves the view without a pop. What goes, in order, until enough is
+// freed: first the rounds before the first frame; then the whole body of
+// each frame that has a frame above it, from the bottom; last the oldest
+// rounds of the frame the session stands in. The root is a frame too: a
+// session that stands in no other has the oldest rounds of the root cut.
+// Every cut starts after a round that stays and ends before a reply with a
+// tool call, so each open frame keeps the round that entered the next one,
+// and the frame the session stands in keeps its newest rounds. In a talk
+// there are few rounds: where they do not free enough, whole exchanges go,
+// from after a reply that is words to before something said later. The
+// prompt the model is answering (ViewOptions.Prompt) is never cut: it parts
+// the rows it lies among in two. Where a cut may end anywhere, it frees
+// what is over the budget and a tenth of the budget besides
+// (ViewOptions.Room), and at least half of what it could: a slide moves the
+// start of what the model reads, so it is made to be rare. The answer in
+// front of each cut gets a line: "[Then came the work in it, 4 tool calls
+// (Read 4), removed from your context to make room.]", or "[Then came 2
+// messages, removed from your context to make room.]". For a frame's start
+// the answer is the one to its own push call; for the rounds before the
+// first frame, the one to the first call of the round that stays; where the
+// reply in front has no call, there is no line.
+//
+// A request can still be more than the model can hold: the first message, or
+// the first round, is large. With ViewOptions.LastResort all goes then but
+// the prompt being answered, the newest reply with what follows it, and what
+// the view opens with, in the order of spec section 8.10. So every
+// conversation can be made to fit without a summary; ViewInfo.OverBudget says
+// that nothing more can go.
 //
 // With ViewOptions.PlainSlides, for a model server that moves what a slide
 // keeps instead of reading it again (spec/DECISIONS.md item 481), a slide
@@ -384,8 +393,8 @@
 // (ViewInfo.Cuts, with ViewOptions.Trace), so nothing is worked out
 // twice.
 //
-// When the conversation is over the loop's compaction point and the
-// session stands in a frame, the loop asks for room before it summarizes:
+// When the conversation is over the point where the loop makes room, it asks
+// for some:
 //
 //	slides, cuts := transcript.Slide(s.Entries(), need, transcript.ViewOptions{
 //		Session: s.ID(), Prompt: newestPromptOfTheTurn, Estimate: estimate, Trace: true})
@@ -395,8 +404,8 @@
 // Tokens for the estimate and for the notice ("slid `x`: about N tokens
 // of its start out of the model's context, instead of compacting"). Frame
 // names the frame whose start left; when it is empty the rounds before
-// the first frame left, and Before names that frame. No slides means
-// there was nothing to slide, and the loop summarizes.
+// the first frame left, and Before names that frame; at the root both are
+// empty. No slides means there was nothing to slide.
 //
 // When a prompt the person typed goes out, the line that tells the model
 // where it stands is written from s.Stack() (Frame.ID, Frame.Label), and

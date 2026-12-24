@@ -41,11 +41,10 @@ In plain words:
 4. **A new session starts from what is still open.** With its first prompt a
    session is told what mem holds: the rules, what is due, what waits on the
    user, the open todos with what is next in each, and the newest facts.
-5. **Compaction becomes a backstop.** With push/pop per todo the context is
-   the stack path plus one todo's work, however long the task. When one
-   todo's work outgrows the window anyway, the oldest rounds *slide* out
-   instead of a summary being written. A summary is made only when there is
-   nothing to slide. Jae, 2026-10-31: "phrase needed somewhere 'no more
+5. **No more compactions.** With push/pop per todo the context is the stack
+   path plus one todo's work, however long the task. When one todo's work
+   outgrows the window anyway, the oldest rounds *slide* out. gnosh makes no
+   summary by itself. Jae, 2026-10-31: "phrase needed somewhere 'no more
    compactions'".
 6. **Many sessions can work one plan.** They take turns on mem's one lock, so
    two sessions asking for the next todo get different ones. One with nothing
@@ -88,7 +87,7 @@ Use these words, and only these, in code comments, messages and docs.
 | **leave** | `mem.Leave("why")`: step out of the present frame and leave its todo open. Cuts like a pop. |
 | **round** | One model call in the agent loop: the assistant message and the results that answer its tool calls. (A todo under a todo used to be called a "step"; "round" is kept apart from it on purpose.) |
 | **turn** | Everything from one prompt of the user's until the model stops and the session goes idle, hidden continuations included. |
-| **slide** | What the harness does instead of compacting while the session stands in frames: the oldest rounds leave the context, with no summary. |
+| **slide** | What the harness does where another compacts: the oldest rounds leave the context, with no summary. |
 | **hold** | A todo a session has entered is held by that session: other sessions do not take, close or drop it. A hold on a todo with todos under it is *soft*: it stands only while its session is working. |
 | **hold/release** | The first design for cutting a side quest out of the context (`mem.Hold`, `mem.Release`). Never built; frames replaced it. Its mechanics carried over. See `frames.md` §15. |
 | **close check** | Before mem keeps a call that closes a todo as done, the harness checks the close against what happened in the todo. |

@@ -511,7 +511,7 @@ a public promise.
 - A request to Anthropic never carries more cache marks than Anthropic
   accepts.
 - Ten-minute response-start limit; `API_TIMEOUT_MS` (LM-1).
-- Compaction near the window as CC does it, where frames are not in use.
+- Room is made near the window as everywhere (LOOP-50).
 
 Which other hosted providers gnosh knows out of the box is OQ-3.
 

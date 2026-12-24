@@ -12624,3 +12624,59 @@ or kept with the reason said (27).
     provider that names a slot or
     leaves it to the server, a server of two slots, or one that does not
     show them.
+
+497. **gnosh writes no summary by itself: the slide covers every
+    conversation.** Jae, 23 December 2026, of a caveat on his words that
+    frames remove the need for compaction, "Gnosh still writes a summary when
+    there's nothing left to pop or slide out": "can these be fixed". The rule
+    was his already (item 402): "the whole thing about gnosh is no
+    compaction". Four conversations still ended in a summary nobody asked
+    for, since the slide took rounds of tool calls, and never the first or
+    the newest: a talk in which no tool was called; a first round and a
+    newest that fill the window, or one round that does; a frame whose push
+    the model no longer has; and a prompt typed while a todo stands open,
+    whose own rounds never went. The rulings:
+    - *Where rounds do not free enough, whole exchanges go too,* from after
+      the first reply in words to before something said later. Whichever of
+      the two frees more goes first.
+    - *The prompt being answered parts the stretch it lies in in two,* in a
+      frame as at the root; and a frame whose push is gone bounds nothing.
+    - *A last resort,* only for a request the model cannot be sent, in the
+      middle of a turn, and only for what it is over by: what lies between
+      the first message and the prompt's; what lies between the prompt and
+      the newest reply; the first message; what stands before the prompt in
+      its own.
+    - *What the session opened with never leaves:* the person's instruction
+      files, the kinds of sub-agent, the skills, the date and the folder. The
+      first version let them go with the first message and gave them again
+      with the next request, so that one request went out without the
+      person's rules.
+    - *The results of one reply's calls are kept to what the window has room
+      for together,* since the newest round always stays. One that is cut
+      says so, and how to read the rest.
+    - *Only the person asks for a summary:* `/compact`, and the rewind menu.
+      No hook is run with the trigger `auto`, and a sub-agent has none.
+    - *Two things still end a turn at the limit,* each saying what to do: a
+      prompt too long by itself, and a window smaller than what every request
+      begins with.
+
+    Weighed against: the summary kept for when nothing else is left (minutes
+    on a machine of one's own, it loses what it leaves out, and it failed
+    just where it was needed, when the newest round was what did not fit);
+    old results shortened where they stand (it changes messages all over the
+    conversation, so a server reads again from the first of them, and leaves
+    calls whose answers are holes); a todo entered by gnosh for each talk (a
+    frame mem never entered, whose pop needs a result, which is a summary by
+    another name); a cut point where a talk's slide begins (a save point more
+    in every conversation, for a cut that is rare and reads only the first
+    exchange again). Gaps: what a talk slides out has nothing in its place
+    but the line that says so and what mem holds; before a server's first
+    count a prompt is sized from its bytes, a third of them, so a first paste
+    of some seventy per cent of the window may be called too long, as before.
+    Tests: five sessions end to end that each ended in a summary (a talk of
+    twelve answers, eight long pastes, five files in one round, two rounds
+    that fill the window, a paste between a long answer and a file); the
+    instruction files in every request of one whose first paste goes; the
+    slide against the spec's words written a second time, over thousands of
+    random sessions, a last resort in one slide of three; and that a last
+    resort leaves what must stay and nothing else.

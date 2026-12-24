@@ -354,7 +354,7 @@ func TestInterruptAtEveryPoint(t *testing.T) {
 			},
 		},
 		{
-			name: "while a summary is written before the prompt goes out",
+			name: "while room is made before the prompt goes out",
 			prime: func(r *rig) {
 				r.model.push(say(strings.Repeat("a long answer ", 3600)))
 				if res := r.run("first"); res.Reason != EndCompleted {
@@ -364,15 +364,12 @@ func TestInterruptAtEveryPoint(t *testing.T) {
 			setup: func(o *Options, m *fakeModel) <-chan struct{} {
 				ch := make(chan struct{})
 				// The first turn leaves the conversation past the point of
-				// this window, so the second prompt needs a summary first.
+				// this window, so room is made before the second prompt goes out.
 				o.Model.Info.ContextWindow = 20000
 				m.honest = true
-				m.respond = func(req *core.Request, n int) step {
-					if strings.Contains(lastUserText(req), "Write a summary") {
-						return step{at: once(ch), stall: true}
-					}
-					return say("unexpected")
-				}
+				log := &slideLog{memLog: newMemLog()}
+				log.during = func(ctx context.Context) { block(ctx, once(ch)) }
+				o.Log = log
 				return ch
 			},
 			want: EndStopped,
@@ -381,9 +378,6 @@ func TestInterruptAtEveryPoint(t *testing.T) {
 				for _, e := range r.log.all() {
 					if e.Kind == EntryPrompt {
 						prompts = append(prompts, core.TextOf(e.Blocks))
-					}
-					if e.Kind == EntrySummary {
-						t.Error("a summary that was stopped was stored")
 					}
 				}
 				if len(prompts) != 2 || prompts[1] != "stop me" {

@@ -653,7 +653,7 @@ type SummaryEvent struct {
 	Meta
 	// Phase is "start" or "end".
 	Phase string
-	// Trigger is "auto" or "manual".
+	// Trigger is "manual": only the person asks for a summary.
 	Trigger string
 	// Part says which part of the conversation the summary is of, when it
 	// is not all of it: "before" a prompt of the person's, which the
@@ -795,9 +795,6 @@ type ContextStatus struct {
 	Limit int
 	// Used is the size of the conversation at the last count.
 	Used int
-	// AutoOff says automatic summaries have been stopped for this session
-	// because one did not help.
-	AutoOff bool
 }
 
 // Room is how many tokens are left before room has to be made.

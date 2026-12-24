@@ -351,9 +351,8 @@ Neither is used in Jae's own files today (unconfirmed).
 
 | Key | Value | Default | Meaning | Pri |
 | :- | :- | :- | :- | :- |
-| `auto-summarize` | truth | true | The compaction backstop (LOOP-60). | P1 |
-| `auto-compact-window` | tokens, 100000 to 1000000 | unset (automatic) | How full the context may get before the backstop runs. Never past the model's own window. Also set by `/autocompact`. | P1 |
-| `idle-compaction` | truth | true | Summarize a long conversation left idle 54 minutes (LOOP-64). | P2 |
+| `auto-summarize` | truth | true | Make room when the window fills (LOOP-50). | P1 |
+| `auto-compact-window` | tokens, 100000 to 1000000 | unset (automatic) | How full the context may get before room is made. Never past the model's own window. Also set by `/autocompact`. | P1 |
 | `loop-max-turns` | number | unset (no cap) | An optional cap on `/loop` for someone who wants one. Unset, zero or negative means none (PRIN-4). | P1 |
 | `max-background-jobs` | number | 50 | Background commands that may run at once; finished ones do not count. | P1 |
 | `mem-review-closes` | truth | true | The other spec set. | P1 |
@@ -560,9 +559,8 @@ HOOK-30.
 | `CLAUDE_CODE_MAX_OUTPUT_TOKENS` | How long one reply may run. | unset |
 | `CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS` | The most one read returns. | 25000 |
 | `CLAUDE_CODE_GLOB_TIMEOUT_SECONDS` | How long a file search may run. | CC's |
-| `CLAUDE_CODE_AUTO_COMPACT_WINDOW` | How full the context may get before the backstop, 100k to 1M, never past the model's window. Outranks `auto-compact-window`. | unset |
+| `CLAUDE_CODE_AUTO_COMPACT_WINDOW` | How full the context may get before room is made, 100k to 1M, never past the model's window. Outranks `auto-compact-window`. | unset |
 | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` | A percentage of that window; earlier only, never later. | unset |
-| `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS` | The size from which idle compaction applies (at least 100k). | 200000 |
 | `CLAUDE_PROJECT_DIR`, `CLAUDE_ENV_FILE` | Set **by** gnosh for hooks, so CC hook commands work unchanged (HOOK-30, HOOK-23). | |
 
 ### CFG-52 Provider keys (P1)

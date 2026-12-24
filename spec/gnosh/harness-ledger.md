@@ -324,9 +324,9 @@ below.
 | L2 | A model listed without a window gets it from its server | 10-25 4330bea5 | P0 | LM-20 |
 | L3 | A summary request begins as the session's own requests do | 10-23 e72cbb2a | P1 | LOOP-61 |
 | L4 | CC's auto-compaction variables (earlier only, never later) | 10-24 8af0f08a | P1 | CFG-51 |
-| L5 | A summary that does not help is not repeated on every round | 10-24 c5f74fc4 | P1 | LOOP-62 |
+| L5 | A summary that does not help is not repeated on every round (since DECISIONS 497 none is made by itself) | 10-24 c5f74fc4 | P1 | LOOP-62 |
 | L6 | A conversation past the limit is compacted **before** the prompt goes out, leaving the summary room; a summary the server cut short is not accepted | 10-25 8bb10ec7 | P0 | LOOP-50, LOOP-61 |
-| L7 | A long conversation left idle is compacted | 10-24 e131ff40 | P2 | LOOP-64 |
+| L7 | A long conversation left idle is compacted (struck, DECISIONS 497) | 10-24 e131ff40 | P2 | LOOP-64 |
 | L8 | The summary is asked for in CC's form, with every message of the user's and the next step in their words | 10-25 18a36e59 | P1 | LOOP-63 |
 | L9 | After a summary: the model is told to go on; the replaced conversation is in a file it is told of; recent files, running jobs and loaded skills are given again | 10-25 eb2a5b12, 6c40cdcb, b9610672, 9d204411, b6ec5eaa | P1 | LOOP-63 |
 | L10 | A conversation too long to summarize leaves out its earliest turns, cut at one of the agent's messages | 10-25 934f248c, 512bb377 | P1 | LOOP-61 |

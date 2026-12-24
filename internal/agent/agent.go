@@ -124,8 +124,8 @@ type Options struct {
 	// CompactAt, when above zero, is where room is made, in tokens. It can
 	// only make that earlier than the default, never later.
 	CompactAt int
-	// NoAutoCompact turns off making room by itself: no slide and no
-	// summary. A request that cannot be sent then ends the turn.
+	// NoAutoCompact turns off making room by itself: nothing slides. A
+	// request that cannot be sent then ends the turn.
 	NoAutoCompact bool
 
 	// MaxParallel is how many tool calls that only look may run at once.
@@ -325,7 +325,6 @@ type Agent struct {
 	held         int // the longest request the provider has taken, by its own count, and for which model
 	heldFor      string
 	warnedWindow string
-	summariesOff bool
 	// holds is what the model's server holds of the conversation by its own
 	// count, the last main request and its reply, and holdsFor the model.
 	// They are written under mu, for Holds.

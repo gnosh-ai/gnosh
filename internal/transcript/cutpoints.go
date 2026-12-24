@@ -24,15 +24,18 @@ import (
 //     An asked frame's pop begins at the first reply after the person's
 //     message (section 4.1 step 6): that reply, the message itself (what
 //     the pop spares joins it), and its push's place, for a slide inside it.
-//   - A slide outside the frames: in each region it can cut, the answer that
-//     takes its note, or, when slides are plain, what follows the anchor's
-//     round. (A slide inside a frame begins in the round that entered it, and
-//     so does a plain one once that frame is popped: the pop's place serves
-//     both.)
+//   - A slide that takes rounds, in each stretch whose first round stays (what
+//     comes before the first frame, and what follows the prompt being answered):
+//     the answer that takes its note, or, when slides are plain, what follows
+//     that round. (A slide that begins in the round that entered a frame, and
+//     a plain one once that frame is popped, does so at the pop's place.)
 //   - An exchange: the entries the caller names (ViewOptions.CutFrom).
 //
 // Where a summary cuts, the first message, is flagged on the finished view
-// (View).
+// (View): a last resort begins there too, or after the prompt, which the
+// caller names. A slide that takes whole exchanges begins after the first
+// reply of its stretch that is words. It is rare, and that place is not
+// flagged: what lies between it and the point before is little.
 func (c *conv) cutPoints(st *derived, opts ViewOptions) {
 	for _, f := range st.stack {
 		c.framePoints(f)
@@ -44,15 +47,16 @@ func (c *conv) cutPoints(st *derived, opts ViewOptions) {
 			c.framePoints(f)
 		}
 	}
-	for _, g := range c.regions(st, c.promptRow(opts.Prompt), 1) {
-		if c.plain && len(st.stack) > 0 && g.anchor == st.stack[0].row {
+	for _, s := range c.stretches(st, c.promptRow(opts.Prompt), 1) {
+		a := c.anchor(s, byRound)
+		if a < 0 || s.push >= 0 || c.plain && slices.ContainsFunc(st.stack, func(f frame) bool { return f.row == a }) {
 			continue
 		}
-		answer, call := -1, firstToolUse(c.rows[g.anchor].blocks)
+		answer, call := -1, firstToolUse(c.rows[a].blocks)
 		if !c.plain && call != "" {
-			answer = c.answerRow(g.anchor, call)
+			answer = c.answerRow(a, call)
 		}
-		c.cutPoint(c.lastAnswer(g.anchor)+1, answer, call)
+		c.cutPoint(c.lastAnswer(a)+1, answer, call)
 	}
 	for _, uuid := range opts.CutFrom {
 		if at, ok := c.bounds[uuid]; ok && at >= c.start {

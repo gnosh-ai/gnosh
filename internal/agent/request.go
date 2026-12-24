@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -174,6 +175,23 @@ func (a *Agent) estMessages(msgs []core.Message, thinking bool) int {
 		n += 4 + a.estBlocks(m.Blocks, thinking)
 	}
 	return n
+}
+
+// estFirst guesses the tokens of the conversation's first message: of what
+// stays of it whatever leaves (View.Opening), and of the rest.
+func (a *Agent) estFirst(v View, m Model) (opening, rest int) {
+	if len(v.Messages) == 0 {
+		return 0, 0
+	}
+	first := v.Messages[0]
+	part := func(blocks []core.Block) int {
+		if len(blocks) == 0 {
+			return 0
+		}
+		return a.estMessages([]core.Message{{Role: first.Role, Blocks: blocks}}, m.ResendsThinking)
+	}
+	n := min(v.Opening, len(first.Blocks))
+	return part(first.Blocks[:n]), part(first.Blocks[n:])
 }
 
 // estFixed guesses the tokens of the part every request begins with: the
@@ -377,6 +395,9 @@ type fitted struct {
 	predicted int // about how many tokens the provider will count
 	su        setup
 	lim       limits
+	// opening and first are the estimates of the conversation's first message:
+	// of what stays of it whatever leaves, and of the rest (estFirst).
+	opening, first int
 }
 
 // fitError says the conversation could not be made to fit the model.
@@ -415,20 +436,25 @@ func (a *Agent) Size() int {
 }
 
 // fit builds the next request and makes sure the model can hold it. Above
-// the compaction point it first asks the log to take the oldest part out
-// of the view, and only when nothing can go does it write a summary. A
-// request above the hard limit is never returned: fit ends with a
-// *fitError instead.
+// the point it asks the log to slide: the oldest part of the conversation
+// leaves the view, and no model is asked for anything. It never makes a
+// summary (DECISIONS 497). A request above the hard limit is never
+// returned: where what a slide may take does not bring the request under
+// it, the slide goes on as a last resort, until the prompt being answered
+// and the newest reply with its results are all there is; and when those
+// do not fit either, fit ends with a *fitError.
 //
 // extra is the estimate of what is about to be added to the conversation
 // and is not in the log yet: the prompt, when fit runs before a prompt
-// goes out. The request returned then lacks it and must not be sent.
+// goes out. The request returned then lacks it and must not be sent. One
+// that is still above the hard limit is no error yet: the fit that comes
+// after it has the prompt in the log, and can let go of all before it.
 func (a *Agent) fit(ctx context.Context, t *turn, moment RoomMoment, extra int) (fitted, error) {
 	var (
-		slid       bool // room was made by a slide at this point
-		slideSpent bool // the log has nothing more to give
-		summarized bool // a summary was made at this point
-		before     = -1 // the size before the last slide
+		slid   bool          // room was made at this point
+		last   bool          // what a slide may take is gone: the last resort
+		before = math.MaxInt // the size before the last slide
+		told   string        // what the model was last told of a slide made here
 	)
 	for {
 		if ctx.Err() != nil {
@@ -444,6 +470,7 @@ func (a *Agent) fit(ctx context.Context, t *turn, moment RoomMoment, extra int) 
 		lim := a.limits(su)
 		predicted := a.predict(est+extra, su.model)
 		fr := fitted{req: req, est: est, predicted: predicted, su: su, lim: lim}
+		fr.opening, fr.first = a.estFirst(v, su.model)
 		a.noteContext(su, lim, predicted)
 
 		if extra == 0 {
@@ -454,27 +481,49 @@ func (a *Agent) fit(ctx context.Context, t *turn, moment RoomMoment, extra int) 
 
 		// A window smaller than what every request begins with can hold
 		// no conversation at all.
-		if fixed := scale(a.estFixed(req), a.calib); fixed > lim.hard {
+		fixed := scale(a.estFixed(req)+fr.opening, a.calib)
+		if fixed > lim.hard {
 			return fitted{}, &fitError{fmt.Sprintf(
 				"%s can read %s tokens at once, and gnosh sends about %s tokens of instructions and tool descriptions before the first word of a conversation, so no request can fit. "+
 					"Give the model a larger context window (for a local server, its context size setting), or switch to a model that has one.",
 				su.model.label(), tokens(lim.window), tokens(fixed))}
 		}
 
-		if predicted <= lim.point {
+		if predicted <= lim.point || last && predicted <= lim.hard {
 			return fr, nil
 		}
-		cannot := func(why string) error {
-			return &fitError{fmt.Sprintf(
-				"The conversation has grown to about %s tokens, and %s can read %s at once. %s "+
-					"Start a new session, switch to a model with a larger window (/model), or run /compact.",
-				tokens(predicted), su.model.label(), tokens(lim.window), why)}
-		}
+		grown := fmt.Sprintf("The conversation has grown to about %s tokens, and %s can read %s at once. ",
+			tokens(predicted), su.model.label(), tokens(lim.window))
 		if su.noAuto {
 			if predicted <= lim.hard {
 				return fr, nil
 			}
-			return fitted{}, cannot("Making room automatically is turned off.")
+			return fitted{}, &fitError{grown + "Making room automatically is turned off. " +
+				"Start a new session, switch to a model with a larger window (/model), or run /compact."}
+		}
+
+		// Nothing that leaves the conversation makes the prompt shorter.
+		if alone := scale(a.estFixed(req)+fr.opening+extra, a.calib); extra > 0 && alone > lim.hard {
+			return fitted{}, &fitError{fmt.Sprintf(
+				"The prompt is about %s tokens with what goes out with it, and %s can read %s at once, of which the instructions and tools take %s. "+
+					"Put the long part in a file and ask about that, or switch to a model with a larger window (/model).",
+				tokens(alone-fixed), su.model.label(), tokens(lim.window), tokens(fixed))}
+		}
+		if len(v.Messages) == 0 {
+			return fr, nil // nothing to take out of it
+		}
+
+		// The person's earlier point is of no use when what every request
+		// begins with all but fills it: every request would be over it, and
+		// slide what the model has only just read.
+		if def := defaultPoint(lim.window); lim.point < def && fixed > lim.point-lim.point/8 {
+			a.mu.Lock()
+			a.compactAt = 0
+			a.mu.Unlock()
+			a.notice(LevelWarning, "context", fmt.Sprintf(
+				"The instructions and tools take about %s tokens, which all but fills the point you set for making room (%s). gnosh goes back to its own point (%s) for this session.",
+				tokens(fixed), tokens(lim.point), tokens(def)))
+			continue
 		}
 
 		// A server that moves what a slide keeps (Model.CacheReuse) is sent
@@ -482,126 +531,41 @@ func (a *Agent) fit(ctx context.Context, t *turn, moment RoomMoment, extra int) 
 		// which the server moves, where a second would leave a short piece
 		// between the two that it reads again. A slide made before the
 		// prompt went out is its request's. The next request slides again
-		// while the conversation is still over the point. (After a summary
-		// there is nothing to move, and room is made as anywhere else.)
-		if a.movesSlides(su.model) && !summarized && (slid || a.slideWaits(su.model)) && predicted <= lim.hard {
+		// while the conversation is still over the point.
+		if a.movesSlides(su.model) && (slid || a.slideWaits(su.model)) && predicted <= lim.hard {
 			return fr, nil
 		}
 
-		// A slide that did not make the request smaller will not do so the
-		// next time either.
-		if slid && before >= 0 && predicted >= before {
-			slideSpent = true
-		}
-
-		// With nothing in the conversation yet there is nothing to take
-		// out of it: what is too long is the prompt itself.
-		if len(v.Messages) == 0 {
-			if predicted <= lim.hard {
-				return fr, nil
+		// Room is made for the rounds that follow too: a tenth of the
+		// window, or less where the person's point leaves less. (A slide that
+		// did not make the request smaller will not do so the next time
+		// either.)
+		if predicted < before {
+			need := predicted - lim.point + min(lim.window/10, lim.point/8)
+			if last {
+				need = predicted - lim.hard
 			}
-			return fitted{}, cannot("The prompt alone is longer than that.")
-		}
-
-		// First the slide: the oldest part of the conversation leaves the
-		// view, and no model is asked for anything.
-		if !slideSpent {
 			a.setPhase(PhaseRoom, "making room in the model's context")
-			before = predicted
-			freed := a.slide(ctx, t, moment, predicted-lim.point+lim.window/10)
+			freed := a.slide(ctx, t, moment, need, last, &told)
 			if ctx.Err() != nil {
 				return fitted{}, errStopped
 			}
 			if freed > 0 {
-				slid = true
+				slid, before = true, predicted
 				continue
 			}
-			slideSpent = true
 		}
 
-		// Where a slide was made no summary is made, unless the request
-		// still cannot be sent at all.
-		if slid && predicted <= lim.hard {
-			return fr, nil
-		}
-
-		// Last the summary. One that left the conversation over the point
-		// is not followed by another.
-		if summarized {
-			// It did not help only if what it left is over the point: what
-			// is over may be the prompt about to go out (a long paste),
-			// which no summary makes shorter, and for which summaries must
-			// not be turned off.
-			if a.predict(est, su.model) > lim.point {
-				a.summaryDidNotHelp(su, lim, predicted)
-			}
-			if predicted <= lim.hard {
-				return fr, nil
-			}
-			return fitted{}, cannot("A summary was made and it is still too long.")
-		}
-		if a.summariesOff {
-			a.notice(LevelWarning, "context", fmt.Sprintf(
-				"The conversation is about %s tokens, past the point (%s) where a summary would be made, but automatic summaries are off for this session because the last one did not help. /compact makes one by hand.",
-				tokens(predicted), tokens(lim.point)))
-			if predicted <= lim.hard {
-				return fr, nil
-			}
-			return fitted{}, cannot("Automatic summaries are off for this session because the last one did not help.")
-		}
-		err = a.summarize(ctx, t, "auto", "", nil)
+		// Nothing more can go by the slide's own rules.
 		switch {
-		case err == nil:
-			summarized = true
-			continue
-		case ctx.Err() != nil:
-			return fitted{}, errStopped
-		case errors.Is(err, errFellBack):
-			// The turn goes on with a fallback model, which room is made
-			// for afresh.
-			slid, slideSpent, before = false, false, -1
-			continue
-		case errors.Is(err, errNothingToSummarize):
-			// The model has said nothing yet: what is long is what the
-			// person sent, and a summary of that alone would only put the
-			// model's words in place of theirs.
-			if predicted <= lim.hard {
-				return fr, nil
-			}
-			return fitted{}, cannot("There is nothing to summarize: what was sent is itself too long.")
-		}
-		// A summary that fails sends the waiting prompt as it is.
-		a.notice(LevelWarning, "summary", fmt.Sprintf("No summary could be made (%v). The conversation goes on as it is.", err))
-		if predicted <= lim.hard {
+		case predicted <= lim.hard || moment != RoomMidTurn:
 			return fr, nil
+		case !last:
+			last, before = true, math.MaxInt
+		default:
+			return fitted{}, &fitError{grown + "Everything that could leave it has left it: what remains is the prompt, and the newest reply with its results. " +
+				"Send a shorter prompt, or switch to a model with a larger window (/model)."}
 		}
-		return fitted{}, cannot(fmt.Sprintf("No summary could be made (%v).", err))
-	}
-}
-
-// summaryDidNotHelp is called when the conversation is still over the
-// point right after an automatic summary. Summarizing again would not fix
-// it, so the person's earlier-than-default point is dropped, and if the
-// conversation is over the default point too, automatic summaries stop
-// for the session. The slide is not touched by any of this.
-func (a *Agent) summaryDidNotHelp(su setup, lim limits, predicted int) {
-	def := defaultPoint(lim.window)
-	if su.compactAt > 0 && su.compactAt < def {
-		a.mu.Lock()
-		a.compactAt = 0
-		a.mu.Unlock()
-		a.notice(LevelWarning, "context", fmt.Sprintf(
-			"A summary left the conversation at about %s tokens, still over the point you set (%s). gnosh goes back to its own point (%s) for this session.",
-			tokens(predicted), tokens(su.compactAt), tokens(def)))
-		if predicted <= def {
-			return
-		}
-	}
-	if !a.summariesOff {
-		a.summariesOff = true
-		a.notice(LevelWarning, "context", fmt.Sprintf(
-			"A summary left the conversation at about %s tokens, still over the point (%s) where one is made. Another would not help, so automatic summaries are off for this session. /compact makes one by hand.",
-			tokens(predicted), tokens(def)))
 	}
 }
 
@@ -609,7 +573,7 @@ func (a *Agent) summaryDidNotHelp(su setup, lim limits, predicted int) {
 // tells the consumer of events when it has changed. It also says, once
 // per model, that a window had to be assumed.
 func (a *Agent) noteContext(su setup, lim limits, used int) {
-	c := ContextStatus{Window: lim.window, Known: lim.known, Point: lim.point, Limit: lim.hard, Used: used, AutoOff: a.summariesOff}
+	c := ContextStatus{Window: lim.window, Known: lim.known, Point: lim.point, Limit: lim.hard, Used: used}
 	a.mu.Lock()
 	changed := a.context != c
 	a.context = c
@@ -626,8 +590,10 @@ func (a *Agent) noteContext(su setup, lim limits, used int) {
 }
 
 // slide asks the log's owner to take the oldest part of the conversation
-// out of the view, and returns about how many tokens went.
-func (a *Agent) slide(ctx context.Context, t *turn, moment RoomMoment, need int) int {
+// out of the view, and returns about how many tokens went. last says the
+// request cannot be sent as it is (RoomRequest.LastResort). told is what the
+// model was last told of a slide before this request, and is not told twice.
+func (a *Agent) slide(ctx context.Context, t *turn, moment RoomMoment, need int, last bool, told *string) int {
 	r, ok := a.opts.Log.(Roomer)
 	if !ok {
 		return 0
@@ -635,7 +601,7 @@ func (a *Agent) slide(ctx context.Context, t *turn, moment RoomMoment, need int)
 	m := a.setup().model
 	thinking := m.ResendsThinking
 	req := RoomRequest{
-		Need: need, Moment: moment, Estimate: a.est,
+		Need: need, Moment: moment, LastResort: last, Estimate: a.est,
 		EstimateMessage: func(msg core.Message) int { return a.estMessages([]core.Message{msg}, thinking) },
 	}
 	if t != nil && moment == RoomMidTurn {
@@ -675,7 +641,8 @@ func (a *Agent) slide(ctx context.Context, t *turn, moment RoomMoment, need int)
 	if room.Notice != "" {
 		a.notice(LevelInfo, "context", room.Notice)
 	}
-	if strings.TrimSpace(room.Reminder) != "" {
+	if strings.TrimSpace(room.Reminder) != "" && room.Reminder != *told {
+		*told = room.Reminder
 		turn := ""
 		if t != nil {
 			turn = t.id

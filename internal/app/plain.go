@@ -1390,14 +1390,9 @@ func (f *plain) Event(ev any) {
 		case ev.Phase == "start" && ev.Part == "after":
 			f.say("Summarizing what followed your prompt, to go back to before it. This can take minutes on a local model; Ctrl+C stops it.")
 		case ev.Phase == "start":
-			f.say("Summarizing the conversation to make room (%s). This can take minutes on a local model; Ctrl+C stops it.", ev.Trigger)
-		case ev.Err != nil:
-			f.say("No summary was made: %v", ev.Err)
-		case ev.Stopped:
-			// (One asked for by hand says so itself, as the session's notice.)
-			if ev.Trigger != "manual" {
-				f.say("The summary was stopped. The conversation is as it was.")
-			}
+			f.say("Summarizing the conversation. This can take minutes on a local model; Ctrl+C stops it.")
+		case ev.Err != nil, ev.Stopped:
+			// (The session's notice says so.)
 		case ev.Part == "after":
 			// (The rewind that follows says what became of it.)
 		case ev.Part == "before":

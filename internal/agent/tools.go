@@ -77,6 +77,10 @@ type round struct {
 	cancel context.CancelFunc
 	calls  []*callState
 	done   chan execDone
+	// room is about how many tokens the results of the round may come to
+	// together, left what those recorded have left of it, and toCome how many
+	// calls have none yet (keepToRoom).
+	room, left, toCome int
 
 	running int
 	flushed int // calls[:flushed] are in the log
@@ -95,7 +99,8 @@ func (a *Agent) runTools(ctx context.Context, t *turn, rep *reply) roundOutcome 
 	su := a.setup()
 	uses := rep.msg.ToolUses()
 	a.newRoomRound()
-	r := &round{a: a, t: t, ctx: ctx, done: make(chan execDone, len(uses))}
+	r := &round{a: a, t: t, ctx: ctx, done: make(chan execDone, len(uses)), room: a.roundRoom(su, t, rep), toCome: len(uses)}
+	r.left = r.room
 	r.rctx, r.cancel = context.WithCancel(ctx)
 	defer r.cancel()
 	defer func() {
@@ -701,9 +706,9 @@ func (a *Agent) exec(stopped, ctx context.Context, turn string, idx int, tool co
 }
 
 // resultShare is the most of the model's window one tool result may take:
-// a quarter. A result that fills the window makes each summary after it
-// in vain, since the model reads it again and fills the window again, and
-// one bigger than the room a summary leaves can never be sent at all (the
+// a quarter. The newest round of calls always stays in the conversation,
+// so what it brings is all the room there is for it (keepToRoom), and a
+// result that fills the window drives out all that went before it (the
 // compaction review of 2026-11-19, on a model with a 32K window: Read
 // gives up to 25,000 tokens).
 const resultShare = 4
@@ -722,9 +727,21 @@ func (a *Agent) fitResultToWindow(res core.ToolResult) core.ToolResult {
 	if total <= most {
 		return res
 	}
-	out := make([]core.Block, 0, len(res.Content)+1)
+	res.Content = append(a.cutContent(res.Content, most), core.Text(fmt.Sprintf("[The output was cut here, to about %d tokens, a quarter of the model's window: it went on for about %d tokens in all. Read the rest in parts (offset and limit), or narrow what the call asks for.]", most, total)))
+	return res
+}
+
+// cutContent returns a result's content with its text cut, so that all of
+// it comes to about most tokens. What is not text stays whole.
+func (a *Agent) cutContent(content []core.Block, most int) []core.Block {
+	out := make([]core.Block, 0, len(content)+1)
 	left := most
-	for _, b := range res.Content {
+	for _, b := range content {
+		if b.Type != core.BlockText {
+			left -= a.estBlocks([]core.Block{b}, false)
+		}
+	}
+	for _, b := range content {
 		if b.Type != core.BlockText {
 			out = append(out, b)
 			continue
@@ -740,9 +757,39 @@ func (a *Agent) fitResultToWindow(res core.ToolResult) core.ToolResult {
 			left = 0
 		}
 	}
-	out = append(out, core.Text(fmt.Sprintf("[The output was cut here, to about %d tokens, a quarter of the model's window: it went on for about %d tokens in all. Read the rest in parts (offset and limit), or narrow what the call asks for.]", most, total)))
-	res.Content = out
-	return res
+	return out
+}
+
+// roundRoom is about how many tokens, by the loop's own estimate, the
+// results of one round may come to together: what the model can hold, up to
+// the point where gnosh makes room by itself, less what stays besides them:
+// what every request begins with, the prompt being answered, the reply that
+// made the calls, and the conversation's first message, what the session
+// opened with in it (of a large rest, a long paste, a quarter of the window is
+// counted: a last resort takes it). It is a sixteenth of the window at least.
+func (a *Agent) roundRoom(su setup, t *turn, rep *reply) int {
+	window := a.limits(su).window
+	room := int(float64(defaultPoint(window)) / a.calib)
+	room -= a.estFixed(a.assemble(su, nil)) + t.asked + t.opening + min(t.first, window/4) + a.estBlocks(rep.msg.Blocks, su.model.ResendsThinking)
+	return max(room, window/16)
+}
+
+// keepToRoom cuts a call's result to what the round has left for it. The
+// newest round always stays, so the results of all its calls must fit in
+// the model's window together: five files of a quarter of it each did not,
+// and nothing that left the conversation could make them. Each result may
+// take what those before it left, less half an even share for every call
+// that has none yet. On a model with a large window nothing is cut here.
+func (r *round) keepToRoom(c *callState) {
+	a := r.a
+	r.toCome--
+	most := r.left - r.toCome*(r.room/(2*len(r.calls)))
+	total := a.estBlocks(c.res.Content, false)
+	if total > most {
+		c.res.Content = append(a.cutContent(c.res.Content, most), core.Text(fmt.Sprintf("[The output was cut here, to about %d tokens: the model's window has no room for more of it beside the other calls of this reply. Read the rest in parts (offset and limit), or ask for less at once.]", most)))
+		total = most
+	}
+	r.left -= total
 }
 
 // cutTo cuts text to at most n bytes, at the end of a line when there is
@@ -895,6 +942,7 @@ func (r *round) record(c *callState) {
 		c.res.Content = append([]core.Block{core.Text(a.mark(c.rerouted))}, c.res.Content...)
 		c.rerouted = ""
 	}
+	r.keepToRoom(c)
 	if c.ran {
 		if why, ok := c.res.Meta[MetaHalt].(string); ok && strings.TrimSpace(why) != "" {
 			planned, _ := c.res.Meta[MetaPlanned].(bool)

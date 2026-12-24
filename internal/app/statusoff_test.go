@@ -15,10 +15,10 @@ func TestStatusSaysWhatIsOff(t *testing.T) {
 		"off          WebSearch, until webSearchUrl names a SearXNG server",
 		"             mem's search by meaning, until memEmbeddingsUrl names an embedding server",
 		"             prompt suggestions, until promptSuggestionEnabled is on")
-	hasNot(t, "/status", r.out, "automatic summaries, until", "images: the model's server")
+	hasNot(t, "/status", r.out, "making room by itself", "images: the model's server")
 
 	w.Settings(`{"options": {"webSearchUrl": "http://203.0.113.9:8888", "promptSuggestionEnabled": true, "autoCompactEnabled": false}}`)
 	r = run(t, w, "-p", "/status").wantCode(t, 0)
-	has(t, "/status with options set", r.out, "off          mem's search by meaning", "automatic summaries, until autoCompactEnabled is on")
+	has(t, "/status with options set", r.out, "off          mem's search by meaning", "making room by itself in a full window, until autoCompactEnabled is on: /compact makes some by hand")
 	hasNot(t, "/status with options set", r.out, "WebSearch, until", "prompt suggestions, until")
 }

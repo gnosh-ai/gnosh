@@ -67,8 +67,7 @@ import (
 //	GNOVM_SCENARIO_ARGS       flags added to every gnosh run, split on
 //	                          spaces: --disallowedTools=gnovm_run,gnovm_new,
 //	                          gnovm_list,gnovm_drop runs a scenario without
-//	                          mem, the plain harness, where a conversation
-//	                          that runs out of room is summarized
+//	                          mem, the plain harness
 //
 // Run it with -test.parallel below the model server's slots, so that live
 // sessions keep one: a conversation whose slot another request takes

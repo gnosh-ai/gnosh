@@ -756,17 +756,11 @@ func (s *session) summary(ev *agent.SummaryEvent) {
 		case "after":
 			s.say("Summarizing what followed your prompt, to go back to before it. On a local model this can take minutes" + stop)
 		default:
-			s.say(fmt.Sprintf("Summarizing the conversation to make room (%s). On a local model this can take minutes%s", ev.Trigger, stop))
+			s.say("Summarizing the conversation. On a local model this can take minutes" + stop)
 		}
 		s.setPhase(phSummary)
-	case ev.Err != nil:
-		s.notice(agent.LevelWarning, fmt.Sprintf("No summary was made: %v", ev.Err))
-		s.setPhase(phWorking)
-	case ev.Stopped:
-		// (One asked for by hand says so itself, as the session's notice.)
-		if ev.Trigger != "manual" {
-			s.say("The summary was stopped. The conversation is as it was.")
-		}
+	case ev.Err != nil, ev.Stopped:
+		// (The session's notice says so.)
 		s.setPhase(phWorking)
 	case ev.Part == "after":
 		// (The rewind that follows says what became of it.)

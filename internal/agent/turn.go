@@ -44,9 +44,12 @@ type turn struct {
 	chosen    *stopChoice // the model's choice to stop, made in reply to a checkpoint
 	guard     repeatGuard
 	ended     bool // its TurnEndEvent has been sent
-	// halt is why a moment ended the turn where it stood (a summary's end
-	// said stop, Halt).
-	halt string
+	// asked is the estimate of the newest prompts that came through the queue,
+	// with what went out with them, which a slide never takes. opening and
+	// first are those of the conversation's first message when it is another's:
+	// of what no slide takes either, and of the rest, which one takes only as a
+	// last resort (roundRoom).
+	asked, opening, first int
 	// think is the most tokens the model may think before the turn's next
 	// reply, when a prompt brought its answer along (Part.ThinkAtMost), or
 	// zero. One reply uses it up.
@@ -195,28 +198,23 @@ func (a *Agent) body(ctx context.Context, t *turn) *outcome {
 	}
 
 	// Before the prompt goes out, the conversation is brought under what
-	// the model can hold. It matters after a switch to a model with a
-	// smaller window, and in a resumed session.
-	// What goes out with the prompt (an @-mentioned file, the
-	// environment) is worked out first and counted too: counted after, it
-	// made the first round's summary take the new prompt with the rest.
+	// the model can hold, with the prompt and what goes out with it (an
+	// @-mentioned file, the environment) counted in. It matters after a
+	// switch to a model with a smaller window, and in a resumed session.
 	ready := a.preparePrompts(ctx, t, t.subs, false)
-	extra, typed := 0, false
+	extra, typed := a.estPrompts(ready), false
 	for _, r := range ready {
-		extra += a.estBlocks(r.s.prompt.blocks(), true)
-		for _, p := range r.parts {
-			extra += a.est(p.Text) + a.estBlocks(p.Images, true)
-		}
 		typed = typed || !r.s.prompt.Hidden
 	}
 	moment := RoomBeforeOwnPrompt
 	if typed {
 		moment = RoomBeforePrompt
 	}
-	_, fitErr := a.fit(ctx, t, moment, extra)
+	fr, fitErr := a.fit(ctx, t, moment, extra)
+	t.opening, t.first = fr.opening, fr.first
 
 	// The prompt is kept whatever happened: stopped here, it is a stopped
-	// turn, and a summary that failed sends it as it is.
+	// turn, and one too long to send is in the log when the turn fails.
 	if err := a.appendPrompts(t, ready, false); err != nil {
 		return failedOutcome(err)
 	}
@@ -225,9 +223,6 @@ func (a *Agent) body(ctx context.Context, t *turn) *outcome {
 	}
 	if fitErr != nil && !errors.Is(fitErr, errStopped) {
 		return failedOutcome(fitErr)
-	}
-	if t.halt != "" {
-		return &outcome{reason: EndHalted, detail: t.halt, driver: "after-summary"}
 	}
 
 	for {
@@ -338,8 +333,6 @@ func (a *Agent) request(ctx context.Context, t *turn) (*reply, *outcome) {
 			return nil, stoppedOutcome()
 		case err != nil:
 			return nil, failedOutcome(err)
-		case t.halt != "":
-			return nil, &outcome{reason: EndHalted, detail: t.halt, driver: "after-summary"}
 		}
 
 		fr.su.model.thinkAtMost(fr.req, t.think)
@@ -620,9 +613,22 @@ func shortThought(ready []readyPrompt) int {
 	return least
 }
 
+// estPrompts guesses the tokens of prompts made ready, with what goes out
+// with them.
+func (a *Agent) estPrompts(ready []readyPrompt) int {
+	n := 0
+	for _, r := range ready {
+		n += a.estBlocks(r.s.prompt.blocks(), true)
+		for _, p := range r.parts {
+			n += a.est(p.Text) + a.estBlocks(p.Images, true)
+		}
+	}
+	return n
+}
+
 // appendPrompts puts prompts made ready into the conversation.
 func (a *Agent) appendPrompts(t *turn, ready []readyPrompt, folded bool) error {
-	t.think = shortThought(ready)
+	t.think, t.asked = shortThought(ready), a.estPrompts(ready)
 	for _, r := range ready {
 		s, parts := r.s, r.parts
 		var entries []Entry

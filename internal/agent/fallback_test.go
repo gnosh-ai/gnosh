@@ -247,51 +247,6 @@ func TestChosenModelOutranksTheFallback(t *testing.T) {
 	}
 }
 
-// A summary the session's model cannot make is made by the fallback, and
-// the turn goes on with it.
-func TestFallbackMakesTheSummary(t *testing.T) {
-	j := &job{want: 14}
-	spare := &fakeModel{name: "spare", honest: true, window: 8000}
-	r := newRig(t, func(o *Options) {
-		o.Model.Info.ContextWindow = 8000
-		o.System = []string{"You are gnosh."}
-		o.Tools = []core.Tool{fileTool(600)}
-		o.Fallbacks = []Fallback{spareOf(spare, "small", 8000)}
-	})
-	r.model.honest, r.model.window = true, 8000
-	r.model.answer(func(req *core.Request, n int) step {
-		if isSummaryAsk(req) {
-			return refused()
-		}
-		return j.respond(req, n)
-	})
-	spare.answer(j.respond)
-	res := r.run("read fourteen files")
-	if res.Reason != EndCompleted || res.Text != "done" {
-		t.Fatalf("result = %+v", res)
-	}
-	fell := fellBackEvents(r)
-	if len(fell) != 1 || fell[0].Purpose != "summary" {
-		t.Fatalf("fell back = %+v", fell)
-	}
-	summarized := false
-	for _, req := range spare.requests() {
-		summarized = summarized || isSummaryAsk(req)
-	}
-	if !summarized || j.summaryCount() == 0 || len(r.log.of(EntrySummary)) == 0 {
-		t.Errorf("no summary was made by the fallback (%d summaries)", j.summaryCount())
-	}
-	if r.model.refused != 0 || spare.refused != 0 {
-		t.Errorf("requests over the window: %d and %d", r.model.refused, spare.refused)
-	}
-	for _, e := range eventsOf[*SummaryEvent](r.rec) {
-		if e.Err != nil {
-			t.Errorf("a summary handed to the fallback was said to have failed: %v", e.Err)
-		}
-	}
-	r.checkLog()
-}
-
 // A fallback whose window nobody knows is taken to hold UnknownWindow
 // tokens: it is passed over for a conversation larger than that, which
 // would otherwise be cut for good to fit it.

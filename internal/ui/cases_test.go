@@ -573,7 +573,7 @@ func TestEscEverywhere(t *testing.T) {
 		"writing a call":        {toolCall("c1", "Bash"), toolInput("c1", `{"command":"sle`)},
 		"running a tool":        {toolCall("c1", "Bash"), replyEnd(core.StopToolUse), toolStart("c1", "Bash", bash), progress("c1", "tick\n")},
 		"waiting to retry":      {&agent.RetryEvent{Purpose: "main", Attempt: 1, Wait: 8 * time.Second, Kind: core.ErrNetwork, Message: "local/qwen3.8-27b could not be reached. Trying again in 8s."}},
-		"a summary":             {&agent.SummaryEvent{Phase: "start", Trigger: "auto", PreTokens: 250000}},
+		"a summary":             {&agent.SummaryEvent{Phase: "start", Trigger: "manual", PreTokens: 250000}},
 	}
 	for name, evs := range points {
 		t.Run(name, func(t *testing.T) {
@@ -749,13 +749,14 @@ func TestTurnEnds(t *testing.T) {
 	g.ev(&app.HookEvent{Event: "Stop", Records: []hooks.Record{{Event: "Stop", Command: "check.sh", Result: hooks.ResultBlocked, Reason: "done.txt is missing"}}})
 	g.ev(&agent.DriverEvent{Name: "stop-hook", Action: agent.Continue, Objection: "done.txt is missing", Streak: 1})
 	g.once("done.txt is missing", "note: The turn goes on: stop-hook objects, as the hook above says.")
-	g.ev(&agent.SummaryEvent{Phase: "start", Trigger: "auto", PreTokens: 250000})
-	g.liveHas("* writing a summary of the conversation, to make room")
-	g.ev(&agent.SummaryEvent{Phase: "end", Trigger: "auto", PreTokens: 250000, PostTokens: 4500})
+	g.ev(&agent.SummaryEvent{Phase: "start", Trigger: "manual", PreTokens: 250000})
+	g.liveHas("* writing a summary of the conversation")
+	g.ev(&agent.SummaryEvent{Phase: "end", Trigger: "manual", PreTokens: 250000, PostTokens: 4500})
 	g.once("The conversation was summarized: about 250k tokens before, about 4.5k after.")
 	// A stopped summary says so, and not "summarized, about 0 after".
-	g.ev(&agent.SummaryEvent{Phase: "start", Trigger: "auto", PreTokens: 256000})
-	g.ev(&agent.SummaryEvent{Phase: "end", Trigger: "auto", PreTokens: 256000, Stopped: true})
+	g.ev(&agent.SummaryEvent{Phase: "start", Trigger: "manual", PreTokens: 256000})
+	g.ev(&agent.SummaryEvent{Phase: "end", Trigger: "manual", PreTokens: 256000, Stopped: true},
+		&agent.NoticeEvent{Level: agent.LevelInfo, Source: "summary", Text: "The summary was stopped. The conversation is as it was."})
 	g.once("The summary was stopped. The conversation is as it was.").committedLacks("about 0 after")
 	g.ev(&agent.RoomEvent{Freed: 41000, Notice: "popped `write the tests`: about 41k tokens left the model's view"})
 	g.once("note: popped `write the tests`: about 41k tokens left the model's view")

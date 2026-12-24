@@ -366,17 +366,23 @@ func (l *memLog) kinds() []EntryKind {
 	return out
 }
 
-// live returns the entries the model still has: those after the last
-// summary that were not slid out. The caller holds the lock.
-func (l *memLog) live() []Entry {
+// start is where the view starts: at the last summary, or the first entry.
+// The caller holds the lock.
+func (l *memLog) start() int {
 	start := 0
 	for i, e := range l.entries {
 		if e.Kind == EntrySummary {
 			start = i
 		}
 	}
+	return start
+}
+
+// live returns the entries the model still has: those after the last
+// summary that were not slid out. The caller holds the lock.
+func (l *memLog) live() []Entry {
 	var out []Entry
-	for _, e := range l.entries[start:] {
+	for _, e := range l.entries[l.start():] {
 		if !l.cut[e.ID] {
 			out = append(out, e)
 		}
@@ -407,7 +413,18 @@ func (l *memLog) View(context.Context) (View, error) {
 			}
 		}
 	}
-	return View{Messages: msgs}, nil
+	// What the first message opens with: a summary, and the notes ahead of
+	// the first prompt.
+	opening := 0
+	for _, e := range l.entries[l.start():] {
+		if e.Kind != EntrySummary && e.Kind != EntryNote && e.Kind != EntryNotice && e.Kind != EntryQueued {
+			break
+		}
+		if (e.Kind == EntrySummary || e.Kind == EntryNote) && !l.cut[e.ID] {
+			opening += len(e.Blocks)
+		}
+	}
+	return View{Messages: msgs, Opening: opening}, nil
 }
 
 func (l *memLog) Recent(context.Context) iter.Seq2[Entry, error] {
@@ -429,9 +446,14 @@ type slideLog struct {
 	asked []RoomRequest
 	off   bool // refuse to make room
 	least bool // take the oldest round alone, whatever is asked
+	// during, when set, is run as room is asked for, before any is made.
+	during func(ctx context.Context)
 }
 
-func (l *slideLog) MakeRoom(_ context.Context, req RoomRequest) (Room, error) {
+func (l *slideLog) MakeRoom(ctx context.Context, req RoomRequest) (Room, error) {
+	if l.during != nil {
+		l.during(ctx)
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.asked = append(l.asked, req)
@@ -449,6 +471,28 @@ func (l *slideLog) MakeRoom(_ context.Context, req RoomRequest) (Room, error) {
 		}
 		n += req.Estimate(core.TextOf(e.Result.Content))
 		return n
+	}
+	if req.LastResort {
+		// All goes but the protected prompt, with what rides on it, the newest
+		// reply with what follows it, and the notes ahead of the first prompt.
+		newest, first, freed := len(live), len(live), 0
+		for i, e := range live {
+			if e.Kind == EntryAssistant {
+				newest = i
+			}
+			if e.Kind == EntryPrompt && first == len(live) {
+				first = i
+			}
+		}
+		at := slices.IndexFunc(live, func(e Entry) bool { return e.ID == req.Protect })
+		for i, e := range live {
+			if i == at || i < first || e.Prompt == req.Protect || i >= newest && newest > at || i > at && newest < at {
+				continue
+			}
+			l.cut[e.ID] = true
+			freed += size(e)
+		}
+		return Room{Freed: freed, Notice: "slid all that could go"}, nil
 	}
 	// The first prompt anchors the cut. The cut ends before an assistant
 	// entry that asks for tools, and never reaches the protected prompt.

@@ -280,8 +280,8 @@ row. Never set on a summary row. (P0)
 
 | # | Required behaviour | Detail | P |
 |---|---|---|---|
-| 6.5.1 | Keep a per-session pending estimate; use (total − estimate) for every compaction and room decision; spend the estimate when a usage report arrives for a request sent with the cut. | §10 | P1 |
-| 6.5.2 | At the two compaction points, a session in frames slides when it can; a summary is made only when nothing can slide. The slide is tried whatever the compaction level. | §8 | P1 |
+| 6.5.1 | Keep a per-session pending estimate; use (total − estimate) for every room decision; spend the estimate when a usage report arrives for a request sent with the cut. | §10 | P1 |
+| 6.5.2 | Before every request over the point, the session slides, in frames or at the root; no summary is made (DECISIONS 497). | §8 | P1 |
 | 6.5.3 | The "this step is large" line, once per frame. | §8.7 | P2 |
 | 6.5.4 | The slide's line reaches the model by the frame line or a hidden reminder; the user is told. | §8.6 | P1 |
 
@@ -338,7 +338,6 @@ session never frees up (`close-check.md` §6) and Next never waits.
 | 9.4 | **The bound name on every mem call** (`RunRequest.Goal`). | | P1 |
 | 9.5 | **At each turn's end** of a main session, not in plan mode, after the close-check send-back: (a) judge every top-level todo the session closed as done this turn (`ClosedGoals`), except the bound one and those the review approved; (b) for the bound todo call `GoalTurnEnd` and act on `do`: continue, checkpoint, end, judge, rebind, clear. Every tenth continuation in a row send `GoalCheckpoint` instead. A reply that ends with the stop marker ends the turn, goal still set. Store the binding it returns, compare-and-set; if it changed meanwhile, leave it as the user left it. | `mem.md` §13 | P1 |
 | 9.6 | **The judge call** | Small model, no tools, thinking off, about 300 answer tokens; the condition, what mem shows, the last 24,000 characters of the **full** conversation; the JSON verdict with `basis`. Met: unbind, tell the user "Goal met: …". Not met: `GoalReopen`, tell the user, send the agent back. Unreachable: end the turn, goal set, tell the user. | `mem.md` §13 | P1 |
-| 9.7 | **After a turn that ended in an automatic summary** with nothing further queued, the goal driver still runs. | | P1 |
 | 9.8 | **Notices**: every outcome reaches the user (UI notice; stderr in a non-interactive run). | | P1 |
 
 The stop marker is the same line the harness's stop hooks use (its text is

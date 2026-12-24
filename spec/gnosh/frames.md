@@ -480,116 +480,128 @@ line's first sentence (through "…keep what matters as a thought.").
 
 ### 8.1 What it is
 
-"At the point where the session would be compacted, standing in frames,
-gnosh cuts instead of summarizing." [D] The oldest part of the conversation
-leaves the model's context, "since mem holds the plan, the results and the
-thoughts", and the model is told so. **No summary is written and no model
-call is made.** "Compaction remains only with no frame to cut."
+Where another harness writes a summary, gnosh cuts. [D] The oldest part of
+the conversation leaves the model's context, "since mem holds the plan, the
+results and the thoughts", and the model is told so. **No summary is written
+and no model call is made**, whatever the conversation is made of (DECISIONS
+497): gnosh makes one only when the person asks (`/compact`, the rewind
+menu).
 
 **The root is a frame too** (DECISIONS 402). Jae, 2026-11-28, after the Mac
 Studio's session had grown for hours outside any todo and was summarized:
 "the whole thing about gnosh is no compaction. why is it compacting", and
 "it should always operate in a frame." A session that stands in no frame,
 having entered none or left the last, slides the oldest rounds of its
-root (§8.3). Compaction remains only where nothing is left to cut: a
-round bigger than the window, or a root with no round between its first
-and its newest.
+root (§8.3).
 
 ### 8.2 When it is tried
 
-At the two points where a session would be summarized:
+Before every request the session makes:
 
-1. **Before a prompt goes out**, unless the session was just summarized.
-2. **After each step of a turn**, when deciding whether to stop for a
-   summary.
+1. **Before a prompt goes out**, with what goes out with it counted.
+2. **Before each request of a turn.**
 
-At either point, with
+With
 
 - `T` = the session's running token total (prompt + completion tokens of the
   last usage report),
 - `E` = the pending estimate of what pops and slides removed since then
   (§10),
-- `P` = the compaction point **as asked** (with any user overrides for
-  compacting earlier),
+- `P` = the point where room is made **as asked** (with any user overrides
+  for an earlier one),
 - `W` = the model's context window (the harness's fallback window when the
   model's is not known),
+- `H` = the most a request may be: `W` less a little for the reply
+  (LOOP-50),
 
-if `T − E > P`, try a slide that frees `need = (T − E) − P + W/10`, in
-the frames the session stands in or, standing in none, in the root. "The slide frees what is over the
-point as asked and a tenth of the window besides, so the rounds that follow
-have room."
+if `T − E > P`, slide: free `need = (T − E) − P + W/10`, in the frames the
+session stands in or, standing in none, in the root. "The slide frees what
+is over the point as asked and a tenth of the window besides, so the rounds
+that follow have room." (An eighth of `P` where that is less, as with an
+earlier point of the person's.) It is tried again until the request is under
+`P` or nothing more goes.
 
-If a slide is made, **no summary is made**, and the slide stands for the
-summary's follow-up check. If nothing can slide, the ordinary compaction
-decision runs. With automatic summarizing turned off, neither is tried (as
-read in the earlier code).
+A request still over `P` then is sent while it is under `H`. Over `H`, in the
+middle of a turn, comes the last resort (§8.10); before a prompt goes out it
+is no error yet, since the prompt that follows lets everything before it go.
 
-**The slide is tried whatever the compaction level.** If an earlier summary
-left the conversation still over the point, the harness may stop compacting
-(to avoid summarizing in a loop). That must not switch the slide off: "a
-slide frees what it says or says it cannot, so it is never the loop a
-repeated summary would be". (Found in a 24K-window run: 0 slides, 3
-summaries, ended over the window.)
+With making room by itself turned off (`autoCompactEnabled`), nothing
+slides: a request over `H` ends its turn, saying so.
+
+A point the person set is given up for the session, with a notice, when what
+every request begins with (the instructions and the tools) comes to more than
+seven eighths of it: every request would be over it, and would slide what the
+model has only just read.
 
 ### 8.3 What goes, in order
 
 Only rows **the model still has** are counted or cut: rows not already
-removed by a pop or slide, and not at or before the last summary row.
+removed by a pop or slide, and not at or before the last summary row. They
+are in **stretches**, parted by what stays whatever goes: the round that
+entered each frame on the stack, and the prompt being answered.
 
 **(a) First: the rounds before the first frame.** A model that "explores
 first and pushes later had its big rounds outside any frame, with nothing to
-slide inside". So the region from the last summary (or the session's start)
+slide inside". So the stretch from the last summary (or the session's start)
 up to the bottom frame's push goes first.
 
-- The region's **first round stays**: it "anchors the cut as a push's round
+- The stretch's **first round stays**: it "anchors the cut as a push's round
   does".
 - The cut runs from after that anchor round to just before a later assistant
   row that has a tool call, **the bottom frame's push row at the latest**.
-- If the prompt the turn is answering lies in this region, the region is two
-  parts, tried in order: **the turns before the prompt first** (the cut ends
-  at a row before the prompt), **then the turn's own rounds after it**; each
-  part anchored by its own first round. (Changed 2026-11-06: before, a
-  mid-turn slide started at the turn's prompt, so the turns before it were
-  never cut and a lower frame's body went first.)
 
-**(b) Then each frame from the bottom of the stack.**
-
-- A frame with a frame above it: its **whole body** goes, "from its push's
-  round to the next frame's push". A body with nothing left to cut is passed
-  over.
-- If the prompt the turn is answering lies inside that body, only the oldest
-  rounds from the frame's start up to a row before the prompt go (as (c)).
+**(b) Then each frame from the bottom of the stack.** A frame with a frame
+above it: its **whole body** goes, "from its push's round to the next frame's
+push". A body with nothing left to cut is passed over.
 
 **(c) Last: the oldest rounds of the top frame**, from after its push round
-to just before a later assistant row that has a tool call (and before the
-prompt, when the prompt lies in its body).
+to just before a later assistant row that has a tool call. Its newest round
+stays.
 
-The walk stops, with no slide, at the first frame whose push row is not
-among the rows. When that is the bottom frame, (a) is skipped as well.
+**The prompt.** The prompt the turn is answering stays. The prompt parts the
+stretch it lies in in two, tried in order: what came before it, cut as (a)
+cuts its stretch or, in a frame, from the push's round on, up to a round
+before the prompt; then the turn's own rounds after it, anchored by the first
+of them. (Changed 2026-11-06 for (a): before, a mid-turn slide started at the
+turn's prompt, so the turns before it were never cut and a lower frame's body
+went first. DECISIONS 497 has it in every frame: the rounds of a prompt typed
+while a todo stood open never went, and the session was summarized.)
 
-**(r) At the root, with no frame on the stack**, the whole region from the
-last summary (or the session's start) is the root's, and it is cut as (a)
-cuts the region before a first frame: its first round stays as the anchor;
-if the prompt the turn is answering lies in it, the turns before the prompt
-go first and then the turn's own rounds after it, each part anchored by its
-own first round. Where the region runs to the end, its newest rounds stay
-as the top frame's do in (c). The slide entry names no frame (§8.6), and a
-recorded one stays the root's when a frame is entered later. No frame line
-names the root, so the model is told of its slide by a note of its own at
-every moment, before a typed prompt too: "Earlier rounds of this
-conversation left your context to make room; what you kept in mem is still
-there, and mem.Show() has its outline. Your reads there are forgotten: read
-a file again before you edit it." The person reads "slid the oldest part
-of the conversation: about N tokens out of the model's context, instead of
-compacting".
+**A push the model no longer has** (it is behind a summary, another cut took
+it, or its call is not known). A frame whose push row is not among the rows
+bounds nothing: its rows are of the stretch they lie in. With no push before
+them, that stretch is the body of the topmost such frame. (Until DECISIONS
+497 the walk stopped at such a frame, and with nothing to slide the session
+was summarized.)
+
+**Exchanges.** In a talk there are no rounds, or few. Where the rounds that
+can go do not free the need, whole exchanges go too, in the same stretches
+and the same order: from after the stretch's first reply that is words to just
+before something that was said to the model later (a prompt, typed or gnosh's
+own, with those that went out with it), the prompt being answered at the
+latest, and never between the answers to one reply's calls. Whichever of the
+two frees more goes first.
+
+**(r) At the root, with no frame on the stack**, the whole conversation from
+the last summary (or the session's start) is the root's, and it is cut as (a)
+cuts what comes before a first frame: its first round stays as the anchor.
+Where the stretch runs to the end, its newest round stays as the top frame's
+does in (c). The slide entry names no frame (§8.6), and a recorded one stays
+the root's when a frame is entered later. No frame line names the root, so
+the model is told of its slide by a note of its own at every moment, before a
+typed prompt too: "An earlier part of this conversation left your context to
+make room; what you kept in mem is still there (mem.Show()). Your reads there
+are forgotten: read a file again before you edit it." The person reads "slid
+the oldest part of the conversation: about N tokens out of the model's
+context, instead of compacting".
 
 ### 8.4 How much a partial cut takes
 
-For a cut "to a row of the agent's choosing" ((a) and (c)): let `body` be
-the tokens of the still-present rows from after the anchor round to the end
-of the part. Walk the candidate end rows (assistant rows with a tool call)
-oldest first. Take **the shortest cut that frees at least `max(need, body /
-2)`**; if none does, the longest. A cut that frees nothing is no cut.
+For a cut "to a row of the agent's choosing" ((a), (c) and exchanges): let
+`body` be the tokens of the still-present rows from after the anchor to the
+end of the stretch. Walk the candidate end rows oldest first. Take **the
+shortest cut that frees at least `max(need, body / 2)`**; if none does, the
+longest. A cut that frees nothing is no cut.
 
 So: "the shortest cut that frees what is over the point plus a tenth of the
 window, at least half of the body, ending at an assistant row with a tool
@@ -601,7 +613,16 @@ call so the rest stays whole."
   turn, typed, folded in or hidden, held **by id**. Before a new prompt goes
   out nothing is protected (the new prompt is not among the rows yet).
 - Summary rows and the rows behind them (they are not in the context).
-- The anchor round of each cut.
+- The anchor of each cut, with the round it begins.
+- The newest round of the stretch that runs to the end. Unless the talk went
+  on after it: then it is the newest exchange that stays.
+- What the view opens with: the lines the harness wrote ahead of the first
+  prompt, or ahead of the first after a summary (the instruction files, the
+  kinds of sub-agent, the skills, the date and the folder). The person's
+  rules are in every request.
+
+A last resort (§8.10) takes anchors too, and all the rounds but the newest
+reply's.
 
 A slide does **not** spare other prompt rows inside its range; that is the
 pop's rule only.
@@ -623,6 +644,12 @@ assistant row (the frame's push call for a frame), and `<pop call id>` is
 the first call of the row the cut ends before (the next frame's push call
 for a whole body). So "a record
 derived again from the rows cuts the same".
+
+The session's file records it as an entry that names the frame, the row the
+cut begins after (its anchor: a reply, whose round then stays, or, in a last
+resort, a line of words, right after which it begins) and the row it ends
+before. One without an anchor begins where the view does. One whose bounds
+are not in the conversation takes nothing.
 
 The model is told [D]:
 
@@ -650,9 +677,9 @@ model's context, instead of compacting" [F].
 
 ### 8.7 The "this step is large" line
 
-Well before the compaction point, once per frame: when the session's total
-has grown by more than **half the compaction point** since the frame was
-pushed, the model gets one hidden system reminder before its next reply
+Well before the point where room is made, once per frame: when the
+session's total has grown by more than **half that point** since the frame
+was pushed, the model gets one hidden system reminder before its next reply
 [D][F]:
 
 ```
@@ -666,11 +693,7 @@ returned to looking as if it had just taken in all the pop removed: told
 then that it was large, its one telling, a todo on a Mac Studio grew large
 on its own work days later with no word, and slid. DECISIONS 393.)
 
-Not given when automatic summarizing is turned off. The design calls the
-line "safe (unlike deferring the compaction check, which was rejected)":
-deferring the check by one step to ask for a pop "sends a request already
-at the compaction point … inside the 20,000-token buffer that exists to
-avoid the hard 'exceeds the context size' refusal".
+Not given when making room by itself is turned off.
 
 ### 8.8 Measured (rename task, two sessions, Qwen3.8-27B, 2026-10-31)
 
@@ -734,6 +757,37 @@ the newest rounds, so the kept tail is at least n_swa tokens in practice.
 What a later pop then reads again is in §12.11. A stock llama.cpp that moves
 what a model with recurrent layers has read can go on from a state that holds
 what was cut: `cacheReuse` is not for one.
+
+### 8.10 The last resort (DECISIONS 497)
+
+A slide by these rules leaves the anchors, the prompt and the newest round,
+and they can be too much by themselves: a large paste as the first message, a
+round of large results behind a new one, a prompt that was itself too long
+and failed. With nothing left to cut and the request still too big to send,
+in the middle of a turn, the rules give way, in this order, until it fits:
+
+1. what lies between the view's first message, which holds the task, and the
+   message the prompt is in;
+2. what lies between the prompt being answered and the newest reply;
+3. the view's first message, but for a summary and what the view opens with;
+4. what stands in front of the prompt in its own message, such as a prompt
+   whose turn failed.
+
+What the view opens with (§8.5) stays. So what is left is that, the prompt and
+all from the newest reply on, which must fit: the results of one reply's
+calls are kept to what the window has room for beside them (LOOP-50). A
+prompt typed into a running turn leaves that turn's newest round with it, which
+the model has not read; one that lies between two answers to a reply leaves the
+round whole. A cut ends before a whole round, as every slide does. It is
+recorded as a slide of no frame, whose anchor is the line of words it begins
+right after (§8.6).
+
+It is only made for a request that is over `H` (§8.2), it frees only what
+that is over by, and the model is told of it as of a slide of the root.
+
+A prompt that does not fit with nothing before it ends its turn at once: "Put
+the long part in a file and ask about that, or switch to a model with a
+larger window (/model)." It is kept, and the prompt after it lets it go.
 
 ---
 
@@ -814,7 +868,8 @@ until the next usage report." [D]
 1. When rows are removed (pop or slide), estimate their tokens with the
    harness's usual estimator, counting only rows the model still had (not
    already removed by an inner pop, not behind the summary), and add it to
-   the session's pending estimate `E`.
+   the session's pending estimate `E`. The thinking of a turn that is over is
+   not sent again (DECISIONS 498) and counts for nothing.
 2. Wherever the harness decides about compaction or about room (the two
    slide points, the large-step line, how much a big read may bring in), use
    `T − E`.
@@ -885,13 +940,10 @@ worker death and found kept (`machines.md` §9.5).
 
 ## 12. How it meets the rest of the harness
 
-### 12.1 Summaries and compaction
+### 12.1 Summaries
 
-- Compaction "stays for the two cases the discipline can miss: a step whose
-  own work is bigger than the window, and a model that stops popping". With
-  the slide it runs only "with no frame to cut, or no body of more than one
-  round before the prompt"; since the root counts as a frame (§8.1,
-  DECISIONS 402), a session in no frame has its root to cut.
+- gnosh makes none by itself (§8.1). The person has one made with
+  `/compact`, or of part of the conversation from the rewind menu.
 - **The stack survives a summary.** "A frame still open when the context
   fills is compacted as today; the stack survives it […], and its next pop
   removes everything after the summary […]."
@@ -1039,7 +1091,8 @@ point** is a block of the view at which a cut yet to come can begin. The
 rule: **for every pop, exchange, slide and summary that could come next, the
 first message that changes is one a cut point stands in.** They stand at
 
-1. the first message: a summary begins the view anew;
+1. the first message: a summary begins the view anew, and a last resort can
+   change it (§8.10);
 2. for each frame on the stack, the answer to its push, where the pop's note
    goes (§4.4). Where the view has no such answer: the first row from where
    the pop would begin (after the push's round, or at the first reply after a
@@ -1048,11 +1101,12 @@ first message that changes is one a cut point stands in.** They stand at
    first reply after the person's message (§4.1 step 6): that reply, the
    message, which what the pop spares joins, and the push's place, which
    serves a slide inside it (DECISIONS 486);
-3. where a slide outside the frames begins (§8.3), in each of its two
-   stretches: the answer that takes its note, also where its anchor will be
-   the round that entered the bottom frame, once that frame is popped; or,
-   when slides are plain (§8.9), what follows its anchor's round (one inside
-   a frame begins in the push's round, which 2 serves);
+3. where a slide that takes rounds begins (§8.3), in each stretch whose first
+   round stays (what comes before the first frame, and what follows the
+   prompt being answered): the answer that takes its note, also where its
+   anchor will be the round that entered the bottom frame, once that frame
+   is popped; or, when slides are plain (§8.9), what follows its anchor's
+   round (one inside a frame begins in the push's round, which 2 serves);
 4. the first entry of the newest turn, which may turn out an exchange, and
    of the exchange that is open (§16). The join names both to the view,
    which cannot tell a turn that ended on a tool's result from one that goes
@@ -1063,7 +1117,7 @@ stored. How a server is told, and what it does then, is LM-17
 (`harness-local-models.md`): it reads the next request again from the first
 message that changed.
 
-Six cuts are read again from further back:
+Eight cuts are read again from further back:
 
 - an answered exchange (§16.4), from where it began: its own words stay;
 - an asked frame's pop (§4.1 step 6), from the person's message: the first
@@ -1075,6 +1129,9 @@ Six cuts are read again from further back:
 - a cut that begins at a row the view no longer has (a slide took it, or the
   push is lost), where what it leaves joins the user's message in front:
   from the cut point before that message;
+- a slide that takes whole exchanges (§8.3), which is rare: from the cut
+  point before the first reply that is words, in a talk the first message;
+- a last resort that begins at a reply (§8.10): from the message in front;
 - after a slide on a server that moves (§8.9), a pop to a cut point nearer
   to the slide's cut than the model's window: from where the slide began.
 
@@ -1188,9 +1245,9 @@ mem.Pop("README.md fully renamed klash→gnosh (title, prose, build/usage snippe
     push's call, and changes first in a message the request before it named
     as a cut point (§12.11).
 15. The slide: instead of compaction; lower frame first; before the prompt;
-    before a hidden prompt; the rounds before the first frame go first; when
-    compaction gave up; rows behind a summary neither counted nor cut; a
-    frame popped and pushed again is not "slid".
+    before a hidden prompt; the rounds before the first frame go first; rows
+    behind a summary neither counted nor cut; a frame popped and pushed
+    again is not "slid"; whole exchanges; the last resort.
 16. The fresh guard: counts work since the plan; a refused pop, a mem read
     and a failed call are no work.
 17. The pop spares this turn's prompts; a cancelled turn ends where it

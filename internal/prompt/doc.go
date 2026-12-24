@@ -243,8 +243,8 @@
 //     messages closes such a message as answered, and sends nothing on
 //     from it.
 //   - slide (inside FrameLine, or SlideLine by itself) says that the
-//     oldest rounds left the context to make room, where the plan still
-//     is, and that the reads made there are forgotten.
+//     oldest part of the conversation left the context to make room, where
+//     the plan still is, and that the reads made there are forgotten.
 //   - large-step (LargeStep) says, once per todo, that the todo has grown
 //     large: pop it or split it.
 //   - picture-read (PictureRead) comes with the first picture the model

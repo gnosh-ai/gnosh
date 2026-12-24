@@ -47,7 +47,7 @@ added between 2026-10-22 and 2026-10-25, each "as in Claude Code".
 | `SubagentStart` | When a sub-agent starts, before its first prompt | The sub-agent's type | No. It can add context to the sub-agent's first prompt. | Sub-agents | P2 |
 | `SubagentStop` | When a sub-agent is about to finish | Nothing | Yes, as Stop, for the sub-agent. | Sub-agents | P2 |
 | `StopFailure` | Instead of Stop, when a turn ends on an error from the model's API | The error's kind | No. | Top | P2 |
-| `PreCompact` | Just before a conversation is summarized | The trigger: `manual` or `auto` | No: an objection is a warning and the summary goes ahead. | Top | P2 |
+| `PreCompact` | Just before a conversation is summarized | The trigger: `manual` (a matcher may name `auto` too) | No: an objection is a warning and the summary goes ahead. | Top | P2 |
 | `PostCompact` | Once it has been summarized, with the summary | The trigger | No. | Top | P2 |
 | `SessionEnd` | When a session ends | The reason: `clear`, `other`, `prompt_input_exit` | No. | Top | P2 |
 | `InstructionsLoaded` | When a context file is loaded | The load reason | No; it is not waited for. | Top | P2 |
@@ -406,7 +406,8 @@ stricter than before, never looser.**
 ### HOOK-17 PreCompact, PostCompact (P2)
 
 `PreCompact` carries `trigger` and `custom_instructions` (the text typed
-after `/compact`; empty for an automatic summary). `PostCompact` carries
+after `/compact`). The trigger is always `manual`: gnosh makes no summary by
+itself (DECISIONS 497); a matcher may still name `auto`. `PostCompact` carries
 `trigger` and `compact_summary`, and runs after the summary is saved and
 before any prompt queued meanwhile. Neither can stop the summary. A summary
 is never refused because a prompt is waiting in its hooks.

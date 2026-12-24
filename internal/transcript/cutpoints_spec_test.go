@@ -115,6 +115,24 @@ func departs(fail func(string, ...any), n *specCounts, e *Entry, plain bool, bef
 	if d == len(was) {
 		return // nothing that had been sent is changed
 	}
+	var cut Cut
+	for _, c := range info1.Cuts {
+		if c.UUID == e.UUID {
+			cut = c
+		}
+	}
+	from := func(uuid string) func(u unit) bool {
+		return func(u unit) bool { return uuid != "" && slices.Contains(info0.Sources[u.msg], uuid) }
+	}
+	reply := slices.IndexFunc(was, func(u unit) bool { return u.role == "assistant" && from(cut.PushReply)(u) })
+	if cut.Kind == OpSlide {
+		switch {
+		case reply < 0 && cut.PushCall == "":
+			kind = "last resort"
+		case cut.PopCall == "":
+			kind = "slide of exchanges"
+		}
+	}
 	n.departs[kind]++
 	f := d
 	for f >= 0 && !was[f].cut {
@@ -128,16 +146,6 @@ func departs(fail func(string, ...any), n *specCounts, e *Entry, plain bool, bef
 	every := func(ok func(u unit) bool) bool {
 		return f >= 0 && !slices.ContainsFunc(between, func(u unit) bool { return !ok(u) })
 	}
-	from := func(uuid string) func(u unit) bool {
-		return func(u unit) bool { return uuid != "" && slices.Contains(info0.Sources[u.msg], uuid) }
-	}
-	var cut Cut
-	for _, c := range info1.Cuts {
-		if c.UUID == e.UUID {
-			cut = c
-		}
-	}
-	reply := slices.IndexFunc(was, func(u unit) bool { return u.role == "assistant" && from(cut.PushReply)(u) })
 	joined := was[d].role == "user" && d+1 < len(was) && was[d+1].cut
 	noted := slices.ContainsFunc(info0.Cuts, func(c Cut) bool {
 		return c.Kind == OpPop && c.Note != "" && c.PushReply == cut.PushReply && c.PushCall == cut.PushCall
@@ -156,6 +164,12 @@ func departs(fail func(string, ...any), n *specCounts, e *Entry, plain bool, bef
 	case joined && (cut.Kind == OpPop && reply < 0 || e.Op.exchange() && !slices.ContainsFunc(was, from(e.Anchor))):
 		// A cut that begins at a reply, its first message not being in the
 		// view: what it leaves joins the user's message in front.
+	case kind == "slide of exchanges" && f >= 0 && (d == reply+1 || d == reply):
+		// It begins after the first reply of its stretch that is words, or
+		// within the message that reply made with the next, which goes.
+	case kind == "last resort" && f >= 0 && was[d-1].role != "assistant":
+		// It begins at the first reply after the prompt, which is named when
+		// it began its turn.
 	default:
 		fail("the %s %s begins at message %d, which the request before it did not name:\n%s\n--- after it ---\n%s\ncut %+v", kind, e.UUID, d, show(was, d), show(is, d), cut)
 	}

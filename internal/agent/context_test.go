@@ -281,10 +281,23 @@ func TestSmallWindowsHold(t *testing.T) {
 	}
 }
 
-// With no room to be had from the log, a summary is the backstop. Its
-// request begins exactly as the session's own requests do.
-func TestSummaryIsTheBackstop(t *testing.T) {
-	j := &job{want: 14}
+// compacted has the model read files, as many as are asked for, and then
+// asks for a summary as /compact does. It returns once that has ended.
+func (r *rig) compacted(prompt string) {
+	r.t.Helper()
+	if res := r.run(prompt); res.Reason != EndCompleted {
+		r.t.Fatalf("result = %+v", res)
+	}
+	if err := r.a.Compact(""); err != nil {
+		r.t.Fatal(err)
+	}
+	r.idle()
+}
+
+// The request for a summary begins exactly as the session's own requests
+// do, and what follows the summary starts from it.
+func TestSummaryAndWhatFollowsIt(t *testing.T) {
+	j := &job{want: 8}
 	var before, after []SummaryInfo
 	r := newRig(t, func(o *Options) {
 		o.Model.Info.ContextWindow = 8000
@@ -302,27 +315,19 @@ func TestSummaryIsTheBackstop(t *testing.T) {
 	r.model.honest = true
 	r.model.window = 8000
 	r.model.answer(j.respond)
-
-	res := r.run("read fourteen files")
-	if res.Reason != EndCompleted || res.Text != "done" {
+	r.compacted("read eight files")
+	if res := r.run("go on"); res.Reason != EndCompleted || res.Text != "done" {
 		t.Fatalf("result = %+v", res)
 	}
 	if r.model.refused != 0 {
 		t.Errorf("%d requests were over the window", r.model.refused)
 	}
-	n := j.summaryCount()
-	if n == 0 {
-		t.Fatal("no summary was made")
+	if n := j.summaryCount(); n != 1 {
+		t.Fatalf("%d summaries were made, want 1", n)
 	}
 
 	reqs := r.model.requests()
-	first := -1
-	for i, req := range reqs {
-		if isSummaryAsk(req) {
-			first = i
-			break
-		}
-	}
+	first := slices.IndexFunc(reqs, isSummaryAsk)
 	// The request for a summary is the request before it, with what came
 	// since and the asking at its end.
 	ask, prev := reqs[first], reqs[first-1]
@@ -344,13 +349,13 @@ func TestSummaryIsTheBackstop(t *testing.T) {
 	blocks := userBlocks(next)
 	// The line before the summary is gnosh's own, and marked; the summary
 	// is the model's text, and stands outside the marker.
-	if len(next.Messages) != 1 || len(blocks) != 4 || !strings.HasPrefix(blocks[0], "<gnosh>") || !strings.Contains(blocks[0], "ran out of room") {
+	if len(next.Messages) != 1 || len(blocks) != 5 || !strings.HasPrefix(blocks[0], "<gnosh>") || !strings.Contains(blocks[0], "ran out of room") {
 		t.Fatalf("the request after the summary = %q", blocks)
 	}
 	if !strings.HasPrefix(blocks[1], "SUMMARY 1") || strings.Contains(blocks[1], "<gnosh>") {
 		t.Errorf("the summary = %q", blocks[1])
 	}
-	if !strings.Contains(blocks[2], "Carry on with the task") || !strings.HasPrefix(blocks[2], "<gnosh>") || !strings.Contains(blocks[3], "fresh from disk") {
+	if !strings.Contains(blocks[2], "Carry on with the task") || !strings.HasPrefix(blocks[2], "<gnosh>") || !strings.Contains(blocks[3], "fresh from disk") || blocks[4] != "go on" {
 		t.Errorf("what the session was given back = %q", blocks[2:])
 	}
 	if text := lastUserText(ask); !strings.HasSuffix(strings.TrimSpace(text), "</gnosh>") {
@@ -361,17 +366,17 @@ func TestSummaryIsTheBackstop(t *testing.T) {
 	}
 
 	events := eventsOf[*SummaryEvent](r.rec)
-	if len(events) != 2*n || events[0].Phase != "start" || events[1].Phase != "end" || events[1].Trigger != "auto" || events[1].Err != nil {
+	if len(events) != 2 || events[0].Phase != "start" || events[1].Phase != "end" || events[1].Trigger != "manual" || events[1].Err != nil {
 		t.Fatalf("summary events = %+v", events)
 	}
-	if events[1].PreTokens <= 6400 || events[1].PostTokens >= 1500 {
+	if events[1].PreTokens <= 4800 || events[1].PostTokens >= 1500 {
 		t.Errorf("the summary went from %d to %d tokens", events[1].PreTokens, events[1].PostTokens)
 	}
-	if len(before) != n || len(after) != n || before[0].Trigger != "auto" || !strings.Contains(after[0].Summary, "SUMMARY 1") {
+	if len(before) != 1 || len(after) != 1 || before[0].Trigger != "manual" || !strings.Contains(after[0].Summary, "SUMMARY 1") {
 		t.Errorf("the moments were told %+v and %+v", before, after)
 	}
-	if got := len(r.log.of(EntrySummary)); got != n {
-		t.Errorf("%d summary entries for %d summaries", got, n)
+	if got := len(r.log.of(EntrySummary)); got != 1 {
+		t.Errorf("%d summary entries for one summary", got)
 	}
 	for _, e := range r.log.all() {
 		if strings.Contains(core.TextOf(e.Blocks), "Write a summary of it") {
@@ -385,7 +390,7 @@ func TestSummaryIsTheBackstop(t *testing.T) {
 // again with less: first without the system prompt and the tools, then
 // with the earliest part of the conversation left out.
 func TestSummaryCutShortIsAskedAgainWithLess(t *testing.T) {
-	j := &job{want: 12}
+	j := &job{want: 8}
 	j.summary = func(n int, req *core.Request) step {
 		if n < 3 {
 			return step{evs: []core.Event{{Type: core.EventTextDelta, Text: "SUMMARY cut off in the mid"}, usageEv(0, 0), stopEv(core.StopMaxTokens)}}
@@ -400,10 +405,7 @@ func TestSummaryCutShortIsAskedAgainWithLess(t *testing.T) {
 	r.model.honest = true
 	r.model.answer(j.respond)
 
-	res := r.run("read twelve files")
-	if res.Reason != EndCompleted {
-		t.Fatalf("result = %+v", res)
-	}
+	r.compacted("read eight files")
 	j.mu.Lock()
 	asks := j.summaries
 	j.mu.Unlock()
@@ -423,7 +425,7 @@ func TestSummaryCutShortIsAskedAgainWithLess(t *testing.T) {
 	if got := third.Messages[0].Text(); !strings.Contains(got, "conversation is left out here") {
 		t.Errorf("the third asking does not say what was left out: %q", got)
 	}
-	if got := third.Messages[0].Text(); !strings.HasPrefix(got, "read twelve files") {
+	if got := third.Messages[0].Text(); !strings.HasPrefix(got, "read eight files") {
 		t.Errorf("the third asking does not keep the first message, the task as it was set: %q", got)
 	}
 	if third.Messages[1].Role != core.RoleAssistant {
@@ -450,7 +452,7 @@ func TestSummaryCutShortIsAskedAgainWithLess(t *testing.T) {
 // A first message too big to keep in a shorter asking is left out with the
 // earliest part: a summary is still made, of what follows it.
 func TestSummaryLeavesOutAFirstMessageTooBigToKeep(t *testing.T) {
-	j := &job{want: 6}
+	j := &job{want: 1}
 	j.summary = func(n int, req *core.Request) step {
 		if n < 3 {
 			return step{evs: []core.Event{{Type: core.EventTextDelta, Text: "SUMMARY cut off in the mid"}, usageEv(0, 0), stopEv(core.StopMaxTokens)}}
@@ -465,9 +467,7 @@ func TestSummaryLeavesOutAFirstMessageTooBigToKeep(t *testing.T) {
 	r.model.answer(j.respond)
 
 	paste := "read the files this log names\n" + strings.Repeat("a long pasted log line\n", 690)
-	if res := r.run(paste); res.Reason != EndCompleted {
-		t.Fatalf("result = %+v", res)
-	}
+	r.compacted(paste)
 	j.mu.Lock()
 	asks := j.summaries
 	j.mu.Unlock()
@@ -496,14 +496,42 @@ func TestSummaryLeavesOutAFirstMessageTooBigToKeep(t *testing.T) {
 }
 
 // When no summary fits, the conversation is kept as it was and the person
-// reads why. A request that cannot be sent ends the turn with a plain
-// explanation; it is never sent.
+// reads why.
 func TestSummaryThatDoesNotFit(t *testing.T) {
-	j := &job{want: 30}
+	j := &job{want: 8}
 	j.summary = func(int, *core.Request) step {
 		return step{evs: []core.Event{{Type: core.EventTextDelta, Text: "cut"}, usageEv(0, 0), stopEv(core.StopMaxTokens)}}
 	}
 	r := newRig(t, func(o *Options) {
+		o.Model.Info.ContextWindow = 8000
+		o.Tools = []core.Tool{fileTool(600)}
+	})
+	r.model.honest = true
+	r.model.window = 8000
+	r.model.answer(j.respond)
+	r.compacted("read eight files")
+	if j.summaryCount() == 0 || len(r.log.of(EntrySummary)) != 0 {
+		t.Errorf("%d summaries were asked for and %d stored", j.summaryCount(), len(r.log.of(EntrySummary)))
+	}
+	if errs := notices(r.rec, LevelError); len(errs) != 1 || errs[0] != "No summary was made: the summary did not fit in the model's context window. The conversation is as it was." {
+		t.Errorf("the person was told %q", errs)
+	}
+	if res := r.run("never mind"); res.Reason != EndCompleted {
+		t.Fatalf("the next turn = %+v", res)
+	}
+	if r.model.refused != 0 {
+		t.Errorf("%d requests over the window were sent", r.model.refused)
+	}
+	r.checkLog()
+}
+
+// A conversation that has outgrown the model, and out of which nothing can
+// be taken, ends the turn with a plain explanation: the request that is too
+// long is never sent, and no summary is made. The conversation is kept, for
+// a model with a larger window.
+func TestConversationThatCannotBeMadeToFit(t *testing.T) {
+	j := &job{want: 30}
+	r := newRig(t, func(o *Options) { // (its log has no room to give)
 		o.Model.Info.ContextWindow = 8000
 		o.Tools = []core.Tool{fileTool(600)}
 	})
@@ -516,27 +544,14 @@ func TestSummaryThatDoesNotFit(t *testing.T) {
 		t.Fatalf("result = %+v", res)
 	}
 	msg := res.Err.Error()
-	for _, part := range []string{"The conversation has grown to about", "can read 8K at once", "did not fit in the model's context window", "/compact"} {
+	for _, part := range []string{"The conversation has grown to about", "can read 8K at once", "Everything that could leave it has left it", "(/model)"} {
 		if !strings.Contains(msg, part) {
 			t.Errorf("the failure %q does not say %q", msg, part)
 		}
 	}
-	if r.model.refused != 0 {
-		t.Errorf("%d requests over the window were sent", r.model.refused)
+	if r.model.refused != 0 || j.summaryCount() != 0 {
+		t.Errorf("%d requests over the window were sent, and %d summaries asked for", r.model.refused, j.summaryCount())
 	}
-	if len(r.log.of(EntrySummary)) != 0 {
-		t.Error("a summary was stored")
-	}
-	warn := notices(r.rec, LevelWarning)
-	found := false
-	for _, w := range warn {
-		found = found || strings.Contains(w, "No summary could be made (the summary did not fit in the model's context window)")
-	}
-	if !found {
-		t.Errorf("the person was not told why: %v", warn)
-	}
-	// The conversation is kept, and a new prompt can still be answered
-	// once there is room: here, by a model with a larger window.
 	big := Model{Provider: r.model, Info: core.ModelInfo{ID: "bigger", ContextWindow: 100000}}
 	r.model.window = 100000
 	if err := r.a.SetModel(big); err != nil {
@@ -551,99 +566,266 @@ func TestSummaryThatDoesNotFit(t *testing.T) {
 	r.checkLog()
 }
 
-// A summary that leaves the conversation over the point is not followed
-// by another: automatic summaries stop for the session, with a warning
-// each time one would have run.
-func TestSummaryThatDoesNotHelpIsNotRepeated(t *testing.T) {
-	j := &job{want: 4}
-	j.summary = func(int, *core.Request) step {
-		// A "summary" as long as what it replaces.
-		return say("SUMMARY " + strings.Repeat("and then another file was read. ", 620))
-	}
+// What a slide may take by its own rules goes first. When that is spent and
+// the request is still too long to be sent, room is asked for once more as a
+// last resort, for no more than what is over the model's limit; and only in
+// the middle of a turn, when the prompt is in the log and named. Before the
+// prompt goes out a conversation that is too long is no error yet.
+func TestLastResort(t *testing.T) {
+	log := &slideLog{memLog: newMemLog()}
 	r := newRig(t, func(o *Options) {
+		o.Log = log
 		o.Model.Info.ContextWindow = 8000
-		o.Tools = []core.Tool{fileTool(100)}
+		o.Tools = []core.Tool{fileTool(1500)}
 	})
 	r.model.honest = true
 	r.model.window = 8000
-	r.model.answer(j.respond)
-	// The conversation starts long: one long answer.
-	r.model.push(say(strings.Repeat("a long answer. ", 1300)))
+	// A long talk: no round for the log to take by its own rules.
+	r.model.push(say(strings.Repeat("a long answer. ", 1000)))
+	r.model.push(say("yes"))
+	r.model.push(use(tc("r1", "Read", `{"file_path":"/a"}`)))
+	r.model.push(say("done"))
 	if res := r.run("tell me everything"); res.Reason != EndCompleted {
-		t.Fatalf("first turn = %+v", res)
+		t.Fatalf("the long answer: %+v", res)
 	}
-
-	res := r.run("read four small files")
-	if res.Reason != EndCompleted {
+	// It is over the point (6,400) and under the limit (7,500): sent as it is.
+	if res := r.run("is that all? " + strings.Repeat("some words. ", 450)); res.Reason != EndCompleted {
+		t.Fatalf("the question: %+v", res)
+	}
+	for _, ask := range log.asked {
+		if ask.LastResort {
+			t.Fatalf("a last resort was asked for a request that could be sent: %+v", ask)
+		}
+	}
+	if len(log.asked) == 0 {
+		t.Fatal("no room was asked for over the point")
+	}
+	log.asked = nil
+	// And now over the limit.
+	res := r.run("read the file " + strings.Repeat("more words. ", 300))
+	if res.Reason != EndCompleted || res.Text != "done" {
 		t.Fatalf("result = %+v", res)
 	}
-	if n := j.summaryCount(); n != 1 {
-		t.Errorf("%d summaries were made, want 1", n)
+	var said []string
+	for _, ask := range log.asked {
+		said = append(said, fmt.Sprintf("%s %v", ask.Moment, ask.LastResort))
 	}
-	if !r.a.Context().AutoOff {
-		t.Errorf("context = %+v", r.a.Context())
+	if got := strings.Join(said, ", "); got != "before-prompt false, mid-turn false, mid-turn true, mid-turn false" && got != "before-prompt false, mid-turn false, mid-turn true" {
+		t.Errorf("room was asked for: %s", got)
 	}
-	var off, skipped int
-	for _, w := range notices(r.rec, LevelWarning) {
-		if strings.Contains(w, "Another would not help, so automatic summaries are off") {
-			off++
+	for _, ask := range log.asked {
+		if ask.LastResort && (ask.Need <= 0 || ask.Need > 2000 || ask.Protect == "") {
+			t.Errorf("the last resort was asked for %d tokens, protecting %q", ask.Need, ask.Protect)
 		}
-		if strings.Contains(w, "automatic summaries are off for this session because the last one did not help") {
-			skipped++
-		}
-	}
-	if off != 1 || skipped < 2 {
-		t.Errorf("%d notices that summaries went off and %d that one was skipped", off, skipped)
 	}
 	if r.model.refused != 0 {
-		t.Errorf("%d requests over the window", r.model.refused)
-	}
-
-	// A summary the person asks for by hand lets them run again.
-	j.mu.Lock()
-	j.summary = nil
-	j.mu.Unlock()
-	if err := r.a.Compact(""); err != nil {
-		t.Fatal(err)
-	}
-	r.idle()
-	if c := r.a.Context(); c.AutoOff || j.summaryCount() != 2 {
-		t.Errorf("a summary by hand did not reset it: %d summaries, context %+v", j.summaryCount(), c)
+		t.Errorf("%d requests over the window were sent", r.model.refused)
 	}
 	r.checkLog()
 }
 
-// A point the person set earlier than the default is given up when a
-// summary cannot bring the conversation under it.
-func TestEarlierPointIsDroppedWhenItCannotBeMet(t *testing.T) {
-	j := &job{want: 3}
-	j.summary = func(int, *core.Request) step {
-		return say("SUMMARY " + strings.Repeat("and then another file was read. ", 200))
-	}
+// A prompt that is too long by itself ends its turn at once and says so:
+// nothing is taken out of the conversation for it. It is kept, and the
+// prompt after it lets go of it.
+func TestPromptTooLongByItself(t *testing.T) {
+	log := &slideLog{memLog: newMemLog()}
 	r := newRig(t, func(o *Options) {
-		o.Model.Info.ContextWindow = 20000
-		o.CompactAt = 1500
-		o.Tools = []core.Tool{fileTool(700)}
+		o.Log = log
+		o.Model.Info.ContextWindow = 8000
+		o.System = []string{strings.Repeat("an instruction. ", 100)}
 	})
 	r.model.honest = true
-	r.model.answer(j.respond)
-	res := r.run("read three files")
-	if res.Reason != EndCompleted {
+	r.model.window = 8000
+	r.model.push(say("hello"))
+	r.model.push(say("done"))
+	if res := r.run("hi"); res.Reason != EndCompleted {
 		t.Fatalf("result = %+v", res)
 	}
-	if n := j.summaryCount(); n != 1 {
-		t.Errorf("%d summaries, want 1", n)
+	res := r.run(strings.Repeat("a long pasted log line\n", 1200))
+	if res.Reason != EndFailed || res.ErrorKind != "context_too_long" {
+		t.Fatalf("result = %+v", res)
 	}
-	c := r.a.Context()
-	if c.Point != 16000 || c.AutoOff {
-		t.Errorf("context = %+v", c)
+	for _, part := range []string{"The prompt is about 9K tokens with what goes out with it", "can read 8K at once", "Put the long part in a file"} {
+		if !strings.Contains(res.Err.Error(), part) {
+			t.Errorf("the failure %q does not say %q", res.Err.Error(), part)
+		}
 	}
-	found := false
-	for _, w := range notices(r.rec, LevelWarning) {
-		found = found || strings.Contains(w, "still over the point you set")
+	if len(log.asked) != 0 || r.model.count() != 1 {
+		t.Errorf("room was asked for %d times, and %d requests were sent", len(log.asked), r.model.count())
 	}
-	if !found {
-		t.Errorf("warnings = %v", notices(r.rec, LevelWarning))
+	if p := r.log.of(EntryPrompt); len(p) != 2 {
+		t.Errorf("the prompt was not kept: %v", r.log.kinds())
+	}
+	if res := r.run("never mind"); res.Reason != EndCompleted || res.Text != "done" {
+		t.Fatalf("the prompt after it: %+v", res)
+	}
+	if !slices.ContainsFunc(log.asked, func(ask RoomRequest) bool { return ask.LastResort }) || r.model.refused != 0 {
+		t.Errorf("room was asked for as %+v, and %d requests were refused", log.asked, r.model.refused)
+	}
+	r.checkLog()
+}
+
+// What went out ahead of a session's first prompt, the person's instruction
+// files, stays whatever leaves: every request has it, the results of a round
+// are kept to what it leaves them, and a prompt that does not fit beside it
+// is too long.
+func TestWhatASessionOpensWithStays(t *testing.T) {
+	const rule = "A rule of the house: say what you did.\n"
+	log := &slideLog{memLog: newMemLog()}
+	r := newRig(t, func(o *Options) {
+		o.Log = log
+		o.Model.Info.ContextWindow = 8000
+		o.Tools = []core.Tool{fileTool(1900)}
+		o.Moments.PromptLines = []func(context.Context, LineInfo) ([]Part, error){
+			func(_ context.Context, info LineInfo) ([]Part, error) {
+				if !info.First {
+					return nil, nil
+				}
+				return []Part{{Source: "instructions", Text: strings.Repeat(rule, 230), Before: true}}, nil // some 3,000 tokens
+			},
+		}
+	})
+	r.model.honest = true
+	r.model.window = 8000
+	var files []core.ToolCall
+	for i := range 4 {
+		files = append(files, tc(fmt.Sprintf("r%d", i), "Read", fmt.Sprintf(`{"file_path":"/%d"}`, i)))
+	}
+	r.model.push(say("hello"), use(files...), say("read"), say("yes"))
+	if res := r.run(strings.Repeat("a pasted line\n", 720)); res.Reason != EndCompleted {
+		t.Fatalf("the paste: %+v", res)
+	}
+	if res := r.run("read the four files"); res.Reason != EndCompleted || res.Text != "read" {
+		t.Fatalf("the files: %+v", res)
+	}
+	if !slices.ContainsFunc(log.asked, func(ask RoomRequest) bool { return ask.LastResort }) {
+		t.Errorf("no last resort was needed: %+v", log.asked)
+	}
+	// Some 4,500 tokens: they fit in the window, and not beside the rules.
+	asked := len(log.asked)
+	res := r.run(strings.Repeat("a long pasted log line\n", 590))
+	if res.Reason != EndFailed || res.ErrorKind != "context_too_long" || !strings.Contains(res.Err.Error(), "The prompt is about 5K tokens with what goes out with it") {
+		t.Errorf("the long prompt: %+v", res)
+	}
+	if len(log.asked) != asked {
+		t.Errorf("room was asked for: %+v", log.asked[asked:])
+	}
+	if res := r.run("are you there?"); res.Reason != EndCompleted {
+		t.Fatalf("the prompt after it: %+v", res)
+	}
+	for i, req := range r.model.requests() {
+		if n := strings.Count(core.TextOf(req.Messages[0].Blocks), rule); n != 230 {
+			t.Errorf("request %d has %d of the 230 rules", i, n)
+		}
+	}
+	if refused, _ := r.model.stats(); refused != 0 {
+		t.Errorf("%d requests over the window were sent", refused)
+	}
+	r.checkLog()
+}
+
+// The results of one round's calls must fit in the window together: the
+// round always stays, so nothing that leaves the conversation would make
+// them. Five files of a quarter of the window each ended the turn.
+func TestResultsOfARoundFitTogether(t *testing.T) {
+	r := newRig(t, func(o *Options) {
+		o.Model.Info.ContextWindow = 8000
+		o.Tools = []core.Tool{fileTool(1900)}
+	})
+	r.model.honest = true
+	r.model.window = 8000
+	five := func(name string) step {
+		var calls []core.ToolCall
+		for i := range 5 {
+			calls = append(calls, tc(fmt.Sprintf("%s%d", name, i), "Read", fmt.Sprintf(`{"file_path":"/%d"}`, i)))
+		}
+		return use(calls...)
+	}
+	r.model.push(five("a"))
+	r.model.push(say("read"))
+	if res := r.run("read the five files"); res.Reason != EndCompleted || res.Text != "read" {
+		t.Fatalf("result = %+v", res)
+	}
+	results := r.log.of(EntryResult)
+	if len(results) != 5 {
+		t.Fatalf("%d results", len(results))
+	}
+	total, cut := 0, 0
+	for i, e := range results {
+		text := core.TextOf(e.Result.Content)
+		n := r.a.est(text)
+		if total += n; n < 500 {
+			t.Errorf("result %d has only %d tokens", i, n)
+		}
+		if strings.Contains(text, "the model's window has no room for more of it beside the other calls of this reply") {
+			cut++
+		}
+	}
+	if total > 6500 || cut == 0 {
+		t.Errorf("the results come to %d tokens, %d of them cut", total, cut)
+	}
+	if r.model.refused != 0 {
+		t.Errorf("%d requests over the window were sent", r.model.refused)
+	}
+	// Where there is room for all of them, none is cut.
+	r = newRig(t, func(o *Options) {
+		o.Model.Info.ContextWindow = 16000
+		o.Tools = []core.Tool{fileTool(1900)}
+	})
+	r.model.honest = true
+	r.model.push(five("b"))
+	r.model.push(say("read"))
+	if res := r.run("read the five files"); res.Reason != EndCompleted {
+		t.Fatalf("result = %+v", res)
+	}
+	for i, e := range r.log.of(EntryResult) {
+		if text := core.TextOf(e.Result.Content); strings.Contains(text, "The output was cut here") {
+			t.Errorf("result %d was cut in a window with room for it", i)
+		}
+	}
+}
+
+// A point the person set earlier than the default is given up when what
+// every request begins with all but fills it: every request would be past
+// it, and would slide what the model has just read.
+func TestEarlierPointIsDroppedWhenItCannotBeMet(t *testing.T) {
+	for _, tt := range []struct {
+		instructions int // about how many tokens
+		dropped      bool
+	}{{1400, true}, {1000, false}} {
+		log := &slideLog{memLog: newMemLog()}
+		j := &job{want: 3}
+		r := newRig(t, func(o *Options) {
+			o.Log = log
+			o.Model.Info.ContextWindow = 20000
+			o.CompactAt = 1500
+			o.System = []string{strings.Repeat("abcdefghi\n", tt.instructions*3/10)}
+			o.Tools = []core.Tool{fileTool(700)}
+		})
+		r.model.honest = true
+		r.model.answer(j.respond)
+		if res := r.run("read three files"); res.Reason != EndCompleted {
+			t.Fatalf("result = %+v", res)
+		}
+		point, told := 1500, 0
+		if tt.dropped {
+			point = 16000
+		}
+		for _, w := range notices(r.rec, LevelWarning) {
+			if strings.Contains(w, "which all but fills the point you set for making room (2K). gnosh goes back to its own point (16K) for this session.") {
+				told++
+			}
+		}
+		if c := r.a.Context(); c.Point != point || (told == 1) != tt.dropped || (len(log.asked) == 0) != tt.dropped || j.summaryCount() != 0 {
+			t.Errorf("with %d tokens of instructions: context %+v, said %d times, room asked for %d times, %d summaries", tt.instructions, c, told, len(log.asked), j.summaryCount())
+		}
+		// (Room for the rounds that follow is an eighth of such a point, not a
+		// tenth of the window, which is more than all of it.)
+		for _, ask := range log.asked {
+			if ask.Need >= 1500 {
+				t.Errorf("%d tokens were asked for, more than the point itself", ask.Need)
+			}
+		}
 	}
 }
 
@@ -871,7 +1053,8 @@ func TestManualCompact(t *testing.T) {
 	if len(r.log.of(EntrySummary)) != 1 {
 		t.Error("a stopped summary was stored")
 	}
-	if evs := eventsOf[*SummaryEvent](r.rec); len(evs) == 0 || !evs[len(evs)-1].Stopped || evs[len(evs)-1].Err != nil {
+	// (It says so, and not that it was made with about 0 tokens after.)
+	if evs := eventsOf[*SummaryEvent](r.rec); len(evs) == 0 || !evs[len(evs)-1].Stopped || evs[len(evs)-1].Err != nil || evs[len(evs)-1].PostTokens != 0 {
 		t.Errorf("the end of the stopped summary = %+v", evs)
 	}
 	if got := slices.ContainsFunc(notices(r.rec, LevelInfo), func(s string) bool { return strings.Contains(s, "The summary was stopped") }); !got {
@@ -950,8 +1133,8 @@ func TestContextTooLongWithTheServersNumbers(t *testing.T) {
 // of its newest request, as the process that sent it did, and not by its
 // estimate alone (reanchor). A Mac Studio session, 27 November 2026: the
 // estimate ran a seventh over llama.cpp's count, past the point where room
-// is made, and every prompt after the restart began a summary of a
-// conversation that fitted, minutes of the server's reading each time.
+// is made, and every prompt after the restart made room in a
+// conversation that fitted.
 func TestReopenedSessionKeepsTheCount(t *testing.T) {
 	const dense = 0.75 // the server counts three tokens for four estimated
 	setup := func(o *Options) {
@@ -967,9 +1150,8 @@ func TestReopenedSessionKeepsTheCount(t *testing.T) {
 	}
 	reqs := r.model.requests()
 	real := r.model.realTokens(reqs[len(reqs)-1])
-	if est := int(float64(real) / dense); j.summaryCount() != 0 || est <= 8000 || real >= 8000 {
-		t.Fatalf("the first process made %d summaries, its last request estimated %d and counted %d: the test needs neither summary nor count past 8,000, and the estimate past it",
-			j.summaryCount(), est, real)
+	if est := int(float64(real) / dense); est <= 8000 || real >= 8000 {
+		t.Fatalf("the last request of the first process is estimated %d and counted %d: the test needs the estimate past 8,000 and the count not", est, real)
 	}
 	for _, e := range r.log.of(EntryAssistant) {
 		if e.Estimate <= 0 {
@@ -977,9 +1159,10 @@ func TestReopenedSessionKeepsTheCount(t *testing.T) {
 		}
 	}
 
-	// reopen opens a session again on entries, as a new process would.
-	reopen := func(entries []Entry) (*rig, *job) {
-		l := newMemLog()
+	// reopen opens a session again on entries, as a new process would, and
+	// says how often it asked for room.
+	reopen := func(entries []Entry) (*rig, int) {
+		l := &slideLog{memLog: newMemLog()}
 		l.entries = entries
 		j := &job{} // done at once
 		r := newRig(t, func(o *Options) { setup(o); o.Log = l })
@@ -988,56 +1171,23 @@ func TestReopenedSessionKeepsTheCount(t *testing.T) {
 		if res := r.run("thanks"); res.Reason != EndCompleted {
 			t.Fatalf("result = %+v", res)
 		}
-		return r, j
+		return r, len(l.asked)
 	}
-	again, j2 := reopen(r.log.all())
-	if n := j2.summaryCount(); n != 0 {
-		t.Errorf("the session opened again made %d summaries of a conversation of %d tokens of a window of 10,000", n, real)
+	again, asked := reopen(r.log.all())
+	if asked != 0 {
+		t.Errorf("the session opened again asked for room %d times, for a conversation of %d tokens of a window of 10,000", asked, real)
 	}
 	again.checkLog()
 
 	// Without the estimates (a log written before replies kept them), the
-	// estimate alone is past the point, and a summary is made: what the
+	// estimate alone is past the point, and room is made: what the
 	// test above guards against.
 	var old []Entry
 	for _, e := range r.log.all() {
 		e.Estimate = 0
 		old = append(old, e)
 	}
-	if _, j3 := reopen(old); j3.summaryCount() == 0 {
-		t.Error("with no estimate kept, no summary was made: the test does not reach what it guards against")
+	if _, asked := reopen(old); asked == 0 {
+		t.Error("with no estimate kept, no room was asked for: the test does not reach what it guards against")
 	}
-}
-
-// A summary that is stopped says so, and not that it was made with about 0
-// tokens after (the Mac Studio's screen, 27 November 2026, four times over
-// while the conversation stood as it was).
-func TestStoppedSummarySaysSo(t *testing.T) {
-	j := &job{want: 14}
-	reached := make(chan struct{})
-	j.summary = func(int, *core.Request) step { return step{at: once(reached), stall: true} }
-	r := newRig(t, func(o *Options) {
-		o.Model.Info.ContextWindow = 8000
-		o.Tools = []core.Tool{fileTool(600)}
-	})
-	r.model.honest = true
-	r.model.answer(j.respond)
-	done := make(chan TurnResult, 1)
-	go func() { done <- r.run("read fourteen files") }()
-	<-reached
-	r.a.Interrupt()
-	if res := <-done; res.Reason != EndStopped {
-		t.Fatalf("result = %+v", res)
-	}
-	events := eventsOf[*SummaryEvent](r.rec)
-	if len(events) != 2 || events[0].Phase != "start" || events[0].Trigger != "auto" {
-		t.Fatalf("summary events = %+v", events)
-	}
-	if end := events[1]; end.Phase != "end" || !end.Stopped || end.Err != nil || end.PostTokens != 0 {
-		t.Errorf("the end of a stopped summary = %+v", end)
-	}
-	if len(r.log.of(EntrySummary)) != 0 {
-		t.Error("a stopped summary was stored")
-	}
-	r.checkLog()
 }

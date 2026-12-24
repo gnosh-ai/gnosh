@@ -2114,6 +2114,18 @@ another sub-agent's); how the conversation's slot is told; no setting; the
 scripted server that places requests as llama.cpp does; the tests; and the
 mending of what a second Claude's reviews found in the first two versions.
 
+The same day, of two caveats on what his interview says of gnosh (the first, of
+a benchmark's score, left out):
+
+> - "Removes the need": Gnosh still writes a summary when there's nothing left to pop or slide out. ---> can these be fixed
+
+Set: gnosh writes no summary by itself; the slide covers every conversation
+(`spec/DECISIONS.md` item 497). His: that it be fixed, and the rule it follows,
+that gnosh does not compact. Claude's own: finding the four conversations that
+still ended in one; whole exchanges sliding where rounds are not enough; the last
+resort and its order; that the instruction files never leave; one round's results
+kept to what the window has room for; `/compact` staying as it is; the tests.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

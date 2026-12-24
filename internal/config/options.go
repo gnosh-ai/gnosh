@@ -35,10 +35,10 @@ type Options struct {
 	// there is no WebSearch tool.
 	WebSearchURL Value[string]
 
-	// AutoCompactEnabled switches the compaction backstop.
+	// AutoCompactEnabled switches making room by itself.
 	AutoCompactEnabled Value[bool]
 	// AutoCompactWindow is how full the context may get, in tokens, before
-	// the backstop runs. Unset means automatic.
+	// room is made. Unset means automatic.
 	AutoCompactWindow Value[int]
 	// LoopMaxTurns is an optional cap on /loop. Unset, zero or negative
 	// means none.

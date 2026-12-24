@@ -77,9 +77,6 @@ func (l *live) slashContext(ctx context.Context, c *SlashContext) error {
 	}
 	c.Say("  the conversation                          %s", thousands(rest))
 	c.Say("    of it, given with the first prompt: your and the project's instruction files %s, the sub-agent kinds and skills %s", thousands(files), thousands(defs))
-	if cs.AutoOff {
-		c.Say("Automatic summaries are off for this session: one was made and did not help.")
-	}
 	if strings.TrimSpace(c.Args) != "all" {
 		c.Say("/context all lists each tool and each instruction file.")
 		return nil

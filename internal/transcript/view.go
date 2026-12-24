@@ -10,8 +10,8 @@ import (
 // ViewOptions says how a view is computed.
 type ViewOptions struct {
 	// Budget is the most tokens the view should hold, by Estimate's count.
-	// When the view is over it and the session stands in a frame, the view
-	// slides: the oldest rounds leave it (see doc.go). Zero means no limit.
+	// When the view is over it, the view slides: the oldest rounds leave it
+	// (see doc.go). Zero means no limit.
 	Budget int
 	// Room is how much a slide frees beyond what is over the budget, so
 	// that the rounds that follow have room. Zero means a tenth of Budget.
@@ -33,6 +33,17 @@ type ViewOptions struct {
 	// Prompt is the UUID of the prompt the model is answering, if any. A
 	// slide never cuts it.
 	Prompt string
+	// LastResort lets a slide go on, when what may go by its rules does not
+	// free enough, until the prompt being answered and the newest reply, with
+	// what followed it, are all the model has besides the lines the view opens
+	// with (IsPrompt): for a request that cannot be sent otherwise. It needs
+	// Prompt.
+	LastResort bool
+	// IsPrompt says whether a user entry the person did not type is a prompt
+	// all the same, one the harness sent for itself, and not a line that goes
+	// with one. Nil: none is. The lines before the first prompt are what the
+	// view opens with (the instruction files, the date): no slide takes them.
+	IsPrompt func(*Entry) bool
 	// CutFrom names the entries at which a cut yet to come can begin where
 	// the entries do not tell: the first entry of the newest turn, whether it
 	// runs or has ended, and of an exchange that is open. The view flags
@@ -80,6 +91,9 @@ type ViewInfo struct {
 
 	// Stack is the frames the session stands in, bottom to top.
 	Stack []Frame
+	// Opening is how many blocks of the first message no slide takes: those of
+	// a summary, and of the lines the view opens with (ViewOptions.IsPrompt).
+	Opening int
 	// Cuts lists every pop and slide that could take something out of the
 	// view, in the order they were made.
 	Cuts []Cut
@@ -148,7 +162,11 @@ type Cut struct {
 	PopCall  string
 	// PushReply and PopReply are the UUIDs of the replies that hold those
 	// calls: the cut lies after the round of the first and before the
-	// second. PopReply is empty when the reply that made the pop is not in
+	// second. (A slide of whole exchanges lies after a reply that is words and
+	// before a prompt, and one made as a last resort after the prompt being
+	// answered, or, with PushReply empty, from where the view began: neither
+	// has a call for what is not a round.)
+	// PopReply is empty when the reply that made the pop is not in
 	// the conversation, and then nothing is cut. PushReply is empty when
 	// the reply that made the push is not: the cut then begins at the first
 	// reply after the push entry and leaves no note. When the two are the
@@ -311,6 +329,7 @@ func View(entries []Entry, opts ViewOptions) ([]core.Message, ViewInfo) {
 	c.report(st, &info)
 
 	c.cutPoints(st, opts)
+	info.Opening = c.opening()
 	msgs, srcs := repair(c.pieces(), &info)
 	if len(msgs) > 0 {
 		// A summary replaces the view from its first message on.
@@ -403,11 +422,10 @@ func Preview(entries, next []Entry, opts ViewOptions) ([]Cut, []Frame) {
 
 // Slide plans a slide that frees about need tokens. It returns the slide
 // entries to append to the session and, beside each, what it takes out of
-// the view; or nothing when nothing can slide (the session stands in no
-// frame, or what is left is too little to cut). It is what View does when
-// it is over budget, for a caller that decides from the provider's own
-// token counts instead. Of opts it uses Estimate, KeepRounds, Prompt,
-// Session and Trace.
+// the view; or nothing when nothing can slide (what is left is too little
+// to cut). It is what View does when it is over budget, for a caller that
+// decides from the provider's own token counts instead. Of opts it uses
+// Estimate, KeepRounds, Prompt, LastResort, PlainSlides, Session and Trace.
 func Slide(entries []Entry, need int, opts ViewOptions) (slides []Entry, cuts []Cut) {
 	var info ViewInfo
 	c := newConv(entries, opts, &info)
@@ -546,7 +564,9 @@ type conv struct {
 	// start is the first row the model can still have: the rows before it
 	// are behind the summary. cont is the first assistant row at or after
 	// start: the rows between continue the summary and are never cut.
-	start, cont int
+	// open is the first row after the lines the view opens with, those the
+	// harness wrote before the first prompt.
+	start, cont, open int
 	// summary is the summary entry the view starts with, or -1.
 	summary int
 	// session is the id of the session whose frames make the stack.
@@ -574,20 +594,20 @@ type conv struct {
 	// tool, what is left of it in the view: the words it said.
 	said map[int][]core.Block
 
-	// The walk over the frame entries keeps two tables of the assistant
-	// rows it has passed: the latest row that holds each tool call id, and
-	// (when the conversation has slides) the row of each entry.
+	// The walk over the frame entries keeps a table of the assistant rows it
+	// has passed: the latest row that holds each tool call id.
 	walked int
 	calls  map[string]int
-	byUUID map[string]int
-	// turns lists the runs of prompts that start a turn. It is made the
-	// first time a pop asks where its turn began.
+	// turns lists the runs of prompts that start a turn, and begins those
+	// that start an exchange, each as its first row and the row after its
+	// last. They are made the first time one is asked for (findTurns).
 	turns      []turn
+	begins     [][2]int
 	turnsBuilt bool
-	// bounds holds, for each entry an aside names as where its cut begins or
-	// ends, or the caller as where one may begin (ViewOptions.CutFrom), how
-	// many rows come before that entry; -1 until the entry is met. It is nil
-	// when none is named.
+	// bounds holds, for each entry an aside or a slide names as where its cut
+	// begins or ends, or the caller as where one may begin
+	// (ViewOptions.CutFrom), how many rows come before that entry; -1 until
+	// the entry is met. It is nil when none is named.
 	bounds map[string]int
 	// points holds, by row, the cut points of the view (cutPoints): the call
 	// whose answer in the row is one, or "" for the row's first block.
@@ -627,8 +647,8 @@ func newConv(entries []Entry, opts ViewOptions, info *ViewInfo) *conv {
 		break
 	}
 
-	// An aside, or an answered exchange, names the entries that bound its
-	// cut, which are of any kind, an asked frame's push the message it was
+	// An aside, an answered exchange or a slide names the entries that bound
+	// its cut, which are of any kind, an asked frame's push the message it was
 	// entered for, and the caller those one may yet begin at: their places
 	// among the rows are noted as the rows are laid out.
 	name := func(uuids ...string) {
@@ -646,7 +666,7 @@ func newConv(entries []Entry, opts ViewOptions, info *ViewInfo) *conv {
 	for _, i := range alive {
 		switch e := &entries[i]; {
 		case e.Type != TypeFrame:
-		case e.Op.exchange():
+		case e.Op.exchange(), e.Op == OpSlide:
 			name(e.Anchor, e.Until)
 		case e.Op == OpPush:
 			name(e.Anchor)
@@ -688,9 +708,6 @@ func newConv(entries []Entry, opts ViewOptions, info *ViewInfo) *conv {
 			}
 		case TypeFrame:
 			c.events = append(c.events, event{at: len(c.rows), ent: i, total: total})
-			if e.Op == OpSlide && c.byUUID == nil {
-				c.byUUID = map[string]int{}
-			}
 			if e.Op.exchange() && e.Result != "" {
 				// What an aside or an answered exchange left behind: a
 				// hidden line of the harness's, where the frame entry
@@ -712,6 +729,12 @@ func newConv(entries []Entry, opts ViewOptions, info *ViewInfo) *conv {
 	c.cont = c.start
 	for c.cont < len(c.rows) && c.rows[c.cont].kind != rowAssistant {
 		c.cont++
+	}
+	for c.open = c.start; c.open < c.cont; c.open++ {
+		row := &c.rows[c.open]
+		if row.kind != rowPrompt || !row.hidden || row.left || opts.IsPrompt != nil && opts.IsPrompt(&entries[row.ent]) {
+			break
+		}
 	}
 	c.tokens = make([]int, len(c.rows))
 	for i := range c.tokens {
@@ -852,6 +875,21 @@ func (c *conv) pieces() []piece {
 		out = append(out, p)
 	}
 	return out
+}
+
+// opening is how many blocks the summary and the lines the view opens with
+// have in it.
+func (c *conv) opening() int {
+	n := 0
+	if c.summary >= 0 {
+		n = len(c.summaryMessage().Blocks)
+	}
+	for r := c.start; r < c.open; r++ {
+		if c.present(r) {
+			n += len(c.rows[r].blocks)
+		}
+	}
+	return n
 }
 
 // uuids turns entry indices into the entries' UUIDs, leaving out repeats

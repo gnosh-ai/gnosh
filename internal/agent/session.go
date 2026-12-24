@@ -335,9 +335,7 @@ func (a *Agent) runCommand(c *command) {
 		a.notice(LevelError, "summary", fmt.Sprintf("No summary was made: %v.", err))
 		return
 	}
-	// A summary the person asks for by hand lets automatic ones run again.
-	a.summariesOff = false
-	err = a.summarize(ctx, nil, "manual", c.instructions, c.part)
+	err = a.summarize(ctx, c.instructions, c.part)
 	switch {
 	case err == nil:
 	case ctx.Err() != nil:

@@ -354,7 +354,7 @@ func TestLogSlideMakesRoom(t *testing.T) {
 		t.Fatalf("a session in no frame freed %d tokens, want at least the 2000 asked for", room.Freed)
 	}
 	has(t, "the line for the person", room.Notice, "the oldest part of the conversation", "instead of compacting")
-	has(t, "the line for the model", room.Reminder, "Earlier rounds of this conversation left your context")
+	has(t, "the line for the model", room.Reminder, "An earlier part of this conversation left your context")
 	rooted, _ := rootLog.View(ctx)
 	got = shape(rooted.Messages)
 	has(t, "the view after the root's slide", got, "look into the logs", "look 1:", "look 12:", "Here is what the logs say.")

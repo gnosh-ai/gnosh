@@ -141,15 +141,22 @@
 // request is the provider's own count of the last one plus the loop's
 // estimate of what is new, scaled by how far the estimates have run off
 // the counts. A model whose window nobody could learn is given a small
-// one (UnknownWindow), and the person is told. Above the compaction point
-// the loop first asks the log's owner for room (Roomer): the oldest part
-// of the conversation leaves the model's view, and no model is asked for
-// anything. Only when nothing can go is a summary written; it is the
-// backstop. Its request begins exactly as the session's own requests do,
-// a summary the model was cut off in is asked for again with less, and one
-// that did not help is not followed by another. When the provider itself
-// refuses a request as too long, that request is not sent again: room is
-// made first. When nothing helps the turn ends, saying why and what to do.
+// one (UnknownWindow), and the person is told. Above the point where room
+// is made the loop asks the log's owner for it (Roomer): the oldest part of
+// the conversation leaves the model's view, and no model is asked for
+// anything. A request still over the point is sent while the model can hold
+// it. When it cannot, the loop asks once more, as a last resort, for all
+// but the prompt, the newest reply with its results and what the session
+// opened with (the person's instruction files). The results of one reply's
+// calls are kept to what the window has room for beside them, so what is left
+// fits. When the provider itself refuses a request as too long, that request
+// is not sent again: room is made first. Only a prompt that is too long by
+// itself ends its turn, saying so and what to do.
+//
+// The loop never writes a summary by itself (spec/DECISIONS.md item 497).
+// One the person asks for (Compact) has a request that begins exactly as
+// the session's own requests do, and is asked for again with less when the
+// model was cut off in it.
 //
 // # Stopping
 //

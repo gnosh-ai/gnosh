@@ -833,8 +833,7 @@ func (l *live) afterSummary(ctx context.Context, info agent.SummaryInfo) ([]agen
 	// The system prompt is made again, as at the start: what it is made
 	// of (the tools there are now, a project that has come to hold Gno
 	// code) may have changed since, and a summary has spent the cache it
-	// kept warm. Claude Code 2.1.328 does so after an automatic summary
-	// as after /compact.
+	// kept warm. Claude Code 2.1.328 does so too.
 	if system, err := l.systemPrompt(); err == nil && !slices.Equal(system, l.systemNow()) {
 		l.putSystem(system)
 	}
@@ -894,7 +893,7 @@ func (l *live) afterSummary(ctx context.Context, info agent.SummaryInfo) ([]agen
 	// Where the session runs, as it stands now: the date, the folder and
 	// git went with the first prompt, which the summary took the place of,
 	// and the model knew none of them after it. (Claude Code 2.1.328 builds
-	// them again after an automatic summary as after /compact.)
+	// them again too.)
 	env := l.envNow()
 	env.Summary = true
 	parts = append(parts, agent.Part{Source: "environment", Text: l.texts.Environment(env)})
@@ -933,33 +932,18 @@ func (l *live) afterSummary(ctx context.Context, info agent.SummaryInfo) ([]agen
 		}
 		parts = append(parts, more...)
 	}
-	var halt *agent.StopWork
 	if l.hooks.has(hooks.PostCompact) {
-		out, err := l.hooks.run(ctx, hooks.Input{Event: hooks.PostCompact, Trigger: info.Trigger, CompactSummary: info.Summary})
-		switch {
-		case err != nil:
+		if _, err := l.hooks.run(ctx, hooks.Input{Event: hooks.PostCompact, Trigger: info.Trigger, CompactSummary: info.Summary}); err != nil {
 			errs = append(errs, err)
-		case out.EndTurn:
-			halt = &agent.StopWork{Reason: hookHalt(hooks.PostCompact, "the turn ended after the summary", out.StopReason)}
 		}
 	}
 	if l.hooks.has(hooks.SessionStart) {
 		out, err := l.hooks.run(ctx, hooks.Input{Event: hooks.SessionStart, Source: "compact", Model: l.agent.Model().Info.ID, EnvFile: l.envFile()})
-		switch {
-		case err != nil:
+		if err != nil {
 			errs = append(errs, err)
-		default:
+		} else {
 			parts = append(parts, hookParts(hooks.SessionStart, out)...)
-			if out.EndTurn && halt == nil {
-				halt = &agent.StopWork{Reason: hookHalt(hooks.SessionStart, "the turn ended after the summary", out.StopReason)}
-			}
 		}
-	}
-	if halt != nil {
-		if err := errors.Join(errs...); err != nil {
-			l.notice(agent.LevelWarning, "summary", fmt.Sprintf("What the session is given back after a summary could not all be put together (%v).", err))
-		}
-		return parts, halt
 	}
 	return parts, errors.Join(errs...)
 }

@@ -268,12 +268,16 @@ type View struct {
 	// very end of a log whose process was killed in the middle of a round;
 	// the loop settles that before it sends anything.
 	Messages []core.Message
+	// Opening is how many of the first message's blocks stay whatever leaves:
+	// those of a summary, and of the notes that went out ahead of the first
+	// prompt (Part.Before): the instruction files, the date and the folder.
+	Opening int
 }
 
 // Roomer is a Log whose owner can take the oldest part of the conversation
-// out of the view without a summary: the slide of a session that stands in
-// frames. A Log that is not a Roomer has no room to give, and the loop goes
-// straight to a summary.
+// out of the view: the slide. It is the only way room is made. A Log that is
+// not a Roomer has none to give, and a conversation that has outgrown the
+// model then ends the turn with an error that says so.
 type Roomer interface {
 	// MakeRoom takes at least req.Need tokens out of the view if it can,
 	// less if that is all there is, and says how much it took. Freed zero
@@ -299,22 +303,25 @@ const (
 	RoomBeforeOwnPrompt RoomMoment = "before-own-prompt"
 	// RoomMidTurn: between two rounds of a running turn.
 	RoomMidTurn RoomMoment = "mid-turn"
-	// RoomBeforeSummary: a summary the person asked for is about to be
-	// made.
-	RoomBeforeSummary RoomMoment = "before-summary"
 )
 
 // RoomRequest asks a Roomer to take something out of the view.
 type RoomRequest struct {
 	// Need is how many tokens to free, by the loop's estimate: what the
-	// next request is over the compaction point, and a tenth of the window
-	// besides so that the rounds that follow have room.
+	// next request is over the point where room is made, and a tenth of the
+	// window besides so that the rounds that follow have room.
 	Need int
 	// Moment says where in the turn this is.
 	Moment RoomMoment
 	// Protect is the id of the newest prompt of the running turn, which
 	// must stay. It is empty before a new prompt goes out.
 	Protect string
+	// LastResort says the request cannot be sent as it is, and that what a
+	// slide may take by its own rules is gone: Need is then what it is over
+	// the model's limit, and everything may go but the prompt Protect names,
+	// the newest reply with what follows it, and what the conversation opens
+	// with (View.Opening). It is only set mid-turn.
+	LastResort bool
 	// Estimate and EstimateMessage are the loop's token estimators, for a
 	// text and for a whole message, so that both sides count the same
 	// way. Neither is nil.
@@ -450,7 +457,9 @@ type Entry struct {
 	// Reason is how an EntryTurn's turn ended.
 	Reason EndReason
 
-	// Trigger is "auto" or "manual" for an EntrySummary, and PreTokens is
+	// Trigger is "manual" for an EntrySummary ("auto" in a session from
+	// before DECISIONS 497, when gnosh still made one by itself), and
+	// PreTokens is
 	// about how long the conversation was before it. Covers names the
 	// session-file entry a summary of part of the conversation stands in
 	// for, up to and including it (SummaryPart); empty, the summary stands
@@ -564,8 +573,7 @@ const MetaPlanned = "gnosh.planned"
 // StopWork is the error a moment returns to stop the work it stands before,
 // as a hook's "continue": false does: the session's start refuses the
 // prompt it stands before and every one after it (a sub-agent's start, its
-// task), and the end of a summary made in a turn ends that turn. Reason is
-// what the person and the model are told.
+// task). Reason is what the person and the model are told.
 type StopWork struct{ Reason string }
 
 func (h *StopWork) Error() string { return h.Reason }
@@ -826,7 +834,7 @@ type ToolVerdict struct {
 
 // SummaryInfo is what BeforeSummary and AfterSummary are told.
 type SummaryInfo struct {
-	// Trigger is "auto" or "manual".
+	// Trigger is "manual": only the person asks for a summary.
 	Trigger string
 	// Instructions is what the person typed after /compact.
 	Instructions string

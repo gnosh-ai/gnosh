@@ -207,9 +207,9 @@
 // compaction point since the todo was entered; and the mem reminder,
 // after ten replies with no call on mem.
 //
-// Slid (IC 6.5.2, 6.5.4). When the window fills while the session stands
-// in a todo, the wiring's room-maker slides the oldest rounds out instead
-// of writing a summary, records it, and tells the model and the person.
+// Slid (IC 6.5.2, 6.5.4). When the window fills, the wiring's room-maker
+// slides the oldest part of the conversation out, records it, and tells the
+// model and the person.
 // The join is shown what went and forgets the reads made there. The next
 // typed prompt's frame line says it again.
 //

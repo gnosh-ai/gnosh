@@ -20,9 +20,11 @@ import (
 // slides, a branch now and then, and the odd thing gone wrong.
 type maker struct {
 	r *rand.Rand
-	// asked chooses the asked frames, apart from r, so that the
-	// transcripts r makes stay what they were before there were any.
+	// asked chooses the asked frames, and last the slides that are last
+	// resorts, apart from r, so that the transcripts r makes stay what they
+	// were before there were any.
 	asked    *rand.Rand
+	last     *rand.Rand
 	entries  []Entry
 	stack    []string // the frames the session stands in
 	old      []string // tool calls of earlier rounds
@@ -315,6 +317,7 @@ func (m *maker) step() {
 		if m.r.IntN(2) == 0 {
 			// In the middle of a turn: its prompt is kept.
 			opts.Prompt = joined(m.entries, m.plain).Prompt
+			opts.LastResort = m.last.IntN(3) == 0
 		}
 		_, info := View(m.entries, opts)
 		for _, s := range info.NewSlides {
@@ -338,7 +341,7 @@ func (m *maker) step() {
 // with entries missing, as after a crash or a corrupt line.
 func randomTranscript(seed uint64) ([]Entry, *rand.Rand) {
 	r := rand.New(rand.NewPCG(seed, 0x9e3779b97f4a7c15))
-	m := &maker{r: r, asked: rand.New(rand.NewPCG(seed, 486)), session: "s0", plain: plainSeed(seed)}
+	m := &maker{r: r, asked: rand.New(rand.NewPCG(seed, 486)), last: rand.New(rand.NewPCG(seed, 497)), session: "s0", plain: plainSeed(seed)}
 	m.begin()
 	for range 5 + r.IntN(120) {
 		m.step()
@@ -393,6 +396,26 @@ func set(sources [][]string) map[string]bool {
 		}
 	}
 	return out
+}
+
+// goneOnFrom reports whether an exchange begins after the reply at p of a
+// conversation's entries: something was said to the model after a reply
+// that is words, or that was cancelled or failed. A slide of whole
+// exchanges may then take the reply.
+func goneOnFrom(alive []Entry, p int) bool {
+	over := false // the nearest reply so far ends an exchange
+	for i := p; i < len(alive); i++ {
+		switch e := &alive[i]; {
+		case e.Type == TypeAssistant:
+			ended := e.Stop == core.StopCancelled || e.Stop == core.StopError
+			if len(e.Message.Blocks) > 0 || ended {
+				over = ended || len(e.Message.ToolUses()) == 0
+			}
+		case over && (promptOf(e) || e.Type == TypeFrame && e.Op.exchange() && e.Result != ""):
+			return true
+		}
+	}
+	return false
 }
 
 // answersAny reports whether the user entry e holds a result for one of ids.
@@ -510,16 +533,26 @@ func TestViewProperties(t *testing.T) {
 
 		// Nothing in an open frame's most recent round is ever dropped:
 		// the last reply with a tool call between the frame's push and the
-		// next frame's push (or the end), and the results that answer it.
-		for i, f := range info0.Stack {
+		// next frame's push (or the end), and the results that answer it;
+		// unless a talk came after it, of which the newest exchange stays.
+		// (A frame whose push the model does not have bounds nothing.)
+		open := slices.DeleteFunc(slices.Clone(info0.Stack), func(f Frame) bool {
+			return !slices.ContainsFunc(alive[:pos[f.UUID]], func(e Entry) bool {
+				return e.Type == TypeAssistant && in0[e.UUID] && slices.ContainsFunc(e.Message.ToolUses(), func(b core.Block) bool { return b.ID == f.ToolUseID })
+			})
+		})
+		for i, f := range open {
 			lo, hi := pos[f.UUID], len(alive)
-			if i+1 < len(info0.Stack) {
-				hi = pos[info0.Stack[i+1].UUID]
+			if i+1 < len(open) {
+				hi = pos[open[i+1].UUID]
 			}
 			for p := hi - 1; p > lo; p-- {
 				e := &alive[p]
 				if e.Type != TypeAssistant || len(e.Message.ToolUses()) == 0 || !in0[e.UUID] {
 					continue
+				}
+				if goneOnFrom(alive[:hi], p) {
+					break
 				}
 				if !in1[e.UUID] {
 					fail("the slide cut %q, the newest round of the open frame %q", e.UUID, f.ID)

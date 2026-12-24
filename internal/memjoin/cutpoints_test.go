@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -96,14 +97,15 @@ func TestCutPointsInSessions(t *testing.T) {
 		reply(memCall("p4", `mem.Pop("read, and there is nothing to do")`)),
 		says("Reviewed."),
 	)
-	// pages is a round that reads four files at once, which leaves a slide
-	// nothing to take.
-	pages := func(w *world) []apptest.Reply {
-		var calls []apptest.Call
-		for _, r := range w.looks("page", 4, 4400) {
-			calls = append(calls, r.Calls...)
+	// talk is twelve questions, each with an answer of some 1,100 tokens.
+	talk := func(w *world) {
+		var questions []string
+		for i := range 12 {
+			questions = append(questions, fmt.Sprintf("question %d?", i))
+			w.plays(these(says(fmt.Sprintf("Answer %d. ", i) + strings.Repeat("It is a long answer, and it goes on. ", 90))))
 		}
-		return these(reply(calls...))
+		w.script.onSide = asideSidesOf(asideQuestion)
+		w.talks(questions...)
 	}
 	pop := []apptest.Cut{{Why: "pop"}, {Why: "pop"}} // the todo, and the plan
 	for _, s := range []struct {
@@ -260,18 +262,29 @@ func TestCutPointsInSessions(t *testing.T) {
 			w.script.onSide = asideSidesOf(asideQuestion)
 			w.talks("read the first files", "now the others")
 		}, []apptest.Cut{{Why: "slide"}, {Why: "slide"}}},
-		// A summary made inside a todo, which is popped in the same turn, and
-		// in the next.
-		{"summary-then-pop", func(w *world) {
-			fills(w, 6000)
-			w.plays(plan, pages(w), these(says("SUMMARY: four pages are read.")), w.looks("more", 10, small), done)
-			w.talks("review the files")
-		}, append([]apptest.Cut{{Why: "summary"}}, pop...)},
-		{"summary-then-pop-next-turn", func(w *world) {
-			fills(w, 6000)
-			w.plays(plan, pages(w), these(says("SUMMARY: four pages are read."), says("I go on when you say so.")), w.looks("more", 10, small), done)
+		// A talk with no call to a tool: its oldest exchanges slide out, after
+		// the first. (That place is not named: the first is read again.)
+		{"talk", func(w *world) {
+			fills(w, 8000)
+			talk(w)
+		}, []apptest.Cut{{Why: "slide", Below: 2}}},
+		{"plain-slide-of-a-talk", func(w *world) {
+			w.Settings(moves)
+			fills(w, 8000)
+			talk(w)
+		}, []apptest.Cut{{Why: "slide", Below: 2}}},
+		// A summary the person asked for inside a todo, which is popped in the
+		// turn after it.
+		{"compact-then-pop", func(w *world) {
+			w.plays(plan, w.looks("part", 7, fair), these(says("Seven files are read. Shall I go on?"), says("SUMMARY: seven files are read.")), w.looks("more", 10, small), done)
 			w.script.onSide = asideSidesOf(asideQuestion)
-			w.talks("review the files", "go on with the review")
+			w.sits(func(ctx context.Context, c app.SessionControls, f *front) {
+				f.say(ctx, c, "review the files")
+				if _, err := c.Command(ctx, "/compact"); err != nil {
+					w.t.Error(err)
+				}
+				f.say(ctx, c, "go on with the review")
+			})
 		}, append([]apptest.Cut{{Why: "summary"}}, pop...)},
 		// A summary the person asked for after two turns, and their next prompt.
 		{"compact", func(w *world) {

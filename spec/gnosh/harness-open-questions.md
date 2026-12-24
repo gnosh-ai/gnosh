@@ -253,7 +253,8 @@ the box a summary is a median of 4,500 tokens and five minutes, and can be
 nearly half the size of what it replaced. (b) Idle compaction was on by
 default, and with frames it should rarely have anything to do.
 **Recommended:** a shorter form of gnosh's own, measured on the box before
-it replaces the long one; idle compaction stays, P2.
+it replaces the long one. (b) is settled: no idle compaction, and no summary
+but one the person asks for (DECISIONS 497).
 
 ### OQ-19 Where gnosh's own mid-turn notes go
 

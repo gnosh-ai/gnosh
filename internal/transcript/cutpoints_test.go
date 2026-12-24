@@ -182,7 +182,7 @@ func TestCutPoints(t *testing.T) {
 			`,
 		},
 		{
-			name: "a push that names no call: the first reply after it",
+			name: "a push that names no call: the first reply after it, and the first round, for a slide",
 			src: `
 				prompt fix the bug
 				call t1:Read
@@ -194,13 +194,13 @@ func TestCutPoints(t *testing.T) {
 			want: `
 				U: ^fix the bug
 				A: call(t1)
-				U: result(t1)
+				U: ^result(t1)
 				A: ^call(t2)
 				U: result(t2)
 			`,
 		},
 		{
-			name: "a todo entered before the summary: the first reply after the summary",
+			name: "a todo entered before the summary: the first reply after the summary, and its round, for a slide",
 			src: `
 				prompt fix the bug
 				call t1:mem
@@ -221,7 +221,7 @@ func TestCutPoints(t *testing.T) {
 			want: `
 				U: ^summary(so far) + go on
 				A: ^call(t3)
-				U: result(t3)
+				U: ^result(t3)
 				A: call(t4)
 				U: ^result(t4)
 				A: call(t5)
@@ -250,7 +250,7 @@ func TestCutPoints(t *testing.T) {
 			want: `
 				U: ^summary(so far) + go on + ^and the tests?
 				A: ^call(t4)
-				U: result(t4)
+				U: ^result(t4)
 			`,
 		},
 		{
