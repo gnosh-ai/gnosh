@@ -190,9 +190,10 @@
 //	                   with nothing between them, in content; its tool_use
 //	                   blocks in tool_calls, their arguments as a JSON
 //	                   string
-//	thinking block     left out, unless Config.HistoryThinking is "keep";
-//	                   then the message's thinking goes in
-//	                   reasoning_content
+//	thinking block     in reasoning_content, or in reasoning where the
+//	                   server's answers call it that: that of the turn in
+//	                   progress for openai, none for llamacpp
+//	                   (Config.HistoryThinking)
 //	Request.Tools      tools[].function: name, description, parameters
 //	MaxTokens          max_completion_tokens (see Config.MaxTokensField)
 //	Temperature, TopP  temperature, top_p

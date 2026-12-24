@@ -12645,7 +12645,8 @@ or kept with the reason said (27).
       middle of a turn, and only for what it is over by: what lies between
       the first message and the prompt's; what lies between the prompt and
       the newest reply; the first message; what stands before the prompt in
-      its own.
+      its own. A prompt typed into a running turn keeps that turn's newest
+      round, which the model has not read.
     - *What the session opened with never leaves:* the person's instruction
       files, the kinds of sub-agent, the skills, the date and the folder. The
       first version let them go with the first message and gave them again
@@ -12678,5 +12679,46 @@ or kept with the reason said (27).
     that fill the window, a paste between a long answer and a file); the
     instruction files in every request of one whose first paste goes; the
     slide against the spec's words written a second time, over thousands of
-    random sessions, a last resort in one slide of three; and that a last
+    random sessions, a last resort in one slide of three (13 of 6,000 failed at
+    first, by a cut between two answers to one reply or one that took a round
+    the model had not read, and are run every time since); and that a last
     resort leaves what must stay and nothing else.
+
+498. **Within a turn the model goes on from its own thinking.** Found on 23
+    December 2026 running the benchmark again with gpt-oss-120b on vLLM
+    (`bench/README.md`), for Jae's "can these be fixed": on a
+    chat-completions server gnosh sent the model none of its thinking, where
+    Crush and Codex send it, so the model thought its plan out again at every
+    step. In runs that do not count, the task "bugs" took 27,904 and 71,615
+    tokens without it, and 4,213 to 11,839 with it; 263 and 764 seconds, and
+    85 to 243. The rulings:
+    - *The thinking of the turn in progress goes back,* that of each reply
+      after the last one that called no tool, under the name the server's own
+      answers give it (`reasoning_content` or `reasoning`). That of turns that
+      are over does not: the models' chat templates leave it out.
+    - *A server that refuses the field* is sent the request again without it,
+      and none from then on, as with images.
+    - *A llama.cpp server is still sent none.* Its template drops a turn's
+      thinking once the next begins, so the server would read that whole turn
+      again at every prompt, minutes on a machine of one's own. What a model
+      there would gain is not measured.
+    - *What is sent is counted* in the size of a request and of what a slide
+      frees.
+    - *A call to a tool named like a call on mem* (`mem.Todo`) is told how mem
+      is called, not only which tools there are: gpt-oss made that call, and
+      left mem alone from then on.
+    - *An edit that misses by its indentation* is told what the line begins
+      with in the file and in `old_string`: gpt-oss took the tab Read puts
+      after a line's number for the line's own, and sent the same edit three
+      times.
+
+    Weighed against: all the thinking there is (a long session fills with it,
+    and a template drops it unread); a setting (the refusal is noticed without
+    one); running `mem.Todo` for the model (its arguments are not Gno). Gaps:
+    where gnosh says something between two steps, some templates (GLM's,
+    Gemma's) leave out the thinking before it. Tests: which replies'
+    thinking goes to each type of server, and under which name; a refusal of
+    the field, and one of something else; the request's prefix unchanged
+    within a turn; the size of a request, of a view and of a slide's cut; a
+    turn and the next, end to end, on both types; mem called as a tool; the
+    edit.

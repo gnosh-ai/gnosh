@@ -3,6 +3,7 @@ package llm
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/gnosh-ai/gnosh/internal/core"
@@ -13,7 +14,8 @@ import (
 // said. The server reuses what it has read only up to the first token that
 // differs, so a turn that is written differently the second time it is
 // sent costs a long conversation minutes of reading. Hosted caches work on
-// the same principle.
+// the same principle. (An openai server is sent the thinking of a turn until
+// the turn is over, as its chat template would have it: thinking.go.)
 func TestRequestsOnlyGrow(t *testing.T) {
 	png := []byte("\x89PNG\r\n\x1a\nfake")
 	turns := []core.Message{
@@ -48,6 +50,10 @@ func TestRequestsOnlyGrow(t *testing.T) {
 	}
 	for _, typ := range []string{TypeOpenAI, TypeLlamaCpp, TypeAnthropic} {
 		for _, history := range []string{"", "keep", "drop"} {
+			turns := turns
+			if typ == TypeOpenAI && history == "" {
+				turns = slices.Concat(turns[:3], turns[5:]) // one turn
+			}
 			p, err := New(Config{Type: typ, BaseURL: "http://203.0.113.7", HistoryThinking: history})
 			if err != nil {
 				t.Fatal(err)

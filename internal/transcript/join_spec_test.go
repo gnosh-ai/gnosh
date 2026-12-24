@@ -685,3 +685,32 @@ func TestSpec8_6_ASlidesCutHasTheFactsOfAPops(t *testing.T) {
 		t.Errorf("cut = %+v", c)
 	}
 }
+
+// Section 10: "The thinking of a turn that is over is not sent again and
+// counts for nothing."
+func TestSpec10_OldThinkingIsNotCounted(t *testing.T) {
+	hm := strings.Repeat("hm ", 400)
+	entries := script(t, `
+		prompt one
+		@a1 call t1:Read
+		@r1 results t1
+		@w1 say first
+		@p2 prompt two
+		@a2 call t2:Read
+		@r2 results t2
+	`)
+	_, plain := View(entries, ViewOptions{})
+	for i := range entries {
+		if entries[i].Type == TypeAssistant {
+			entries[i].Message.Blocks = append([]core.Block{{Type: core.BlockThinking, Text: hm}}, entries[i].Message.Blocks...)
+		}
+	}
+	msgs, info := View(entries, ViewOptions{})
+	one := estimateBlocks([]core.Block{{Type: core.BlockThinking, Text: hm}})
+	if got := info.Tokens - plain.Tokens; got != one {
+		t.Errorf("%d tokens of thinking are counted, want the %d of the turn in progress", got, one)
+	}
+	if n := strings.Count(asJSON(msgs), hm); n != 3 {
+		t.Errorf("the view holds %d thoughts, want all 3: which are sent is the provider's", n)
+	}
+}

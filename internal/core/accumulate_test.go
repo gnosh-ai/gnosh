@@ -138,3 +138,24 @@ func TestCollectKeepsPartialOnError(t *testing.T) {
 		t.Errorf("Error() = %q", got)
 	}
 }
+
+// The turn in progress begins after the last reply that called no tool.
+func TestTurnInProgress(t *testing.T) {
+	call := Message{Role: RoleAssistant, Blocks: []Block{Text("reading"), ToolUse("a", "Read", nil)}}
+	words := Message{Role: RoleAssistant, Blocks: []Block{Text("done")}}
+	user := UserText("go on")
+	for _, tt := range []struct {
+		name string
+		msgs []Message
+		want int
+	}{
+		{"nothing said", nil, 0},
+		{"the first turn", []Message{user, call, user, call, user}, 0},
+		{"the second", []Message{user, call, user, words, user, call, user}, 4},
+		{"none", []Message{user, words}, 2},
+	} {
+		if got := TurnInProgress(tt.msgs); got != tt.want {
+			t.Errorf("%s: %d, want %d", tt.name, got, tt.want)
+		}
+	}
+}

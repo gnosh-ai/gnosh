@@ -145,12 +145,13 @@ func (o *openAI) messages(req *core.Request) (out []obj, marks []int) {
 		out = append(out, obj{"role": "system", "content": sys})
 	}
 	names := make(map[string]string) // tool call id -> tool name
-	for _, m := range req.Messages {
+	thinking := o.thinkingFrom(req)
+	for i, m := range req.Messages {
 		if m.Role == core.RoleAssistant {
 			if slices.ContainsFunc(m.Blocks, func(b core.Block) bool { return b.CutPoint }) {
 				marks = append(marks, len(out))
 			}
-			out = append(out, o.assistantMessage(m, names))
+			out = append(out, o.assistantMessage(m, names, i >= thinking))
 		} else {
 			msgs, cuts := o.userMessages(m, names)
 			for _, k := range cuts {
@@ -178,22 +179,15 @@ func joinParts(parts []string) string {
 }
 
 // assistantMessage turns one assistant turn into one message: its text in
-// content, its tool calls in tool_calls and, if thinking is kept, its
-// reasoning in reasoning_content.
-func (o *openAI) assistantMessage(m core.Message, names map[string]string) obj {
-	var text, thinking strings.Builder
+// content, its tool calls in tool_calls and, if it is to be sent, its
+// thinking in the field the server has for it.
+func (o *openAI) assistantMessage(m core.Message, names map[string]string, thinking bool) obj {
+	var text strings.Builder
 	var calls []obj
 	for _, b := range m.Blocks {
 		switch b.Type {
 		case core.BlockText:
 			text.WriteString(b.Text)
-		case core.BlockThinking:
-			if o.keepThinking && b.Text != "" {
-				if thinking.Len() > 0 {
-					thinking.WriteString("\n\n")
-				}
-				thinking.WriteString(b.Text)
-			}
 		case core.BlockToolUse:
 			names[b.ID] = b.Name
 			calls = append(calls, obj{
@@ -207,8 +201,8 @@ func (o *openAI) assistantMessage(m core.Message, names map[string]string) obj {
 		}
 	}
 	msg := obj{"role": "assistant", "content": text.String()}
-	if thinking.Len() > 0 {
-		msg["reasoning_content"] = thinking.String()
+	if s := thinkingOf(m); thinking && s != "" {
+		msg[o.thinkingField()] = s
 	}
 	if len(calls) > 0 {
 		msg["tool_calls"] = calls
@@ -496,10 +490,14 @@ func (d *chatDecoder) delta(out []core.Event, delta *chatDelta) []core.Event {
 	// Reasoning has two names. A server that sends both sends the same
 	// words twice, so only the first is read.
 	thinking, _ := jsonString(delta.ReasoningContent)
-	if thinking == "" {
+	short := thinking == ""
+	if short {
 		thinking, _ = jsonString(delta.Reasoning)
 	}
 	if thinking != "" {
+		if d.p.saysReasoning.Load() != short {
+			d.p.saysReasoning.Store(short)
+		}
 		d.fieldThink = true
 		d.answered = true
 		out = append(out, core.Event{Type: core.EventThinkingDelta, Text: thinking})

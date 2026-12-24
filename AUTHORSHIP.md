@@ -2114,17 +2114,21 @@ another sub-agent's); how the conversation's slot is told; no setting; the
 scripted server that places requests as llama.cpp does; the tests; and the
 mending of what a second Claude's reviews found in the first two versions.
 
-The same day, of two caveats on what his interview says of gnosh (the first, of
-a benchmark's score, left out):
+The same day, of two caveats on what his interview says of gnosh:
 
+> - The score: it comes from the early build, still based on Crush, and Codex ran without its patch tool. In the later small-task test (https://github.com/gnosh-ai/gnosh/blob/main/bench/README.md), Gnosh passed 15 of 17 with its memory on and 12 of 12 with it off.
 > - "Removes the need": Gnosh still writes a summary when there's nothing left to pop or slide out. ---> can these be fixed
 
 Set: gnosh writes no summary by itself; the slide covers every conversation
-(`spec/DECISIONS.md` item 497). His: that it be fixed, and the rule it follows,
-that gnosh does not compact. Claude's own: finding the four conversations that
-still ended in one; whole exchanges sliding where rounds are not enough; the last
-resort and its order; that the instruction files never leave; one round's results
-kept to what the window has room for; `/compact` staying as it is; the tests.
+(`spec/DECISIONS.md` item 497). The benchmark is run again on the gnosh of the
+day, with Codex given its patch tool, and what its first runs found wrong with
+gnosh is mended (item 498). His: that both be fixed, and the rule the first
+follows, that gnosh does not compact. Claude's own: finding the four
+conversations that still ended in a summary; whole exchanges sliding where
+rounds are not enough; the last resort and its order; that the instruction files
+never leave; one round's results kept to what the window has room for;
+`/compact` staying as it is; which thinking goes back to the model, and to which
+servers; what a missed edit and a call of mem as a tool are told; the tests.
 
 ## Standing rules of his that shaped the build
 

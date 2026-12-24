@@ -45,3 +45,22 @@ func TestMemCodeSentElsewhereRunsInMem(t *testing.T) {
 		t.Errorf("a line with more than calls on mem was run in mem:\n%s", third)
 	}
 }
+
+// A model that calls mem's code as a tool is told how it is called:
+// gpt-oss-120b called mem.Todo so, was told the tools there are, and left mem
+// alone from then on.
+func TestMemCalledAsAToolIsToldHow(t *testing.T) {
+	w := newWorld(t,
+		reply(call("c1", "mem.Todo", map[string]any{"name": "fix-bugs"})),
+		reply(call("c2", "Memory", map[string]any{})),
+		says("Done."),
+	)
+	w.run("-y", "-p", "plan the release").wantCode(t, 0)
+	reqs := w.script.requests()
+	if len(reqs) != 3 {
+		t.Fatalf("the model was asked %d times, want 3", len(reqs))
+	}
+	has(t, "mem.Todo's answer", lastResult(t, reqs[1]), `There is no tool named "mem.Todo", so nothing ran.`,
+		`mem.Todo is written in code: call gnovm_run with name "mem" and the code, such as mem.Show().`)
+	hasNot(t, "another's", lastResult(t, reqs[2]), "written in code")
+}

@@ -336,8 +336,9 @@ func View(entries []Entry, opts ViewOptions) ([]core.Message, ViewInfo) {
 		msgs[0].Blocks[0].CutPoint = true
 	}
 	info.Messages = len(msgs)
-	for _, m := range msgs {
-		info.Tokens += c.est(m)
+	turn := core.TurnInProgress(msgs)
+	for i, m := range msgs {
+		info.Tokens += c.sent(m, i < turn)
 	}
 	info.OverBudget = opts.Budget > 0 && info.Tokens > opts.Budget
 	if opts.Trace {
@@ -588,6 +589,7 @@ type conv struct {
 
 	est     func(core.Message) int
 	tokens  []int          // per row, by est; -1 until asked for
+	over    int            // the rows before it are of turns that are over (rowTokens); -1 until asked for
 	removed []bool         // per row: a cut took it out of the view
 	notes   map[int][]note // per result row: the lines added to its answers
 	// said holds, for each reply of an answered exchange that called a
@@ -737,6 +739,7 @@ func newConv(entries []Entry, opts ViewOptions, info *ViewInfo) *conv {
 		}
 	}
 	c.tokens = make([]int, len(c.rows))
+	c.over = -1
 	for i := range c.tokens {
 		c.tokens[i] = -1
 	}
@@ -797,10 +800,26 @@ func (c *conv) present(r int) bool {
 	return r >= c.start && !c.removed[r]
 }
 
+// sent returns the estimated tokens of a message as it is sent: the thinking
+// of a turn that is over is not sent again (core.TurnInProgress).
+func (c *conv) sent(m core.Message, over bool) int {
+	thinks := func(b core.Block) bool { return b.Type == core.BlockThinking }
+	if over && slices.ContainsFunc(m.Blocks, thinks) {
+		m.Blocks = slices.DeleteFunc(slices.Clone(m.Blocks), thinks)
+	}
+	return c.est(m)
+}
+
 // rowTokens returns the estimated tokens of row r.
 func (c *conv) rowTokens(r int) int {
 	if c.tokens[r] < 0 {
-		c.tokens[r] = c.est(core.Message{Role: c.rows[r].role(), Blocks: c.rows[r].blocks})
+		if c.over < 0 {
+			c.over = len(c.rows)
+			for c.over > 0 && (c.rows[c.over-1].kind != rowAssistant || c.rows[c.over-1].calls > 0) {
+				c.over--
+			}
+		}
+		c.tokens[r] = c.sent(core.Message{Role: c.rows[r].role(), Blocks: c.rows[r].blocks}, r < c.over)
 	}
 	return c.tokens[r]
 }

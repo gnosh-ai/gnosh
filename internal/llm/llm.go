@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/core"
@@ -84,20 +85,23 @@ type Config struct {
 	// their query or password, so it sees no key.
 	Trace func(TraceRecord)
 
-	// HistoryThinking says what happens to the thinking blocks of earlier
-	// assistant messages when a conversation is sent back.
+	// HistoryThinking says which thinking a request sends the model back.
 	//
 	//	""      the type's default
-	//	"drop"  none are sent: the default for openai and llamacpp, whose
-	//	        models read their own old reasoning badly and whose chat
-	//	        templates mostly strip it anyway
-	//	"keep"  openai and llamacpp send each message's thinking back as
-	//	        reasoning_content; anthropic sends back every thinking
-	//	        block that carries a signature or an opaque payload, which
-	//	        is its default
+	//	"turn"  that of the turn in progress (core.TurnInProgress), as the
+	//	        chat templates of reasoning models expect: the default for
+	//	        openai (spec/DECISIONS.md item 498)
+	//	"drop"  none: the default for llamacpp, whose servers would read a
+	//	        turn again, without its thinking, once the next begins
+	//	"keep"  all there is. Anthropic is sent every thinking block that
+	//	        carries a signature or an opaque payload, its default; it
+	//	        knows no "turn"
 	//
-	// Anthropic thinking blocks without a signature came from another
-	// provider and are never sent to it.
+	// openai and llamacpp send it as reasoning_content, or as reasoning when
+	// the server's answers call it that. A server that refuses the field is
+	// sent the request again without, and none from then on. Anthropic
+	// thinking blocks without a signature came from another provider and
+	// are never sent to it.
 	HistoryThinking string
 
 	// ThinkTags says whether <think>…</think> written into the answer's
@@ -197,7 +201,7 @@ type provider struct {
 	newID   func() string
 	now     func() time.Time
 
-	keepThinking     bool   // send thinking blocks of earlier turns back
+	historyThinking  string // "turn", "drop" or "keep" (Config.HistoryThinking)
 	splitThinkTags   bool   // split <think>…</think> out of the text
 	promptCache      bool   // mark Anthropic cache breakpoints
 	cacheTTL         string // "" or "1h"
@@ -217,6 +221,12 @@ type provider struct {
 	// holding many images: from then on only the newest are sent whole
 	// (images.go).
 	fewImages sync.Map
+
+	// noThinking holds the models whose server refused the thinking of a
+	// request, and saysReasoning is whether the server calls thinking
+	// "reasoning" (thinking.go).
+	noThinking    sync.Map
+	saysReasoning atomic.Bool
 }
 
 // newProvider checks a Config and makes the provider it describes, with
@@ -309,15 +319,22 @@ func newProvider(cfg Config) (*provider, error) {
 		p.defaultMaxTokens = DefaultMaxTokens
 	}
 
-	switch cfg.HistoryThinking {
-	case "":
-		p.keepThinking = p.kind == TypeAnthropic
-	case "keep":
-		p.keepThinking = true
-	case "drop":
-		p.keepThinking = false
-	default:
-		return nil, bad("history thinking is %q; it must be \"keep\", \"drop\" or empty", cfg.HistoryThinking)
+	p.historyThinking = cfg.HistoryThinking
+	if p.historyThinking == "" {
+		switch p.kind {
+		case TypeAnthropic:
+			p.historyThinking = "keep"
+		case TypeOpenAI:
+			p.historyThinking = "turn"
+		default:
+			p.historyThinking = "drop"
+		}
+	}
+	switch h := p.historyThinking; {
+	case h == "turn" && p.kind == TypeAnthropic:
+		return nil, bad("history thinking is \"turn\", which is for the chat-completions types")
+	case h != "turn" && h != "keep" && h != "drop":
+		return nil, bad("history thinking is %q; it must be \"turn\", \"keep\", \"drop\" or empty", h)
 	}
 
 	if p.splitThinkTags, err = onOff(cfg.ThinkTags, p.kind == TypeLlamaCpp); err != nil {

@@ -186,6 +186,8 @@ func (p *provider) endedEarly(last []byte) *core.ProviderError {
 // images it may not have read (images.go). Without that, a picture a tool
 // read would fail every later request of the session in the same way,
 // since the conversation keeps it.
+// One that does not take the thinking in a request is sent it again without
+// (thinking.go).
 func (p *provider) open(ctx context.Context, w wire, req *core.Request) (*exchange, error) {
 	send := p.prepared(req)
 	for {
@@ -203,6 +205,9 @@ func (p *provider) open(ctx context.Context, w wire, req *core.Request) (*exchan
 		}
 		err = x.statusError()
 		x.close()
+		if p.afterThinkingError(send, err) {
+			continue
+		}
 		next, again := p.afterImageError(req, send, err)
 		if !again {
 			return nil, err

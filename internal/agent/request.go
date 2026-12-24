@@ -164,15 +164,19 @@ func (a *Agent) estBlocks(blocks []core.Block, thinking bool) int {
 }
 
 // estMessages guesses the tokens of messages, with the wiring's own guess
-// for a message when it gave one.
+// for a message when it gave one. The thinking that is sent back is that
+// of the turn in progress.
 func (a *Agent) estMessages(msgs []core.Message, thinking bool) int {
-	n := 0
-	for _, m := range msgs {
+	n, from := 0, len(msgs)
+	if thinking {
+		from = core.TurnInProgress(msgs)
+	}
+	for i, m := range msgs {
 		if f := a.opts.EstimateMessage; f != nil {
 			n += f(m)
 			continue
 		}
-		n += 4 + a.estBlocks(m.Blocks, thinking)
+		n += 4 + a.estBlocks(m.Blocks, i >= from)
 	}
 	return n
 }

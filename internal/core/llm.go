@@ -298,6 +298,13 @@ type ImageDropper interface {
 	LeavesOutImages(model string) bool
 }
 
+// ThinkingResender is a Provider that may send the model its own thinking back.
+type ThinkingResender interface {
+	// ResendsThinking reports whether the thinking of the turn in progress
+	// (TurnInProgress) goes back to model with each request.
+	ResendsThinking(model string) bool
+}
+
 // ThinkingSteer says how a model's thinking is steered, as its server can
 // tell from the chat template it runs the model with.
 type ThinkingSteer struct {

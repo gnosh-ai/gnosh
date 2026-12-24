@@ -257,6 +257,22 @@ func specView(entries []Entry, session string, plain bool) specResult {
 		}
 		return rows[r].blocks
 	}
+	// Section 10: the thinking of a turn that is over is not sent again, and
+	// not counted. The last of those rows is a reply that called no tool.
+	over := 0
+	for r := range rows {
+		if rows[r].kind == 'A' && !slices.ContainsFunc(rows[r].blocks, func(b core.Block) bool { return b.Type == core.BlockToolUse }) {
+			over = r + 1
+		}
+	}
+	counted := func(r int) (out []core.Block) {
+		for _, b := range now(r) {
+			if b.Type != core.BlockThinking || r >= over {
+				out = append(out, b)
+			}
+		}
+		return out
+	}
 	textOf := func(blocks []core.Block) (out []core.Block) {
 		for _, b := range blocks {
 			if b.Type == core.BlockText && strings.TrimSpace(b.Text) != "" {
@@ -319,7 +335,7 @@ func specView(entries []Entry, session string, plain bool) specResult {
 				// whole above: what it said stays, the rest is taken out.)
 				if text := textOf(now(r)); len(text) > 0 {
 					if had {
-						cut.tokens += EstimateTokens(core.Message{Role: core.RoleAssistant, Blocks: now(r)}) - EstimateTokens(core.Message{Role: core.RoleAssistant, Blocks: text})
+						cut.tokens += EstimateTokens(core.Message{Role: core.RoleAssistant, Blocks: counted(r)}) - EstimateTokens(core.Message{Role: core.RoleAssistant, Blocks: text})
 						said[r] = text
 						if row.ent != lastNew {
 							cut.messages++
@@ -336,7 +352,7 @@ func specView(entries []Entry, session string, plain bool) specResult {
 				if row.kind == 'A' {
 					role = core.RoleAssistant
 				}
-				cut.tokens += EstimateTokens(core.Message{Role: role, Blocks: now(r)})
+				cut.tokens += EstimateTokens(core.Message{Role: role, Blocks: counted(r)})
 				if row.ent != lastNew {
 					cut.messages++
 					lastNew = row.ent

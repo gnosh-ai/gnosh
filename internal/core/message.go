@@ -11,6 +11,7 @@ package core
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 )
 
@@ -133,6 +134,17 @@ func (m Message) ToolUses() []Block {
 		}
 	}
 	return out
+}
+
+// TurnInProgress returns where in msgs the turn begins that they end in: after
+// the last reply that called no tool, which ended the turn before it.
+func TurnInProgress(msgs []Message) int {
+	for i := len(msgs) - 1; i >= 0; i-- {
+		if m := &msgs[i]; m.Role == RoleAssistant && !slices.ContainsFunc(m.Blocks, func(b Block) bool { return b.Type == BlockToolUse }) {
+			return i + 1
+		}
+	}
+	return 0
 }
 
 // TextOf returns the text blocks of a block list joined together. It is

@@ -197,7 +197,7 @@ func (a *anthropic) blocks(in []core.Block) []obj {
 				out = append(out, obj{"type": "text", "text": b.Text})
 			}
 		case core.BlockThinking:
-			if !a.keepThinking {
+			if a.historyThinking == "drop" {
 				continue
 			}
 			switch {

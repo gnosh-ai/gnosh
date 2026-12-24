@@ -57,7 +57,7 @@ func missingText(o *Options, loc *location, text, old string, hadCRLF bool) *fai
 		what string
 	}{
 		{trimLineEnd, "only spaces or tabs at the ends of lines differ"},
-		{trimLineStart, "only the indentation differs"},
+		{trimLineStart, indentDiffers},
 		{squeezeSpace, "only the spacing differs"},
 		{plainPunctuation, "the file has typographic characters (curly quotes, long dashes or non-breaking spaces) where old_string has plain ones, or the other way round"},
 		{strings.ToLower, "only the letter case differs"},
@@ -69,8 +69,12 @@ func missingText(o *Options, loc *location, text, old string, hadCRLF bool) *fai
 			if oldLines[count-1] == "" && count > 1 {
 				count--
 			}
+			what := k.what
+			if what == indentDiffers {
+				what += indentNote(fileLines, oldLines, at)
+			}
 			return failf("%s The closest text is at %s, where %s. The file has:%s\nCopy the text exactly as it is in the file.",
-				head, lineRange(at, count), k.what, show(at, count))
+				head, lineRange(at, count), what, show(at, count))
 		}
 	}
 
@@ -88,6 +92,51 @@ func missingText(o *Options, loc *location, text, old string, hadCRLF bool) *fai
 		return failf("%s old_string holds a carriage return that is not part of a line break. %s matches the file's CRLF line breaks to a plain line break in old_string, so send plain ones.", head, o.EditName)
 	}
 	return plain
+}
+
+// indentDiffers says that two texts are the same but for what their lines
+// begin with.
+const indentDiffers = "only the indentation differs"
+
+// indentNote says how the first line of old that is indented otherwise than
+// the file's begins in each, old standing at line at of the file. (Read puts
+// a tab after a line's number, which a model may take for the line's own.)
+func indentNote(file, old []string, at int) string {
+	for i, line := range old {
+		if at+i > len(file) {
+			break
+		}
+		theirs := file[at+i-1]
+		a, b := trimLineStart(theirs), trimLineStart(line)
+		if b == "" || !strings.HasPrefix(a, b) {
+			continue
+		}
+		if has, sent := theirs[:len(theirs)-len(a)], line[:len(line)-len(b)]; has != sent {
+			return fmt.Sprintf(": line %d begins with %s, and old_string has %s there", at+i, spaces(has), spaces(sent))
+		}
+	}
+	return ""
+}
+
+// spaces says in words what a line begins with: "2 tabs and 1 space".
+func spaces(s string) string {
+	var parts []string
+	for s != "" {
+		n := len(s) - len(strings.TrimLeft(s, s[:1]))
+		what := "space"
+		if s[0] == '\t' {
+			what = "tab"
+		}
+		if n > 1 {
+			what += "s"
+		}
+		parts = append(parts, fmt.Sprintf("%d %s", n, what))
+		s = s[n:]
+	}
+	if len(parts) == 0 {
+		return "no indentation"
+	}
+	return strings.Join(parts, " and ")
 }
 
 // lineRange writes "line 12" or "lines 12-14".

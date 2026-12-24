@@ -82,9 +82,9 @@ type Model struct {
 	// takes one, give it a budget.
 	Thinks bool
 
-	// ResendsThinking says the provider sends the thinking of earlier
-	// replies back to the model, so that the loop counts it when it
-	// estimates how long a request is.
+	// ResendsThinking says the provider sends the model the thinking of the
+	// turn in progress back (core.ThinkingResender), so that the loop counts
+	// it when it estimates how long a request is.
 	ResendsThinking bool
 
 	// CacheReuse says the model's server is llama.cpp's and moves what a

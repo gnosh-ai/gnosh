@@ -219,7 +219,13 @@ func TestEditTextNotFound(t *testing.T) {
 			"indentation",
 			"func f() {\n\tif x {\n\t\treturn 1\n\t}\n}\n",
 			"    if x {\n        return 1\n    }",
-			[]string{"was not found", "nothing was changed", "The closest text is at lines 2-4", "only the indentation differs", "2\t\tif x {\n3\t\t\treturn 1\n4\t\t}\n", "Copy the text exactly"},
+			[]string{"was not found", "nothing was changed", "The closest text is at lines 2-4", "only the indentation differs: line 2 begins with 1 tab, and old_string has 4 spaces there", "2\t\tif x {\n3\t\t\treturn 1\n4\t\t}\n", "Copy the text exactly"},
+		},
+		{
+			"the tab after Read's line number, taken for the line's own",
+			"func f() {\n\ts.onHand -= qty\n}\n",
+			"\t\t s.onHand -= qty",
+			[]string{"The closest text is at line 2, where only the indentation differs: line 2 begins with 1 tab, and old_string has 2 tabs and 1 space there."},
 		},
 		{
 			"spaces at the ends of lines",

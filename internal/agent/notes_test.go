@@ -699,3 +699,42 @@ func TestCleanResultCoversWhatTheLoopAnswers(t *testing.T) {
 		t.Errorf("results that went through the filter: %v", cleaned)
 	}
 }
+
+// The thinking of the turn in progress goes back to the model, where its
+// provider sends it, and is counted; that of a turn that is over is not.
+func TestEstimateCountsTheThinkingThatIsSent(t *testing.T) {
+	think := core.Block{Type: core.BlockThinking, Text: strings.Repeat("hm ", 1000)}
+	call := func(id string) core.Message {
+		return core.Message{Role: core.RoleAssistant, Blocks: []core.Block{think, core.ToolUse(id, "Read", nil)}}
+	}
+	result := func(id string) core.Message {
+		return core.Message{Role: core.RoleUser, Blocks: []core.Block{core.ToolResultBlock(id, core.TextResult("ok"))}}
+	}
+	done := core.Message{Role: core.RoleAssistant, Blocks: []core.Block{think, core.Text("done")}}
+	first := []core.Message{core.UserText("one"), call("a"), result("a"), done, core.UserText("two")}
+	second := append(slices.Clone(first), call("b"), result("b"), call("c"), result("c"))
+	r := newRig(t, nil)
+	one := r.a.est(think.Text)
+	for _, tt := range []struct {
+		name   string
+		msgs   []core.Message
+		counts int
+	}{{"a turn begins", first, 0}, {"two steps into it", second, 2}} {
+		if got := r.a.estMessages(tt.msgs, true) - r.a.estMessages(tt.msgs, false); got != tt.counts*one {
+			t.Errorf("%s: %d tokens of thinking are counted, want %d", tt.name, got, tt.counts*one)
+		}
+	}
+}
+
+// The wiring may say what a call to a tool that does not exist was meant for.
+func TestUnknownToolSaysWhatWasMeant(t *testing.T) {
+	r := newRig(t, func(o *Options) {
+		o.UnknownTool = func(name string) string { return " " + name + " is code." }
+	})
+	r.model.push(use(tc("m", "mem.Show", `{}`)), say("ok"))
+	r.run("go")
+	got, _ := toolResults(r.model.requests()[1])
+	if want := `There is no tool named "mem.Show", so nothing ran. The tools you have are: none. mem.Show is code.`; got["m"] != want {
+		t.Errorf("the call was answered %q, want %q", got["m"], want)
+	}
+}

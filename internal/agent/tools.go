@@ -127,7 +127,11 @@ func (a *Agent) runTools(ctx context.Context, t *turn, rep *reply) roundOutcome 
 			if len(names) > 0 {
 				list = sortedNames(names)
 			}
-			c.res = core.ErrorResult(fmt.Sprintf(a.texts.UnknownTool, u.Name, list))
+			says := fmt.Sprintf(a.texts.UnknownTool, u.Name, list)
+			if a.opts.UnknownTool != nil {
+				says += a.opts.UnknownTool(u.Name)
+			}
+			c.res = core.ErrorResult(says)
 			// (The screen says the first sentence alone: the list of the
 			// tools is the model's.)
 			c.res.Meta = map[string]any{"unknownTool": true}

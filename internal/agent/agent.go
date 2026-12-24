@@ -169,6 +169,9 @@ type Options struct {
 	// that call, and its result starts with note, in gnosh's marker, which
 	// tells the model what was done and what to call next time.
 	Reroute func(call core.ToolCall) (to core.ToolCall, note string, ok bool)
+	// UnknownTool, when not nil, is what to add to the answer to a call of a
+	// tool that does not exist, for a name that says what was meant.
+	UnknownTool func(name string) string
 	// Outgoing, when not nil, is given every request just before it is
 	// sent, main, summary and side alike, with the name of the provider it
 	// goes to. It may change the request, which is the loop's own copy.

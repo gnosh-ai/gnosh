@@ -466,6 +466,17 @@ const gnoRunTool = "gnovm_run"
 // gnoCall finds a call on mem written as Gno: mem.Show(), mem.Todo(...).
 var gnoCall = regexp.MustCompile(`\bmem\.[A-Z][A-Za-z0-9_]*\(`)
 
+// unknownTool is what the loop adds to its answer when the model calls a
+// tool named like a call on mem: how that call is made. gpt-oss-120b called
+// a tool "mem.Todo" in its first runs of the benchmark of 2026-12-23, was
+// told the tools there are, and left mem alone from then on.
+func (l *live) unknownTool(name string) string {
+	if name != "mem" && !strings.HasPrefix(name, "mem.") || !slices.Contains(l.toolNames(), gnoRunTool) {
+		return ""
+	}
+	return fmt.Sprintf(" %s is written in code: call %s with name \"mem\" and the code, such as mem.Show().", name, gnoRunTool)
+}
+
 // rerouteGno is the loop's Reroute: a shell command that is nothing but
 // calls on mem, written as Gno (mem.Show(), mem.Todo("x").Push()), runs in
 // mem by gnovm_run in its place. Refused with a note, it taught a small
