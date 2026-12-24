@@ -274,6 +274,10 @@
 // directories only). type keeps one kind of file from the table in
 // filetypes.go.
 //
+// A search of a directory that finds nothing names the entries it passed
+// over for nothing but the dot their names start with, the nearest five:
+// what was looked for may be in one of them.
+//
 // The three modes: files_with_matches lists the files that have a match;
 // count lists each such file with its number of matching lines (of
 // matches, with multiline) and then the total over all files, which

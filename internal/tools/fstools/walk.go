@@ -36,6 +36,10 @@ type walkJob struct {
 	// rules would pass over: true visits the file, or enters the
 	// directory, all the same (a name the search spells out).
 	over func(rel string, isDir bool) bool
+	// dotted, when not nil, is told of an entry passed over for nothing but
+	// the dot its name starts with. It is called from several goroutines at
+	// once.
+	dotted func(rel string, isDir bool)
 	// visit is called for every file found: regular files and symbolic
 	// links, nothing else. It is called from several goroutines at once.
 	visit func(f walkedFile)
@@ -233,10 +237,13 @@ func (w *walker) list(task walkTask, root bool) ([]walkTask, error) {
 		if task.rel != "" {
 			rel = task.rel + "/" + name
 		}
-		if (!w.job.hidden && strings.HasPrefix(name, ".")) || (rules != nil && rules.Ignored(name, isDir)) {
-			if w.job.over == nil || !w.job.over(rel, isDir) {
-				continue
+		dotted := !w.job.hidden && strings.HasPrefix(name, ".")
+		ignored := rules != nil && rules.Ignored(name, isDir)
+		if (dotted || ignored) && (w.job.over == nil || !w.job.over(rel, isDir)) {
+			if dotted && !ignored && w.job.dotted != nil {
+				w.job.dotted(rel, isDir)
 			}
+			continue
 		}
 		path := filepath.Join(task.dir, name)
 		if isDir {

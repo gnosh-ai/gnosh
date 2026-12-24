@@ -235,6 +235,10 @@ And the reverse, **what the agent read and no longer holds**:
   for `func (s *service)` found nothing because the parentheses were groups,
   and the model moved on as if the method did not exist. The hint names
   literal matching.
+- **An empty result names what it passed over** for a leading dot, the nearest
+  five (`.github/`, `.gitignore`). Six renames on the bench ended with the old
+  name in `.github/workflows/ci.yml`: the last search had said "No matches
+  found" (501).
 - A search is **bounded by its timeout**, and a search cut short says so. A
   search that could not read some file still returns what it found.
 - Glob: an absolute pattern searches where it points; newest files first; a
