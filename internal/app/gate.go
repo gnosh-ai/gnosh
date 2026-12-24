@@ -219,6 +219,12 @@ func (g *gate) Check(ctx context.Context, req agent.GateRequest) (dec agent.Deci
 		// call must not have.
 		d.Suggestions = nil
 	}
+	if cannot != nil && d.Unnamed {
+		// What is wrong is the call's arguments, and they name no file or
+		// command that saying so could give away: the model reads it, with
+		// a person there or not (DECISIONS 499).
+		return agent.Decision{Allow: true}, nil
+	}
 	switch d.Behavior {
 	case permission.Allow:
 		if !confirm {

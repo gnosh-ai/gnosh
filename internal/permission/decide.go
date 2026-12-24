@@ -39,6 +39,10 @@ type Decision struct {
 	// Mode is the mode the decision was made in.
 	Mode Mode
 
+	// Unnamed says the call names no file or command, so that nothing was
+	// judged but its tool: a wrong name for an argument, or none given.
+	Unnamed bool
+
 	// hookAllow says a PreToolUse hook's approval would let the call run.
 	hookAllow bool
 }
@@ -142,6 +146,8 @@ type request struct {
 	remote string
 	// problem is set when the call cannot be judged at all.
 	problem string
+	// unnamed says that is because it names no file or command.
+	unnamed bool
 }
 
 // Decide judges one tool call. tool is the tool's name, call is the
@@ -782,7 +788,7 @@ func (e *Engine) decideSteps(canon string, call core.ToolCall, action core.Actio
 			Reason: "The ask rule " + c.Rule.String() + " from " + c.layer.Name + " wants a person to decide."}
 	}
 	if req.problem != "" {
-		return Decision{Behavior: Ask, Stage: StageSafety, Reason: req.problem}
+		return Decision{Behavior: Ask, Stage: StageSafety, Reason: req.problem, Unnamed: req.unnamed}
 	}
 
 	// 3. Checks no allow rule passes.
@@ -874,19 +880,22 @@ func (e *Engine) newRequest(canon string, call core.ToolCall, action core.Action
 		req.view = e.viewBash(cmd)
 		e.shellPaths(req)
 		if req.view.sc.ok && len(req.view.sc.cmds) == 0 && len(req.view.sc.arith) == 0 && req.problem == "" {
-			req.problem = canon + " was given no command, so there is nothing to judge it by."
+			req.problem, req.unnamed = canon+" was given no command, so there is nothing to judge it by.", cmd == ""
 		}
 	case classFileRead, classFileEdit:
 		paths := action.Paths
 		if len(paths) == 0 {
 			if p := str(req.info.primary); p != "" {
+				if p[0] != '/' && p[0] != '~' && e.cur != "" {
+					p = path.Join(e.cur, p) // as the tool takes it
+				}
 				paths = []string{p}
 			} else if canon == toolGrep || canon == toolGlob {
 				paths = []string{e.cur}
 			}
 		}
 		if len(paths) == 0 {
-			req.problem = canon + " names no file, so there is nothing to judge it by."
+			req.problem, req.unnamed = canon+" names no file, so there is nothing to judge it by.", true
 		}
 		for _, p := range paths {
 			if !strings.HasPrefix(p, "/") {

@@ -188,6 +188,51 @@ func TestGateJudgesACallThatCannotRun(t *testing.T) {
 	}
 }
 
+// A call whose arguments are wrong, so that it names no file or command, is
+// told what is wrong with them in a run nobody attends, not that a person
+// must approve it (DECISIONS 499). What it would have needed approval for
+// still needs it once the arguments are right, and a rule against the tool
+// is read first.
+func TestAWrongArgumentIsNotAQuestionOfApproval(t *testing.T) {
+	const wrong = `Write takes no argument called "path". Its arguments are: file_path, content.`
+	script := []apptest.Reply{
+		{Calls: []apptest.Call{{ID: "c1", Name: "Write", Args: `{"path":"new.txt","content":"x\n"}`}}},
+		{Calls: []apptest.Call{{ID: "c2", Name: "Write", Args: `{"file_path":"new.txt","content":"x\n"}`}}},
+		{Calls: []apptest.Call{{ID: "c3", Name: "Bash", Args: `{"cmd":"ls"}`}}},
+		{Calls: []apptest.Call{{ID: "c4", Name: "Read", Args: `{"path":"new.txt"}`}}},
+		{Calls: []apptest.Call{{ID: "c5", Name: "Grep", Args: `{"pattern":"x","path":".","i":true}`}}},
+		{Text: "Over."},
+	}
+	for _, tc := range []struct {
+		name  string
+		args  []string
+		made  bool
+		write string
+	}{
+		{"permissions skipped", []string{"-y", "-p", "make it"}, true, wrong},
+		{"nobody to ask", []string{"-p", "make it"}, false, wrong},
+		{"what would ask is refused", []string{"-p", "--permission-mode", "dontAsk", "make it"}, false, wrong},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := apptest.NewWorld(t, script...)
+			run(t, w, tc.args...).wantCode(t, 0)
+			if got := toolResult(t, w, 1, "c1"); !strings.Contains(got, tc.write) || strings.Contains(got, "approval") {
+				t.Errorf("a wrong argument's answer is %q", got)
+			}
+			if w.Exists("new.txt") != tc.made {
+				t.Errorf("new.txt is there: %v, want %v", !tc.made, tc.made)
+			}
+			has(t, "Bash's answer", toolResult(t, w, 3, "c3"), "command is missing: give the shell command to run")
+			has(t, "Read's answer", toolResult(t, w, 4, "c4"), `Read takes no argument called "path"`)
+			has(t, "Grep's answer, its path a relative one", toolResult(t, w, 5, "c5"), `Grep takes no argument called "i"`)
+		})
+	}
+	w := apptest.NewWorld(t, script[0], apptest.Reply{Text: "Over."})
+	w.Deny("Write")
+	run(t, w, "-y", "-p", "make it").wantCode(t, 0)
+	hasNot(t, "what a refused tool's call is told", toolResult(t, w, 1, "c1"), "takes no argument")
+}
+
 // At the terminal: "don't ask again" writes the rule where the config
 // says approvals are kept, and the same call is not asked about again; a
 // bare no stops the turn, and the model is not sent the refusal.

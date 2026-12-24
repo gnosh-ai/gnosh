@@ -108,6 +108,43 @@ func findAll(text, old string) []int {
 	}
 }
 
+// withoutReadsTab takes off every line of old and repl the tab that Read puts
+// after a line's number, which some models copy as the first of the line's
+// own (all 38 of the edits Gemma 4 31B missed by their indentation in the
+// benchmark of 2026-12-23, most of them sent again just the same). It does so
+// only where that is plain: every line with text begins with a tab, the first
+// of each with the same white space, and what is left of old is in text once,
+// from the start of a line. at is where.
+func withoutReadsTab(text, old, repl string) (o, r string, at int, ok bool) {
+	shift := func(s string) (out, first string, ok bool) {
+		lines := strings.Split(s, "\n")
+		for i, line := range lines {
+			rest := strings.TrimLeft(line, " \t")
+			if rest != "" && line[0] != '\t' {
+				return "", "", false
+			}
+			if rest != "" && first == "" {
+				first = line[:len(line)-len(rest)]
+			}
+			lines[i] = strings.TrimPrefix(line, "\t")
+		}
+		return strings.Join(lines, "\n"), first, true
+	}
+	o, was, ok := shift(old)
+	if !ok || was == "" {
+		return "", "", 0, false
+	}
+	r, is, ok := shift(repl)
+	if !ok || is != "" && is != was {
+		return "", "", 0, false
+	}
+	places := findAll(text, o)
+	if len(places) != 1 || places[0] > 0 && text[places[0]-1] != '\n' {
+		return "", "", 0, false
+	}
+	return o, r, places[0], true
+}
+
 // substitute puts repl in the place of old at each of the given offsets
 // of the view's text and returns the result as bytes of the original:
 // every byte outside the replaced stretches is the original's own, and a
@@ -233,6 +270,11 @@ func (t *editTool) plan(call core.ToolCall, env *core.ToolEnv) (*change, *failur
 	newLF := strings.ReplaceAll(repl, "\r\n", "\n")
 
 	starts := findAll(view.text, oldLF)
+	if len(starts) == 0 && !c.stale && !all {
+		if o, r, at, ok := withoutReadsTab(view.text, oldLF, newLF); ok {
+			oldLF, newLF, starts, c.readsTab = o, r, []int{at}, true
+		}
+	}
 	if len(starts) == 0 {
 		if c.stale {
 			return c, staleFailure(o, &loc)
@@ -406,6 +448,9 @@ func (t *editTool) Run(ctx context.Context, call core.ToolCall, env *core.ToolEn
 		text.WriteString(snippet)
 	} else {
 		text.WriteString(".")
+	}
+	if c.readsTab {
+		text.WriteString(fmt.Sprintf(" Every line of old_string and new_string began with one tab too many, the one %s puts after a line's number: it was left out.", o.ReadName))
 	}
 	if c.stale {
 		text.WriteString(" " + c.loc.abs + " had changed on disk since this session last read it: the edit went where old_string matches it as it is now, and the rest of the file holds changes this session has not seen. Read it again before an edit that depends on what is around it.")

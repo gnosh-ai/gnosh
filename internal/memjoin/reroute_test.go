@@ -53,14 +53,16 @@ func TestMemCalledAsAToolIsToldHow(t *testing.T) {
 	w := newWorld(t,
 		reply(call("c1", "mem.Todo", map[string]any{"name": "fix-bugs"})),
 		reply(call("c2", "Memory", map[string]any{})),
+		reply(call("c3", "mem_Todo", map[string]any{})),
 		says("Done."),
 	)
 	w.run("-y", "-p", "plan the release").wantCode(t, 0)
 	reqs := w.script.requests()
-	if len(reqs) != 3 {
-		t.Fatalf("the model was asked %d times, want 3", len(reqs))
+	if len(reqs) != 4 {
+		t.Fatalf("the model was asked %d times, want 4", len(reqs))
 	}
 	has(t, "mem.Todo's answer", lastResult(t, reqs[1]), `There is no tool named "mem.Todo", so nothing ran.`,
 		`mem.Todo is written in code: call gnovm_run with name "mem" and the code, such as mem.Show().`)
 	hasNot(t, "another's", lastResult(t, reqs[2]), "written in code")
+	has(t, "mem_Todo's answer", lastResult(t, reqs[3]), "mem_Todo is written in code")
 }

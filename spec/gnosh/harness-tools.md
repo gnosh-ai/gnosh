@@ -198,6 +198,11 @@ And the reverse, **what the agent read and no longer holds**:
   text matches the file as it is now **exactly and only once**; the model is
   told the file holds changes it has not seen, and the file is then treated
   as unread. Any looser match is refused, with word to read the file again.
+- **The tab Read puts after a line's number is left out** where a model copied
+  it in front of every line of `old_string` and `new_string`, and the answer
+  says so. Any other difference of indentation misses, and the answer says
+  what the line begins with in the file and in `old_string` (DECISIONS 498,
+  499).
 - A refused edit says **why** and what to do: the file changed since it was
   read, what may have changed it, read it again.
 - A write to a file that was never read says so. (It used to say the file

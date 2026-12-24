@@ -12722,3 +12722,38 @@ or kept with the reason said (27).
     within a turn; the size of a request, of a view and of a slide's cut; a
     turn and the next, end to end, on both types; mem called as a tool; the
     edit.
+
+499. **A call with a wrong argument is told so in a run nobody attends, and an
+    edit leaves out Read's own tab.** Found the same night as 498, by reading
+    every error gnosh's tools gave the models in the benchmark's first pass
+    (`bench/README.md`). The rulings:
+    - *A call that names no file or command is told what is wrong with its
+      arguments,* with a person there or not. The gate judges first, and had
+      nothing to judge: a `Write` with `path` for `file_path` was answered "it
+      needs a person's approval, and nobody is here to give it", with
+      permissions skipped too. gpt-oss-120b was told so 35 times in 8 of 26
+      runs; in one it asked for permission and stopped, nothing written. Saying
+      what is wrong gives nothing away, since only the arguments were looked
+      at. A rule against the tool still speaks first, and the right call still
+      needs what it needs.
+    - *A relative path in a call whose arguments are wrong is taken from the
+      working directory,* as the tools take it, and no longer one that cannot
+      be judged.
+    - *Edit leaves out the tab Read puts after a line's number* where a model
+      copied it in front of every line, and says so. All 38 of Gemma 4 31B's
+      edits that missed by their indentation were that, most of them sent again
+      unchanged. It does so only where that is plain: every line with text in
+      both strings begins with a tab, the first of each with the same white
+      space, and what is left of `old_string` is in the file once, from the
+      start of a line.
+    - *A tool called `mem_Todo` is answered as `mem.Todo` is* (498).
+
+    Weighed against: `path` taken for `file_path` (a second name for one
+    argument, which every permission rule and hook would have to know); another
+    mark than a tab after Read's numbers (it is Claude Code's form, which
+    models know); any difference of indentation forgiven (where indentation
+    has a meaning, that is a guess). Tests: a wrong argument of Write, Bash,
+    Read and Grep in a run with permissions skipped, one with nobody to ask and
+    one that refuses what would ask, the right call after it, and a rule
+    against the tool; a relative path judged by where it leads; four edits with
+    the tab left out, and six that miss as before.

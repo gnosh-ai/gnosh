@@ -593,11 +593,20 @@ func TestOtherToolsAndPaths(t *testing.T) {
 	}
 
 	// A file tool with nothing to judge it by asks.
-	if d := e.Decide("Read", coreCall("Read"), core.Action{Kind: core.ActionRead}); d.Behavior != Ask {
+	if d := e.Decide("Read", coreCall("Read"), core.Action{Kind: core.ActionRead}); d.Behavior != Ask || !d.Unnamed {
 		t.Errorf("Read with no path: %+v", d)
 	}
-	if d := e.Decide("Read", coreCall("Read", "file_path", "relative/x"), core.Action{Kind: core.ActionRead}); d.Behavior != Ask {
+	if d := e.Decide("Bash", coreCall("Bash", "cmd", "ls"), core.Action{}); d.Behavior != Ask || !d.Unnamed {
+		t.Errorf("Bash with no command: %+v", d)
+	}
+	// One that names a file from the working directory is judged by it.
+	if d := e.Decide("Read", coreCall("Read", "file_path", "relative/x"), core.Action{Kind: core.ActionRead}); d.Behavior != Allow {
 		t.Errorf("Read with a relative path: %+v", d)
+	}
+	for _, p := range []string{"../elsewhere/x", "~/x"} {
+		if d := e.Decide("Read", coreCall("Read", "file_path", p), core.Action{Kind: core.ActionRead}); d.Behavior != Ask || d.Unnamed {
+			t.Errorf("Read of %s: %+v", p, d)
+		}
 	}
 	if d := e.Decide("Grep", coreCall("Grep", "pattern", "x"), core.Action{Kind: core.ActionRead}); d.Behavior != Allow {
 		t.Errorf("Grep with no path searches the working directory: %+v", d)

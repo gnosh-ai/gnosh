@@ -471,7 +471,7 @@ var gnoCall = regexp.MustCompile(`\bmem\.[A-Z][A-Za-z0-9_]*\(`)
 // a tool "mem.Todo" in its first runs of the benchmark of 2026-12-23, was
 // told the tools there are, and left mem alone from then on.
 func (l *live) unknownTool(name string) string {
-	if name != "mem" && !strings.HasPrefix(name, "mem.") || !slices.Contains(l.toolNames(), gnoRunTool) {
+	if name != "mem" && !strings.HasPrefix(name, "mem.") && !strings.HasPrefix(name, "mem_") || !slices.Contains(l.toolNames(), gnoRunTool) {
 		return ""
 	}
 	return fmt.Sprintf(" %s is written in code: call %s with name \"mem\" and the code, such as mem.Show().", name, gnoRunTool)

@@ -51,6 +51,9 @@ type change struct {
 	// read it: the edit goes where old_string matches the file as it is
 	// now, as Claude Code lets it (edit.go).
 	stale bool
+	// readsTab says every line of the call's strings began with the tab
+	// Read puts after a line's number, which was taken off (edit.go).
+	readsTab bool
 }
 
 // action is the change as a permission check sees it.

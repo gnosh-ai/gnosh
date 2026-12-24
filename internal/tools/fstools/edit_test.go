@@ -207,6 +207,51 @@ func TestEditOfAFileChangedBehindItsBack(t *testing.T) {
 	f.ok(f.edit, in{"file_path": q, "old_string": "line 25\n", "new_string": "y\n"})
 }
 
+// The tab Read puts after a line's number, copied in front of every line of
+// both strings, is left out, and the reply says so. Where that is not plain
+// the edit misses, as it did.
+func TestEditLeavesOutReadsTab(t *testing.T) {
+	const src = "func f() {\n\tif x {\n\t\treturn 1\n\t}\n\n\treturn 1\n}\nvar a = 1\n"
+	for _, tc := range []struct{ name, old, repl, want string }{
+		{"one line", "\t\tif x {", "\t\tif y {", "func f() {\n\tif y {\n\t\treturn 1\n\t}\n\n\treturn 1\n}\nvar a = 1\n"},
+		{"several, one of them blank", "\t\t}\n\n\t\treturn 1\n\t}\n", "\t\t}\n\n\t\t// Two.\n\t\treturn 2\n\t}\n", "func f() {\n\tif x {\n\t\treturn 1\n\t}\n\n\t// Two.\n\treturn 2\n}\nvar a = 1\n"},
+		{"a line that is not indented", "\tvar a = 1", "\tvar a = 2", "func f() {\n\tif x {\n\t\treturn 1\n\t}\n\n\treturn 1\n}\nvar a = 2\n"},
+		{"taken out", "\t\t\treturn 1\n\t\t}\n\n", "", "func f() {\n\tif x {\n\treturn 1\n}\nvar a = 1\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t, Options{})
+			p := f.file("a.go", src)
+			f.ok(f.read, in{"file_path": p})
+			res := f.ok(f.edit, in{"file_path": p, "old_string": tc.old, "new_string": tc.repl})
+			if got := f.content(p); got != tc.want {
+				t.Errorf("the file is\n%q, want\n%q", got, tc.want)
+			}
+			if !strings.Contains(res, "began with one tab too many, the one Read puts after a line's number") {
+				t.Errorf("the reply does not say what was left out: %s", res)
+			}
+		})
+	}
+	for _, tc := range []struct {
+		name, old, repl string
+		all             bool
+	}{
+		{"the new text is indented as the file is", "\t\tif x {", "\tif y {", false},
+		{"a line of the new text without the tab", "\t\tif x {", "\t\tif y {\n// Why.", false},
+		{"a line of the old text without the tab", "func f() {\n\t\tif x {", "func f() {\n\t\tif y {", false},
+		{"in two places", "\t\treturn 1\n", "\t\treturn 2\n", false},
+		{"every place asked for", "\t\tif x {", "\t\tif y {", true},
+		{"not at the start of a line", "\ta = 1", "\ta = 2", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t, Options{})
+			// (With the tab of "in two places" taken off, both returns match.)
+			p := f.file("a.go", strings.Replace(src, "\t\treturn 1", "\treturn 1", 1))
+			f.ok(f.read, in{"file_path": p})
+			f.fails(f.edit, in{"file_path": p, "old_string": tc.old, "new_string": tc.repl, "replace_all": tc.all}, "was not found")
+		})
+	}
+}
+
 func TestEditTextNotFound(t *testing.T) {
 	curly := "say “hello” to the ‘world’ — now\n"
 	tests := []struct {
