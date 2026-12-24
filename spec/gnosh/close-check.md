@@ -263,8 +263,9 @@ prompt's own [F]:
     test in that package passes";
   - a finding shows through the tool output it came from, or a thought kept
     on the todo;
-  - an answer, explanation, decision or review the todo asks for holds when
-    the agent gave it in the todo;
+  - an answer, explanation or decision the todo asks for holds when the
+    agent gave it in the todo (a review of changes is no such thing: it
+    holds by what the todo shows of the look, item 504);
   - "nothing needed doing" holds when a tool's output shows that;
   - the user's own word that it is done, or to be closed, counts;
   - a sub-agent's report counts as a tool's output.

@@ -13137,6 +13137,14 @@ or kept with the reason said (27).
       entered, so the words come just before the act. Its changes and what it
       added, not the folder's: a person's work that is not committed yet
       stands in the same diff. It stays last, and so says to test again.
+    - *A review of changes does not hold by the agent's word.* The check of
+      a close took "a review the todo asks for" as holding "when the agent
+      gave it in the todo", so a review that only said it had reread the
+      files passed. Those words are out of that line: a review holds as any
+      work does, by what the todo shows. An opinion the person asked for is
+      still an answer. Tried on the small hosted model with twelve invented
+      closes three times each: the review in words alone passed 3 times of 3
+      before and never after, and no other verdict changed for the worse.
     - *A sub-agent sent to do work* is told the line on bugs too.
     - *`/review` and `/simplify` see new files.* They named `git diff` from
       where the branch left, which shows no file git does not track yet: a

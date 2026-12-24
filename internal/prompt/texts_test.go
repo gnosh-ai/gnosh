@@ -201,7 +201,9 @@ var budgets = map[string]int{
 	textSummaryFrom: 215,
 	// (Both grew by the line that an indented "the user:" is never the
 	// user's word: the side-request review of 2026-11-19.)
-	textCloseReview: 707,
+	// (And shrank by 2 when a review of changes stopped holding by the agent's
+	// word alone: item 504.)
+	textCloseReview: 705,
 	textGoalJudge:   478,
 	// (The check of the person's open messages, one request for all that a
 	// turn touched, on the side requests' own slot: four verdicts where the

@@ -4,7 +4,7 @@ The close holds when the result says what came of this todo, and what happened i
 - A file the result says changed was changed in the todo by an edit, a write or a command, or a tool's output in the todo shows its new content. When the change was made before what you are shown, a read of the file, a diff or a passing test in the todo that shows the new content is enough.
 - A command, test or check the result says was run, and what it printed, shows as that call and its output in the todo. A test run that prints ok, cached or not, shows that every test in that package passes.
 - A finding shows through the tool output it came from, in the todo, or in a thought kept on the todo.
-- An answer, an explanation, a decision or a review the todo asks for holds when the agent gave it in the todo.
+- An answer, an explanation or a decision the todo asks for holds when the agent gave it in the todo.
 - A result that says nothing needed doing holds when a tool's output in the todo shows that.
 - The user's own word that it is done, or that it is to be closed, counts.
 - A sub-agent's report counts as a tool's output.
