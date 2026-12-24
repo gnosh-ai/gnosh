@@ -107,6 +107,10 @@ type Options struct {
 	// tokens, it reads to the server again by itself; zero means 20000.
 	RereadLook  time.Duration
 	RereadLeast int
+	// SlotLook is how long a sub-agent's look at the model server's slots
+	// may take before its request goes on without it (subslot.go); zero
+	// means ten seconds.
+	SlotLook time.Duration
 	// SlotSaveAfter is how long a session rests before its model server
 	// is asked to write the conversation's slot to its disk (slotfile.go);
 	// zero means five minutes.

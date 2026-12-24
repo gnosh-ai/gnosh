@@ -37,7 +37,9 @@ import (
 // requests' (sideExtraBody), nor one at work, which may hold a request of
 // the session's own: a server holds a request that names a slot at work
 // until the slot is free, and then puts it there. It names the slot it
-// named before, while that one is at rest and still holds its work; else
+// named before, while that one is at rest and still holds its work, or is
+// at work on its own last request, which broke off unanswered a moment ago
+// (the server goes on with that for a while, as slotname.go says); else
 // one at rest: one no other sub-agent of the session holds, where the
 // server has enough; an empty one; one where a sub-agent that has ended
 // was; the one that holds least. Only when none is at rest does it name
@@ -48,16 +50,29 @@ import (
 //
 // A server does not say whose conversation a slot holds, only how many
 // tokens. The conversation's is the one slot at rest whose count is about
-// the conversation's (core.Near), not counting a slot a sub-agent of the
-// session named, which only may hold it. With two such slots or none,
-// every one of them may hold it, and so may the slots the session last
-// knew it in (serverload.go, reread.go).
+// the conversation's (core.Near), not counting the slots the session's
+// sub-agents named, nor the sub-agent's own while its count is about the
+// sub-agent's and the session did not last see its conversation there.
+// With the conversation's slot found, the sub-agents' slots of about its
+// size hold their own work. With two such slots or none, every one of
+// them may hold it, the sub-agents' too, and so may the slots the session
+// last knew it in (serverload.go, reread.go).
 
 // subSlotLook is how long a sub-agent's look at the server's slots may
-// take. A llama.cpp server of build b13494 answers it while it computes
-// (it serves SLOT_GET while it yields to its queue), in milliseconds; an
-// older one between two chunks of a prompt it reads.
+// take before its request goes on without it (Options.SlotLook). A
+// llama.cpp server of build b13494 answers it while it computes (it serves
+// SLOT_GET while it yields to its queue), in milliseconds; an older one
+// between two chunks of a prompt it reads; and none while it writes a slot
+// to its disk or reads one back.
 const subSlotLook = 10 * time.Second
+
+// slotLook is subSlotLook, or what the program was given.
+func (l *live) slotLook() time.Duration {
+	if d := l.p.o.SlotLook; d > 0 {
+		return d
+	}
+	return subSlotLook
+}
 
 // subSlots is what the session keeps of the slots its sub-agents' requests
 // name. It is guarded by its lock.
@@ -74,11 +89,16 @@ type subSlots struct {
 	of map[string]subSlot
 }
 
-// subSlot is the slot a sub-agent's last request named, or -1 for none,
-// and whether the sub-agent has ended.
+// subSlot is the slot a sub-agent's last request named, or -1 for none;
+// when, and how many tokens the server had counted of the sub-agent's
+// conversation then (agent.Holds): a request that was answered changes
+// that count, one that broke off does not. done says the sub-agent has
+// ended.
 type subSlot struct {
-	slot int
-	done bool
+	slot  int
+	at    time.Time
+	holds int
+	done  bool
 }
 
 // on makes the slots kept those of server.
@@ -145,41 +165,53 @@ func (l *live) nameSubSlot(ctx context.Context, sub *subSession, provider string
 	}
 	server, id := serverOf(m), sub.id
 	s := &l.subSlots
+	// What the server had counted of the sub-agent's conversation by its
+	// last answer.
+	ownSize := 0
+	if sub.agent != nil {
+		ownSize = sub.agent.Holds(sub.agent.Model())
+	}
+	now := l.p.now()
 
-	lctx, cancel := context.WithTimeout(ctx, subSlotLook)
+	lctx, cancel := context.WithTimeout(ctx, l.slotLook())
 	load, err := lr.Load(lctx, m.Info.ID)
 	cancel()
+	s.mu.Lock()
+	s.on(server)
+	last, kept := s.of[id]
+	s.mu.Unlock()
+	open := kept && !last.done && last.slot >= 0
 	if err != nil {
 		if ctx.Err() != nil {
 			return // (the request is not sent)
 		}
 		// The slot its last request named, while it runs: nothing says
 		// otherwise.
-		s.mu.Lock()
-		s.on(server)
-		o, ok := s.of[id]
-		s.mu.Unlock()
-		if !ok || o.done || o.slot < 0 {
+		if !open {
 			l.flog.logf("slot", "sub-agent %s's request names no slot: the server's slots could not be read (%v)", shortID(id), err)
 			return
 		}
-		addExtra(req, "id_slot", o.slot)
-		l.flog.logf("slot", "sub-agent %s's request names slot %d, as its last did: the server's slots could not be read (%v)", shortID(id), o.slot, err)
+		s.mu.Lock()
+		s.on(server)
+		s.of[id] = subSlot{slot: last.slot, at: now, holds: ownSize}
+		s.mu.Unlock()
+		addExtra(req, "id_slot", last.slot)
+		l.flog.logf("slot", "sub-agent %s's request names slot %d, as its last did: the server's slots could not be read (%v)", shortID(id), last.slot, err)
 		return
 	}
 	// The conversation's size by the server's own count, the last request
 	// and its reply, as its slot holds it (or the session's own count,
-	// before the server has counted one); and the sub-agent's.
-	p := slotPick{load: load, size: a.Holds(m), known: l.convKnown(server), side: ownSlot(pu.cfg.SideExtraBody)}
+	// before the server has counted one); and the sub-agent's. Its last
+	// request broke off unanswered when the server's count of its
+	// conversation is as it was when that request went out.
+	p := slotPick{load: load, size: a.Holds(m), known: l.convKnown(server), side: ownSlot(pu.cfg.SideExtraBody), ownSize: ownSize}
 	if p.size == 0 {
 		p.size = a.Size()
 	}
-	if sub.agent != nil {
-		p.ownSize = sub.agent.Holds(sub.agent.Model())
-	}
+	p.dropped = open && last.holds == ownSize && now.Sub(last.at) <= stoppedFor
 	s.mu.Lock()
 	s.on(server)
-	slot, why := s.take(id, p)
+	slot, why := s.take(id, p, now)
 	s.mu.Unlock()
 	if slot < 0 {
 		l.flog.logf("slot", "sub-agent %s's request names no slot: %s", shortID(id), why)
@@ -214,9 +246,9 @@ func (l *live) convKnown(server string) []int {
 }
 
 // take chooses the slot of the sub-agent id by p, with what is kept of the
-// other sub-agents', and keeps it. A sub-agent that has ended is forgotten
-// once another takes its slot.
-func (s *subSlots) take(id string, p slotPick) (int, string) {
+// other sub-agents', and keeps it, as named now. A sub-agent that has
+// ended is forgotten once another takes its slot.
+func (s *subSlots) take(id string, p slotPick, now time.Time) (int, string) {
 	p.own, p.others, p.left = -1, map[int]bool{}, map[int]bool{}
 	for oid, o := range s.of {
 		switch {
@@ -230,7 +262,7 @@ func (s *subSlots) take(id string, p slotPick) (int, string) {
 		}
 	}
 	slot, why := p.pick()
-	s.of[id] = subSlot{slot: slot}
+	s.of[id] = subSlot{slot: slot, at: now, holds: p.ownSize}
 	for oid, o := range s.of {
 		if slot >= 0 && oid != id && o.done && o.slot == slot {
 			delete(s.of, oid)
@@ -251,9 +283,12 @@ type slotPick struct {
 	side []int
 	// own is the slot the sub-agent's last request named, or -1, and
 	// ownSize about how many tokens its own conversation is (0 before the
-	// server has counted it); others are the slots of the session's other
-	// sub-agents that are at work, and left those of ones that have ended.
+	// server has counted it); dropped says that request broke off
+	// unanswered a moment ago, and the server may still be at work on it
+	// there. others are the slots of the session's other sub-agents that
+	// are at work, and left those of ones that have ended.
 	own, ownSize int
+	dropped      bool
 	others, left map[int]bool
 }
 
@@ -291,6 +326,11 @@ func (p slotPick) pick() (int, string) {
 	taken := " (" + slotWords(off) + ")"
 	if len(off) == 0 {
 		taken = ""
+	}
+	if p.dropped && p.own >= 0 && p.own < n && off[p.own] == offWork && !p.others[p.own] {
+		// (Its own request, as like as not: what the server read of it
+		// is kept for this one.)
+		return p.own, "the one it named before, at work on its last request, which broke off: the server holds this one until it is free" + taken
 	}
 	var free, shared []int
 	for i := range n {
@@ -355,10 +395,11 @@ func falseFirst(x, y bool) int {
 }
 
 // stillOwn reports whether the sub-agent's own slot still holds its work,
-// as far as its count tells: nothing else was read there since.
+// as far as its count tells (nothing else was read there since), or what
+// was read of its last request, which broke off.
 func (p slotPick) stillOwn() bool {
 	s := p.load.Slots[p.own]
-	return p.ownSize == 0 || s.Prompt == 0 || core.Near(s.Prompt, p.ownSize)
+	return p.dropped || p.ownSize == 0 || s.Prompt == 0 || core.Near(s.Prompt, p.ownSize)
 }
 
 // isSide reports whether slot i is the side requests': a server takes the
@@ -376,32 +417,34 @@ func (p slotPick) isSide(i int) bool {
 // conversation returns the slot that holds the session's conversation, or
 // -1; the other slots that may hold it; and the slots at work, one of
 // which a request of the session's own may be in. It is the one slot at
-// rest whose count is about the conversation's, besides the slots the
-// session's sub-agents named, which may hold it too, and the sub-agent's
-// own, while its count is about the sub-agent's. When two slots or none
-// are such, every one of them may hold it, and so may the slots the
-// session last knew it in.
+// rest whose count is about the conversation's, not counting the slots
+// the session's sub-agents named, nor the sub-agent's own while its count
+// is about the sub-agent's and the session did not last see its
+// conversation there. When it is found, the sub-agents' slots of about its
+// size hold their own work. When two slots or none are such, every one of
+// them may hold it, the sub-agents' too, and so may the slots the session
+// last knew it in.
 func (p slotPick) conversation() (conv int, maybe, busy []int) {
 	n := len(p.load.Slots)
-	var near []int
+	var near, theirs []int
 	for i, s := range p.load.Slots {
 		switch {
 		case p.isSide(i):
 		case s.Busy:
 			busy = append(busy, i)
-		case i == p.own && p.ownSize > 0 && core.Near(s.Prompt, p.ownSize):
+		case i == p.own && p.ownSize > 0 && core.Near(s.Prompt, p.ownSize) && !slices.Contains(p.known, i):
 		case p.size > 0 && s.Prompt > 0 && core.Near(s.Prompt, p.size):
 			if p.others[i] || p.left[i] {
-				maybe = append(maybe, i)
+				theirs = append(theirs, i)
 			} else {
 				near = append(near, i)
 			}
 		}
 	}
 	if len(near) == 1 {
-		return near[0], maybe, busy
+		return near[0], nil, busy
 	}
-	maybe = append(maybe, near...)
+	maybe = append(theirs, near...)
 	for _, k := range p.known {
 		if k >= 0 && k < n && !p.isSide(k) {
 			maybe = append(maybe, k)

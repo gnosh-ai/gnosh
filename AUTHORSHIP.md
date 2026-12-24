@@ -2112,7 +2112,7 @@ requests; a look at the slots before each request; which slot is taken
 it holds the sub-agent's work, one each side by side, never one at work but
 another sub-agent's); how the conversation's slot is told; no setting; the
 scripted server that places requests as llama.cpp does; the tests; and the
-mending of what a second Claude's review found in the first version.
+mending of what a second Claude's reviews found in the first two versions.
 
 ## Standing rules of his that shaped the build
 

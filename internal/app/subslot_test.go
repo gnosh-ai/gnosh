@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"os"
@@ -8,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -105,6 +107,24 @@ func TestSubSlotPick(t *testing.T) {
 		{"its own slot is its own by its count, though that is about the conversation's",
 			[]core.SlotLoad{work(conv + 500), held, at(0), at(200)}, side, nil, 1, conv + 50, nil, nil,
 			1, "the one it named before (slot 0 at work, slot 3 the side requests')"},
+		{"but not where the session last saw its conversation",
+			[]core.SlotLoad{at(0), held, at(0), at(200)}, side, []int{1}, 1, conv - 2000, nil, nil,
+			0, "at rest and empty (slot 1 the conversation's, slot 3 the side requests')"},
+		{"the conversation found, the sub-agents' slots of about its size are theirs, and taken last",
+			[]core.SlotLoad{held, at(26000), at(28000), at(200)}, side, nil, -1, 0, []int{1, 2}, nil,
+			1, "at rest, the one that holds least (26k tokens), and another sub-agent's too (slot 0 the conversation's, slot 3 the side requests')"},
+		{"and so for the one that shares one of them",
+			[]core.SlotLoad{held, at(26000), at(28000), at(200)}, side, nil, 1, 40000, []int{1, 2}, nil,
+			1, "at rest, the one that holds least (26k tokens), and another sub-agent's too"},
+		{"one that ended of about its size comes after an empty one",
+			[]core.SlotLoad{held, at(27000), at(0), at(200)}, side, nil, -1, 0, nil, []int{1},
+			2, "at rest and empty"},
+		{"and before one of nobody's",
+			[]core.SlotLoad{held, at(27000), at(9000), at(200)}, side, nil, -1, 0, nil, []int{1},
+			1, "at rest, where a sub-agent that has ended was (slot 0 the conversation's, slot 3 the side requests')"},
+		{"the conversation not found, a sub-agent's slot of about its size may hold it",
+			[]core.SlotLoad{work(conv + 500), at(26000), at(0), at(200)}, side, nil, -1, 0, []int{1}, nil,
+			2, "at rest and empty (slot 0 at work, slot 1 maybe the conversation's, slot 3 the side requests')"},
 		{"a side slot past the server's last is taken round, as the server takes it",
 			[]core.SlotLoad{held, at(0), at(9000), at(15000)}, []int{5}, nil, -1, 0, nil, nil,
 			2, "at rest, the one that holds least (9k tokens) (slot 0 the conversation's, slot 1 the side requests')"},
@@ -121,6 +141,41 @@ func TestSubSlotPick(t *testing.T) {
 				own: c.own, ownSize: c.ownSize, others: set(c.others), left: set(c.left)}
 			got, why := p.pick()
 			if got != c.want || !strings.Contains(why, c.why) {
+				t.Errorf("slot %d (%s), want %d (%s)", got, why, c.want, c.why)
+			}
+		})
+	}
+}
+
+// A request after one of the sub-agent's that broke off unanswered a moment
+// ago names its slot at work, which as like as not is still at work on that
+// one, and goes on there from what was read of it; not after one that was
+// answered, nor in a slot another sub-agent shares.
+func TestSubSlotAfterABreak(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		slot1   core.SlotLoad
+		dropped bool
+		others  []int
+		want    int
+		why     string
+	}{
+		{"at work on it", core.SlotLoad{Busy: true, Prompt: 5000}, true, nil,
+			1, "the one it named before, at work on its last request, which broke off: the server holds this one until it is free"},
+		{"at work, its last request answered", core.SlotLoad{Busy: true, Prompt: 5000}, false, nil,
+			2, "at rest and empty"},
+		{"at work, and another sub-agent's", core.SlotLoad{Busy: true, Prompt: 5000}, true, []int{1},
+			2, "at rest and empty"},
+		{"at rest, holding what was read of it", core.SlotLoad{Prompt: 9000}, true, nil,
+			1, "the one it named before"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := slotPick{load: core.ServerLoad{Slots: []core.SlotLoad{{Prompt: 30100}, c.slot1, {}, {Prompt: 200}}},
+				size: 30000, side: []int{3}, own: 1, ownSize: 4000, dropped: c.dropped, others: map[int]bool{}, left: map[int]bool{}}
+			for _, o := range c.others {
+				p.others[o] = true
+			}
+			if got, why := p.pick(); got != c.want || !strings.Contains(why, c.why) {
 				t.Errorf("slot %d (%s), want %d (%s)", got, why, c.want, c.why)
 			}
 		})
@@ -149,7 +204,7 @@ func TestSubSlotsKept(t *testing.T) {
 		t.Helper()
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if got, why := s.take(id, p); got != want {
+		if got, why := s.take(id, p, time.Time{}); got != want {
 			t.Errorf("%s takes slot %d (%s), want %d", id, got, why, want)
 		}
 	}
@@ -193,7 +248,7 @@ func TestSubSlotsAtOnce(t *testing.T) {
 			defer wg.Done()
 			s.mu.Lock()
 			defer s.mu.Unlock()
-			got[i], _ = s.take(fmt.Sprint("agent-", i), p)
+			got[i], _ = s.take(fmt.Sprint("agent-", i), p, time.Time{})
 		}()
 	}
 	wg.Wait()
@@ -387,6 +442,82 @@ func TestBackgroundSubAgentLeavesTheSessionsRequest(t *testing.T) {
 	}
 	has(t, "gnosh.log", gnoshLog(t, w),
 		"'s request names no slot: none of the server's 4 slots is at rest and free of the conversation and the side requests (slot 0 at work, slot 1 the conversation's, slot 2 at work, slot 3 the side requests')")
+}
+
+// A sub-agent's request whose answer broke off is sent again to the slot it
+// named, which the server is still at work in: the server holds it there,
+// and goes on from what it read of the one that broke off.
+func TestSubAgentRetryKeepsItsSlot(t *testing.T) {
+	var cut atomic.Bool
+	var named atomic.Int64
+	named.Store(-1)
+	subs := 0
+	w := apptest.NewWorld(t,
+		apptest.Reply{Text: "I will have it looked up.", Calls: []apptest.Call{{ID: "c1", Name: "Agent", Args: `{"description":"find the port","prompt":"Find the port the server listens on.","subagent_type":"general-purpose"}`}}},
+		apptest.Reply{Text: "It listens on 8080."},
+	)
+	w.Settings(`{"providers": {"local": {"sideExtraBody": {"id_slot": 3}}}}`)
+	w.Model.Respond(func(n int, r apptest.Request) *apptest.Reply {
+		if !strings.Contains(string(r.Body), "You are a sub-agent inside gnosh") {
+			return nil
+		}
+		if subs++; subs == 1 {
+			if slot, ok := r.JSON["id_slot"].(float64); ok {
+				named.Store(int64(slot))
+			}
+			cut.Store(true)
+			return &apptest.Reply{Text: "The server listens on", Cut: true}
+		}
+		cut.Store(false)
+		return &apptest.Reply{Text: "The server listens on port 8080."}
+	})
+	w.Model.SetSlots(func() []apptest.Slot {
+		reqs := w.Model.Requests()
+		slots := []apptest.Slot{{Prompt: reqs[0].In + reqs[0].Out}, {}, {}, {Prompt: 200}}
+		if i := named.Load(); i >= 0 && cut.Load() {
+			slots[i] = apptest.Slot{Busy: true, Prompt: 1500}
+		}
+		return slots
+	})
+	r := run(t, w, "-p", "which port does the server use?").wantCode(t, 0)
+	var sub []any
+	for _, req := range w.Model.Requests() {
+		if strings.Contains(string(req.Body), "You are a sub-agent inside gnosh") {
+			sub = append(sub, req.JSON["id_slot"])
+		}
+	}
+	if len(sub) != 2 || sub[0] != 1.0 || sub[1] != 1.0 {
+		t.Fatalf("the sub-agent's requests name slots %v, want 1 and 1 again\nstderr:\n%s", sub, r.err)
+	}
+	has(t, "gnosh.log", gnoshLog(t, w), "'s request names slot 1: the one it named before, at work on its last request, which broke off")
+}
+
+// A look at the slots that takes too long is not waited for: the request
+// goes on with the slot its sub-agent's last one named.
+func TestSubAgentSlotLookTimesOut(t *testing.T) {
+	w := subAgentScript(t)
+	w.Settings(`{"providers": {"local": {"sideExtraBody": {"id_slot": 3}}}}`)
+	var looks atomic.Int64
+	release := make(chan struct{})
+	defer close(release)
+	w.Model.SetSlots(func() []apptest.Slot {
+		if looks.Add(1) > 1 {
+			select {
+			case <-release:
+			case <-time.After(5 * time.Second):
+			}
+		}
+		reqs := w.Model.Requests()
+		return []apptest.Slot{{Prompt: reqs[0].In + reqs[0].Out}, {}, {}, {Prompt: 200}}
+	})
+	o := testOptions(w, "-p", "which port does the server use?")
+	o.SlotLook = 200 * time.Millisecond
+	r := runWith(t, context.Background(), o).wantCode(t, 0)
+	reqs := w.Model.Requests()
+	if len(reqs) != 4 || reqs[1].JSON["id_slot"] != 1.0 || reqs[2].JSON["id_slot"] != 1.0 {
+		t.Fatalf("%d requests, the sub-agent's naming slots %v and %v, want 1 and 1\nstderr:\n%s", len(reqs), reqs[1].JSON["id_slot"], reqs[2].JSON["id_slot"], r.err)
+	}
+	has(t, "gnosh.log", gnoshLog(t, w), "'s request names slot 1, as its last did: the server's slots could not be read")
 }
 
 // Where it cannot help, a sub-agent's requests name no slot, as before: a
