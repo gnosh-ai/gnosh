@@ -12748,7 +12748,7 @@ or kept with the reason said (27).
       white space in both, and what is left of `old_string` is in the file,
       from the start of a line. Where that is in more places than one, the
       answer says so, as of any text. (The first version took one place only,
-      and told the model of the indentation alone: 41 of Gemma's 47 misses in
+      and told the model of the indentation alone: 74 of Gemma's 88 misses in
       the runs that count, which were made with it.)
     - *A tool called `mem_Todo` is answered as `mem.Todo` is* (498).
 
@@ -12768,8 +12768,8 @@ or kept with the reason said (27).
     benchmark's runs (`bench/README.md`), which were made before this. The
     rulings:
     - *The review of a close counts where only its reason is no JSON.*
-      GLM-4.7-Flash left out the reason's opening quote, or its key, in 18
-      reviews of six runs (`{"ok": false, "the edit is not shown"}`), and each
+      GLM-4.7-Flash left out the reason's opening quote, or its key, in 12
+      reviews of five runs (`{"ok": false, "the edit is not shown"}`), and each
       close was kept unchecked, one of them against the review's no. The one
       `"ok"` of the answer counts now, and what follows it is the reason. An
       answer with two is not read, as before.
@@ -12787,3 +12787,24 @@ or kept with the reason said (27).
     answers of a review, six of them read; entries for the user and the agent
     with one message judged, with an untouched one beside it, with two, and
     with two entries for the user.
+
+501. **A search that found nothing names what it passed over for a dot.** Found
+    by asking of every rename the benchmark lost (`bench/README.md`) what its
+    last search had said; the runs were made before this. The rulings:
+    - *Grep's "No matches found" for a folder names the entries it passed over
+      for nothing but the dot their names start with:* the nearest five,
+      folders first, and how many more there are. Of the 13 renames gnosh lost,
+      six ended with the old name in `.github/workflows/ci.yml`, five of them in
+      that file alone, after a last search had answered "No matches found. 14
+      files were searched". The tool's description says such names are left
+      out; the answer, which the model went by, did not.
+    - *What an ignore rule leaves out, what may not be read and what the call's
+      own filter leaves out are not named.*
+
+    Weighed against: searching them like any others (in a home folder they are
+    its caches and keys); saying it after every search (one that found
+    something sends nobody away); looking into them and naming the match (a
+    second search, through folders of any size). Tests: the names, their order
+    and the count of the rest; one ignored, one denied, one a filter leaves
+    out; a folder with nothing else in it; a search that found something, one of
+    a file, one of a dotted folder, and one with hidden files searched.

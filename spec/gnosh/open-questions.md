@@ -54,7 +54,10 @@ Order: the ones that change what gets built come first.
   prefix (about 14–15K tokens in the earlier build: system prompt, 29 tool
   schemas, reminders) leaves the body room. At a 24K window that prefix left
   about 4K of room and the session slid almost every round.
-- **For Jae.** Nothing to decide; a known defect to carry.
+- **Answered** (bench, 2026-12-23): on servers whose window was 32,768 tokens,
+  88 runs of gnosh, each believing the server's window: 37 slid, 193 times in
+  all, the largest request was 28,178 tokens, and none was refused.
+- **For Jae.** Nothing.
 
 ### Q4. One step per reply: the gap to Crush on short tasks
 
@@ -64,6 +67,10 @@ Order: the ones that change what gets built come first.
   replies, most with a single tool call." Causes named: the verification
   discipline, one step per reply, and a fixed prompt about 3.3K tokens
   larger. "Prompt variants cannot override" the discipline.
+- **Measured again** (2026-12-23, three models, `bench/README.md`): without
+  mem gnosh passes as many as Crush and takes as long, but on Gemma 4 31B,
+  where Crush is faster. With mem it sends 1.6 to 3.2 times the requests and
+  takes 1.2 to 2.5 times as long.
 - **Proposed, not built**: make the discipline proportional in code (H: no
   review when every file the result names has an edit in the window and a
   test passed; the mem reminder only once the task has grown); a leaner

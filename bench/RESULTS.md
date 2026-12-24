@@ -3,7 +3,9 @@
 > **These are the earlier gnosh's results, carried as they were written.
 > None of them is of the gnosh in this repository.** Its own first numbers,
 > of 13 to 14 November 2026, are in [README.md](README.md) under "The first
-> measurement".
+> measurement", and its numbers beside Crush and Codex, of 23 December 2026,
+> at the top of that page. In those Codex has its patch tool; below it had
+> none.
 >
 > Every "gnosh" below is the earlier program of that name: the fork of
 > Charm's Crush that this repository replaces. Its builds are named by

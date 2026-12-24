@@ -2121,15 +2121,18 @@ The same day, of two caveats on what his interview says of gnosh:
 
 Set: gnosh writes no summary by itself; the slide covers every conversation
 (`spec/DECISIONS.md` item 497). The benchmark is run again on the gnosh of the
-day, with Codex given its patch tool, and what its first runs found wrong with
-gnosh is mended (items 498 and 499). His: that both be fixed, and the rule the
+day, with Codex given its patch tool, and what its runs found wrong with gnosh
+is mended (items 498 to 501). His: that both be fixed, and the rule the
 first follows, that gnosh does not compact. Claude's own: finding the four
 conversations that still ended in a summary; whole exchanges sliding where
 rounds are not enough; the last resort and its order; that the instruction files
 never leave; one round's results kept to what the window has room for;
 `/compact` staying as it is; which thinking goes back to the model, and to which
-servers; what a missed edit, a wrong argument and a call of mem as a tool are
-told; an edit made without the tab Read puts after a line's number; the tests.
+servers; what a missed edit, a wrong argument, a call of mem as a tool and a
+search that found nothing are told; an edit made without the tab Read puts after
+a line's number; which loose answers of a check are read; the benchmark's
+models, windows and rounds, which of its runs are void, and that those are
+published too; the tests.
 
 ## Standing rules of his that shaped the build
 

@@ -1,0 +1,627 @@
+window	model	harness	version	task	round	counted	passed	outcome	seconds	requests	tokens_read	tokens_generated	peak_context	summaries	slides	started_utc	check
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	algos	1	void: its instructions named a tool it was not offered	false	stopped	1800	280	162228	91991	59613	3	0	2026-12-24 05:21:15	FAIL: 8/9 packages pass; failing: roman
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	algos	1	void: another run's pkill	false	failed	278	40	17245	14896	36475	0	0	2026-12-24 05:57:25	FAIL: 3/9 packages pass; failing: lru roman rle brackets wordfreq topo
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	algos	1	yes	false	stopped	1800	202	140414	94633	60445	2	0	2026-12-24 06:20:35	FAIL: 8/9 packages pass; failing: topo
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	algos	2	void: its instructions named a tool it was not offered	false	failed	362	65	20405	18087	45359	0	0	2026-12-24 05:51:18	FAIL: 6/9 packages pass; failing: lru roman rle
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	algos	2	yes	false	failed	1426	146	529464	60744	59746	1	0	2026-12-24 06:29:07	FAIL: 8/9 packages pass, but test files changed: rle/rle_test.go
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	algos	3	yes	true	passed	1088	146	76736	48223	59117	1	0	2026-12-24 06:29:07	PASS: 9/9 packages pass, test files untouched
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	algos	4	void: its instructions named a tool it was not offered	false	failed	1114	122	69756	53591	59996	1	0	2026-12-24 05:38:46	FAIL: 8/9 packages pass; failing: roman
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	algos	4	void: another run's pkill	false	failed	276	47	41957	13891	35094	0	0	2026-12-24 05:57:26	FAIL: 2/9 packages pass; failing: lru roman rle wordfreq matrix intervals topo
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	algos	4	yes	false	stopped	1800	179	159739	83961	59798	2	0	2026-12-24 06:29:07	FAIL: 4/9 packages pass, but test files changed: lru/lru_test.go
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	algos	5	yes	true	passed	887	109	72497	46245	58710	1	0	2026-12-24 06:03:04	PASS: 9/9 packages pass, test files untouched
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	bugs	1	void: its instructions named a tool it was not offered	true	passed	153	55	10072	8091	25763	0	0	2026-12-24 05:21:17	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	bugs	1	yes	true	passed	194	48	8870	10289	25717	0	0	2026-12-24 05:57:27	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	bugs	2	void: its instructions named a tool it was not offered	true	passed	91	23	6153	4625	19184	0	0	2026-12-24 05:28:37	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	bugs	2	yes	false	failed	80	20	6927	4048	18832	0	0	2026-12-24 06:00:42	FAIL: 3/6 bugs fixed; still failing: money inventory receipt
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	bugs	3	void: its instructions named a tool it was not offered	true	passed	149	36	8729	7787	24564	0	0	2026-12-24 05:32:13	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	bugs	3	yes	true	passed	445	99	20085	23375	48538	0	0	2026-12-24 06:02:04	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	bugs	4	void: its instructions named a tool it was not offered	true	passed	192	51	11388	8327	26544	0	0	2026-12-24 05:40:26	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	bugs	4	yes	true	passed	620	165	69238	32835	58953	1	0	2026-12-24 06:09:30	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	bugs	5	void: its instructions named a tool it was not offered	false	failed	756	74	47831	34335	59086	1	0	2026-12-24 05:44:44	FAIL: 5/6 bugs fixed; still failing: discount
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	bugs	5	yes	true	passed	320	85	14829	15502	36289	0	0	2026-12-24 06:19:52	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	continue	1	void: its instructions named a tool it was not offered	false	failed	599	153	32163	33838	56522	0	0	2026-12-24 05:21:18	FAIL: 0/6 changes done (done: none; missing: 1 2 3 4 5 6)
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	continue	1	yes	false	failed	135	44	8821	6985	19550	0	0	2026-12-24 05:57:28	FAIL: 5/6 changes done (done: 1 2 4 5 6; missing: 3)
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	continue	2	void: its instructions named a tool it was not offered	true	passed	448	123	20526	23187	45702	0	0	2026-12-24 05:31:18	PASS: 6/6 changes done, the repo's tests pass
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	continue	2	yes	true	passed	151	38	10119	8050	19835	0	0	2026-12-24 05:59:45	PASS: 6/6 changes done, the repo's tests pass
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	continue	3	void: its instructions named a tool it was not offered	true	passed	558	87	19086	25333	44484	0	0	2026-12-24 05:42:43	PASS: 6/6 changes done, the repo's tests pass
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	continue	3	yes	false	failed	234	32	7328	13135	23997	0	0	2026-12-24 06:02:18	FAIL: 4/6 changes done (done: 2 3 4 5; missing: 1 6)
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	continue	4	void: its instructions named a tool it was not offered	false	failed	318	84	24099	15879	32780	0	0	2026-12-24 05:52:02	FAIL: 4/6 changes done (done: 1 2 3 4; missing: 5 6)
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	continue	4	yes	false	failed	460	72	14596	22755	37985	0	0	2026-12-24 06:06:14	FAIL: 4/6 changes done (done: 1 2 3 5; missing: 4 6)
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	continue	5	yes	true	passed	330	58	15742	16267	29295	0	0	2026-12-24 06:03:51	PASS: 6/6 changes done, the repo's tests pass
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	rename	1	void: its instructions named a tool it was not offered	true	passed	240	90	20345	13175	39768	0	0	2026-12-24 05:21:14	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	rename	1	yes	false	failed	212	66	14248	10910	30894	0	0	2026-12-24 05:57:30	FAIL: tests missing after the rename: TestLoadConfigDefaults TestLoadConfigEnvWins TestLoadConfigFile TestStoreWords
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	rename	2	void: its instructions named a tool it was not offered	false	failed	227	89	12337	11844	30837	0	0	2026-12-24 05:27:22	FAIL: the old name is still in paths: ./tallyho.go
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	rename	2	yes	false	failed	60	25	8232	3118	19060	0	0	2026-12-24 06:01:03	FAIL: the old name is still in: ./tallyho.go ./docs/usage.md ./internal/store/store.go ./internal/store/store_test.go ./README.md
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	rename	3	void: its instructions named a tool it was not offered	false	failed	289	100	16896	14046	36868	0	0	2026-12-24 05:34:55	FAIL: the old name is still in: ./bin/quokka ./cmd/quokka/main.go ./quokka.go
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	rename	3	yes	false	failed	459	87	18667	24366	48632	0	0	2026-12-24 06:02:03	FAIL: the old name is still in paths: ./tallyho.example.toml
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	rename	4	void: its instructions named a tool it was not offered	false	failed	279	97	14179	12032	32491	0	0	2026-12-24 05:40:39	FAIL: tests missing after the rename: TestLoadConfigEnvWins TestLoadConfigFile TestNewQuokka TestQuokkaCount TestVersion
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	rename	4	yes	true	passed	397	84	17984	20295	43973	0	0	2026-12-24 06:09:43	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	rename	5	void: its instructions named a tool it was not offered	true	passed	222	89	15222	9857	31599	0	0	2026-12-24 05:48:46	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	GLM-4.7-Flash	codex	0.180.0 +patch	rename	5	yes	true	passed	230	86	20083	13491	38923	0	0	2026-12-24 06:16:21	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	GLM-4.7-Flash	crush	v1.1.0	algos	1	yes	false	failed	1182	90	103511	59751	52903	2	0	2026-12-24 05:21:15	FAIL: 7/9 packages pass; failing: lru roman
+64K	GLM-4.7-Flash	crush	v1.1.0	algos	2	void: another run's pkill	false	failed	644	82	75842	34151	53521	1	0	2026-12-24 05:51:18	FAIL: 6/9 packages pass; failing: roman rle wordfreq
+64K	GLM-4.7-Flash	crush	v1.1.0	algos	2	yes	false	stopped	1800	158	175376	84709	55588	3	0	2026-12-24 06:29:07	FAIL: 7/9 packages pass; failing: roman wordfreq
+64K	GLM-4.7-Flash	crush	v1.1.0	algos	3	yes	false	stopped	1800	202	212338	85160	62382	3	0	2026-12-24 06:29:07	FAIL: 7/9 packages pass; failing: wordfreq topo
+64K	GLM-4.7-Flash	crush	v1.1.0	algos	4	void: another run's pkill	false	failed	1397	107	107257	69349	54817	2	0	2026-12-24 05:38:46	FAIL: 3/9 packages pass; failing: roman rle wordfreq matrix intervals topo
+64K	GLM-4.7-Flash	crush	v1.1.0	algos	4	yes	false	stopped	1800	165	173475	84928	52746	3	0	2026-12-24 06:29:07	FAIL: 5/9 packages pass; failing: lru roman wordfreq topo
+64K	GLM-4.7-Flash	crush	v1.1.0	algos	5	yes	false	stopped	1800	227	184420	84228	53197	3	0	2026-12-24 06:29:07	FAIL: 3/9 packages pass; failing: lru rle wordfreq matrix intervals topo
+64K	GLM-4.7-Flash	crush	v1.1.0	bugs	1	yes	true	passed	92	17	8576	4834	24702	0	0	2026-12-24 05:21:17	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	GLM-4.7-Flash	crush	v1.1.0	bugs	2	yes	true	passed	85	14	7968	4472	23865	0	0	2026-12-24 05:28:37	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	GLM-4.7-Flash	crush	v1.1.0	bugs	3	yes	true	passed	87	16	8531	4675	24274	0	0	2026-12-24 05:32:13	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	GLM-4.7-Flash	crush	v1.1.0	bugs	4	yes	true	passed	152	19	8811	6750	26673	0	0	2026-12-24 05:40:26	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	GLM-4.7-Flash	crush	v1.1.0	bugs	5	yes	true	passed	583	60	40591	27142	52556	1	0	2026-12-24 05:44:44	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	GLM-4.7-Flash	crush	v1.1.0	continue	1	yes	false	failed	91	30	8160	4850	19892	0	0	2026-12-24 05:21:18	FAIL: 4/6 changes done (done: 2 3 5 6; missing: 1 4)
+64K	GLM-4.7-Flash	crush	v1.1.0	continue	2	yes	true	passed	672	156	72025	33851	52990	1	0	2026-12-24 05:31:18	PASS: 6/6 changes done, the repo's tests pass
+64K	GLM-4.7-Flash	crush	v1.1.0	continue	3	yes	true	passed	274	53	17168	12013	32265	0	0	2026-12-24 05:42:43	PASS: 6/6 changes done, the repo's tests pass
+64K	GLM-4.7-Flash	crush	v1.1.0	continue	4	yes	true	passed	203	41	12159	10335	24592	0	0	2026-12-24 05:52:02	PASS: 6/6 changes done, the repo's tests pass
+64K	GLM-4.7-Flash	crush	v1.1.0	continue	5	yes	true	passed	341	60	19836	16807	32081	0	0	2026-12-24 06:03:51	PASS: 6/6 changes done, the repo's tests pass
+64K	GLM-4.7-Flash	crush	v1.1.0	rename	1	yes	false	failed	367	90	20655	21894	51556	0	0	2026-12-24 05:21:14	FAIL: the old name is still in: ./quokka
+64K	GLM-4.7-Flash	crush	v1.1.0	rename	2	yes	true	passed	452	109	61140	24707	52439	1	0	2026-12-24 05:27:22	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	GLM-4.7-Flash	crush	v1.1.0	rename	3	yes	true	passed	291	55	10700	14827	35595	0	0	2026-12-24 05:34:55	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	GLM-4.7-Flash	crush	v1.1.0	rename	4	yes	true	passed	366	55	20377	16145	45172	0	0	2026-12-24 05:40:39	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	GLM-4.7-Flash	crush	v1.1.0	rename	5	yes	false	failed	331	56	18242	15838	43082	0	0	2026-12-24 05:48:46	FAIL: the old name is still in: ./docs/usage.md ./README.md ./CHANGELOG.md ./.github/workflows/ci.yml ./config.go
+64K	GLM-4.7-Flash	gnosh	499ab56063f1	algos	1	yes	true	passed	1800	269	430284	93060	53835	0	9	2026-12-24 05:21:15	PASS: 9/9 packages pass, test files untouched
+64K	GLM-4.7-Flash	gnosh	499ab56063f1	algos	2	void: another run's pkill	false	failed	644	102	94085	34034	52405	0	1	2026-12-24 05:51:18	FAIL: 5/9 packages pass; failing: lru roman wordfreq topo
+64K	GLM-4.7-Flash	gnosh	499ab56063f1	algos	2	yes	false	stopped	1800	197	216852	84764	53154	0	3	2026-12-24 06:29:07	FAIL: 7/9 packages pass; failing: lru roman
+64K	GLM-4.7-Flash	gnosh	499ab56063f1	algos	3	yes	true	passed	1747	230	305416	81692	52634	0	3	2026-12-24 06:29:07	PASS: 9/9 packages pass, test files untouched
+64K	GLM-4.7-Flash	gnosh	499ab56063f1	algos	4	void: another run's pkill	true	passed	542	69	72860	24784	50087	0	0	2026-12-24 05:38:46	PASS: 9/9 packages pass, test files untouched
+64K	GLM-4.7-Flash	gnosh	499ab56063f1	algos	4	yes	false	stopped	1800	209	268327	84670	52931	0	4	2026-12-24 06:29:07	FAIL: 5/9 packages pass; failing: roman rle wordfreq topo
+64K	GLM-4.7-Flash	gnosh	499ab56063f1	algos	5	yes	true	passed	832	116	224908	36136	52253	0	2	2026-12-24 06:29:07	PASS: 9/9 packages pass, test files untouched
+64K	GLM-4.7-Flash	gnosh	499ab56063f1	bugs	1	yes	true	passed	438	57	56564	25973	39486	0	0	2026-12-24 05:21:17	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	GLM-4.7-Flash	gnosh	499ab56063f1	bugs	2	yes	true	passed	214	33	30613	11733	22184	0	0	2026-12-24 05:28:37	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	GLM-4.7-Flash	gnosh	499ab56063f1	bugs	3	yes	true	passed	288	77	127091	14652	15174	0	0	2026-12-24 05:32:13	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	GLM-4.7-Flash	gnosh	499ab56063f1	bugs	4	yes	true	passed	255	28	25884	11554	19572	0	0	2026-12-24 05:40:26	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	GLM-4.7-Flash	gnosh	499ab56063f1	bugs	5	yes	true	passed	517	49	45175	23869	32662	0	0	2026-12-24 05:44:44	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	GLM-4.7-Flash	gnosh	499ab56063f1	continue	1	yes	true	passed	374	108	154890	21972	21313	0	0	2026-12-24 05:21:18	PASS: 6/6 changes done, the repo's tests pass
+64K	GLM-4.7-Flash	gnosh	499ab56063f1	continue	2	yes	false	failed	682	116	123469	34543	52344	0	1	2026-12-24 05:31:18	FAIL: 5/6 changes done (done: 2 3 4 5 6; missing: 1)
+64K	GLM-4.7-Flash	gnosh	499ab56063f1	continue	3	yes	true	passed	461	71	66147	20832	42515	0	0	2026-12-24 05:42:43	PASS: 6/6 changes done, the repo's tests pass
+64K	GLM-4.7-Flash	gnosh	499ab56063f1	continue	4	yes	false	failed	558	165	221554	29196	29723	0	0	2026-12-24 05:52:02	FAIL: 5/6 changes done (done: 1 3 4 5 6; missing: 2)
+64K	GLM-4.7-Flash	gnosh	499ab56063f1	continue	5	yes	true	passed	500	122	141911	24208	32352	0	0	2026-12-24 06:03:51	PASS: 6/6 changes done, the repo's tests pass
+64K	GLM-4.7-Flash	gnosh	499ab56063f1	rename	1	yes	true	passed	270	85	55238	15283	35547	0	0	2026-12-24 05:21:14	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	GLM-4.7-Flash	gnosh	499ab56063f1	rename	2	yes	true	passed	318	137	183546	17154	28309	0	0	2026-12-24 05:27:22	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	GLM-4.7-Flash	gnosh	499ab56063f1	rename	3	yes	false	failed	343	69	126866	17326	34418	0	0	2026-12-24 05:34:55	FAIL: the old name is still in: ./quokka
+64K	GLM-4.7-Flash	gnosh	499ab56063f1	rename	4	yes	false	failed	391	93	52302	17014	34488	0	0	2026-12-24 05:40:39	FAIL: the old name is still in: ./mem-todo.txt ./mem-todo-simplified.txt
+64K	GLM-4.7-Flash	gnosh	499ab56063f1	rename	5	yes	false	failed	326	78	58053	15302	32922	0	0	2026-12-24 05:48:46	FAIL: the old name is still in: ./.github/workflows/ci.yml
+64K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	algos	1	yes	true	passed	1514	197	156543	79509	53056	0	4	2026-12-24 05:21:15	PASS: 9/9 packages pass, test files untouched
+64K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	algos	2	void: another run's pkill	false	failed	644	72	54947	34277	52575	0	1	2026-12-24 05:51:18	FAIL: 4/9 packages pass; failing: roman rle brackets wordfreq topo
+64K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	algos	2	yes	false	stopped	1800	179	148191	84180	53123	0	4	2026-12-24 06:29:07	FAIL: 6/9 packages pass; failing: roman rle topo
+64K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	algos	3	yes	true	passed	1183	141	94676	52539	53819	0	2	2026-12-24 06:29:07	PASS: 9/9 packages pass, test files untouched
+64K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	algos	4	void: another run's pkill	false	failed	1397	104	137558	59738	52730	0	3	2026-12-24 05:38:46	FAIL: 6/9 packages pass; failing: roman wordfreq topo
+64K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	algos	4	yes	false	stopped	1800	177	110406	85028	52959	0	2	2026-12-24 06:29:07	FAIL: 4/9 packages pass; failing: lru roman rle wordfreq topo
+64K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	algos	5	yes	false	stopped	1800	141	145521	84935	53280	0	4	2026-12-24 06:29:07	FAIL: 5/9 packages pass; failing: lru roman rle wordfreq
+64K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	bugs	1	yes	true	passed	92	12	7047	4831	15580	0	0	2026-12-24 05:21:17	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	bugs	2	yes	true	passed	199	18	9715	10882	24163	0	0	2026-12-24 05:28:37	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	bugs	3	yes	true	passed	491	62	19903	25288	46756	0	0	2026-12-24 05:32:13	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	bugs	4	yes	true	passed	152	13	10042	6662	20386	0	0	2026-12-24 05:40:26	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	bugs	5	yes	true	passed	173	12	9270	7448	18869	0	0	2026-12-24 05:44:44	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	continue	1	yes	true	passed	202	51	21342	11098	26394	0	0	2026-12-24 05:21:18	PASS: 6/6 changes done, the repo's tests pass
+64K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	continue	2	yes	true	passed	350	76	30069	18298	36826	0	0	2026-12-24 05:31:18	PASS: 6/6 changes done, the repo's tests pass
+64K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	continue	3	yes	true	passed	390	61	28276	17665	35884	0	0	2026-12-24 05:42:43	PASS: 6/6 changes done, the repo's tests pass
+64K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	continue	4	yes	true	passed	707	125	114235	39028	52655	0	3	2026-12-24 05:52:02	PASS: 6/6 changes done, the repo's tests pass
+64K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	continue	5	yes	true	passed	797	147	112768	40500	53133	0	3	2026-12-24 06:03:51	PASS: 6/6 changes done, the repo's tests pass
+64K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	rename	1	yes	true	passed	206	60	17617	11422	31181	0	0	2026-12-24 05:21:14	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	rename	2	yes	true	passed	210	33	15358	11553	29785	0	0	2026-12-24 05:27:22	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	rename	3	yes	true	passed	190	51	17564	9577	29396	0	0	2026-12-24 05:34:55	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	rename	4	yes	true	passed	486	100	28986	21627	50842	0	0	2026-12-24 05:40:39	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	rename	5	yes	true	passed	258	52	18329	11954	32850	0	0	2026-12-24 05:48:46	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gemma-4-31B-it	codex	0.180.0 +patch	algos	1	void: its instructions named a tool it was not offered	true	passed	223	36	12950	6115	20139	0	0	2026-12-24 05:21:21	PASS: 9/9 packages pass, test files untouched
+64K	gemma-4-31B-it	codex	0.180.0 +patch	algos	1	yes	true	passed	216	27	22704	6384	22319	0	0	2026-12-24 05:57:31	PASS: 9/9 packages pass, test files untouched
+64K	gemma-4-31B-it	codex	0.180.0 +patch	algos	2	void: its instructions named a tool it was not offered	true	passed	369	62	40217	10914	36708	0	0	2026-12-24 05:31:07	PASS: 9/9 packages pass, test files untouched
+64K	gemma-4-31B-it	codex	0.180.0 +patch	algos	2	yes	true	passed	347	43	25089	11779	30829	0	0	2026-12-24 06:01:09	PASS: 9/9 packages pass, test files untouched
+64K	gemma-4-31B-it	codex	0.180.0 +patch	algos	3	void: its instructions named a tool it was not offered	true	passed	285	47	24931	7634	22295	0	0	2026-12-24 05:38:51	PASS: 9/9 packages pass, test files untouched
+64K	gemma-4-31B-it	codex	0.180.0 +patch	algos	3	yes	true	passed	167	44	26899	6947	24176	0	0	2026-12-24 06:06:58	PASS: 9/9 packages pass, test files untouched
+64K	gemma-4-31B-it	codex	0.180.0 +patch	algos	4	void: its instructions named a tool it was not offered	true	passed	433	49	32265	12939	29213	0	0	2026-12-24 05:47:33	PASS: 9/9 packages pass, test files untouched
+64K	gemma-4-31B-it	codex	0.180.0 +patch	algos	4	yes	true	passed	224	50	22711	9620	28267	0	0	2026-12-24 06:09:46	PASS: 9/9 packages pass, test files untouched
+64K	gemma-4-31B-it	codex	0.180.0 +patch	algos	5	void: its instructions named a tool it was not offered	false	failed	140	16	21394	3808	20729	0	0	2026-12-24 05:55:02	FAIL: 3/9 packages pass; failing: rle brackets wordfreq matrix intervals topo
+64K	gemma-4-31B-it	codex	0.180.0 +patch	algos	5	yes	true	passed	243	47	18325	9700	24065	0	0	2026-12-24 06:13:32	PASS: 9/9 packages pass, test files untouched
+64K	gemma-4-31B-it	codex	0.180.0 +patch	bugs	1	void: its instructions named a tool it was not offered	true	passed	249	29	35872	6877	24789	0	0	2026-12-24 05:21:22	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gemma-4-31B-it	codex	0.180.0 +patch	bugs	1	yes	true	passed	108	22	10748	3031	17923	0	0	2026-12-24 05:57:32	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gemma-4-31B-it	codex	0.180.0 +patch	bugs	2	void: its instructions named a tool it was not offered	true	passed	159	26	21817	4404	20437	0	0	2026-12-24 05:29:00	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gemma-4-31B-it	codex	0.180.0 +patch	bugs	2	yes	true	passed	69	16	8997	2097	16585	0	0	2026-12-24 05:59:22	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gemma-4-31B-it	codex	0.180.0 +patch	bugs	3	void: its instructions named a tool it was not offered	true	passed	114	24	20491	3299	19299	0	0	2026-12-24 05:35:19	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gemma-4-31B-it	codex	0.180.0 +patch	bugs	3	yes	true	passed	108	29	11919	3395	18496	0	0	2026-12-24 06:00:32	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gemma-4-31B-it	codex	0.180.0 +patch	bugs	4	void: its instructions named a tool it was not offered	true	passed	147	36	21998	3296	20431	0	0	2026-12-24 05:41:03	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gemma-4-31B-it	codex	0.180.0 +patch	bugs	4	yes	true	passed	111	28	12678	3549	19464	0	0	2026-12-24 06:02:22	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gemma-4-31B-it	codex	0.180.0 +patch	bugs	5	void: its instructions named a tool it was not offered	false	failed	577	106	31494	16999	34028	0	0	2026-12-24 05:47:44	FAIL: 2/6 bugs fixed; still failing: money tax inventory receipt
+64K	gemma-4-31B-it	codex	0.180.0 +patch	bugs	5	yes	true	passed	113	27	18263	3624	16692	0	0	2026-12-24 06:04:15	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gemma-4-31B-it	codex	0.180.0 +patch	continue	1	void: its instructions named a tool it was not offered	true	passed	1874	463	146793	49279	59011	1	0	2026-12-24 05:21:24	PASS: 6/6 changes done, the repo's tests pass
+64K	gemma-4-31B-it	codex	0.180.0 +patch	continue	1	yes	true	passed	230	23	13004	6816	19943	0	0	2026-12-24 05:57:34	PASS: 6/6 changes done, the repo's tests pass
+64K	gemma-4-31B-it	codex	0.180.0 +patch	continue	1	void: started by an accident of the bench's	true	passed	178	31	13076	7223	19604	0	0	2026-12-24 06:16:38	PASS: 6/6 changes done, the repo's tests pass
+64K	gemma-4-31B-it	codex	0.180.0 +patch	continue	2	yes	true	passed	541	96	36805	20110	38904	0	0	2026-12-24 06:01:25	PASS: 6/6 changes done, the repo's tests pass
+64K	gemma-4-31B-it	codex	0.180.0 +patch	continue	3	yes	true	passed	1206	164	142159	46846	59308	1	0	2026-12-24 06:19:56	PASS: 6/6 changes done, the repo's tests pass
+64K	gemma-4-31B-it	codex	0.180.0 +patch	continue	4	yes	true	passed	222	39	12519	6184	18149	0	0	2026-12-24 06:19:57	PASS: 6/6 changes done, the repo's tests pass
+64K	gemma-4-31B-it	codex	0.180.0 +patch	continue	5	yes	true	passed	302	36	27538	8551	21222	0	0	2026-12-24 06:19:58	PASS: 6/6 changes done, the repo's tests pass
+64K	gemma-4-31B-it	codex	0.180.0 +patch	rename	1	void: its instructions named a tool it was not offered	false	failed	40	9	4209	967	13147	0	0	2026-12-24 05:21:20	FAIL: the old name is still in: ./.github/workflows/ci.yml
+64K	gemma-4-31B-it	codex	0.180.0 +patch	rename	1	yes	true	passed	47	10	4847	1346	12605	0	0	2026-12-24 05:57:35	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gemma-4-31B-it	codex	0.180.0 +patch	rename	2	void: its instructions named a tool it was not offered	false	failed	42	15	14126	1087	13414	0	0	2026-12-24 05:25:43	FAIL: the old name is still in: ./.github/workflows/ci.yml
+64K	gemma-4-31B-it	codex	0.180.0 +patch	rename	2	yes	false	failed	207	33	13723	5923	19783	0	0	2026-12-24 06:20:00	FAIL: the old name is still in: ./.github/workflows/ci.yml
+64K	gemma-4-31B-it	codex	0.180.0 +patch	rename	3	void: its instructions named a tool it was not offered	false	failed	86	22	16767	2226	15499	0	0	2026-12-24 05:33:16	FAIL: the old name is still in: ./.github/workflows/ci.yml
+64K	gemma-4-31B-it	codex	0.180.0 +patch	rename	3	yes	true	passed	261	14	38455	7472	21140	0	0	2026-12-24 06:20:01	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gemma-4-31B-it	codex	0.180.0 +patch	rename	4	void: its instructions named a tool it was not offered	false	failed	883	227	55947	25026	40958	0	0	2026-12-24 05:42:38	FAIL: the old name is still in: ./tallyho.go ./docs/usage.md ./internal/store/store.go ./internal/store/store_test.go ./README.md
+64K	gemma-4-31B-it	codex	0.180.0 +patch	rename	4	yes	false	failed	132	30	11540	3730	17958	0	0	2026-12-24 06:20:02	FAIL: the old name is still in: ./.github/workflows/ci.yml
+64K	gemma-4-31B-it	codex	0.180.0 +patch	rename	5	yes	true	passed	558	107	54366	17526	39450	0	0	2026-12-24 05:57:22	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gemma-4-31B-it	crush	v1.1.0	algos	1	yes	true	passed	309	49	29283	8522	30678	0	0	2026-12-24 05:21:21	PASS: 9/9 packages pass, test files untouched
+64K	gemma-4-31B-it	crush	v1.1.0	algos	2	yes	true	passed	268	44	32427	7790	29787	0	0	2026-12-24 05:31:07	PASS: 9/9 packages pass, test files untouched
+64K	gemma-4-31B-it	crush	v1.1.0	algos	3	yes	true	passed	268	44	31694	7200	29289	0	0	2026-12-24 05:38:51	PASS: 9/9 packages pass, test files untouched
+64K	gemma-4-31B-it	crush	v1.1.0	algos	4	yes	true	passed	251	44	31984	7173	29266	0	0	2026-12-24 05:47:33	PASS: 9/9 packages pass, test files untouched
+64K	gemma-4-31B-it	crush	v1.1.0	algos	5	yes	true	passed	268	45	27364	7377	29035	0	0	2026-12-24 05:55:02	PASS: 9/9 packages pass, test files untouched
+64K	gemma-4-31B-it	crush	v1.1.0	bugs	1	yes	true	passed	83	29	17657	2269	20465	0	0	2026-12-24 05:21:22	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gemma-4-31B-it	crush	v1.1.0	bugs	2	yes	true	passed	150	35	26434	4047	24114	0	0	2026-12-24 05:29:00	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gemma-4-31B-it	crush	v1.1.0	bugs	3	yes	true	passed	95	29	22630	2746	20942	0	0	2026-12-24 05:35:19	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gemma-4-31B-it	crush	v1.1.0	bugs	4	yes	true	passed	130	32	23342	2838	21168	0	0	2026-12-24 05:41:03	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gemma-4-31B-it	crush	v1.1.0	bugs	5	yes	true	passed	118	30	23169	2955	21207	0	0	2026-12-24 05:47:44	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gemma-4-31B-it	crush	v1.1.0	continue	1	yes	true	passed	175	36	35318	4876	21582	0	0	2026-12-24 05:21:24	PASS: 6/6 changes done, the repo's tests pass
+64K	gemma-4-31B-it	crush	v1.1.0	continue	1	void: started by an accident of the bench's	true	passed	130	41	42203	4932	22525	0	0	2026-12-24 06:16:38	PASS: 6/6 changes done, the repo's tests pass
+64K	gemma-4-31B-it	crush	v1.1.0	continue	2	yes	true	passed	300	49	46437	8267	30140	0	0	2026-12-24 05:52:40	PASS: 6/6 changes done, the repo's tests pass
+64K	gemma-4-31B-it	crush	v1.1.0	continue	3	yes	true	passed	186	43	43159	5137	22958	0	0	2026-12-24 06:19:56	PASS: 6/6 changes done, the repo's tests pass
+64K	gemma-4-31B-it	crush	v1.1.0	continue	4	yes	true	passed	461	75	55371	13901	38624	0	0	2026-12-24 06:19:57	PASS: 6/6 changes done, the repo's tests pass
+64K	gemma-4-31B-it	crush	v1.1.0	continue	5	yes	true	passed	266	51	46208	7226	28997	0	0	2026-12-24 06:19:58	PASS: 6/6 changes done, the repo's tests pass
+64K	gemma-4-31B-it	crush	v1.1.0	rename	1	yes	true	passed	60	15	18309	1605	17584	0	0	2026-12-24 05:21:20	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gemma-4-31B-it	crush	v1.1.0	rename	2	yes	true	passed	56	11	18284	1552	17342	0	0	2026-12-24 05:25:43	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gemma-4-31B-it	crush	v1.1.0	rename	3	yes	true	passed	39	10	17020	866	16438	0	0	2026-12-24 05:33:16	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gemma-4-31B-it	crush	v1.1.0	rename	4	yes	true	passed	62	17	20529	1454	19586	0	0	2026-12-24 05:42:38	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gemma-4-31B-it	crush	v1.1.0	rename	5	yes	true	passed	42	15	17599	1021	16808	0	0	2026-12-24 05:57:22	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gemma-4-31B-it	gnosh	499ab56063f1	algos	1	yes	true	passed	583	143	314499	17415	19005	0	0	2026-12-24 05:21:21	PASS: 9/9 packages pass, test files untouched
+64K	gemma-4-31B-it	gnosh	499ab56063f1	algos	2	yes	true	passed	461	84	144464	13976	15913	0	0	2026-12-24 05:31:07	PASS: 9/9 packages pass, test files untouched
+64K	gemma-4-31B-it	gnosh	499ab56063f1	algos	3	yes	true	passed	520	103	225533	15147	33879	0	0	2026-12-24 05:38:51	PASS: 9/9 packages pass, test files untouched
+64K	gemma-4-31B-it	gnosh	499ab56063f1	algos	4	yes	true	passed	446	104	115792	13102	35699	0	0	2026-12-24 05:47:33	PASS: 9/9 packages pass, test files untouched
+64K	gemma-4-31B-it	gnosh	499ab56063f1	algos	5	yes	true	passed	590	102	197795	17784	24969	0	0	2026-12-24 05:55:02	PASS: 9/9 packages pass, test files untouched
+64K	gemma-4-31B-it	gnosh	499ab56063f1	bugs	1	yes	true	passed	455	95	161346	13756	15378	0	0	2026-12-24 05:21:22	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gemma-4-31B-it	gnosh	499ab56063f1	bugs	2	yes	true	passed	376	93	155430	10803	19019	0	0	2026-12-24 05:29:00	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gemma-4-31B-it	gnosh	499ab56063f1	bugs	3	yes	true	passed	341	88	145266	10506	16038	0	0	2026-12-24 05:35:19	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gemma-4-31B-it	gnosh	499ab56063f1	bugs	4	yes	true	passed	399	94	140075	11248	16082	0	0	2026-12-24 05:41:03	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gemma-4-31B-it	gnosh	499ab56063f1	bugs	5	yes	true	passed	415	96	137339	12325	13434	0	0	2026-12-24 05:47:44	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gemma-4-31B-it	gnosh	499ab56063f1	continue	1	yes	true	passed	571	84	194818	17453	20340	0	0	2026-12-24 05:21:24	PASS: 6/6 changes done, the repo's tests pass
+64K	gemma-4-31B-it	gnosh	499ab56063f1	continue	2	yes	true	passed	852	134	339439	26272	26936	0	0	2026-12-24 05:52:40	PASS: 6/6 changes done, the repo's tests pass
+64K	gemma-4-31B-it	gnosh	499ab56063f1	continue	3	yes	true	passed	572	112	267225	17911	27767	0	0	2026-12-24 06:19:56	PASS: 6/6 changes done, the repo's tests pass
+64K	gemma-4-31B-it	gnosh	499ab56063f1	continue	4	yes	true	passed	907	183	501209	31741	37294	0	0	2026-12-24 06:19:57	PASS: 6/6 changes done, the repo's tests pass
+64K	gemma-4-31B-it	gnosh	499ab56063f1	continue	5	yes	true	passed	697	115	285210	22964	29696	0	0	2026-12-24 06:19:58	PASS: 6/6 changes done, the repo's tests pass
+64K	gemma-4-31B-it	gnosh	499ab56063f1	rename	1	yes	true	passed	261	56	113402	7111	14391	0	0	2026-12-24 05:21:20	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gemma-4-31B-it	gnosh	499ab56063f1	rename	2	yes	false	failed	452	138	176511	14150	35181	0	0	2026-12-24 05:25:43	FAIL: the old name is still in: ./.github/workflows/ci.yml
+64K	gemma-4-31B-it	gnosh	499ab56063f1	rename	3	yes	true	passed	559	161	302552	16079	25744	0	0	2026-12-24 05:33:16	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gemma-4-31B-it	gnosh	499ab56063f1	rename	4	yes	false	failed	396	86	126085	11350	27515	0	0	2026-12-24 05:42:38	FAIL: the old name is still in: ./.github/workflows/ci.yml
+64K	gemma-4-31B-it	gnosh	499ab56063f1	rename	5	yes	true	passed	256	36	79207	7439	15313	0	0	2026-12-24 05:57:22	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	algos	1	yes	true	passed	296	32	15764	8228	17636	0	0	2026-12-24 05:21:21	PASS: 9/9 packages pass, test files untouched
+64K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	algos	2	yes	true	passed	296	41	29661	8679	27007	0	0	2026-12-24 05:31:07	PASS: 9/9 packages pass, test files untouched
+64K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	algos	3	yes	true	passed	270	43	28263	7262	25917	0	0	2026-12-24 05:38:51	PASS: 9/9 packages pass, test files untouched
+64K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	algos	4	yes	true	passed	277	35	25794	8207	24250	0	0	2026-12-24 05:47:33	PASS: 9/9 packages pass, test files untouched
+64K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	algos	5	yes	true	passed	247	25	19873	6889	19013	0	0	2026-12-24 05:55:02	PASS: 9/9 packages pass, test files untouched
+64K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	bugs	1	yes	true	passed	226	31	16830	6300	18957	0	0	2026-12-24 05:21:22	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	bugs	2	yes	true	passed	191	31	17515	5526	16118	0	0	2026-12-24 05:29:00	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	bugs	3	yes	true	passed	229	33	19504	7145	17841	0	0	2026-12-24 05:35:19	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	bugs	4	yes	true	passed	235	26	18054	6115	17196	0	0	2026-12-24 05:41:03	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	bugs	5	yes	true	passed	195	33	19833	5514	18535	0	0	2026-12-24 05:47:44	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	continue	1	yes	true	passed	281	31	27912	7857	20106	0	0	2026-12-24 05:21:24	PASS: 6/6 changes done, the repo's tests pass
+64K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	continue	2	yes	true	passed	302	30	32030	8434	20015	0	0	2026-12-24 05:52:40	PASS: 6/6 changes done, the repo's tests pass
+64K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	continue	3	yes	true	passed	292	28	31336	8170	19449	0	0	2026-12-24 06:19:56	PASS: 6/6 changes done, the repo's tests pass
+64K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	continue	4	yes	true	passed	319	30	29149	9213	20785	0	0	2026-12-24 06:19:57	PASS: 6/6 changes done, the repo's tests pass
+64K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	continue	5	yes	true	passed	280	29	27441	7798	20039	0	0	2026-12-24 06:19:58	PASS: 6/6 changes done, the repo's tests pass
+64K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	rename	1	yes	true	passed	96	12	11407	2759	12210	0	0	2026-12-24 05:21:20	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	rename	2	yes	false	failed	178	37	20616	5999	18521	0	0	2026-12-24 05:25:43	FAIL: the old name is still in: ./.github/workflows/ci.yml
+64K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	rename	3	yes	true	passed	106	20	13236	2922	12812	0	0	2026-12-24 05:33:16	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	rename	4	yes	true	passed	146	19	14508	4088	13927	0	0	2026-12-24 05:42:38	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	rename	5	yes	true	passed	93	13	11154	2460	10943	0	0	2026-12-24 05:57:22	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gpt-oss-120b	codex	0.180.0 +patch	algos	1	void: its instructions named a tool it was not offered	true	passed	137	40	17390	8366	24518	0	0	2026-12-24 05:21:10	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	codex	0.180.0 +patch	algos	1	yes	true	passed	180	39	18355	8801	24569	0	0	2026-12-24 06:25:50	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	codex	0.180.0 +patch	algos	2	void: its instructions named a tool it was not offered	true	passed	119	39	17227	7734	24448	0	0	2026-12-24 05:26:44	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	codex	0.180.0 +patch	algos	2	yes	true	passed	250	50	35113	20421	33909	0	0	2026-12-24 06:25:50	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	codex	0.180.0 +patch	algos	3	void: its instructions named a tool it was not offered	true	passed	184	50	23470	13346	30055	0	0	2026-12-24 05:31:24	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	codex	0.180.0 +patch	algos	3	yes	true	passed	162	39	16894	7570	23210	0	0	2026-12-24 06:25:50	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	codex	0.180.0 +patch	algos	4	void: its instructions named a tool it was not offered	true	passed	156	54	24353	13251	31126	0	0	2026-12-24 05:35:06	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	codex	0.180.0 +patch	algos	4	yes	true	passed	152	34	15262	7031	21938	0	0	2026-12-24 06:25:50	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	codex	0.180.0 +patch	algos	5	void: its instructions named a tool it was not offered	true	passed	177	64	37311	14187	25624	0	0	2026-12-24 05:39:18	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	codex	0.180.0 +patch	algos	5	yes	true	passed	129	43	26092	10299	25014	0	0	2026-12-24 06:27:17	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	codex	0.180.0 +patch	bugs	1	void: its instructions named a tool it was not offered	true	passed	54	16	6720	2856	14475	0	0	2026-12-24 05:21:11	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gpt-oss-120b	codex	0.180.0 +patch	bugs	1	yes	true	passed	82	17	10147	2953	13601	0	0	2026-12-24 06:25:50	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gpt-oss-120b	codex	0.180.0 +patch	bugs	2	void: its instructions named a tool it was not offered	true	passed	47	17	10658	3108	14374	0	0	2026-12-24 05:23:37	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gpt-oss-120b	codex	0.180.0 +patch	bugs	2	yes	true	passed	80	18	7641	2801	14348	0	0	2026-12-24 06:25:50	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gpt-oss-120b	codex	0.180.0 +patch	bugs	3	void: its instructions named a tool it was not offered	true	passed	52	21	12849	3657	15096	0	0	2026-12-24 05:26:03	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gpt-oss-120b	codex	0.180.0 +patch	bugs	3	yes	true	passed	84	19	7684	3097	14447	0	0	2026-12-24 06:25:50	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gpt-oss-120b	codex	0.180.0 +patch	bugs	4	void: its instructions named a tool it was not offered	true	passed	52	19	7480	3107	15287	0	0	2026-12-24 05:28:50	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gpt-oss-120b	codex	0.180.0 +patch	bugs	4	yes	true	passed	72	17	6725	2438	13577	0	0	2026-12-24 06:25:50	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gpt-oss-120b	codex	0.180.0 +patch	bugs	5	void: its instructions named a tool it was not offered	true	passed	47	21	7889	3469	15674	0	0	2026-12-24 05:30:48	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gpt-oss-120b	codex	0.180.0 +patch	bugs	5	yes	false	failed	16	5	2008	608	9333	0	0	2026-12-24 06:27:17	FAIL: 0/6 bugs fixed; still failing: money cart discount tax inventory receipt
+64K	gpt-oss-120b	codex	0.180.0 +patch	continue	1	void: its instructions named a tool it was not offered	true	passed	76	11	7766	4369	13603	0	0	2026-12-24 05:21:13	PASS: 6/6 changes done, the repo's tests pass
+64K	gpt-oss-120b	codex	0.180.0 +patch	continue	1	yes	false	failed	126	14	8655	5273	13647	0	0	2026-12-24 06:25:50	FAIL: 5/6 changes done (done: 1 2 3 4 5; missing: 6)
+64K	gpt-oss-120b	codex	0.180.0 +patch	continue	2	void: its instructions named a tool it was not offered	true	passed	70	15	8537	4540	14110	0	0	2026-12-24 05:26:40	PASS: 6/6 changes done, the repo's tests pass
+64K	gpt-oss-120b	codex	0.180.0 +patch	continue	2	yes	true	passed	176	14	12825	8574	16901	0	0	2026-12-24 06:25:50	PASS: 6/6 changes done, the repo's tests pass
+64K	gpt-oss-120b	codex	0.180.0 +patch	continue	3	void: its instructions named a tool it was not offered	true	passed	66	14	8192	4286	13877	0	0	2026-12-24 05:33:01	PASS: 6/6 changes done, the repo's tests pass
+64K	gpt-oss-120b	codex	0.180.0 +patch	continue	3	yes	true	passed	181	22	15595	9096	18440	0	0	2026-12-24 06:25:50	PASS: 6/6 changes done, the repo's tests pass
+64K	gpt-oss-120b	codex	0.180.0 +patch	continue	4	void: its instructions named a tool it was not offered	true	passed	51	15	9024	4730	13885	0	0	2026-12-24 05:38:29	PASS: 6/6 changes done, the repo's tests pass
+64K	gpt-oss-120b	codex	0.180.0 +patch	continue	4	yes	true	passed	173	21	13619	8370	16844	0	0	2026-12-24 06:25:50	PASS: 6/6 changes done, the repo's tests pass
+64K	gpt-oss-120b	codex	0.180.0 +patch	continue	5	void: its instructions named a tool it was not offered	true	passed	50	18	10336	5202	14649	0	0	2026-12-24 05:43:44	PASS: 6/6 changes done, the repo's tests pass
+64K	gpt-oss-120b	codex	0.180.0 +patch	continue	5	yes	true	passed	88	15	8708	5025	14033	0	0	2026-12-24 06:27:17	PASS: 6/6 changes done, the repo's tests pass
+64K	gpt-oss-120b	codex	0.180.0 +patch	rename	1	void: its instructions named a tool it was not offered	false	failed	166	56	19521	10215	26684	0	0	2026-12-24 05:21:09	FAIL: the old name is still in: ./.github/workflows/ci.yml
+64K	gpt-oss-120b	codex	0.180.0 +patch	rename	1	yes	false	failed	174	47	23833	8441	22447	0	0	2026-12-24 06:25:50	FAIL: the old name is still in: ./.github/workflows/ci.yml
+64K	gpt-oss-120b	codex	0.180.0 +patch	rename	2	void: its instructions named a tool it was not offered	false	failed	154	50	19407	9935	26554	0	0	2026-12-24 05:27:05	FAIL: the old name is still in: ./.github/workflows/ci.yml ./config.go
+64K	gpt-oss-120b	codex	0.180.0 +patch	rename	2	yes	false	failed	209	64	36772	12295	23933	0	0	2026-12-24 06:25:50	FAIL: the old name is still in: ./.github/workflows/ci.yml
+64K	gpt-oss-120b	codex	0.180.0 +patch	rename	3	void: its instructions named a tool it was not offered	false	failed	125	57	17797	8703	24331	0	0	2026-12-24 05:31:45	FAIL: the old name is still in: ./.github/workflows/ci.yml
+64K	gpt-oss-120b	codex	0.180.0 +patch	rename	3	yes	false	failed	196	45	21969	10923	23895	0	0	2026-12-24 06:25:50	FAIL: the old name is still in: ./internal/store/store.go ./quokka_test.go ./.github/workflows/ci.yml ./config.go ./config_test.go
+64K	gpt-oss-120b	codex	0.180.0 +patch	rename	4	void: its instructions named a tool it was not offered	false	failed	119	54	19007	9966	25849	0	0	2026-12-24 05:36:13	FAIL: the old name is still in paths: ./cmd/tallyho
+64K	gpt-oss-120b	codex	0.180.0 +patch	rename	4	yes	false	failed	189	50	24846	9591	24125	0	0	2026-12-24 06:25:50	FAIL: the old name is still in: ./.github/workflows/ci.yml
+64K	gpt-oss-120b	codex	0.180.0 +patch	rename	5	void: its instructions named a tool it was not offered	false	failed	140	38	15830	11989	25376	0	0	2026-12-24 05:40:33	FAIL: the old name is still in: ./tallyho.go ./docs/usage.md ./internal/store/store.go ./internal/store/store_test.go ./README.md
+64K	gpt-oss-120b	codex	0.180.0 +patch	rename	5	yes	false	failed	72	17	9071	4112	15884	0	0	2026-12-24 06:27:17	FAIL: the old name is still in: ./docs/usage.md ./internal/store/store.go ./internal/store/store_test.go ./README.md ./CHANGELOG.md
+64K	gpt-oss-120b	crush	v1.1.0	algos	1	yes	true	passed	150	64	32675	9285	34877	0	0	2026-12-24 05:21:10	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	crush	v1.1.0	algos	2	yes	true	passed	150	58	29953	9798	32478	0	0	2026-12-24 05:26:44	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	crush	v1.1.0	algos	3	yes	true	passed	112	36	23953	8201	27359	0	0	2026-12-24 05:31:24	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	crush	v1.1.0	algos	4	yes	true	passed	104	58	29683	9002	31998	0	0	2026-12-24 05:35:06	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	crush	v1.1.0	algos	5	yes	true	passed	146	76	34788	11586	36616	0	0	2026-12-24 05:39:18	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	crush	v1.1.0	bugs	1	yes	true	passed	51	24	14755	2801	18367	0	0	2026-12-24 05:21:11	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gpt-oss-120b	crush	v1.1.0	bugs	2	yes	true	passed	68	34	19280	4788	22619	0	0	2026-12-24 05:23:37	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gpt-oss-120b	crush	v1.1.0	bugs	3	yes	true	passed	53	29	17598	3812	21050	0	0	2026-12-24 05:26:03	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gpt-oss-120b	crush	v1.1.0	bugs	4	yes	true	passed	69	37	19575	4433	22624	0	0	2026-12-24 05:28:50	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gpt-oss-120b	crush	v1.1.0	bugs	5	yes	true	passed	46	32	17400	3430	20778	0	0	2026-12-24 05:30:48	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gpt-oss-120b	crush	v1.1.0	continue	1	yes	true	passed	87	27	28217	5076	19027	0	0	2026-12-24 05:21:13	PASS: 6/6 changes done, the repo's tests pass
+64K	gpt-oss-120b	crush	v1.1.0	continue	2	yes	true	passed	220	57	49735	14975	34299	0	0	2026-12-24 05:26:40	PASS: 6/6 changes done, the repo's tests pass
+64K	gpt-oss-120b	crush	v1.1.0	continue	3	yes	true	passed	122	34	32480	9730	23855	0	0	2026-12-24 05:33:01	PASS: 6/6 changes done, the repo's tests pass
+64K	gpt-oss-120b	crush	v1.1.0	continue	4	yes	false	failed	75	35	30409	6749	19534	0	0	2026-12-24 05:38:29	FAIL: 0/6 changes done (done: none; missing: 1 2 3 4 5 6)
+64K	gpt-oss-120b	crush	v1.1.0	continue	5	yes	true	passed	86	38	35135	10051	22495	0	0	2026-12-24 05:43:44	PASS: 6/6 changes done, the repo's tests pass
+64K	gpt-oss-120b	crush	v1.1.0	rename	1	yes	true	passed	149	71	33716	9148	35619	0	0	2026-12-24 05:21:09	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gpt-oss-120b	crush	v1.1.0	rename	2	yes	true	passed	196	99	38502	12966	40383	0	0	2026-12-24 05:27:05	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gpt-oss-120b	crush	v1.1.0	rename	3	yes	true	passed	196	127	40493	14477	41287	0	0	2026-12-24 05:31:45	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gpt-oss-120b	crush	v1.1.0	rename	4	yes	false	failed	109	102	33202	8672	34460	0	0	2026-12-24 05:36:13	FAIL: the old name is still in: ./quokka_test.go ./README.md ./CHANGELOG.md ./.github/workflows/ci.yml ./cmd/quokka/main.go
+64K	gpt-oss-120b	crush	v1.1.0	rename	5	yes	true	passed	107	69	33250	8098	35645	0	0	2026-12-24 05:40:33	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gpt-oss-120b	gnosh	499ab56063f1	algos	1	yes	true	passed	331	113	156029	25506	28791	0	0	2026-12-24 05:21:10	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	gnosh	499ab56063f1	algos	2	yes	true	passed	278	103	143921	20267	19957	0	0	2026-12-24 05:26:44	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	gnosh	499ab56063f1	algos	3	yes	true	passed	219	85	97436	16826	30794	0	0	2026-12-24 05:31:24	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	gnosh	499ab56063f1	algos	4	yes	true	passed	249	119	158652	23254	31105	0	0	2026-12-24 05:35:06	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	gnosh	499ab56063f1	algos	5	yes	true	passed	285	163	145995	26037	26194	0	0	2026-12-24 05:39:18	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	gnosh	499ab56063f1	bugs	1	yes	false	failed	144	46	45754	8749	16703	0	0	2026-12-24 05:21:11	FAIL: 5/6 bugs fixed; still failing: receipt
+64K	gpt-oss-120b	gnosh	499ab56063f1	bugs	2	yes	true	passed	144	76	83020	12526	18309	0	0	2026-12-24 05:23:37	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gpt-oss-120b	gnosh	499ab56063f1	bugs	3	yes	true	passed	165	71	67228	11063	16887	0	0	2026-12-24 05:26:03	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gpt-oss-120b	gnosh	499ab56063f1	bugs	4	yes	true	passed	115	60	53705	8390	17232	0	0	2026-12-24 05:28:50	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gpt-oss-120b	gnosh	499ab56063f1	bugs	5	yes	true	passed	122	61	63019	8942	15307	0	0	2026-12-24 05:30:48	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gpt-oss-120b	gnosh	499ab56063f1	continue	1	yes	true	passed	325	119	153625	24889	22065	0	0	2026-12-24 05:21:13	PASS: 6/6 changes done, the repo's tests pass
+64K	gpt-oss-120b	gnosh	499ab56063f1	continue	2	yes	true	passed	379	111	139196	27713	26469	0	0	2026-12-24 05:26:40	PASS: 6/6 changes done, the repo's tests pass
+64K	gpt-oss-120b	gnosh	499ab56063f1	continue	3	yes	false	failed	326	104	156495	28734	22396	0	0	2026-12-24 05:33:01	FAIL: 2/6 changes done (done: 1 2; missing: 3 4 5 6)
+64K	gpt-oss-120b	gnosh	499ab56063f1	continue	4	yes	true	passed	312	115	190898	29150	19477	0	0	2026-12-24 05:38:29	PASS: 6/6 changes done, the repo's tests pass
+64K	gpt-oss-120b	gnosh	499ab56063f1	continue	5	yes	true	passed	108	65	58735	14206	15967	0	0	2026-12-24 05:43:44	PASS: 6/6 changes done, the repo's tests pass
+64K	gpt-oss-120b	gnosh	499ab56063f1	rename	1	yes	true	passed	355	179	124200	26516	38654	0	0	2026-12-24 05:21:09	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gpt-oss-120b	gnosh	499ab56063f1	rename	2	yes	true	passed	277	135	104137	20023	35996	0	0	2026-12-24 05:27:05	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gpt-oss-120b	gnosh	499ab56063f1	rename	3	yes	false	failed	266	148	155463	21285	40840	0	0	2026-12-24 05:31:45	FAIL: the old name is still in: ./docs/usage.md ./README.md ./CHANGELOG.md ./tallyho_test.go ./quokka.example.toml
+64K	gpt-oss-120b	gnosh	499ab56063f1	rename	4	yes	true	passed	258	168	125141	22674	47690	0	0	2026-12-24 05:36:13	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gpt-oss-120b	gnosh	499ab56063f1	rename	5	yes	false	failed	278	173	140596	27668	50420	0	0	2026-12-24 05:40:33	FAIL: the old name is still in: ./quokka_test.go ./quokka.go
+64K	gpt-oss-120b	gnosh-nomem	499ab56063f1	algos	1	yes	true	passed	191	46	23937	12447	25880	0	0	2026-12-24 05:21:10	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	gnosh-nomem	499ab56063f1	algos	2	yes	true	passed	167	42	25045	10948	27062	0	0	2026-12-24 05:26:44	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	gnosh-nomem	499ab56063f1	algos	3	yes	true	passed	165	59	29121	11902	30891	0	0	2026-12-24 05:31:24	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	gnosh-nomem	499ab56063f1	algos	4	yes	true	passed	110	36	22002	9626	24342	0	0	2026-12-24 05:35:06	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	gnosh-nomem	499ab56063f1	algos	5	yes	true	passed	145	35	22788	11782	25053	0	0	2026-12-24 05:39:18	PASS: 9/9 packages pass, test files untouched
+64K	gpt-oss-120b	gnosh-nomem	499ab56063f1	bugs	1	yes	true	passed	72	27	11762	3998	14100	0	0	2026-12-24 05:21:11	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gpt-oss-120b	gnosh-nomem	499ab56063f1	bugs	2	yes	true	passed	94	32	16298	7544	18534	0	0	2026-12-24 05:23:37	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gpt-oss-120b	gnosh-nomem	499ab56063f1	bugs	3	yes	true	passed	43	28	10113	3068	12426	0	0	2026-12-24 05:26:03	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gpt-oss-120b	gnosh-nomem	499ab56063f1	bugs	4	yes	true	passed	56	24	9977	3341	12484	0	0	2026-12-24 05:28:50	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gpt-oss-120b	gnosh-nomem	499ab56063f1	bugs	5	yes	true	passed	72	34	13707	5403	15909	0	0	2026-12-24 05:30:48	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+64K	gpt-oss-120b	gnosh-nomem	499ab56063f1	continue	1	yes	true	passed	148	35	20454	9151	15726	0	0	2026-12-24 05:21:13	PASS: 6/6 changes done, the repo's tests pass
+64K	gpt-oss-120b	gnosh-nomem	499ab56063f1	continue	2	yes	false	failed	104	22	16911	6831	14328	0	0	2026-12-24 05:26:40	FAIL: 5/6 changes done (done: 2 3 4 5 6; missing: 1)
+64K	gpt-oss-120b	gnosh-nomem	499ab56063f1	continue	3	yes	true	passed	109	33	19316	8348	15383	0	0	2026-12-24 05:33:01	PASS: 6/6 changes done, the repo's tests pass
+64K	gpt-oss-120b	gnosh-nomem	499ab56063f1	continue	4	yes	false	failed	92	27	18372	8202	16863	0	0	2026-12-24 05:38:29	FAIL: 5/6 changes done (done: 1 2 3 4 5; missing: 6)
+64K	gpt-oss-120b	gnosh-nomem	499ab56063f1	continue	5	yes	true	passed	57	29	16372	6063	14141	0	0	2026-12-24 05:43:44	PASS: 6/6 changes done, the repo's tests pass
+64K	gpt-oss-120b	gnosh-nomem	499ab56063f1	rename	1	yes	true	passed	213	118	36949	13595	36561	0	0	2026-12-24 05:21:09	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gpt-oss-120b	gnosh-nomem	499ab56063f1	rename	2	yes	true	passed	229	133	39401	15850	38750	0	0	2026-12-24 05:27:05	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gpt-oss-120b	gnosh-nomem	499ab56063f1	rename	3	yes	true	passed	58	35	11403	3944	13698	0	0	2026-12-24 05:31:45	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+64K	gpt-oss-120b	gnosh-nomem	499ab56063f1	rename	4	yes	false	failed	115	83	25857	9156	26895	0	0	2026-12-24 05:36:13	FAIL: the old name is still in: ./.github/workflows/ci.yml ./tallyho_test.go
+64K	gpt-oss-120b	gnosh-nomem	499ab56063f1	rename	5	yes	true	passed	163	109	31594	13791	32129	0	0	2026-12-24 05:40:33	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+first pass	GLM-4.7-Flash	codex	0.180.0 +patch	algos	1	first pass	false	stopped	900	116	197929	47161	59373	1	0	2026-12-24 04:58:30	FAIL: 4/9 packages pass; failing: lru roman rle wordfreq topo
+first pass	GLM-4.7-Flash	codex	0.180.0 +patch	bugs	1	first pass	true	passed	281	107	22369	15304	43362	0	0	2026-12-24 04:58:31	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	GLM-4.7-Flash	codex	0.180.0 +patch	bugs	2	first pass	true	passed	316	61	12332	17709	37338	0	0	2026-12-24 05:03:13	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	GLM-4.7-Flash	codex	0.180.0 +patch	continue	1	first pass	false	failed	595	64	40526	32602	44121	0	0	2026-12-24 04:58:32	FAIL: 4/6 changes done (done: 1 2 3 5; missing: 4 6)
+first pass	GLM-4.7-Flash	codex	0.180.0 +patch	continue	2	first pass	false	failed	360	43	19190	20040	38273	0	0	2026-12-24 05:08:29	FAIL: 5/6 changes done (done: 2 3 4 5 6; missing: 1)
+first pass	GLM-4.7-Flash	codex	0.180.0 +patch	rename	1	first pass	false	failed	268	112	18330	14490	38125	0	0	2026-12-24 04:58:29	FAIL: the old name is still in: ./README.md
+first pass	GLM-4.7-Flash	codex	0.180.0 +patch	rename	2	first pass	true	passed	144	72	13442	7420	27749	0	0	2026-12-24 05:03:09	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+first pass	GLM-4.7-Flash	codex	0.180.0 +patch	rename	3	first pass	false	failed	177	74	11504	9095	27556	0	0	2026-12-24 05:09:18	FAIL: tests missing after the rename: TestLoadConfigDefaults TestLoadConfigEnvWins TestLoadConfigFile
+first pass	GLM-4.7-Flash	codex	0.180.0 +patch	rename	4	first pass	true	passed	185	115	18368	9670	33636	0	0	2026-12-24 05:14:12	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+first pass	GLM-4.7-Flash	crush	v1.1.0	algos	1	first pass	false	stopped	900	115	78267	49918	53655	2	0	2026-12-24 04:58:30	FAIL: 5/9 packages pass, but test files changed: rle/rle_test.go
+first pass	GLM-4.7-Flash	crush	v1.1.0	bugs	1	first pass	true	passed	231	29	14467	12716	38031	0	0	2026-12-24 04:58:31	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	GLM-4.7-Flash	crush	v1.1.0	bugs	2	first pass	true	passed	541	45	36251	30496	52656	1	0	2026-12-24 05:03:13	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	GLM-4.7-Flash	crush	v1.1.0	bugs	3	first pass	true	passed	312	36	11836	17674	40195	0	0	2026-12-24 05:12:16	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	GLM-4.7-Flash	crush	v1.1.0	continue	1	first pass	false	failed	232	54	14320	12687	31653	0	0	2026-12-24 04:58:32	FAIL: 5/6 changes done (done: 1 2 3 4 5; missing: 6)
+first pass	GLM-4.7-Flash	crush	v1.1.0	continue	2	first pass	true	passed	205	48	12207	11138	27800	0	0	2026-12-24 05:08:29	PASS: 6/6 changes done, the repo's tests pass
+first pass	GLM-4.7-Flash	crush	v1.1.0	continue	3	first pass	true	passed	103	31	13591	5625	22544	0	0	2026-12-24 05:19:03	PASS: 6/6 changes done, the repo's tests pass
+first pass	GLM-4.7-Flash	crush	v1.1.0	rename	1	first pass	true	passed	263	22	9287	15068	35394	0	0	2026-12-24 04:58:29	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+first pass	GLM-4.7-Flash	crush	v1.1.0	rename	2	first pass	true	passed	367	65	21410	21047	51143	0	0	2026-12-24 05:03:09	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+first pass	GLM-4.7-Flash	crush	v1.1.0	rename	3	first pass	true	passed	292	63	16766	15787	41094	0	0	2026-12-24 05:09:18	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+first pass	GLM-4.7-Flash	crush	v1.1.0	rename	4	first pass	false	failed	266	66	21874	14939	46463	0	0	2026-12-24 05:14:12	FAIL: the old name is still in: ./cmd/quokka/main.go
+first pass	GLM-4.7-Flash	gnosh	8153c53f635d	algos	1	first pass	false	stopped	900	92	212037	48628	53143	0	6	2026-12-24 04:58:30	FAIL: 5/9 packages pass; failing: lru roman wordfreq topo
+first pass	GLM-4.7-Flash	gnosh	8153c53f635d	bugs	1	first pass	true	passed	259	26	35863	14307	26455	0	0	2026-12-24 04:58:31	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	GLM-4.7-Flash	gnosh	8153c53f635d	bugs	2	first pass	true	passed	221	38	34093	11997	26341	0	0	2026-12-24 05:03:13	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	GLM-4.7-Flash	gnosh	8153c53f635d	bugs	3	first pass	true	passed	457	117	134662	25460	36110	0	0	2026-12-24 05:12:16	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	GLM-4.7-Flash	gnosh	8153c53f635d	continue	1	first pass	false	failed	228	57	48361	12310	27693	0	0	2026-12-24 04:58:32	FAIL: 5/6 changes done (done: 1 3 4 5 6; missing: 2)
+first pass	GLM-4.7-Flash	gnosh	8153c53f635d	continue	2	first pass	false	failed	632	164	101197	35190	36781	0	1	2026-12-24 05:08:29	FAIL: 4/6 changes done (done: 2 3 5 6; missing: 1 4)
+first pass	GLM-4.7-Flash	gnosh	8153c53f635d	rename	1	first pass	true	passed	279	71	52400	15679	35099	0	0	2026-12-24 04:58:29	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+first pass	GLM-4.7-Flash	gnosh	8153c53f635d	rename	2	first pass	true	passed	347	104	62203	19402	40404	0	0	2026-12-24 05:03:09	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+first pass	GLM-4.7-Flash	gnosh	8153c53f635d	rename	3	first pass	true	passed	291	67	50452	15629	33411	0	0	2026-12-24 05:09:18	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+first pass	GLM-4.7-Flash	gnosh-nomem	8153c53f635d	algos	1	first pass	false	stopped	900	72	81015	50294	53174	0	2	2026-12-24 04:58:30	FAIL: 6/9 packages pass; failing: lru rle wordfreq
+first pass	GLM-4.7-Flash	gnosh-nomem	8153c53f635d	bugs	1	first pass	true	passed	80	14	7524	4359	15536	0	0	2026-12-24 04:58:31	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	GLM-4.7-Flash	gnosh-nomem	8153c53f635d	bugs	2	first pass	true	passed	155	15	9826	8294	21628	0	0	2026-12-24 05:03:13	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	GLM-4.7-Flash	gnosh-nomem	8153c53f635d	bugs	3	first pass	true	passed	335	20	13150	19118	33778	0	0	2026-12-24 05:12:16	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	GLM-4.7-Flash	gnosh-nomem	8153c53f635d	continue	1	first pass	false	failed	84	29	11633	4605	14488	0	0	2026-12-24 04:58:32	FAIL: 5/6 changes done (done: 1 2 3 5 6; missing: 4)
+first pass	GLM-4.7-Flash	gnosh-nomem	8153c53f635d	continue	2	first pass	true	passed	411	75	20414	22799	40449	0	0	2026-12-24 05:08:29	PASS: 6/6 changes done, the repo's tests pass
+first pass	GLM-4.7-Flash	gnosh-nomem	8153c53f635d	rename	1	first pass	true	passed	178	16	11113	10036	23955	0	0	2026-12-24 04:58:29	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+first pass	GLM-4.7-Flash	gnosh-nomem	8153c53f635d	rename	2	first pass	true	passed	197	48	14662	10617	27952	0	0	2026-12-24 05:03:09	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+first pass	GLM-4.7-Flash	gnosh-nomem	8153c53f635d	rename	3	first pass	true	passed	255	38	22019	13283	38040	0	0	2026-12-24 05:09:18	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+first pass	GLM-4.7-Flash	gnosh-nomem	8153c53f635d	rename	4	first pass	true	passed	337	104	23920	18695	43398	0	0	2026-12-24 05:14:12	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+first pass	gemma-4-31B-it	codex	0.180.0 +patch	bugs	1	first pass	false	stopped	900	3	1307	163	10480	0	0	2026-12-24 05:05:22	FAIL: 0/6 bugs fixed; still failing: money cart discount tax inventory receipt
+first pass	gemma-4-31B-it	codex	0.180.0 +patch	rename	1	first pass	false	failed	76	13	15065	2032	14428	0	0	2026-12-24 05:05:20	FAIL: the old name is still in: ./.github/workflows/ci.yml
+first pass	gemma-4-31B-it	crush	v1.1.0	bugs	1	first pass	true	passed	87	36	24911	2307	22815	0	0	2026-12-24 05:05:22	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	gemma-4-31B-it	crush	v1.1.0	continue	1	first pass	true	passed	218	45	46541	7031	25961	0	0	2026-12-24 05:09:58	PASS: 6/6 changes done, the repo's tests pass
+first pass	gemma-4-31B-it	crush	v1.1.0	rename	1	first pass	false	failed	78	17	18652	2100	17474	0	0	2026-12-24 05:05:20	FAIL: the old name is still in: ./.github/workflows/ci.yml
+first pass	gemma-4-31B-it	gnosh	8153c53f635d	bugs	1	first pass	true	passed	397	78	120024	12303	15196	0	0	2026-12-24 05:05:22	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	gemma-4-31B-it	gnosh	8153c53f635d	rename	1	first pass	true	passed	275	81	103843	8414	15479	0	0	2026-12-24 05:05:20	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+first pass	gemma-4-31B-it	gnosh-nomem	8153c53f635d	bugs	1	first pass	true	passed	159	31	16796	4821	15875	0	0	2026-12-24 05:05:22	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	gemma-4-31B-it	gnosh-nomem	8153c53f635d	continue	1	first pass	true	passed	233	29	30577	7689	19967	0	0	2026-12-24 05:09:58	PASS: 6/6 changes done, the repo's tests pass
+first pass	gemma-4-31B-it	gnosh-nomem	8153c53f635d	rename	1	first pass	true	passed	94	17	13204	2693	12459	0	0	2026-12-24 05:05:20	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+first pass	gpt-oss-120b	codex	0.180.0 +patch	algos	1	first pass	true	passed	165	40	17116	9297	24185	0	0	2026-12-24 04:55:55	PASS: 9/9 packages pass, test files untouched
+first pass	gpt-oss-120b	codex	0.180.0 +patch	algos	2	first pass	true	passed	134	37	17254	8518	24556	0	0	2026-12-24 04:58:42	PASS: 9/9 packages pass, test files untouched
+first pass	gpt-oss-120b	codex	0.180.0 +patch	algos	3	first pass	true	passed	124	31	12804	8432	20386	0	0	2026-12-24 05:04:34	PASS: 9/9 packages pass, test files untouched
+first pass	gpt-oss-120b	codex	0.180.0 +patch	algos	4	first pass	true	passed	110	37	15818	7161	23036	0	0	2026-12-24 05:09:40	PASS: 9/9 packages pass, test files untouched
+first pass	gpt-oss-120b	codex	0.180.0 +patch	algos	5	first pass	false	failed	3	6	1681	255	9741	0	0	2026-12-24 05:15:04	FAIL: 0/9 packages pass; failing: stack lru roman rle brackets wordfreq matrix intervals topo
+first pass	gpt-oss-120b	codex	0.180.0 +patch	bugs	1	first pass	true	passed	64	19	7433	2961	15150	0	0	2026-12-24 04:55:56	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	gpt-oss-120b	codex	0.180.0 +patch	bugs	2	first pass	true	passed	81	15	9461	4925	17191	0	0	2026-12-24 04:59:32	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	gpt-oss-120b	codex	0.180.0 +patch	bugs	3	first pass	true	passed	44	17	6783	2549	14548	0	0	2026-12-24 05:02:42	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	gpt-oss-120b	codex	0.180.0 +patch	bugs	4	first pass	true	passed	51	19	7230	2639	14828	0	0	2026-12-24 05:06:44	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	gpt-oss-120b	codex	0.180.0 +patch	bugs	5	first pass	true	passed	66	22	13987	4205	15575	0	0	2026-12-24 05:11:36	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	gpt-oss-120b	codex	0.180.0 +patch	continue	1	first pass	true	passed	81	15	8400	3872	13952	0	0	2026-12-24 04:55:57	PASS: 6/6 changes done, the repo's tests pass
+first pass	gpt-oss-120b	codex	0.180.0 +patch	continue	2	first pass	true	passed	78	14	8938	4775	14854	0	0	2026-12-24 04:59:18	PASS: 6/6 changes done, the repo's tests pass
+first pass	gpt-oss-120b	codex	0.180.0 +patch	continue	3	first pass	true	passed	121	17	12829	8124	17750	0	0	2026-12-24 05:03:18	PASS: 6/6 changes done, the repo's tests pass
+first pass	gpt-oss-120b	codex	0.180.0 +patch	continue	4	first pass	true	passed	75	14	8611	4846	13970	0	0	2026-12-24 05:09:02	PASS: 6/6 changes done, the repo's tests pass
+first pass	gpt-oss-120b	codex	0.180.0 +patch	continue	5	first pass	true	passed	79	16	10920	5647	15766	0	0	2026-12-24 05:11:55	PASS: 6/6 changes done, the repo's tests pass
+first pass	gpt-oss-120b	codex	0.180.0 +patch	rename	1	first pass	false	failed	186	53	18269	10505	25630	0	0	2026-12-24 04:55:53	FAIL: the old name is still in: ./.github/workflows/ci.yml
+first pass	gpt-oss-120b	codex	0.180.0 +patch	rename	2	first pass	false	failed	148	38	17042	10344	22010	0	0	2026-12-24 05:01:52	FAIL: the old name is still in: ./docs/usage.md ./internal/store/store.go ./README.md ./CHANGELOG.md ./Makefile
+first pass	gpt-oss-120b	codex	0.180.0 +patch	rename	3	first pass	false	failed	160	62	28367	10653	24652	0	0	2026-12-24 05:05:40	FAIL: the old name is still in: ./.github/workflows/ci.yml
+first pass	gpt-oss-120b	codex	0.180.0 +patch	rename	4	first pass	false	failed	138	44	21230	9370	23281	0	0	2026-12-24 05:09:06	FAIL: the old name is still in: ./internal/store/store.go ./scripts/release.sh ./.github/workflows/ci.yml ./config.go ./config_test.go
+first pass	gpt-oss-120b	codex	0.180.0 +patch	rename	5	first pass	false	failed	134	49	18515	11587	26523	0	0	2026-12-24 05:14:57	FAIL: the old name is still in: ./.github/workflows/ci.yml
+first pass	gpt-oss-120b	crush	v1.1.0	algos	1	first pass	true	passed	154	52	28466	8587	31034	0	0	2026-12-24 04:55:55	PASS: 9/9 packages pass, test files untouched
+first pass	gpt-oss-120b	crush	v1.1.0	algos	2	first pass	true	passed	182	67	29330	12127	31675	0	0	2026-12-24 04:58:42	PASS: 9/9 packages pass, test files untouched
+first pass	gpt-oss-120b	crush	v1.1.0	algos	3	first pass	true	passed	122	42	26830	8356	29901	0	0	2026-12-24 05:04:34	PASS: 9/9 packages pass, test files untouched
+first pass	gpt-oss-120b	crush	v1.1.0	algos	4	first pass	true	passed	108	37	24509	7105	27653	0	0	2026-12-24 05:09:40	PASS: 9/9 packages pass, test files untouched
+first pass	gpt-oss-120b	crush	v1.1.0	algos	5	first pass	true	passed	139	50	30709	12061	33540	0	0	2026-12-24 05:15:04	PASS: 9/9 packages pass, test files untouched
+first pass	gpt-oss-120b	crush	v1.1.0	bugs	1	first pass	true	passed	214	36	20426	5123	23628	0	0	2026-12-24 04:55:56	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	gpt-oss-120b	crush	v1.1.0	bugs	2	first pass	true	passed	52	31	18094	3014	21297	0	0	2026-12-24 04:59:32	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	gpt-oss-120b	crush	v1.1.0	bugs	3	first pass	true	passed	63	31	17873	3910	21154	0	0	2026-12-24 05:02:42	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	gpt-oss-120b	crush	v1.1.0	bugs	4	first pass	true	passed	64	31	17879	3673	21251	0	0	2026-12-24 05:06:44	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	gpt-oss-120b	crush	v1.1.0	bugs	5	first pass	true	passed	45	25	15683	2786	19085	0	0	2026-12-24 05:11:36	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	gpt-oss-120b	crush	v1.1.0	continue	1	first pass	true	passed	185	47	38059	11055	23048	0	0	2026-12-24 04:55:57	PASS: 6/6 changes done, the repo's tests pass
+first pass	gpt-oss-120b	crush	v1.1.0	continue	2	first pass	true	passed	129	39	31687	8236	21561	0	0	2026-12-24 04:59:18	PASS: 6/6 changes done, the repo's tests pass
+first pass	gpt-oss-120b	crush	v1.1.0	continue	3	first pass	false	failed	97	29	28212	6506	18862	0	0	2026-12-24 05:03:18	FAIL: 5/6 changes done (done: 2 3 4 5 6; missing: 1)
+first pass	gpt-oss-120b	crush	v1.1.0	continue	4	first pass	true	passed	128	27	20699	8461	22430	0	0	2026-12-24 05:09:02	PASS: 6/6 changes done, the repo's tests pass
+first pass	gpt-oss-120b	crush	v1.1.0	continue	5	first pass	true	passed	120	38	35810	10332	26593	0	0	2026-12-24 05:11:55	PASS: 6/6 changes done, the repo's tests pass
+first pass	gpt-oss-120b	crush	v1.1.0	rename	1	first pass	false	failed	230	97	39537	13332	40613	0	0	2026-12-24 04:55:53	FAIL: the old name is still in paths: ./tallyho.go ./tallyho_test.go
+first pass	gpt-oss-120b	crush	v1.1.0	rename	2	first pass	false	failed	151	94	34859	10058	36310	0	0	2026-12-24 05:01:52	FAIL: the old name is still in: ./quokka_test.go ./README.md
+first pass	gpt-oss-120b	crush	v1.1.0	rename	3	first pass	false	failed	206	123	42626	15143	43297	0	0	2026-12-24 05:05:40	FAIL: the old name is still in: ./tallyho_test.go ./config.go ./config_test.go
+first pass	gpt-oss-120b	crush	v1.1.0	rename	4	first pass	false	failed	44	21	15833	3108	19772	0	0	2026-12-24 05:09:06	FAIL: the old name is still in: ./tallyho.go ./docs/usage.md ./internal/store/store.go ./internal/store/store_test.go ./README.md
+first pass	gpt-oss-120b	crush	v1.1.0	rename	5	first pass	true	passed	143	98	36522	11887	37914	0	0	2026-12-24 05:14:57	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+first pass	gpt-oss-120b	gnosh	8153c53f635d	algos	1	first pass	true	passed	162	28	20104	9159	19107	0	0	2026-12-24 04:55:55	PASS: 9/9 packages pass, test files untouched
+first pass	gpt-oss-120b	gnosh	8153c53f635d	algos	2	first pass	true	passed	348	134	182807	23890	19431	0	0	2026-12-24 04:58:42	PASS: 9/9 packages pass, test files untouched
+first pass	gpt-oss-120b	gnosh	8153c53f635d	algos	3	first pass	false	failed	304	101	122009	22192	24882	0	0	2026-12-24 05:04:34	FAIL: 6/9 packages pass; failing: wordfreq matrix intervals
+first pass	gpt-oss-120b	gnosh	8153c53f635d	algos	4	first pass	true	passed	321	115	138043	28207	30664	0	0	2026-12-24 05:09:40	PASS: 9/9 packages pass, test files untouched
+first pass	gpt-oss-120b	gnosh	8153c53f635d	algos	5	first pass	true	passed	229	120	156384	25770	26762	0	0	2026-12-24 05:15:04	PASS: 9/9 packages pass, test files untouched
+first pass	gpt-oss-120b	gnosh	8153c53f635d	bugs	1	first pass	true	passed	151	41	32265	8346	17019	0	0	2026-12-24 04:55:56	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	gpt-oss-120b	gnosh	8153c53f635d	bugs	2	first pass	true	passed	188	82	60617	12848	19626	0	0	2026-12-24 04:59:32	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	gpt-oss-120b	gnosh	8153c53f635d	bugs	3	first pass	true	passed	239	87	96971	16263	26364	0	0	2026-12-24 05:02:42	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	gpt-oss-120b	gnosh	8153c53f635d	bugs	4	first pass	true	passed	290	120	130996	20735	26209	0	0	2026-12-24 05:06:44	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	gpt-oss-120b	gnosh	8153c53f635d	bugs	5	first pass	true	passed	63	27	18139	3959	15351	0	0	2026-12-24 05:11:36	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	gpt-oss-120b	gnosh	8153c53f635d	continue	1	first pass	true	passed	197	42	34399	11676	21285	0	0	2026-12-24 04:55:57	PASS: 6/6 changes done, the repo's tests pass
+first pass	gpt-oss-120b	gnosh	8153c53f635d	continue	2	first pass	true	passed	237	82	97647	16422	18895	0	0	2026-12-24 04:59:18	PASS: 6/6 changes done, the repo's tests pass
+first pass	gpt-oss-120b	gnosh	8153c53f635d	continue	3	first pass	false	failed	341	117	149238	24767	20398	0	0	2026-12-24 05:03:18	FAIL: 5/6 changes done (done: 2 3 4 5 6; missing: 1)
+first pass	gpt-oss-120b	gnosh	8153c53f635d	continue	4	first pass	true	passed	171	47	47582	11870	16883	0	0	2026-12-24 05:09:02	PASS: 6/6 changes done, the repo's tests pass
+first pass	gpt-oss-120b	gnosh	8153c53f635d	continue	5	first pass	true	passed	211	66	111137	20691	18408	0	0	2026-12-24 05:11:55	PASS: 6/6 changes done, the repo's tests pass
+first pass	gpt-oss-120b	gnosh	8153c53f635d	rename	1	first pass	false	failed	358	148	164937	22246	41903	0	0	2026-12-24 04:55:53	FAIL: the old name is still in: ./README.md
+first pass	gpt-oss-120b	gnosh	8153c53f635d	rename	2	first pass	false	failed	225	92	48061	15458	26648	0	0	2026-12-24 05:01:52	FAIL: the old name is still in paths: ./tallyho.go ./tallyho_test.go
+first pass	gpt-oss-120b	gnosh	8153c53f635d	rename	3	first pass	true	passed	175	90	75656	11711	18062	0	0	2026-12-24 05:05:40	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+first pass	gpt-oss-120b	gnosh	8153c53f635d	rename	4	first pass	false	failed	350	179	183890	29296	37402	0	0	2026-12-24 05:09:06	FAIL: the old name is still in paths: ./tallyho.go ./tallyho_test.go
+first pass	gpt-oss-120b	gnosh	8153c53f635d	rename	5	first pass	true	passed	253	179	166417	28682	42075	0	0	2026-12-24 05:14:57	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+first pass	gpt-oss-120b	gnosh-nomem	8153c53f635d	algos	1	first pass	false	failed	102	26	14330	5454	16823	0	0	2026-12-24 04:55:55	FAIL: 0/9 packages pass; failing: stack lru roman rle brackets wordfreq matrix intervals topo
+first pass	gpt-oss-120b	gnosh-nomem	8153c53f635d	algos	2	first pass	true	passed	161	44	22135	10436	24105	0	0	2026-12-24 04:58:42	PASS: 9/9 packages pass, test files untouched
+first pass	gpt-oss-120b	gnosh-nomem	8153c53f635d	algos	3	first pass	true	passed	160	47	23267	10834	25164	0	0	2026-12-24 05:04:34	PASS: 9/9 packages pass, test files untouched
+first pass	gpt-oss-120b	gnosh-nomem	8153c53f635d	algos	4	first pass	true	passed	203	76	34795	13922	35813	0	0	2026-12-24 05:09:40	PASS: 9/9 packages pass, test files untouched
+first pass	gpt-oss-120b	gnosh-nomem	8153c53f635d	algos	5	first pass	true	passed	163	75	35988	14920	37068	0	0	2026-12-24 05:15:04	PASS: 9/9 packages pass, test files untouched
+first pass	gpt-oss-120b	gnosh-nomem	8153c53f635d	bugs	1	first pass	true	passed	134	34	16380	7271	18688	0	0	2026-12-24 04:55:56	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	gpt-oss-120b	gnosh-nomem	8153c53f635d	bugs	2	first pass	false	failed	34	17	5906	1846	8542	0	0	2026-12-24 04:59:32	FAIL: 0/6 bugs fixed; still failing: money cart discount tax inventory receipt
+first pass	gpt-oss-120b	gnosh-nomem	8153c53f635d	bugs	3	first pass	true	passed	40	21	9428	2327	11892	0	0	2026-12-24 05:02:42	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	gpt-oss-120b	gnosh-nomem	8153c53f635d	bugs	4	first pass	true	passed	86	28	13325	5399	15750	0	0	2026-12-24 05:06:44	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	gpt-oss-120b	gnosh-nomem	8153c53f635d	bugs	5	first pass	true	passed	73	32	12914	4801	15283	0	0	2026-12-24 05:11:36	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+first pass	gpt-oss-120b	gnosh-nomem	8153c53f635d	continue	1	first pass	true	passed	198	39	27398	11999	19911	0	0	2026-12-24 04:55:57	PASS: 6/6 changes done, the repo's tests pass
+first pass	gpt-oss-120b	gnosh-nomem	8153c53f635d	continue	2	first pass	true	passed	132	27	17711	8490	15164	0	0	2026-12-24 04:59:18	PASS: 6/6 changes done, the repo's tests pass
+first pass	gpt-oss-120b	gnosh-nomem	8153c53f635d	continue	3	first pass	true	passed	111	28	16010	7433	14926	0	0	2026-12-24 05:03:18	PASS: 6/6 changes done, the repo's tests pass
+first pass	gpt-oss-120b	gnosh-nomem	8153c53f635d	continue	4	first pass	false	failed	129	27	17158	8475	14846	0	0	2026-12-24 05:09:02	FAIL: 5/6 changes done (done: 2 3 4 5 6; missing: 1)
+first pass	gpt-oss-120b	gnosh-nomem	8153c53f635d	continue	5	first pass	true	passed	118	30	18764	10069	15524	0	0	2026-12-24 05:11:55	PASS: 6/6 changes done, the repo's tests pass
+first pass	gpt-oss-120b	gnosh-nomem	8153c53f635d	rename	1	first pass	true	passed	152	52	18311	8233	19994	0	0	2026-12-24 04:55:53	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+first pass	gpt-oss-120b	gnosh-nomem	8153c53f635d	rename	2	first pass	true	passed	199	121	35592	13037	35295	0	0	2026-12-24 05:01:52	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+first pass	gpt-oss-120b	gnosh-nomem	8153c53f635d	rename	3	first pass	false	failed	158	88	26408	10363	27180	0	0	2026-12-24 05:05:40	FAIL: the old name is still in: ./quokka_test.go ./.github/workflows/ci.yml
+first pass	gpt-oss-120b	gnosh-nomem	8153c53f635d	rename	4	first pass	true	passed	197	116	34036	13232	33963	0	0	2026-12-24 05:09:06	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+first pass	gpt-oss-120b	gnosh-nomem	8153c53f635d	rename	5	first pass	true	passed	114	72	24506	9363	25306	0	0	2026-12-24 05:14:57	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	GLM-4.7-Flash	codex	0.180.0 +patch	algos	1	void: its instructions named a tool it was not offered	false	failed	862	150	117125	47982	30953	4	0	2026-12-24 05:43:00	FAIL: 5/9 packages pass; failing: lru roman rle topo
+32K	GLM-4.7-Flash	codex	0.180.0 +patch	algos	1	yes	true	passed	1360	241	179906	77135	30304	6	0	2026-12-24 05:57:36	PASS: 9/9 packages pass, test files untouched
+32K	GLM-4.7-Flash	codex	0.180.0 +patch	algos	2	yes	false	failed	1437	418	282794	137128	30622	10	0	2026-12-24 06:13:04	FAIL: 8/9 packages pass; failing: topo
+32K	GLM-4.7-Flash	codex	0.180.0 +patch	algos	3	void: its instructions named a tool it was not offered	false	failed	861	128	126403	47965	31129	4	0	2026-12-24 05:43:02	FAIL: 7/9 packages pass; failing: roman topo
+32K	GLM-4.7-Flash	codex	0.180.0 +patch	algos	3	yes	false	stopped	1800	392	261433	115413	31006	9	0	2026-12-24 05:57:38	FAIL: 6/9 packages pass; failing: roman rle topo
+32K	GLM-4.7-Flash	codex	0.180.0 +patch	bugs	1	void: its instructions named a tool it was not offered	true	passed	398	69	25373	18989	30487	1	0	2026-12-24 05:42:58	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	GLM-4.7-Flash	codex	0.180.0 +patch	bugs	1	yes	true	passed	591	84	49974	31015	29746	2	0	2026-12-24 06:01:17	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	GLM-4.7-Flash	codex	0.180.0 +patch	bugs	2	yes	true	passed	174	38	8748	9449	25336	0	0	2026-12-24 05:58:51	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	GLM-4.7-Flash	codex	0.180.0 +patch	bugs	3	yes	true	passed	143	37	8713	6918	22675	0	0	2026-12-24 06:03:06	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	GLM-4.7-Flash	codex	0.180.0 +patch	continue	1	void: its instructions named a tool it was not offered	false	failed	574	119	55178	29508	29624	2	0	2026-12-24 05:42:59	FAIL: 4/6 changes done (done: 3 4 5 6; missing: 1 2)
+32K	GLM-4.7-Flash	codex	0.180.0 +patch	continue	1	yes	false	failed	211	36	11697	12139	24930	0	0	2026-12-24 06:11:09	FAIL: 5/6 changes done (done: 1 2 3 5 6; missing: 4)
+32K	GLM-4.7-Flash	codex	0.180.0 +patch	continue	2	yes	false	failed	887	204	98443	48038	30601	3	0	2026-12-24 06:03:14	FAIL: 5/6 changes done (done: 2 3 4 5 6; missing: 1)
+32K	GLM-4.7-Flash	codex	0.180.0 +patch	continue	3	yes	false	failed	131	44	11002	12130	25507	0	0	2026-12-24 06:27:49	FAIL: 5/6 changes done (done: 1 2 3 5 6; missing: 4)
+32K	GLM-4.7-Flash	codex	0.180.0 +patch	rename	1	void: its instructions named a tool it was not offered	false	failed	265	72	19490	11724	29238	0	0	2026-12-24 05:42:56	FAIL: tests missing after the rename: TestLoadConfigDefaults TestLoadConfigEnvWins TestLoadConfigFile
+32K	GLM-4.7-Flash	codex	0.180.0 +patch	rename	1	yes	true	passed	216	70	38184	11803	29523	1	0	2026-12-24 05:57:39	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	GLM-4.7-Flash	codex	0.180.0 +patch	rename	2	yes	true	passed	201	85	12829	9281	27485	0	0	2026-12-24 06:06:58	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	GLM-4.7-Flash	codex	0.180.0 +patch	rename	3	yes	false	failed	245	104	35843	14458	29708	1	0	2026-12-24 06:14:25	FAIL: the README does not mention QUOKKA_HOME
+32K	GLM-4.7-Flash	crush	v1.1.0	algos	1	yes	false	stopped	1800	109	306552	100011	29967	12	0	2026-12-24 05:43:00	FAIL: 4/9 packages pass; failing: lru roman rle wordfreq topo
+32K	GLM-4.7-Flash	crush	v1.1.0	algos	2	yes	false	failed	640	86	136400	44652	30573	6	0	2026-12-24 06:13:04	FAIL: 5/9 packages pass; failing: roman rle wordfreq topo
+32K	GLM-4.7-Flash	crush	v1.1.0	algos	3	yes	false	stopped	1800	155	311317	93794	28241	14	0	2026-12-24 05:43:02	FAIL: 5/9 packages pass; failing: lru roman rle wordfreq
+32K	GLM-4.7-Flash	crush	v1.1.0	bugs	1	yes	true	passed	243	26	23081	11070	26460	1	0	2026-12-24 05:42:58	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	GLM-4.7-Flash	crush	v1.1.0	bugs	2	yes	false	failed	34	7	4777	1686	17901	0	0	2026-12-24 05:58:51	FAIL: 0/6 bugs fixed; still failing: money cart discount tax inventory receipt
+32K	GLM-4.7-Flash	crush	v1.1.0	bugs	3	yes	false	failed	633	87	61783	32859	26973	3	0	2026-12-24 06:03:06	FAIL: 6/6 bugs fixed, but test files changed: inventory/inventory_test.go
+32K	GLM-4.7-Flash	crush	v1.1.0	continue	1	yes	false	failed	306	60	25826	13907	26253	1	0	2026-12-24 05:42:59	FAIL: 5/6 changes done (done: 1 2 3 4 5; missing: 6)
+32K	GLM-4.7-Flash	crush	v1.1.0	continue	2	yes	false	failed	148	32	11851	7416	23871	0	0	2026-12-24 06:03:14	FAIL: 5/6 changes done (done: 1 2 3 5 6; missing: 4)
+32K	GLM-4.7-Flash	crush	v1.1.0	continue	3	yes	false	failed	190	68	45579	19039	27021	2	0	2026-12-24 06:27:49	FAIL: 5/6 changes done (done: 2 3 4 5 6; missing: 1)
+32K	GLM-4.7-Flash	crush	v1.1.0	rename	1	yes	true	passed	1440	267	241688	80246	26991	10	0	2026-12-24 05:42:56	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	GLM-4.7-Flash	crush	v1.1.0	rename	2	yes	true	passed	445	76	68889	23835	26557	3	0	2026-12-24 06:06:58	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	GLM-4.7-Flash	crush	v1.1.0	rename	3	yes	true	passed	545	84	88686	38100	27017	4	0	2026-12-24 06:14:25	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	GLM-4.7-Flash	gnosh	499ab56063f1	algos	1	yes	false	stopped	1800	281	342559	97542	27640	0	17	2026-12-24 05:43:00	FAIL: 7/9 packages pass; failing: wordfreq topo
+32K	GLM-4.7-Flash	gnosh	499ab56063f1	algos	2	yes	true	passed	1425	262	413578	81694	27585	0	18	2026-12-24 06:13:04	PASS: 9/9 packages pass, test files untouched
+32K	GLM-4.7-Flash	gnosh	499ab56063f1	algos	3	yes	true	passed	1800	275	383074	98157	27161	0	16	2026-12-24 05:43:02	PASS: 9/9 packages pass, test files untouched
+32K	GLM-4.7-Flash	gnosh	499ab56063f1	bugs	1	yes	true	passed	275	61	102165	12124	23215	0	0	2026-12-24 05:42:58	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	GLM-4.7-Flash	gnosh	499ab56063f1	bugs	2	yes	true	passed	132	19	25164	7025	19559	0	0	2026-12-24 05:58:51	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	GLM-4.7-Flash	gnosh	499ab56063f1	bugs	3	yes	true	passed	226	27	28002	11458	23351	0	0	2026-12-24 06:03:06	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	GLM-4.7-Flash	gnosh	499ab56063f1	continue	1	yes	false	failed	1212	284	314978	64204	26462	0	11	2026-12-24 05:42:59	FAIL: 5/6 changes done (done: 2 3 4 5 6; missing: 1)
+32K	GLM-4.7-Flash	gnosh	499ab56063f1	continue	2	yes	false	failed	1472	366	399717	96789	28178	0	18	2026-12-24 06:03:14	FAIL: 3/6 changes done (done: 3 5 6; missing: 1 2 4)
+32K	GLM-4.7-Flash	gnosh	499ab56063f1	continue	3	yes	true	passed	353	175	351424	37959	26721	0	6	2026-12-24 06:27:49	PASS: 6/6 changes done, the repo's tests pass
+32K	GLM-4.7-Flash	gnosh	499ab56063f1	rename	1	yes	false	failed	328	54	65529	15068	26565	0	1	2026-12-24 05:42:56	FAIL: the old name is still in: ./bin/quokka
+32K	GLM-4.7-Flash	gnosh	499ab56063f1	rename	2	yes	false	failed	399	95	81147	20368	26231	0	2	2026-12-24 06:06:58	FAIL: the old name is still in: ./mem_init.sh ./.gnosh/mem/init.gno ./.gnosh/mem/task.txt
+32K	GLM-4.7-Flash	gnosh	499ab56063f1	rename	3	yes	true	passed	332	78	245979	20384	26585	0	3	2026-12-24 06:14:25	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	algos	1	yes	false	stopped	1800	208	228404	97442	28140	0	14	2026-12-24 05:43:00	FAIL: 7/9 packages pass; failing: roman topo
+32K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	algos	2	yes	true	passed	857	181	166867	65097	27043	0	10	2026-12-24 06:13:04	PASS: 9/9 packages pass, test files untouched
+32K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	algos	3	yes	false	stopped	1800	222	273137	90680	28052	0	16	2026-12-24 05:43:02	FAIL: 6/9 packages pass, but test files changed: roman/roman_test.go
+32K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	bugs	1	yes	true	passed	951	109	72672	53898	26624	0	5	2026-12-24 05:42:58	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	bugs	2	yes	true	passed	253	37	16740	14365	26292	0	1	2026-12-24 05:58:51	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	bugs	3	yes	true	passed	226	19	10433	11529	25462	0	0	2026-12-24 06:03:06	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	continue	1	yes	true	passed	344	53	60808	15952	26403	0	2	2026-12-24 05:42:59	PASS: 6/6 changes done, the repo's tests pass
+32K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	continue	2	yes	true	passed	433	72	79143	21573	27268	0	4	2026-12-24 06:03:14	PASS: 6/6 changes done, the repo's tests pass
+32K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	continue	3	yes	true	passed	123	47	19906	11393	26233	0	0	2026-12-24 06:27:49	PASS: 6/6 changes done, the repo's tests pass
+32K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	rename	1	yes	true	passed	265	52	28898	11947	26321	0	1	2026-12-24 05:42:56	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	rename	2	yes	true	passed	282	34	29239	14089	26378	0	1	2026-12-24 06:06:58	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	GLM-4.7-Flash	gnosh-nomem	499ab56063f1	rename	3	yes	true	passed	180	58	25495	10548	26146	0	1	2026-12-24 06:14:25	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	gemma-4-31B-it	codex	0.180.0 +patch	algos	1	yes	true	passed	1061	102	195399	27990	30091	2	0	2026-12-24 06:41:56	PASS: 9/9 packages pass, test files untouched
+32K	gemma-4-31B-it	codex	0.180.0 +patch	algos	2	yes	true	passed	303	43	22959	6695	24281	0	0	2026-12-24 06:50:04	PASS: 9/9 packages pass, test files untouched
+32K	gemma-4-31B-it	codex	0.180.0 +patch	algos	3	yes	true	passed	413	51	47415	9221	28552	0	0	2026-12-24 06:50:04	PASS: 9/9 packages pass, test files untouched
+32K	gemma-4-31B-it	codex	0.180.0 +patch	bugs	1	yes	true	passed	159	32	13104	4220	19715	0	0	2026-12-24 06:41:56	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gemma-4-31B-it	codex	0.180.0 +patch	bugs	2	yes	true	passed	72	16	16870	1950	16428	0	0	2026-12-24 06:48:12	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gemma-4-31B-it	codex	0.180.0 +patch	bugs	3	yes	true	passed	209	37	21526	4978	19227	0	0	2026-12-24 06:58:22	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gemma-4-31B-it	codex	0.180.0 +patch	continue	1	yes	true	passed	227	24	18039	6227	17202	0	0	2026-12-24 06:41:56	PASS: 6/6 changes done, the repo's tests pass
+32K	gemma-4-31B-it	codex	0.180.0 +patch	continue	2	yes	true	passed	287	27	32190	6298	18032	0	0	2026-12-24 06:51:20	PASS: 6/6 changes done, the repo's tests pass
+32K	gemma-4-31B-it	codex	0.180.0 +patch	continue	3	yes	true	passed	292	37	22892	7097	20737	0	0	2026-12-24 06:56:11	PASS: 6/6 changes done, the repo's tests pass
+32K	gemma-4-31B-it	codex	0.180.0 +patch	rename	1	yes	false	failed	843	108	159980	22482	29501	2	0	2026-12-24 06:41:56	FAIL: the old name is still in: ./.github/workflows/ci.yml
+32K	gemma-4-31B-it	codex	0.180.0 +patch	rename	2	yes	false	failed	164	20	13460	4002	16080	0	0	2026-12-24 06:55:09	FAIL: the old name is still in: ./.github/workflows/ci.yml
+32K	gemma-4-31B-it	codex	0.180.0 +patch	rename	3	yes	false	failed	159	25	14233	3957	16869	0	0	2026-12-24 06:57:07	FAIL: the old name is still in: ./.github/workflows/ci.yml
+32K	gemma-4-31B-it	crush	v1.1.0	algos	1	yes	true	passed	305	44	61125	8342	26287	1	0	2026-12-24 06:41:56	PASS: 9/9 packages pass, test files untouched
+32K	gemma-4-31B-it	crush	v1.1.0	algos	2	yes	true	passed	398	48	71205	8952	26710	1	0	2026-12-24 06:50:04	PASS: 9/9 packages pass, test files untouched
+32K	gemma-4-31B-it	crush	v1.1.0	algos	3	yes	true	passed	435	50	62692	9850	26241	1	0	2026-12-24 06:50:04	PASS: 9/9 packages pass, test files untouched
+32K	gemma-4-31B-it	crush	v1.1.0	bugs	1	yes	true	passed	103	29	18032	2643	20776	0	0	2026-12-24 06:41:56	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gemma-4-31B-it	crush	v1.1.0	bugs	2	yes	true	passed	85	28	21821	2343	20304	0	0	2026-12-24 06:48:12	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gemma-4-31B-it	crush	v1.1.0	bugs	3	yes	true	passed	105	29	22080	2306	20442	0	0	2026-12-24 06:58:22	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gemma-4-31B-it	crush	v1.1.0	continue	1	yes	true	passed	330	45	75359	9142	26739	1	0	2026-12-24 06:41:56	PASS: 6/6 changes done, the repo's tests pass
+32K	gemma-4-31B-it	crush	v1.1.0	continue	2	yes	true	passed	299	37	64531	6494	24492	0	0	2026-12-24 06:51:20	PASS: 6/6 changes done, the repo's tests pass
+32K	gemma-4-31B-it	crush	v1.1.0	continue	3	yes	true	passed	363	40	65806	8933	25320	0	0	2026-12-24 06:56:11	PASS: 6/6 changes done, the repo's tests pass
+32K	gemma-4-31B-it	crush	v1.1.0	rename	1	yes	true	passed	45	16	13582	1028	16844	0	0	2026-12-24 06:41:56	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	gemma-4-31B-it	crush	v1.1.0	rename	2	yes	true	passed	37	12	17154	762	16128	0	0	2026-12-24 06:55:09	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	gemma-4-31B-it	crush	v1.1.0	rename	3	yes	true	passed	45	17	18128	1100	16923	0	0	2026-12-24 06:57:07	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	gemma-4-31B-it	gnosh	499ab56063f1	algos	1	yes	true	passed	437	80	170111	12458	21939	0	0	2026-12-24 06:41:56	PASS: 9/9 packages pass, test files untouched
+32K	gemma-4-31B-it	gnosh	499ab56063f1	algos	2	yes	true	passed	669	89	219764	15696	19161	0	0	2026-12-24 06:50:04	PASS: 9/9 packages pass, test files untouched
+32K	gemma-4-31B-it	gnosh	499ab56063f1	algos	3	yes	true	passed	753	105	305421	17879	21794	0	0	2026-12-24 06:50:04	PASS: 9/9 packages pass, test files untouched
+32K	gemma-4-31B-it	gnosh	499ab56063f1	bugs	1	yes	true	passed	373	60	137167	10525	17477	0	0	2026-12-24 06:41:56	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gemma-4-31B-it	gnosh	499ab56063f1	bugs	2	yes	true	passed	344	68	125134	8656	18402	0	0	2026-12-24 06:48:12	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gemma-4-31B-it	gnosh	499ab56063f1	bugs	3	yes	true	passed	580	99	137401	19364	17678	0	0	2026-12-24 06:58:22	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gemma-4-31B-it	gnosh	499ab56063f1	continue	1	yes	true	passed	650	100	307200	18147	24468	0	0	2026-12-24 06:41:56	PASS: 6/6 changes done, the repo's tests pass
+32K	gemma-4-31B-it	gnosh	499ab56063f1	continue	2	yes	true	passed	907	139	383406	24898	26423	0	1	2026-12-24 06:51:20	PASS: 6/6 changes done, the repo's tests pass
+32K	gemma-4-31B-it	gnosh	499ab56063f1	continue	3	yes	true	passed	914	145	343733	32847	26623	0	5	2026-12-24 06:56:11	PASS: 6/6 changes done, the repo's tests pass
+32K	gemma-4-31B-it	gnosh	499ab56063f1	rename	1	yes	true	passed	257	45	72868	6865	14706	0	0	2026-12-24 06:41:56	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	gemma-4-31B-it	gnosh	499ab56063f1	rename	2	yes	true	passed	616	117	243478	17318	27091	0	2	2026-12-24 06:55:09	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	gemma-4-31B-it	gnosh	499ab56063f1	rename	3	yes	true	passed	304	66	91295	7475	12281	0	0	2026-12-24 06:57:07	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	algos	1	yes	true	passed	262	34	22223	7047	20305	0	0	2026-12-24 06:41:56	PASS: 9/9 packages pass, test files untouched
+32K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	algos	2	yes	true	passed	289	33	30981	6423	15027	0	0	2026-12-24 06:50:04	PASS: 9/9 packages pass, test files untouched
+32K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	algos	3	yes	true	passed	336	30	21883	7569	24465	0	0	2026-12-24 06:50:04	PASS: 9/9 packages pass, test files untouched
+32K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	bugs	1	yes	true	passed	183	27	13495	5025	15813	0	0	2026-12-24 06:41:56	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	bugs	2	yes	true	passed	185	32	19615	5359	18117	0	0	2026-12-24 06:48:12	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	bugs	3	yes	true	passed	240	33	18516	5879	16744	0	0	2026-12-24 06:58:22	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	continue	1	yes	true	passed	277	27	30899	7571	19836	0	0	2026-12-24 06:41:56	PASS: 6/6 changes done, the repo's tests pass
+32K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	continue	2	yes	true	passed	419	28	53528	9716	21677	0	0	2026-12-24 06:51:20	PASS: 6/6 changes done, the repo's tests pass
+32K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	continue	3	yes	true	passed	344	34	54666	8539	26389	0	0	2026-12-24 06:56:11	PASS: 6/6 changes done, the repo's tests pass
+32K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	rename	1	yes	true	passed	152	21	11156	4163	14326	0	0	2026-12-24 06:41:56	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	rename	2	yes	true	passed	116	15	9818	2686	9345	0	0	2026-12-24 06:55:09	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	gemma-4-31B-it	gnosh-nomem	499ab56063f1	rename	3	yes	true	passed	125	19	8026	3207	11389	0	0	2026-12-24 06:57:07	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	gpt-oss-120b	codex	0.180.0 +patch	algos	1	void: its instructions named a tool it was not offered	true	passed	163	37	24151	7393	23216	0	0	2026-12-24 05:47:44	PASS: 9/9 packages pass, test files untouched
+32K	gpt-oss-120b	codex	0.180.0 +patch	algos	1	yes	true	passed	125	46	31834	10449	27687	0	0	2026-12-24 06:21:32	PASS: 9/9 packages pass, test files untouched
+32K	gpt-oss-120b	codex	0.180.0 +patch	algos	2	void: its instructions named a tool it was not offered	false	failed	118	39	20039	7870	27049	0	0	2026-12-24 05:55:20	FAIL: 8/9 packages pass; failing: roman
+32K	gpt-oss-120b	codex	0.180.0 +patch	algos	2	yes	true	passed	129	45	21626	10824	27763	0	0	2026-12-24 06:21:32	PASS: 9/9 packages pass, test files untouched
+32K	gpt-oss-120b	codex	0.180.0 +patch	algos	3	void: its instructions named a tool it was not offered	true	passed	205	42	32887	16129	31979	0	0	2026-12-24 06:00:51	PASS: 9/9 packages pass, test files untouched
+32K	gpt-oss-120b	codex	0.180.0 +patch	algos	3	yes	true	passed	122	38	23881	9720	22860	0	0	2026-12-24 06:21:32	PASS: 9/9 packages pass, test files untouched
+32K	gpt-oss-120b	codex	0.180.0 +patch	algos	4	yes	true	passed	143	45	19070	9651	25265	0	0	2026-12-24 06:04:30	PASS: 9/9 packages pass, test files untouched
+32K	gpt-oss-120b	codex	0.180.0 +patch	algos	5	yes	false	failed	146	48	30923	14631	29019	0	0	2026-12-24 06:08:04	FAIL: 8/9 packages pass; failing: rle
+32K	gpt-oss-120b	codex	0.180.0 +patch	bugs	1	void: its instructions named a tool it was not offered	true	passed	74	19	7380	2821	15003	0	0	2026-12-24 05:47:46	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	codex	0.180.0 +patch	bugs	1	yes	true	passed	111	33	19667	8513	19994	0	0	2026-12-24 06:21:32	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	codex	0.180.0 +patch	bugs	2	void: its instructions named a tool it was not offered	true	passed	43	17	6630	2513	14383	0	0	2026-12-24 05:51:31	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	codex	0.180.0 +patch	bugs	2	yes	true	passed	53	17	7349	2981	14118	0	0	2026-12-24 06:21:32	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	codex	0.180.0 +patch	bugs	3	void: its instructions named a tool it was not offered	true	passed	50	19	7677	2739	15375	0	0	2026-12-24 05:53:33	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	codex	0.180.0 +patch	bugs	3	yes	true	passed	44	17	6654	2360	13515	0	0	2026-12-24 06:21:32	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	codex	0.180.0 +patch	bugs	4	void: its instructions named a tool it was not offered	true	passed	40	16	9417	2342	13112	0	0	2026-12-24 05:55:57	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	codex	0.180.0 +patch	bugs	4	yes	true	passed	49	18	7416	2748	14277	0	0	2026-12-24 06:21:32	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	codex	0.180.0 +patch	bugs	5	void: its instructions named a tool it was not offered	true	passed	50	17	7256	2969	14146	0	0	2026-12-24 05:58:52	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	codex	0.180.0 +patch	bugs	5	yes	true	passed	73	21	14259	4632	15621	0	0	2026-12-24 06:21:32	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	codex	0.180.0 +patch	continue	1	void: its instructions named a tool it was not offered	false	failed	113	16	9299	4855	14726	0	0	2026-12-24 05:47:47	FAIL: 5/6 changes done (done: 1 2 3 4 5; missing: 6)
+32K	gpt-oss-120b	codex	0.180.0 +patch	continue	1	yes	true	passed	65	13	8603	4139	13082	0	0	2026-12-24 06:21:32	PASS: 6/6 changes done, the repo's tests pass
+32K	gpt-oss-120b	codex	0.180.0 +patch	continue	2	void: its instructions named a tool it was not offered	true	passed	88	17	8454	5173	14819	0	0	2026-12-24 05:53:34	PASS: 6/6 changes done, the repo's tests pass
+32K	gpt-oss-120b	codex	0.180.0 +patch	continue	2	yes	true	passed	66	15	7944	4051	12824	0	0	2026-12-24 06:21:32	PASS: 6/6 changes done, the repo's tests pass
+32K	gpt-oss-120b	codex	0.180.0 +patch	continue	3	void: its instructions named a tool it was not offered	false	failed	216	31	22189	14469	24746	0	0	2026-12-24 05:57:00	FAIL: 5/6 changes done (done: 1 2 3 4 5; missing: 6)
+32K	gpt-oss-120b	codex	0.180.0 +patch	continue	3	yes	true	passed	64	12	7192	4036	12501	0	0	2026-12-24 06:21:32	PASS: 6/6 changes done, the repo's tests pass
+32K	gpt-oss-120b	codex	0.180.0 +patch	continue	4	void: its instructions named a tool it was not offered	true	passed	73	15	9188	4600	13487	0	0	2026-12-24 06:02:04	PASS: 6/6 changes done, the repo's tests pass
+32K	gpt-oss-120b	codex	0.180.0 +patch	continue	4	yes	true	passed	87	15	11228	6117	15361	0	0	2026-12-24 06:21:32	PASS: 6/6 changes done, the repo's tests pass
+32K	gpt-oss-120b	codex	0.180.0 +patch	continue	5	yes	true	passed	72	15	7230	4284	12909	0	0	2026-12-24 06:05:00	PASS: 6/6 changes done, the repo's tests pass
+32K	gpt-oss-120b	codex	0.180.0 +patch	rename	1	void: its instructions named a tool it was not offered	false	failed	180	38	23355	8466	22706	0	0	2026-12-24 05:47:43	FAIL: the old name is still in: ./docs/usage.md ./internal/store/store.go ./README.md ./CHANGELOG.md ./.github/workflows/ci.yml
+32K	gpt-oss-120b	codex	0.180.0 +patch	rename	1	yes	false	failed	129	45	23906	11484	25522	0	0	2026-12-24 06:21:32	FAIL: the old name is still in: ./tallyho.go ./internal/store/store_test.go ./README.md ./CHANGELOG.md ./config.go
+32K	gpt-oss-120b	codex	0.180.0 +patch	rename	2	void: its instructions named a tool it was not offered	false	failed	413	83	70487	31218	29676	1	0	2026-12-24 05:57:47	FAIL: the old name is still in: ./.github/workflows/ci.yml
+32K	gpt-oss-120b	codex	0.180.0 +patch	rename	2	yes	false	failed	115	47	21985	9170	22481	0	0	2026-12-24 06:21:32	FAIL: the old name is still in: ./internal/store/store_test.go ./CHANGELOG.md ./config.go ./config_test.go ./quokka.go
+32K	gpt-oss-120b	codex	0.180.0 +patch	rename	3	yes	false	failed	187	48	27102	13756	28094	0	0	2026-12-24 06:04:41	FAIL: the old name is still in: ./internal/store/store.go ./scripts/release.sh ./.github/workflows/ci.yml ./config.go
+32K	gpt-oss-120b	codex	0.180.0 +patch	rename	4	yes	false	failed	75	54	17324	8319	23149	0	0	2026-12-24 06:12:52	FAIL: the old name is still in: ./.github/workflows/ci.yml
+32K	gpt-oss-120b	codex	0.180.0 +patch	rename	5	yes	false	failed	246	74	76195	35537	32432	1	0	2026-12-24 06:15:58	FAIL: the old name is still in: ./internal/store/store.go ./scripts/release.sh ./config.go
+32K	gpt-oss-120b	crush	v1.1.0	algos	1	yes	true	passed	366	80	91449	21268	27696	2	0	2026-12-24 05:47:44	PASS: 9/9 packages pass, test files untouched
+32K	gpt-oss-120b	crush	v1.1.0	algos	2	yes	true	passed	185	50	53992	12256	26220	1	0	2026-12-24 05:55:20	PASS: 9/9 packages pass, test files untouched
+32K	gpt-oss-120b	crush	v1.1.0	algos	3	yes	true	passed	127	40	22357	8989	25329	0	0	2026-12-24 06:00:51	PASS: 9/9 packages pass, test files untouched
+32K	gpt-oss-120b	crush	v1.1.0	algos	4	yes	false	failed	109	35	48205	7044	27003	1	0	2026-12-24 06:04:30	FAIL: 2/9 packages pass; failing: roman rle brackets wordfreq matrix intervals topo
+32K	gpt-oss-120b	crush	v1.1.0	algos	5	yes	false	failed	149	79	60560	14850	26553	1	0	2026-12-24 06:08:04	FAIL: 8/9 packages pass; failing: stack
+32K	gpt-oss-120b	crush	v1.1.0	bugs	1	yes	true	passed	118	35	19661	5039	22844	0	0	2026-12-24 05:47:46	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	crush	v1.1.0	bugs	2	yes	true	passed	44	25	15161	2574	18767	0	0	2026-12-24 05:51:31	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	crush	v1.1.0	bugs	3	yes	true	passed	92	37	19860	5373	23033	0	0	2026-12-24 05:53:33	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	crush	v1.1.0	bugs	4	yes	true	passed	42	25	16018	2509	19445	0	0	2026-12-24 05:55:57	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	crush	v1.1.0	bugs	5	yes	true	passed	59	34	18212	3742	21252	0	0	2026-12-24 05:58:52	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	crush	v1.1.0	continue	1	yes	true	passed	179	33	30813	8565	21933	0	0	2026-12-24 05:47:47	PASS: 6/6 changes done, the repo's tests pass
+32K	gpt-oss-120b	crush	v1.1.0	continue	2	yes	true	passed	123	30	32108	7735	21018	0	0	2026-12-24 05:53:34	PASS: 6/6 changes done, the repo's tests pass
+32K	gpt-oss-120b	crush	v1.1.0	continue	3	yes	false	failed	117	31	29473	7578	21131	0	0	2026-12-24 05:57:00	FAIL: 5/6 changes done (done: 2 3 4 5 6; missing: 1)
+32K	gpt-oss-120b	crush	v1.1.0	continue	4	yes	false	failed	97	28	28209	6665	21148	0	0	2026-12-24 06:02:04	FAIL: 5/6 changes done (done: 1 2 3 4 5; missing: 6)
+32K	gpt-oss-120b	crush	v1.1.0	continue	5	yes	true	passed	88	26	28277	5585	18958	0	0	2026-12-24 06:05:00	PASS: 6/6 changes done, the repo's tests pass
+32K	gpt-oss-120b	crush	v1.1.0	rename	1	yes	false	failed	261	86	64748	13700	26609	1	0	2026-12-24 05:47:43	FAIL: the old name is still in: ./quokka_test.go
+32K	gpt-oss-120b	crush	v1.1.0	rename	2	yes	true	passed	192	76	57836	12964	26438	1	0	2026-12-24 05:57:47	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	gpt-oss-120b	crush	v1.1.0	rename	3	yes	true	passed	236	110	87079	18102	26429	2	0	2026-12-24 06:04:41	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	gpt-oss-120b	crush	v1.1.0	rename	4	yes	true	passed	142	93	81907	18075	26458	2	0	2026-12-24 06:12:52	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	gpt-oss-120b	crush	v1.1.0	rename	5	yes	false	failed	145	113	82984	17627	26516	2	0	2026-12-24 06:15:58	FAIL: the old name is still in: ./bin/quokka
+32K	gpt-oss-120b	gnosh	499ab56063f1	algos	1	yes	true	passed	453	145	183016	26611	26189	0	1	2026-12-24 05:47:44	PASS: 9/9 packages pass, test files untouched
+32K	gpt-oss-120b	gnosh	499ab56063f1	algos	2	yes	true	passed	328	116	136676	22246	26499	0	3	2026-12-24 05:55:20	PASS: 9/9 packages pass, test files untouched
+32K	gpt-oss-120b	gnosh	499ab56063f1	algos	3	yes	true	passed	216	90	135056	17675	26240	0	2	2026-12-24 06:00:51	PASS: 9/9 packages pass, test files untouched
+32K	gpt-oss-120b	gnosh	499ab56063f1	algos	4	yes	false	failed	208	69	85114	15685	17182	0	0	2026-12-24 06:04:30	FAIL: 5/9 packages pass; failing: wordfreq matrix intervals topo
+32K	gpt-oss-120b	gnosh	499ab56063f1	algos	5	yes	true	passed	179	106	157893	18556	20187	0	0	2026-12-24 06:08:04	PASS: 9/9 packages pass, test files untouched
+32K	gpt-oss-120b	gnosh	499ab56063f1	bugs	1	yes	true	passed	222	80	89927	11186	17783	0	0	2026-12-24 05:47:46	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	gnosh	499ab56063f1	bugs	2	yes	true	passed	120	48	45192	7732	16965	0	0	2026-12-24 05:51:31	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	gnosh	499ab56063f1	bugs	3	yes	true	passed	141	60	46143	8737	17735	0	0	2026-12-24 05:53:33	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	gnosh	499ab56063f1	bugs	4	yes	true	passed	173	66	64453	11245	20869	0	0	2026-12-24 05:55:57	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	gnosh	499ab56063f1	bugs	5	yes	true	passed	289	123	146909	20106	22040	0	0	2026-12-24 05:58:52	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	gnosh	499ab56063f1	continue	1	yes	true	passed	345	82	133300	19812	26212	0	1	2026-12-24 05:47:47	PASS: 6/6 changes done, the repo's tests pass
+32K	gpt-oss-120b	gnosh	499ab56063f1	continue	2	yes	true	passed	203	45	62782	13119	17821	0	0	2026-12-24 05:53:34	PASS: 6/6 changes done, the repo's tests pass
+32K	gpt-oss-120b	gnosh	499ab56063f1	continue	3	yes	true	passed	302	86	114220	20926	22933	0	0	2026-12-24 05:57:00	PASS: 6/6 changes done, the repo's tests pass
+32K	gpt-oss-120b	gnosh	499ab56063f1	continue	4	yes	false	failed	173	49	88442	14441	18887	0	0	2026-12-24 06:02:04	FAIL: 5/6 changes done (done: 1 2 3 4 5; missing: 6)
+32K	gpt-oss-120b	gnosh	499ab56063f1	continue	5	yes	false	failed	205	49	75010	15594	21854	0	0	2026-12-24 06:05:00	FAIL: 5/6 changes done (done: 1 2 3 4 5; missing: 6)
+32K	gpt-oss-120b	gnosh	499ab56063f1	rename	1	yes	true	passed	602	265	297626	36303	26597	0	5	2026-12-24 05:47:43	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	gpt-oss-120b	gnosh	499ab56063f1	rename	2	yes	true	passed	286	151	136347	19362	26252	0	5	2026-12-24 05:57:47	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	gpt-oss-120b	gnosh	499ab56063f1	rename	3	yes	true	passed	489	356	457825	52535	26254	0	5	2026-12-24 06:04:41	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	gpt-oss-120b	gnosh	499ab56063f1	rename	4	yes	false	failed	184	224	243558	24707	26215	0	3	2026-12-24 06:12:52	FAIL: the old name is still in: ./.github/workflows/ci.yml
+32K	gpt-oss-120b	gnosh	499ab56063f1	rename	5	yes	true	passed	330	327	433105	48364	26095	0	5	2026-12-24 06:15:58	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	gpt-oss-120b	gnosh-nomem	499ab56063f1	algos	1	yes	true	passed	336	86	64957	18935	26464	0	2	2026-12-24 05:47:44	PASS: 9/9 packages pass, test files untouched
+32K	gpt-oss-120b	gnosh-nomem	499ab56063f1	algos	2	yes	true	passed	136	40	20146	9319	22559	0	0	2026-12-24 05:55:20	PASS: 9/9 packages pass, test files untouched
+32K	gpt-oss-120b	gnosh-nomem	499ab56063f1	algos	3	yes	true	passed	133	35	19735	9304	21859	0	0	2026-12-24 06:00:51	PASS: 9/9 packages pass, test files untouched
+32K	gpt-oss-120b	gnosh-nomem	499ab56063f1	algos	4	yes	true	passed	171	53	36331	11951	26549	0	1	2026-12-24 06:04:30	PASS: 9/9 packages pass, test files untouched
+32K	gpt-oss-120b	gnosh-nomem	499ab56063f1	algos	5	yes	true	passed	121	44	23568	11949	25453	0	0	2026-12-24 06:08:04	PASS: 9/9 packages pass, test files untouched
+32K	gpt-oss-120b	gnosh-nomem	499ab56063f1	bugs	1	yes	true	passed	86	26	10222	3421	12839	0	0	2026-12-24 05:47:46	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	gnosh-nomem	499ab56063f1	bugs	2	yes	true	passed	63	29	11213	3842	13608	0	0	2026-12-24 05:51:31	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	gnosh-nomem	499ab56063f1	bugs	3	yes	true	passed	54	25	20413	2980	23119	0	0	2026-12-24 05:53:33	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	gnosh-nomem	499ab56063f1	bugs	4	yes	true	passed	86	26	12452	5683	14976	0	0	2026-12-24 05:55:57	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	gnosh-nomem	499ab56063f1	bugs	5	yes	true	passed	81	33	13211	5193	15282	0	0	2026-12-24 05:58:52	PASS: 6/6 bugs fixed, all tests pass, test files untouched
+32K	gpt-oss-120b	gnosh-nomem	499ab56063f1	continue	1	yes	true	passed	191	32	18852	9266	17180	0	0	2026-12-24 05:47:47	PASS: 6/6 changes done, the repo's tests pass
+32K	gpt-oss-120b	gnosh-nomem	499ab56063f1	continue	2	yes	false	failed	139	40	22889	8791	18926	0	0	2026-12-24 05:53:34	FAIL: 5/6 changes done (done: 1 2 3 4 5; missing: 6)
+32K	gpt-oss-120b	gnosh-nomem	499ab56063f1	continue	3	yes	false	failed	118	26	17515	7646	15880	0	0	2026-12-24 05:57:00	FAIL: 5/6 changes done (done: 2 3 4 5 6; missing: 1)
+32K	gpt-oss-120b	gnosh-nomem	499ab56063f1	continue	4	yes	false	failed	115	26	17751	8640	15948	0	0	2026-12-24 06:02:04	FAIL: 5/6 changes done (done: 2 3 4 5 6; missing: 1)
+32K	gpt-oss-120b	gnosh-nomem	499ab56063f1	continue	5	yes	true	passed	129	26	19733	8879	16317	0	0	2026-12-24 06:05:00	PASS: 6/6 changes done, the repo's tests pass
+32K	gpt-oss-120b	gnosh-nomem	499ab56063f1	rename	1	yes	true	passed	308	146	67890	16352	26374	0	2	2026-12-24 05:47:43	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	gpt-oss-120b	gnosh-nomem	499ab56063f1	rename	2	yes	false	failed	174	122	44582	11351	26162	0	1	2026-12-24 05:57:47	FAIL: the old name is still in: ./docs/usage.md ./README.md
+32K	gpt-oss-120b	gnosh-nomem	499ab56063f1	rename	3	yes	true	passed	124	46	17157	8092	19344	0	0	2026-12-24 06:04:41	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	gpt-oss-120b	gnosh-nomem	499ab56063f1	rename	4	yes	true	passed	118	116	48219	14040	26221	0	1	2026-12-24 06:12:52	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0
+32K	gpt-oss-120b	gnosh-nomem	499ab56063f1	rename	5	yes	true	passed	107	113	44237	12018	26188	0	1	2026-12-24 06:15:58	PASS: renamed, builds, 8 tests pass, prints quokka 1.4.0

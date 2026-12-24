@@ -5,14 +5,153 @@ model server, with a small proxy in between that counts what every request
 cost. One run gives one row: passed or not, how long, how many requests, how
 many tokens.
 
-**The gnosh in this repository was first measured on the night of 13 to 14
-November 2026**, on the home AI box: 39 runs of the four tasks, under "The
-first measurement" below. The bench was built for the earlier gnosh (the fork
-of Charm's Crush that this repository replaces) and measured it, Charm's
-crush and OpenAI's Codex CLI in November 2026. It was carried over on 13
-November 2026 (`CARRIED.md`, "The bench") and its runners now drive the new
-gnosh. Every number outside "The first measurement" is the earlier
-programs'.
+**The latest numbers are of 23 December 2026**: this gnosh beside Charm's
+Crush and OpenAI's Codex CLI on three open models, in the next section. This
+gnosh was first measured on 13 to 14 November 2026 ("The first
+measurement"), and several of its sessions on one plan on 16 November. The
+numbers under "The earlier results" and in RESULTS.md are of the earlier
+gnosh, the fork of Charm's Crush that this repository replaces. The bench was
+built for that one and carried over (`CARRIED.md`, "The bench").
+
+## Beside Crush and Codex, 23 December 2026
+
+The gnosh of this repository (commit `499ab56`), with mem and without it,
+beside Charm's Crush v1.1.0 and OpenAI's Codex CLI 0.180.0: the same tasks,
+models and servers, and the same window told to each. A cell is the runs whose
+check passed and the median time of a run.
+
+**A window of 64K**, five rounds of the four tasks. Most of them fit in it.
+
+| | gpt-oss-120b | GLM-4.7-Flash | Gemma 4 31B | all |
+|---|---|---|---|---|
+| gnosh | 16/20, 272 s | 13/20, 450 s | 18/20, 458 s | **47/60** |
+| gnosh, without mem | 17/20, 110 s | 17/20, 371 s | 19/20, 242 s | **53/60** |
+| Crush | 18/20, 109 s | 12/20, 354 s | 20/20, 163 s | **50/60** |
+| Codex | 13/20, 158 s | 10/20, 364 s | 18/20, 219 s | **41/60** |
+
+**A window that is 32K**, three rounds, and five on gpt-oss-120b. The server has
+32,768 tokens and no more, so a longer conversation has to lose something. gnosh
+slides its oldest rounds out, which asks nothing of the model; Crush and Codex
+have the model write a summary and go on from that.
+
+| | gpt-oss-120b | GLM-4.7-Flash | Gemma 4 31B | all |
+|---|---|---|---|---|
+| gnosh | 16/20, 220 s | 7/12, 376 s | 12/12, 599 s | **35/44** |
+| gnosh, without mem | 16/20, 123 s | 10/12, 314 s | 12/12, 251 s | **38/44** |
+| Crush | 14/20, 126 s | 4/12, 496 s | 12/12, 202 s | **30/44** |
+| Codex | 14/20, 100 s | 6/12, 231 s | 9/12, 258 s | **29/44** |
+
+**What it says**
+
+- *In a window of 64K gnosh and Crush do alike*: gnosh passed 47 of 60, and 53
+  without mem, Crush 50. Without mem gnosh took as long as Crush, but on Gemma,
+  where Crush was faster. Codex passed 41, and lost ten of its other 19 on one
+  task, `rename`.
+- *In a window that is 32K gnosh passed more*: 35 of 44, and 38 without mem,
+  against Crush's 30 and Codex's 29. Of the runs that outgrew the window gnosh
+  passed 15 of 21, and 13 of 16 without mem, Crush 13 of 23, Codex 4 of 10.
+  Crush's summaries took a third of those runs' time on GLM-4.7-Flash and a
+  fifth on gpt-oss-120b. gnosh wrote none, and none of its requests was larger
+  than 28,178 tokens.
+- *mem costs time on tasks this small*: with it gnosh sent 1.6 to 3.2 times the
+  requests and took 1.2 to 2.5 times as long. It lost more renames (16 of 26
+  passed, 23 without it) and did as well on the rest (66 of 78, and 68). Two
+  renames were lost to files in which GLM-4.7-Flash had kept its todos, taking
+  mem's tool for a place to run programs. What mem is for, work that outlasts a
+  conversation, only `continue` touches.
+- *A few runs either way are chance.* Were gnosh without mem and Crush equal,
+  chance would still set them this far apart in 60 of 100 such measurements at
+  64K, and in 7 of 100 at 32K; gnosh without mem and Codex, in 1 and in 4
+  (Fisher's exact test).
+
+**How it was run**
+
+- Rented H200s, a model on each: `openai/gpt-oss-120b`,
+  `zai-org/GLM-4.7-Flash` (one more for its 32K lane) and
+  `google/gemma-4-31B-it`, as their makers ship them, sampling included. vLLM
+  0.35.0 with `--enable-prefix-caching --enable-auto-tool-choice
+  --max-num-seqs 32`, and as `--tool-call-parser` and `--reasoning-parser`
+  `openai` and `openai_gptoss`, `glm47` and `glm45`, `gemma4` and `gemma4`.
+- At 64K the server had 131,072 tokens and each harness was told 65,536. At
+  32K both were 32,768.
+- The harnesses ran side by side, and the four tasks at once: up to twenty runs
+  to a server. So the times compare the harnesses, and are not what one person
+  alone on the server would see. Most of Codex's runs were made later the same
+  night (below), beside other runs.
+- A session had 30 minutes (1800 s). That ended 19 runs, all of `algos` on
+  GLM-4.7-Flash; two of them passed all the same.
+- Each harness is as it comes, approves its own calls, and sends no effort and
+  no temperature. `gnosh` has mem on; `gnosh, without mem` is the same binary
+  with `MEM=off`.
+- Codex has its patch tool, which it offers no unknown model by itself
+  ("Codex and its patch tool", under "Notes on the other harnesses").
+
+**What does not count, and why**
+
+- *A first pass*, with gnosh `8153c53` and 15 minutes a session. It showed two
+  faults of gnosh's: run unattended, it called a wrong argument a question of
+  approval; and an edit missed when the model copied the tab that Read puts
+  after a line's number. Both were mended (`spec/DECISIONS.md`, 499), a
+  session got 30 minutes, and every run was made anew. The other harnesses
+  were not changed. On gpt-oss-120b, the one model that pass finished, gnosh
+  had passed 15 of 20, without mem 16, and Crush 15.
+- *Codex's first runs.* The bench's catalog left in Codex's instructions a
+  plan tool Codex was not offering; Gemma called it 623 times. The text is now
+  the one Codex sends itself, and all of these runs were made again.
+- *Runs ended by another run*, all of algos on GLM-4.7-Flash at 64K. A model
+  typed `pkill -f "go test"` and ended its neighbours in rounds 2 and 4; later
+  a model's test program took all of the server's 235 GB of memory, and fifteen
+  runs of rounds 2 to 5 ended, its own among them. Each was made again. A run
+  now has process ids and a limit of memory of its own.
+- *Two runs of Codex's* on Gemma, ended when a package installed on the server
+  restarted the bench there, and made again; and two runs that restart began.
+
+What these runs showed of gnosh in turn was mended after them, and is not in
+the numbers: an edit told of the wrong fault, two answers of a check misread,
+and a search that did not say it had passed over hidden folders
+(`spec/DECISIONS.md`, 499 to 501).
+
+Each run that ended by itself is a line of
+[results/2026-12-23.tsv](results/2026-12-23.tsv), those that do not count too,
+with the reason.
+
+**By task**: passed and median time; then the medians of the requests and of
+the tokens the server read fresh and wrote, the largest context, and all the
+summaries and slides.
+
+64K:
+
+| model | harness | rename | algos | bugs | continue | requests | read / generated | peak | summaries | slides |
+|---|---|---|---|---|---|---|---|---|---|---|
+| gpt-oss-120b | gnosh | 3/5, 278 s | 5/5, 279 s | 4/5, 144 s | 4/5, 325 s | 112 | 132K / 22K | 50.4K | 0 | 0 |
+| gpt-oss-120b | gnosh, without mem | 4/5, 163 s | 5/5, 165 s | 5/5, 72 s | 3/5, 105 s | 35 | 19.9K / 8.7K | 38.8K | 0 | 0 |
+| gpt-oss-120b | Crush | 4/5, 150 s | 5/5, 146 s | 5/5, 54 s | 4/5, 88 s | 48 | 31.4K / 8.8K | 41.3K | 0 | – |
+| gpt-oss-120b | Codex | 0/5, 189 s | 5/5, 163 s | 4/5, 80 s | 4/5, 174 s | 22 | 14.4K / 8K | 33.9K | 0 | – |
+| GLM-4.7-Flash | gnosh | 2/5, 326 s | 3/5, 1800 s | 5/5, 288 s | 3/5, 501 s | 101 | 127K / 22.9K | 53.8K | 0 | 22 in 6 runs |
+| GLM-4.7-Flash | gnosh, without mem | 5/5, 211 s | 2/5, 1800 s | 5/5, 174 s | 5/5, 391 s | 62 | 24.8K / 18K | 53.8K | 0 | 22 in 7 runs |
+| GLM-4.7-Flash | Crush | 3/5, 366 s | 0/5, 1800 s | 5/5, 92 s | 4/5, 274 s | 58 | 20.1K / 16.5K | 62.4K | 17 in 8 runs | – |
+| GLM-4.7-Flash | Codex | 2/5, 231 s | 2/5, 1427 s | 4/5, 320 s | 2/5, 234 s | 85 | 16.9K / 18.3K | 60.4K | 8 in 6 runs | – |
+| Gemma 4 31B | gnosh | 3/5, 397 s | 5/5, 520 s | 5/5, 399 s | 5/5, 697 s | 99 | 169K / 14.1K | 37.3K | 0 | 0 |
+| Gemma 4 31B | gnosh, without mem | 4/5, 106 s | 5/5, 277 s | 5/5, 226 s | 5/5, 292 s | 31 | 19.9K / 7K | 27K | 0 | 0 |
+| Gemma 4 31B | Crush | 5/5, 56 s | 5/5, 269 s | 5/5, 119 s | 5/5, 267 s | 36 | 26.9K / 4.5K | 38.6K | 0 | – |
+| Gemma 4 31B | Codex | 3/5, 207 s | 5/5, 225 s | 5/5, 109 s | 5/5, 302 s | 32 | 18.3K / 6.6K | 59.3K | 1 in 1 runs | – |
+
+32K:
+
+| model | harness | rename | algos | bugs | continue | requests | read / generated | peak | summaries | slides |
+|---|---|---|---|---|---|---|---|---|---|---|
+| gpt-oss-120b | gnosh | 4/5, 330 s | 4/5, 217 s | 5/5, 173 s | 3/5, 206 s | 88 | 134K / 19K | 26.6K | 0 | 30 in 9 runs |
+| gpt-oss-120b | gnosh, without mem | 4/5, 124 s | 5/5, 137 s | 5/5, 81 s | 2/5, 130 s | 38 | 19.9K / 9.1K | 26.5K | 0 | 8 in 6 runs |
+| gpt-oss-120b | Crush | 3/5, 192 s | 3/5, 149 s | 5/5, 60 s | 3/5, 117 s | 36 | 31.5K / 8.2K | 27.7K | 13 in 9 runs | – |
+| gpt-oss-120b | Codex | 0/5, 130 s | 4/5, 130 s | 5/5, 53 s | 5/5, 66 s | 36 | 18.2K / 8.4K | 32.4K | 1 in 1 runs | – |
+| GLM-4.7-Flash | gnosh | 1/3, 332 s | 2/3, 1800 s | 3/3, 226 s | 1/3, 1212 s | 135 | 281K / 29.2K | 28.2K | 0 | 92 in 9 runs |
+| GLM-4.7-Flash | gnosh, without mem | 3/3, 265 s | 1/3, 1800 s | 3/3, 254 s | 3/3, 345 s | 56 | 45K / 15.2K | 28.1K | 0 | 55 in 10 runs |
+| GLM-4.7-Flash | Crush | 3/3, 546 s | 0/3, 1800 s | 1/3, 243 s | 0/3, 190 s | 80 | 65.3K / 28.3K | 30.6K | 56 in 10 runs | – |
+| GLM-4.7-Flash | Codex | 2/3, 216 s | 1/3, 1437 s | 3/3, 175 s | 0/3, 212 s | 85 | 37K / 13.3K | 31K | 32 in 7 runs | – |
+| Gemma 4 31B | gnosh | 3/3, 304 s | 3/3, 670 s | 3/3, 374 s | 3/3, 908 s | 94 | 195K / 16.5K | 27.1K | 0 | 8 in 3 runs |
+| Gemma 4 31B | gnosh, without mem | 3/3, 126 s | 3/3, 289 s | 3/3, 186 s | 3/3, 345 s | 29 | 20.7K / 6.2K | 26.4K | 0 | 0 |
+| Gemma 4 31B | Crush | 3/3, 45 s | 3/3, 399 s | 3/3, 103 s | 3/3, 330 s | 33 | 41.6K / 4.6K | 26.7K | 4 in 4 runs | – |
+| Gemma 4 31B | Codex | 0/3, 165 s | 3/3, 413 s | 3/3, 159 s | 3/3, 288 s | 35 | 22.2K / 6.3K | 30.1K | 4 in 2 runs | – |
 
 ## What it measures, and what it does not
 
@@ -23,9 +162,9 @@ peak context; compactions (summaries); and, for gnosh, slides, todos popped
 and calls to mem.
 
 It does not measure how good the code is beyond the check, or anything about
-an interactive session: every run is `gnosh -p`, one prompt, nobody
-watching. Four small Go tasks are not a sample of real work. A run varies a
-lot from one time to the next on the same machine (the same build took 43
+an interactive session: every run is one prompt with nobody watching
+(`gnosh -p`). Four small Go tasks are not a sample of real work. A run varies
+a lot from one time to the next on the same machine (the same build took 43
 and 57 minutes on one task), so a difference needs several runs behind it.
 And the numbers of two harnesses can be set side by side only when model,
 server, window and load were the same.
@@ -83,13 +222,20 @@ object), and from gnosh's session files.
   completions and responses, and logs one line per request: what was sent,
   what was cached, what was read and generated, and whether it was a
   summary. With `--reasoning-effort` it puts the same effort on every
-  request of every harness, as a local server's default would.
+  request of every harness, as a local server's default would. Codex's own
+  kinds of tools it sends on as functions ("Notes on the other harnesses").
+- `benchtool codexmodel` writes the catalog that gives Codex its patch tool
+  on a model it does not know.
 - `run.sh` runs one harness on one task once and writes one JSON row.
   Harnesses: `gnosh`; `gnosh-full` and `gnosh-nomem`, the same binary run
   two other ways (below); `gnosh-swarm` (several gnosh sessions on one plan);
   and, as the earlier bench had them, `crush` (Charm's) and `codex`
   (OpenAI's Codex CLI). Each run has its own home folder, telemetry and
-  update checks off, and no keys.
+  update checks off, no keys, and process ids of its own where the machine
+  allows it, so that a model's `pkill` ends nothing but its own run. It sets
+  no limit on memory: where several run at once, start each in a unit with
+  one (`systemd-run -p MemoryMax=32G -p OOMPolicy=continue`), since a
+  model's test program can take all the machine has.
 - `matrix.sh` runs several harnesses side by side, task by task, so any
   load on the server falls on all of them alike.
 - `tasks/` holds the tasks (`tasks/selftest.sh` checks that each check fails
@@ -112,7 +258,8 @@ object), and from gnosh's session files.
   requests at once, which is what a swarm runs on. `benchtool rounds` lists
   each run's time by round and the median.
 - `dryrun.sh`, with `benchtool dryrun`, is the dry run.
-- `RESULTS.md` is the earlier gnosh's results, as they were written.
+- `results/` holds the runs of 23 December 2026, a line each. `RESULTS.md` is
+  the earlier gnosh's results, as they were written.
 
 ## What a run can be told
 
@@ -676,8 +823,9 @@ proxy's test for a summary. What differs:
 - **Summaries.** The proxy knew a summary request by the words of the
   earlier gnosh's, crush's and Codex's own prompts. It now knows it by the
   first words of the new gnosh's (`about to be replaced by a summary`).
-  For another harness the words are given in `BENCH_SUMMARY_RE`; without
-  them a crush or Codex run's `summaries` would read 0.
+  For another harness the words are given in `BENCH_SUMMARY_RE` ("Notes on
+  the other harnesses" has them); without them a crush or Codex run's
+  `summaries` would read 0.
 - **`popped`** was the number of messages a pop had cut from the model's
   context, read from the earlier session database. The new session file
   records the pops themselves, so the row has **`pops`**: the todos popped.
@@ -727,13 +875,29 @@ plan" above.
 
 ## Notes on the other harnesses
 
-`run.sh` still knows how to run Charm's crush and OpenAI's Codex CLI, as it
-did, and nothing here has run either. Their numbers above are the earlier
-ones.
-
-- Codex 0.167 speaks only the Responses API. It sends its sub-agent tools
-  as a `"namespace"` tool that vLLM and llama.cpp reject, so `run.sh` turns
-  its sub-agents off; and for a model outside its own catalog it offers no
-  patch tool, so on a local server it edits through its shell.
-- crush discovers the model's window from the proxy's `/models`
-  answer (`meta.n_ctx`), as it would from llama-server.
+- **Codex and its patch tool.** Codex offers `apply_patch` only to a model its
+  catalog says takes it, so on a server of one's own it edits through the
+  shell, as it did here in November 2026. With `CODEX_PROMPT` set
+  (`codex-rs/models-manager/prompt.md` of Codex's source, at the same
+  version), `run.sh` gives Codex a catalog in which the model is what Codex
+  assumes of any it does not know, plus the patch tool; what Codex then sends
+  is what it sends without the catalog and that tool, and nothing else.
+- Codex sends the patch tool as free text held to a grammar, and its
+  sub-agents' tools in a group. vLLM and llama.cpp take neither, so the proxy
+  sends both on as functions and turns the model's calls back.
+  `CODEX_PATCH_TEXT` gives the function the words Codex used while its patch
+  tool was a function (`codex-rs/tools/src/apply_patch_tool.rs` at
+  `rust-v0.125.0`). No grammar holds the model to the form there: a patch
+  that is not one is refused by Codex, and the model tries again.
+- Codex lost 19 of its 26 renames, nine of them for one file alone: its
+  instructions have the model search with `rg`, which passes over hidden
+  folders, and the old name stayed in `.github/workflows/ci.yml`. gnosh's own
+  Grep passed over them without a word, which cost gnosh five of the 13 it lost
+  (`spec/DECISIONS.md`, 501).
+- Codex starts a process that outlives the run and updates itself; the bench
+  turns that off (`daemon_auto_start = false`).
+- crush discovers the model's window from the proxy's `/models` answer
+  (`meta.n_ctx`), as it would from llama-server.
+- Their summaries are counted by the words they ask for one with:
+  `BENCH_SUMMARY_RE='about to be replaced by a summary|CONTEXT CHECKPOINT COMPACTION|Write the checkpoint for the conversation above'`,
+  for a run and for `benchtool rescore`.
