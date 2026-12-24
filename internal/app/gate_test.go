@@ -452,8 +452,9 @@ func TestGateConfirmAlwaysAsksAPerson(t *testing.T) {
 		s.see("permission mode bypassPermissions")
 		s.typeLine("drop the scratch machine")
 		s.see("? Allow Drop?")
-		s.see("Delete the saved state of the machine scratch.")
+		// (Why first: the mode would not have asked, item 502.)
 		s.see("cannot be got back, so gnosh asks before it runs")
+		s.see("Delete the saved state of the machine scratch.")
 		s.see("  1. Yes, this once")
 		s.see("  2. No")
 		if strings.Contains(s.out.String(), "don't ask again") {

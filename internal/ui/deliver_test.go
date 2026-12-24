@@ -127,7 +127,7 @@ func TestDeliverableLines(t *testing.T) {
 		refused := toolEnd("c7", "Deliver", args, core.ErrorResult("This call did not run: the user refused it."), 0)
 		refused.Denied = true
 		g.ev(toolStart("c7", "Deliver", args), refused)
-		g.whole("not run", "This call did not run: the user refused it.")
+		g.whole("not run", "the user refused it.")
 		g.show("deliverables")
 	})
 }

@@ -12994,3 +12994,78 @@ or kept with the reason said (27).
     and the count of the rest; one ignored, one denied, one a filter leaves
     out; a folder with nothing else in it; a search that found something, one of
     a file, one of a dotted folder, and one with hidden files searched.
+
+502. **The screen holds what a person wants of a call; what the model alone
+    is told is a key away.** Jae, 24 December 2026, of a search of mem in the
+    chat on a machine at home: "it prints out all these lines ... it is
+    spamming the terminal. it should be default folded up"; then, with a
+    screen of calls, "in general there's too much noise in the gnosh
+    terminal"; and of a question in a session that skips permissions,
+    "confusing", "bypasspermissions and yet it keeps asking me?" The rulings:
+    - *A read of mem is one row.* A call whose code is nothing but reads of
+      mem (`mem.Find`, `mem.Show`, `mem.Recall` and the like, printed or not),
+      and that kept nothing, returned what the model reads. Its line says how
+      many lines came back, as a Read's does: `▸ mem.Find("release key") · 9
+      lines`; "nothing found" for a search that found nothing; a few words as
+      they are; and that the embedding server did not answer, when the search
+      could not look by meaning. Twelve lines of a search, each three rows
+      wide, were thirty-six rows.
+    - *A Gno call is headed by its code,* as a command is by its line. On mem
+      and on the session's own machine the tool's name said nothing the code
+      does not, and took a row of every call. A machine of a name still heads
+      its call.
+    - *The status line is the model's:* how long the call ran, what it cost,
+      under which number it was kept. What mem says of anything but a read
+      stays, brief (item 493), after the call's line when it is a few words.
+    - *A refused call says why,* without "This call did not run", which its
+      line says, and without what the gate tells the model to do about it. A
+      person's own words are never cut.
+    - *What stands under a call is limited in rows of the screen,* not in
+      lines of text. A line that wraps takes the rows it wraps to. Whole lines
+      are shown where they fit; the next is shown by its beginning in the rows
+      that are left, and says that it goes on.
+    - *A question the mode would not have put says why first:* the inbox hold
+      (item 471), a dangerous removal, anything asked while permissions are
+      skipped. Under a command of twenty lines the reason was below the
+      screen's end, and what he saw was a session that skips permissions,
+      asking. In the question, the hold's reason said "the user has not typed
+      … until they do, every change asks them first" to the user; it says
+      "Until a prompt is typed here, every call that may change something asks
+      first", which the person reads rightly there and the model in a refusal.
+      The line that begins a hold says how a machine of one's own is trusted.
+      The agent view, with one line for a question in its list and four rows
+      on its watch screen, where a digit answers, keeps them for what is asked
+      about.
+    - *With detail on, and in the transcript view, everything is whole,* and
+      the limits count lines, as before. Of what the model reads, only the
+      hold's reason changes.
+
+    Weighed against: telling a read by nothing having been kept alone (the
+    first version: a Pop of a todo already closed, a Next with nothing to go
+    on to and a second Done keep nothing either, and what they answer is what
+    became of the call); telling it by the calls' names alone (a `mem.Fact`
+    with a text keeps it); marking, inside a call that also changes mem, what
+    its reads printed (the machine's output is one text: such a call shows
+    mem's words of both, on a receipt's twelve rows); fewer lines of a search
+    (still rows of it, and he asked for none); focus view as the default (it
+    folds the commands and the edits too, which a person follows); the reason
+    first in every question (in a mode that asks, what is asked about is the
+    news). What it costs: what a read returned is a key away, and a terminal
+    of twenty columns shows two lines of a command's end. Gaps: a change and
+    a read in one call are not told apart; a read written as a whole program,
+    or kept in a variable, is not known to be one, and shows as before; what
+    a tool of the session's own refuses a call with (a Gno call under the
+    hold) is the model's text, less its first words; a session that sends a
+    message to its own machine is held by it like any other; the plain front
+    end is as it was. Tests: a search, a todo in full, a search that found
+    nothing, a few words, code of several lines, and all of it with detail
+    on; a change, and a change with a read; calls that kept nothing and are
+    no reads; a read printed, one given a call, one cut at the tool's limit
+    and one behind gnosh's note; a search by words alone; what is a read and
+    what is not; the session's own machine and one of a name; refusals as
+    they are written now and before, a person's no, and every form the gate
+    gives one; rows of a command's output, of one long line and of a
+    failure; the question of a held session, the hold's words, and the agent
+    view's line and rows. An independent review found twelve things before
+    this was pushed, among them that nothing kept is no read, and that the
+    agent view's rows had lost the command to the reason.

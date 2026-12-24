@@ -178,8 +178,13 @@ on the screen while the session works on, and Esc goes back to the chat
 - The hooks that ran on a call and what each said are on the call's line
   (HOOK-40).
 - An edit shows as a diff.
-- Long output is shortened on screen with a count of what was left out; the
-  model's copy has its own limit (TOOL-5).
+- Long output is shortened on screen with a count of what was left out, the
+  limits counting rows of the screen; the model's copy has its own limit
+  (TOOL-5).
+- What the model alone is told is not on the screen: a Gno call's status
+  line, what a refusal tells it to do next, and what a read of mem returned,
+  which shows as a count, as a Read's does. The transcript view has all of it
+  (DECISIONS 502).
 
 ### UI-24 Warnings (P0)
 

@@ -665,7 +665,7 @@ func (c *chat) holds() string {
 	if !c.held {
 		return ""
 	}
-	return "A message from another machine (" + c.heldFrom + ") is in this conversation, and the user has not typed since it came: until they do, every change asks them first, whatever the permission mode (the inbox hold)."
+	return "A message from another machine (" + c.heldFrom + ") is in this conversation. Until a prompt is typed here, every call that may change something asks first, whatever the permission mode (the inbox hold)."
 }
 
 // hold starts the inbox hold, or keeps it on: a message from from, found at
@@ -683,7 +683,7 @@ func (c *chat) hold(from string, found time.Time) {
 		return
 	}
 	c.held, c.heldFrom, c.heldLatest = true, from, found
-	c.notice(agent.LevelWarning, fmt.Sprintf("Inbox hold: a message from %s came, and the model was told it. Until you type, every change asks you first, whatever the permission mode; where nobody can answer, it is refused. Reading in the session's folders runs as before; a read elsewhere, or of a credential's file, asks too.", from))
+	c.notice(agent.LevelWarning, fmt.Sprintf("Inbox hold: a message from %s came, and the model was told it. Until you type, every change asks you first, whatever the permission mode; where nobody can answer, it is refused. Reading in the session's folders runs as before; a read elsewhere, or of a credential's file, asks too. If %s is a machine of yours that should act here unasked, run gnosh inbox trust %s in a terminal of your own.", from, from, from))
 	c.status()
 }
 

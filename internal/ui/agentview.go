@@ -394,7 +394,9 @@ func callLine(h head) string {
 			return h.host + " $ " + h.arg
 		}
 		return "$ " + h.arg
-	case h.code:
+	case h.code && h.name != "":
+		// A machine of a name, and its code's first line (a call on mem is
+		// headed by that line itself).
 		for _, l := range h.body {
 			if strings.TrimSpace(l) != "" {
 				return strings.TrimSpace(h.name+" "+h.arg) + ": " + strings.TrimSpace(l)
@@ -402,6 +404,20 @@ func callLine(h head) string {
 		}
 	}
 	return strings.TrimSpace(h.name + " " + h.arg)
+}
+
+// askedAbout is a question's text from what it asks about: without the
+// reason it begins with when the run's mode would not have put it
+// (app.WhyAsks, item 502). The list has one line for a question and the
+// watch screen four rows, and a digit answers it there: they are for the
+// command, as they were. The peek shows the text whole.
+func askedAbout(text string) string {
+	if rest, ok := strings.CutPrefix(text, app.WhyAsks); ok {
+		if _, after, ok := strings.Cut(rest, "\n"); ok && strings.TrimSpace(after) != "" {
+			return after
+		}
+	}
+	return text
 }
 
 // filter is what the box says to list, when what is in it is a filter:
@@ -1248,7 +1264,7 @@ func (v *agentView) statusOf(r app.AgentRun) string {
 	case running(r) && v.stopping[r.ID]:
 		return "stopping …"
 	case r.Question != nil:
-		return strings.TrimSpace(oneLine(r.Question.Title) + " " + firstOf(r.Question.Text))
+		return strings.TrimSpace(oneLine(r.Question.Title) + " " + firstOf(askedAbout(r.Question.Text)))
 	case running(r):
 		return firstNonEmpty(v.status[r.ID], "starting")
 	case r.State == "stopped" || r.State == "failed":
@@ -1592,7 +1608,11 @@ func (v *agentView) renderWatch(cols int) (body, live []string, crow, ccol int) 
 		case r.Question != nil:
 			// What it asks stands above the box, as Claude Code's
 			// attached session shows its dialog.
-			live = v.questionLines(r.Question, max(cols, 10), watchQuestionRows)
+			// (Its few rows are for what is asked about: the peek has
+			// the reason a question may begin with.)
+			asked := *r.Question
+			asked.Text = askedAbout(asked.Text)
+			live = v.questionLines(&asked, max(cols, 10), watchQuestionRows)
 			if n := len(r.Question.Choices); n > 0 {
 				parts = append(parts, fmt.Sprintf("1-%d answers", n), "words and Enter: no, with them")
 			}

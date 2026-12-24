@@ -32,26 +32,32 @@ import (
 //
 //	▸ Read internal/app/frontend.go · 199 lines
 //
+//	▸ mem.Find("release key") · 9 lines   a read of mem: how much came back
+//
 //	▸ Edit internal/ui/theme.go        an edit, as a diff
 //	  internal/ui/theme.go +1 -1
 //	  ...
 //
-// The block is headed by what the call does, not by a name and a spinner.
-// Output, code and diffs carry no border, gutter or background of gnosh's
-// own, only an indentation, so that what is selected in the terminal is
-// the text. Everything in it that came from the model or from a tool is
-// made visible first (safe.go).
+// The block is headed by what the call does, not by a name and a spinner,
+// and it holds what a person wants of the call: what the model alone is
+// told (a status line, what to do after a refusal, what it read of its own
+// memory) is left to the transcript view (item 502). Output, code and
+// diffs carry no border, gutter or background of gnosh's own, only an
+// indentation, so that what is selected in the terminal is the text.
+// Everything in it that came from the model or from a tool is made visible
+// first (safe.go).
 
-// The limits of what a block shows while detail is off. With detail on
+// The limits of what a block shows while detail is off, in rows of the
+// screen for what stands under a call (clipHead, clipTail). With detail on
 // (Ctrl+O) a block shows everything, up to detailLines.
 const (
-	tailLines    = 5    // lines of a command's output
-	errorLines   = 6    // lines of a failure
-	resultLines  = 3    // lines of any other tool's result
-	receiptLines = 12   // lines of a Gno call's result
+	tailLines    = 5    // rows of a command's output
+	errorLines   = 6    // rows of a failure
+	resultLines  = 3    // rows of any other tool's result
+	receiptLines = 12   // rows of what a Gno call said
 	commandLines = 6    // lines of a command that has several
 	diffLines    = 60   // lines of a diff
-	detailLines  = 2000 // the most lines of anything, with detail on
+	detailLines  = 2000 // the most rows or lines of anything, with detail on
 	longLine     = 2000 // a line of output longer than this many bytes is cut
 	liveTail     = 3    // rows of live output under a running call
 	tailKeep     = 16 << 10
@@ -475,10 +481,23 @@ func callHead(cwd, home, name string, raw []byte, action *core.Action) head {
 			h.arg += " under " + showPath(cwd, home, p)
 		}
 	case "gnovm_run":
+		h.code = true
+		code := safeLines(get("code"))
 		if vm := get("name"); vm != "" && vm != "mem" && vm != "scratch" {
-			h.arg = oneLine(vm)
+			// A machine of a name heads the call, and its code stands
+			// under it.
+			h.arg, h.body = oneLine(vm), code
+			break
 		}
-		h.body, h.code = safeLines(get("code")), true
+		// On mem and on the session's own machine the tool's name says
+		// nothing the code does not: the code's first line is the heading,
+		// as a command's is, and a call of one line is one row (item 502).
+		for len(code) > 0 && strings.TrimSpace(code[0]) == "" {
+			code = code[1:]
+		}
+		if len(code) > 0 {
+			h.name, h.arg, h.body = "", strings.TrimLeft(code[0], " "), code[1:]
+		}
 	case "Agent", "Task":
 		h.arg = oneLine(get("description"))
 		if h.arg == "" {
@@ -578,6 +597,10 @@ func (s *session) headLine(h head, failed bool) string {
 			line = th.ToolName.Render("["+h.host+"]") + " " + line
 		}
 		return line + " " + th.ToolArg.Render(h.arg)
+	}
+	if h.code && h.name == "" {
+		// A Gno call headed by its code.
+		return mark + " " + th.Code.Render(h.arg)
 	}
 	line := mark + " " + th.ToolName.Render(oneLine(h.name))
 	if h.arg != "" {
@@ -766,6 +789,11 @@ func (s *session) endBlock(c *call, ev *agent.ToolEndEvent) (rows []string, comp
 	case ev.Denied:
 		failed = true
 		summary = "not run"
+		if !s.detail {
+			// Why it did not run, without what the model is told to do
+			// about it (item 502).
+			text = app.RefusalWhy(withoutNote(text))
+		}
 		under = s.clipHead(safeLines(text), s.limit(errorLines))
 	case ev.Interrupted && !ev.Ran:
 		summary = "stopped before it ran"
@@ -830,8 +858,12 @@ func (s *session) endBlock(c *call, ev *agent.ToolEndEvent) (rows []string, comp
 				text = text[:i+len(" so nothing ran.")]
 			}
 		}
+		if !s.detail {
+			// (A call its own tool would not run: the hold, plan mode.)
+			text = app.RefusalWhy(withoutNote(text))
+		}
 		if ev.Name == "gnovm_run" && !s.detail {
-			text = briefReceipt(text, str(argsOf(input), "code"))
+			text = withoutStatus(briefReceipt(text, str(argsOf(input), "code")))
 		}
 		under = s.clipHead(safeLines(text), s.limit(errorLines))
 	case res.Display != nil && res.Display.Kind == "diff":
@@ -866,9 +898,10 @@ func (s *session) endBlock(c *call, ev *agent.ToolEndEvent) (rows []string, comp
 		summary = took
 	default:
 		if ev.Name == "gnovm_run" {
-			text = s.receipt(text, input)
+			summary, under = s.gnoResult(text, input, len(h.body) > 0)
+		} else {
+			summary, under = s.resultSummary(ev.Name, res, text)
 		}
-		summary, under = s.resultSummary(ev.Name, res, text)
 		summary = join(summary, took)
 	}
 
@@ -900,8 +933,8 @@ func wholeForPart(meta map[string]any) string {
 }
 
 // resultSummary says what came of a call that went well and is neither a
-// command nor an edit: a count for a search or a read, the receipt of a
-// Gno call, and the first lines of anything else.
+// command, an edit nor a Gno call (gnoResult): a count for a search or a
+// read, and the first lines of anything else.
 func (s *session) resultSummary(name string, res core.ToolResult, text string) (summary string, under []string) {
 	meta := res.Meta
 	switch name {
@@ -961,8 +994,6 @@ func (s *session) resultSummary(name string, res core.ToolResult, text string) (
 		if n, ok := metaInt(meta, "lines"); ok && kind != "" {
 			return kind + "d, " + count(n, "line", "lines"), nil
 		}
-	case "gnovm_run":
-		return "", s.clipHead(safeLines(text), s.limit(receiptLines))
 	case "Monitor":
 		// A Monitor started: its id and where its output goes, in the
 		// person's words (the result's are the model's: "comes to you as
@@ -1159,26 +1190,103 @@ func outputLines(s string) []string {
 	return lines
 }
 
-// clipTail draws the last n of lines under a call, with a line before
-// them that says how many were left out.
-func (s *session) clipTail(lines []string, n int) []string {
-	var rows []string
-	if left := len(lines) - n; left > 0 {
-		rows = append(rows, s.note(count(left, "earlier line", "earlier lines")+" not shown"+s.detailTip()))
-		lines = lines[left:]
-	}
-	return append(rows, s.body(lines)...)
+// The limits of what stands under a call count rows of the screen, not
+// lines of text: a line that wraps takes the rows it wraps to. Counted in
+// lines, twelve lines of a search each three rows wide were thirty-six rows
+// (Jae, 24 December 2026: "it is spamming the terminal"; item 502). With
+// detail on they count lines, as they did: everything is whole then.
+
+// rowsOf draws one line of outside text under a call, set in by two cells
+// and wrapped. The line is safe already.
+func (s *session) rowsOf(line string) []string {
+	return wrap(s.m, s.th.Output.Render(line), s.cols, "  ", "  ")
 }
 
-// clipHead draws the first n of lines under a call, with a line after
-// them that says how many were left out.
-func (s *session) clipHead(lines []string, n int) []string {
-	left := len(lines) - n
-	if left > 0 {
-		lines = lines[:n]
+// cutRows is the first n of a line's rows, with a mark at the end of the
+// last that says the line goes on.
+func (s *session) cutRows(rows []string, n int) []string {
+	rows = slices.Clone(rows[:max(min(n, len(rows)), 1)])
+	last := len(rows) - 1
+	rows[last] = s.m.Truncate(rows[last], max(s.cols-1, 1), "") + s.th.Quiet.Render("…")
+	return rows
+}
+
+// clipTail draws the last of lines under a call, on at most n rows, with a
+// line before them that says how many were left out. Whole lines are shown
+// from the end; the line before them is shown by its beginning where rows
+// are left for it, and so is the last line when it alone takes more.
+func (s *session) clipTail(lines []string, n int) []string {
+	if s.detail {
+		var rows []string
+		if left := len(lines) - n; left > 0 {
+			rows = append(rows, s.note(count(left, "earlier line", "earlier lines")+" not shown"+s.detailTip()))
+			lines = lines[left:]
+		}
+		return append(rows, s.body(lines)...)
 	}
-	rows := s.body(lines)
-	if left > 0 {
+	var rows []string
+	first, cut := len(lines), false // the first line shown, and whether it is cut
+	for i := len(lines) - 1; i >= 0; i-- {
+		r := s.rowsOf(lines[i])
+		if room := n - len(rows); len(r) > room {
+			if room > 0 || first == len(lines) {
+				rows, first, cut = append(s.cutRows(r, room), rows...), i, true
+			}
+			break
+		}
+		rows, first = append(r, rows...), i
+	}
+	var out []string
+	switch alone := cut && first == len(lines)-1; {
+	case cut && !alone && first > 0:
+		out = append(out, s.note(count(first, "earlier line", "earlier lines")+" and the rest of the next not shown"+s.detailTip()))
+	case cut && !alone:
+		out = append(out, s.note("the rest of the first line not shown"+s.detailTip()))
+	case first > 0:
+		out = append(out, s.note(count(first, "earlier line", "earlier lines")+" not shown"+s.detailTip()))
+	}
+	out = append(out, rows...)
+	if cut && first == len(lines)-1 {
+		out = append(out, s.note("the rest of that line not shown"+s.detailTip()))
+	}
+	return out
+}
+
+// clipHead draws the first of lines under a call, on at most n rows, with
+// a line after them that says how many were left out. A line that does not
+// fit in the rows left is cut there.
+func (s *session) clipHead(lines []string, n int) []string {
+	if s.detail {
+		left := len(lines) - n
+		if left > 0 {
+			lines = lines[:n]
+		}
+		rows := s.body(lines)
+		if left > 0 {
+			rows = append(rows, s.note(count(left, "more line", "more lines")+" not shown"+s.detailTip()))
+		}
+		return rows
+	}
+	var rows []string
+	shown, cut := 0, false
+	for _, l := range lines {
+		r := s.rowsOf(l)
+		if room := n - len(rows); len(r) > room {
+			if room > 0 || shown == 0 {
+				rows, cut = append(rows, s.cutRows(r, room)...), true
+				shown++
+			}
+			break
+		}
+		rows = append(rows, r...)
+		shown++
+	}
+	switch left := len(lines) - shown; {
+	case cut && left > 0:
+		rows = append(rows, s.note("the rest of that line and "+count(left, "more line", "more lines")+" not shown"+s.detailTip()))
+	case cut:
+		rows = append(rows, s.note("the rest of that line not shown"+s.detailTip()))
+	case left > 0:
 		rows = append(rows, s.note(count(left, "more line", "more lines")+" not shown"+s.detailTip()))
 	}
 	return rows

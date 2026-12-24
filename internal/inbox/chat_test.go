@@ -188,6 +188,15 @@ func TestAMessageIsToldOnce(t *testing.T) {
 	if len(lines) == 2 && !strings.Contains(lines[1], "Reading in the session's folders runs as before; a read elsewhere, or of a credential's file, asks too.") {
 		t.Errorf("the hold's line says %q", lines[1])
 	}
+	// How a machine of the person's own is let act unasked, and why a
+	// session that skips permissions asks, to whoever reads it, the person
+	// in the question or the model in a refusal (item 502).
+	if len(lines) == 2 && !strings.HasSuffix(lines[1], "If box2 is a machine of yours that should act here unasked, run gnosh inbox trust box2 in a terminal of your own.") {
+		t.Errorf("the hold's line does not say how to trust the machine: %q", lines[1])
+	}
+	if why, want := a.contrib.Holds(), "A message from another machine (box2) is in this conversation. Until a prompt is typed here, every call that may change something asks first, whatever the permission mode (the inbox hold)."; why != want {
+		t.Errorf("the hold's reason is\n%s\nwant\n%s", why, want)
+	}
 	if got := files(t, b.readDir()); len(got) != 1 {
 		t.Errorf("read holds %v once it was told", got)
 	}

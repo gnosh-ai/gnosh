@@ -2157,6 +2157,28 @@ a line's number; which loose answers of a check are read; the benchmark's
 models, windows and rounds, which of its runs are void, and that those are
 published too; the tests.
 
+On 24 December 2026, of the chat on a machine at home (the words of a search,
+its rows, a screen of calls and two pictures of a question, left out):
+
+> gnosh... "gnovm_run mem.Find("[...]")" and then it prints out all these lines like "[...]", it is spamming the terminal. it should be default folded up.
+
+> and look at this... in general there's too much noise in the gnosh terminal
+
+> also see clipboard... confusing.
+
+> also see clipboard... bypasspermissions and yet it keeps asking me?
+
+Set: the screen holds what a person wants of a call, and a question the mode
+would not have put says why first (`spec/DECISIONS.md` item 502). His: that
+what a search of mem returns be folded by default; that the screen is too
+noisy; that the question confused him, in a session that skips permissions and
+kept asking. Claude's own: that a read is code that is nothing but reads of mem,
+and kept nothing; the count on the call's line, and "nothing found"; a Gno call
+headed by its code; the status line and a refusal's advice left to the
+transcript view; the limits counted in rows; the reason first, its words, and
+the line on trusting a machine of one's own; the tests; and the mending of the
+twelve things a second Claude's review found before this was pushed.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

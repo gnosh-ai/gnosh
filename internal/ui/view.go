@@ -878,6 +878,10 @@ func (s *session) running() string {
 			// once, the time going to the line after it.
 			return "running " + firstNonEmpty(oneLine(c.now), h.arg, "a command")
 		}
+		if h.code && h.name == "" {
+			// (A Gno call by its code, as its heading gives it.)
+			return "running " + h.arg
+		}
 		// (The name as the call's heading gives it: an MCP tool's as
 		// Claude Code names it.)
 		name := firstNonEmpty(h.name, oneLine(c.name))

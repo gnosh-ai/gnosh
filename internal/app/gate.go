@@ -74,6 +74,55 @@ type gate struct {
 // dangerous removal when permissions are otherwise skipped.
 const criticalWait = 2 * time.Minute
 
+// WhyAsks begins the line of a permission question that says why gnosh
+// asks. It is the question's last line, or its first when the session's
+// mode would not have put the question (permissionQuestion).
+const WhyAsks = "Why gnosh asks: "
+
+// What the gate ends a refusal with, telling the model what to do next. The
+// model reads all of it; a person is shown why the call did not run
+// (RefusalWhy), so each such ending has its name here. (What a reason
+// itself advises, "run it in your work tree instead", says what was wrong
+// too, and stays.)
+const (
+	doWithout     = " Do what you can without it, and say what you could not do."
+	notAgain      = " Do not send this call again."
+	nobodyAnswers = " Nobody answers permission questions in this run: do not send this call again."
+	writeItOut    = " Write the program's name out as a plain word: a name put together in the line could be rm, for all gnosh can tell."
+	letThemRun    = " If it is really wanted, say what you were about to do and why, and let the user run it."
+	// (As four refusals ended before item 496; sessions' files hold it.)
+	anotherWay = " Do the work another way if there is one, or say what you could not do."
+)
+
+// RefusalWhy is a refusal of the gate's as a person reads it under the
+// call: why the call did not run, without the words that say it did not,
+// which the call's line says, and without what the model is told to do
+// about it (spec/DECISIONS.md item 502). Any other text is returned as it
+// is.
+func RefusalWhy(text string) string {
+	why, ok := strings.CutPrefix(strings.TrimSpace(text), "This call did not run")
+	if !ok {
+		return text
+	}
+	why = strings.TrimSpace(strings.TrimLeft(why, ".:"))
+	if strings.HasPrefix(why, "the user refused it") {
+		// (What follows is the person's own words, whatever they are.)
+		return why
+	}
+	for cut := true; cut; {
+		cut = false
+		for _, advice := range []string{doWithout, notAgain, nobodyAnswers, writeItOut, letThemRun, anotherWay, permission.PresentPlan, planInAnswer} {
+			if rest, ok := strings.CutSuffix(why, strings.TrimSpace(advice)); ok {
+				why, cut = strings.TrimSpace(rest), true
+			}
+		}
+	}
+	if why == "" {
+		return text
+	}
+	return why
+}
+
 // criticalTimeout is the refusal of a call gnosh asks a person about even
 // with permissions skipped, when nobody answered in time: why it asked, in
 // the engine's words, and what to do. A program whose name is put
@@ -86,9 +135,9 @@ func criticalTimeout(why string) string {
 		s += " Why it asks: " + why
 	}
 	if strings.Contains(why, "the program it runs") {
-		return s + " Write the program's name out as a plain word: a name put together in the line could be rm, for all gnosh can tell."
+		return s + writeItOut
 	}
-	return s + " If it is really wanted, say what you were about to do and why, and let the user run it."
+	return s + letThemRun
 }
 
 // Check decides about one call.
@@ -241,7 +290,7 @@ func (g *gate) Check(ctx context.Context, req agent.GateRequest) (dec agent.Deci
 			// (No ExitPlanMode is offered to present a plan with.)
 			why = strings.Replace(why, permission.PresentPlan, planInAnswer, 1)
 		}
-		return agent.Decision{Reason: "This call did not run. " + why + " Do what you can without it, and say what you could not do."}, nil
+		return agent.Decision{Reason: "This call did not run. " + why + doWithout}, nil
 	}
 
 	// 3. Somebody has to say yes.
@@ -591,12 +640,12 @@ func (l *live) unattended(d permission.Decision) string {
 	why := strings.TrimSuffix(d.Reason, ".")
 	if l.cfg.Permissions.DenyInsteadOfPrompting.V {
 		return "This call did not run: it needs approval, and the user's settings refuse what would ask instead of asking (permissions.denyInsteadOfPrompting) (" + why +
-			"). Do what you can without it, and say what you could not do. Do not send this call again."
+			")." + doWithout + notAgain
 	}
 	text := "This call did not run: it needs a person's approval, and nobody is here to give it (" + why +
-		"). Do what you can without it, and say what you could not do."
+		")." + doWithout
 	if l.inv.PermissionPrompts == "none" {
-		text += " Nobody answers permission questions in this run: do not send this call again."
+		text += nobodyAnswers
 	}
 	return text
 }
@@ -676,6 +725,20 @@ func (l *live) permissionQuestion(call core.ToolCall, action core.Action, d perm
 		return l.planQuestion(call, d)
 	}
 	var b strings.Builder
+	// Why gnosh asks comes last, under what is asked about, but for a
+	// question the session's mode would not have put: the inbox hold, a
+	// dangerous removal, anything asked while permissions are skipped.
+	// There the reason is the news, and under a long command it was below
+	// the screen's end (Jae, 24 December 2026, of a chat that skipped
+	// permissions: "and yet it keeps asking me?"; item 502).
+	why := ""
+	if d.Reason != "" {
+		why = WhyAsks + d.Reason
+	}
+	first := d.PersonOnly || d.Critical || d.Mode == permission.ModeBypass
+	if first && why != "" {
+		b.WriteString(why + "\n")
+	}
 	// The tool's own line about the call, unless it only repeats the
 	// command that is shown in full below it.
 	summary := strings.TrimSpace(action.Summary)
@@ -712,8 +775,8 @@ func (l *live) permissionQuestion(call core.ToolCall, action core.Action, d perm
 	default:
 		b.WriteString("  " + trust.Escape(oneLine(string(call.Input), 600)) + "\n")
 	}
-	if d.Reason != "" {
-		b.WriteString("Why gnosh asks: " + d.Reason)
+	if !first {
+		b.WriteString(why)
 	}
 	choices := []agent.Choice{{Key: "yes", Label: "Yes, this once"}}
 	for i, s := range d.Suggestions {

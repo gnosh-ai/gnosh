@@ -73,10 +73,11 @@ func story() []func(g *rig) {
 }
 
 // storyEnd checks what the session committed over the whole story: every
-// part of it once.
+// part of it once. (Of the command's output, its last line: a narrow
+// terminal shows the end of it only, the limit being rows, item 502.)
 func storyEnd(t *testing.T, g *rig) {
 	t.Helper()
-	g.once("fix the flaky test", "thought for", "I will look at the", "Here is the fix:", "Now the test.", "TestStory (0.01s)",
+	g.once("fix the flaky test", "thought for", "I will look at the", "Here is the fix:", "Now the test.", "example.com/ui 0.012s",
 		"The test passes now, twice in a row.", "and then run it twice", "Running it twice.", "Allow Bash? Yes, this once")
 	g.committedHas("could not be reached", "answers again", "dir := t.TempDir()")
 	if g.cols >= 40 {

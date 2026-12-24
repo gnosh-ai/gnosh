@@ -166,18 +166,19 @@ func TestBashLongOutput(t *testing.T) {
 	})
 }
 
-// A Gno call is headed by its code, whole, and shows mem's receipt.
+// A Gno call is headed by its code, whole, as a command is by its line,
+// and shows what mem said of the change (item 502).
 func TestGnoCall(t *testing.T) {
 	g := newRig(t, 80, 30, text.NoColor)
 	g.keys(`"plan it" <Enter>`).start()
 	code := "t := mem.Todo(\"write the tests\")\nmem.Push(t)\nprintln(mem.Next())"
 	args := map[string]any{"name": "mem", "code": code}
 	g.ev(toolCall("c1", "gnovm_run"), toolInput("c1", `{"name":"mem","code":"t := mem.Todo(\"write the tests\")\nmem.Pu`))
-	g.liveHas("gnovm_run", "mem.Pu")
+	g.liveHas("▸ t := mem.Todo(", "mem.Pu")
 	g.ev(replyEnd(core.StopToolUse), toolStart("c1", "gnovm_run", args), toolEnd("c1", "gnovm_run", args,
-		core.ToolResult{Content: []core.Block{core.Text("write the tests\nok: 1 todo pushed, entry 12, 3ms\n")}}, 0))
-	g.once("t := mem.Todo(\"write the tests\")", "mem.Push(t)", "println(mem.Next())", "ok: 1 todo pushed")
-	g.committedLacks("gnovm_run mem")
+		core.ToolResult{Content: []core.Block{core.Text("added `write-the-tests` \"write the tests\"\nin `write-the-tests`: do it now, with your tools\nok · mem · ran 3ms · kept as entry 12\n")}}, 0))
+	g.once("▸ t := mem.Todo(\"write the tests\")", "mem.Push(t)", "println(mem.Next())", "added `write-the-tests`", "in `write-the-tests`")
+	g.committedLacks("gnovm_run", "ok · mem", "do it now")
 }
 
 // permission is a question as the gate puts it.

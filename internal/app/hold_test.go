@@ -120,6 +120,13 @@ func TestAHeldSessionAsks(t *testing.T) {
 	if strings.Count(s.out.String(), "the inbox hold") != 1 {
 		t.Errorf("the Read asked too:\n%s", s.out.String())
 	}
+	// Why it asks though permissions are skipped stands above the command:
+	// under a long one it was below the screen's end (item 502).
+	out := s.out.String()
+	if q := strings.Index(out, "Allow Bash?"); q < 0 || !strings.Contains(out[q:], "Why gnosh asks: ") ||
+		strings.Index(out[q:], "Why gnosh asks: ") > strings.Index(out[q:], "$ touch asked-first") {
+		t.Errorf("the question does not begin with why gnosh asks:\n%s", out)
+	}
 	s.typeLine("1")
 	s.see("done")
 	if _, err := os.Stat(filepath.Join(w.Dir, "asked-first")); err != nil {

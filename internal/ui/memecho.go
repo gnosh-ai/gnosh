@@ -2,6 +2,8 @@ package ui
 
 import (
 	"encoding/json"
+	"go/ast"
+	"go/parser"
 	"go/scanner"
 	"go/token"
 	"regexp"
@@ -9,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/gnosh-ai/gnosh/internal/prompt"
 )
 
 // withoutEchoes takes out of a Gno call's receipt, as the person is shown
@@ -54,15 +58,178 @@ func withoutEchoes(receipt, code string) string {
 	return b.String()
 }
 
-// receipt is what a Gno call that went well returned, as the person is shown
-// it: without what its code says, and, while detail is off, brief.
-func (s *session) receipt(text string, input json.RawMessage) string {
+// gnoResult is what a Gno call that went well came to, as the person is
+// shown it: after the call's line when it is a few words (summary), else
+// under it. With detail on it is the result whole, but for what its code
+// says. With detail off (item 502):
+//
+//   - The status line is left out: how long the call ran, what it cost and
+//     under which number it was kept is said to the model.
+//   - A call that only read mem (onlyReads, and nothing was kept) returned
+//     what the model reads: the search's rows, a todo in full, the outline.
+//     Its line says how many lines came back, as a Read's does, and the
+//     transcript view has them (Jae, 24 December 2026, of a mem.Find whose
+//     rows filled the screen: "it is spamming the terminal. it should be
+//     default folded up").
+//   - What mem says of anything else is shown, brief (briefReceipt): a
+//     change, and a call that changed nothing where it was meant to ("was
+//     already done", "no next todo").
+//
+// below says the call's code has lines under its first: what would stand
+// after that line then stands under the code, where it is read after it.
+func (s *session) gnoResult(text string, input json.RawMessage, below bool) (summary string, under []string) {
 	code := str(argsOf(input), "code")
 	text = withoutEchoes(text, code)
 	if s.detail {
-		return text
+		return "", s.clipHead(safeLines(text), detailLines)
 	}
-	return briefReceipt(text, code)
+	said, status := splitStatus(briefReceipt(withoutNote(text), code))
+	lines := nonBlank(safeLines(said))
+	// A read whose answer was cut at the tool's limit has lost its status
+	// line with its end.
+	read := onlyReads(code) && (readOfMem.MatchString(status) || status == "" && len(lines) > 0 && cutShort.MatchString(lines[len(lines)-1]))
+	// A search that could not look by meaning says so on its line too: what
+	// it found, or did not, is by the words alone.
+	caveat := ""
+	if read && slices.ContainsFunc(lines, func(l string) bool { return strings.Contains(l, wordsOnly) }) {
+		caveat = " (" + wordsOnly + ")"
+	}
+	switch {
+	case len(lines) == 0:
+		return "", nil
+	case read && len(lines) == 1 && nothingFound.MatchString(lines[0]):
+		summary = "nothing found" + caveat
+	case len(lines) == 1 && s.m.Width(lines[0]) <= 60:
+		if below {
+			// (Mem's own words, as its longer answers are drawn.)
+			return "", s.body(lines)
+		}
+		summary = lines[0]
+	case read:
+		summary = count(len(lines), "line", "lines") + caveat + s.detailTip()
+	default:
+		return "", s.clipHead(lines, s.limit(receiptLines))
+	}
+	if below {
+		return "", []string{s.note(summary)}
+	}
+	return summary, nil
+}
+
+// memReads are mem's calls that only read it (gnovm's memReads, and
+// Recall). Fact reads a fact it is given the name of and keeps one it is
+// given the text of, which the call's status line tells apart.
+var memReads = map[string]bool{
+	"Find": true, "Show": true, "Recall": true, "JSON": true, "Tasks": true, "Check": true, "String": true, "Help": true, "Fact": true,
+}
+
+// onlyReads reports whether Gno code is nothing but reads of mem, each a
+// statement of its own, as gnosh shows what they return: mem.Find("…"),
+// mem.Show(), mem alone, or one of them printed. That a call kept nothing
+// does not make it a read: mem.Pop of a todo already closed, mem.Next with
+// nothing to go on to and a second mem.Done keep nothing either, and what
+// they answer is what became of the call. Code that does not parse as
+// statements is no read.
+func onlyReads(code string) bool {
+	f, err := parser.ParseFile(token.NewFileSet(), "", "package p\nfunc _() {\n"+code+"\n}\n", parser.SkipObjectResolution)
+	if err != nil || len(f.Decls) != 1 {
+		return false
+	}
+	fn, ok := f.Decls[0].(*ast.FuncDecl)
+	if !ok || fn.Body == nil || len(fn.Body.List) == 0 {
+		return false
+	}
+	for _, st := range fn.Body.List {
+		if e, ok := st.(*ast.ExprStmt); !ok || !readsMem(e.X, true) {
+			return false
+		}
+	}
+	return true
+}
+
+// readsMem reports whether x is a read of mem; a statement may also print
+// reads.
+func readsMem(x ast.Expr, statement bool) bool {
+	switch x := x.(type) {
+	case *ast.Ident:
+		return x.Name == "mem"
+	case *ast.ParenExpr:
+		return readsMem(x.X, statement)
+	case *ast.CallExpr:
+		if id, ok := x.Fun.(*ast.Ident); ok && statement && (id.Name == "print" || id.Name == "println") && len(x.Args) > 0 {
+			return !slices.ContainsFunc(x.Args, func(a ast.Expr) bool { return !readsMem(a, false) })
+		}
+		sel, ok := x.Fun.(*ast.SelectorExpr)
+		if !ok {
+			return false
+		}
+		if id, ok := sel.X.(*ast.Ident); !ok || id.Name != "mem" || !memReads[sel.Sel.Name] {
+			return false
+		}
+		// What a read is given is words: a call among them could be any.
+		calls := false
+		for _, a := range x.Args {
+			ast.Inspect(a, func(n ast.Node) bool {
+				_, is := n.(*ast.CallExpr)
+				calls = calls || is
+				return !calls
+			})
+		}
+		return !calls
+	}
+	return false
+}
+
+// withoutNote is a call's result without the note of gnosh's it may begin
+// with, for the model (a mem call typed as a command, which the loop sent
+// to gnovm_run and said so): the note stands in a block of its own, joined
+// to the result with nothing between.
+func withoutNote(text string) string {
+	if rest, ok := strings.CutPrefix(text, prompt.Open); ok {
+		if _, after, ok := strings.Cut(rest, prompt.Close); ok {
+			return strings.TrimLeft(after, "\n")
+		}
+	}
+	return text
+}
+
+var (
+	// statusLine is the line a Gno call's result ends with, before its
+	// notes: whether it went well, on which machine, at what cost, and
+	// whether it was kept (gnovmtools' statusLine).
+	statusLine = regexp.MustCompile("^(?:ok|failed) · (?:mem|VM \\S+|a fresh program VM) · ")
+	// readOfMem is the status line of a call on mem that kept nothing.
+	readOfMem = regexp.MustCompile("^ok · mem · .* · nothing to keep$")
+	// cutShort ends a result that was cut at the tool's limit (gnovmtools'
+	// truncate), its status line with it.
+	cutShort = regexp.MustCompile("^… \\(\\d+ more characters not shown\\)$")
+	// nothingFound begins what a search of mem that found nothing says
+	// (gnomem's Find, and the Recall of a mem input).
+	nothingFound = regexp.MustCompile("^nothing in mem (?:matches|is about)\\b")
+)
+
+// wordsOnly is in what a search says when it could not look by meaning
+// (gnomem's Find): then nothing found is not nothing there.
+const wordsOnly = "the embedding server did not answer"
+
+// splitStatus takes the status line out of what a Gno call returned: said
+// is the rest, the notes after the line too, and status the line, or "" for
+// a result without one (cut short at its limit, or not a run's). The last
+// such line counts: one before it is what the call's own code printed.
+func splitStatus(text string) (said, status string) {
+	lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		if statusLine.MatchString(lines[i]) {
+			return strings.Join(append(lines[:i:i], lines[i+1:]...), "\n"), lines[i]
+		}
+	}
+	return text, ""
+}
+
+// withoutStatus is what a Gno call returned without its status line.
+func withoutStatus(text string) string {
+	said, _ := splitStatus(text)
+	return said
 }
 
 // The lines of a mem receipt that brief ones do without, or cut short.
