@@ -92,6 +92,15 @@
 # (what the model server said of itself), mem.txt (gnosh mem show, after the
 # run), check.txt and row.json.
 set -u
+# A run has process ids of its own where the machine allows it, so that what
+# its model stops is its own: on 23 December 2026 one model's
+# `pkill -f "go test"` ended every run on the machine whose prompt says
+# "go test". (Ubuntu allows it with kernel.apparmor_restrict_unprivileged_userns=0.)
+if [ -z "${BENCH_OWN_PIDS:-}" ]; then
+  own=(unshare --user --map-current-user --pid --fork --mount-proc --kill-child)
+  "${own[@]}" true 2>/dev/null && exec env BENCH_OWN_PIDS=$$ "${own[@]}" "$0" "$@"
+  echo "run.sh: this machine gives a run no process ids of its own, so its model can stop other runs' programs" >&2
+fi
 harness=${1:?harness}; task=${2:?task}; rep=${3:?rep}
 BENCH=$(cd "$(dirname "$0")" && pwd)
 TASKS=${TASKS:-$BENCH/tasks}
@@ -143,7 +152,7 @@ if [ -n "${GATE:-}" ]; then
   until bash -c "$GATE" >/dev/null 2>&1; do sleep 30; done
 fi
 
-id=$(date -u +%Y%m%dT%H%M%S)-$LANE-$harness-$task-r$rep-$$
+id=$(date -u +%Y%m%dT%H%M%S)-$LANE-$harness-$task-r$rep-${BENCH_OWN_PIDS:-$$}
 dir=$RUNS/$id
 mkdir -p "$dir/home" "$dir/data"
 work=$dir/work

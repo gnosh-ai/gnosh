@@ -41,7 +41,7 @@ GOCACHE=$("$GO" env GOCACHE); GOMODCACHE=$("$GO" env GOMODCACHE); GOPATH=$("$GO"
 export GOCACHE GOMODCACHE GOPATH
 
 DRY=${DRY:-$(mktemp -d "${TMPDIR:-/tmp}/gnosh-bench-dryrun.XXXXXX")}
-mkdir -p "$DRY/bin" "$DRY/runs" "$DRY/scripts" "$DRY/solved" "$DRY/home"
+mkdir -p "$DRY/bin" "$DRY/tmp" "$DRY/runs" "$DRY/scripts" "$DRY/solved" "$DRY/home"
 # Nothing is to be written into the tree: what is newer than this file at
 # the end was.
 touch "$DRY/started"
@@ -165,7 +165,7 @@ if want tasks; then
   say "the four tasks, each run once as a real run would be"
   export LANE=dryrun
   for t in rename algos bugs continue; do
-    BENCHTOOL= one "$t" gnosh harness=gnosh memory="$LEAN" thinking=on
+    BENCHTOOL= TMPDIR=$DRY/tmp one "$t" gnosh harness=gnosh memory="$LEAN" thinking=on
   done
 fi
 
@@ -319,10 +319,9 @@ stray=$(find "$HOME" -mindepth 1 \( -name gnosh -o -name '.gnosh' \) 2>/dev/null
 written=$(find "$TREE" -newer "$DRY/started" -not -path "$TREE/.git/*" -not -path "$DRY/*" 2>/dev/null | head -3)
 [ -z "$written" ] && ok "nothing was written into the tree" || fail "written into the tree while the dry run ran: $(echo $written)"
 alive=""
-for f in "$RUNS"/*/proxy.pid; do [ -f "$f" ] && kill -0 "$(cat "$f")" 2>/dev/null && alive="$alive $(cat "$f")"; done
 for pid in "${models[@]:-}"; do [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && alive="$alive $pid"; done
-for p in /proc/[0-9]*; do  # anything still running one of the dry run's own binaries: gnosh, its GnoVM worker, the scripted server
-  case "$(readlink "$p/exe" 2>/dev/null)" in "$DRY"/bin/*) alive="$alive ${p#/proc/}" ;; esac
+for p in /proc/[0-9]*; do  # anything still running a program of the dry run's own (gnosh, its GnoVM worker, a run's proxy, the scripted server), by where it is: a run counts its process ids for itself
+  case "$(readlink "$p/exe" 2>/dev/null)" in "$DRY"/*) alive="$alive ${p#/proc/}" ;; esac
 done
 [ -z "$alive" ] && ok "no proxy, no scripted server, no gnosh and no GnoVM worker is left running" || fail "still running: pids$alive"
 
