@@ -199,7 +199,7 @@ And the reverse, **what the agent read and no longer holds**:
   told the file holds changes it has not seen, and the file is then treated
   as unread. Any looser match is refused, with word to read the file again.
 - **The tab Read puts after a line's number is left out** where a model copied
-  it in front of every line of `old_string` and `new_string`, and the answer
+  it in front of the lines of `old_string` and `new_string`, and the answer
   says so. Any other difference of indentation misses, and the answer says
   what the line begins with in the file and in `old_string` (DECISIONS 498,
   499).

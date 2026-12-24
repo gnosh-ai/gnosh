@@ -111,38 +111,49 @@ func findAll(text, old string) []int {
 // withoutReadsTab takes off every line of old and repl the tab that Read puts
 // after a line's number, which some models copy as the first of the line's
 // own (all 38 of the edits Gemma 4 31B missed by their indentation in the
-// benchmark of 2026-12-23, most of them sent again just the same). It does so
-// only where that is plain: every line with text begins with a tab, the first
-// of each with the same white space, and what is left of old is in text once,
-// from the start of a line. at is where.
-func withoutReadsTab(text, old, repl string) (o, r string, at int, ok bool) {
-	shift := func(s string) (out, first string, ok bool) {
+// first runs of the benchmark of 2026-12-23, most of them sent again just the
+// same). The first line may be without it, as one that begins partway is. It
+// does so only where it is plain that it is that tab: every other line with
+// text begins with one, the first that does with the same white space in old
+// and repl, and what is left of old is in text, from the start of a line.
+// places are where.
+func withoutReadsTab(text, old, repl string) (o, r string, places []int, ok bool) {
+	// lead is the white space the first line that begins with a tab begins
+	// with; bare says the first line has text and nothing in front of it.
+	shift := func(s string) (out, lead string, bare, ok bool) {
 		lines := strings.Split(s, "\n")
 		for i, line := range lines {
 			rest := strings.TrimLeft(line, " \t")
-			if rest != "" && line[0] != '\t' {
-				return "", "", false
-			}
-			if rest != "" && first == "" {
-				first = line[:len(line)-len(rest)]
+			switch {
+			case rest == "":
+			case line[0] == '\t':
+				if lead == "" {
+					lead = line[:len(line)-len(rest)]
+				}
+			case i == 0 && rest == line:
+				bare = true
+			default:
+				return "", "", false, false
 			}
 			lines[i] = strings.TrimPrefix(line, "\t")
 		}
-		return strings.Join(lines, "\n"), first, true
+		return strings.Join(lines, "\n"), lead, bare, true
 	}
-	o, was, ok := shift(old)
+	o, was, partway, ok := shift(old)
 	if !ok || was == "" {
-		return "", "", 0, false
+		return "", "", nil, false
 	}
-	r, is, ok := shift(repl)
-	if !ok || is != "" && is != was {
-		return "", "", 0, false
+	r, is, bare, ok := shift(repl)
+	if !ok || strings.TrimSpace(repl) != "" && (bare != partway || is != "" && is != was) {
+		return "", "", nil, false
 	}
-	places := findAll(text, o)
-	if len(places) != 1 || places[0] > 0 && text[places[0]-1] != '\n' {
-		return "", "", 0, false
+	places = findAll(text, o)
+	for _, at := range places {
+		if !partway && at > 0 && text[at-1] != '\n' {
+			return "", "", nil, false
+		}
 	}
-	return o, r, places[0], true
+	return o, r, places, len(places) > 0
 }
 
 // substitute puts repl in the place of old at each of the given offsets
@@ -270,9 +281,11 @@ func (t *editTool) plan(call core.ToolCall, env *core.ToolEnv) (*change, *failur
 	newLF := strings.ReplaceAll(repl, "\r\n", "\n")
 
 	starts := findAll(view.text, oldLF)
-	if len(starts) == 0 && !c.stale && !all {
-		if o, r, at, ok := withoutReadsTab(view.text, oldLF, newLF); ok {
-			oldLF, newLF, starts, c.readsTab = o, r, []int{at}, true
+	tabs := ""
+	if len(starts) == 0 && !c.stale {
+		if o, r, places, ok := withoutReadsTab(view.text, oldLF, newLF); ok {
+			oldLF, newLF, starts, c.readsTab = o, r, places, true
+			tabs = fmt.Sprintf(" without the tab %s puts after a line's number, which it has in front of its lines,", t.opts.ReadName)
 		}
 	}
 	if len(starts) == 0 {
@@ -302,7 +315,7 @@ func (t *editTool) plan(call core.ToolCall, env *core.ToolEnv) (*change, *failur
 		return c, staleFailure(o, &loc)
 	}
 	if len(starts) > 1 && !all {
-		return c, failf("old_string is found %d times in %s (at %s). Nothing was changed. Add more of the surrounding text to old_string so that it picks out one place, or set replace_all to true to change every one.",
+		return c, failf("old_string"+tabs+" is found %d times in %s (at %s). Nothing was changed. Add more of the surrounding text to old_string so that it picks out one place, or set replace_all to true to change every one.",
 			len(starts), loc.abs, editLines(c.edits, false))
 	}
 	if len(starts) == 1 && !all && strings.Contains(view.text[starts[0]+1:], oldLF) {
@@ -450,7 +463,7 @@ func (t *editTool) Run(ctx context.Context, call core.ToolCall, env *core.ToolEn
 		text.WriteString(".")
 	}
 	if c.readsTab {
-		text.WriteString(fmt.Sprintf(" Every line of old_string and new_string began with one tab too many, the one %s puts after a line's number: it was left out.", o.ReadName))
+		text.WriteString(fmt.Sprintf(" The lines of old_string and new_string began with one tab too many, the one %s puts after a line's number: it was left out.", o.ReadName))
 	}
 	if c.stale {
 		text.WriteString(" " + c.loc.abs + " had changed on disk since this session last read it: the edit went where old_string matches it as it is now, and the rest of the file holds changes this session has not seen. Read it again before an edit that depends on what is around it.")

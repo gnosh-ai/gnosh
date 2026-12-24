@@ -12740,12 +12740,16 @@ or kept with the reason said (27).
       working directory,* as the tools take it, and no longer one that cannot
       be judged.
     - *Edit leaves out the tab Read puts after a line's number* where a model
-      copied it in front of every line, and says so. All 38 of Gemma 4 31B's
+      copied it in front of the lines, and says so. All 38 of Gemma 4 31B's
       edits that missed by their indentation were that, most of them sent again
       unchanged. It does so only where that is plain: every line with text in
-      both strings begins with a tab, the first of each with the same white
-      space, and what is left of `old_string` is in the file once, from the
-      start of a line.
+      both strings begins with a tab (the first may have nothing in front of
+      it, as one that begins partway has), the first that does with the same
+      white space in both, and what is left of `old_string` is in the file,
+      from the start of a line. Where that is in more places than one, the
+      answer says so, as of any text. (The first version took one place only,
+      and told the model of the indentation alone: 41 of Gemma's 47 misses in
+      the runs that count, which were made with it.)
     - *A tool called `mem_Todo` is answered as `mem.Todo` is* (498).
 
     Weighed against: `path` taken for `file_path` (a second name for one
@@ -12755,5 +12759,6 @@ or kept with the reason said (27).
     has a meaning, that is a guess). Tests: a wrong argument of Write, Bash,
     Read and Grep in a run with permissions skipped, one with nobody to ask and
     one that refuses what would ask, the right call after it, and a rule
-    against the tool; a relative path judged by where it leads; four edits with
-    the tab left out, and six that miss as before.
+    against the tool; a relative path judged by where it leads; six edits with
+    the tab left out, one in two places, refused and then with `replace_all`,
+    and five that miss as before.

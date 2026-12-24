@@ -216,6 +216,8 @@ func TestEditLeavesOutReadsTab(t *testing.T) {
 		{"one line", "\t\tif x {", "\t\tif y {", "func f() {\n\tif y {\n\t\treturn 1\n\t}\n\n\treturn 1\n}\nvar a = 1\n"},
 		{"several, one of them blank", "\t\t}\n\n\t\treturn 1\n\t}\n", "\t\t}\n\n\t\t// Two.\n\t\treturn 2\n\t}\n", "func f() {\n\tif x {\n\t\treturn 1\n\t}\n\n\t// Two.\n\treturn 2\n}\nvar a = 1\n"},
 		{"a line that is not indented", "\tvar a = 1", "\tvar a = 2", "func f() {\n\tif x {\n\t\treturn 1\n\t}\n\n\treturn 1\n}\nvar a = 2\n"},
+		{"a first line that begins partway", "if x {\n\t\t\treturn 1\n\t\t}", "if y {\n\t\t\treturn 3\n\t\t}", "func f() {\n\tif y {\n\t\treturn 3\n\t}\n\n\treturn 1\n}\nvar a = 1\n"},
+		{"several lines for one", "x {\n\t\t\treturn 1\n\t\t}", "x {}", "func f() {\n\tif x {}\n\n\treturn 1\n}\nvar a = 1\n"},
 		{"taken out", "\t\t\treturn 1\n\t\t}\n\n", "", "func f() {\n\tif x {\n\treturn 1\n}\nvar a = 1\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -234,20 +236,27 @@ func TestEditLeavesOutReadsTab(t *testing.T) {
 	for _, tc := range []struct {
 		name, old, repl string
 		all             bool
+		says            string
 	}{
-		{"the new text is indented as the file is", "\t\tif x {", "\tif y {", false},
-		{"a line of the new text without the tab", "\t\tif x {", "\t\tif y {\n// Why.", false},
-		{"a line of the old text without the tab", "func f() {\n\t\tif x {", "func f() {\n\t\tif y {", false},
-		{"in two places", "\t\treturn 1\n", "\t\treturn 2\n", false},
-		{"every place asked for", "\t\tif x {", "\t\tif y {", true},
-		{"not at the start of a line", "\ta = 1", "\ta = 2", false},
+		{"the new text is indented as the file is", "\t\tif x {", "\tif y {", false, "was not found"},
+		{"so are its lines after the first", "if x {\n\t\t\treturn 1", "if x {\n\t\treturn 2", false, "was not found"},
+		{"a line of the new text without the tab", "\t\tif x {", "\t\tif y {\n// Why.", false, "was not found"},
+		{"a later line of the old text without the tab", "\tfunc f() {\n\t\tif x {\n\t\t\treturn 1\n}", "", false, "was not found"},
+		{"in two places", "\t\treturn 1\n", "\t\treturn 2\n", false, "old_string without the tab Read puts after a line's number, which it has in front of its lines, is found 2 times"},
+		{"not at the start of a line", "\ta = 1", "\ta = 2", false, "was not found"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t, Options{})
 			// (With the tab of "in two places" taken off, both returns match.)
 			p := f.file("a.go", strings.Replace(src, "\t\treturn 1", "\treturn 1", 1))
 			f.ok(f.read, in{"file_path": p})
-			f.fails(f.edit, in{"file_path": p, "old_string": tc.old, "new_string": tc.repl, "replace_all": tc.all}, "was not found")
+			f.fails(f.edit, in{"file_path": p, "old_string": tc.old, "new_string": tc.repl, "replace_all": tc.all}, tc.says)
+			if tc.name == "in two places" {
+				f.ok(f.edit, in{"file_path": p, "old_string": tc.old, "new_string": tc.repl, "replace_all": true})
+				if got := f.content(p); strings.Count(got, "\n\treturn 2\n") != 2 {
+					t.Errorf("with replace_all the file is\n%q", got)
+				}
+			}
 		})
 	}
 }
