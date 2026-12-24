@@ -161,17 +161,37 @@ func TestCodexTools(t *testing.T) {
 }
 
 // A model that writes the patch where the object belongs has written the
-// patch; any other arguments go to Codex as they are, for it to refuse.
+// patch, and so has one that gives it another name; any other arguments go to
+// Codex as they are, for it to refuse.
 func TestFreeText(t *testing.T) {
 	for args, want := range map[string]string{
 		patchArgs:         patchInput,
 		patchInput:        patchInput,
-		`{"patch":"x"}`:   `{"patch":"x"}`,
+		`{"patch":"x"}`:   "x",
 		`{"input":["x"]}`: `{"input":["x"]}`,
+		`{"a":"x","b":1}`: `{"a":"x","b":1}`,
+		`{}`:              `{}`,
 		``:                ``,
 	} {
 		if got := freeText(args); got != want {
 			t.Errorf("freeText(%q) = %q, want %q", args, got, want)
+		}
+	}
+}
+
+// TestWithoutPlanTool: what Codex's instructions say of its plan tool is left
+// out, and nothing else.
+func TestWithoutPlanTool(t *testing.T) {
+	const in = "# How you work\n\n## Planning\n\nYou have access to an `update_plan` tool.\n\n### Examples\n\n1. One\n\n" +
+		"## Task execution\n\nKeep going.\n- Use the plan tool to explain.\n  In more words.\n- Fix the cause.\n\n" +
+		"Progress visibility:\nIf update_plan is available, use it.\n\n# Tools\n\n## `update_plan`\n\nA tool.\n\n## Shell\n\nUse rg."
+	const want = "# How you work\n\n## Task execution\n\nKeep going.\n- Fix the cause.\n\n# Tools\n\n## Shell\n\nUse rg."
+	if got := withoutPlanTool(in); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+	for _, same := range []string{"", "You are Codex.\n", "## Planning\n\nPlan the party.\n"} {
+		if got := withoutPlanTool(same); got != same {
+			t.Errorf("%q became %q", same, got)
 		}
 	}
 }

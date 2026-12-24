@@ -542,9 +542,13 @@ func check(d, expectPath string, opts map[string]string) (int, error) {
 	c.eq("the window the scripted server says it has", []any{row.get("window_server"), row.get("window_server_from")}, []any{int64(100000), "props.n_ctx"})
 	c.eq("so the window told is not the server's", row.get("window_true"), false)
 	c.eq("requests past the window told", row.get("over_window"), 0)
-	// (Of a llama.cpp server gnosh asks what it runs. The proxy lets no
-	// /props through.)
-	c.eq("what gnosh asked beside its requests", row.get("gets"), []any{"/props 404", "/v1/models 200"})
+	// (Of a llama.cpp server gnosh asks what it runs, and the proxy lets no
+	// /props through. Of any other it asks nothing.)
+	asked := []any{"/props 404", "/v1/models 200"}
+	if row.get("provider_type") == "openai-compatible" {
+		asked = []any{}
+	}
+	c.eq("what gnosh asked beside its requests", row.get("gets"), asked)
 
 	// The session files.
 	a, err := analyze(d)

@@ -37,7 +37,9 @@
 #              ("thinking" of its config's "model"); unset leaves gnosh's default, on
 #   CODEX_REASONING  reasoning effort for Codex alone (its model_reasoning_effort)
 #   CODEX_PROMPT  Codex only: the instructions it gives a model its catalog does not
-#              know (models-manager/prompt.md of its source, of the same version).
+#              know (models-manager/prompt.md of its source, of the same version;
+#              what it says of the plan tool, which Codex does not offer unasked, is
+#              left out as Codex leaves it out).
 #              With it the run tells Codex that the model takes its patch tool,
 #              which it otherwise offers to OpenAI's own models alone; the row's
 #              version then says "+patch"

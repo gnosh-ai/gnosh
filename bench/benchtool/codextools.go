@@ -64,11 +64,19 @@ func (a *sentArgs) of(call, input string) string {
 
 const patchTool = "apply_patch"
 
-// freeText is the text in a call's arguments: their "input", or, when the
-// model wrote the text itself where the object belongs, all of them.
+// freeText is the text in a call's arguments: their "input", or their one
+// string under another name (gpt-oss-120b wrote "patch" in one of 14), or,
+// when the model wrote the text itself where the object belongs, all of them.
 func freeText(args string) string {
-	if o, err := parseObj([]byte(args)); err == nil {
-		if s, ok := o.get("input").(string); ok {
+	o, err := parseObj([]byte(args))
+	if err != nil {
+		return args
+	}
+	if s, ok := o.get("input").(string); ok {
+		return s
+	}
+	if o.len() == 1 {
+		if s, ok := o.get(o.keys[0]).(string); ok {
 			return s
 		}
 	}
@@ -247,7 +255,8 @@ func (e *eventLines) next(line []byte) []byte {
 // runCodexModel prints a catalog for Codex (model_catalog_json) with one
 // model in it: what Codex 0.180 assumes of a model it does not know
 // (model_info_from_slug), its window, and a patch tool. The instructions
-// are Codex's own for such models, models-manager/prompt.md of its source.
+// are Codex's own for such models, models-manager/prompt.md of its source,
+// without what they say of the plan tool.
 func runCodexModel(args []string) int {
 	if len(args) != 3 {
 		return usageOf("codexmodel")
@@ -268,7 +277,7 @@ func runCodexModel(args []string) int {
 		"visibility", "none",
 		"supported_in_api", true,
 		"priority", 99,
-		"base_instructions", string(prompt),
+		"base_instructions", withoutPlanTool(string(prompt)),
 		"include_apps_usage_instructions", false,
 		"supports_reasoning_summary_parameter", true,
 		"default_reasoning_summary", "auto",
@@ -281,4 +290,53 @@ func runCodexModel(args []string) int {
 		"experimental_supported_tools", []any{},
 	)})))
 	return 0
+}
+
+// withoutPlanTool is instructions without what they say of update_plan, the
+// plan tool that Codex 0.180 offers only when its config asks for it. Codex
+// leaves the same parts out of what it sends (without_update_plan_instructions
+// of its source), but not for a model from a catalog of the user's own. Left
+// in, they have a model call a tool that is not there: in the runs of
+// 2026-12-23 that were void for it, Gemma 4 31B did so 623 times.
+func withoutPlanTool(instructions string) string {
+	lines := strings.SplitAfter(instructions, "\n")
+	starts := func(i int, with ...string) bool {
+		for _, w := range with {
+			if i < len(lines) && strings.HasPrefix(lines[i], w) {
+				return true
+			}
+		}
+		return false
+	}
+	var kept strings.Builder
+	for i := 0; i < len(lines); {
+		line := strings.TrimRight(lines[i], " \t\r\n")
+		switch line {
+		case "## Planning", "## `update_plan`", "## Plan tool", "## Plan Mode vs update_plan tool":
+			end, about := i+1, line != "## Planning"
+			for ; end < len(lines) && !starts(end, "# ", "## "); end++ {
+				about = about || starts(end, "You have access to an `update_plan` tool", "When `update_plan` is available, follow this section")
+			}
+			if about {
+				i = end
+				continue
+			}
+		case "Progress visibility:":
+			if starts(i+1, "If update_plan is available") {
+				i += 2
+				if i < len(lines) && strings.TrimSpace(lines[i]) == "" {
+					i++
+				}
+				continue
+			}
+		}
+		if starts(i, "- Use the plan tool ", "- If you create a checklist or task list,") {
+			for i++; starts(i, " ", "\t"); i++ {
+			}
+			continue
+		}
+		kept.WriteString(lines[i])
+		i++
+	}
+	return kept.String()
 }
