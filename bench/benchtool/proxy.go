@@ -10,6 +10,8 @@ package main
 //   - forwards only chat completions and responses (with or without /v1);
 //     anything else gets a 404, so nothing can load, unload or reconfigure
 //     models on the server;
+//   - sends Codex's free-text and grouped tools on as functions, and turns the
+//     calls of them back (codextools.go), for the servers that take no other;
 //   - asks for usage on streams (stream_options.include_usage);
 //   - writes one JSON line per request: what was sent and what it cost.
 //
@@ -17,7 +19,8 @@ package main
 //
 //	benchtool proxy serve --listen 127.0.0.1:0 --port-file run/port \
 //	    --upstream http://127.0.0.1:8080 --model qwen3.8-27b --window 65536 \
-//	    --log run/proxy.jsonl [--max-tokens-cap N] [--reasoning-effort E] [--dump DIR]
+//	    --log run/proxy.jsonl [--max-tokens-cap N] [--reasoning-effort E] [--dump DIR] \
+//	    [--patch-text FILE]
 //	benchtool proxy summarize run/proxy.jsonl   -> one JSON object
 //
 // Timings: llama-server reports prompt_ms and predicted_ms (its "timings"
@@ -376,6 +379,8 @@ type proxy struct {
 	window          int64
 	maxTokensCap    int64
 	reasoningEffort string
+	patchText       string // the words of Codex's patch tool, sent on as a function
+	sent            sentArgs
 	apiKey          string
 	client          *http.Client
 
@@ -386,7 +391,7 @@ type proxy struct {
 }
 
 func serveProxy(args []string) int {
-	f, err := parseFlags(args, []string{"listen", "port-file", "upstream", "model", "window", "log", "max-tokens-cap", "reasoning-effort", "dump"}, nil)
+	f, err := parseFlags(args, []string{"listen", "port-file", "upstream", "model", "window", "log", "max-tokens-cap", "reasoning-effort", "dump", "patch-text"}, nil)
 	if err != nil || len(f.rest) > 0 {
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "benchtool proxy serve:", err)
@@ -430,6 +435,14 @@ func serveProxy(args []string) int {
 	}
 	base := strings.TrimRight(up.EscapedPath(), "/")
 	base = strings.TrimSuffix(base, "/v1")
+	patchText := ""
+	if file := f.str("patch-text", ""); file != "" {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			return fail("proxy serve: --patch-text: %v", err)
+		}
+		patchText = string(data)
+	}
 	logf, err := os.OpenFile(f.str("log", ""), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
 		return fail("proxy serve: %v", err)
@@ -440,6 +453,7 @@ func serveProxy(args []string) int {
 		window:          window,
 		maxTokensCap:    maxCap,
 		reasoningEffort: f.str("reasoning-effort", ""),
+		patchText:       patchText,
 		apiKey:          os.Getenv("BENCH_UPSTREAM_KEY"),
 		log:             logf,
 		dump:            f.str("dump", ""),
@@ -579,6 +593,12 @@ func (p *proxy) post(w http.ResponseWriter, r *http.Request, path string) {
 			}
 		}
 	}
+	var forms *toolForms
+	if !chat {
+		if forms = asFunctions(body, p.patchText, &p.sent); forms != nil {
+			rec.set("as_functions", len(forms.free)+len(forms.spaced))
+		}
+	}
 	rec.update(describe(body))
 	p.dumpBody(body)
 	m := newMeter()
@@ -629,10 +649,14 @@ func (p *proxy) post(w http.ResponseWriter, r *http.Request, path string) {
 				sent = true
 				rc := http.NewResponseController(w)
 				br := bufio.NewReader(body)
+				pass := func(line []byte) []byte { return line }
+				if forms != nil {
+					pass = (&eventLines{forms: forms}).next
+				}
 				for {
 					line, err := br.ReadBytes('\n')
 					if len(line) > 0 {
-						_, werr := w.Write(line)
+						_, werr := w.Write(pass(line))
 						if werr == nil {
 							werr = rc.Flush()
 						}
@@ -663,10 +687,14 @@ func (p *proxy) post(w http.ResponseWriter, r *http.Request, path string) {
 					upstreamFailed(body.why(err))
 				} else {
 					w.Header().Set("Content-Type", ctype)
-					w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+					answer := data
+					if v, err := parseJSON(data); err == nil && forms != nil && forms.back(v) {
+						answer = []byte(pyDumps.dumps(v))
+					}
+					w.Header().Set("Content-Length", strconv.Itoa(len(answer)))
 					w.WriteHeader(resp.StatusCode)
 					sent = true
-					if _, err := w.Write(data); err != nil {
+					if _, err := w.Write(answer); err != nil {
 						rec.set("client_gone", head(err.Error(), 100))
 					}
 					if v, err := parseJSON(data); err == nil {

@@ -36,6 +36,14 @@
 #   THINKING   gnosh only: "on" or "off" for a model that thinks or does not
 #              ("thinking" of its config's "model"); unset leaves gnosh's default, on
 #   CODEX_REASONING  reasoning effort for Codex alone (its model_reasoning_effort)
+#   CODEX_PROMPT  Codex only: the instructions it gives a model its catalog does not
+#              know (models-manager/prompt.md of its source, of the same version).
+#              With it the run tells Codex that the model takes its patch tool,
+#              which it otherwise offers to OpenAI's own models alone; the row's
+#              version then says "+patch"
+#   CODEX_PATCH_TEXT  Codex only: the words of that tool, for the function it is sent
+#              on as (bench/README.md, "Codex and its patch tool"). Without it the
+#              function has the words and the grammar Codex sends
 #   SERVER_REASONING  the proxy puts this reasoning effort on every request of every
 #              harness, as a local server's default would be (the fair way to set it)
 #   MEM        gnosh only: "off" disallows the machine tools (gnovm_run, gnovm_new,
@@ -145,10 +153,12 @@ work=$dir/work
 "$bt" serverfacts "$UPSTREAM" "$MODEL" > "$dir/server.json" 2> "$dir/server.err"
 
 # The proxy: one per run, its own port, its own log.
+patchtext=""; [ "$harness" = codex ] && patchtext=${CODEX_PATCH_TEXT:-}
 "$bt" proxy serve --listen 127.0.0.1:0 --port-file "$dir/port" \
   --upstream "$UPSTREAM" --model "$MODEL" --window "$WINDOW" \
   --max-tokens-cap "${MAX_TOKENS_CAP:-0}" ${DUMP:+--dump "$dir/requests"} \
   ${SERVER_REASONING:+--reasoning-effort "$SERVER_REASONING"} \
+  ${patchtext:+--patch-text "$patchtext"} \
   --log "$dir/proxy.jsonl" > "$dir/proxy.err" 2>&1 &
 proxy=$!
 echo "$proxy" > "$dir/proxy.pid"
@@ -228,6 +238,12 @@ case $harness in
     reason_line=""
     r=${CODEX_REASONING:-${REASONING:-}}
     [ -n "$r" ] && reason_line="model_reasoning_effort = \"$r\""
+    catalog_line=""
+    if [ -n "${CODEX_PROMPT:-}" ]; then
+      "$bt" codexmodel "$MODEL" "$WINDOW" "$CODEX_PROMPT" > "$H/.codex/models.json" \
+        || { echo "run.sh: no catalog for Codex" >&2; exit 2; }
+      catalog_line="model_catalog_json = \"$H/.codex/models.json\""
+    fi
     cat > "$H/.codex/config.toml" <<EOF
 model = "$MODEL"
 model_provider = "bench"
@@ -237,15 +253,16 @@ sandbox_mode = "danger-full-access"
 check_for_update_on_startup = false
 web_search = "disabled"
 $reason_line
+$catalog_line
 
 [analytics]
 enabled = false
 
-# Codex groups its sub-agent tools in a "namespace" tool, which vLLM's and
-# llama.cpp's Responses endpoints reject ("tool type 'namespace' is not
-# supported"), so sub-agents are off for Codex.
+# No background process that outlives the run and updates itself. All else is
+# as Codex has it: the proxy sends on its grouped tools (its sub-agents) and
+# its patch tool as functions, which is what these servers take.
 [features]
-multi_agent = false
+daemon_auto_start = false
 
 [model_providers.bench]
 name = "bench"
@@ -255,7 +272,7 @@ request_max_retries = 2
 stream_max_retries = 2
 stream_idle_timeout_ms = 1800000
 EOF
-    version=$("$CODEX_BIN" --version 2>&1 | head -1)
+    version=$("$CODEX_BIN" --version 2>&1 | head -1)${CODEX_PROMPT:+ +patch}
     session() { local cont=(); [ "$1" -gt 1 ] && [ "${CONTINUE_MODE:-}" != new ] && cont=(resume --last)
       "${runenv[@]}" CODEX_HOME="$H/.codex" timeout -k 30 "$(cap)" "$CODEX_BIN" exec \
       --skip-git-repo-check --dangerously-bypass-approvals-and-sandbox -C "$work" "${cont[@]}" "$2" < /dev/null; } ;;

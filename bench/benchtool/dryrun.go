@@ -542,7 +542,9 @@ func check(d, expectPath string, opts map[string]string) (int, error) {
 	c.eq("the window the scripted server says it has", []any{row.get("window_server"), row.get("window_server_from")}, []any{int64(100000), "props.n_ctx"})
 	c.eq("so the window told is not the server's", row.get("window_true"), false)
 	c.eq("requests past the window told", row.get("over_window"), 0)
-	c.eq("gnosh asked the proxy for no list of models", row.get("gets"), []any{})
+	// (Of a llama.cpp server gnosh asks what it runs. The proxy lets no
+	// /props through.)
+	c.eq("what gnosh asked beside its requests", row.get("gets"), []any{"/props 404", "/v1/models 200"})
 
 	// The session files.
 	a, err := analyze(d)

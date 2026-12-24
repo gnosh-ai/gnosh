@@ -26,6 +26,7 @@
 //	benchtool cap T0 RUN_TIMEOUT TIMEOUT    seconds the next session may take
 //	benchtool left T0 RUN_TIMEOUT           exit 0 while the run has time left
 //	benchtool since T0                      seconds since T0, to a tenth
+//	benchtool codexmodel MODEL WINDOW PROMPT   the catalog that gives Codex its patch tool
 //	benchtool get [-raw] [-where KEY=VALUE] KEY...   fields of JSON on stdin
 //	benchtool dryrun script|check|standin|asked|rows ...
 //
@@ -56,7 +57,7 @@ var commands map[string]command
 
 func init() {
 	commands = map[string]command{
-		"proxy":       {runProxy, "proxy serve --upstream URL --model M --window N --log FILE [--listen HOST:PORT] [--port-file FILE] [--max-tokens-cap N] [--reasoning-effort E] [--dump DIR]\n       benchtool proxy summarize FILE"},
+		"proxy":       {runProxy, "proxy serve --upstream URL --model M --window N --log FILE [--listen HOST:PORT] [--port-file FILE] [--max-tokens-cap N] [--reasoning-effort E] [--dump DIR] [--patch-text FILE]\n       benchtool proxy summarize FILE"},
 		"serverfacts": {runServerFacts, "serverfacts [--gate] [--idle-slots N] URL MODEL"},
 		"sessions":    {runSessions, "sessions DIR..."},
 		"analyze":     {runAnalyze, "analyze DIR..."},
@@ -71,6 +72,7 @@ func init() {
 		"streams":     {runStreams, "streams   (URL and MODEL from the environment)"},
 		"cachetest":   {runCacheTest, "cachetest MODEL MARKER   (URL from the environment)"},
 		"row":         {runRow, "row DIR LANE MODEL WINDOW HARNESS VERSION TASK REP CHECK_RC CHECK_MSG T0 T1 TIMED_OUT SUMMARY EXITS CHECK1 VARIANT SWARM PLANNED_S MEM MEMORY_TEXT THINKING SLOT SIDE_SLOT MAX_TURNS TIMEOUT RUN_TIMEOUT SERVER_WINDOW REASONING SERVER_REASONING PROVIDER_TYPE"},
+		"codexmodel":  {runCodexModel, "codexmodel MODEL WINDOW PROMPT_FILE"},
 		"cap":         {runCap, "cap T0 RUN_TIMEOUT TIMEOUT"},
 		"left":        {runLeft, "left T0 RUN_TIMEOUT"},
 		"since":       {runSince, "since T0"},
@@ -100,7 +102,7 @@ func main() {
 
 func usage(f *os.File) {
 	fmt.Fprintln(f, "usage: benchtool COMMAND [ARGUMENTS]   (bench/README.md)")
-	for _, name := range []string{"proxy", "serverfacts", "sessions", "analyze", "rescore", "table", "compare", "rounds", "reads", "prefixdiff", "memerrors", "waitplan", "streams", "cachetest", "row", "cap", "left", "since", "get", "dryrun"} {
+	for _, name := range []string{"proxy", "serverfacts", "sessions", "analyze", "rescore", "table", "compare", "rounds", "reads", "prefixdiff", "memerrors", "waitplan", "streams", "cachetest", "row", "codexmodel", "cap", "left", "since", "get", "dryrun"} {
 		fmt.Fprintln(f, "       benchtool "+commands[name].usage)
 	}
 }

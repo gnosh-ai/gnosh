@@ -27,6 +27,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -78,6 +79,15 @@ func (o *obj) set(k string, v any) *obj {
 		o.keys = append(o.keys, k)
 	}
 	o.vals[k] = v
+	return o
+}
+
+// del removes k.
+func (o *obj) del(k string) *obj {
+	if _, ok := o.vals[k]; ok {
+		delete(o.vals, k)
+		o.keys = slices.DeleteFunc(o.keys, func(x string) bool { return x == k })
+	}
 	return o
 }
 
