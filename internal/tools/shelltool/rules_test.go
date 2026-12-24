@@ -367,6 +367,53 @@ func TestLongSleepIsRefused(t *testing.T) {
 	}
 }
 
+// A foreground command that asks for a timeout longer than the sleep rule
+// allows holds the whole turn for that long: it is refused with what to do
+// instead (run_in_background), where the sleep refusal is, and holds for a
+// session's own calls only (not a sub-agent's, not the person's, not a host's,
+// not a Monitor's).
+func TestForegroundTimeoutIsRefused(t *testing.T) {
+	t.Parallel()
+	_, o := newFarBox(t, plan{}, Options{LongSleep: 25 * time.Second, OnEnd: func(Ended) {}})
+	m := newManager(t, o)
+	env := newEnv(t)
+	tool := toolNamed(t, m, BashName).(core.Describer)
+	describe := func(m *Manager, env *core.ToolEnv, a args) error {
+		_, err := toolNamed(t, m, BashName).(core.Describer).Describe(core.ToolCall{Input: mustJSON(t, a)}, env)
+		return err
+	}
+	_, err := tool.Describe(core.ToolCall{Input: mustJSON(t, args{argCommand: "python3 qed_pathway.py out 1.0", argTimeout: 600000})}, env)
+	if err == nil {
+		t.Fatal("a foreground command asking for 600000 ms was not refused")
+	}
+	for _, want := range []string{"asks for a timeout of 600 s in the foreground", "set to true: you are told when it ends, and need not look in on it", "take other work that does not need it, or end your turn"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the refusal does not say %q:\n%s", want, err)
+		}
+	}
+	res := run(t, t.Context(), m, BashName, env, args{argCommand: "true", argTimeout: 600000})
+	if !res.IsError || !strings.Contains(core.TextOf(res.Content), "asks for a timeout of 600 s") {
+		t.Errorf("Run of a long foreground timeout: %q", core.TextOf(res.Content))
+	}
+	sub := newEnv(t)
+	sub.ParentSessionID = "parent"
+	for name, err := range map[string]error{
+		"under the threshold": describe(m, env, args{argCommand: "true", argTimeout: 20000}),
+		"no timeout asked":    describe(m, env, args{argCommand: "true"}),
+		"in the background":   describe(m, env, args{argCommand: "true", argTimeout: 600000, argBackground: true}),
+		"on a host":           describe(m, env, args{argCommand: "true", argTimeout: 600000, argHost: "render"}),
+		"a sub-agent's":       describe(m, sub, args{argCommand: "true", argTimeout: 600000}),
+		"with the rule unset": describe(newManager(t, Options{OnEnd: func(Ended) {}}), env, args{argCommand: "true", argTimeout: 600000}),
+	} {
+		if err != nil {
+			t.Errorf("%s was refused: %v", name, err)
+		}
+	}
+	if _, err := m.PersonsBash().(core.Describer).Describe(core.ToolCall{Input: mustJSON(t, args{argCommand: "true", argTimeout: 600000})}, env); err != nil {
+		t.Errorf("the person's own command was refused: %v", err)
+	}
+}
+
 // TOOL-16: the model is told that a background command's end will be
 // announced, so that it neither polls nor sleeps for it. The fixed core
 // said so too until 18 December 2026, and sessions slept anyway; it is

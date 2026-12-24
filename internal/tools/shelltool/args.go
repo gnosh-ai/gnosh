@@ -19,6 +19,7 @@ type bashArgs struct {
 	background  bool          // start it and return at once
 	limit       time.Duration // how long it may run; 0 for no limit
 	asked       time.Duration // the timeout the model asked for, when that was more than it got
+	requested   time.Duration // the timeout the model asked for, whether or not it got it
 	host        *Host         // the machine it is for; nil for this one
 	spool       int64         // how much of its output its file may hold, when that is not Options.MaxSpoolBytes; 0 for that
 	watch       bool          // a Monitor's: what it prints is passed on as it comes
@@ -72,6 +73,7 @@ func (m *Manager) bashArgs(raw json.RawMessage) (bashArgs, error) {
 	if err != nil {
 		return a, err
 	}
+	a.requested = asked
 	name, _, err := stringField(fields, argHost)
 	if err != nil {
 		return a, err

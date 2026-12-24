@@ -421,6 +421,10 @@ func (m *Manager) rules(a bashArgs, env *core.ToolEnv, person bool) error {
 				seconds(d), argBackground, argBackground)
 		}
 	}
+	if limit := m.opt.LongSleep; limit > 0 && a.host == nil && !a.background && !a.watch && main && a.requested >= limit {
+		return fmt.Errorf("the command asks for a timeout of %s in the foreground, and a foreground command that waits holds up the whole turn: nothing else is done meanwhile. Run it with %s set to true: you are told when it ends, and need not look in on it. Until then take other work that does not need it, or end your turn",
+			seconds(a.requested), argBackground)
+	}
 	return nil
 }
 
