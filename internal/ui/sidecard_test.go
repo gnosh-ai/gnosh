@@ -108,13 +108,13 @@ func TestSideBadge(t *testing.T) {
 // the day and the time, the Hebrew date and the last login, and then lists
 // the artifacts under how many there are, the newest first, a file's size
 // at its row's end, an artifact being made saying so; a click on one copies
-// it.
+// it. Its foot says what a click does, or, with tmux's mouse off, the keys.
 func TestSideCard(t *testing.T) {
 	th := DefaultTheme(text.NoColor)
 	var m text.Metrics
 	none := math.NaN()
 	day := dayLines(barNow, barLogin)
-	lines, hits := sideCard(&th, m, cardItems, 100, 10, 0, 0, "", day, none)
+	lines, hits := sideCard(&th, m, cardItems, 100, 10, 0, 0, "", day, none, true)
 	if len(lines) != 10 {
 		t.Fatalf("%d lines, want 10:\n%s", len(lines), strings.Join(lines, "\n"))
 	}
@@ -163,30 +163,48 @@ func TestSideCard(t *testing.T) {
 
 	// Fewer rows than it all: the day first, and the list scrolls, which
 	// the foot says.
-	lines, _ = sideCard(&th, m, cardItems, 100, 7, 1, 0, "", day, none)
+	lines, _ = sideCard(&th, m, cardItems, 100, 7, 1, 0, "", day, none, true)
 	if got := strings.Join(lines, "\n"); !strings.Contains(got, "Last login") || !strings.Contains(got, "demo video") || strings.Contains(got, "next video") || !strings.Contains(got, "wheel ↑↓ · click copies · ▴ closes") {
 		t.Errorf("seven rows, scrolled one down:\n%s", got)
 	}
 	// Three rows: the artifacts only.
-	lines, _ = sideCard(&th, m, cardItems, 100, 3, 0, 0, "", day, none)
+	lines, _ = sideCard(&th, m, cardItems, 100, 3, 0, 0, "", day, none, true)
 	if got := strings.Join(lines, "\n"); strings.Contains(got, "2026") || !strings.Contains(got, "next video") {
 		t.Errorf("three rows:\n%s", got)
 	}
 	// A note in the foot.
-	lines, _ = sideCard(&th, m, cardItems, 100, 10, 0, 0, "copied ✓ demo.mp4", day, none)
+	lines, _ = sideCard(&th, m, cardItems, 100, 10, 0, 0, "copied ✓ demo.mp4", day, none, true)
 	if !strings.Contains(lines[9], "╰─ copied ✓ demo.mp4 ─") {
 		t.Errorf("the foot with a note: %q", lines[9])
 	}
 	// None yet.
-	lines, _ = sideCard(&th, m, nil, 60, 6, 0, 0, "", day[:1], none)
+	lines, _ = sideCard(&th, m, nil, 60, 6, 0, 0, "", day[:1], none, true)
 	if got := strings.Join(lines, "\n"); !strings.Contains(got, "├─ 0 artifacts") || !strings.Contains(got, "none yet") || !strings.Contains(got, "╰─ ▴ closes ─") {
 		t.Errorf("with none:\n%s", got)
 	}
 	// A narrow pane: the card takes it all, and nothing spills over.
-	lines, _ = sideCard(&th, m, cardItems, 30, 10, 0, 0, "", day, none)
+	lines, _ = sideCard(&th, m, cardItems, 30, 10, 0, 0, "", day, none, true)
 	for i, l := range lines {
 		if got := m.VisibleWidth(l); got > 30 {
 			t.Errorf("at 30 columns line %d is %d wide: %q", i, got, l)
+		}
+	}
+	// With tmux's mouse off the foot names what the keys do, and no click.
+	for _, c := range []struct {
+		items           []sideItem
+		cols, rows, top int
+		note, want      string
+	}{
+		{cardItems, 100, 10, 0, "", "╰─ q closes ─"},
+		{cardItems, 100, 7, 1, "", "╰─ ↑↓ more · q closes ─"},
+		{cardItems, 30, 10, 0, "", "╰─ q closes ─"},
+		{cardItems, 30, 7, 0, "", "╰─ ↑↓ more · q closes ─"},
+		{nil, 60, 6, 0, "", "╰─ q closes ─"},
+		{cardItems, 100, 10, 0, "copied ✓ demo.mp4", "╰─ copied ✓ demo.mp4 ─"},
+	} {
+		lines, _ := sideCard(&th, m, c.items, c.cols, c.rows, c.top, 0, c.note, day, none, false)
+		if foot := lines[len(lines)-1]; !strings.Contains(foot, c.want) {
+			t.Errorf("with tmux's mouse off, at %d columns and %d rows the foot is %q, want %q in it", c.cols, c.rows, foot, c.want)
 		}
 	}
 }
@@ -201,7 +219,7 @@ func TestSideCardColours(t *testing.T) {
 	none := math.NaN()
 	day := dayLines(barNow, barLogin)
 	th := DefaultTheme(text.TrueColor)
-	lines, _ := sideCard(&th, m, cardItems, 100, 10, 0, 0, "", day, none)
+	lines, _ := sideCard(&th, m, cardItems, 100, 10, 0, 0, "", day, none, true)
 	all := strings.Join(lines, "\n")
 	if shots := os.Getenv("GNOSH_SHOTS"); shots != "" {
 		// (For a look: the bar closed, with a glint on the wordmark, and
@@ -210,7 +228,7 @@ func TestSideCardColours(t *testing.T) {
 		badge, _ := sideBadge(&th, m, cardItems, 100, 0, "", barNow, 2)
 		th16 := DefaultTheme(text.ANSI16)
 		badge16, _ := sideBadge(&th16, m, cardItems, 100, 1, "", barNow, none)
-		lines16, _ := sideCard(&th16, m, cardItems, 100, 10, 0, 1, "copied ✓ demo.mp4", day, none)
+		lines16, _ := sideCard(&th16, m, cardItems, 100, 10, 0, 1, "copied ✓ demo.mp4", day, none, true)
 		look := badge + "\n\n" + all + "\n\n" + badge16 + "\n\n" + strings.Join(lines16, "\n") + "\n"
 		if err := os.WriteFile(filepath.Join(shots, "card.ans"), []byte(look), 0o644); err != nil {
 			t.Error(err)
@@ -229,12 +247,12 @@ func TestSideCardColours(t *testing.T) {
 		}
 	}
 	th16 := DefaultTheme(text.ANSI16)
-	lines, _ = sideCard(&th16, m, cardItems, 100, 10, 0, 0, "", day, none)
+	lines, _ = sideCard(&th16, m, cardItems, 100, 10, 0, 0, "", day, none, true)
 	if all := strings.Join(lines, "\n"); strings.Contains(all, "38;2;") {
 		t.Errorf("with sixteen colours the card writes 24-bit colour")
 	}
 	plain := DefaultTheme(text.NoColor)
-	lines, _ = sideCard(&plain, m, cardItems, 100, 10, 0, 0, "", day, none)
+	lines, _ = sideCard(&plain, m, cardItems, 100, 10, 0, 0, "", day, none, true)
 	if all := strings.Join(lines, "\n"); strings.Contains(all, "\x1b") {
 		t.Errorf("with no colour the card writes escape sequences: %q", all)
 	}

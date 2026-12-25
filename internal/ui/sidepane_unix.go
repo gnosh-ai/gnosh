@@ -74,6 +74,7 @@ func SidePaneMain(args []string) int {
 		copy:  func(words string) bool { return copyHere(words, os.Getenv) },
 		osc:   func(seq string) error { _, err := t.WriteString(seq); return err },
 		focus: func(pane string) { _, _ = tmuxPane{pane: pane}.run("select-pane", "-t", pane) },
+		mouse: own.mouse,
 		alive: processAlive,
 		resize: func(n int) {
 			if own.pane != "" {
@@ -137,6 +138,11 @@ type sideView struct {
 	alive  func(pid int) bool
 	resize func(rows int)
 	most   func() int
+	// mouse asks tmux whether its mouse is on, which the card's foot goes by,
+	// and clicks is what it said last: as the card opened, and at each minute
+	// it stays open, for the person who turns the mouse on or off meanwhile.
+	mouse  func() bool
+	clicks bool
 	// login is what last(1) said of the newest login (lastlogin.go), which
 	// lastLogin asks it, away from the strip's own work (askLogin); logins
 	// brings the answer, and asking says one is awaited.
@@ -206,7 +212,8 @@ func (v *sideView) run(events <-chan term.Event, tick <-chan time.Time) int {
 // beat is the strip's work at each tick: it reads the file when it changed,
 // turns a pending artifact's mark, lets a note fade, and starts a glint when
 // one is due (a new artifact brings one on); it draws what changed, a new
-// minute among it. It reports whether a glint began.
+// minute among it, at which an open card asks about tmux's mouse again. It
+// reports whether a glint began.
 func (v *sideView) beat() bool {
 	before := len(v.data.Artifacts)
 	news := v.load()
@@ -227,7 +234,11 @@ func (v *sideView) beat() bool {
 		v.glintFrom, v.glintNext = now, now.Add(sideGlintEvery)
 		began = true
 	}
-	if news || faded || began || v.pending() || now.Unix()/60 != v.minute {
+	minute := now.Unix()/60 != v.minute
+	if minute && v.open {
+		v.clicks = v.mouse()
+	}
+	if news || faded || began || v.pending() || minute {
 		v.draw()
 	}
 	return began
@@ -349,7 +360,7 @@ func (v *sideView) draw() {
 		day := dayLines(now, v.login)
 		_, body := cardRows(v.rows, len(day))
 		v.top = min(max(v.top, 0), max(len(items)-body, 0))
-		lines, v.hits = sideCard(&v.th, v.m, items, v.cols, v.rows, v.top, v.frame, v.note, day, glint)
+		lines, v.hits = sideCard(&v.th, v.m, items, v.cols, v.rows, v.top, v.frame, v.note, day, glint, v.clicks)
 	} else {
 		row, hits := sideBadge(&v.th, v.m, items, v.cols, v.frame, v.note, now, glint)
 		lines, v.hits = []string{row}, hits
@@ -413,10 +424,11 @@ func (v *sideView) input(ev term.Event) bool {
 }
 
 // toggle opens the dropdown, or closes it. Opened, it asks for the last
-// login anew.
+// login anew, and whether tmux's mouse is on.
 func (v *sideView) toggle() {
 	v.open, v.top = !v.open, 0
 	if v.open {
+		v.clicks = v.mouse()
 		v.askLogin()
 	}
 	v.fit()

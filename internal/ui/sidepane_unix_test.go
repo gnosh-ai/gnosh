@@ -28,6 +28,10 @@ type stripRig struct {
 	focused []string
 	asked   []int
 	owner   bool
+	// mouseOff says tmux has its mouse off, and mouseAsks counts how often the
+	// strip asked it.
+	mouseOff  bool
+	mouseAsks int
 	// at is the strip's clock.
 	at time.Time
 }
@@ -49,6 +53,7 @@ func newStripRig(t *testing.T, cols int, f sideFile) *stripRig {
 		copy:  func(words string) bool { g.copied = append(g.copied, words); return true },
 		osc:   func(string) error { t.Error("the terminal was asked to copy, with the clipboard there"); return nil },
 		focus: func(pane string) { g.focused = append(g.focused, pane) },
+		mouse: func() bool { g.mouseAsks++; return !g.mouseOff },
 		alive: func(pid int) bool { return pid == 4242 && g.owner },
 		// tmux gives the strip what it asks for.
 		resize: func(n int) {
@@ -262,6 +267,38 @@ func TestTheBarsClockAndGlint(t *testing.T) {
 	if plain.v.beat() || plain.v.glinting() {
 		t.Error("with no colour a glint ran")
 	}
+}
+
+// The card's foot goes by tmux's mouse: with it off no click reaches the card
+// from gnosh's pane, and the foot names the keys. tmux is asked as the card
+// opens and at each minute it stays open, so that a mouse turned on or off
+// meanwhile is known by the next; never while the bar is closed.
+func TestTheCardsFootGoesByTmuxsMouse(t *testing.T) {
+	const keys, clicks = "╰─ q closes ─", "╰─ click copies an address · ▴ closes ─"
+	g := newStripRig(t, 100, sideFile{Owner: 4242, Pane: "%7", Artifacts: []sideItem{{Deliverable: demoItem}}})
+	g.mouseOff = true
+	minute := func(want string, asks int) {
+		t.Helper()
+		g.at = g.at.Add(time.Minute)
+		g.v.beat()
+		if !strings.Contains(g.shown(), want) || g.mouseAsks != asks {
+			t.Errorf("a minute on, with tmux asked %d times (want %d), the strip lacks %q:\n%s", g.mouseAsks, asks, want, g.shown())
+		}
+	}
+	minute("▾", 0)
+	g.v.input(term.Key{Code: term.KeyEnter})
+	if !strings.Contains(g.shown(), keys) || g.mouseAsks != 1 {
+		t.Errorf("opened with tmux's mouse off (asked %d times), the card lacks %q:\n%s", g.mouseAsks, keys, g.shown())
+	}
+	g.mouseOff = false
+	if g.v.beat(); g.mouseAsks != 1 {
+		t.Errorf("tmux was asked again within the minute")
+	}
+	minute(clicks, 2)
+	g.mouseOff = true
+	minute(keys, 3)
+	g.v.input(term.Key{Code: term.KeyRune, Rune: 'q'})
+	minute("▾", 3)
 }
 
 // A resize of the window that gives the strip rows it did not ask for (tmux

@@ -1402,6 +1402,14 @@ func (p tmuxPane) marked(name string) string {
 	return strings.TrimSpace(out)
 }
 
+// mouse is muxPane's: tmux's mouse option, which is off unless the person
+// turned it on.
+func (p tmuxPane) mouse() bool {
+	out, err := p.run("display-message", "-p", "-t", p.pane, "#{mouse}")
+	on := strings.TrimSpace(out)
+	return err == nil && (on == "1" || on == "on")
+}
+
 func (u *UI) size() (cols, rows int, ok bool) {
 	cols, rows, err := u.t.Size()
 	return cols, rows, err == nil && cols > 0 && rows > 0

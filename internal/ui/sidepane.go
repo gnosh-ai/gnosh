@@ -52,7 +52,9 @@ import (
 // passes them on to those), an artifact's place is a link to its address,
 // which the terminal's own click opens. With the keys in the strip, where
 // tmux's own keys put them and no click does, q closes the dropdown, and the
-// strip when it is closed. Closed by the person, the strip stays closed in that
+// strip when it is closed. With tmux's mouse off that is the way to it, and
+// what gnosh says of the strip, and the card's foot, name those keys (sideHow,
+// sideCard). Closed by the person, the strip stays closed in that
 // pane of tmux, across /restart too (the pane's option @gnosh-side-off),
 // until /panel. It closes when the session ends, and the program in it ends
 // by itself when the gnosh that writes its file is gone.
@@ -223,8 +225,18 @@ func (s *session) sideNews() {
 		return
 	}
 	if s.openSide(false) {
-		s.flash("Your artifacts are in gnosh's bar at the top: a click on the count lists them, a click on one copies its address. /panel hides the bar.")
+		s.flash("Your artifacts are in gnosh's bar at the top: " +
+			s.sideHow("a click on the count lists them, a click on one copies its address", "lists them") + ". /panel hides the bar.")
 	}
+}
+
+// sideHow says what the person does with the bar: clicks, or, with tmux's
+// mouse off, how the keys get there and what Enter does.
+func (s *session) sideHow(clicks, enter string) string {
+	if s.host.mux().mouse() {
+		return clicks
+	}
+	return "with tmux's mouse off, tmux's prefix and ↑ take the keys there, and Enter " + enter
 }
 
 // openSide opens the side pane beside gnosh's pane, and reports whether it
@@ -296,7 +308,8 @@ func (s *session) toggleSide() {
 	s.sideOff = false
 	s.keep(mp.mark(sideOffOption, ""))
 	if s.openSide(true) {
-		s.flash("gnosh's bar is at the top: a click opens it, with the day and your artifacts, and a click on one copies its address. /panel hides it.")
+		s.flash("gnosh's bar is at the top: " +
+			s.sideHow("a click opens it, with the day and your artifacts, and a click on one copies its address", "opens it, with the day and your artifacts") + ". /panel hides it.")
 	}
 }
 

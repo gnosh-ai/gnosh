@@ -174,6 +174,12 @@ func TestSidePaneClosedByThePerson(t *testing.T) {
 	if g.scr.AltScreenEver() {
 		t.Error("in tmux /panel took the whole screen")
 	}
+	// With tmux's mouse off no click opens it: /panel says how the keys do.
+	g.mouseOff = true
+	g.keys(`"/panel" <Enter>`)
+	if g.s.side == nil || !strings.Contains(g.s.hint, "tmux's prefix and ↑ take the keys there, and Enter opens it") || strings.Contains(g.s.hint, "click") {
+		t.Errorf("with tmux's mouse off /panel said %q", g.s.hint)
+	}
 }
 
 // A pane of gnosh's too narrow for the bar above it opens none by itself,

@@ -33,6 +33,12 @@ import (
 //	│ ✦ gno.land page          gno.land/r/demo ↗         │
 //	╰─ click copies an address · ▴ closes ───────────────╯
 //
+// With tmux's mouse off, as it is unless the person turned it on, no click
+// reaches the card while the keys are in gnosh's pane. Its foot then says what
+// the keys do, once tmux's own have taken them there:
+//
+//	╰─ q closes ─────────────────────────────────────────╯
+//
 // The colours are gnosh's own: the GNOSH wordmark's fade, the reply's green
 // for a file, the prompt mark's blue-green for an address and the marks
 // that act, the prompt's white for names, the fade's gold for the Hebrew
@@ -407,9 +413,10 @@ func cardRows(rows, day int) (shown, body int) {
 // sideCard lays out the bar open: rows rows cols wide, with a card at the
 // top right that heads them (the wordmark, and ▴, which closes it), says the
 // day (day, dayLines' lines), lists the artifacts under how many there are,
-// the newest first from the top'th, and ends with what a click does, or note.
-// glint is where a glint is on the wordmark (NaN for none).
-func sideCard(th *Theme, m text.Metrics, items []sideItem, cols, rows, top, frame int, note string, day []string, glint float64) ([]string, []sideHit) {
+// the newest first from the top'th, and ends with what a click does, or what
+// the keys do where mouse says that tmux's is off, or note. glint is where a
+// glint is on the wordmark (NaN for none).
+func sideCard(th *Theme, m text.Metrics, items []sideItem, cols, rows, top, frame int, note string, day []string, glint float64, mouse bool) ([]string, []sideHit) {
 	st := newSideStyle(th)
 	// As wide as what it says needs, from sideCardLeast to sideCardWidth.
 	sizeW := 0
@@ -489,10 +496,16 @@ func sideCard(th *Theme, m text.Metrics, items []sideItem, cols, rows, top, fram
 	}
 
 	// The foot: what a click and the wheel do here. (No click leaves the
-	// keys with the card, so it names none.)
+	// keys with the card, so it names none.) With tmux's mouse off, what the
+	// keys do, once tmux's own have taken them here. (A click gets here then
+	// too, but it gives the keys back, and the next gets nowhere.)
 	hint := st.quiet.Render("▴ closes")
-	switch {
-	case len(items) > top+body || top > 0:
+	switch more := len(items) > top+body || top > 0; {
+	case !mouse && more:
+		hint = st.quiet.Render("↑↓ more · q closes")
+	case !mouse:
+		hint = st.quiet.Render("q closes")
+	case more:
 		hint = st.quiet.Render("wheel ↑↓ · click copies · ▴ closes")
 	case len(items) > 0:
 		hint = st.quiet.Render("click copies an address · ▴ closes")

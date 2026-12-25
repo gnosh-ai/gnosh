@@ -502,7 +502,11 @@ each with where it is and its size. It opens by itself as the session starts
 where the terminal takes links
 (Ghostty, iTerm2, kitty, WezTerm, through a tmux with `terminal-features`
 `hyperlinks`) a Command click opens it; a click on its head folds the card
-up, and `/panel` opens and closes the strip. Outside tmux, `/panel` (or the
+up, and `/panel` opens and closes the strip. With tmux's `mouse` option off,
+which is its default, no click reaches the bar while the keys are in gnosh's
+pane: tmux's prefix and ↑ take them to the bar, where Enter drops the card
+down, ↑ and ↓ scroll it, q folds it up, and a click works too, after which the
+keys are back in gnosh's pane. Outside tmux, `/panel` (or the
 `sidePanel` option) draws the session on the whole screen beside a panel of
 its artifacts and the files it changed; `/panel` again gives the screen back,
 with all that was said in the scrollback. Ctrl+Q shows the answers to your prompts; the turns gnosh

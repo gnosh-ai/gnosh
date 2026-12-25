@@ -30,9 +30,11 @@ import (
 // right click do; a click on the count drops the
 // card down, with the day, the Hebrew date and the artifact, and q in the
 // strip folds it up again and then closes the strip; /panel opens it again
-// and closes it, and it closes when gnosh ends. With GNOSH_SHOTS set to a
-// folder, what the terminal shows closed and open is written there, colours
-// and all. It runs only with GNOSH_UI_TMUX=1, on a machine with tmux.
+// and closes it; with tmux's mouse off /panel and the card's foot name the
+// keys, which tmux's own take to the strip; and it closes when gnosh ends.
+// With GNOSH_SHOTS set to a folder, what the terminal shows closed and open is
+// written there, colours and all. It runs only with GNOSH_UI_TMUX=1, on a
+// machine with tmux.
 func TestSidePaneInTmux(t *testing.T) {
 	w := apptest.NewWorld(t,
 		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Deliver", Args: `{"label":"demo video"}`}}},
@@ -173,9 +175,57 @@ func TestSidePaneInTmux(t *testing.T) {
 	p.until("/panel closed the strip", func() bool { return len(panes()) == 1 })
 	p.see("gnosh's bar is hidden; /panel shows it again.")
 
-	// Open as gnosh ends: it closes with it.
+	// With tmux's mouse off, as it is unless the person turns it on, the
+	// terminal is asked for no click while gnosh's pane has the keys. /panel
+	// says how the keys get to the bar, and the card's foot names the one that
+	// closes it.
+	p.tmux("set", "-g", "mouse", "off")
 	toGnosh("/panel", "Enter")
 	p.until("/panel opened the strip", func() bool { return len(panes()) == 2 })
+	p.see("with tmux's mouse off, tmux's prefix and ↑ take the keys there, and Enter opens it")
+	for _, l := range panes() {
+		if id := strings.Fields(l)[0]; id != gnoshPane {
+			strip = id
+		}
+	}
+	p.until("the terminal is asked for no click", func() bool {
+		return outer("display-message", "-p", "-t", "o", "#{mouse_any_flag}") == "0"
+	})
+	// (Its program takes keys once it shows the bar.)
+	p.until("the strip shows the artifact", func() bool { return strings.Contains(stripShows(), "1 artifact") })
+	toStrip := func() {
+		outer("send-keys", "-t", "o", "C-b", "Up")
+		p.until("tmux's own keys took the keys to the strip", func() bool {
+			return p.tmux("display-message", "-p", "-t", strip, "#{pane_active}") == "1"
+		})
+	}
+	toStrip()
+	outer("send-keys", "-t", "o", "Enter")
+	p.until("the card's foot names the key that closes it", func() bool { return strings.Contains(stripShows(), "╰─ q closes ─") })
+	// While the strip has the keys tmux passes on what it asks of the terminal:
+	// a click there copies too. It gives the keys back, and then none gets there.
+	p.tmux("set-buffer", "nothing copied yet")
+	for i, l := range strings.Split(stripShows(), "\n") {
+		if strings.Contains(l, "demo video") {
+			click(0, 140, i+1)
+		}
+	}
+	p.until("the click copied the address", func() bool { return p.tmux("show-buffer") == address })
+	p.until("the keys are back in gnosh's pane", keysBack)
+	p.until("the terminal is asked for no click again", func() bool {
+		return outer("display-message", "-p", "-t", "o", "#{mouse_any_flag}") == "0"
+	})
+	toStrip()
+	outer("send-keys", "-t", "o", "q")
+	p.until("q folded the card up", func() bool { return height() == 1 })
+	// The mouse turned on: the next card's foot names what a click does.
+	p.tmux("set", "-g", "mouse", "on")
+	outer("send-keys", "-t", "o", "Enter")
+	p.until("the card's foot names a click", func() bool {
+		return strings.Contains(stripShows(), "╰─ click copies an address · ▴ closes ─")
+	})
+
+	// Open as gnosh ends: it closes with it.
 	time.Sleep(200 * time.Millisecond)
 	p.tmux("send-keys", "-t", gnoshPane, "C-d", "C-d")
 	p.until("gnosh has ended", func() bool {

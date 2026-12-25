@@ -85,6 +85,8 @@ type rig struct {
 	panes   []rigPane
 	kills   []string
 	options map[string]string
+	// mouseOff says the stand-in for tmux has its mouse off.
+	mouseOff bool
 	// clicks says the stand-in for tmux takes a click on a thought's link
 	// (thought.go), and bound is the program its binding was given.
 	clicks bool
@@ -1158,6 +1160,8 @@ func (m rigMux) mark(name, value string) error {
 }
 
 func (m rigMux) marked(name string) string { return m.g.options[name] }
+
+func (m rigMux) mouse() bool { return !m.g.mouseOff }
 
 func (m rigMux) thoughtClicks(exe, border string) bool {
 	m.g.bound = exe
