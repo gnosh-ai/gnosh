@@ -350,6 +350,15 @@ func TestSetOptions(t *testing.T) {
 	require.JSONEq(t, `true`, string(st.Options["improve"]), "nothing saved when one is wrong")
 }
 
+// A run that fails is told by the last lines it wrote on its standard
+// error, however much it wrote there before them.
+func TestAgentsLastWords(t *testing.T) {
+	exe := filepath.Join(t.TempDir(), "gnosh")
+	require.NoError(t, os.WriteFile(exe, []byte("#!/bin/sh\ni=0\nwhile [ $i -lt 3000 ]; do i=$((i+1)); echo \"warning $i: the server is slow\"; done >&2\necho 'gnosh: the server went away' >&2\nexit 1\n"), 0o700))
+	_, err := Agent{Exe: exe, Dir: t.TempDir(), Model: "m", Prompt: "fix it", Cap: 1}.Run(context.Background())
+	require.ErrorContains(t, err, "warning 3000: the server is slow | gnosh: the server went away")
+}
+
 // A run's every request goes to the model named, in minimal mode, with
 // the lane and the effort it was given.
 func TestAgentArgs(t *testing.T) {

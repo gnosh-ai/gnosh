@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 // A model's part in gnosh's work on itself is a run of gnosh -p, in a work
@@ -155,8 +156,8 @@ func (a Agent) Run(ctx context.Context) (Outcome, error) {
 	if err != nil {
 		return Outcome{}, err
 	}
-	var stderr strings.Builder
-	cmd.Stderr = &limitedWriter{w: &stderr, left: 64 << 10}
+	var stderr tail
+	cmd.Stderr = &stderr
 	if err := cmd.Start(); err != nil {
 		return Outcome{}, fmt.Errorf("improve: starting %s: %v", a.Exe, err)
 	}
@@ -213,28 +214,29 @@ func (a Agent) Run(ctx context.Context) (Outcome, error) {
 		return res, nil
 	}
 	if waitErr != nil {
-		return res, fmt.Errorf("improve: the model's run failed (%v): %s", waitErr, lastLines(stderr.String(), 5))
+		return res, fmt.Errorf("improve: the model's run failed (%v): %s", waitErr, lastLines(string(stderr.b), 5))
 	}
 	if final == nil {
-		return res, fmt.Errorf("improve: the model's run gave no result: %s", lastLines(stderr.String(), 5))
+		return res, fmt.Errorf("improve: the model's run gave no result: %s", lastLines(string(stderr.b), 5))
 	}
 	return res, nil
 }
 
-// limitedWriter keeps the first left bytes written to it.
-type limitedWriter struct {
-	w    io.Writer
-	left int
-}
+// tail keeps the last tailKept bytes written to it, from a character's
+// start.
+type tail struct{ b []byte }
 
-func (l *limitedWriter) Write(p []byte) (int, error) {
-	n := len(p)
-	if l.left > 0 {
-		k := min(n, l.left)
-		_, _ = l.w.Write(p[:k])
-		l.left -= k
+const tailKept = 64 << 10
+
+func (t *tail) Write(p []byte) (int, error) {
+	t.b = append(t.b, p...)
+	if over := len(t.b) - tailKept; over > 0 {
+		for over < len(t.b) && !utf8.RuneStart(t.b[over]) {
+			over++
+		}
+		t.b = append(t.b[:0], t.b[over:]...)
 	}
-	return n, nil
+	return len(p), nil
 }
 
 // lastLines is the last n lines of s, on one line.
