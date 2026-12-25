@@ -36,6 +36,9 @@ func TestModes(t *testing.T) {
 		{"web search", func(e *Engine) Decision { return other(e, "WebSearch", "query", "x") }, [5]Behavior{Ask, Ask, Ask, Deny, Allow}},
 		{"MCP tool", func(e *Engine) Decision { return other(e, "mcp__srv__do") }, [5]Behavior{Ask, Ask, Ask, Deny, Allow}},
 		{"skill", func(e *Engine) Decision { return other(e, "Skill", "skill", "deploy") }, [5]Behavior{Ask, Ask, Ask, Deny, Allow}},
+		{"skill of gnosh's own", func(e *Engine) Decision {
+			return e.Decide("Skill", core.ToolCall{Name: "Skill", Input: []byte(`{"skill":"simplify"}`)}, core.Action{Kind: core.ActionRead})
+		}, [5]Behavior{Allow, Allow, Allow, Allow, Allow}},
 		{"sub-agent", func(e *Engine) Decision { return other(e, "Agent", "prompt", "x") }, [5]Behavior{Allow, Allow, Allow, Allow, Allow}},
 		{"stop a task", func(e *Engine) Decision { return other(e, "TaskStop", "task_id", "1") }, [5]Behavior{Allow, Allow, Allow, Allow, Allow}},
 		{"question to the person", func(e *Engine) Decision { return other(e, "AskUserQuestion") }, [5]Behavior{Allow, Allow, Allow, Deny, Allow}},

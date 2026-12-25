@@ -32,7 +32,7 @@ func TestContextAndRename(t *testing.T) {
 	s.see("The model's window is 100.0K tokens")
 	s.see("In use at the last count: about ")
 	s.see("gnosh's instructions to the model")
-	s.see("what the model is told of its 19 tools") // (no notebook in the project, so no NotebookEdit: item 462)
+	s.see("what the model is told of its 20 tools") // (no notebook in the project, so no NotebookEdit: item 462)
 	s.see("the conversation")
 	s.see("/context all lists each tool and each instruction file.")
 	s.typeLine("/context all")

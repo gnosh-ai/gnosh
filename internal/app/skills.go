@@ -28,8 +28,9 @@ import (
 // definitions and skills are read from.
 //
 // A skill is the person's own: instructions on disk for one kind of task
-// (the package skill reads them; the format is Claude Code's). The person
-// runs one by typing /name, and a model runs one with the Skill tool.
+// (the package skill reads them; the format is Claude Code's), beside
+// gnosh's two (ownskills.go). The person runs one by typing /name, and a
+// model runs one with the Skill tool.
 // Either way the skill's text, with its arguments put in, goes into the
 // conversation once and stays there. The model is told which skills there
 // are with the session's first prompt, and again after a summary, together
@@ -61,7 +62,7 @@ import (
 // skillToolName is the name of the tool, which is Claude Code's.
 const skillToolName = "Skill"
 
-const skillDescription = `Loads a skill, by its listed name: the user's own instructions for one kind of task, which come before your habits. Never guess what a skill says. Its text stays in the conversation: load it once.`
+const skillDescription = `Loads a skill, by its listed name: instructions for one kind of task, which come before your habits. Never guess what a skill says.`
 
 var skillSchema = json.RawMessage(`{"type":"object","properties":{"skill":{"type":"string","description":"The skill's name, as listed."},"args":{"type":"string","description":"Optional: what the skill is to be told for this run, such as an issue number or a file, as one string."}},"required":["skill"],"additionalProperties":false}`)
 
@@ -154,18 +155,19 @@ func loadAgentDefs(cfg *config.Config, trusted bool, more []string) *agentdef.Se
 	return agentdef.LoadFrom(userDefDirs(cfg, "agents"), project, projectInside(cfg, more))
 }
 
-// loadSkills reads the skills there are in a folder: the person's, and
-// the project's when the folder is trusted. Safe mode reads none.
+// loadSkills reads the skills there are in a folder: the person's, the
+// project's when the folder is trusted, and gnosh's own. Safe mode reads
+// none but gnosh's own.
 func loadSkills(cfg *config.Config, trusted bool, more []string) *skill.Set {
 	if cfg.Switches.SafeMode.V {
-		return skill.Load(skill.Dirs{}, skill.Dirs{})
+		return skill.Load(skill.Dirs{}, skill.Dirs{}, ownSkills...)
 	}
 	user := skill.Dirs{Skills: userDefDirs(cfg, "skills"), Commands: userDefDirs(cfg, "commands")}
 	var project skill.Dirs
 	if trusted {
 		project = skill.Dirs{Skills: projectDefDirs(cfg, "skills", more), Commands: projectDefDirs(cfg, "commands", more), Inside: projectInside(cfg, more)}
 	}
-	return skill.Load(user, project)
+	return skill.Load(user, project, ownSkills...)
 }
 
 // heldDefs counts what a folder that is not trusted defines for itself
@@ -232,9 +234,7 @@ func defFindings(cfg *config.Config, trusted bool) []config.Finding {
 }
 
 // skillsOff says this session has no skills at all.
-func (l *live) skillsOff() bool {
-	return l.cfg.Switches.SafeMode.V || l.inv.DisableSlashCommands
-}
+func (l *live) skillsOff() bool { return l.inv.DisableSlashCommands }
 
 // skills reads the skills there are for this session. The folders are
 // read again when they were last read more than a moment ago, so a file
@@ -305,7 +305,7 @@ const skillsFresh = time.Second
 // who wants to see what it found.)
 func (l *live) slashReloadSkills(ctx context.Context, c *SlashContext) error {
 	if l.skillsOff() {
-		c.Say("Skills are off in this session (safe mode, or --disable-slash-commands), so there is nothing to read.")
+		c.Say("Skills are off in this session (--disable-slash-commands), so there is nothing to read.")
 		return nil
 	}
 	l.skillMu.Lock()
@@ -314,7 +314,9 @@ func (l *live) slashReloadSkills(ctx context.Context, c *SlashContext) error {
 	l.skillMu.Unlock()
 	var names []string
 	for _, sk := range all {
-		names = append(names, sk.Name)
+		if sk.Scope != skill.BuiltIn {
+			names = append(names, sk.Name)
+		}
 	}
 	slices.Sort(names)
 	switch {
@@ -452,7 +454,7 @@ func (l *live) skillCosts() (cost map[string]int, total, listed int) {
 }
 
 // skillsLead is the sentence the list of skills begins with.
-const skillsLead = "The user keeps these skills: instructions for one kind of task each. When a task matches one, load it with the Skill tool before you start on the task, and follow what it says."
+const skillsLead = "These are your skills: instructions for one kind of task each. When a task matches one, load it with the Skill tool before you start on the task, and follow what it says."
 
 // skillsList is the skills the model is told of and the line each has in
 // skillsLine: every name, with its description where the descriptions
@@ -541,7 +543,7 @@ func (l *live) prepareSkill(env *core.ToolEnv, sk skill.Skill, args string) ([]s
 	if len(sk.Unbuilt) > 0 {
 		return nil, unbuiltSkill(sk)
 	}
-	parts, err := sk.Parts(args, l.skillVars(sk))
+	parts, err := l.skillParts(sk, args)
 	if err != nil {
 		return nil, err.Error()
 	}
@@ -653,13 +655,15 @@ func (l *live) commitSkill(sk skill.Skill) string {
 }
 
 // recordSkillRun notes that a skill's text is in the conversation, and
-// reports whether the same text was there already.
+// reports whether the same text was there already: loaded before, and still
+// in what the model reads, which a pop or a slide can have taken it out of.
 func (l *live) recordSkillRun(name, text string) (again bool) {
+	seen, _ := l.conversationText(l.ctx)
 	l.skillMu.Lock()
 	defer l.skillMu.Unlock()
 	for i, r := range l.skillRuns {
 		if r.name == name {
-			again = r.text == text
+			again = r.text == text && strings.Contains(prompt.Untrusted(seen), prompt.Untrusted(text))
 			l.skillRuns = append(l.skillRuns[:i], l.skillRuns[i+1:]...)
 			break
 		}
@@ -874,7 +878,7 @@ func (l *live) typedSkill(word, args, line string) (CommandResult, bool, error) 
 		for i, s := range stack {
 			names[i] = s.Name
 		}
-		lead := fmt.Sprintf("The user ran the skills %s by typing: %s\nWhat follows are those skills, in that order: the user's own instructions for this kind of task. Carry them out now, together.", quotedList(names), oneLine(line, 400))
+		lead := fmt.Sprintf("The user ran the skills %s by typing: %s\nWhat follows are those skills, in that order: instructions for this kind of task. Carry them out now, together.", quotedList(names), oneLine(line, 400))
 		body = prompt.Wrap(lead)
 		for i, s := range stack {
 			if agains[i] {
@@ -889,9 +893,13 @@ func (l *live) typedSkill(word, args, line string) (CommandResult, bool, error) 
 		body = prompt.Wrap(fmt.Sprintf("The user ran the skill %q again by typing: %s\nIts text is the same as when it was last loaded, earlier in this conversation: carry it out again from there.", sk.Name, oneLine(line, 400)))
 		notice = fmt.Sprintf("The skill %s is in front of the model (%s).", sk.Name, sk.Source)
 	default:
-		lead := fmt.Sprintf("The user ran the skill %q by typing: %s\nWhat follows is the skill: the user's own instructions for this kind of task. Carry them out now.", sk.Name, oneLine(line, 400))
+		lead := fmt.Sprintf("The user ran the skill %q by typing: %s\nWhat follows is the skill: %s instructions for this kind of task. Carry them out now.", sk.Name, oneLine(line, 400), whoseSkill(sk))
 		body = prompt.Wrap(lead) + "\n\n" + texts[0] + added
 		notice = fmt.Sprintf("The skill %s is in front of the model (%s).", sk.Name, sk.Source)
+		if sk.Scope == skill.BuiltIn {
+			on, _, _ := strings.Cut(texts[0], "\n")
+			notice += " " + on
+		}
 	}
 	id, err := l.agent.Submit(agent.Prompt{Hidden: true, Source: "skill", Text: body, Notice: notice})
 	if err != nil {
@@ -1002,6 +1010,10 @@ func (t *skillTool) Describe(call core.ToolCall, env *core.ToolEnv) (core.Action
 	if refusal != "" {
 		return act, fmt.Errorf("%s", refusal)
 	}
+	if sk.Scope == skill.BuiltIn {
+		// (Its text is gnosh's: nothing to ask a person.)
+		act.Kind = core.ActionRead
+	}
 	act.Summary += " (" + sk.Source + ")"
 	if len(sk.AllowedTools) > 0 {
 		// Whole: what a Yes lets run is never cut (a list padded past a
@@ -1037,7 +1049,7 @@ func (t *skillTool) Run(ctx context.Context, call core.ToolCall, env *core.ToolE
 	// (The screen says "loaded": the result is the skill's text, with a
 	// lead written for the model.)
 	meta["loaded"] = "now"
-	lead := fmt.Sprintf("The skill %s is loaded. What follows is its text: the user's own instructions for this kind of task. Carry them out.", sk.Name)
+	lead := fmt.Sprintf("The skill %s is loaded. What follows is its text: %s instructions for this kind of task. Carry them out.", sk.Name, whoseSkill(sk))
 	return core.ToolResult{Content: []core.Block{core.Text(prompt.Wrap(lead) + "\n\n" + text)}, Meta: meta}, nil
 }
 
@@ -1127,7 +1139,7 @@ func (l *live) skillsAct(c *SlashContext, set *skill.Set, words []string) {
 
 func (l *live) slashSkills(ctx context.Context, c *SlashContext) error {
 	if l.skillsOff() {
-		c.Say("Skills are off in this session (safe mode, or --disable-slash-commands).")
+		c.Say("Skills are off in this session (--disable-slash-commands).")
 		return nil
 	}
 	set := l.skills()
@@ -1135,8 +1147,8 @@ func (l *live) slashSkills(ctx context.Context, c *SlashContext) error {
 		l.skillsAct(c, set, words)
 		return nil
 	}
-	if len(set.All()) == 0 {
-		c.Say("There are no skills. A skill is a folder with a SKILL.md in it: in %s for all your projects, or in %s of a project you trust.",
+	if !slices.ContainsFunc(set.All(), func(sk skill.Skill) bool { return sk.Scope != skill.BuiltIn }) {
+		c.Say("There are no skills but gnosh's own. A skill is a folder with a SKILL.md in it: in %s for all your projects, or in %s of a project you trust.",
 			userDefDirs(l.cfg, "skills")[0], filepath.Join(ownDir, "skills"))
 	}
 	cost, total, listed := l.skillCosts()

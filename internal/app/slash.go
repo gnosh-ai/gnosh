@@ -280,7 +280,6 @@ func (s *slashSet) own() []SlashCommand {
 		{Name: "copy", Args: "[N]", Summary: "Copy the model's last reply, or the Nth from the end, to the clipboard.", Run: l.slashCopy},
 		{Name: "review", Aliases: []string{"code-review"}, Args: "[low|medium|high|xhigh|max] [--fix] [--max-findings n|all|default] [what to look at]", Summary: "Have the model review the changes on this branch for bugs, changing nothing; with --fix it fixes the ones it is sure of; --max-findings sets how many it reports, kept until default.", InRun: true, Run: l.slashReview},
 		{Name: "security-review", Args: "[what to look at]", Summary: "Have the model review the changes on this branch for security vulnerabilities, changing nothing.", InRun: true, Run: l.slashSecurityReview},
-		{Name: "simplify", Args: "[what to look at]", Summary: "Have the model make the changes on this branch simpler (reuse, fewer parts, less work, the right place), the code doing what it did.", InRun: true, Run: l.slashSimplify},
 		{Name: "init", Summary: "Have the model look through the project and write its GNOSH.md, or improve the one there is.", Run: l.slashInit},
 		{Name: "debug", Args: "[what is wrong]", Summary: "Turn debug logging on for the rest of the session, and have the model find out from gnosh's log what is going wrong.", InRun: true, Run: l.slashDebug},
 		{Name: "doctor", Args: "[hosts]", Summary: "Check that a turn can run: config, providers, models, hooks. With hosts after it, each declared host is logged in to as well.", InRun: true,
@@ -320,6 +319,13 @@ func (s *slashSet) help(ctx context.Context, c *SlashContext) error {
 			also = " (also /" + strings.Join(cmd.Aliases, ", /") + ")"
 		}
 		c.Say("  %-32s %s%s", name, cmd.Summary, also)
+	}
+	var skills []string
+	for _, sk := range s.l.typedSkills() {
+		skills = append(skills, "/"+sk.Name)
+	}
+	if len(skills) > 0 {
+		c.Say("Skills, typed the same way (/skills says more of each): %s", strings.Join(skills, ", "))
 	}
 	if s.l.interactive {
 		c.Say("Anything else you type is sent to the model. Ctrl+C stops the turn; a second one quits.")

@@ -1570,7 +1570,8 @@ or kept with the reason said (27).
     most sure of; high and up: every changed function and its callers,
     the less sure findings too, marked). PR numbers, --comment and ultra
     are not taken: they need a forge or Anthropic's cloud. The notice
-    names what the model is doing.
+    names what the model is doing. (Since item 509 /simplify is one of
+    gnosh's own skills.)
 
 100. **What a review of 96 to 99 changed.** A shell line never opens the
     list by itself (the editor's "/" and "@" triggers opened it there),
@@ -13612,3 +13613,63 @@ or kept with the reason said (27).
     TestAMarkOfACommandGoneIsDropped and
     TestAHeldCommandKeepsItsHoldThroughARestart. Twenty-four guards were
     taken out one at a time, and each was caught by a test that failed.
+509. **gnosh has two skills of its own, /simplify and /verify, and the model
+    loads them by itself.** Jae, 25 December 2026: "import the claude
+    /simplify skill into gnosh, and test that it understands that that's how
+    to simplify (of the notes). and also likewise if there are testing or
+    other drying etc skills." His notes tell an idle session to take in turn
+    "(1) goal completion, (2) test (maybe new kind of) (3) simplify/dry/
+    polish/make-intuitive codebase/docs/tests" (505). gnosh had a /simplify
+    (99), but as a command only a person can type: a model told to simplify
+    was never told of it.
+    - *In gnosh's own words* (`internal/app/ownskills.go`), as gnosh ships
+      none of Anthropic's text. Of the skills Claude Code comes with, two are
+      for this work: /simplify, which runs four review agents at once where
+      gnosh asks its one model once (99), and /verify, which runs the program
+      to see that a change works. None is for writing tests or for finding
+      what is written twice. So gnosh's /verify, once the real thing has run,
+      also sees that a test fails where it breaks, and adds one, of a new
+      kind if need be, where none does; and what is written twice is among
+      the first things /simplify looks for.
+    - *They are skills like any other.* The model has a line for each with the
+      session's first prompt and loads one with the Skill tool; a person
+      types them, in `gnosh -p` too, and two in one line go together. One of
+      theirs or of a trusted project's with the name is used in place of
+      gnosh's, and /skills turns one off. Safe mode keeps these two, which
+      nobody's settings wrote. Loading one asks nobody, in any mode: its text
+      is gnosh's, and each thing it has the model do is judged by itself.
+    - *What to work on is said first:* what was named after the skill, as it
+      stands, or else what changed on the branch, as /review has it. In a
+      folder that is not trusted, whose git may run programs of the
+      repository's choosing, something must be named.
+    - *A skill loaded again is sent again if it is gone.* Its text was
+      answered with "as above" also when a pop or a slide had taken it out of
+      what the model reads. That held for every skill.
+    - The words around skills no longer say that the user keeps each of them.
+
+    Weighed against: naming the two in the text an idle session gets (his
+    order also stands in instruction files gnosh does not write; the lines in
+    the list serve both); a third skill for writing tests (a good test begins
+    with seeing the thing run); keeping /simplify a command beside the skill
+    (two of one name).
+
+    Measured on a small hosted model (haiku) with gnosh's own prompt and
+    list, on made-up projects: in nine situations that call for one of the
+    two, a standing order in GNOSH.md among them, it loaded the right one,
+    and in six that call for neither it loaded none, five times each. (With a
+    first wording /verify was loaded for a plain bug three times of three,
+    and passed over for the standing order twice.) The forty-three
+    situations of the trials before went as they do without the two. Then two
+    whole runs of gnosh on a made-up project, with Jae's order in GNOSH.md and
+    told only what was done and to go on with the next: each loaded the right
+    one in its first reply. /simplify took out what was written twice and
+    what was read twice, put right a comment that was no longer true, let two
+    functions be that look alike and differ on purpose, and asked about an
+    option nobody uses. /verify built and ran the program, saw it print a
+    negative amount wrong, read in the code that its import saves nothing (it
+    said that nobody was there to allow that run), mended neither, and added
+    tests where breaking the code failed none.
+    Tests: TestOwnSkillLoadedByTheModel, TestOwnSkillTypedByThePerson,
+    TestOwnSkillsStacked, TestSkillReadAgainAfterAPop, and what the older
+    tests of skills, of the permission modes and of the prompt gained. Each of
+    the fifteen safeguards was taken out, and a test failed.

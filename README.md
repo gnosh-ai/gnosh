@@ -221,14 +221,20 @@ Built:
   on this machine. Pictures open on your own screen, over ssh too, and
   files of text in TextEdit on a Mac ("Pictures and text over ssh"
   below); `/show` opens them again.
-- **`/review` (also `/code-review`), `/security-review` and `/simplify`**,
-  as Claude Code's: the model reviews the changes since the branch left the
-  default branch, committed or not, for bugs or for ways in, and changes no
-  file (`/review --fix` fixes the bugs it is sure of; `low` to `max` first
-  says how thorough to be); `/simplify` makes those changes simpler (reuse
-  of what is there, fewer parts, less work, the right place), the code
-  doing what it did. All run in `gnosh -p` too; in a Gno project the
+- **`/review` (also `/code-review`) and `/security-review`**, as Claude
+  Code's: the model reviews the changes since the branch left the default
+  branch, committed or not, for bugs or for ways in, and changes no file
+  (`/review --fix` fixes the bugs it is sure of; `low` to `max` first says
+  how thorough to be). Both run in `gnosh -p` too; in a Gno project the
   security review holds Gno code against the Gno guides.
+- **Two skills of gnosh's own, `/simplify` and `/verify`:** the one makes
+  what changed on the branch, or what you name after it, simpler (reuse of
+  what is there, fewer parts, less work, the right place, true words), doing
+  what it did; the other runs the real thing as its user would, and sees
+  that a test fails where it breaks. The model loads them by itself too,
+  when you ask for such work in your own words or told it to keep working.
+  A skill of yours of the same name is used instead, and `/skills simplify
+  off` turns one off.
 - **gnokey, with a password the model never sees:** in a Gno project,
   where gno.land's `gnokey` is installed, the model runs it as a tool (queries, unsigned
   transactions, broadcasts, `maketx` and `sign`), and before anything is

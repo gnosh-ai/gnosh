@@ -2284,6 +2284,19 @@ what was forbidden in a folder holds for another put in its place, whatever is
 answered; the questions' words; that a session which started again by itself is
 told and not asked.
 
+And of the third turn his standing order gives an idle session:
+
+> and import the claude /simplify skill into gnosh, and test that it understands that that's how to simplify (of the notes). and also likewise if there are testing or other drying etc skills.
+
+Set: gnosh has two skills of its own, `/simplify` and `/verify`, which the
+model loads by itself (`spec/DECISIONS.md` item 509). His: that the model has
+such a skill and knows it for the way to simplify, and one for testing.
+Claude's own: that both are in gnosh's words, none of Claude Code's; that what
+is written twice is `/simplify`'s to find, and no third skill's; what they say,
+once another Claude had taken a first version apart; that loading one asks
+nobody, and that safe mode keeps them; the mend of a skill answered with "as
+above" after a pop had taken it out.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

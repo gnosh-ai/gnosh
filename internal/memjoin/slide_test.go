@@ -393,6 +393,35 @@ func TestPopKeepsTheSessionUnderThePoint(t *testing.T) {
 	}
 }
 
+// A skill read in a todo leaves the conversation with it, so that a later
+// todo that calls for the same one is given its text again, and not the word
+// that it is there already; read twice in one todo, it is said to be there.
+func TestSkillReadAgainAfterAPop(t *testing.T) {
+	skill := func(id string) apptest.Reply {
+		return reply(call(id, "Skill", map[string]any{"skill": "verify", "args": "the greeting"}))
+	}
+	w := newWorld(t,
+		reply(memCall("c1", "mem.Todo(\"check the greeting\", \"in English\", \"in German\").Push()\nmem.Next()")),
+		skill("c2"),
+		skill("c3"),
+		reply(memCall("c4", "mem.Pop(\"the English greeting says hello\")\nmem.Next()")),
+		skill("c5"),
+		reply(memCall("c6", `mem.Pop("the German greeting says hallo")`)),
+		says("Both greet."),
+	)
+	w.run("-y", "-p", "check the greeting").wantCode(t, 0)
+	w.script.done()
+	reqs := w.script.requests()
+	if len(reqs) != 7 {
+		t.Fatalf("the run made %d requests, want 7", len(reqs))
+	}
+	const text = "See whether it does what it should"
+	has(t, "the first time", lastResult(t, reqs[2]), text)
+	has(t, "again in the same todo", lastResult(t, reqs[3]), "The skill verify is already in this conversation")
+	hasNot(t, "after the pop", string(reqs[4].Body), text)
+	has(t, "in the next todo", lastResult(t, reqs[5]), text)
+}
+
 // A todo entered late, past half the point, is told it has grown large too:
 // the line counts the room that was left as it was entered, not half the
 // point, which such a todo could never take in before it slid (found by

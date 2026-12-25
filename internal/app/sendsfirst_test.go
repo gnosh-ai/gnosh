@@ -23,9 +23,10 @@ import (
 // that holds a notebook (item 462), took 842 away: this world has none. Five
 // lessons in the core (item 496) added 463. Two lines for clean code (item
 // 504) added 32, after the cuts in five other lines that paid for most of
-// them.
+// them. The Skill tool, in every session since gnosh has skills of its own
+// (item 509), added 506.
 func TestWhatARunSendsFirst(t *testing.T) {
-	const budget = 15582 // bytes of system prompt and tool list, as sent
+	const budget = 16088 // bytes of system prompt and tool list, as sent
 
 	w := apptest.NewWorld(t, apptest.Reply{Text: "ok"})
 	run(t, w, "-p", "hi").wantCode(t, 0)

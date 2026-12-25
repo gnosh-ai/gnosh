@@ -293,7 +293,7 @@ func TestThePromptAfterGoesOut(t *testing.T) {
 // of it: every request has those, once. The person and the model are told of
 // the slide.
 func TestWhatASessionOpensWithStays(t *testing.T) {
-	const window = 16000
+	const window = 16500
 	lines := func(word string, size int) string {
 		return strings.Repeat(word+" line: plain words and nothing else at all\n", size/50)
 	}

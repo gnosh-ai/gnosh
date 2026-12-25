@@ -319,7 +319,7 @@ func holdsLine(text, line string) bool {
 }
 
 // skillNewsLead is the sentence the news of the list begins with.
-const skillNewsLead = "The skills the user keeps are not all as they were named to you. This is news of the list and asks nothing of you now: go on with what you were doing."
+const skillNewsLead = "Your skills are not all as they were named to you. This is news of the list and asks nothing of you now: go on with what you were doing."
 
 // skillNews words what a model is told when the list of skills is not as
 // its conversation holds it: the lines of the skills that are new and of

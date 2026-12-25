@@ -848,6 +848,11 @@ func (e *Engine) decideSteps(canon string, call core.ToolCall, action core.Actio
 				Reason: "Plan mode: " + canon + " makes or removes a git work tree and its branch, so a person decides."}
 		}
 		return Decision{Behavior: Allow, Stage: StageMode, Reason: canon + " never needs approval; what it starts is judged call by call."}
+	case classSkill:
+		if action.Kind == core.ActionRead {
+			// (The Skill tool says so of gnosh's own skills alone.)
+			return Decision{Behavior: Allow, Stage: StageMode, Reason: "The skill is one of gnosh's own; what it asks for is judged call by call."}
+		}
 	}
 	return e.decideOther(req)
 }

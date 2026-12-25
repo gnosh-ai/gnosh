@@ -13,7 +13,7 @@ import (
 const (
 	boxesSkill = "---\ndescription: BOXES-DESC how the two build machines are reached. Load it before the first command on one.\n---\n\nLog in as the build user, and never start a second model there.\n"
 	tidySkill  = "---\ndescription: TIDY-DESC tidies the notes.\n---\n\nTidy the notes.\n"
-	skillsNews = "The skills the user keeps are not all as they were named to you."
+	skillsNews = "Your skills are not all as they were named to you."
 )
 
 // A skill its person adds while a session works reaches the model before
@@ -48,7 +48,7 @@ func TestNewSkillReachesARunningSession(t *testing.T) {
 		t.Fatalf("%d requests, want 3", len(reqs))
 	}
 	first, second, third := string(reqs[0].Body), string(reqs[1].Body), string(reqs[2].Body)
-	has(t, "the first request", first, "The user keeps these skills", "- `ship`: Ships a release. Use when", "- `tidy`: TIDY-DESC")
+	has(t, "the first request", first, "These are your skills", "- `ship`: Ships a release. Use when", "- `tidy`: TIDY-DESC")
 	hasNot(t, "the first request", first, skillsNews, "BOXES-DESC")
 	has(t, "the request after the change", second,
 		skillsNews,
@@ -68,7 +68,7 @@ func TestNewSkillReachesARunningSession(t *testing.T) {
 			t.Errorf("%s names the new skill %d times, want once", what, n)
 		}
 		// The list that went with the first prompt is not given again.
-		if n := strings.Count(body, "The user keeps these skills"); n != 1 {
+		if n := strings.Count(body, "These are your skills"); n != 1 {
 			t.Errorf("%s holds the list %d times, want once", what, n)
 		}
 	}
@@ -133,12 +133,14 @@ func TestUnchangedSkillsAreNotToldAgain(t *testing.T) {
 	hasNot(t, "the person's lines", r.err+r.out, "is new to this session", "has a new description", "is gone")
 }
 
-// A session that began with no skill for the model has no Skill tool, and
-// keeps the tools it began with: when a skill comes, its person is told
-// once that a restart brings it, and the model is told nothing it could
-// not act on. The session taken up again has the tool and is told.
+// A session that began with no skill for the model, gnosh's own switched
+// off, has no Skill tool, and keeps the tools it began with: when a skill
+// comes, its person is told once that a restart brings it, and the model is
+// told nothing it could not act on. The session taken up again has the tool
+// and is told.
 func TestSkillThatComesToASessionWithoutTheTool(t *testing.T) {
 	w := apptest.NewWorld(t)
+	w.Settings(`{"skillOverrides": {"simplify": "off", "verify": "off"}}`)
 	w.Model.Respond(func(n int, r apptest.Request) *apptest.Reply {
 		switch n {
 		case 0:

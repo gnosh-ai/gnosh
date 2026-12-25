@@ -88,14 +88,18 @@ type Skill struct {
 	// Body is the instructions: the file without its settings.
 	Body string
 	// Dir is the folder that holds the file, Source the file, and Scope
-	// where it came from: "user" or "project". Command says it is a file
-	// of a commands directory.
+	// where it came from: "user", "project", or BuiltIn for one of gnosh's
+	// own, which has no file. Command says it is a file of a commands
+	// directory.
 	Dir, Source, Scope string
 	Command            bool
 	// Unbuilt lists what the skill asks for that this gnosh does not
 	// have. A skill with any is not run.
 	Unbuilt []string
 }
+
+// BuiltIn is the Scope of gnosh's own skills.
+const BuiltIn = "built-in"
 
 // Skipped is a file that holds no usable skill, and why.
 type Skipped struct {
@@ -120,10 +124,10 @@ type Dirs struct {
 
 // Load puts the skills together. Where two share a name, the person's own
 // wins over the project's, an earlier directory over a later one (which is
-// how gnosh's own folders come before Claude Code's), and a skill over a
-// file of a commands directory. A directory that is not there holds
-// nothing.
-func Load(user, project Dirs) *Set {
+// how gnosh's own folders come before Claude Code's), a skill over a file
+// of a commands directory, and any of them over builtin, gnosh's own. A
+// directory that is not there holds nothing.
+func Load(user, project Dirs, builtin ...Skill) *Set {
 	s := &Set{}
 	have := map[string]bool{}
 	add := func(sk Skill, reason, path string) {
@@ -202,6 +206,11 @@ func Load(user, project Dirs) *Set {
 				sk.Dir, sk.Source, sk.Scope = filepath.Dir(path), path, scope.name
 				add(sk, reason, path)
 			}
+		}
+	}
+	for _, sk := range builtin {
+		if !have[sk.Name] {
+			s.skills = append(s.skills, sk)
 		}
 	}
 	sort.SliceStable(s.skills, func(i, j int) bool { return s.skills[i].Name < s.skills[j].Name })

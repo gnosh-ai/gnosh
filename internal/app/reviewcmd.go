@@ -12,13 +12,12 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/prompt"
 )
 
-// This file is /review (also /code-review), /security-review and
-// /simplify, as Claude Code has them: the model reviews the changes on this
-// branch, from where it left the default branch, committed or not, for
-// bugs or for ways in, and changes no file, or with /review --fix fixes
-// the bugs it is sure of; /simplify makes the changes simpler, the code
-// doing what it did. gnosh works out the range; the model runs the diff and
-// reads what is around it.
+// This file is /review (also /code-review) and /security-review, as Claude
+// Code has them: the model reviews the changes on this branch, from where it
+// left the default branch, committed or not, for bugs or for ways in, and
+// changes no file, or with /review --fix fixes the bugs it is sure of. gnosh
+// works out the range, for its own skills too (ownskills.go); the model runs
+// the diff and reads what is around it.
 
 // reviewRange says what a review covers: the git diff command that shows
 // the changes, and in words, what they are.
@@ -82,12 +81,6 @@ func (l *live) slashReview(ctx context.Context, c *SlashContext) error {
 // reviewed for ways in.
 func (l *live) slashSecurityReview(ctx context.Context, c *SlashContext) error {
 	return l.review(ctx, c, "security-review", securityReviewTask)
-}
-
-// slashSimplify is /simplify: the changes on this branch made simpler, the
-// code doing what it did.
-func (l *live) slashSimplify(ctx context.Context, c *SlashContext) error {
-	return l.review(ctx, c, "simplify", simplifyTask)
 }
 
 // reviewLevels are the words for how thorough a review is that Claude
@@ -168,14 +161,10 @@ func (l *live) review(ctx context.Context, c *SlashContext, name, task string) e
 		text += "\n\nThe user asks you to look at this in particular: " + strings.Join(focus, " ")
 	}
 	doing := "reviewing the changes"
-	switch {
-	case name == "simplify":
-		doing = "making the changes simpler"
-		c.Say("The model looks for what to make simpler in the changes %s, and makes it so.", r.what)
-	case fix:
+	if fix {
 		doing = "reviewing the changes and fixing the bugs it is sure of"
 		c.Say("The model reviews the changes %s, and fixes the bugs it is sure of.", r.what)
-	default:
+	} else {
 		c.Say("The model reviews the changes %s.", r.what)
 	}
 	return c.Send(agent.Prompt{Hidden: true, Source: name, Text: prompt.Wrap(text),
@@ -223,18 +212,6 @@ const (
 const reviewTask = `The user typed /review. Review the changes %s for bugs, and for what goes against the project's instruction files (GNOSH.md, CLAUDE.md, AGENTS.md). %s shows them. Read the changed files around each change, and the code that calls into them, before you judge a change.
 
 Look for what will go wrong when this code runs: a wrong result; a case that is not handled (empty, nil, zero, the last one, an error); a crash, a leak or a race; a promise to a caller that is broken; a test that does not test what it says. For each, give the file and line, how sure you are, how it fails (the input, and what comes out instead of what should), and the fix you suggest. Mark each one Important (these changes bring it), Pre-existing (it was there before, in code the changes touch or lean on) or Nit (small, but it will bite someone). Leave out style, naming and taste unless they hide a bug. If you find nothing, say "Code review found no issues." Change no file.`
-
-// simplifyTask is what /simplify asks of the model: the range in words,
-// then the command that shows it. It does not hunt for bugs; /review does.
-const simplifyTask = `The user typed /simplify. Make the changes %s simpler, the code doing what it did. %s shows them. Read the changed files around each change, and the code near it, before you change anything.
-
-Look for four things:
-- reuse: code the changes add that does what a function, type or helper already in the repository does: use the one that is there;
-- simplicity: more code, branches, layers, options or special cases than the job needs; state kept that could be worked out; code repeated or no longer used;
-- efficiency: work done twice, in a loop or for nothing: a file read, a command run, a request sent, a list searched or sorted again; memory held longer than it is needed;
-- level: a change made in the wrong place: a fix in a caller that belongs in what it calls, a special case in general code, a detail leaking out of the part that owns it.
-
-This is not a search for bugs (/review is): if you see one, say so, and leave it. Leave names and style alone unless they make the code harder to follow. Make the changes one at a time, each small enough to check, and run the project's tests (or build it) after them. At the end, say in a few lines what you changed and why, and what you saw and left as it is.`
 
 // securityReviewTask is what /security-review asks of the model: the range
 // in words, then the command that shows it.

@@ -76,7 +76,7 @@ func TestSkillTypedByThePerson(t *testing.T) {
 	s.see("Going on.")
 	reqs := w.Model.Requests()
 	after := strings.Join(userTexts(reqs[len(reqs)-1]), "\n")
-	has(t, "what the model was given back after the summary", after, "The skill ship was loaded before the summary", "Tag the release v1.3", "The user keeps these skills")
+	has(t, "what the model was given back after the summary", after, "The skill ship was loaded before the summary", "Tag the release v1.3", "These are your skills")
 	s.typeLine("/exit")
 	if code := s.exit(); code != 0 {
 		t.Errorf("exit code %d", code)
@@ -207,7 +207,7 @@ func TestSkillLoadedByTheModel(t *testing.T) {
 	run(t, w, "-p", "--allowedTools", "Skill(ship *)", "--", "cut a release").wantCode(t, 0)
 	first := w.Model.Requests()[0]
 	listing := strings.Join(userTexts(first), "\n")
-	has(t, "the first prompt", listing, "The user keeps these skills", "- `ship`: Ships a release. Use when a release or a tag is asked for.")
+	has(t, "the first prompt", listing, "These are your skills", "- `ship`: Ships a release. Use when a release or a tag is asked for.")
 	hasNot(t, "the first prompt", listing, "wipe")
 	got := toolResult(t, w, 1, "c1")
 	has(t, "what the model read", got, "The skill ship is loaded.", "Tag the release v3 and say which commit it is.")
@@ -526,6 +526,8 @@ func TestSkillOverridesBySlashSkills(t *testing.T) {
 	has(t, "what the model is told", body, "`notes`")
 	hasNot(t, "what the model is told", body, "NOTES-DESC", "`deploy`", "DEPLOY-DESC")
 	sk("notes user-invocable-only")
+	sk("simplify user-invocable-only")
+	sk("verify off")
 	body = told()
 	hasNot(t, "with every skill kept from the model", body, "`notes`", "`deploy`", `"name":"Skill"`)
 	sk("deploy on")
@@ -740,5 +742,5 @@ func TestSkillsSayTheirCost(t *testing.T) {
 	w.Write(w.ConfigDir()+"/skills/secret/SKILL.md", "---\nname: secret\ndescription: Only the user runs this.\ndisable-model-invocation: true\n---\nSteps.\n")
 	out := run(t, w, "-p", "/skills").wantCode(t, 0).out
 	has(t, "/skills", out, "/deploy", "about 2", "tokens in the model's window", "/secret", "not in the model's list",
-		"The model is told of 1 skill in about")
+		"The model is told of 3 skills in about")
 }

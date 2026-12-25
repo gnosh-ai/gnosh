@@ -76,7 +76,7 @@ func (l *live) preloadParts(def agentdef.Def, env *core.ToolEnv) ([]agent.Part, 
 		if err != nil {
 			return nil, fmt.Errorf("the skill %s, which the kind %q preloads, could not be made ready: %w", sk.Name, def.Name, err)
 		}
-		lead := fmt.Sprintf("Your definition (the kind %s) preloads the skill %s: the user's own instructions for one kind of task, which follow. Where your task is of that kind, carry them out.", def.Name, sk.Name)
+		lead := fmt.Sprintf("Your definition (the kind %s) preloads the skill %s: %s instructions for one kind of task, which follow. Where your task is of that kind, carry them out.", def.Name, sk.Name, whoseSkill(sk))
 		parts = append(parts, agent.Part{Source: "skill:" + sk.Name, Text: prompt.Wrap(lead) + "\n\n" + strings.TrimSpace(text)})
 	}
 	return parts, nil
