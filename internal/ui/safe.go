@@ -34,6 +34,19 @@ func safeLine(s string) string {
 	return editor.Visible(s)
 }
 
+// replayed is a line of a command's output as a terminal would have left
+// it (text.Replay), and how many characters of it were drawn over and are
+// gone. A backspace goes back over what was written, so the bold and the
+// underline of a manual page come out as the words alone; a carriage return
+// begins the line again; and what the line erased of itself is not there.
+// Its colours are taken out, since output is drawn in the colour of output.
+// Every other escape sequence stays, and is made visible with the rest: the
+// line is not yet safe to draw.
+func replayed(s string) (line string, over int) {
+	line, over = text.Replay(s)
+	return text.StripSGR(line), over
+}
+
 // expandTabs replaces each tab with spaces up to the next tab stop. An
 // escape character is counted as the two cells its stand-in will take, so
 // that the stops stay where they are once the line is made visible.
