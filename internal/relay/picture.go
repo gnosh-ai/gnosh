@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gnosh-ai/gnosh/internal/clipboard"
 )
@@ -242,8 +243,8 @@ func (s *sender) finish(wait time.Duration) bool {
 	return false
 }
 
-// tail keeps the end of what is written to it: the last words of the
-// login's errors, for a notice.
+// tail keeps the end of what is written to it, from a character's start:
+// the last words of the login's errors, for a notice.
 type tail struct{ b []byte }
 
 // tailKept is how much of the end a tail keeps.
@@ -251,8 +252,11 @@ const tailKept = 4 << 10
 
 func (t *tail) Write(p []byte) (int, error) {
 	t.b = append(t.b, p...)
-	if len(t.b) > tailKept {
-		t.b = append(t.b[:0], t.b[len(t.b)-tailKept:]...)
+	if over := len(t.b) - tailKept; over > 0 {
+		for over < len(t.b) && !utf8.RuneStart(t.b[over]) {
+			over++
+		}
+		t.b = append(t.b[:0], t.b[over:]...)
 	}
 	return len(p), nil
 }
@@ -262,8 +266,8 @@ func (t *tail) Write(p []byte) (int, error) {
 func (t *tail) last() string {
 	lines := bytes.Split(bytes.TrimSpace(t.b), []byte("\n"))
 	l := strings.TrimSpace(string(lines[len(lines)-1]))
-	if len(l) > 200 {
-		l = l[:200] + "…"
+	if utf8.RuneCountInString(l) > 200 {
+		l = string([]rune(l)[:200]) + "…"
 	}
 	return l
 }

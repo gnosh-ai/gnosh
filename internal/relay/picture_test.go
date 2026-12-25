@@ -222,6 +222,30 @@ func TestSender(t *testing.T) {
 	}
 }
 
+// A login's last words are its last line, cut to 200 characters; the end
+// that is kept of a longer line begins with a whole one.
+func TestTailsLastWords(t *testing.T) {
+	for _, c := range []struct{ what, wrote, want string }{
+		{"nothing", " \n\n", ""},
+		{"two lines", "Warning: a new host key\nPermission denied (publickey).\n\n", "Permission denied (publickey)."},
+		{"a line of a notice's length", strings.Repeat("語", 200), strings.Repeat("語", 200)},
+		{"a longer line", "one\n" + strings.Repeat("語", 201), strings.Repeat("語", 200) + "…"},
+		{"a line longer than is kept", strings.Repeat("語", tailKept), strings.Repeat("語", 200) + "…"},
+	} {
+		// (In pieces that end inside characters, as a pipe is read.)
+		var said tail
+		for p := []byte(c.wrote); len(p) > 0; p = p[min(1000, len(p)):] {
+			_, _ = said.Write(p[:min(1000, len(p))])
+		}
+		if got := said.last(); got != c.want {
+			t.Errorf("%s: %q, want %q", c.what, got, c.want)
+		}
+		if len(said.b) > tailKept {
+			t.Errorf("%s: %d bytes are kept", c.what, len(said.b))
+		}
+	}
+}
+
 // A notice's words go to the desktop as an argument of the tool's, never
 // inside its script.
 func TestNotifier(t *testing.T) {
