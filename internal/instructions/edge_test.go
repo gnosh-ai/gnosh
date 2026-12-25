@@ -161,7 +161,10 @@ func TestChangedStopsWhenCancelled(t *testing.T) {
 }
 
 func TestSmallHelpers(t *testing.T) {
-	for n, want := range map[int64]string{0: "0 bytes", 1023: "1023 bytes", 1024: "1.0 KiB", 1536: "1.5 KiB", 4 << 20: "4.0 MiB", 5<<20 + 1<<19: "5.5 MiB"} {
+	for n, want := range map[int64]string{
+		0: "0 bytes", 1023: "1023 bytes", 1024: "1.0 KiB", 1536: "1.5 KiB", 1048524: "1023.9 KiB", 1048525: "1.0 MiB",
+		1<<20 - 1: "1.0 MiB", 1 << 20: "1.0 MiB", 4 << 20: "4.0 MiB", 5<<20 + 1<<19: "5.5 MiB",
+	} {
 		if got := sizeText(n); got != want {
 			t.Errorf("sizeText(%d) = %q, want %q", n, got, want)
 		}

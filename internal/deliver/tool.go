@@ -574,7 +574,7 @@ func size(n int64) string {
 	for _, u := range []string{"KiB", "MiB", "GiB", "TiB"} {
 		v /= 1024
 		unit = u
-		if v < 1024 {
+		if v < 1023.95 { // (What would round to 1024 of a unit is one of the next.)
 			break
 		}
 	}

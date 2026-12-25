@@ -420,3 +420,15 @@ func TestCopyCommandHere(t *testing.T) {
 	s.typeLine("/exit")
 	s.exit()
 }
+
+// A size in bytes is written in the unit it rounds to.
+func TestByteCount(t *testing.T) {
+	for n, want := range map[int64]string{
+		0: "0 bytes", 1023: "1023 bytes", 1024: "1.0 KB", 1536: "1.5 KB", 1048524: "1023.9 KB", 1048525: "1.0 MB",
+		1<<20 - 1: "1.0 MB", 1 << 20: "1.0 MB", 5<<20 + 1<<19: "5.5 MB",
+	} {
+		if got := ByteCount(n); got != want {
+			t.Errorf("ByteCount(%d) = %q, want %q", n, got, want)
+		}
+	}
+}

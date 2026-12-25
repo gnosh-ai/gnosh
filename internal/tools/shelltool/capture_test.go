@@ -197,6 +197,8 @@ func TestTextHelpers(t *testing.T) {
 	for n, want := range map[int64]string{
 		0: "0 bytes", 1023: "1023 bytes", 1024: "1 KiB", 1536: "1.5 KiB", 64 << 10: "64 KiB",
 		8 << 20: "8 MiB", 5 << 30: "5 GiB", 1<<30 + 1<<29: "1.5 GiB", 3 << 40: "3 TiB", 5000 << 40: "5000 TiB",
+		// What rounds to 1024 of a unit is one of the next.
+		1048524: "1023.9 KiB", 1048525: "1 MiB", 1<<20 - 1: "1 MiB", 1<<30 - 1: "1 GiB", 1<<40 - 1: "1 TiB",
 	} {
 		if got := byteSize(n); got != want {
 			t.Errorf("byteSize(%d) = %q, want %q", n, got, want)

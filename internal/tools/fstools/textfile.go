@@ -57,7 +57,8 @@ func byteSize(n int64) string {
 	value := float64(n)
 	for _, name := range []string{"KiB", "MiB", "GiB", "TiB"} {
 		value /= unit
-		if value < unit || name == "TiB" {
+		// (What would round to 1024 of a unit is one of the next.)
+		if value < unit-0.5 || name == "TiB" {
 			if value >= 100 || value == float64(int64(value)) {
 				return fmt.Sprintf("%.0f %s", value, name)
 			}

@@ -669,3 +669,16 @@ func TestAFileOnTheNetworkIsNotLookedAt(t *testing.T) {
 		}
 	}
 }
+
+// A size is written in the unit it rounds to, and one that is not known is
+// said to be so.
+func TestSize(t *testing.T) {
+	for n, want := range map[int64]string{
+		-1: "size not known", 0: "0 bytes", 1: "1 byte", 1023: "1023 bytes", 1024: "1 KiB", 1536: "1.5 KiB",
+		1048524: "1023.9 KiB", 1048525: "1 MiB", 1<<20 - 1: "1 MiB", 1 << 20: "1 MiB", 1<<30 - 1: "1 GiB", 1 << 30: "1 GiB",
+	} {
+		if got := size(n); got != want {
+			t.Errorf("size(%d) = %q, want %q", n, got, want)
+		}
+	}
+}

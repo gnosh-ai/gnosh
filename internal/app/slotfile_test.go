@@ -47,7 +47,7 @@ func TestSaveDue(t *testing.T) {
 			t.Errorf("%s: saveDue is slot %d, %d tokens, %v; want %v", c.name, slot, count, ok, c.want)
 		}
 	}
-	for n, want := range map[int64]string{44: "44 bytes", 166166156: "158 MB", 9442687180: "8.8 GB"} {
+	for n, want := range map[int64]string{44: "44 bytes", 166166156: "158 MB", 1<<30 - 1<<19 - 1: "1023 MB", 1<<30 - 1<<19: "1.0 GB", 1<<30 - 1: "1.0 GB", 9442687180: "8.8 GB"} {
 		if got := diskSize(n); got != want {
 			t.Errorf("diskSize(%d) = %q, want %q", n, got, want)
 		}

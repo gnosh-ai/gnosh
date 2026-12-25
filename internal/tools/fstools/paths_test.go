@@ -219,6 +219,8 @@ func TestByteSize(t *testing.T) {
 		0: "0 bytes", 1: "1 byte", 2: "2 bytes", 1023: "1023 bytes", 1024: "1 KiB", 1536: "1.5 KiB",
 		100000: "97.7 KiB", 1 << 20: "1 MiB", 5 << 20: "5 MiB", 40 << 20: "40 MiB", 1 << 30: "1 GiB",
 		3 << 29: "1.5 GiB", 150 << 20: "150 MiB", 1 << 40: "1 TiB", 5000 << 40: "5000 TiB",
+		// What rounds to 1024 of a unit is one of the next.
+		1048063: "1023 KiB", 1048064: "1.0 MiB", 1<<20 - 1: "1.0 MiB", 1<<30 - 1: "1.0 GiB", 1<<40 - 1: "1.0 TiB",
 	} {
 		if got := byteSize(n); got != want {
 			t.Errorf("byteSize(%d) = %q, want %q", n, got, want)

@@ -727,7 +727,7 @@ func reason(err error) string {
 // sizeText writes a byte count the way a person would say it.
 func sizeText(n int64) string {
 	switch {
-	case n >= 1<<20:
+	case float64(n) >= 1023.95*(1<<10): // (What would round to 1024.0 KiB is 1.0 MiB.)
 		return fmt.Sprintf("%.1f MiB", float64(n)/(1<<20))
 	case n >= 1<<10:
 		return fmt.Sprintf("%.1f KiB", float64(n)/(1<<10))

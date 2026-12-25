@@ -417,7 +417,7 @@ func ByteCount(n int64) string {
 	switch {
 	case n < 1024:
 		return fmt.Sprintf("%d bytes", n)
-	case n < 1024*1024:
+	case float64(n) < 1023.95*1024: // (What would round to 1024.0 KB is 1.0 MB.)
 		return fmt.Sprintf("%.1f KB", float64(n)/1024)
 	}
 	return fmt.Sprintf("%.1f MB", float64(n)/(1024*1024))

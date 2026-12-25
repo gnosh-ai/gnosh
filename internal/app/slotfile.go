@@ -213,7 +213,7 @@ func diskSize(n int64) string {
 	switch {
 	case n < 1<<20:
 		return strconv.FormatInt(n, 10) + " bytes"
-	case n < 1<<30:
+	case n < 1<<30-1<<19: // (What would round to 1024 MB is 1.0 GB.)
 		return strconv.FormatInt((n+1<<19)>>20, 10) + " MB"
 	}
 	return strconv.FormatFloat(float64(n)/(1<<30), 'f', 1, 64) + " GB"
