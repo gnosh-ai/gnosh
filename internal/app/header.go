@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,6 +14,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/core"
 	"github.com/gnosh-ai/gnosh/internal/prompt"
+	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
 
 // A conversation keeps its header, what its model reads first in every
@@ -24,15 +26,16 @@ import (
 // was sent with is kept beside its session file, a session opened again
 // sends that one, and what differs is told the model once, in a note on
 // the next request, after everything it has read: append, never rewrite
-// (spec/DECISIONS.md item 482). A server that can show one list of tools
-// and take calls from another (Model.ShowsTools) keeps the tools too, and
-// a tool added since is called all the same; with another server the
-// header is made new when the tools differ, since it changes anyway. A
-// summary, another model or another output style makes the header new: the
-// conversation is read again then whatever is kept. The file also keeps the
-// thinking levels learned of the model, so that a session opened again
-// does not ask its server again, nor fall back to on and off for its whole
-// life when the server is slow to say (steeredLevels).
+// (spec/DECISIONS.md items 482 and 510); and again when the note has left what
+// the model reads, with a todo popped or in a slide. A server that shows
+// one list of tools and takes calls from another (Model.ShowsTools) keeps the
+// tools whatever becomes of them. With any other they are kept while they are
+// the same to call, however they are described now; a tool more, or less,
+// makes the header new. So does a summary, another model or another output
+// style: the conversation is read again then whatever is kept. The file also
+// keeps the thinking levels learned of the model, so that a session opened
+// again does not ask its server again, nor fall back to on and off for its
+// whole life when the server is slow to say (steeredLevels).
 
 // keptHeader is the file: header.json in the session's own folder.
 type keptHeader struct {
@@ -43,8 +46,10 @@ type keptHeader struct {
 	// it: the system prompt in parts, and the tools the prompt shows.
 	System []string        `json:"system"`
 	Tools  []core.ToolSpec `json:"tools"`
-	// TellSystem and TellTools are what the model was last told holds
-	// now, in a note (HeaderNote), when Told is set; else the header's own.
+	// Notes are those that told the model since what holds now. gnosh 1.23
+	// to 1.27 kept what the last of them told instead, in TellSystem and
+	// TellTools, with Told set.
+	Notes      []headNote      `json:"notes,omitempty"`
 	Told       bool            `json:"told,omitempty"`
 	TellSystem []string        `json:"tellSystem,omitempty"`
 	TellTools  []core.ToolSpec `json:"tellTools,omitempty"`
@@ -53,9 +58,6 @@ type keptHeader struct {
 	Steered bool     `json:"steered,omitempty"`
 	Levels  []string `json:"levels,omitempty"`
 	Thinks  bool     `json:"thinks,omitempty"`
-	// Day is the last day the model was told, for a model whose chat
-	// template is told the day the session began (Model.PinDate).
-	Day string `json:"day,omitempty"`
 }
 
 // headState is the session's side of it.
@@ -77,23 +79,19 @@ type keptLevels struct {
 	thinks bool
 }
 
-// headFile is where a session keeps its header: header.json in the folder
-// beside its session file, where its checkpoints are.
-func (l *live) headFile() string {
-	if l.ts == nil {
-		return ""
-	}
-	return filepath.Join(strings.TrimSuffix(l.ts.Path(), ".jsonl"), "header.json")
+// headFile is where the session of a file keeps its header: header.json in
+// the folder beside it, where its checkpoints are.
+func headFile(session string) string {
+	return filepath.Join(strings.TrimSuffix(session, ".jsonl"), "header.json")
 }
 
 // readHead reads the session's kept header, if it has one, as the session
 // opens: before its models are made, which take its thinking levels.
 func (l *live) readHead() {
-	path := l.headFile()
-	if path == "" {
+	if l.ts == nil {
 		return
 	}
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(headFile(l.ts.Path()))
 	if err != nil {
 		return
 	}
@@ -101,22 +99,29 @@ func (l *live) readHead() {
 	if json.Unmarshal(data, &k) != nil {
 		return
 	}
+	if k.Told {
+		change, n := headTextOf(l.texts, k.System, k.Tools).change(headTextOf(l.texts, k.TellSystem, k.TellTools))
+		n.Text, _, _ = strings.Cut(l.texts.HeaderNote(change), "\n")
+		k.Notes, k.Told, k.TellSystem, k.TellTools = append(k.Notes, n), false, nil, nil
+	}
 	l.head.mu.Lock()
 	l.head.kept = &k
 	l.head.mu.Unlock()
 }
 
-// writeHead keeps k as the session's header file. A failure costs only the
-// next session's cache, and is not told.
+// writeHead keeps k as the session's header file.
 func (l *live) writeHead(k *keptHeader) {
-	path := l.headFile()
-	if path == "" || k == nil {
+	if l.ts == nil || k == nil {
 		return
 	}
-	data, err := json.Marshal(k)
-	if err != nil {
-		return
+	if data, err := json.Marshal(k); err == nil {
+		putHead(headFile(l.ts.Path()), data)
 	}
+}
+
+// putHead writes a header file. A failure costs only the next session's
+// cache, and is not told.
+func putHead(path string, data []byte) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return
 	}
@@ -124,6 +129,20 @@ func (l *live) writeHead(k *keptHeader) {
 	if os.WriteFile(tmp, data, 0o600) == nil {
 		_ = os.Rename(tmp, path)
 	}
+}
+
+// branchOf copies the conversation of a session into a new one, and the
+// header it keeps with it: the server has the copy's beginning as it has the
+// original's.
+func branchOf(store *transcript.Store, ts *transcript.Session) (*transcript.Session, error) {
+	copied, err := store.Branch(ts, "")
+	if err != nil {
+		return nil, err
+	}
+	if data, err := os.ReadFile(headFile(ts.Path())); err == nil {
+		putHead(headFile(copied.Path()), data)
+	}
+	return copied, nil
 }
 
 // headLevels returns the thinking levels the session's file keeps for a
@@ -157,33 +176,46 @@ func (l *live) keepHead() {
 		return
 	}
 	m := l.agent.Model()
-	cur, tools := l.systemNow(), l.agent.Specs()
 	l.head.mu.Lock()
 	defer l.head.mu.Unlock()
 	k := l.head.kept
 	if k == nil || !sameModel(k, m) || len(k.System) == 0 {
-		k = l.freshHead(m, cur, tools, k)
-		l.writeHead(k)
+		l.writeHead(l.freshHead(m, k))
 		return
 	}
 	l.levelsInto(k, m)
-	sameSystem, sameTools := slices.Equal(k.System, cur), agent.SameTools(k.Tools, tools)
-	switch {
-	case sameSystem && sameTools:
-	case !sameTools && !m.ShowsTools:
-		// The server shows the tools the session has: the header changes
-		// with them, and is made new now.
-		k.System, k.Tools, k.Told, k.TellSystem, k.TellTools = slices.Clone(cur), slices.Clone(tools), false, nil, nil
-	default:
-		if !sameSystem {
-			l.agent.SetSystem(k.System)
-		}
-		if !sameTools {
-			l.agent.ShowTools(k.Tools, true)
-		}
-		l.head.frozen = true
-	}
+	l.agent.SetSystem(k.System)
+	l.agent.ShowTools(k.Tools, true)
+	l.head.frozen = true
 	l.writeHead(k)
+}
+
+// settleHead returns the header for the next request, and whether it was
+// made new for it: for another model, or for tools that are no longer the
+// same to call where the server takes calls only of those it shows. That is
+// seen before a request and not as the session opens, since MCP servers
+// connect in between. Called with l.head.mu held.
+func (l *live) settleHead(m agent.Model) (k *keptHeader, anew bool) {
+	k = l.head.kept
+	if k != nil && sameModel(k, m) {
+		tools := l.agent.Specs()
+		if l.head.frozen && (m.ShowsTools || agent.SameCalls(k.Tools, tools)) || k.is(l.systemNow(), tools) {
+			return k, false
+		}
+	}
+	return l.freshHead(m, k), true
+}
+
+// headForReading settles the header for the reading of the conversation that
+// a session does by itself (reread.go), which no BeforeRequest moment stands
+// before: under another header than the next prompt's it is for nothing.
+func (l *live) headForReading() {
+	m := l.agent.Model()
+	l.head.mu.Lock()
+	defer l.head.mu.Unlock()
+	if k, anew := l.settleHead(m); anew {
+		l.writeHead(k)
+	}
 }
 
 // sameModel reports whether k was sent to m.
@@ -191,21 +223,28 @@ func sameModel(k *keptHeader, m agent.Model) bool {
 	return m.Provider != nil && k.Provider == m.Provider.Name() && k.Model == m.Info.ID
 }
 
-// freshHead makes the session's own header the kept one: the agent sends
-// it, and the model has been told nothing besides. The day already told
-// stays (a summary leaves the date note where it was). Called with
-// l.head.mu held.
-func (l *live) freshHead(m agent.Model, system []string, tools []core.ToolSpec, old *keptHeader) *keptHeader {
-	k := &keptHeader{System: slices.Clone(system), Tools: slices.Clone(tools)}
+// is reports whether k is this system prompt and these tools.
+func (k *keptHeader) is(system []string, tools []core.ToolSpec) bool {
+	return slices.Equal(k.System, system) && agent.SameTools(k.Tools, tools)
+}
+
+// freshHead makes the session's own header the kept one, and the agent sends
+// it. The notes stay with the conversation, and the thinking levels with the
+// model. Called with l.head.mu held.
+func (l *live) freshHead(m agent.Model, old *keptHeader) *keptHeader {
+	k := &keptHeader{System: slices.Clone(l.systemNow()), Tools: l.agent.Specs()}
 	if m.Provider != nil {
 		k.Provider, k.Model = m.Provider.Name(), m.Info.ID
 	}
-	if old != nil && sameModel(old, m) {
-		k.Day = old.Day
+	if old != nil {
+		k.Notes = old.Notes
+		if sameModel(old, m) {
+			k.Steered, k.Levels, k.Thinks = old.Steered, old.Levels, old.Thinks
+		}
 	}
 	l.levelsInto(k, m)
-	if l.head.frozen && l.agent != nil {
-		l.agent.SetSystem(system)
+	if l.head.frozen {
+		l.agent.SetSystem(k.System)
 		l.agent.ShowTools(nil, false)
 	}
 	l.head.frozen = false
@@ -234,65 +273,41 @@ func (l *live) headAfresh() {
 	m := l.agent.Model()
 	l.head.mu.Lock()
 	defer l.head.mu.Unlock()
-	l.writeHead(l.freshHead(m, l.systemNow(), l.agent.Specs(), l.head.kept))
+	l.writeHead(l.freshHead(m, l.head.kept))
 }
 
-// headLines is a BeforeRequest moment. A session whose conversation keeps
-// an older header tells the model, once, what holds now where the
-// session's own differs from what it was last told; a model whose date is
-// pinned is told the date when the day turns; and the file keeps what the
-// request will send. Another model than the header's makes it new.
+// headLines is a BeforeRequest moment. It tells the model what holds now
+// where it reads something else (news), and a model whose date is pinned what
+// day it is once the day has turned, each again when the conversation no
+// longer holds it; and the file keeps what the request will send.
 func (l *live) headLines(ctx context.Context, info agent.RequestInfo) ([]agent.Part, error) {
 	if l.agent == nil {
 		return nil, nil
 	}
 	m := l.agent.Model()
-	cur, tools := l.systemNow(), l.agent.Specs()
 	l.head.mu.Lock()
 	defer l.head.mu.Unlock()
-	k := l.head.kept
-	changed := false
-	switch {
-	case k == nil || !sameModel(k, m):
-		// A new model reads the conversation whole anyway.
-		k, changed = l.freshHead(m, cur, tools, k), true
-	case l.head.frozen && !m.ShowsTools && !agent.SameTools(k.Tools, tools):
-		// The tools changed under a server that shows the session's own:
-		// the header changes anyway, so all of it is made new.
-		k, changed = l.freshHead(m, cur, tools, k), true
-	case !l.head.frozen:
-		// The session's own header is sent: kept as it is now.
-		if !slices.Equal(k.System, cur) || !agent.SameTools(k.Tools, tools) {
-			k.System, k.Tools, k.Told, k.TellSystem, k.TellTools = slices.Clone(cur), slices.Clone(tools), false, nil, nil
-			changed = true
+	k, changed := l.settleHead(m)
+	talk := sync.OnceValue(func() (texts []string) {
+		view, _ := l.log.View(ctx)
+		for _, msg := range view.Messages {
+			for _, b := range msg.Blocks {
+				texts = append(texts, b.Text)
+			}
 		}
-	}
+		return texts
+	})
 	var parts []agent.Part
-	if l.head.frozen {
-		toldSystem, toldTools := k.System, k.Tools
-		if k.Told {
-			toldSystem, toldTools = k.TellSystem, k.TellTools
-		}
-		if !m.ShowsTools {
-			toldTools = tools // the header shows them as they are
-		}
-		if note := l.texts.HeaderNote(headerChange(toldSystem, cur, toldTools, tools)); note != "" {
+	if system, tools := l.systemNow(), l.agent.Specs(); len(k.Notes) > 0 || !k.is(system, tools) {
+		if note := k.news(l.texts, headTextOf(l.texts, system, tools), talk()); note != "" {
 			parts = append(parts, agent.Part{Source: "header", Text: note})
-			k.Told, k.TellSystem, k.TellTools = true, slices.Clone(cur), slices.Clone(tools)
 			changed = true
 		}
 	}
 	if m.PinDate {
 		today := l.p.now().Local().Format(time.DateOnly)
-		last := k.Day
-		if last == "" {
-			last = l.sessionDay()
-		}
-		if today != last {
-			parts = append(parts, agent.Part{Source: "day", Text: l.texts.DayNote(today)})
-		}
-		if k.Day != today {
-			k.Day, changed = today, true
+		if note := l.texts.DayNote(today); today != l.sessionDay() && !slices.Contains(talk(), note) {
+			parts = append(parts, agent.Part{Source: "day", Text: note})
 		}
 	}
 	if !k.Steered && m.Provider != nil {
@@ -307,58 +322,128 @@ func (l *live) headLines(ctx context.Context, info agent.RequestInfo) ([]agent.P
 	return parts, nil
 }
 
-// headerChange is what holds now where the session's own system prompt
-// and tools differ from those the model was last told: the paragraphs that
-// are new or changed and the first words of those gone, the tools new,
-// changed and taken away.
-func headerChange(toldSystem, system []string, toldTools, tools []core.ToolSpec) prompt.HeaderChange {
-	var c prompt.HeaderChange
-	before, now := paragraphs(toldSystem), paragraphs(system)
-	for _, p := range now {
-		if !slices.Contains(before, p) {
-			c.Instructions = append(c.Instructions, p)
-		}
-	}
-	for _, p := range before {
-		if !slices.Contains(now, p) {
-			c.Gone = append(c.Gone, leadWords(p, 12))
-		}
-	}
-	old := map[string]core.ToolSpec{}
-	for _, t := range toldTools {
-		old[t.Name] = t
-	}
-	have := map[string]bool{}
-	for _, t := range tools {
-		have[t.Name] = true
-		was, ok := old[t.Name]
-		switch {
-		case !ok:
-			c.Tools = append(c.Tools, toolJSON(t))
-		case !agent.SameTools([]core.ToolSpec{was}, []core.ToolSpec{t}):
-			c.Changed = append(c.Changed, toolJSON(t))
-		}
-	}
-	for _, t := range toldTools {
-		if !have[t.Name] {
-			c.Removed = append(c.Removed, t.Name)
-		}
-	}
-	return c
+// headText is a system prompt and tools as a model reads them: the passages of
+// the one that can be told by themselves (prompt.Passages), and the others as
+// JSON, by name.
+type headText struct {
+	passages []string
+	tools    map[string]string
 }
 
-// paragraphs splits a system prompt into its paragraphs, trimmed, the
-// empty ones left out.
-func paragraphs(parts []string) []string {
-	var out []string
-	for _, part := range parts {
-		for _, p := range strings.Split(part, "\n\n") {
-			if p = strings.TrimSpace(p); p != "" {
-				out = append(out, p)
-			}
+func headTextOf(texts *prompt.Set, system []string, tools []core.ToolSpec) headText {
+	t := headText{texts.Passages(system), map[string]string{}}
+	for _, s := range tools {
+		t.tools[s.Name] = toolJSON(s)
+	}
+	return t
+}
+
+// goneWords is how many of its first words name a passage that is gone.
+const goneWords = 12
+
+// headNote is a note that told the model what holds now: its words (the first
+// line of them, which all have, for what gnosh 1.23 to 1.27 told), and what
+// they said of the passages of the system prompt, those gone by their first
+// words, and of the tools, "" for one taken away.
+type headNote struct {
+	Text  string            `json:"text"`
+	New   []string          `json:"new,omitempty"`
+	Gone  []string          `json:"gone,omitempty"`
+	Tools map[string]string `json:"tools,omitempty"`
+}
+
+// after is what a model reads that reads t and then n: a passage gives way to
+// one of n's that begins as it does, and to its first words among those gone.
+func (t headText) after(n headNote) headText {
+	kept := slices.DeleteFunc(slices.Clone(t.passages), func(p string) bool {
+		return beginAs(n.New, p) || slices.Contains(n.Gone, leadWords(p, goneWords))
+	})
+	tools := maps.Clone(t.tools)
+	maps.Copy(tools, n.Tools)
+	maps.DeleteFunc(tools, func(_, tool string) bool { return tool == "" })
+	return headText{append(kept, n.New...), tools}
+}
+
+// change is what a note has to say for a model that reads t to know now, and
+// that note but for its words. Passages that begin alike are told together,
+// since each of them takes the place of the others (after).
+func (t headText) change(now headText) (prompt.HeaderChange, headNote) {
+	n := headNote{Tools: map[string]string{}}
+	gone := without(t.passages, now.passages)
+	differ := append(without(now.passages, t.passages), gone...)
+	for _, p := range now.passages {
+		if beginAs(differ, p) {
+			n.New = append(n.New, p)
 		}
 	}
-	return out
+	for _, p := range gone {
+		if !beginAs(n.New, p) {
+			n.Gone = append(n.Gone, leadWords(p, goneWords))
+		}
+	}
+	c := prompt.HeaderChange{Instructions: n.New, Gone: n.Gone}
+	for _, name := range slices.Sorted(maps.Keys(now.tools)) {
+		tool := now.tools[name]
+		was, had := t.tools[name]
+		switch {
+		case !had:
+			c.Tools = append(c.Tools, tool)
+		case was != tool:
+			c.Changed = append(c.Changed, tool)
+		default:
+			continue
+		}
+		n.Tools[name] = tool
+	}
+	for _, name := range slices.Sorted(maps.Keys(t.tools)) {
+		if _, has := now.tools[name]; !has {
+			c.Removed = append(c.Removed, name)
+			n.Tools[name] = ""
+		}
+	}
+	return c, n
+}
+
+// without is list less those.
+func without(list, those []string) []string {
+	return slices.DeleteFunc(slices.Clone(list), func(s string) bool { return slices.Contains(those, s) })
+}
+
+// beginAs reports whether one of passages begins with the words that would
+// name p among those gone: it is p, as it was or changed.
+func beginAs(passages []string, p string) bool {
+	lead := strings.Fields(p)
+	lead = lead[:min(len(lead), goneWords)]
+	return slices.ContainsFunc(passages, func(q string) bool {
+		words := strings.Fields(q)
+		return len(words) >= len(lead) && slices.Equal(words[:len(lead)], lead)
+	})
+}
+
+// news is the note to give the model before a request, or "": what holds now
+// where the model reads something else, in the header or in a note since. A
+// note counts where it stands among the texts of the conversation: a todo
+// popped, a slide or a rewind may take it away, and a rewind bring it back.
+func (k *keptHeader) news(texts *prompt.Set, now headText, talk []string) string {
+	reads, told := headTextOf(texts, k.System, k.Tools), map[string]headNote{}
+	for _, n := range k.Notes {
+		told[n.Text] = n
+	}
+	for _, text := range talk {
+		n, ok := told[text]
+		if !ok {
+			line, _, _ := strings.Cut(text, "\n")
+			n, ok = told[line]
+		}
+		if ok {
+			reads = reads.after(n)
+		}
+	}
+	change, n := reads.change(now)
+	if n.Text = texts.HeaderNote(change); n.Text != "" {
+		k.Notes = append(slices.DeleteFunc(k.Notes, func(o headNote) bool { return o.Text == n.Text }), n)
+	}
+	return n.Text
 }
 
 // leadWords is the first n words of s, with "…" when there were more.

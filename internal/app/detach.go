@@ -295,7 +295,7 @@ const (
 // copySession copies the conversation into a new session, named after
 // this one with what the copy is for, and returns its id and its file.
 func (l *live) copySession(what string) (id, path string, err error) {
-	copied, err := l.store.Branch(l.ts, "")
+	copied, err := branchOf(l.store, l.ts)
 	if err != nil {
 		return "", "", err
 	}

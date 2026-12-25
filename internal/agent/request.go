@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -312,10 +313,18 @@ func (a *Agent) assemble(su setup, msgs []core.Message) *core.Request {
 		Thinking:    m.mainThinking(),
 		Extra:       maps.Clone(m.Extra),
 	}
-	if su.showing && m.ShowsTools && !SameTools(su.shown, su.specs) {
-		// The prompt keeps the tools it began with; the server lets the
-		// model call the session's own (ShowTools).
-		req.PromptTools = append([]core.ToolSpec{}, su.shown...)
+	if su.showing && !SameTools(su.shown, su.specs) {
+		// The prompt keeps the tools it began with (ShowTools): beside the
+		// session's own where the server lets the model call those, and else
+		// in their place, if they are the same to call. (Asked of the model
+		// the request goes to, which may stand in for another.)
+		shown := append([]core.ToolSpec{}, su.shown...)
+		switch {
+		case m.ShowsTools:
+			req.PromptTools = shown
+		case SameCalls(shown, su.specs):
+			req.Tools = shown
+		}
 	}
 	a.dated(req, m)
 	a.mu.Lock()
@@ -371,14 +380,68 @@ func SameTools(x, y []core.ToolSpec) bool {
 	})
 }
 
+// SameCalls reports whether two lists hold the same tools to call, in any
+// order: the same names, each taking the same arguments, whatever is said of
+// them.
+func SameCalls(x, y []core.ToolSpec) bool {
+	return len(x) == len(y) && !slices.ContainsFunc(x, func(s core.ToolSpec) bool {
+		return !slices.ContainsFunc(y, func(t core.ToolSpec) bool {
+			return s.Name == t.Name && sameArguments(s.InputSchema, t.InputSchema)
+		})
+	})
+}
+
+// sameArguments reports whether two JSON schemas ask for the same arguments,
+// whatever their descriptions say.
+func sameArguments(x, y json.RawMessage) bool {
+	if sameJSON(x, y) {
+		return true
+	}
+	vx, errx := schemaOf(x)
+	vy, erry := schemaOf(y)
+	return errx == nil && erry == nil && reflect.DeepEqual(undescribed(vx), undescribed(vy))
+}
+
+// schemaOf reads a JSON schema, its numbers as they are written.
+func schemaOf(text json.RawMessage) (v any, err error) {
+	d := json.NewDecoder(bytes.NewReader(text))
+	d.UseNumber()
+	err = d.Decode(&v)
+	return v, err
+}
+
+// undescribed is a JSON schema without its descriptions. An argument named
+// description is a schema where the arguments are listed, not a text, and
+// stays; so do the values an argument may have, whatever they hold.
+func undescribed(v any) any {
+	switch v := v.(type) {
+	case map[string]any:
+		if _, text := v["description"].(string); text {
+			delete(v, "description")
+		}
+		for k := range v {
+			if k != "enum" && k != "const" {
+				v[k] = undescribed(v[k])
+			}
+		}
+	case []any:
+		for i := range v {
+			v[i] = undescribed(v[i])
+		}
+	}
+	return v
+}
+
 // sameJSON reports whether two JSON texts are the same once their spaces
-// are left out, as a request carries them.
+// are left out, as a request carries them, and once <, > and & are written
+// one way: a schema that was kept in a file has them escaped.
 func sameJSON(x, y json.RawMessage) bool {
 	if bytes.Equal(x, y) {
 		return true
 	}
-	var bx, by bytes.Buffer
-	return json.Compact(&bx, x) == nil && json.Compact(&by, y) == nil && bytes.Equal(bx.Bytes(), by.Bytes())
+	bx, errx := json.Marshal(x)
+	by, erry := json.Marshal(y)
+	return errx == nil && erry == nil && bytes.Equal(bx, by)
 }
 
 // The fields of a llama.cpp request that a server which moves what a slide

@@ -959,8 +959,9 @@ func (a *Agent) Specs() []core.ToolSpec {
 // ShowTools keeps the tools the prompt shows at specs from the next
 // request on, whatever tools the session has to call: a conversation whose
 // prompt began with them keeps that prompt, and its server's cache, when a
-// newer gnosh has others (spec/DECISIONS.md item 482). It holds only for a
-// model whose server takes it (Model.ShowsTools); show false lets the
+// newer gnosh has others (spec/DECISIONS.md items 482 and 510). A server
+// that takes calls only of the tools it shows (not Model.ShowsTools) is sent
+// them while they are the same to call (SameCalls). show false lets the
 // prompt show the session's own tools again.
 func (a *Agent) ShowTools(specs []core.ToolSpec, show bool) {
 	a.mu.Lock()

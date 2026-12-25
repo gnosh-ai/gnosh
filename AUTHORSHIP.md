@@ -2297,6 +2297,21 @@ once another Claude had taken a first version apart; that loading one asks
 nobody, and that safe mode keeps them; the mend of a skill answered with "as
 above" after a pop had taken it out.
 
+On 25 December 2026, of the chat on his machine at home that he had just
+updated to 1.27.0:
+
+> also updating made it slow to respond to prompt again. why is that? i thought we fixed it
+
+Set: a conversation keeps its tools with any model server, as long as they are
+the same to call (`spec/DECISIONS.md` item 510). His: the report, and the rule
+it holds gnosh to, that what changes be appended as a new message. Claude's
+own: that the fix before it had needed a patched server, seen by opening one
+chat in both releases; that a tool described in other words is told of in the
+note, and that one more or less still makes the header new on a stock server;
+that the note is told again once it has left the conversation. The reviews of
+two other Claudes narrowed the rule, found most of the faults mended beside it,
+and had the bookkeeping of the notes built anew.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

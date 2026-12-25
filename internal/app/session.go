@@ -963,7 +963,7 @@ func (l *live) openTranscript(ctx context.Context) error {
 	}
 	l.source = "resume"
 	if inv.ForkSession && !foreign {
-		copied, err := l.store.Branch(ts, "")
+		copied, err := branchOf(l.store, ts)
 		ts.Close()
 		if err != nil {
 			return fmt.Errorf("the session could not be copied: %w", err)

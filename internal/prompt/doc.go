@@ -381,9 +381,9 @@
 //     way, and that it is news.
 //   - header-note (HeaderNote) tells a model whose conversation keeps the
 //     header it began with what holds now where gnosh's system prompt and
-//     tools differ from what it was last told: the paragraphs new or
-//     changed, the first words of those gone, the tools new, changed and
-//     taken away (spec/DECISIONS.md item 482). day-note (DayNote) says
+//     tools differ from what it reads: the passages new or changed, the
+//     first words of those gone, the tools new, changed and taken away
+//     (spec/DECISIONS.md items 482 and 510). day-note (DayNote) says
 //     today's date, to a model whose chat template is told the day its
 //     session began.
 //   - monitor-lines (MonitorLines) passes on what a command that Monitor

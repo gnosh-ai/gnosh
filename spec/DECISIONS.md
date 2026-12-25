@@ -11846,7 +11846,8 @@ or kept with the reason said (27).
       paragraphs of the system prompt that are new or changed, the first
       words of those gone, the tools new and changed as JSON, the names of
       those taken away. What it told is kept, so that a later gnosh tells
-      only what differs from that.
+      only what differs from that. (Since item 510 it is told again when the
+      conversation has lost it, and in items or whole parts.)
     - *New tools are called by their own names.* A llama.cpp server builds
       the grammar every reply must follow from the one list of tools it
       also prints in the prompt, so a tool told of in a message could not be
@@ -11856,7 +11857,8 @@ or kept with the reason said (27).
       true`. The provider sends it only to a server that says so
       (core.ServerTraits). A server that cannot gets a new header when the
       tools differ, since its prompt changes anyway; the system prompt is
-      kept with any server.
+      kept with any server. (Since item 510 it gets one only when the tools
+      are no longer the same to call.)
     - *The header is made new* after a summary, which spends the cache
       anyway, with another model, and with another output style, which a
       person chooses.
@@ -13673,3 +13675,83 @@ or kept with the reason said (27).
     TestOwnSkillsStacked, TestSkillReadAgainAfterAPop, and what the older
     tests of skills, of the permission modes and of the prompt gained. Each of
     the fifteen safeguards was taken out, and a test failed.
+510. **A conversation keeps its tools with any model server, as long as they
+    are the same to call, and the note on what changed stays with it.** Jae,
+    25 December 2026, of the chat on a machine at home that had gone to
+    1.27.0: "updating made it slow to respond to prompt again. why is that? i
+    thought we fixed it". It was mended (item 482) for a server patched to
+    show one list of tools and take calls from another. With any other, a tool
+    described in other words made the whole header new, the system prompt too.
+    1.27.0 was the first release since to change such words (Read's, Grep's,
+    Skill's), and each chat on a stock server was read again from its first
+    token, minutes for a long one.
+    - *What is said of a tool is told like everything else.* While the session
+      has the tools the conversation began with, each taking the arguments it
+      took (agent.SameCalls: a schema's descriptions do not count), a stock
+      server is sent those, and the note says how they are described now.
+    - *A tool more, a tool less or other arguments still make the header new
+      there.* A stock server takes calls of what it is sent and of nothing
+      else, and a tool that is gone must be able to go: a hosted model's server
+      may refuse the whole request for it. After such an update a stock server
+      reads the conversation again, once; a patched one does not.
+    - *The header is judged before a request, not as the session opens.* MCP
+      servers connect in between, so a chat that has them lost its header on a
+      stock server at every update. The reading a session does by itself
+      (reread.go) judges it first too, and a model that stands in for another
+      is sent the tools as its own server takes them.
+    - *What is told goes by what the model reads.* A pop, a slide or a rewind
+      takes a note out of the conversation, and the model went on by the old
+      words alone, on every server, since 482; and a tool taken away and back
+      was left at "can no longer be called". header.json keeps what each note
+      said now. Before a request the header is read as the model reads it, then
+      each note the conversation holds, in its order, and what holds now and is
+      not in that is told. The day (day-note) is told again in the same way.
+      (Of the notes of 1.23 to 1.27 the file has what they told and not their
+      words: it counts as told while the conversation holds one of them.)
+    - *gnosh's own lists are told an item at a time, and what a person wrote
+      whole* (prompt.Passages): "- Commit to main." does not say that it stands
+      under "Never do any of these:". A note names what it changes by its first
+      twelve words, so passages that begin alike are told together: one by one,
+      each would take the other away, at every request.
+    - *A copy keeps the header:* /branch, /fork and --fork-session.
+    - Told as changed at every opening, though they were not: an MCP server's
+      tools with a <, a > or an & in their schema, and a prompt of the person's
+      that is not UTF-8.
+    - *What it costs.* A note told in a todo leaves with it, so a plan is told
+      at each todo, until the header is made new. An MCP server that describes
+      its tools otherwise at every connect adds a note at every opening. The one
+      request that a slide makes room for goes without the note it took.
+
+    Weighed against: keeping the header for as long as it can call all there is,
+    a tool taken away staying in the list (built first; a review showed that a
+    tool the server refuses could not be got rid of, and that what a server
+    taken out says of its tools stayed in every request); putting a new tool
+    off until the conversation is read whole for another reason (a chat that
+    slides may never be); one tool that calls the others by name (Jae had said
+    no to it, in 482); leaving it to the server's patch (still the only cure
+    for a new tool, but a stock llama.cpp is what most have).
+    As before: in the process a chat began in, its header follows its tools;
+    and a prompt typed before the MCP servers have connected goes without
+    theirs, for which a stock server gets a new header, and another once they
+    have.
+    Measured with the released programs and a scripted llama.cpp server, one
+    chat with a skill in it, begun in 1.26.0: opened again in 1.27.0, its
+    tools and system prompt were others; in this build both are the same,
+    and so is all that follows, up to a note of about 2,000 tokens. Without a
+    skill, 1.27.0's Skill is a new tool, and the header is made new. The look
+    at the conversation takes 2 milliseconds in one of 150,000 tokens. After
+    17,000 random steps (another build, a pop, a slide, a rewind, a new header,
+    opened again), one who read the header and the notes knew what holds, and
+    nothing else. A chat that the released 1.27.0 had told is not told again.
+    Tests: TestHeaderKeepsTheTools (five changes, each on both kinds of
+    server), TestHeaderKeepsTheToolsOfMCPServers,
+    TestHeaderAndAnMCPServerAddedSince, TestTheLastNoteHoldsNow,
+    TestHeaderWithAFallbackModel, TestWhatIsToldGoesByWhatTheModelReads,
+    TestHeaderNoteToldAgainAfterARewind, TestHeaderNoteToldAgainAfterAPop,
+    TestANoteTakenBackLeavesTheOlderOne,
+    TestPassagesThatBeginAlikeAreToldTogether, TestTheHeaderFileOfAnOlderGnosh,
+    TestAPromptThatIsNotUTF8IsNotToldAgain, TestCopiesKeepTheHeader,
+    TestTheReadingHasTheHeaderOfTheNextRequest,
+    TestAnotherModelGetsTheHeaderOfNow, TestTheDayIsToldOnce, TestPassages,
+    TestSameCalls. Forty-eight guards were taken out one at a time, and each
+    was caught by a test that failed.

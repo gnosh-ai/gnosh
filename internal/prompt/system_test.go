@@ -235,6 +235,34 @@ func TestMarkers(t *testing.T) {
 	}
 }
 
+// gnosh's own lists can be told an item at a time, in the words of this
+// version or of another, and nothing that a person may have written can.
+func TestPassages(t *testing.T) {
+	const mine = "Never do any of these:\n\n- Force-push.\n- Delete a branch."
+	s := Builtin()
+	system := s.System(SystemInput{Tools: toolSpecs("gnovm_run"), Append: mine})
+	system[0] = strings.Replace(system[0], "\n- **Act.** ", "\n- **Act always.** ", 1)
+	got := s.Passages(system)
+	items := strings.Count("\n"+strings.Join(system[:2], "\n"), "\n- ")
+	if len(got) != 1+1+items+1 || got[len(got)-1] != mine {
+		t.Errorf("%d passages, want what the core and the part about mem begin with, their %d items and the person's part:\n%q", len(got), items, got)
+	}
+	if !slices.ContainsFunc(got, func(p string) bool { return strings.HasPrefix(p, "- **Act always.** ") && !strings.Contains(p, "\n") }) {
+		t.Errorf("the item of another version is no passage: %q", got)
+	}
+	// With a text of the person's in the place of gnosh's, none is split.
+	dir := t.TempDir()
+	write(t, dir, "core.md", s.fill(textCore, nil)+"\n\n"+mine)
+	theirs, _, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	system = theirs.System(SystemInput{Tools: toolSpecs("gnovm_run")})
+	if got := theirs.Passages(system); !slices.Equal(got, system) {
+		t.Errorf("%d passages with a core of the person's own, want its %d parts", len(got), len(system))
+	}
+}
+
 // An output style stands right after the core, and changes nothing else.
 // gnosh's own keep the core whole; a style without the coding instructions
 // puts its role in place of the core's first line and keeps the rest; the

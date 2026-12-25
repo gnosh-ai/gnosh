@@ -1195,9 +1195,9 @@ func (s *Set) MemoryStopped(what, why string) string {
 // the conversation began, for HeaderNote: each part already written out,
 // empty when there is nothing of its kind.
 type HeaderChange struct {
-	// Instructions are the paragraphs of the system prompt that are new or
-	// changed, as they are now, and Gone the first words of those that no
-	// longer hold.
+	// Instructions are the passages of the system prompt (Passages) that
+	// are new or changed, as they are now, and Gone the first words of those
+	// that no longer hold.
 	Instructions, Gone []string
 	// Tools are the new tools and Changed the changed ones, each as JSON
 	// with its name, description and parameters; Removed names the tools

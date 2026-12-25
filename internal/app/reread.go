@@ -479,6 +479,7 @@ func (l *live) rereadNow(ctx context.Context, a *agent.Agent, lr core.LoadReport
 	}()
 	began := l.p.now()
 	l.flog.logf("reread", "the model server does not hold this conversation: reading it to the server (about %s tokens)", kTokens(used))
+	l.headForReading()
 	res, err := a.Side(rctx, agent.SideRequest{
 		Purpose: "reread", Session: true, Yield: true, Prompt: l.texts.Reread(), MaxTokens: 1, Timeout: rereadMost,
 	})

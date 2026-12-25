@@ -133,7 +133,9 @@ func (s *Set) BuiltinStyles() []Style {
 func (s *Set) System(in SystemInput) []string {
 	var parts []string
 	add := func(part string) {
-		if part = strings.TrimSpace(part); part != "" {
+		// (What is not UTF-8 would not come back as it was from the file that
+		// keeps a conversation's header.)
+		if part = strings.TrimSpace(strings.ToValidUTF8(part, "\uFFFD")); part != "" {
 			parts = append(parts, part)
 		}
 	}
@@ -186,6 +188,40 @@ func (s *Set) System(in SystemInput) []string {
 // project and machine, and on every day.
 func (s *Set) Core() string {
 	return s.fill(textCore, nil) + "\n" + s.fill(textSecurity, nil)
+}
+
+// Passages splits a system prompt (System) into what can be told by itself
+// (HeaderNote). The core and the part about mem are lists of gnosh's own, and
+// each item of theirs stands alone. Any other part stays whole, for a line of
+// the person's may hang on another: "- Commit to main." does not say that it
+// stands under "Never do any of these:". So does each part once the person has
+// replaced one of the two.
+func (s *Set) Passages(system []string) []string {
+	firstLine := func(text string) string {
+		line, _, _ := strings.Cut(text, "\n")
+		return line
+	}
+	lists := map[string]bool{}
+	for _, name := range []string{textCore, textCoreAnyRole, textSecurity, textMemory, textMemoryFull} {
+		if s.texts[name].replaced {
+			return system
+		}
+		lists[firstLine(s.fill(name, nil))] = true
+	}
+	var out []string
+	for _, part := range system {
+		if !lists[firstLine(part)] {
+			out = append(out, part)
+			continue
+		}
+		for i, item := range strings.Split(part, "\n- ") {
+			if item = strings.TrimSpace(item); i > 0 {
+				item = "- " + item
+			}
+			out = append(out, item)
+		}
+	}
+	return out
 }
 
 // hasTool reports whether a tool called name is among tools.

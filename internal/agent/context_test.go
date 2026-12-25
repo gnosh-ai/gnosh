@@ -1505,3 +1505,58 @@ func TestReopenedSessionKeepsTheCount(t *testing.T) {
 		t.Error("with no estimate kept, no room was asked for: the test does not reach what it guards against")
 	}
 }
+
+// Whether a conversation can keep the tools its prompt began with where its
+// server takes calls of those alone: they must be the ones there are now, each
+// with the arguments it takes, whatever is said of either.
+func TestSameCalls(t *testing.T) {
+	tool := func(name, desc, schema string) core.ToolSpec {
+		return core.ToolSpec{Name: name, Description: desc, InputSchema: json.RawMessage(schema)}
+	}
+	const read = `{"type":"object","description":"What to read.","properties":{"path":{"type":"string","description":"A file."},"parts":{"type":"array","items":{"type":"object","properties":{"kind":{"enum":["text","code"],"description":"Which."},"as":{"const":{"description":"plain"}}}}},"lines":{"anyOf":[{"type":"integer","maximum":9007199254740993,"description":"How many."},{"type":"null"}]}},"required":["path"]}`
+	began := []core.ToolSpec{tool("Read", "Reads.", read), tool("Bash", "Runs.", `{"type":"object","properties":{"command":{"type":"string"}}}`), tool("Odd", "Odd.", `not JSON`)}
+	change := func(from, to string) []core.ToolSpec {
+		if strings.Count(read, from) != 1 {
+			t.Fatalf("%q is in the schema %d times", from, strings.Count(read, from))
+		}
+		return []core.ToolSpec{tool("Read", "Reads.", strings.Replace(read, from, to, 1)), began[1], began[2]}
+	}
+	for _, c := range []struct {
+		name string
+		now  []core.ToolSpec
+		want bool
+	}{
+		{"the same", began, true},
+		{"in another order", []core.ToolSpec{began[1], began[2], began[0]}, true},
+		{"none", nil, false},
+		{"one taken away", began[1:], false},
+		{"one described anew", []core.ToolSpec{tool("Read", "Reads a file.", read), began[1], began[2]}, true},
+		{"spaces", change(`"type":"array"`, `"type": "array"`), true},
+		{"the arguments described anew", change("What to read.", "What it reads."), true},
+		{"an argument described anew", change("A file.", "A file's path."), true},
+		{"an argument no longer described", change(`,"description":"A file."`, ""), true},
+		{"an argument within an argument described anew", change("Which.", "Which kind."), true},
+		{"one of the forms of an argument described anew", change("How many.", "How many lines."), true},
+		{"a new tool", append(slices.Clone(began), tool("Look", "Looks.", `{}`)), false},
+		{"another name", []core.ToolSpec{tool("read", "Reads.", read), began[1], began[2]}, false},
+		{"a new argument", change(`"properties":{"path"`, `"properties":{"from":{"type":"integer"},"path"`), false},
+		{"a new argument named description", change(`"properties":{"path"`, `"properties":{"description":{"type":"string"},"path"`), false},
+		{"an argument gone", change(`"path":{"type":"string","description":"A file."},`, ""), false},
+		{"an argument of another type", change(`"path":{"type":"string"`, `"path":{"type":"integer"`), false},
+		{"an argument that is no longer required", change(`,"required":["path"]`, ""), false},
+		{"another value to give, by its description", change(`{"description":"plain"}`, `{"description":"fancy"}`), false},
+		{"another limit, by one in a number that is large", change("9007199254740993", "9007199254740992"), false},
+		{"another choice within an argument", change(`"code"`, `"data"`), false},
+		{"a schema that is not JSON, changed", []core.ToolSpec{began[0], began[1], tool("Odd", "Odd.", `not JSON either`)}, false},
+	} {
+		if got := SameCalls(began, c.now); got != c.want {
+			t.Errorf("%s: SameCalls is %v, want %v", c.name, got, c.want)
+		}
+		if got := SameCalls(c.now, began); got != c.want {
+			t.Errorf("%s, the other way round: SameCalls is %v, want %v", c.name, got, c.want)
+		}
+	}
+	if string(began[0].InputSchema) != read {
+		t.Errorf("a comparison changed a schema: %s", began[0].InputSchema)
+	}
+}

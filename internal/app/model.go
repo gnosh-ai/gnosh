@@ -377,9 +377,9 @@ func (l *live) buildModel(ctx context.Context, ref config.ModelRef, slot config.
 	}
 	if pu.cfg.Type == "llamacpp" {
 		// A template that writes today's date is told the day the session
-		// began, and a server that can keeps the tools a conversation
-		// began with in its prompt (item 482). One that does not answer is taken
-		// for one that does neither.
+		// began, and a server that can takes calls of tools that came after
+		// those its prompt keeps (item 482). One that does not answer is
+		// taken for one that does neither.
 		traits, _ := serverTraits(ctx, pu.prov)
 		m.PinDate, m.ShowsTools = traits.CurrentDate, traits.PromptTools
 	}

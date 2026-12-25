@@ -422,6 +422,37 @@ func TestSkillReadAgainAfterAPop(t *testing.T) {
 	has(t, "in the next todo", lastResult(t, reqs[5]), text)
 }
 
+// What changed in gnosh since the conversation began is told in a note, and
+// the note leaves with the todo it was told in: it is told again then, before
+// the next request, since the conversation begins with the older words. The
+// round that pops it may well read in more than leaves.
+func TestHeaderNoteToldAgainAfterAPop(t *testing.T) {
+	const verse, note = "Always answer in verse.", "gnosh changed since this conversation began"
+	w := newWorld(t,
+		reply(memCall("c1", "mem.Todo(\"check the greeting\", \"in English\", \"in German\").Push()\nmem.Next()")),
+		says("The English one is next."),
+		says("Still at it."),
+		reply(memCall("c2", "mem.Pop(\"the English greeting says hello\")\nmem.Next()"), call("c3", "Read", map[string]any{"file_path": "notes.txt"})),
+		says("The German one is next."),
+	)
+	w.Write("notes.txt", filler("notes", 6000))
+	w.run("-y", "-p", "check the greeting").wantCode(t, 0)
+	w.run("-y", "-c", "--append-system-prompt", verse, "-p", "how is it going?").wantCode(t, 0)
+	w.run("-y", "-c", "--append-system-prompt", verse, "-p", "go on").wantCode(t, 0)
+	w.script.done()
+	reqs := w.script.requests()
+	if len(reqs) != 5 {
+		t.Fatalf("the runs made %d requests, want 5", len(reqs))
+	}
+	hasNot(t, "after the pop", wholeOf(reqs[4]), "how is it going?")
+	for i, want := range []int{0, 0, 1, 1, 1} {
+		if n := strings.Count(wholeOf(reqs[i]), note); n != want {
+			t.Errorf("request %d holds the note %d times, want %d:\n%s", i, n, want, conversation(reqs[i]))
+		}
+	}
+	has(t, "the note told again", lastUser(t, reqs[4]), "Instructions, new or changed, as they are now:\n"+verse)
+}
+
 // A todo entered late, past half the point, is told it has grown large too:
 // the line counts the room that was left as it was entered, not half the
 // point, which such a todo could never take in before it slid (found by

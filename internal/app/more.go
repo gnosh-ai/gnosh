@@ -367,7 +367,7 @@ func (l *live) slashBranch(ctx context.Context, c *SlashContext) error {
 // opens it behind the same controls. The original is kept.
 func (c *controls) branch(ctx context.Context, name string) (string, error) {
 	old := c.cur()
-	copied, err := old.store.Branch(old.ts, "")
+	copied, err := branchOf(old.store, old.ts)
 	if err != nil {
 		return "", fmt.Errorf("the conversation could not be copied, so this session stays open: %w", err)
 	}
