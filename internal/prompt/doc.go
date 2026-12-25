@@ -292,7 +292,6 @@
 //     no tool call.
 //   - stop-hook (StopHook) carries a Stop hook's reason, and says the hook
 //     is the user's, since the user's own hooks speak for the user.
-//     continuation (Continuation) carries any other reason, and
 //     check-could-not-run (CheckCouldNotRun) says that a check which could
 //     not run has not passed.
 //   - checkpoint (Checkpoint) is sent in place of a send-back every so

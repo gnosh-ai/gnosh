@@ -260,11 +260,10 @@ func goldenFiles() []goldenFile {
 		},
 		{
 			file:  "send-back",
-			texts: []string{textStopHook, textContinuation, textCheckFailed, textCheckpoint, textCloseSendBack, textGoalNotMet, textAskNotDone, textGoesOn, textStandingIdle},
+			texts: []string{textStopHook, textCheckFailed, textCheckpoint, textCloseSendBack, textGoalNotMet, textAskNotDone, textGoesOn, textStandingIdle},
 			cases: func(s *Set) []goldenCase {
 				return []goldenCase{
 					{"a Stop hook", s.StopHook("The reply names renders/final.mp4, and there is no such file in /root/renders.")},
-					{"another driver", s.Continuation("The tests of ./internal/net have not been run since the last edit.")},
 					{"a check that could not run", s.CheckCouldNotRun("stop-hook", "fork/exec ./hooks/check-renders.sh: no such file or directory.")},
 					{"a checkpoint", s.Checkpoint(10, "The reply names renders/final.mp4, and there is no such file in /root/renders.", "")},
 					{"a checkpoint with its own marker and no count", s.Checkpoint(0, "The goal `release-v2` waits for the tag.", "GOAL_STOP")},

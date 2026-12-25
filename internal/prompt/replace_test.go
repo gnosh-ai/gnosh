@@ -132,6 +132,7 @@ func TestLoadRefuses(t *testing.T) {
 	}{
 		{"a name that is no text's", "mem-lin.md", "Use mem.", []string{"mem-lin.md", "no text called \"mem-lin\"", "mem-line"}},
 		{"an edited export of a text gnosh no longer has", "pop-note.md", "<!-- gnosh-text pop-note " + checksum("gnosh's words") + " : x -->\nMy words.", []string{"pop-note.md", "no text called \"pop-note\""}},
+		{"an edited export of another one", "continuation.md", "<!-- gnosh-text continuation " + checksum("gnosh's words") + " : x -->\nNot yet: {{reason}}", []string{"continuation.md", "no text called \"continuation\""}},
 		{"a dropped name", "stop-hook.md", "The hook objects.", []string{"stop-hook.md", "leaves out {{reason}}", "it is given {{reason}}"}},
 		{"two dropped names", "goal-not-met.md", "Not met: {{reason}}", []string{"leaves out {{name}} and {{condition}}"}},
 		{"a name only asked about", "stop-hook.md", "[[{{reason?}}The hook objects.]]", []string{"leaves out {{reason}}"}},
@@ -302,19 +303,27 @@ func TestExport(t *testing.T) {
 
 	t.Run("an untouched export of a text gnosh no longer has changes nothing", func(t *testing.T) {
 		dir := t.TempDir()
-		// gnosh 1.26.0 still had this one, and gnosh prompt export wrote it
+		// gnosh 1.26.0 still had these, and gnosh prompt export wrote them
 		// with all the others.
-		old := "[Then came the work in it, {{calls}} tool calls ({{tools}}), removed from your context when you popped it.]"
-		path := write(t, dir, "pop-note.md", "<!-- gnosh-text pop-note "+checksum(old)+" : gnosh's own words, untouched. -->\n"+old+"\n")
+		gone := []string{"continuation", "pop-note", "slide-note"}
+		for _, name := range gone {
+			old := "What gnosh said as " + name + "."
+			write(t, dir, name+".md", "<!-- gnosh-text "+name+" "+checksum(old)+" : gnosh's own words, untouched. -->\n"+old+"\n")
+		}
 		set, found, err := Load(dir)
 		if err != nil {
 			t.Fatalf("no session starts for a person who once exported every text: %v", err)
 		}
-		if len(found) != 1 || found[0].Path != path || found[0].InForce || !found[0].Stale {
-			t.Errorf("found %+v, want a stale file that is not in force", found)
+		if len(found) != len(gone) {
+			t.Fatalf("found %+v, want the files of %v", found, gone)
 		}
-		if _, ok := set.Text("pop-note"); ok {
-			t.Error("the export brought the text back")
+		for i, name := range gone {
+			if rep := found[i]; rep.Name != name || rep.InForce || !rep.Stale {
+				t.Errorf("%s: found %+v, want a stale file that is not in force", name, rep)
+			}
+			if _, ok := set.Text(name); ok {
+				t.Errorf("%s: the export brought the text back", name)
+			}
 		}
 	})
 

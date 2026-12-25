@@ -104,7 +104,6 @@ func everyLine(s *Set, v string, check func(what, line string)) {
 	check("RepeatRefusedClose", s.RepeatRefusedClose(v))
 	check("EmptyReply", s.EmptyReply())
 	check("StopHook", s.StopHook(v))
-	check("Continuation", s.Continuation(v))
 	check("Checkpoint", s.Checkpoint(10, v, ""))
 	check("CheckCouldNotRun", s.CheckCouldNotRun("x"+v, v))
 	check("SummaryIntro", s.SummaryIntro())

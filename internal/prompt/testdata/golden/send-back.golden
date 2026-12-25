@@ -2,10 +2,6 @@
 <gnosh>The turn cannot end yet: the user's Stop hook objects. Do what it asks before you end your reply. It says:
 The reply names renders/final.mp4, and there is no such file in /root/renders.</gnosh>
 
-=== another driver ===
-<gnosh>The turn cannot end yet:
-The tests of ./internal/net have not been run since the last edit.</gnosh>
-
 === a check that could not run ===
 <gnosh>The check stop-hook could not run: fork/exec ./hooks/check-renders.sh: no such file or directory. A check that could not run has not passed, so the turn goes on: carry on, and if this check cannot run here, say so.</gnosh>
 

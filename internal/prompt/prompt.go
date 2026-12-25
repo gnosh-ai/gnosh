@@ -64,7 +64,6 @@ const (
 	textEmptyReply       = "empty-reply"
 	textTextCall         = "text-call"
 	textStopHook         = "stop-hook"
-	textContinuation     = "continuation"
 	textCheckFailed      = "check-could-not-run"
 	textCheckpoint       = "checkpoint"
 	textLoop             = "loop"
@@ -239,8 +238,6 @@ func specs() []spec {
 			when: "When a reply calls no tool and its text is a tool call written out in a chat template's markup, which the model's server did not take as a call."},
 		{name: textStopHook, kind: KindLine, need: []string{"reason"},
 			when: "When a Stop hook refuses to let the turn end, carrying the hook's reason."},
-		{name: textContinuation, kind: KindLine, need: []string{"reason"},
-			when: "When anything else sends the model back to work as a turn would end, carrying the reason."},
 		{name: textCheckFailed, kind: KindLine, need: []string{"name", "error"},
 			when: "When a check that runs as a turn would end could not run: a check that could not run has not passed."},
 		{name: textCheckpoint, kind: KindLine, need: []string{"marker"}, may: []string{"count", "objection"},

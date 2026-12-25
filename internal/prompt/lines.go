@@ -466,14 +466,6 @@ func (s *Set) StopHook(reason string) string {
 	return s.fill(textStopHook, values{"reason": lines(reason, maxReason)})
 }
 
-// Continuation returns what the model reads when something other than a
-// Stop hook sends it back to work as its turn would end. reason says what
-// is still to do. A driver whose words are already whole, such as the goal
-// directive the mem code writes, uses Wrap instead.
-func (s *Set) Continuation(reason string) string {
-	return s.fill(textContinuation, values{"reason": lines(reason, maxReason)})
-}
-
 // CheckCouldNotRun returns what the model reads when a check that runs as
 // a turn would end could not run at all. name is the check and err is
 // what went wrong. The turn goes on, because a check that could not run
