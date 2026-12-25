@@ -69,6 +69,7 @@ both are silent, the builder chooses, and says so in its report.
       is a startup error that names the replacement; `--base-url` may be
       given more than once and the first that answers wins (OQ-1). Jae's
       three old-named files are read in place until he moves them.
+      (Replaced by item 17.)
     - `-c` and `-C` both mean continue; `--cwd` has no short form (OQ-9).
     - For a local model server there is no limit before the first piece of
       a reply and 900 seconds between pieces; for a remote one, ten minutes
@@ -139,7 +140,7 @@ both are silent, the builder chooses, and says so in its report.
     earlier program's, and so Crush's design; the code that reads it is
     gnosh's own. It is kept so that Jae's existing files load, as he ruled
     for his own files (PRIN-5). Whether gnosh gets a config syntax of its
-    own before it is published is his to decide.
+    own before it is published is his to decide. (Replaced by item 17.)
 
 ## From Jae, 13 November 2026
 
@@ -13218,3 +13219,74 @@ or kept with the reason said (27).
     tried: one reply cannot show work taken in turn. Like 504, a trial on a
     model of the size gnosh mostly runs is owed before a release.
     Tests: the texts' budgets and goldens.
+
+506. **The faults readers of the tree had met are mended, each made to
+    happen first.** Jae, 24 December 2026, of the faults the designers of
+    item 504 and the review of item 503 met and left: "review and do so,
+    according to my new commandments". Each was first shown by a test that
+    failed; the same fault was then looked for everywhere, and mended where
+    it stood. The rulings:
+    - *An address is shown by one rule.* `config.DisplayURL` promised to
+      leave out what can hold a secret and showed the path, where a
+      webhook's token sits. It is `hooks.ShownURL` now, which hides a
+      path's long pieces, so `/status`, `gnosh doctor`, the trust question
+      and the logs show a model server's address so. A server that cannot
+      be reached no longer has its whole address, user name and query
+      included, in what the model, the log and a hook's record are given
+      (an http hook, an MCP server, mem's embedding server, whose password
+      went to the log).
+    - *A file whose owner cannot be told is nobody's own.* The inbox's key
+      and folders, a delivered file and a project's settings were taken for
+      the person's then. They are refused, as another account's are.
+    - *A folder added through a link is a working directory by its name and
+      by its own.* On macOS `/tmp` is `/private/tmp`, and a folder added as
+      `/tmp/x` asked at every read. Its links are followed once, as it is
+      added: a link changed later opens nothing, and the links of a folder
+      that only the project's own files add are not followed. Deny and ask
+      rules, and what gnosh guards by a name, hold for it by either name.
+    - *What is written is on disk before it takes its place.* Of 29
+      routines that write a file beside its place and rename it, 20 never
+      flushed it. Eleven do now, eight of them by `config.WriteFileAtomic`,
+      and so do the `.gitignore` files gnosh writes once and the key that
+      addresses delivered files. Nine are left: caches, and what is made
+      again. The price, on the build machine: the copy a rewind keeps of a
+      changed file takes 3 to 8 ms more (five files 14 to 40 ms, 300 files
+      1.0 to 1.5 s).
+    - *Text is cut between two characters, and a kept end is the end.* Some
+      thirty cuts could fall inside a character: a language server's words,
+      a notice, live output, a value a VM prints. A web page cut so was
+      taken for no text. Two keepers of "the last words" kept the first (a
+      picture viewer's, `gnosh improve`'s).
+    - *A count that rounds to a thousand of its unit is one of the next*:
+      1.0M and never 1000K, 1 MiB and never 1024 KiB, in eleven printers.
+    - *What nothing calls is gone*: eighteen functions, ten of them left
+      beside the fuller one their callers had moved to, whose tests now
+      hold that one. The texts pop-note, slide-note and continuation, which
+      no code sent (item 459 had left them for later), are gone: an
+      untouched export of a text gnosh no longer has stops no session, and
+      an edited one is refused by name, as before. title stays, since the
+      spec wants it asked (LOOP-9).
+    - *ARCHITECTURE.md's table names every package*, and a test holds it to
+      that. `internal/prompt/doc.go` says of each text what the code does.
+      Items 10 and 16 are marked where item 17 replaced them.
+    - *A rewind brings a side question back* whatever stands between its
+      cut and the prompt: a slide made for the prompt, a todo moved, a
+      prompt put in line.
+    - *A command that acts at once waits for the command that runs, not for
+      the turn*, `/exit` too; the queue says of each what it waits for.
+    - *The card's foot names what can be done*: with tmux's mouse off, which
+      is tmux's default, the keys.
+
+    Not mended, because it would not happen: a plan's review closed on reads
+    made before the change. Since item 504's second commit the check refuses
+    it, 3 times of 3 on the small hosted model.
+    Met on the way and left, his to say: the record of carried files
+    (`CARRIED.md`) has not checked since November, and this item changes
+    carried files too; `internal/prompt` claims every word gnosh says to a
+    model, and forty-five places elsewhere hold some; the logs gnosh appends
+    to are flushed as a session closes, and after a crash a rewind's "begun"
+    can outlive the index lines before it; a rewind to one of several
+    prompts that waited together hands the others back as not sent; and
+    `summary.md` still says the conversation is running out of room, which
+    since item 497 only the person decides.
+    Tests: one or more per mend, each seen to fail on the old code.

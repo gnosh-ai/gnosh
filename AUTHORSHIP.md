@@ -2223,6 +2223,16 @@ under a standing order is to do. Claude's own: fitting the first into the 80
 bytes a todo's title has, with "your" and "retest" kept; the sentence around
 the second.
 
+Then, asked whether the faults the designers had met should be mended:
+
+> 1. sure but after release in this case. 2. review and do so, according to my new commandments you just improved (also remember that for claude here, my boxes, everywhere, but also for everyone installing gnosh). 3. use best judgement
+
+Set: the faults are mended, each made to happen first, by his standard for a
+change (`spec/DECISIONS.md` item 506). His: that they be mended, and the
+standard. Claude's own: which faults were real and how each is mended; five
+helpers worked a batch each and Claude read every line; that the same fault
+was looked for everywhere; what was left for him, named in the item.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude
