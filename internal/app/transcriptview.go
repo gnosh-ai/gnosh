@@ -130,7 +130,7 @@ func transcriptEntriesOf(all []transcript.Entry) []TranscriptEntry {
 				continue
 			}
 			t.Kind, t.Level, t.Text = "notice", f.Level, f.Text
-		case typeTurn:
+		case transcript.TypeTurn:
 			// How the turn ended, written after its last reply: a reply
 			// stopped because the session was closed or killed under it
 			// was no stop of the person's.

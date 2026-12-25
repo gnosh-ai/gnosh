@@ -31,9 +31,9 @@ import (
 // specRow is a row in the sense of frames.md section 2.
 type specRow struct {
 	// kind is 'P' for a prompt row, 'A' for an assistant row, 'R' for a
-	// result row, and 'H' for a reply that holds nothing and was cancelled
-	// or failed: the model is never sent it, so no range counts it, but it
-	// is the reply at which its turn stopped (section 4.3).
+	// result row, and 'H' for where a turn stopped that the model is never
+	// sent, so that no range counts it (section 4.3): a reply that holds
+	// nothing and was cancelled or failed, or the record of a turn's end.
 	kind   byte
 	ent    int // the entry it came from: an index into the conversation
 	blocks []core.Block
@@ -108,6 +108,8 @@ func specView(entries []Entry, session string, plain bool) specResult {
 			} else if ended {
 				rows = append(rows, specRow{kind: 'H', ent: p, ended: true})
 			}
+		case TypeTurn:
+			rows = append(rows, specRow{kind: 'H', ent: p, ended: true})
 		case TypeUser:
 			var results, rest []core.Block
 			for _, b := range e.Message.Blocks {
@@ -219,7 +221,8 @@ func specView(entries []Entry, session string, plain bool) specResult {
 				return run
 			}
 			// "or anything else, when the nearest assistant row before the
-			// run ended cancelled or failed".
+			// run ended cancelled or failed, or a turn's end is recorded
+			// after it".
 			for q := run - 1; q >= 0; q-- {
 				if rows[q].kind == 'A' || rows[q].kind == 'H' {
 					if rows[q].ended {
@@ -527,6 +530,9 @@ func specView(entries []Entry, session string, plain bool) specResult {
 			if e.Until != "" {
 				to = before(e.Until)
 			}
+			for from >= 0 && from < to && rows[from].kind == 'H' {
+				from++ // (no row of the model's: the range begins at the next)
+			}
 			if from < 0 || to < 0 || from >= to {
 				from, to = 0, 0
 				if e.Result != "" {
@@ -667,15 +673,15 @@ func againstSpecAs(entries []Entry, session string, plain bool) string {
 
 // TestSpecOracle runs the package and the spec's own words over random
 // transcripts: pushes, pops, recorded slides, summaries, rewinds, branches,
-// cancelled and failed replies, replies with several tool calls, and the
-// odd thing gone wrong. It looks at every stretch of each session, not only
-// at its end.
+// cancelled and failed replies, turns that ended anywhere, replies with
+// several tool calls, and the odd thing gone wrong. It looks at every stretch
+// of each session, not only at its end.
 func TestSpecOracle(t *testing.T) {
 	seeds := uint64(1500)
 	if testing.Short() || raceDetector {
 		seeds = 300
 	}
-	for seed := range seeds {
+	for _, seed := range count(seeds) {
 		entries, _ := randomTranscript(seed)
 		for n := len(entries); n > 0; n -= 1 + len(entries)/12 {
 			if diff := againstSpec(entries[:n], ""); diff != "" {

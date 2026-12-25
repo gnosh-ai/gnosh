@@ -71,9 +71,24 @@ func TestThinkingOfTheTurnInProgressGoesBack(t *testing.T) {
 		if got := sentThinking(t, f.last().Body); !slices.Equal(got, tt.want) {
 			t.Errorf("%s %q sent %q, want %q", tt.typ, tt.history, got, tt.want)
 		}
-		if got, want := p.(core.ThinkingResender).ResendsThinking("m"), tt.want[3] != "-"; got != want {
+		if got, want := p.(core.ThinkingResender).ResendsThinking(midTurn()), tt.want[3] != "-"; got != want {
 			t.Errorf("%s %q: ResendsThinking = %v", tt.typ, tt.history, got)
 		}
+		// A request that has no room for any goes without.
+		bare := midTurn()
+		bare.NoPastThinking = true
+		wantOK(t, drain(p.Stream(context.Background(), bare)))
+		if got := sentThinking(t, f.last().Body); !slices.Equal(got, none) || p.(core.ThinkingResender).ResendsThinking(bare) {
+			t.Errorf("%s %q sent %q with a request that was to have none", tt.typ, tt.history, got)
+		}
+	}
+	// Anthropic's API wants the thinking of a turn back, room or not.
+	claude, err := New(Config{Type: TypeAnthropic, BaseURL: "http://example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !claude.(core.ThinkingResender).ResendsThinking(&core.Request{Model: "m", NoPastThinking: true}) {
+		t.Error("Anthropic's API is sent no thinking when there is no room for it")
 	}
 	if _, err := New(Config{Type: TypeAnthropic, BaseURL: "http://example.com", HistoryThinking: "turn"}); err == nil {
 		t.Error(`"turn" was taken for Anthropic's API`)
@@ -124,15 +139,53 @@ func TestThinkingAServerRefusesIsLeftOut(t *testing.T) {
 		if got := sentThinking(t, f.last().Body); !slices.Equal(got, []string{"-", "-", "-", "-"}) {
 			t.Errorf("after the refusal it was sent %q", got)
 		}
-		if p.(core.ThinkingResender).ResendsThinking("m") {
+		if p.(core.ThinkingResender).ResendsThinking(midTurn()) {
 			t.Error("the provider still says it sends thinking back")
 		}
 	}
 
-	// A refusal of anything else is the caller's, once.
-	f := newFake(t, refuse(`{"error":{"message":"reasoning_effort must be low, medium or high"}}`))
-	drain(f.provider(TypeOpenAI, nil).Stream(context.Background(), midTurn()))
-	if n := len(f.requests()); n != 1 {
-		t.Errorf("%d requests after a refusal that was not of thinking", n)
+	// A refusal of anything else is the caller's, once, and thinking still goes
+	// with the next request.
+	for _, c := range []struct {
+		status int
+		said   string
+	}{
+		{400, `{"error":{"message":"reasoning_effort must be low, medium or high"}}`},
+		{400, `{"error":{"message":"microsoft/phi-4-reasoning takes no tools"}}`},
+		{429, `{"error":{"message":"Rate limit reached for model microsoft/phi-4-reasoning on requests per minute"}}`},
+		{429, `{"error":{"message":"Too many requests with reasoning. Try again in 20s."}}`},
+	} {
+		f := newFake(t, answering(c.status, map[string]string{"Retry-After": "20"}, c.said))
+		p := f.provider(TypeOpenAI, nil)
+		drain(p.Stream(context.Background(), midTurn()))
+		if n := len(f.requests()); n != 1 {
+			t.Errorf("%d requests after %d %s", n, c.status, c.said)
+		}
+		if !p.(core.ThinkingResender).ResendsThinking(midTurn()) {
+			t.Errorf("no thinking is sent after %d %s", c.status, c.said)
+		}
+	}
+}
+
+// What a server refuses is a name for the thinking. The first request may hold
+// some, of a session opened again in the middle of a turn, before an answer
+// has told the server's own name for it, which it is sent from then on.
+func TestThinkingRefusedUnderOneNameGoesUnderAnother(t *testing.T) {
+	f := newFake(t, func(f *fake, w http.ResponseWriter, r *http.Request) {
+		if bytes.Contains(f.last().Body, []byte(`"reasoning_content"`)) {
+			answering(400, nil, `{"error":{"message":"不支持reasoning_content字段"}}`)(f, w, r)
+			return
+		}
+		f.play(w, r, events(delta(`{"reasoning":"Hm"}`), delta(`{"content":"Four."}`), finish("stop")))
+	})
+	p := f.provider(TypeOpenAI, nil)
+	for i, want := range [][]string{{"-", "-", "-", "-"}, {"-", "-", "reasoning: thought c", "reasoning: thought d"}} {
+		wantOK(t, drain(p.Stream(context.Background(), midTurn())))
+		if got := sentThinking(t, f.last().Body); !slices.Equal(got, want) {
+			t.Errorf("request %d went with %q, want %q", i, got, want)
+		}
+	}
+	if n := len(f.requests()); n != 3 {
+		t.Errorf("%d requests, want the refused one, the same without thinking, and the next", n)
 	}
 }

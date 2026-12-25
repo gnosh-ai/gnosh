@@ -38,7 +38,7 @@ func TestAsideCutBeforeAPrompt(t *testing.T) {
 		"a !command's output":  {[]transcript.Entry{line("shell")}, false},
 		"a pop":                {[]transcript.Entry{{Type: transcript.TypeFrame, Op: transcript.OpPop}}, false},
 		"a summary":            {[]transcript.Entry{{Type: transcript.TypeSummary}}, false},
-		"a turn's end":         {[]transcript.Entry{{Type: typeTurn}}, false},
+		"a turn's end":         {[]transcript.Entry{{Type: transcript.TypeTurn}}, false},
 	} {
 		entries := append([]transcript.Entry{{Type: transcript.TypeUser}, {Type: transcript.TypeFrame, Op: transcript.OpAside}}, c.between...)
 		at, want := len(entries), 1
@@ -652,7 +652,7 @@ func TestRewindSummarizeFrom(t *testing.T) {
 	whole := strings.Join(userTexts(reqs[5]), "\n")
 	has(t, "the request after /compact", whole, "SUMMARY-OF-ALL-OF-IT", "go on")
 	hasNot(t, "the request after /compact", whole, "<\u200bgnosh>")
-	if n := strings.Count(whole, "<gnosh>The earlier part of this conversation ran out of room"); n != 1 {
+	if n := strings.Count(whole, "<gnosh>At the user's request, the earlier part of this conversation was replaced by this summary, which you wrote."); n != 1 {
 		t.Errorf("the summary's line came %d times:\n%s", n, whole)
 	}
 }
@@ -675,7 +675,7 @@ func TestSummaryLeadMarkedOnce(t *testing.T) {
 	reqs := w.Model.Requests()
 	after := strings.Join(userTexts(reqs[len(reqs)-1]), "\n")
 	hasNot(t, "the request after the summary", after, "\u200b")
-	if n := strings.Count(after, "<gnosh>The earlier part of this conversation ran out of room"); n != 1 {
+	if n := strings.Count(after, "<gnosh>At the user's request, the earlier part of this conversation was replaced by this summary, which you wrote."); n != 1 {
 		t.Errorf("the summary's line came %d times:\n%s", n, after)
 	}
 }

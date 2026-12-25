@@ -506,31 +506,23 @@ func (j *join) judgeGoal(ctx context.Context, client *gnovm.Client, b gnovm.Goal
 	}
 }
 
-// goalVerdict is what the judge of a goal said.
-type goalVerdict struct {
-	ok     bool
-	basis  string
-	reason string
-}
-
-// shown is a met verdict's reason as the person reads it. That the goal
+// shown is a met goal's reason as the person reads it. That the goal
 // holds on the user's own word is said by gnosh, from the verdict's
 // field: a small model asked to write the phrase did not.
-func (v goalVerdict) shown() string {
-	reason := strings.TrimSpace(v.reason)
+func (v verdict) shown() string {
 	if v.basis == "user" {
-		return "on the user's word: " + reason
+		return "on the user's word: " + v.reason
 	}
-	return reason
+	return v.reason
 }
 
 // judge asks a model whether condition holds, showing it what mem says of
 // the todo and the end of the whole conversation, the work of popped
 // todos included: that is where the evidence is.
-func (j *join) judge(ctx context.Context, condition, show string) (goalVerdict, error) {
+func (j *join) judge(ctx context.Context, condition, show string) (verdict, error) {
 	a := j.theAgent()
 	if a == nil {
-		return goalVerdict{}, errors.New("there is no model to ask")
+		return verdict{}, errors.New("there is no model to ask")
 	}
 	events := j.events()
 	zero := 0.0
@@ -541,21 +533,13 @@ func (j *join) judge(ctx context.Context, condition, show string) (goalVerdict, 
 	})
 	res, err := a.Side(ctx, agent.SideRequest{Purpose: "goal-judge", System: req.System, Prompt: req.Prompt, MaxTokens: 300, Temperature: &zero})
 	if err != nil {
-		return goalVerdict{}, err
+		return verdict{}, err
 	}
-	obj, ok := agent.JSONObject(res.Text)
+	v, ok := readVerdict(res.Text)
 	if !ok {
-		return goalVerdict{}, fmt.Errorf("the judge's answer could not be read: %s", clipText(res.Text, 200))
+		return verdict{}, fmt.Errorf("the judge's answer could not be read: %s", clipText(res.Text, 200))
 	}
-	var v struct {
-		OK     *bool  `json:"ok"`
-		Basis  string `json:"basis"`
-		Reason string `json:"reason"`
-	}
-	if json.Unmarshal([]byte(obj), &v) != nil || v.OK == nil {
-		return goalVerdict{}, fmt.Errorf("the judge's answer could not be read: %s", clipText(res.Text, 200))
-	}
-	return goalVerdict{ok: *v.OK, basis: v.Basis, reason: strings.TrimSpace(v.Reason)}, nil
+	return v, nil
 }
 
 // turnEnded is Contribution.TurnEnded: the turn is over. What was

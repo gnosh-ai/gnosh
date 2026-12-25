@@ -54,9 +54,35 @@ type fileRecord struct {
 	lines int
 	// written says that the session itself has written the file.
 	written bool
+	// edits are the replacements the session has made in the file, the oldest
+	// first: what the model goes by may be from before them.
+	edits []swap
 	// order is when the session last read or wrote the file: the higher,
 	// the more recent.
 	order uint64
+}
+
+// swap is what an edit took out of a file and what it put there, both with
+// plain line breaks; or, with whole set, all that the file held before Write.
+type swap struct {
+	old, new string
+	whole    bool
+}
+
+// replaced reports whether old, which text does not hold, is something the
+// session itself has since replaced: one of its edits took it out, or text
+// holds it as they left it.
+func (rec *fileRecord) replaced(text, old string) bool {
+	now := old
+	for _, e := range rec.edits {
+		if strings.Contains(e.old, now) {
+			return true
+		}
+		if !e.whole {
+			now = strings.ReplaceAll(now, e.old, e.new)
+		}
+	}
+	return now != old && strings.Contains(text, now)
 }
 
 // sessionOf returns the file state of the session env belongs to, making
@@ -110,7 +136,7 @@ func (s *session) saw(real string, v sighting) {
 	old, known := s.files[real]
 	rec := fileRecord{modTime: v.info.ModTime(), size: v.info.Size(), lines: -1}
 	if known {
-		rec.written = old.written
+		rec.written, rec.edits = old.written, old.edits
 		same := old.size == rec.size && old.modTime.Equal(rec.modTime)
 		if same && old.hasSum && v.sum != nil && old.sum != *v.sum {
 			same = false
@@ -143,7 +169,7 @@ func (s *session) saw(real string, v sighting) {
 		if known {
 			delete(s.files, real)
 			if rec.written {
-				s.files[real] = &fileRecord{modTime: rec.modTime, size: rec.size, lines: rec.lines, written: true, sum: rec.sum, hasSum: rec.hasSum, order: s.tick()}
+				s.files[real] = &fileRecord{modTime: rec.modTime, size: rec.size, lines: rec.lines, written: true, edits: rec.edits, sum: rec.sum, hasSum: rec.hasSum, order: s.tick()}
 			}
 		}
 		return
@@ -160,10 +186,14 @@ func (s *session) tick() uint64 {
 
 // wrote records that the session has just written the file. info and sum
 // are those of the new content, lines is how many lines it has, and all
-// and seen say which of them the session has seen.
-func (s *session) wrote(real string, info fs.FileInfo, sum [sha256.Size]byte, all bool, seen []span, lines int) {
+// and seen say which of them the session has seen. edits is what the call
+// replaced.
+func (s *session) wrote(real string, info fs.FileInfo, sum [sha256.Size]byte, all bool, seen []span, lines int, edits ...swap) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if old := s.files[real]; old != nil {
+		edits = append(old.edits, edits...)
+	}
 	rec := &fileRecord{
 		modTime: info.ModTime(),
 		size:    info.Size(),
@@ -172,6 +202,7 @@ func (s *session) wrote(real string, info fs.FileInfo, sum [sha256.Size]byte, al
 		all:     all,
 		lines:   lines,
 		written: true,
+		edits:   edits,
 		order:   s.tick(),
 	}
 	if !all {

@@ -841,27 +841,33 @@ func readVerdicts(text string, judged []askJudged, beside []string) (map[string]
 			own = append(own, x.rec.Name)
 		}
 	}
-	var rest []int
+	var rest, users, agents []int
 	for i, e := range entries {
 		name := strings.Trim(strings.TrimSpace(e.Name), "`\"'")
-		if slices.ContainsFunc(judged, func(x askJudged) bool { return x.rec.Name == name }) {
+		switch {
+		case slices.ContainsFunc(judged, func(x askJudged) bool { return x.rec.Name == name }):
 			named[name] = true
+		case hasWord(name, "user"):
+			users = append(users, i)
+		case hasWord(name, "agent", "assistant"):
+			agents = append(agents, i)
 		}
 		if !heard[name] {
 			rest = append(rest, i)
 		}
 	}
-	users := slices.DeleteFunc(slices.Clone(rest), func(i int) bool { return !namesUser(entries[i].Name) })
 	place := map[int]string{}
 	switch {
+	case len(own) == 1 && len(users) == 1 && len(rest) == 1+len(agents):
+		// One message judged, and an entry for each who spoke, "the user"
+		// and "the agent": the user's is the message's.
+		place[users[0]] = own[0]
+	case len(users) > 0 && len(agents) > 0:
+		// Of more messages than one, such entries do not say which is meant.
 	case len(rest) == len(own):
 		for k, i := range rest {
 			place[i] = own[k]
 		}
-	case len(own) == 1 && len(users) == 1:
-		// One message judged, and an entry for each who spoke, "the user"
-		// and "the agent": the user's is the message's.
-		place[users[0]] = own[0]
 	case len(entries) == len(judged):
 		// One entry for each ask shown, in the order shown.
 		for i := range entries {
@@ -908,10 +914,11 @@ func readVerdicts(text string, judged []askJudged, beside []string) (map[string]
 	return out, nil
 }
 
-// namesUser reports whether the name an entry gives is the user's: "the
-// user", "user-request".
-func namesUser(name string) bool {
-	return slices.Contains(strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return r < 'a' || r > 'z' }), "user")
+// hasWord reports whether the name an entry gives has one of words in it: "the
+// user" and "user-request" have "user".
+func hasWord(name string, words ...string) bool {
+	parts := strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return r < 'a' || r > 'z' })
+	return slices.ContainsFunc(parts, func(p string) bool { return slices.Contains(words, p) })
 }
 
 // An ask in progress waits on something, and the session goes back to it

@@ -244,8 +244,8 @@ the mode for scripts and CI:
 gnosh run --permission-mode dontAsk --allowedTools "Bash(go test *)" "run the tests and report"
 ```
 
-A call whose arguments name no file or command is told what is wrong with
-them, in a run as at the terminal, not that it needs approval (DECISIONS
+A call whose arguments name no file, command or address is told what is wrong
+with them, in a run as at the terminal, not that it needs approval (DECISIONS
 499).
 
 Things a run never has, whatever the mode: the signing and paying tools

@@ -73,7 +73,7 @@ func stoppedReply(entries []transcript.Entry) (st prompt.Stop, uuid string, ok b
 		switch {
 		case e.Type == transcript.TypeRewind:
 			return st, "", false
-		case e.Type == typeTurn && ours:
+		case e.Type == transcript.TypeTurn && ours:
 			// The turn's own record of how it ended, written after its
 			// reply: the session closed under it is no stop of the
 			// person's.

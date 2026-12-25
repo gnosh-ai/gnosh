@@ -73,6 +73,10 @@ type Request struct {
 
 	Thinking Thinking
 
+	// NoPastThinking asks a ThinkingResender to leave out the thinking in
+	// Messages: there is no room for it.
+	NoPastThinking bool
+
 	// Extra holds provider-specific fields, merged into the request body as
 	// they are. Fields set here win over the ones the provider would write.
 	Extra map[string]any
@@ -301,8 +305,8 @@ type ImageDropper interface {
 // ThinkingResender is a Provider that may send the model its own thinking back.
 type ThinkingResender interface {
 	// ResendsThinking reports whether the thinking of the turn in progress
-	// (TurnInProgress) goes back to model with each request.
-	ResendsThinking(model string) bool
+	// (TurnInProgress) would go back to the model with req.
+	ResendsThinking(req *Request) bool
 }
 
 // ThinkingSteer says how a model's thinking is steered, as its server can

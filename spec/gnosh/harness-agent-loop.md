@@ -475,7 +475,9 @@ Order of remedies:
    whole exchanges, in the frames the session stands in, or in the root when
    it stands in none: the root is a frame too (`frames.md` §8, DECISIONS
    402).
-3. **The last resort**, when nothing more can go by the slide's rules and the
+3. **The model's own thinking** of the turn in progress, where it is sent back
+   (LM-5): the request goes without it, since the model can think again.
+4. **The last resort**, when nothing more can go by the slide's rules and the
    request is still more than the model can hold: all but the prompt, the
    newest reply with its results, and what the session opened with: the
    person's instruction files are in every request (`frames.md` §8.5, §8.10).
@@ -487,9 +489,10 @@ So that what the last resort leaves always fits, **the results of one reply's
 calls are kept to what the window has room for beside them**: up to the point
 where room is made, less the instructions and tools, the prompt, the reply,
 what the session opened with and the rest of the conversation's first message
-(at most a quarter of the window of that rest).
+(at most a quarter of the window of that rest, and of what the reply thought).
 A result may take what is left once each call still to come has half an even
-share. One that is cut says so, and how to read the rest. (Five files of a
+share. One that is cut says so, and how to read the rest; a picture is whole or
+left out, with a line in its place. (Five files of a
 quarter of the window each used to end the turn: the round that holds them is
 never cut.)
 
@@ -595,8 +598,8 @@ absence cost a turn:
 - The summary is asked for in CC's form: sections, every message of the
   user's, and the next step in the user's own words. `/compact <text>` adds
   the user's instructions for it.
-- Afterwards the model is told it is going on from a conversation that ran
-  out of room, and to carry on with the task without asking.
+- Afterwards the model is told that a summary has replaced the conversation
+  at the user's request, and to carry on with the task without asking.
 - The conversation the summary replaced is written to a file, and the model
   is told where it is.
 - The files it read most recently are given again, read fresh from disk.

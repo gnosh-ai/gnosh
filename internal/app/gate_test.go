@@ -188,8 +188,8 @@ func TestGateJudgesACallThatCannotRun(t *testing.T) {
 	}
 }
 
-// A call whose arguments are wrong, so that it names no file or command, is
-// told what is wrong with them in a run nobody attends, not that a person
+// A call whose arguments are wrong, so that it names no file, command or address,
+// is told what is wrong with them in a run nobody attends, not that a person
 // must approve it (DECISIONS 499). What it would have needed approval for
 // still needs it once the arguments are right, and a rule against the tool
 // is read first.
@@ -201,6 +201,8 @@ func TestAWrongArgumentIsNotAQuestionOfApproval(t *testing.T) {
 		{Calls: []apptest.Call{{ID: "c3", Name: "Bash", Args: `{"cmd":"ls"}`}}},
 		{Calls: []apptest.Call{{ID: "c4", Name: "Read", Args: `{"path":"new.txt"}`}}},
 		{Calls: []apptest.Call{{ID: "c5", Name: "Grep", Args: `{"pattern":"x","path":".","i":true}`}}},
+		{Calls: []apptest.Call{{ID: "c6", Name: "Bash", Args: `{"command":" "}`}}},
+		{Calls: []apptest.Call{{ID: "c7", Name: "WebFetch", Args: `{"uri":"https://example.com/","prompt":"what is it?"}`}}},
 		{Text: "Over."},
 	}
 	for _, tc := range []struct {
@@ -225,6 +227,9 @@ func TestAWrongArgumentIsNotAQuestionOfApproval(t *testing.T) {
 			has(t, "Bash's answer", toolResult(t, w, 3, "c3"), "command is missing: give the shell command to run")
 			has(t, "Read's answer", toolResult(t, w, 4, "c4"), `Read takes no argument called "path"`)
 			has(t, "Grep's answer, its path a relative one", toolResult(t, w, 5, "c5"), `Grep takes no argument called "i"`)
+			has(t, "Bash's answer to a blank command", toolResult(t, w, 6, "c6"), "command is empty: give the shell command to run")
+			has(t, "WebFetch's answer", toolResult(t, w, 7, "c7"), "url")
+			hasNot(t, "WebFetch's answer", toolResult(t, w, 7, "c7"), "approv")
 		})
 	}
 	w := apptest.NewWorld(t, script[0], apptest.Reply{Text: "Over."})

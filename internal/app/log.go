@@ -135,7 +135,6 @@ const loopExtra = "loop"
 // every type it does not know.
 const (
 	typeNotice   transcript.EntryType = "notice"
-	typeTurn     transcript.EntryType = "turn"
 	typeQueued   transcript.EntryType = "queued"
 	typeUnqueued transcript.EntryType = "unqueued"
 )
@@ -208,11 +207,12 @@ func loopOf(te *transcript.Entry) (loopFields, bool) {
 	return f, true
 }
 
-// isPrompt reports whether a user entry is a prompt, gnosh's own included, and
-// not a line that goes with one.
-func isPrompt(te *transcript.Entry) bool {
+// byItself reports whether a user entry is a prompt, gnosh's own included, or
+// what a command of the person's printed, and not a line that goes with a
+// prompt.
+func byItself(te *transcript.Entry) bool {
 	f, ok := loopOf(te)
-	return ok && f.Kind == agent.EntryPrompt
+	return ok && (f.Kind == agent.EntryPrompt || f.Source == shellSource)
 }
 
 // withLoop puts the loop's own fields on an entry. Metadata that cannot be
@@ -278,7 +278,7 @@ func (l *sessionLog) encode(e agent.Entry) []transcript.Entry {
 		te = transcript.Entry{Type: typeNotice}
 		f.Level, f.Source, f.Text = e.Level, e.Source, e.Text
 	case agent.EntryTurn:
-		te = transcript.Entry{Type: typeTurn}
+		te = transcript.Entry{Type: transcript.TypeTurn}
 		f.Reason, f.Text = e.Reason, e.Text
 	case agent.EntryQueued:
 		te = transcript.Entry{Type: typeQueued}
@@ -324,7 +324,7 @@ func (l *sessionLog) viewOptions() transcript.ViewOptions {
 	l.mu.Lock()
 	keep := l.keep
 	l.mu.Unlock()
-	opts := transcript.ViewOptions{Prompt: keep, IsPrompt: isPrompt, SummaryLead: l.summaryLead(), PartLead: l.partLead(), PlainSlides: l.plainSlides()}
+	opts := transcript.ViewOptions{Prompt: keep, ByItself: byItself, SummaryLead: l.summaryLead(), PartLead: l.partLead(), PlainSlides: l.plainSlides()}
 	for _, f := range l.cutFrom {
 		func() {
 			defer func() { _ = recover() }()
@@ -618,7 +618,7 @@ func (l *sessionLog) MakeRoom(ctx context.Context, req agent.RoomRequest) (agent
 		Session:     l.ts.ID(),
 		Prompt:      keep,
 		LastResort:  req.LastResort,
-		IsPrompt:    isPrompt,
+		ByItself:    byItself,
 		Estimate:    req.EstimateMessage,
 		Trace:       true,
 		SummaryLead: l.summaryLead(),

@@ -38,6 +38,8 @@ const (
 	TypeMeta EntryType = "meta"
 	// TypeUsage is the token count of one request.
 	TypeUsage EntryType = "usage"
+	// TypeTurn says that a turn is over, however it ended.
+	TypeTurn EntryType = "turn"
 	// TypeBranch is the first entry of a branched session: it points at the
 	// session and entry the branch continues from.
 	TypeBranch EntryType = "branch"
@@ -567,7 +569,7 @@ func (e *Entry) UnmarshalJSON(data []byte) error {
 // knownType reports whether t is an entry type this version defines.
 func knownType(t EntryType) bool {
 	switch t {
-	case TypeUser, TypeAssistant, TypeSummary, TypeRewind, TypeFrame, TypeTitle, TypeMeta, TypeUsage, TypeBranch:
+	case TypeUser, TypeAssistant, TypeSummary, TypeRewind, TypeFrame, TypeTitle, TypeMeta, TypeUsage, TypeTurn, TypeBranch:
 		return true
 	}
 	return false

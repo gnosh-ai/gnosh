@@ -596,8 +596,15 @@ func TestOtherToolsAndPaths(t *testing.T) {
 	if d := e.Decide("Read", coreCall("Read"), core.Action{Kind: core.ActionRead}); d.Behavior != Ask || !d.Unnamed {
 		t.Errorf("Read with no path: %+v", d)
 	}
-	if d := e.Decide("Bash", coreCall("Bash", "cmd", "ls"), core.Action{}); d.Behavior != Ask || !d.Unnamed {
-		t.Errorf("Bash with no command: %+v", d)
+	for _, c := range []core.ToolCall{coreCall("Bash", "cmd", "ls"), coreCall("Bash", "command", " \n"), coreCall("WebFetch", "uri", "https://example.com/")} {
+		if d := e.Decide(c.Name, c, core.Action{}); d.Behavior != Ask || !d.Unnamed {
+			t.Errorf("%s with %s names no command and no address: %+v", c.Name, c.Input, d)
+		}
+	}
+	for _, c := range []core.ToolCall{coreCall("Bash", "command", "# nothing"), coreCall("WebFetch", "url", "https://example.com/")} {
+		if d := e.Decide(c.Name, c, core.Action{}); d.Behavior != Ask || d.Unnamed {
+			t.Errorf("%s with %s: %+v", c.Name, c.Input, d)
+		}
 	}
 	// One that names a file from the working directory is judged by it.
 	if d := e.Decide("Read", coreCall("Read", "file_path", "relative/x"), core.Action{Kind: core.ActionRead}); d.Behavior != Allow {

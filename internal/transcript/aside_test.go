@@ -344,7 +344,7 @@ func TestAsidesAgainstTheSpec(t *testing.T) {
 		seeds = 150
 	}
 	took, kept := 0, 0
-	for seed := range seeds {
+	for _, seed := range count(seeds) {
 		entries, r := randomTranscript(seed)
 		var with []Entry
 		n := 0

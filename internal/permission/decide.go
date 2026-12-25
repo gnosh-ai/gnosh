@@ -40,8 +40,8 @@ type Decision struct {
 	// Mode is the mode the decision was made in.
 	Mode Mode
 
-	// Unnamed says the call names no file or command, so that nothing was
-	// judged but its tool: a wrong name for an argument, or none given.
+	// Unnamed says the call names no file, command or address, so that nothing
+	// was judged but its tool: a wrong name for an argument, or none given.
 	Unnamed bool
 
 	// hookAllow says a PreToolUse hook's approval would let the call run.
@@ -147,7 +147,7 @@ type request struct {
 	remote string
 	// problem is set when the call cannot be judged at all.
 	problem string
-	// unnamed says that is because it names no file or command.
+	// unnamed says that is because it names no file, command or address.
 	unnamed bool
 }
 
@@ -889,7 +889,7 @@ func (e *Engine) newRequest(canon string, call core.ToolCall, action core.Action
 		req.view = e.viewBash(cmd)
 		e.shellPaths(req)
 		if req.view.sc.ok && len(req.view.sc.cmds) == 0 && len(req.view.sc.arith) == 0 && req.problem == "" {
-			req.problem, req.unnamed = canon+" was given no command, so there is nothing to judge it by.", cmd == ""
+			req.problem, req.unnamed = canon+" was given no command, so there is nothing to judge it by.", strings.TrimSpace(cmd) == ""
 		}
 	case classFileRead, classFileEdit:
 		paths := action.Paths
@@ -920,6 +920,9 @@ func (e *Engine) newRequest(canon string, call core.ToolCall, action core.Action
 		raw := action.URL
 		if raw == "" {
 			raw = str("url")
+		}
+		if strings.TrimSpace(raw) == "" {
+			req.problem, req.unnamed = canon+" names no address, so there is nothing to judge it by.", true
 		}
 		if u, err := url.Parse(raw); err == nil {
 			// A host that cannot be compared with the rules is no host:

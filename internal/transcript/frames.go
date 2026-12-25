@@ -534,12 +534,13 @@ type turn struct {
 // with it the run of prompt rows it ends. That run starts the turn when
 // what comes before it is nothing, the summary, a reply with no tool call
 // (the answer to the turn before), or anything else when the nearest reply
-// before it was cancelled or failed. Otherwise the prompt was folded into
-// a turn already running, and the search goes on further back. When no
-// such run is found the turn starts at the first row the model has.
+// before it was cancelled or failed, or a turn's end is recorded between
+// the two. Otherwise the prompt was folded into a turn already running, and
+// the search goes on further back. When no such run is found the turn starts
+// at the first row the model has.
 //
-// A reply that holds nothing is not a row, but one that was cancelled or
-// failed still ended its turn: c.halts has where those stand.
+// A turn's end is not a row, nor is a reply that holds nothing, but one that
+// was cancelled or failed still ended its turn: c.halts has where both stand.
 func (c *conv) turnStart(at int) int {
 	c.findTurns()
 	// The turns are in order: take the last whose prompt comes before at.
@@ -552,15 +553,15 @@ func (c *conv) turnStart(at int) int {
 
 // findTurns finds, the first time it is called, the runs of prompt rows that
 // follow nothing, the summary, a reply with no tool call or one that was
-// cancelled or failed: with a prompt in it that the person typed, such a
-// run starts a turn (turnStart), and with one or without, an exchange
-// (exchanges).
+// cancelled or failed, or a turn's end: with a prompt in it that the person
+// typed, such a run starts a turn (turnStart), and with one or without, an
+// exchange (exchanges).
 func (c *conv) findTurns() {
 	if c.turnsBuilt {
 		return
 	}
 	c.turnsBuilt = true
-	ended := c.endedBehind // the nearest reply so far was cancelled or failed
+	ended := c.endedBehind // the nearest reply so far was the last of its turn, whatever it held
 	h := 0                 // the next of c.halts
 	halt := func(r int) bool { return h < len(c.halts) && c.halts[h] <= r }
 	for r := c.start; r < len(c.rows); {

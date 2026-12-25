@@ -1200,6 +1200,31 @@ func TestSpec4_3_WhereATurnStarts(t *testing.T) {
 			want: view(" + do part one + you sent nothing: go on + do part two"),
 		},
 		{
+			// "or a turn's end is recorded between the two": a turn halted
+			// after the results of a round, by a hook or the limit on rounds,
+			// has no reply that says so.
+			name: "the turn before is recorded as over, after results",
+			src: head + `
+				say what next?
+				prompt do part one
+				call t2
+				results t2
+				ended
+				prompt do part two
+			` + pop,
+			want: view(" + do part two"),
+		},
+		{
+			name: "the turn before is recorded as over, with no reply in it",
+			src: head + `
+				say what next?
+				prompt do part one
+				ended
+				prompt do part two
+			` + pop,
+			want: view(" + do part two"),
+		},
+		{
 			// "Otherwise that prompt was folded into a running turn: keep
 			// scanning back."
 			name: "a prompt that follows tool results was folded in",

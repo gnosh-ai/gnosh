@@ -261,6 +261,66 @@ func TestEditLeavesOutReadsTab(t *testing.T) {
 	}
 }
 
+// Text the session itself has replaced is not another line's with Read's tab in
+// front: the same edit sent twice, as small models send them, went to a line
+// one tab out the second time. It misses and says why, as text from before
+// another edit or a Write does.
+func TestEditOfTextAlreadyReplaced(t *testing.T) {
+	const src = "func f() error {\n\tif a {\n\t\tx()\n\t\treturn err\n\t}\n\tx()\n\treturn err\n}\n"
+	edit := in{"old_string": "\t\treturn err\n", "new_string": "\t\treturn a\n"}
+	whole := in{"content": strings.Replace(src, "\t\treturn err\n", "\t\treturn a\n", 1)}
+	for _, tc := range []struct {
+		name      string
+		held      string // what the file held as the session came to it; if not src, it wrote src there
+		eol       string
+		first     in
+		old, repl string
+	}{
+		{"the same edit", src, "\n", edit, "\t\treturn err\n", "\t\treturn a\n"},
+		{"other new text", src, "\n", edit, "\t\treturn err\n", "\t\treturn b\n"},
+		{"the lines around it too", src, "\n", edit, "\t\tx()\n\t\treturn err\n", "\t\tx()\n\t\treturn b\n"},
+		{"after a Write", src, "\n", whole, "\t\treturn err\n", "\t\treturn a\n"},
+		{"after a Write, with CRLF", src, "\r\n", whole, "\t\tx()\n\t\treturn err\n", "\t\tx()\n\t\treturn a\n"},
+		{"in a file the session made", "", "\n", edit, "\t\treturn err\n", "\t\treturn a\n"},
+		{"in a file that held an empty line", "\n", "\n", edit, "\t\tx()\n\t\treturn err\n", "\t\tx()\n\t\treturn a\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t, Options{})
+			p := f.path("a.go")
+			if tc.held != "" {
+				f.file("a.go", strings.ReplaceAll(tc.held, "\n", tc.eol))
+				f.ok(f.read, in{"file_path": p})
+			}
+			if tc.held != src {
+				f.ok(f.write, in{"file_path": p, "content": src})
+			}
+			tool := f.edit
+			if tc.first["content"] != nil {
+				tool = f.write
+			}
+			tc.first["file_path"] = p
+			f.ok(tool, tc.first)
+			was := f.content(p)
+			f.fails(f.edit, in{"file_path": p, "old_string": tc.old, "new_string": tc.repl},
+				"so nothing was changed: this session has already replaced that text", "send its text as the file has it, without the tab Read puts after a line's number")
+			if got := f.content(p); got != was {
+				t.Errorf("the file is\n%q, and was\n%q", got, was)
+			}
+			f.ok(f.edit, in{"file_path": p, "old_string": "\tx()\n\treturn err\n}", "new_string": "\tx()\n\treturn nil\n}"})
+		})
+	}
+
+	// An edit elsewhere does not keep Read's tab from being left out.
+	f := newFixture(t, Options{})
+	p := f.file("a.go", src)
+	f.ok(f.read, in{"file_path": p})
+	f.ok(f.edit, in{"file_path": p, "old_string": "func f()", "new_string": "func g()"})
+	f.ok(f.edit, in{"file_path": p, "old_string": "\t\tif a {", "new_string": "\t\tif b {"})
+	if got := f.content(p); !strings.HasPrefix(got, "func g() error {\n\tif b {\n") {
+		t.Errorf("the file is\n%q", got)
+	}
+}
+
 func TestEditTextNotFound(t *testing.T) {
 	curly := "say “hello” to the ‘world’ — now\n"
 	tests := []struct {

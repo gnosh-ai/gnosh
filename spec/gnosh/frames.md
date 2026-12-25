@@ -46,7 +46,8 @@ Jae's rulings that fix the shape (2026-10-30/31, HOLD-reviews.md):
 - **"Nobody can trim for you … my thoughts are my own"**: only a session's
   own pops change its stack.
 - **No folding or dimming of popped rows** in the chat in v1.
-- "that way compaction is no longer necessary": compaction is a backstop.
+- "that way compaction is no longer necessary": only a person asks for one
+  (§8.1).
 - The slide: "what if instead of compaction we do the context sliding thing
   instead and 'pop' the first frame so to speak?"
 
@@ -269,7 +270,10 @@ That run starts a turn if what precedes it is:
 - anything else, when the **nearest assistant row before the run ended
   cancelled or failed** (result rows may lie between it and the run): "A
   cancelled turn ends where it stopped. The next prompt starts a new turn,
-  so the cancelled turn's prompt is not spared." [D]
+  so the cancelled turn's prompt is not spared." [D] Or when **a turn's end
+  is recorded** between that row and the run (DECISIONS 497): one halted
+  after the results of a round, by a hook or the limit on rounds, has no
+  reply that says so.
 
 Otherwise that prompt was folded into a running turn: keep scanning back. If
 no such run is found, the turn starts at the first row.
@@ -619,7 +623,8 @@ call so the rest stays whole."
 - What the view opens with: the lines the harness wrote ahead of the first
   prompt, or ahead of the first after a summary (the instruction files, the
   kinds of sub-agent, the skills, the date and the folder). The person's
-  rules are in every request.
+  rules are in every request. What a `!` command printed before them is none
+  of these lines: it stands by itself, and goes as a prompt does.
 
 A last resort (§8.10) takes anchors too, and all the rounds but the newest
 reply's.
@@ -764,12 +769,15 @@ A slide by these rules leaves the anchors, the prompt and the newest round,
 and they can be too much by themselves: a large paste as the first message, a
 round of large results behind a new one, a prompt that was itself too long
 and failed. With nothing left to cut and the request still too big to send,
-in the middle of a turn, the rules give way, in this order, until it fits:
+in the middle of a turn, the model's own thinking is left out of the request
+first, where it is sent back (LM-5): it can think again. If that is not enough
+the rules give way, in this order, until it fits:
 
 1. what lies between the view's first message, which holds the task, and the
    message the prompt is in;
 2. what lies between the prompt being answered and the newest reply;
-3. the view's first message, but for a summary and what the view opens with;
+3. what stands ahead of what the view opens with, and then the rest of the
+   view's first message, but for a summary and those lines;
 4. what stands in front of the prompt in its own message, such as a prompt
    whose turn failed.
 
@@ -944,9 +952,9 @@ worker death and found kept (`machines.md` §9.5).
 
 - gnosh makes none by itself (§8.1). The person has one made with
   `/compact`, or of part of the conversation from the rewind menu.
-- **The stack survives a summary.** "A frame still open when the context
-  fills is compacted as today; the stack survives it […], and its next pop
-  removes everything after the summary […]."
+- **The stack survives a summary.** Of a frame still open then: "the stack
+  survives it […], and its next pop removes everything after the summary
+  […]."
 - Rows at and before the last summary are neither counted nor cut by a later
   pop or slide (they were not in the context).
 - After a summary the session is given the mem digest again, and mem is told
@@ -1127,8 +1135,8 @@ Eight cuts are read again from further back:
   after the round of a frame whose pop took nothing; one where a pop's line
   stands): from that answer;
 - a cut that begins at a row the view no longer has (a slide took it, or the
-  push is lost), where what it leaves joins the user's message in front:
-  from the cut point before that message;
+  push or its answer is lost), where what it leaves joins the user's message
+  in front: from the cut point before that message;
 - a slide that takes whole exchanges (§8.3), which is rare: from the cut
   point before the first reply that is words, in a talk the first message;
 - a last resort that begins at a reply (§8.10): from the message in front;

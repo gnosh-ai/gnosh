@@ -2151,11 +2151,21 @@ conversations that still ended in a summary; whole exchanges sliding where
 rounds are not enough; the last resort and its order; that the instruction files
 never leave; one round's results kept to what the window has room for;
 `/compact` staying as it is; which thinking goes back to the model, and to which
-servers; what a missed edit, a wrong argument, a call of mem as a tool and a
-search that found nothing are told; an edit made without the tab Read puts after
-a line's number; which loose answers of a check are read; the benchmark's
+servers; what a missed edit, a wrong argument and a call of mem as a tool are
+told; an edit made without the tab Read puts after a line's number; which loose
+answers of a check are read; which names a search passes over; the benchmark's
 models, windows and rounds, which of its runs are void, and that those are
 published too; the tests.
+
+The next evening, asked whether they should go out in a release:
+
+> if you're sure it's the right elegant solution, check again
+
+Set: items 497 to 501 looked at again before anyone was given them, and mended.
+His: that the look be taken. Claude's own: the nine faults found, eight by a
+second Claude that was shown the code and not what was claimed of it, and the
+mending of them; item 501, which first only told of the names a search had
+passed over, made anew; the texts that still told the model its room had run out.
 
 On 24 December 2026, of the chat on a machine at home (the words of a search,
 its rows, a screen of calls and two pictures of a question, left out):

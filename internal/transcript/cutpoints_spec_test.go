@@ -161,9 +161,10 @@ func departs(fail func(string, ...any), n *specCounts, e *Entry, plain bool, bef
 	case cut.Kind == OpSlide && reply >= 0 && (plain && cut.Frame != "" || !plain && noted) && every(func(u unit) bool { return u.msg == was[reply].msg+1 }):
 		// A slide that puts no line on its anchor's answer, being plain in a
 		// frame, or since a pop's line stands there: the rest of that round.
-	case joined && (cut.Kind == OpPop && reply < 0 || e.Op.exchange() && !slices.ContainsFunc(was, from(e.Anchor))):
-		// A cut that begins at a reply, its first message not being in the
-		// view: what it leaves joins the user's message in front.
+	case joined && (cut.Kind == OpPop && (reply < 0 || cut.Note == "") || e.Op.exchange() && !slices.ContainsFunc(was, from(e.Anchor))):
+		// A cut that begins at a reply, its first message, or the answer a
+		// pop's note goes on, not being in the view: what it leaves joins the
+		// user's message in front.
 	case kind == "slide of exchanges" && f >= 0 && (d == reply+1 || d == reply):
 		// It begins after the first reply of its stretch that is words, or
 		// within the message that reply made with the next, which goes.
@@ -185,11 +186,21 @@ type reader struct {
 	early []bool     // for each unit: it was named when it was read
 	saved []int      // the units before which it can go on
 	// entered holds the replies that entered a frame, and reply is the
-	// newest. broken says a frame entry was none the program writes: it
-	// names no call of that reply, or pops a frame with another above it.
-	entered map[string]bool
-	reply   *Entry
-	broken  bool
+	// newest; asked the messages one was entered for. typed is the messages
+	// the person typed, each with whether it began a turn, and turn the last of
+	// those turns. broken says a frame entry was none the program writes: it
+	// names no call of that reply, or a message that is not the latest or
+	// joined a turn, or pops a frame with another above it.
+	entered, asked map[string]bool
+	reply          *Entry
+	typed          []typed
+	turn           string
+	broken         bool
+}
+
+type typed struct {
+	uuid  string
+	began bool
 }
 
 // answer has it read the request that e, when it is a reply, answers: the
@@ -211,7 +222,7 @@ func (s *reader) answer(fail func(string, ...any), n *specCounts, e *Entry, view
 			}
 		}
 		n.resumed++
-		if from < named && (s.early[named] || !s.entering(named, from)) {
+		if from < named && (s.early[named] || !s.entering(named, from) && !s.looked(named, from)) {
 			fail("the request for %s departs from the one before it at message %d and is read from message %d on, though that one named message %d:\n%s\n--- now ---\n%s", e.UUID, d, from, named, show(s.holds, d), show(req, d))
 		}
 	}
@@ -257,6 +268,13 @@ func (s *reader) entering(k, from int) bool {
 	return first > 0 && from >= first && slices.ContainsFunc(s.src[s.holds[first-1].msg], func(uuid string) bool { return s.entered[uuid] })
 }
 
+// looked reports whether from is a message a frame was entered for once the
+// model had looked around, and the unit k the first reply to it, at which that
+// frame's pop begins: it was read before the frame named it (section 12.11).
+func (s *reader) looked(k, from int) bool {
+	return from == k-1 && slices.ContainsFunc(s.src[s.holds[from].msg], func(uuid string) bool { return s.asked[uuid] })
+}
+
 // wrote notes the entry e, after which the view is the one given. A reply
 // is added to what it holds. After a rewind or in a branch it begins with
 // nothing: what the last request named is no measure of where those
@@ -264,7 +282,11 @@ func (s *reader) entering(k, from int) bool {
 func (s *reader) wrote(e *Entry, view []core.Message, info ViewInfo) {
 	switch {
 	case e.Type == TypeRewind, e.Type == TypeBranch:
-		*s = reader{entered: s.entered, reply: s.reply, broken: s.broken}
+		*s = reader{entered: s.entered, asked: s.asked, reply: s.reply, typed: s.typed, turn: s.turn, broken: s.broken}
+	case e.Type == TypeUser && e.Source == SourcePrompt:
+		turn := string(e.Extra["turn"])
+		s.typed = append(s.typed, typed{e.UUID, turn != s.turn})
+		s.turn = turn
 	case e.Type == TypeFrame && (e.Op == OpPush || e.Op == OpPop):
 		var above []string
 		for _, c := range info.Cuts {
@@ -278,9 +300,13 @@ func (s *reader) wrote(e *Entry, view []core.Message, info ViewInfo) {
 		}
 		if e.Op == OpPush {
 			if s.entered == nil {
-				s.entered = map[string]bool{}
+				s.entered, s.asked = map[string]bool{}, map[string]bool{}
 			}
 			s.entered[s.reply.UUID] = true
+			if at := slices.IndexFunc(s.typed, func(t typed) bool { return t.uuid == e.Anchor }); at >= 0 {
+				s.asked[e.Anchor] = true
+				s.broken = at < len(s.typed)-1 || !s.typed[at].began
+			}
 		}
 	case e.Type == TypeAssistant && len(e.Message.Blocks) > 0:
 		s.reply = e

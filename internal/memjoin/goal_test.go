@@ -35,8 +35,8 @@ func TestGoalBoundJudgedSentBackAndMet(t *testing.T) {
 			return nil
 		}
 		judged++
-		if judged == 1 {
-			return &apptest.Reply{Text: `{"ok": false, "reason": "greet.txt was never read or changed, so nothing shows that it says hi."}`}
+		if judged == 1 { // (without a quote, as small models leave one out)
+			return &apptest.Reply{Text: `{"ok": false, "reason": greet.txt was never read or changed, so nothing shows that it says hi."}`}
 		}
 		return &apptest.Reply{Text: `{"ok": true, "basis": "conversation", "reason": "the edit of greet.txt put hi in place of hello"}`}
 	}

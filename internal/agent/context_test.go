@@ -349,7 +349,7 @@ func TestSummaryAndWhatFollowsIt(t *testing.T) {
 	blocks := userBlocks(next)
 	// The line before the summary is gnosh's own, and marked; the summary
 	// is the model's text, and stands outside the marker.
-	if len(next.Messages) != 1 || len(blocks) != 5 || !strings.HasPrefix(blocks[0], "<gnosh>") || !strings.Contains(blocks[0], "ran out of room") {
+	if len(next.Messages) != 1 || len(blocks) != 5 || !strings.HasPrefix(blocks[0], "<gnosh>") || !strings.Contains(blocks[0], "At the user's request") {
 		t.Fatalf("the request after the summary = %q", blocks)
 	}
 	if !strings.HasPrefix(blocks[1], "SUMMARY 1") || strings.Contains(blocks[1], "<gnosh>") {
@@ -782,6 +782,98 @@ func TestResultsOfARoundFitTogether(t *testing.T) {
 		if text := core.TextOf(e.Result.Content); strings.Contains(text, "The output was cut here") {
 			t.Errorf("result %d was cut in a window with room for it", i)
 		}
+	}
+}
+
+// Pictures are whole or not there: those of one reply that do not fit in the
+// window together are left out, each with a line in its place, and the words
+// beside them stay. Eleven of them ended the turn.
+func TestPicturesOfARoundFitTogether(t *testing.T) {
+	r := newRig(t, func(o *Options) {
+		o.Model.Info.ContextWindow = 16000
+		o.Tools = []core.Tool{look("Read", func(_ context.Context, call core.ToolCall, _ *core.ToolEnv) (core.ToolResult, error) {
+			return core.ToolResult{Content: []core.Block{core.Text("the picture " + call.ID), {Type: core.BlockImage, MediaType: "image/png", Data: []byte{1}}}}, nil
+		})}
+	})
+	r.model.honest, r.model.window = true, 16000
+	var calls []core.ToolCall
+	for i := range 11 {
+		calls = append(calls, tc(fmt.Sprintf("p%d", i), "Read", fmt.Sprintf(`{"file_path":"/%d.png"}`, i)))
+	}
+	r.model.push(use(calls...), say("seen"))
+	if res := r.run("look at the eleven pictures"); res.Reason != EndCompleted || res.Text != "seen" {
+		t.Fatalf("result = %+v", res)
+	}
+	shown := 0
+	for i, e := range r.log.of(EntryResult) {
+		text := core.TextOf(e.Result.Content)
+		there := slices.ContainsFunc(e.Result.Content, func(b core.Block) bool { return b.Type == core.BlockImage })
+		if there {
+			shown++
+		}
+		if there == strings.Contains(text, "A picture was left out here") || !strings.Contains(text, "the picture p") {
+			t.Errorf("result %d has its picture: %v, and says %q", i, there, text)
+		}
+	}
+	if shown < 5 || shown > 8 || r.model.refused != 0 {
+		t.Errorf("%d of 11 pictures were shown, and %d requests refused", shown, r.model.refused)
+	}
+}
+
+// The model's own thinking goes back to it within a turn, and is left out of
+// a request that has no room for it before anything it cannot think again is:
+// the round it stands in always stays, and a long thought ended the turn. A
+// provider may send it all the same, and then the turn does end.
+func TestALongThoughtIsLeftOut(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		tokens  int // about how long the thought is
+		resends func(*core.Request) bool
+		bare    bool
+		want    EndReason
+	}{
+		{"there is room for it", 2000, func(req *core.Request) bool { return !req.NoPastThinking }, false, EndCompleted},
+		{"there is none", 9000, func(req *core.Request) bool { return !req.NoPastThinking }, true, EndCompleted},
+		{"it is not sent at all", 9000, func(*core.Request) bool { return false }, false, EndCompleted},
+		{"it is sent whatever is asked", 9000, func(*core.Request) bool { return true }, false, EndFailed},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			log := &slideLog{memLog: newMemLog()}
+			r := newRig(t, func(o *Options) {
+				o.Log = log
+				o.Model.Info.ContextWindow = 8000
+				o.Tools = []core.Tool{fileTool(600)}
+			})
+			r.model.honest, r.model.window, r.model.resends = true, 8000, tt.resends
+			thinks := use(tc("a", "Read", `{"file_path":"/a"}`))
+			thinks.evs = append([]core.Event{{Type: core.EventThinkingDelta, Text: strings.Repeat("hm, let me see\n", tt.tokens/5)}}, thinks.evs...)
+			r.model.push(thinks, use(tc("b", "Read", `{"file_path":"/b"}`)), say("read"))
+			res := r.run("read the two files")
+			if res.Reason != tt.want {
+				t.Fatalf("result = %+v", res)
+			}
+			reqs := r.model.requests()
+			if r.model.refused != 0 {
+				t.Errorf("%d requests over the window were sent", r.model.refused)
+			}
+			if tt.want != EndCompleted {
+				if res.ErrorKind != "context_too_long" || len(reqs) != 1 {
+					t.Errorf("result = %+v after %d requests", res, len(reqs))
+				}
+				return
+			}
+			if got := reqs[1].NoPastThinking; got != tt.bare {
+				t.Errorf("the thinking was left out: %v, want %v", got, tt.bare)
+			}
+			for _, e := range r.log.of(EntryResult) {
+				if text := core.TextOf(e.Result.Content); strings.Contains(text, "was cut here") {
+					t.Errorf("a result was cut to make room for a thought: %q", text[len(text)-200:])
+				}
+			}
+			if slices.ContainsFunc(log.asked, func(ask RoomRequest) bool { return ask.LastResort }) {
+				t.Errorf("a last resort was asked for: %+v", log.asked)
+			}
+		})
 	}
 }
 

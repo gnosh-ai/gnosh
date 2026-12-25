@@ -370,9 +370,6 @@ func (l *live) buildModel(ctx context.Context, ref config.ModelRef, slot config.
 		Level:    level,
 		Thinks:   thinks,
 	}
-	if r, ok := pu.prov.(core.ThinkingResender); ok {
-		m.ResendsThinking = r.ResendsThinking(ref.ID)
-	}
 	if len(pu.cfg.SideExtraBody) > 0 {
 		// Side requests have a place of their own on the server
 		// (sideExtraBody): they never take the session's place there.

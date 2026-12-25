@@ -36,14 +36,15 @@ type ViewOptions struct {
 	// LastResort lets a slide go on, when what may go by its rules does not
 	// free enough, until the prompt being answered and the newest reply, with
 	// what followed it, are all the model has besides the lines the view opens
-	// with (IsPrompt): for a request that cannot be sent otherwise. It needs
+	// with (ByItself): for a request that cannot be sent otherwise. It needs
 	// Prompt.
 	LastResort bool
-	// IsPrompt says whether a user entry the person did not type is a prompt
-	// all the same, one the harness sent for itself, and not a line that goes
-	// with one. Nil: none is. The lines before the first prompt are what the
-	// view opens with (the instruction files, the date): no slide takes them.
-	IsPrompt func(*Entry) bool
+	// ByItself says whether a user entry the person did not type stands by
+	// itself, as a prompt the harness sent or what a command of the person's
+	// printed does, and is not a line that goes with a prompt. Nil: none does.
+	// The lines that go ahead of the first prompt are what the view opens with
+	// (the instruction files, the date): no slide takes them.
+	ByItself func(*Entry) bool
 	// CutFrom names the entries at which a cut yet to come can begin where
 	// the entries do not tell: the first entry of the newest turn, whether it
 	// runs or has ended, and of an exchange that is open. The view flags
@@ -91,9 +92,9 @@ type ViewInfo struct {
 
 	// Stack is the frames the session stands in, bottom to top.
 	Stack []Frame
-	// Opening is how many blocks of the first message no slide takes: those of
-	// a summary, and of the lines the view opens with (ViewOptions.IsPrompt).
-	Opening int
+	// Opening is the blocks of the first message no slide takes: those of a
+	// summary, and of the lines the view opens with (ViewOptions.ByItself).
+	Opening []core.Block
 	// Cuts lists every pop and slide that could take something out of the
 	// view, in the order they were made.
 	Cuts []Cut
@@ -426,7 +427,8 @@ func Preview(entries, next []Entry, opts ViewOptions) ([]Cut, []Frame) {
 // the view; or nothing when nothing can slide (what is left is too little
 // to cut). It is what View does when it is over budget, for a caller that
 // decides from the provider's own token counts instead. Of opts it uses
-// Estimate, KeepRounds, Prompt, LastResort, PlainSlides, Session and Trace.
+// Estimate, KeepRounds, Prompt, LastResort, ByItself, PlainSlides, Session
+// and Trace.
 func Slide(entries []Entry, need int, opts ViewOptions) (slides []Entry, cuts []Cut) {
 	var info ViewInfo
 	c := newConv(entries, opts, &info)
@@ -565,9 +567,9 @@ type conv struct {
 	// start is the first row the model can still have: the rows before it
 	// are behind the summary. cont is the first assistant row at or after
 	// start: the rows between continue the summary and are never cut.
-	// open is the first row after the lines the view opens with, those the
-	// harness wrote before the first prompt.
-	start, cont, open int
+	// The rows [opens, open) are the lines the view opens with, those that go
+	// ahead of the first prompt.
+	start, cont, opens, open int
 	// summary is the summary entry the view starts with, or -1.
 	summary int
 	// session is the id of the session whose frames make the stack.
@@ -580,10 +582,11 @@ type conv struct {
 	// and partLead before that of a summary of part of the conversation
 	// (ViewOptions.PartLead).
 	lead, partLead string
-	// halts are the places, each as the number of rows before it, of
-	// replies that hold nothing and were cancelled or failed. Such a reply
-	// is not a row, since the model is not sent it, but it ended its turn.
-	// endedBehind says the same of the last reply behind the summary.
+	// halts are the places, each as the number of rows before it, where a turn
+	// ended that no row shows: its own record (TypeTurn), and a reply that
+	// holds nothing and was cancelled or failed, which the model is not sent.
+	// endedBehind says that the last turn behind the summary ended so, or with
+	// a reply that was cancelled or failed.
 	halts       []int
 	endedBehind bool
 
@@ -720,6 +723,12 @@ func newConv(entries []Entry, opts ViewOptions, info *ViewInfo) *conv {
 			}
 		case TypeUsage:
 			total = e.Usage.PromptTokens() + e.Usage.OutputTokens
+		case TypeTurn:
+			if p > covered {
+				c.halts = append(c.halts, len(c.rows))
+			} else {
+				c.endedBehind = true
+			}
 		}
 		if p <= covered {
 			c.start = len(c.rows)
@@ -732,10 +741,17 @@ func newConv(entries []Entry, opts ViewOptions, info *ViewInfo) *conv {
 	for c.cont < len(c.rows) && c.rows[c.cont].kind != rowAssistant {
 		c.cont++
 	}
+	c.opens = c.start
 	for c.open = c.start; c.open < c.cont; c.open++ {
 		row := &c.rows[c.open]
-		if row.kind != rowPrompt || !row.hidden || row.left || opts.IsPrompt != nil && opts.IsPrompt(&entries[row.ent]) {
+		if row.kind != rowPrompt || !row.hidden || row.left {
 			break
+		}
+		if opts.ByItself != nil && opts.ByItself(&entries[row.ent]) {
+			if c.open > c.opens {
+				break
+			}
+			c.opens = c.open + 1 // it stands ahead of the lines
 		}
 	}
 	c.tokens = make([]int, len(c.rows))
@@ -896,19 +912,18 @@ func (c *conv) pieces() []piece {
 	return out
 }
 
-// opening is how many blocks the summary and the lines the view opens with
-// have in it.
-func (c *conv) opening() int {
-	n := 0
+// opening is the blocks of the summary and of the lines the view opens with.
+func (c *conv) opening() []core.Block {
+	var out []core.Block
 	if c.summary >= 0 {
-		n = len(c.summaryMessage().Blocks)
+		out = append(out, c.summaryMessage().Blocks...)
 	}
-	for r := c.start; r < c.open; r++ {
+	for r := c.opens; r < c.open; r++ {
 		if c.present(r) {
-			n += len(c.rows[r].blocks)
+			out = append(out, c.rows[r].blocks...)
 		}
 	}
-	return n
+	return out
 }
 
 // uuids turns entry indices into the entries' UUIDs, leaving out repeats

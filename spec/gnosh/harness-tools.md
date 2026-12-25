@@ -200,9 +200,10 @@ And the reverse, **what the agent read and no longer holds**:
   as unread. Any looser match is refused, with word to read the file again.
 - **The tab Read puts after a line's number is left out** where a model copied
   it in front of the lines of `old_string` and `new_string`, and the answer
-  says so. Any other difference of indentation misses, and the answer says
-  what the line begins with in the file and in `old_string` (DECISIONS 498,
-  499).
+  says so. Text the session itself has replaced misses, and is told so: with
+  the tab left out, the same edit sent twice went to a line one tab out. Any
+  other difference of indentation misses, and the answer says what the line
+  begins with in the file and in `old_string` (DECISIONS 498, 499).
 - A refused edit says **why** and what to do: the file changed since it was
   read, what may have changed it, read it again.
 - A write to a file that was never read says so. (It used to say the file

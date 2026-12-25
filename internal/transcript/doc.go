@@ -77,9 +77,10 @@
 // A frame entry is a frame boundary. A push and a pop are written right
 // after the results of the tool call that made them, which "toolUseId"
 // names. A slide records that part of the conversation left the view to
-// make room: "anchor" is the reply whose round stays in front of the cut,
-// "until" the reply the cut ends before, and "frame" the frame whose start
-// was cut (absent for the rounds before the first frame). An aside records
+// make room: "anchor" is what stays in front of the cut, a reply with its
+// round or the prompt being answered (absent when the cut begins where the
+// view does), "until" the entry the cut ends before, and "frame" the frame
+// whose start was cut (absent outside every frame). An aside records
 // that something the person typed beside the work, and all that answered
 // it, left the view as the work went on, and an answered exchange that the
 // tool calls of an exchange left it, with what they returned, its words
@@ -124,6 +125,11 @@
 // took.
 //
 //	{"type":"usage","uuid":"u22","parentUuid":"u21","sessionId":"s","timestamp":"2026-11-13T08:10:34.000000000Z","cwd":"/work/app","v":1,"usage":{"input_tokens":1200,"output_tokens":38,"cache_read_tokens":900},"model":"qwen3.8-27b","durationMs":4210}
+//
+// A turn entry says that a turn is over, however it ended: whatever stands
+// before it, the next prompt starts a turn of its own.
+//
+//	{"type":"turn","uuid":"u23","parentUuid":"u22","sessionId":"s","timestamp":"2026-11-13T08:10:35.000000000Z","cwd":"/work/app","v":1}
 //
 // A branch entry is the first line of a branched session. It points at
 // the session and the entry the branch continues from.
@@ -259,9 +265,9 @@
 // back as frame entries. Appending them to the session records it: from
 // then on every view cuts the same place, whatever its budget, which is
 // what keeps the start of the conversation the same from one request to
-// the next. A slide entry names the two replies that bound its cut by
-// their entries; Cut.Mark gives the marker the frame rule's own text
-// writes for it, which names a tool call of each.
+// the next. A slide entry names the two entries that bound its cut;
+// Cut.Mark gives the marker the frame rule's own text writes for it, which
+// names a tool call of each, where it has one.
 //
 // An aside and an answered exchange (frames.md section 16) are cuts of a
 // third kind, which this package only applies: the caller decides what is

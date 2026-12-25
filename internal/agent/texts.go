@@ -184,7 +184,7 @@ var defaultTexts = Texts{
 		"Do what you can without it, and say what you could not do.",
 	HookFailed: "A check that runs after tool calls could not run (%v), so this call's result was not checked.",
 
-	SummaryRequest: "The conversation above has grown too long to go on with as it is. Write a summary of it that will stand in its place: " +
+	SummaryRequest: "The user asked for the conversation above to be summarized. Write a summary of it that will stand in its place: " +
 		"you will carry on the work from the summary alone, so leave out nothing you will need.\n\n" +
 		"Write these sections, in this order:\n\n" +
 		"1. What the user asked for: every message of the user's, in their own words where they are short, and what they meant by each.\n" +
@@ -194,7 +194,7 @@ var defaultTexts = Texts{
 		"5. The next step: what you were about to do, quoting the user's own words for it.\n\n" +
 		"Call no tools. Answer with the summary and nothing else.",
 	SummaryExtra: "The user asks this of the summary: %s",
-	SummaryIntro: "The earlier part of this conversation ran out of room in your context and was replaced by the summary of it that follows.",
+	SummaryIntro: "At the user's request, the earlier part of this conversation was replaced by the summary of it that follows.",
 	SummaryAfter: "Carry on with the task from where the summary leaves it. Keep every stop the user set: where they " +
 		"asked to be told or asked before a step, stop there and do that first. Do not ask the user to repeat anything, " +
 		"and otherwise do not ask whether to go on.",

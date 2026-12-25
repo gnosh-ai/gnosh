@@ -124,11 +124,11 @@ func (l *live) shellLine(command string) error {
 		// prompt and is kept if the session ends before that.
 		switch {
 		case stopped:
-			_ = l.agent.Record(agent.Note{Source: "shell", Text: text + "\n" + prompt.Wrap("The user stopped it before it finished.")})
+			_ = l.agent.Record(agent.Note{Source: shellSource, Text: text + "\n" + prompt.Wrap("The user stopped it before it finished.")})
 		case !l.respondShell.Load():
-			_ = l.agent.Record(agent.Note{Source: "shell", Text: text})
+			_ = l.agent.Record(agent.Note{Source: shellSource, Text: text})
 		default:
-			_, _ = l.agent.Submit(agent.Prompt{Text: text, Hidden: true, Source: "shell"})
+			_, _ = l.agent.Submit(agent.Prompt{Text: text, Hidden: true, Source: shellSource})
 		}
 	}()
 	return nil
@@ -137,6 +137,10 @@ func (l *live) shellLine(command string) error {
 // metaShell is the key of the meta entries that hold the command lines
 // the person ran behind "!", as typed after it.
 const metaShell = "shell"
+
+// shellSource is where what such a command printed says it is from, among the
+// notes and prompts the model is sent.
+const shellSource = "shell"
 
 // runPersonsCommand runs the command and survives a tool that crashes
 // over it.

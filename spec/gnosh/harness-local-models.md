@@ -176,8 +176,8 @@ sent again as it is (LOOP-50); a session that keeps resending it is dead.
   ignores it. Only the request field works.
 - The model's reasoning arrives apart from its answer and is stored as
   thinking, not as answer text (UI-22). An OpenAI-compatible server is sent
-  that of the turn in progress back with each request, a llama.cpp server
-  none (DECISIONS 498). When a short answer has to be read
+  that of the turn in progress back with each request that has room for it
+  (LOOP-50), a llama.cpp server none (DECISIONS 498). When a short answer has to be read
   as data (a title, a JSON verdict), any thinking that leaked into the text
   is stripped first, and the JSON is taken from the first `{` to the last
   `}`.

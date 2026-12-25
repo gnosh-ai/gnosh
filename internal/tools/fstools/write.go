@@ -40,19 +40,20 @@ type change struct {
 
 	// The rest is Edit's: how many replacements, whether the call asked
 	// for every occurrence, the line of the new file each replacement
-	// starts at, what they did to the old file's lines, and what the
-	// session had seen of the file.
+	// starts at, what they did to the old file's lines, the text each took
+	// out and put in, and what the session had seen of the file.
 	count      int
 	replaceAll bool
 	lines      []int
 	edits      []lineEdit
+	swap       swap
 	rec        fileRecord
 	// stale says the file had changed on disk since the session last
 	// read it: the edit goes where old_string matches the file as it is
 	// now, as Claude Code lets it (edit.go).
 	stale bool
-	// readsTab says every line of the call's strings began with the tab
-	// Read puts after a line's number, which was taken off (edit.go).
+	// readsTab says the call's strings had the tab Read puts after a line's
+	// number in front of their lines, which was taken off (edit.go).
 	readsTab bool
 }
 
@@ -412,7 +413,7 @@ func (t *writeTool) Run(ctx context.Context, call core.ToolCall, env *core.ToolE
 	if f != nil {
 		return refused(f)
 	}
-	sess.wrote(c.loc.real, info, sum, true, nil, lines)
+	sess.wrote(c.loc.real, info, sum, true, nil, lines, swap{old: newLFView(c.before).text, whole: true})
 
 	var text string
 	size := fmt.Sprintf("%s, %s", countOf(lines, "line", "lines"), byteSize(int64(len(c.after))))

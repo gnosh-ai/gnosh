@@ -3,6 +3,7 @@ package transcript
 import (
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/gnosh-ai/gnosh/internal/core"
@@ -531,6 +532,26 @@ func TestSpec8_10_TheLastResort(t *testing.T) {
 			t.Errorf("view:\n%s\n--- want ---\n%s", view, want)
 		}
 	})
+	t.Run("and a turn's record of its end is enough, wherever it stopped", func(t *testing.T) {
+		// The first prompt's turn was stopped in a round, and the second did
+		// not fit by itself: without the record both would be of a turn that
+		// never ended.
+		refs, view, _ := last(t, `
+			@p1 prompt one
+			@a1 call t1:Read
+			results t1
+			ended
+			@p2 prompt two, too long by itself
+			ended
+			@p3 prompt three
+		`, 1000, "p3", false)
+		if !reflect.DeepEqual(refs, []string{"- p1 p2", "-  p2", "-  p3"}) {
+			t.Errorf("slides = %q", refs)
+		}
+		if want := "U: three"; view != want {
+			t.Errorf("view:\n%s\n--- want ---\n%s", view, want)
+		}
+	})
 	t.Run("a prompt between two answers of one reply: the round stays with it", func(t *testing.T) {
 		refs, view, _ := last(t, `
 			@p1 prompt one
@@ -561,12 +582,12 @@ func TestSpec8_10_TheLastResort(t *testing.T) {
 // Section 8.10: "No slide takes the lines the view opens with", those written
 // ahead of its first prompt, whatever goes with that prompt.
 func TestSpec8_10_WhatTheViewOpensWithStays(t *testing.T) {
-	slideAll := func(t *testing.T, src, prompt string, isPrompt func(*Entry) bool) ([]string, string, ViewInfo) {
+	slideAll := func(t *testing.T, src, prompt string, byItself func(*Entry) bool) ([]string, string, ViewInfo) {
 		t.Helper()
-		opts := ViewOptions{Estimate: ten, Prompt: prompt, LastResort: true, IsPrompt: isPrompt}
+		opts := ViewOptions{Estimate: ten, Prompt: prompt, LastResort: true, ByItself: byItself}
 		entries := script(t, src)
 		slides, _ := Slide(entries, 1000, opts)
-		msgs, info := mustView(t, record(entries, slides), ViewOptions{Estimate: ten, IsPrompt: isPrompt})
+		msgs, info := mustView(t, record(entries, slides), ViewOptions{Estimate: ten, ByItself: byItself})
 		return slideRefs(slides), render(msgs), info
 	}
 	const rounds = `
@@ -582,10 +603,10 @@ func TestSpec8_10_WhatTheViewOpensWithStays(t *testing.T) {
 	for _, tt := range []struct {
 		name, src string
 		prompt    string
-		isPrompt  func(*Entry) bool
+		byItself  func(*Entry) bool
 		want      []string
 		view      string
-		opening   int
+		opening   string
 	}{
 		{"ahead of the first prompt", `
 			@i1 notice the rules
@@ -595,7 +616,7 @@ func TestSpec8_10_WhatTheViewOpensWithStays(t *testing.T) {
 			U: the rules + the date + two + with two
 			A: call(t3)
 			U: result(t3)
-		`, 2},
+		`, "the rules + the date"},
 		{"when the prompt being answered is the first", `
 			@i1 notice the rules
 			@p1 prompt one, never answered` + "\n" + `@p2 prompt two
@@ -607,7 +628,7 @@ func TestSpec8_10_WhatTheViewOpensWithStays(t *testing.T) {
 			U: the rules + two
 			A: call(t3)
 			U: result(t3)
-		`, 1},
+		`, "the rules"},
 		{"behind a summary, with it", `
 			@p0 prompt zero
 			say zeroth
@@ -617,7 +638,7 @@ func TestSpec8_10_WhatTheViewOpensWithStays(t *testing.T) {
 			U: summary(what was said) + the rules + two + with two
 			A: call(t3)
 			U: result(t3)
-		`, 2},
+		`, SummaryPrefix + "what was said + the rules"},
 		{"a prompt of gnosh's own is no such line", `
 			@i1 notice the rules
 			@h1 notice do the check
@@ -625,25 +646,45 @@ func TestSpec8_10_WhatTheViewOpensWithStays(t *testing.T) {
 			U: the rules + two + with two
 			A: call(t3)
 			U: result(t3)
-		`, 1},
+		`, "the rules"},
+		{"nor is what a command of the person's printed, which goes from ahead of them", `
+			@s1 notice what ls printed
+			@s2 notice what make printed
+			@i1 notice the rules
+			@p1 prompt one` + rounds, "p2", func(e *Entry) bool { return strings.HasPrefix(e.UUID, "s") }, []string{"- p1 p2", "- m2 a3", "-  i1", "- i1 p2"}, `
+			U: the rules + two + with two
+			A: call(t3)
+			U: result(t3)
+		`, "the rules"},
+		{"with nothing to open with but that", `
+			@s1 notice what ls printed
+			@p1 prompt one` + rounds, "p2", func(e *Entry) bool { return e.UUID == "s1" }, []string{"- p1 p2", "- m2 a3", "-  p2"}, `
+			U: two + with two
+			A: call(t3)
+			U: result(t3)
+		`, ""},
 		{"and is taken for one when the caller does not say", `
 			@i1 notice the rules
 			@h1 notice do the check` + rounds, "p2", nil, []string{"- h1 p2", "- m2 a3"}, `
 			U: the rules + do the check + two + with two
 			A: call(t3)
 			U: result(t3)
-		`, 2},
+		`, "the rules + do the check"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			refs, view, info := slideAll(t, tt.src, tt.prompt, tt.isPrompt)
+			refs, view, info := slideAll(t, tt.src, tt.prompt, tt.byItself)
 			if !reflect.DeepEqual(refs, tt.want) {
 				t.Errorf("slides = %q, want %q", refs, tt.want)
 			}
 			if view != tidy(tt.view) {
 				t.Errorf("view:\n%s\n--- want ---\n%s", view, tidy(tt.view))
 			}
-			if info.Opening != tt.opening {
-				t.Errorf("%d blocks are said to stay, want %d", info.Opening, tt.opening)
+			var stay []string
+			for _, b := range info.Opening {
+				stay = append(stay, b.Text)
+			}
+			if got := strings.Join(stay, " + "); got != tt.opening {
+				t.Errorf("%q is said to stay, want %q", got, tt.opening)
 			}
 		})
 	}
@@ -656,7 +697,7 @@ func TestSpec8_10_ALastResortLeavesOnlyWhatMustStay(t *testing.T) {
 	if testing.Short() || raceDetector {
 		seeds = 200
 	}
-	for seed := range seeds {
+	for _, seed := range count(seeds) {
 		entries, _ := randomTranscript(seed)
 		opts := joined(entries, plainSeed(seed))
 		slide := func(entries []Entry) []Entry {
@@ -717,18 +758,18 @@ func TestSpec8_10_ALastResortLeavesOnlyWhatMustStay(t *testing.T) {
 			for i >= 0 && !(all[i].Type == TypeAssistant && len(all[i].Message.Blocks) > 0 && (in0[all[i].UUID] || !had)) {
 				i--
 			}
-			return max(i, 0)
+			return i
 		}
 		newest := reply(len(all)-1, true)
 		from := max(newest, at)
-		if newest < at && len(all[newest].Message.ToolUses()) > 0 && !goneOnFrom(all, newest) {
+		if newest >= 0 && newest < at && !goneOnFrom(all, newest) {
 			from = newest // the prompt was folded into its turn
 		}
 		for i := from; i < len(all); i++ {
 			stays[all[i].UUID] = true
 		}
 		if slices.ContainsFunc(all[at].Message.Blocks, func(b core.Block) bool { return b.Type == core.BlockToolResult }) {
-			for i := reply(at, false); i < at; i++ {
+			for i := max(reply(at, false), 0); i < at; i++ {
 				stays[all[i].UUID] = true
 			}
 		}

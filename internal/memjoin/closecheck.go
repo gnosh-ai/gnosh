@@ -48,9 +48,10 @@ type reviewState struct {
 	judged map[string]int64
 }
 
-// verdict is what a review came to.
+// verdict is what a review of a close, or the judge of a goal, came to.
 type verdict struct {
 	ok     bool
+	basis  string // of a goal: "user" when it holds on the user's own word
 	reason string
 }
 
@@ -653,33 +654,35 @@ func readVerdict(text string) (verdict, bool) {
 	}
 	var v struct {
 		OK     *bool  `json:"ok"`
+		Basis  string `json:"basis"`
 		Reason string `json:"reason"`
 	}
 	if json.Unmarshal([]byte(obj), &v) != nil || v.OK == nil {
 		return verdict{}, false
 	}
-	return verdict{ok: *v.OK, reason: strings.TrimSpace(v.Reason)}, true
+	return verdict{ok: *v.OK, basis: v.Basis, reason: strings.TrimSpace(v.Reason)}, true
 }
 
-// verdictOK is where a judge's answer says yes or no.
-var verdictOK = regexp.MustCompile(`\{\s*"ok"\s*:\s*(true|false)\b`)
+// verdictOK is where a judge's answer says yes or no, and on what basis.
+var verdictOK = regexp.MustCompile(`\{\s*"ok"\s*:\s*(true|false)\b(?:\s*,\s*"basis"\s*:\s*"(\w+)")?`)
 
 // looseVerdict reads an answer that is JSON but for its reason, whose
 // opening quote or key a small model left out: {"ok": false, "the edit is
 // not shown"}. Its yes or no stands all the same, where it says one only,
 // and what comes after is the reason.
 func looseVerdict(text string) (verdict, bool) {
-	said := verdictOK.FindAllStringSubmatchIndex(text, 2)
+	said := verdictOK.FindAllStringSubmatch(text, 2)
+	at := verdictOK.FindStringIndex(text)
 	end := strings.LastIndexByte(text, '}')
-	if len(said) != 1 || end < said[0][1] {
+	if len(said) != 1 || end < at[1] {
 		return verdict{}, false
 	}
-	reason := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(text[said[0][1]:end]), ","))
+	reason := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(text[at[1]:end]), ","))
 	if r, ok := strings.CutPrefix(reason, `"reason"`); ok {
 		reason = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(r), ":"))
 	}
 	reason = strings.TrimSuffix(strings.TrimPrefix(reason, `"`), `"`)
-	return verdict{ok: text[said[0][2]:said[0][3]] == "true", reason: strings.TrimSpace(reason)}, true
+	return verdict{ok: said[0][1] == "true", basis: said[0][2], reason: strings.TrimSpace(reason)}, true
 }
 
 // closesKept is the tools' ClosesKept slot: after a call whose closes

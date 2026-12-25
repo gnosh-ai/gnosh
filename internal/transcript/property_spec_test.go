@@ -123,15 +123,6 @@ func lastResorted(entries []Entry) bool {
 	return false
 }
 
-// count lists the seeds from 0 up to n.
-func count(n uint64) []uint64 {
-	out := make([]uint64, n)
-	for i := range out {
-		out[i] = uint64(i)
-	}
-	return out
-}
-
 func TestSpecProperties(t *testing.T) {
 	seeds := uint64(250)
 	if testing.Short() || raceDetector {
@@ -235,8 +226,17 @@ func checkSession(t *testing.T, seed uint64, n *specCounts) {
 	// went on after it": then it is the newest exchange that stays.)
 	alive := Conversation(entries)
 	in := set(whole.Sources)
+	asks := map[string]bool{} // the calls the conversation holds
+	for _, e := range alive {
+		for _, b := range e.Message.ToolUses() {
+			asks[b.ID] = true
+		}
+	}
 	for p := len(alive) - 1; p >= 0; p-- {
 		e := &alive[p]
+		if slices.ContainsFunc(e.Message.Blocks, func(b core.Block) bool { return b.Type == core.BlockToolResult && !asks[b.ToolUseID] }) {
+			break // (the line of the newest round's reply is lost, and the slides were made while it was there)
+		}
 		if e.Type != TypeAssistant || len(e.Message.ToolUses()) == 0 {
 			if resort && e.Type == TypeAssistant && len(e.Message.Blocks) > 0 {
 				break // (what a last resort leaves is the newest reply, words or not)
@@ -292,7 +292,7 @@ func checkSession(t *testing.T, seed uint64, n *specCounts) {
 func checkStep(fail func(string, ...any), n *specCounts, entries []Entry, i int, plain bool, before []core.Message, info0 ViewInfo, after []core.Message, info1 ViewInfo) {
 	e := &entries[i]
 	switch {
-	case e.Type == TypeUser, e.Type == TypeAssistant, e.Type == TypeTitle, e.Type == TypeMeta, e.Type == TypeUsage, e.Type == "mystery":
+	case e.Type == TypeUser, e.Type == TypeAssistant, e.Type == TypeTitle, e.Type == TypeMeta, e.Type == TypeUsage, e.Type == TypeTurn, e.Type == "mystery":
 		// Section 4.4: "what one request sent, the next sends again, and
 		// 'the prefix a provider cached holds from one request to the
 		// next'." A message or a note written at the end leaves every

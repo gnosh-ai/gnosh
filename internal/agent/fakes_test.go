@@ -53,12 +53,20 @@ type fakeModel struct {
 	// does (n_prompt_tokens, n_ctx).
 	says    bool
 	longest int // the longest request that was accepted, in real tokens
+	// resends says whether a request gives the model its own thinking back;
+	// nil: none does.
+	resends func(*core.Request) bool
+}
+
+// ResendsThinking makes the model a core.ThinkingResender.
+func (f *fakeModel) ResendsThinking(req *core.Request) bool {
+	return f.resends != nil && f.resends(req)
 }
 
 // realTokens counts a request the way the honest model does.
 func (f *fakeModel) realTokens(req *core.Request) int {
 	counter := &Agent{est: defaultEstimate}
-	n := float64(counter.estimate(req, Model{}))
+	n := float64(counter.estimate(req, Model{Provider: f}))
 	if f.dense > 0 {
 		n *= f.dense
 	}
@@ -415,13 +423,13 @@ func (l *memLog) View(context.Context) (View, error) {
 	}
 	// What the first message opens with: a summary, and the notes ahead of
 	// the first prompt.
-	opening := 0
+	var opening []core.Block
 	for _, e := range l.entries[l.start():] {
 		if e.Kind != EntrySummary && e.Kind != EntryNote && e.Kind != EntryNotice && e.Kind != EntryQueued {
 			break
 		}
 		if (e.Kind == EntrySummary || e.Kind == EntryNote) && !l.cut[e.ID] {
-			opening += len(e.Blocks)
+			opening = append(opening, e.Blocks...)
 		}
 	}
 	return View{Messages: msgs, Opening: opening}, nil

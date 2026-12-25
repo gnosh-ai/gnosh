@@ -1312,6 +1312,9 @@ phrases in quotation marks are its own [F]):
   `{"ok": true, "basis": "user", "reason": "what the user said…"}`, or
   `{"ok": false, "reason": "what is still missing, in one sentence, said to the agent"}`.
 
+An answer that is JSON but for its reason counts, as a review's does
+(`close-check.md` §3.4).
+
 The `basis` field exists because asking the model for a phrase failed (0 of
 2); with the field, the harness writes "on the user's word: " itself.
 "Lesson for prompts to a small model: ask for a field the code formats, not

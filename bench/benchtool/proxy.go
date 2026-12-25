@@ -62,8 +62,8 @@ var forward = map[string]string{
 const upstreamTimeout = 3600 * time.Second
 
 // The summary (compaction) request, as gnosh sends it as the newest user
-// message: its text "summary" begins "This conversation is about to be
-// replaced by a summary". Matching "summar" alone is wrong: once a summary
+// message: its text "summary" begins "At the user's request, this
+// conversation is about to be replaced by a summary". Matching "summar" alone is wrong: once a summary
 // stands in for a conversation, the notes gnosh puts around it speak of it
 // in every request that follows. Another harness's request is told by words
 // of its own, given as a regular expression in BENCH_SUMMARY_RE (serve and

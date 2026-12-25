@@ -155,6 +155,8 @@ func script(t testing.TB, src string) []Entry {
 			fmt.Sscan(args[0], &in)
 			fmt.Sscan(args[1], &out)
 			e = UsageEntry(core.Usage{InputTokens: in, OutputTokens: out}, "qwen", 0)
+		case "ended": // a turn is over
+			e = Entry{Type: TypeTurn}
 		case "push":
 			e = PushEntry(args[0], "label "+args[0], dash(args[1]))
 			if len(args) > 2 && strings.HasPrefix(args[2], "@") {

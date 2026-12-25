@@ -738,23 +738,24 @@ func (a *Agent) fitResultToWindow(res core.ToolResult) core.ToolResult {
 	return res
 }
 
-// cutContent returns a result's content with its text cut, so that all of
-// it comes to about most tokens. What is not text stays whole.
+// cutContent returns a result's content cut, so that all of it comes to about
+// most tokens. A picture is whole or left out, with a line in its place, and
+// what the pictures leave is the text's.
 func (a *Agent) cutContent(content []core.Block, most int) []core.Block {
 	out := make([]core.Block, 0, len(content)+1)
-	left := most
-	for _, b := range content {
-		if b.Type != core.BlockText {
-			left -= a.estBlocks([]core.Block{b}, false)
+	left, whole := most, make([]bool, len(content))
+	for i, b := range content {
+		if n := a.estBlocks([]core.Block{b}, false); b.Type != core.BlockText && n <= left {
+			left, whole[i] = left-n, true
 		}
 	}
-	for _, b := range content {
-		if b.Type != core.BlockText {
-			out = append(out, b)
-			continue
-		}
+	for i, b := range content {
 		n := a.est(b.Text)
 		switch {
+		case whole[i]:
+			out = append(out, b)
+		case b.Type != core.BlockText:
+			out = append(out, core.Text("[A picture was left out here: the model's window has no room for it.]"))
 		case n <= left:
 			out = append(out, b)
 			left -= n
@@ -772,12 +773,17 @@ func (a *Agent) cutContent(content []core.Block, most int) []core.Block {
 // the point where gnosh makes room by itself, less what stays besides them:
 // what every request begins with, the prompt being answered, the reply that
 // made the calls, and the conversation's first message, what the session
-// opened with in it (of a large rest, a long paste, a quarter of the window is
-// counted: a last resort takes it). It is a sixteenth of the window at least.
+// opened with in it. (Of a large rest of that message, a long paste, a quarter
+// of the window is counted, and of a long thought in the reply: the one goes
+// as a last resort, and the other is left out.) It is a sixteenth of the window
+// at least.
 func (a *Agent) roundRoom(su setup, t *turn, rep *reply) int {
 	window := a.limits(su).window
 	room := int(float64(defaultPoint(window)) / a.calib)
-	room -= a.estFixed(a.assemble(su, nil)) + t.asked + t.opening + min(t.first, window/4) + a.estBlocks(rep.msg.Blocks, su.model.ResendsThinking)
+	req := a.assemble(su, nil)
+	said := a.estBlocks(rep.msg.Blocks, false)
+	thought := a.estBlocks(rep.msg.Blocks, su.model.resendsThinking(req)) - said
+	room -= a.estFixed(req) + t.asked + t.opening + min(t.first, window/4) + said + min(thought, window/4)
 	return max(room, window/16)
 }
 
@@ -794,7 +800,7 @@ func (r *round) keepToRoom(c *callState) {
 	total := a.estBlocks(c.res.Content, false)
 	if total > most {
 		c.res.Content = append(a.cutContent(c.res.Content, most), core.Text(fmt.Sprintf("[The output was cut here, to about %d tokens: the model's window has no room for more of it beside the other calls of this reply. Read the rest in parts (offset and limit), or ask for less at once.]", most)))
-		total = most
+		total = a.estBlocks(c.res.Content, false)
 	}
 	r.left -= total
 }

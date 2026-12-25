@@ -183,19 +183,18 @@ func (a *Agent) estMessages(msgs []core.Message, thinking bool) int {
 
 // estFirst guesses the tokens of the conversation's first message: of what
 // stays of it whatever leaves (View.Opening), and of the rest.
-func (a *Agent) estFirst(v View, m Model) (opening, rest int) {
+func (a *Agent) estFirst(v View) (opening, rest int) {
 	if len(v.Messages) == 0 {
 		return 0, 0
 	}
-	first := v.Messages[0]
-	part := func(blocks []core.Block) int {
+	size := func(blocks []core.Block) int {
 		if len(blocks) == 0 {
 			return 0
 		}
-		return a.estMessages([]core.Message{{Role: first.Role, Blocks: blocks}}, m.ResendsThinking)
+		return a.estMessages([]core.Message{{Role: core.RoleUser, Blocks: blocks}}, false)
 	}
-	n := min(v.Opening, len(first.Blocks))
-	return part(first.Blocks[:n]), part(first.Blocks[n:])
+	opening = size(v.Opening)
+	return opening, max(size(v.Messages[0].Blocks)-opening, 0)
 }
 
 // estFixed guesses the tokens of the part every request begins with: the
@@ -215,9 +214,17 @@ func (a *Agent) estFixed(req *core.Request) int {
 	return n
 }
 
+// resendsThinking reports whether req gives m its own thinking of the turn in
+// progress back, which then counts. The provider is asked each time: a server
+// may have refused it since.
+func (m Model) resendsThinking(req *core.Request) bool {
+	r, ok := m.Provider.(core.ThinkingResender)
+	return ok && r.ResendsThinking(req)
+}
+
 // estimate guesses the tokens of a whole request.
 func (a *Agent) estimate(req *core.Request, m Model) int {
-	return a.estFixed(req) + a.estMessages(req.Messages, m.ResendsThinking)
+	return a.estFixed(req) + a.estMessages(req.Messages, m.resendsThinking(req))
 }
 
 // assemble makes the request for msgs as the session stands.
@@ -444,9 +451,10 @@ func (a *Agent) Size() int {
 // leaves the view, and no model is asked for anything. It never makes a
 // summary (DECISIONS 497). A request above the hard limit is never
 // returned: where what a slide may take does not bring the request under
-// it, the slide goes on as a last resort, until the prompt being answered
-// and the newest reply with its results are all there is; and when those
-// do not fit either, fit ends with a *fitError.
+// it, the model's own thinking is left out of it, and then the slide goes on
+// as a last resort, until the prompt being answered and the newest reply with
+// its results are all there is; and when those do not fit either, fit ends
+// with a *fitError.
 //
 // extra is the estimate of what is about to be added to the conversation
 // and is not in the log yet: the prompt, when fit runs before a prompt
@@ -456,6 +464,7 @@ func (a *Agent) Size() int {
 func (a *Agent) fit(ctx context.Context, t *turn, moment RoomMoment, extra int) (fitted, error) {
 	var (
 		slid   bool          // room was made at this point
+		bare   bool          // the request goes without the model's own thinking
 		last   bool          // what a slide may take is gone: the last resort
 		before = math.MaxInt // the size before the last slide
 		told   string        // what the model was last told of a slide made here
@@ -470,11 +479,12 @@ func (a *Agent) fit(ctx context.Context, t *turn, moment RoomMoment, extra int) 
 			return fitted{}, err
 		}
 		req := a.assemble(su, v.Messages)
+		req.NoPastThinking = bare
 		est := a.estimate(req, su.model)
 		lim := a.limits(su)
 		predicted := a.predict(est+extra, su.model)
 		fr := fitted{req: req, est: est, predicted: predicted, su: su, lim: lim}
-		fr.opening, fr.first = a.estFirst(v, su.model)
+		fr.opening, fr.first = a.estFirst(v)
 		a.noteContext(su, lim, predicted)
 
 		if extra == 0 {
@@ -550,7 +560,7 @@ func (a *Agent) fit(ctx context.Context, t *turn, moment RoomMoment, extra int) 
 				need = predicted - lim.hard
 			}
 			a.setPhase(PhaseRoom, "making room in the model's context")
-			freed := a.slide(ctx, t, moment, need, last, &told)
+			freed := a.slide(ctx, t, moment, need, last, su.model.resendsThinking(req), &told)
 			if ctx.Err() != nil {
 				return fitted{}, errStopped
 			}
@@ -564,6 +574,10 @@ func (a *Agent) fit(ctx context.Context, t *turn, moment RoomMoment, extra int) 
 		switch {
 		case predicted <= lim.hard || moment != RoomMidTurn:
 			return fr, nil
+		case !bare && su.model.resendsThinking(req):
+			// (The model can think again. What the last resort takes, the
+			// task among it, it cannot get back.)
+			bare, before = true, math.MaxInt
 		case !last:
 			last, before = true, math.MaxInt
 		default:
@@ -595,15 +609,15 @@ func (a *Agent) noteContext(su setup, lim limits, used int) {
 
 // slide asks the log's owner to take the oldest part of the conversation
 // out of the view, and returns about how many tokens went. last says the
-// request cannot be sent as it is (RoomRequest.LastResort). told is what the
-// model was last told of a slide before this request, and is not told twice.
-func (a *Agent) slide(ctx context.Context, t *turn, moment RoomMoment, need int, last bool, told *string) int {
+// request cannot be sent as it is (RoomRequest.LastResort), and thinking that
+// it holds the model's own. told is what the model was last told of a slide
+// before this request, and is not told twice.
+func (a *Agent) slide(ctx context.Context, t *turn, moment RoomMoment, need int, last, thinking bool, told *string) int {
 	r, ok := a.opts.Log.(Roomer)
 	if !ok {
 		return 0
 	}
 	m := a.setup().model
-	thinking := m.ResendsThinking
 	req := RoomRequest{
 		Need: need, Moment: moment, LastResort: last, Estimate: a.est,
 		EstimateMessage: func(msg core.Message) int { return a.estMessages([]core.Message{msg}, thinking) },

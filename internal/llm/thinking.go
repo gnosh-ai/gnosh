@@ -2,6 +2,7 @@ package llm
 
 import (
 	"errors"
+	"net/http"
 	"regexp"
 	"strings"
 
@@ -14,18 +15,26 @@ import (
 // one that is not given it thinks the whole of it again at every step.
 // Its chat template leaves out the thinking of turns that are over.
 
-// ResendsThinking reports whether the thinking of the turn in progress goes
-// back to model with each request (core.ThinkingResender).
-func (p *provider) ResendsThinking(model string) bool {
-	_, refused := p.noThinking.Load(model)
-	return p.historyThinking != "drop" && !refused
+// refusal is a model whose server refused the thinking of a request, and what
+// the request had called it.
+type refusal struct{ model, field string }
+
+// ResendsThinking reports whether the thinking of the turn in progress would go
+// back to the model with req (core.ThinkingResender). Anthropic's API wants it
+// back whatever room there is.
+func (p *provider) ResendsThinking(req *core.Request) bool {
+	if p.historyThinking == "drop" || req.NoPastThinking && p.kind != TypeAnthropic {
+		return false
+	}
+	_, refused := p.noThinking.Load(refusal{req.Model, p.thinkingField()})
+	return !refused
 }
 
 // thinkingFrom returns the index of the first message of req whose thinking
 // is sent.
 func (p *provider) thinkingFrom(req *core.Request) int {
 	switch {
-	case !p.ResendsThinking(req.Model):
+	case !p.ResendsThinking(req):
 		return len(req.Messages)
 	case p.historyThinking == "turn":
 		return core.TurnInProgress(req.Messages)
@@ -41,22 +50,25 @@ func (p *provider) thinkingField() string {
 	return "reasoning_content"
 }
 
-// namesThinking finds that field in a server's refusal, and no field whose
-// name only begins like it (reasoning_effort).
-var namesThinking = regexp.MustCompile(`\breasoning(_content)?\b`)
+// namesThinking finds a name for it in a server's refusal, and no longer name
+// it is part of: another field's (reasoning_effort), a model's
+// (phi-4-reasoning).
+var namesThinking = regexp.MustCompile(`(^|[^\w/-])reasoning(_content)?([^\w/-]|$)`)
 
 // afterThinkingError reports whether err is a server that does not take the
 // thinking send holds: it is then to be sent the request again, and is sent
-// none from now on.
+// none under that name from now on. (It may have another for it, which its
+// answers tell.)
 func (p *provider) afterThinkingError(send *core.Request, err error) bool {
 	var pe *core.ProviderError
-	if p.kind == TypeAnthropic || !errors.As(err, &pe) || pe.Status < 400 || pe.Status >= 500 ||
+	if p.kind == TypeAnthropic || !errors.As(err, &pe) ||
+		pe.Status != http.StatusBadRequest && pe.Status != http.StatusUnprocessableEntity ||
 		!namesThinking.MatchString(strings.ToLower(pe.Message+"\n"+pe.Body)) {
 		return false
 	}
 	for _, m := range send.Messages[p.thinkingFrom(send):] {
 		if m.Role == core.RoleAssistant && thinkingOf(m) != "" {
-			p.noThinking.Store(send.Model, true)
+			p.noThinking.Store(refusal{send.Model, p.thinkingField()}, true)
 			return true
 		}
 	}

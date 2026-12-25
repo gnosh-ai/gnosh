@@ -12838,12 +12838,19 @@ or kept with the reason said (27).
       files, the kinds of sub-agent, the skills, the date and the folder. The
       first version let them go with the first message and gave them again
       with the next request, so that one request went out without the
-      person's rules.
+      person's rules. What a `!` command printed ahead of them is none of
+      them, and goes as a prompt does.
+    - *A turn is over where its end is recorded.* One halted after the results
+      of a round has no reply that says so: the next prompt was taken for one
+      typed into it, the round could not leave, and a session with a large one
+      answered no prompt again.
     - *The results of one reply's calls are kept to what the window has room
       for together,* since the newest round always stays. One that is cut
-      says so, and how to read the rest.
+      says so, and how to read the rest; a picture is whole or left out, with
+      a line in its place.
     - *Only the person asks for a summary:* `/compact`, and the rewind menu.
-      No hook is run with the trigger `auto`, and a sub-agent has none.
+      No hook is run with the trigger `auto`, and a sub-agent has none. The
+      model is told that they asked, and no longer that room ran out.
     - *Two things still end a turn at the limit,* each saying what to do: a
       prompt too long by itself, and a window smaller than what every request
       begins with.
@@ -12868,8 +12875,15 @@ or kept with the reason said (27).
     slide against the spec's words written a second time, over thousands of
     random sessions, a last resort in one slide of three (13 of 6,000 failed at
     first, by a cut between two answers to one reply or one that took a round
-    the model had not read, and are run every time since); and that a last
-    resort leaves what must stay and nothing else.
+    the model had not read, and are run every time since); that a last resort
+    leaves what must stay and nothing else; and the prompt after a turn that
+    ended in any of five ways, which must go out.
+
+    Jae, 24 December 2026, before items 497 to 501 were released: "if you're
+    sure it's the right elegant solution, check again". A second Claude, shown
+    the code and not what was claimed of it, found eight faults in 497 to 500,
+    and the first another as it mended them. Each was shown by a test that
+    failed, and what they changed is in the rulings of the four.
 
 498. **Within a turn the model goes on from its own thinking.** Found on 23
     December 2026 running the benchmark again with gpt-oss-120b on vLLM
@@ -12884,13 +12898,17 @@ or kept with the reason said (27).
       answers give it (`reasoning_content` or `reasoning`). That of turns that
       are over does not: the models' chat templates leave it out.
     - *A server that refuses the field* is sent the request again without it,
-      and none from then on, as with images.
+      and none under that name from then on: its answers may tell the other. It
+      is a refusal that names the field, and not `reasoning_effort` or a model
+      called `phi-4-reasoning`.
     - *A llama.cpp server is still sent none.* Its template drops a turn's
       thinking once the next begins, so the server would read that whole turn
       again at every prompt, minutes on a machine of one's own. What a model
       there would gain is not measured.
     - *What is sent is counted* in the size of a request and of what a slide
-      frees.
+      frees. Where the request still does not fit it goes without the thinking,
+      before a last resort takes anything (497): the model can think again, and
+      cannot get back the task. (One long thought used to end the turn.)
     - *A call to a tool named like a call on mem* (`mem.Todo`) is told how mem
       is called, not only which tools there are: gpt-oss made that call, and
       left mem alone from then on.
@@ -12907,15 +12925,15 @@ or kept with the reason said (27).
     thinking goes to each type of server, and under which name; a refusal of
     the field, and one of something else; the request's prefix unchanged
     within a turn; the size of a request, of a view and of a slide's cut; a
-    turn and the next, end to end, on both types; mem called as a tool; the
-    edit.
+    turn and the next, end to end, on both types; a thought that fits, one that
+    does not and one longer than the window; mem called as a tool; the edit.
 
 499. **A call with a wrong argument is told so in a run nobody attends, and an
     edit leaves out Read's own tab.** Found the same night as 498, by reading
     every error gnosh's tools gave the models in the benchmark's first pass
     (`bench/README.md`). The rulings:
-    - *A call that names no file or command is told what is wrong with its
-      arguments,* with a person there or not. The gate judges first, and had
+    - *A call that names no file, command or address is told what is wrong with
+      its arguments,* with a person there or not. The gate judges first, and had
       nothing to judge: a `Write` with `path` for `file_path` was answered "it
       needs a person's approval, and nobody is here to give it", with
       permissions skipped too. gpt-oss-120b was told so 35 times in 8 of 26
@@ -12937,6 +12955,9 @@ or kept with the reason said (27).
       answer says so, as of any text. (The first version took one place only,
       and told the model of the indentation alone: 74 of Gemma's 88 misses in
       the runs that count, which were made with it.)
+    - *Text the session itself has replaced is not looked for so.* Small models
+      send one edit twice, and with a tab left out the second went to a line
+      one tab out. It misses, and is told that the text was replaced already.
     - *A tool called `mem_Todo` is answered as `mem.Todo` is* (498).
 
     Weighed against: `path` taken for `file_path` (a second name for one
@@ -12948,7 +12969,8 @@ or kept with the reason said (27).
     one that refuses what would ask, the right call after it, and a rule
     against the tool; a relative path judged by where it leads; six edits with
     the tab left out, one in two places, refused and then with `replace_all`,
-    and five that miss as before.
+    and five that miss as before; text already replaced, by an edit and by a
+    Write, in a file that was there and in one the session made.
 
 500. **A check's answer in a small model's loose hand is still read.** Found the
     same night, by reading every such answer gnosh could not read in the
@@ -12959,21 +12981,23 @@ or kept with the reason said (27).
       reviews of five runs (`{"ok": false, "the edit is not shown"}`), and each
       close was kept unchecked, one of them against the review's no. The one
       `"ok"` of the answer counts now, and what follows it is the reason. An
-      answer with two is not read, as before.
+      answer with two is not read, as before. The judge of a goal is read by the
+      same code.
     - *One message judged, and an entry for "the user" and one for "the
       agent": the user's is the message's.* gpt-oss-120b answered so in three
       of its ten runs of two sessions. The message, found done, stayed open; in
       one of them the next session finished all six changes, was told by the
       check that it had not stopped after two, and took four out again. With
-      two messages judged, or two entries for the user, nothing is read, as
-      before.
+      two messages judged, two entries for the user, or another that may be the
+      message's by a name copied loosely, nothing is read, as before.
 
     Weighed against: a server's own JSON mode (not every server has one, and
     what a model answers when held to a form is to be tried, not guessed); the
-    prompt in other words (a small model slips all the same). Tests: eleven
-    answers of a review, six of them read; entries for the user and the agent
-    with one message judged, with an untouched one beside it, with two, and
-    with two entries for the user.
+    prompt in other words (a small model slips all the same). Tests: thirteen
+    answers of a review or a goal's judge, eight of them read; entries for the
+    user and the agent with one message judged, with an untouched one beside it,
+    with two, with two entries for the user, and with a loose name beside the
+    user's.
 
 501. **In a git repository Grep searches names that start with a dot.** Found by
     asking of every rename the benchmark lost (`bench/README.md`) what its last
@@ -13292,9 +13316,7 @@ or kept with the reason said (27).
     logs gnosh appends to are flushed as a session closes, and after a crash
     a rewind's "begun" can outlive the index lines before it; a rewind to
     one of several prompts that waited together hands the others back as
-    not sent; `summary.md` still says the conversation is running out of
-    room, which since item 497 only the person decides; and two of the tests
-    that hold gnosh's screen against a real tmux fail on tmux 3.6b, as they
-    did before this item (a line as wide as the screen leaves the line
-    above it).
+    not sent; and two of the tests that hold gnosh's screen against a real
+    tmux fail on tmux 3.6b, as they did before this item (a line as wide as
+    the screen leaves the line above it).
     Tests: one or more per mend, each seen to fail on the old code.

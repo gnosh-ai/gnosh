@@ -33,6 +33,7 @@ type maker struct {
 	session  string
 	sessions int
 	plain    bool   // its server moves what a slide keeps, so its slides are plain
+	ends     bool   // the end of a turn is written down (endsSeed)
 	turn     int    // the turn that is running, counted
 	first    string // the first entry of that turn
 	fit      bool   // the turn can be an exchange: nothing in it rules that out
@@ -60,6 +61,9 @@ func (m *maker) add(e Entry) string {
 // before the prompt is stored, or the new turn goes on with it, or it is
 // let go.
 func (m *maker) begin() {
+	if m.ends && m.turn > 0 && m.r.IntN(8) != 0 { // (a program that was killed wrote none)
+		m.add(Entry{Type: TypeTurn})
+	}
 	from := m.open
 	switch {
 	case !m.fit:
@@ -341,7 +345,7 @@ func (m *maker) step() {
 // with entries missing, as after a crash or a corrupt line.
 func randomTranscript(seed uint64) ([]Entry, *rand.Rand) {
 	r := rand.New(rand.NewPCG(seed, 0x9e3779b97f4a7c15))
-	m := &maker{r: r, asked: rand.New(rand.NewPCG(seed, 486)), last: rand.New(rand.NewPCG(seed, 497)), session: "s0", plain: plainSeed(seed)}
+	m := &maker{r: r, asked: rand.New(rand.NewPCG(seed, 486)), last: rand.New(rand.NewPCG(seed, 497)), session: "s0", plain: plainSeed(seed), ends: seed&endsSeed != 0}
 	m.begin()
 	for range 5 + r.IntN(120) {
 		m.step()
@@ -364,6 +368,23 @@ func randomTranscript(seed uint64) ([]Entry, *rand.Rand) {
 
 // plainSeed says whether the session of a seed has plain slides.
 func plainSeed(seed uint64) bool { return seed%2 == 1 }
+
+// endsSeed in a seed makes a session that writes down where its turns end, as
+// the program does. (The seeds without it make the sessions they made before
+// there was such a record.)
+const endsSeed = 1 << 32
+
+// count lists n seeds from 0 up, and after them half as many with endsSeed.
+func count(n uint64) []uint64 {
+	var out []uint64
+	for i := range n {
+		out = append(out, i)
+	}
+	for i := range n / 2 {
+		out = append(out, endsSeed|i)
+	}
+	return out
+}
 
 // joined is what the program gives View for a session that holds entries
 // (sessionLog, internal/app): the prompt a slide would keep, and the
@@ -400,17 +421,21 @@ func set(sources [][]string) map[string]bool {
 
 // goneOnFrom reports whether an exchange begins after the reply at p of a
 // conversation's entries: something was said to the model after a reply
-// that is words, or that was cancelled or failed. A slide of whole
-// exchanges may then take the reply.
+// that is words, or that was cancelled or failed, or after a turn's end. A
+// slide of whole exchanges may then take the reply.
 func goneOnFrom(alive []Entry, p int) bool {
-	over := false // the nearest reply so far ends an exchange
+	over, stopped := false, false // the nearest reply so far ends an exchange; its turn stopped there
 	for i := p; i < len(alive); i++ {
 		switch e := &alive[i]; {
 		case e.Type == TypeAssistant:
 			ended := e.Stop == core.StopCancelled || e.Stop == core.StopError
 			if len(e.Message.Blocks) > 0 || ended {
-				over = ended || len(e.Message.ToolUses()) == 0
+				over, stopped = ended || len(e.Message.ToolUses()) == 0, ended
 			}
+		case e.Type == TypeTurn:
+			over, stopped = true, true
+		case !stopped && e.Type == TypeUser && slices.ContainsFunc(e.Message.Blocks, func(b core.Block) bool { return b.Type == core.BlockToolResult }):
+			over = false // (a result whose call is lost: a prompt after it is of that turn)
 		case over && (promptOf(e) || e.Type == TypeFrame && e.Op.exchange() && e.Result != ""):
 			return true
 		}
@@ -434,7 +459,7 @@ func TestViewProperties(t *testing.T) {
 		seeds = 60
 	}
 	slid, popped := 0, 0
-	for seed := range seeds {
+	for _, seed := range count(seeds) {
 		entries, r := randomTranscript(seed)
 		fail := func(format string, args ...any) {
 			t.Helper()

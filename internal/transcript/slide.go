@@ -255,8 +255,9 @@ func (c *conv) slideIn(st *derived, s stretch, by step, need int) (cut, bool) {
 // prompt and the newest reply; the view's first message; and what stands
 // before the prompt in its own message, such as a prompt that was never
 // answered. What is left is the prompt, all from the newest reply on, and
-// the lines the view opens with (conv.open): the person's instruction files
-// are among them, and no request may go out without those.
+// the lines the view opens with (conv.opens): the person's instruction files
+// are among them, and no request may go out without those. What stands ahead
+// of the lines goes with the first message.
 //
 // The newest reply may come before the prompt, which was then folded into
 // its turn: the model has not read the results of that round yet, and it
@@ -300,11 +301,13 @@ func (c *conv) lastCuts(prompt int) [][2]int {
 	if a := c.inside(after); a >= 0 {
 		after = a
 	}
+	cuts := [][2]int{{after, newest}}
 	open := -1 // the last of the lines the view opens with
-	if c.open > c.start {
+	if c.open > c.opens {
+		cuts = append(cuts, [2]int{-1, c.opens})
 		open = c.open - 1
 	}
-	cuts := [][2]int{{after, newest}, {open, before(message)}, {open, before(prompt)}}
+	cuts = append(cuts, [2]int{open, before(message)}, [2]int{open, before(prompt)})
 	first := c.start
 	for first < newest && !c.present(first) {
 		first++

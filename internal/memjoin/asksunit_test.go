@@ -115,6 +115,8 @@ func TestLooseVerdictsAreRead(t *testing.T) {
 		{"The verdict:\n```json\n{ \"ok\" : false, \"reason\" : \"the test \"TestStack\" was not run\" }\n```", verdict{reason: `the test "TestStack" was not run`}, true},
 		{`{"ok": false, "reason": "the test was not run"}`, verdict{reason: "the test was not run"}, true},
 		{`{"ok": true}`, verdict{ok: true}, true},
+		{`{"ok": true, "basis": "user", "reason": "they said so"}`, verdict{ok: true, basis: "user", reason: "they said so"}, true},
+		{`{"ok": true, "basis": "user", "reason": they said "that is fine"}`, verdict{ok: true, basis: "user", reason: `they said "that is fine`}, true},
 		{`{"ok": true, "reason": the first} or {"ok": false, "reason": the second}`, verdict{}, false},
 		{`{"ok": true, "reason": cut off here`, verdict{}, false},
 		{`{"ok": truest, "reason": no such word}`, verdict{}, false},
@@ -164,12 +166,28 @@ func TestAskVerdictsAreRead(t *testing.T) {
 			t.Errorf("one message and an untouched one, and entries for %q: %+v, %v", names, got, err)
 		}
 	}
-	// Two for the user, or two messages judged: which is meant is not known.
-	if got, err := readVerdicts(`{"asks":[{"name":"the user","verdict":"done"},{"name":"user","verdict":"not done"}]}`, judged[:1], nil); err == nil {
-		t.Errorf("one message, and two entries for the user: %+v", got)
+	// Two for the user, one that may be the message's by a name copied
+	// loosely, or two messages judged: which is meant is not known.
+	for _, other := range []string{"user", "fix typo"} {
+		if got, err := readVerdicts(`{"asks":[{"name":"the user","verdict":"done"},{"name":"`+other+`","verdict":"not done"}]}`, judged[:1], nil); err == nil {
+			t.Errorf("one message, and entries for the user and %q: %+v", other, got)
+		}
 	}
-	if got, err := readVerdicts(`{"asks":[{"name":"the user","verdict":"done"},{"name":"the agent","verdict":"answered"},{"name":"the tests","verdict":"done"}]}`, judged, nil); err == nil {
-		t.Errorf("two messages, and an entry for each who spoke: %+v", got)
+	for _, more := range []string{``, `,{"name":"the tests","verdict":"done"}`} {
+		if got, err := readVerdicts(`{"asks":[{"name":"the user","verdict":"done"},{"name":"the agent","verdict":"answered"}`+more+`]}`, judged, nil); err == nil {
+			t.Errorf("two messages, and an entry for each who spoke%s: %+v", more, got)
+		}
+	}
+	// One of the two by its name all the same, and an ask that is about an
+	// agent by its place.
+	got, err = readVerdicts(`{"asks":[{"name":"asked-why-ci-red","verdict":"answered"},{"name":"user","verdict":"done"},{"name":"assistant","verdict":"done"}]}`, judged, nil)
+	if err != nil || len(got) != 1 || got["asked-why-ci-red"].verdict != verdictAnswered {
+		t.Errorf("one of two messages by its name, and an entry for each who spoke: %+v, %v", got, err)
+	}
+	about := []askJudged{{rec: askRecord{Name: "asked-agent-docs"}}, {rec: askRecord{Name: "asked-user-login"}}}
+	got, err = readVerdicts(`{"asks":[{"name":"agent docs","verdict":"done"},{"name":"asked-user-login","verdict":"not done"}]}`, about, nil)
+	if err != nil || got["asked-agent-docs"].verdict != verdictDone || got["asked-user-login"].verdict != verdictNotDone {
+		t.Errorf("asks about an agent and a user: %+v, %v", got, err)
 	}
 	// In progress, waiting on nothing that is there, is not done
 	// (spec/DECISIONS.md item 455); on the user, it is in progress.

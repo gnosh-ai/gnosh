@@ -88,11 +88,6 @@ type Model struct {
 	// takes one, give it a budget.
 	Thinks bool
 
-	// ResendsThinking says the provider sends the model the thinking of the
-	// turn in progress back (core.ThinkingResender), so that the loop counts
-	// it when it estimates how long a request is.
-	ResendsThinking bool
-
 	// CacheReuse says the model's server is llama.cpp's and moves what a
 	// slide keeps in its cache instead of reading it again (the provider's
 	// cacheReuse; spec/DECISIONS.md item 481). A session's own requests act
@@ -274,10 +269,10 @@ type View struct {
 	// very end of a log whose process was killed in the middle of a round;
 	// the loop settles that before it sends anything.
 	Messages []core.Message
-	// Opening is how many of the first message's blocks stay whatever leaves:
+	// Opening is the blocks of the first message that stay whatever leaves:
 	// those of a summary, and of the notes that went out ahead of the first
 	// prompt (Part.Before): the instruction files, the date and the folder.
-	Opening int
+	Opening []core.Block
 }
 
 // Roomer is a Log whose owner can take the oldest part of the conversation

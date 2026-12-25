@@ -116,7 +116,8 @@ func findAll(text, old string) []int {
 // does so only where it is plain that it is that tab: every other line with
 // text begins with one, the first that does with the same white space in old
 // and repl, and what is left of old is in text, from the start of a line.
-// places are where.
+// places are where. (Text the session itself has replaced is ruled out first:
+// of the same edit sent twice, the second went to a line one tab out.)
 func withoutReadsTab(text, old, repl string) (o, r string, places []int, ok bool) {
 	// lead is the white space the first line that begins with a tab begins
 	// with; bare says the first line has text and nothing in front of it.
@@ -282,18 +283,21 @@ func (t *editTool) plan(call core.ToolCall, env *core.ToolEnv) (*change, *failur
 
 	starts := findAll(view.text, oldLF)
 	tabs := ""
-	if len(starts) == 0 && !c.stale {
-		if o, r, places, ok := withoutReadsTab(view.text, oldLF, newLF); ok {
-			oldLF, newLF, starts, c.readsTab = o, r, places, true
-			tabs = fmt.Sprintf(" without the tab %s puts after a line's number, which it has in front of its lines,", t.opts.ReadName)
-		}
-	}
 	if len(starts) == 0 {
 		if c.stale {
 			return c, staleFailure(o, &loc)
 		}
-		return c, missingText(o, &loc, view.text, oldLF, len(view.cr) > 0)
+		if rec.replaced(view.text, oldLF) {
+			return c, failf("old_string was not found in %s, so nothing was changed: this session has already replaced that text. If you mean another place, send its text as the file has it, without the tab %s puts after a line's number.", loc.abs, o.ReadName)
+		}
+		bare, repl, places, ok := withoutReadsTab(view.text, oldLF, newLF)
+		if !ok {
+			return c, missingText(o, &loc, view.text, oldLF, len(view.cr) > 0)
+		}
+		oldLF, newLF, starts, c.readsTab = bare, repl, places, true
+		tabs = fmt.Sprintf(" without the tab %s puts after a line's number, which it has in front of its lines,", o.ReadName)
 	}
+	c.swap = swap{old: oldLF, new: newLF}
 
 	// The lines each place touches, in the file as it is.
 	oldBreaks := strings.Count(oldLF, "\n")
@@ -445,7 +449,7 @@ func (t *editTool) Run(ctx context.Context, call core.ToolCall, env *core.ToolEn
 	case !c.rec.all:
 		seen = shiftSpans(c.rec.seen, c.edits)
 	}
-	sessionOf(env).wrote(c.loc.real, info, sha256.Sum256([]byte(c.after)), all, seen, lines)
+	sessionOf(env).wrote(c.loc.real, info, sha256.Sum256([]byte(c.after)), all, seen, lines, c.swap)
 
 	var text strings.Builder
 	fmt.Fprintf(&text, "Edited %s%s: %s, at %s", c.loc.abs, c.loc.viaLink(), countOf(c.count, "replacement", "replacements"), newLines(c.lines))

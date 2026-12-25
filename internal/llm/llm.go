@@ -99,9 +99,9 @@ type Config struct {
 	//
 	// openai and llamacpp send it as reasoning_content, or as reasoning when
 	// the server's answers call it that. A server that refuses the field is
-	// sent the request again without, and none from then on. Anthropic
-	// thinking blocks without a signature came from another provider and
-	// are never sent to it.
+	// sent the request again without, and none under that name from then on.
+	// Anthropic thinking blocks without a signature came from another provider
+	// and are never sent to it.
 	HistoryThinking string
 
 	// ThinkTags says whether <think>…</think> written into the answer's
@@ -222,10 +222,10 @@ type provider struct {
 	// (images.go).
 	fewImages sync.Map
 
-	// noThinking holds the models whose server refused the thinking of a
-	// request, and saysReasoning is whether the server calls thinking
-	// "reasoning" (thinking.go).
-	noThinking    sync.Map
+	// noThinking holds the refusals of the thinking of a request, and
+	// saysReasoning is whether the server calls thinking "reasoning"
+	// (thinking.go).
+	noThinking    sync.Map // refusal → true
 	saysReasoning atomic.Bool
 }
 
