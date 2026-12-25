@@ -277,11 +277,19 @@ type Slide struct {
 	Files []string
 }
 
-// FrameLine returns the line that follows the mem line while the session
+// FrameLineFor returns the line that follows the mem line while the session
 // stands in a todo. stack is the todos it has entered and not left, from
 // the first entered to the one it is in now; with an empty stack there is
 // no line. slides are the slides the model has not been told of, or that
 // concern a todo still on the stack.
+//
+// ask is the todo gnosh filed the person's message as (spec/DECISIONS.md
+// item 474). The line ends by naming it: if the message asks for other work,
+// that work is done now, unless they said when, in its own frame over the
+// one in hand, whose pop brings the session back, and they are told what
+// came of it. A go-ahead, a question, a remark or a pause asks for no other
+// work, and the line does not steer it. With ask on the stack already (it,
+// or a todo of its), or none known (""), the line says nothing of it.
 //
 // Until 12 December 2026 a prompt that started a turn was also told that a
 // message which only asks something is answered and is not the word to go
@@ -291,19 +299,6 @@ type Slide struct {
 // with words alone. The check of his messages keeps that wish instead
 // (spec/DECISIONS.md item 435): a question is closed as answered, and
 // nothing sends the agent on from it.
-func (s *Set) FrameLine(stack []Frame, slides []Slide) string {
-	return s.FrameLineFor(stack, slides, "")
-}
-
-// FrameLineFor is the frame line that goes with a message the person typed
-// while the session stands in a todo, which gnosh filed as the todo ask
-// (spec/DECISIONS.md item 474). The line ends by naming it: if the message
-// asks for other work, that work is done now, unless they said when, in its
-// own frame over the one in hand, whose pop brings the session back, and
-// they are told what came of it. A go-ahead, a question, a remark or a
-// pause asks for no other work, and the line does not steer it. With ask
-// on the stack already (it, or a todo of its), or none known, the line says
-// nothing of it.
 func (s *Set) FrameLineFor(stack []Frame, slides []Slide, ask string) string {
 	if len(stack) == 0 {
 		return ""
@@ -537,20 +532,17 @@ func (s *Set) LoopCheckIn(turns int) string {
 	return s.fill(textLoopCheckIn, vals)
 }
 
-// Away returns the prompt a session sends itself when the person seems to
+// AwayWith returns the prompt a session sends itself when the person seems to
 // be away (the awayAfter option): their open messages first, oldest first
 // (asks), then the recent work or the most pressing todo in mem, in a long
 // stretch, in a todo of its own; and write AwayIdle alone on a line when
-// nothing is worth doing.
-func (s *Set) Away(asks ...Ask) string { return s.AwayWith(asks, nil) }
-
-// AwayWith is Away with the person's messages that wait on them (held): on
-// hold at their word, or for an answer of theirs. The prompt names them as
-// what the session's own work leaves alone. A standing order among asks is
-// no work to take first: the prompt opens with it, in place of the person's
-// being away, since the work then goes on as their own turn ends, and offers
-// no way out but that everything left waits (spec/DECISIONS.md items 469 and
-// 484).
+// nothing is worth doing. held are the person's messages that wait on them:
+// on hold at their word, or for an answer of theirs. The prompt names them
+// as what the session's own work leaves alone. A standing order among asks
+// is no work to take first: the prompt opens with it, in place of the
+// person's being away, since the work then goes on as their own turn ends,
+// and offers no way out but that everything left waits (spec/DECISIONS.md
+// items 469 and 484).
 func (s *Set) AwayWith(asks, held []Ask) string {
 	vals := values{"marker": AwayIdle}
 	var orders, rest []Ask
@@ -692,13 +684,6 @@ func (c Cause) set(vals values) values {
 	return vals
 }
 
-// Interrupted returns the notice put where a turn was stopped before it
-// finished, so that the model does not read a reply cut short as one it
-// chose to end.
-func (s *Set) Interrupted(by Cause) string {
-	return s.Stopped(Stop{By: by, Typed: true})
-}
-
 // Stop is a turn that was stopped before it finished, as the notice that
 // goes with the next prompt tells of it (spec/DECISIONS.md item 476).
 type Stop struct {
@@ -717,15 +702,17 @@ type Stop struct {
 // in characters: its start and, at more length, its end.
 const maxThought = 12000
 
-// Stopped returns the notice of a stop, and after it what the model had
-// thought of the reply that was stopped. The model is sent no thought that
-// was cut off: a reply of nothing else is kept out of its view, and a
-// thought goes back to a provider whole or not at all. So without this it
-// does not know what the person means when they ask about it, nor can it go
-// on from it. The thought is the model's own words, which may quote what a
-// tool brought: it stands between gnosh's notice and gnosh's line that it
-// ends there, and inside neither, so that it does not pass for gnosh's words
-// and what follows it, the prompt's own, does not pass for more of it.
+// Stopped returns the notice put where a turn was stopped before it
+// finished, so that the model does not read a reply cut short as one it
+// chose to end, and after it what the model had thought of that reply. The
+// model is sent no thought that was cut off: a reply of nothing else is kept
+// out of its view, and a thought goes back to a provider whole or not at
+// all. So without this it does not know what the person means when they ask
+// about it, nor can it go on from it. The thought is the model's own words,
+// which may quote what a tool brought: it stands between gnosh's notice and
+// gnosh's line that it ends there, and inside neither, so that it does not
+// pass for gnosh's words and what follows it, the prompt's own, does not
+// pass for more of it.
 func (s *Set) Stopped(st Stop) string {
 	vals := st.By.set(values{})
 	if st.By == UserStopped {

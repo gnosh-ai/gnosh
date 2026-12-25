@@ -136,7 +136,7 @@ func TestLoad(t *testing.T) {
 	write(t, filepath.Join(near, "broken.md"), "no settings here\n")
 	write(t, filepath.Join(near, "notes.txt"), "not a definition\n")
 
-	s := Load(user, []string{near, far, filepath.Join(root, "is-not-there")})
+	s := LoadFrom([]string{user}, []string{near, far, filepath.Join(root, "is-not-there")}, nil)
 	got := map[string]string{}
 	for _, d := range s.All() {
 		got[d.Name] = d.Scope + ": " + d.Prompt

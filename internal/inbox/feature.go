@@ -579,7 +579,7 @@ func readKeyFile(path string) (string, error) {
 }
 
 // keyLine is the line of authorized_keys that lets k leave messages here as
-// name (KeyLine): its command runs this program, or the gnosh the options
+// name (KeyLineFrom): its command runs this program, or the gnosh the options
 // name, with gnosh's data folder when that is not where gnosh looks by
 // itself. gnosh inbox allow prints it, and it and gnosh inbox pair add it.
 func (f *feature) keyLine(c *app.CommandContext, name, addresses string, k PublicKey) (string, error) {

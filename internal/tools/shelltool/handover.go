@@ -716,22 +716,6 @@ func ReadHandoff(path string) (*Handoff, error) {
 	return &h, nil
 }
 
-// Running lists the commands of the handover that had not ended, each as
-// its id and what it is, for the caller's messages.
-func (h *Handoff) Running() []string {
-	var out []string
-	for _, r := range h.Jobs {
-		if r.End == nil && r.ID != "" {
-			what := oneLine(r.Description, 80)
-			if what == "" {
-				what = firstLine(r.Command, 80)
-			}
-			out = append(out, r.ID+" ("+what+")")
-		}
-	}
-	return out
-}
-
 // Abandon stops what the handover carries, as Close stops a session's
 // commands, and removes their output files: for the gnosh that wrote it
 // when the other program did not start, and for one that read it and found

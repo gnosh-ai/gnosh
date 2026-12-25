@@ -23,18 +23,18 @@ func TestDomains(t *testing.T) {
 	for _, c := range []struct {
 		host string
 		port int
-		want bool
+		want int
 	}{
-		{"github.com", 443, true}, {"GitHub.com.", 80, true}, {"github.com", 22, false}, {"api.github.com", 443, false},
-		{"registry.npmjs.org", 443, true}, {"npmjs.org", 443, false}, {"bad.npmjs.org", 443, false}, {"xnpmjs.org", 443, false},
-		{"api.example.com", 443, true}, {"api.example.com", 80, false}, {"[::1]", 8080, true}, {"::1", 8080, true}, {"::1", 80, false},
-		{"10.0.0.5", 1, true}, {"", 443, false}, {"elsewhere.example", 443, false},
+		{"github.com", 443, listed}, {"GitHub.com.", 80, listed}, {"github.com", 22, denied}, {"api.github.com", 443, unlisted},
+		{"registry.npmjs.org", 443, listed}, {"npmjs.org", 443, unlisted}, {"bad.npmjs.org", 443, denied}, {"xnpmjs.org", 443, unlisted},
+		{"api.example.com", 443, listed}, {"api.example.com", 80, unlisted}, {"[::1]", 8080, listed}, {"::1", 8080, listed}, {"::1", 80, unlisted},
+		{"10.0.0.5", 1, listed}, {"", 443, denied}, {"elsewhere.example", 443, unlisted},
 	} {
-		if got, why := d.Allows(c.host, c.port); got != c.want {
-			t.Errorf("Allows(%q, %d) = %v (%s)", c.host, c.port, got, why)
+		if got, why := d.verdict(c.host, c.port); got != c.want {
+			t.Errorf("verdict(%q, %d) = %d (%s), want %d", c.host, c.port, got, why, c.want)
 		}
 	}
-	if _, why := d.Allows("elsewhere.example", 443); !strings.Contains(why, "not in sandbox.network.allowedDomains") {
+	if _, why := d.verdict("elsewhere.example", 443); !strings.Contains(why, "not in sandbox.network.allowedDomains") {
 		t.Errorf("the reason: %s", why)
 	}
 }

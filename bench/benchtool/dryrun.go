@@ -413,14 +413,6 @@ func readText(path string) (string, error) {
 	return string(data), err
 }
 
-func toAny(ss []string) []any {
-	out := make([]any, len(ss))
-	for i, s := range ss {
-		out[i] = s
-	}
-	return out
-}
-
 func check(d, expectPath string, opts map[string]string) (int, error) {
 	edata, err := os.ReadFile(expectPath)
 	if err != nil {

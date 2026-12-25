@@ -123,8 +123,8 @@ func TestLatestIsTheOneTalkedInLast(t *testing.T) {
 	recent, _ := st.Create(cwd)
 	mustAppend(t, recent, PromptEntry("two"), AssistantEntry(core.AssistantText("answer two"), core.StopEndTurn))
 	mustAppend(t, old, TitleEntry("the old one, named later", SourceUser))
-	info, ok, err := st.Latest(context.Background(), cwd)
-	if err != nil || !ok || info.ID != recent.ID() {
-		t.Errorf("Latest = %s (%v, %v), want %s, the one talked in last", info.ID, ok, err, recent.ID())
+	list, err := st.List(context.Background(), cwd)
+	if err != nil || len(list) != 2 || list[0].ID != recent.ID() {
+		t.Errorf("List = %+v (%v), want %s first, the one talked in last", list, err, recent.ID())
 	}
 }

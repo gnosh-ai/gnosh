@@ -122,8 +122,8 @@ func TestRender(t *testing.T) {
 	}
 	for _, c := range cases {
 		sk := Skill{Body: c.body, Arguments: c.arguments}
-		if got := sk.Render(c.args, v); got != c.want {
-			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		if got, err := sk.Parts(c.args, v); err != nil || !reflect.DeepEqual(got, []Part{{Text: c.want}}) {
+			t.Errorf("%s: %+v, %v, want %q", c.name, got, err, c.want)
 		}
 	}
 }

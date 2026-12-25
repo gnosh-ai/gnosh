@@ -137,19 +137,6 @@ func (l *live) stopLoad() {
 	}
 }
 
-// loadText says what the server is doing, for a request of about estimate
-// tokens. The server does not say whose a request is, so this request's
-// is taken to be the slot reading a prompt about that long. A server that
-// counts a prompt only as far as it has read it gives no such slot until
-// the reading is nearly done; there, with a slot standing idle, so that
-// this request waits for none, the one slot still reading a prompt not
-// yet past this one's length is taken for it. (A Mac Studio, 26
-// November: nine minutes of reading this request's own prompt were shown
-// as "the server is also answering 1 other request".)
-func loadText(load core.ServerLoad, estimate int) string {
-	return loadTextSeen(load, estimate, nil)
-}
-
 // loadSeen is what the watcher of one request keeps from look to look: the
 // slot it took for this request's own, -1 for none, and how far that slot
 // had read.
@@ -172,8 +159,17 @@ type loadSeen struct {
 // said: the first looks tell no speed.
 const readWatched = 5 * time.Second
 
-// loadTextSeen is loadText for a watcher that looks again and again. A
-// slot taken for this request's own at an earlier look is still its own
+// loadTextSeen says what the server is doing, for a request of about estimate
+// tokens, and keeps in seen what the watcher's next look goes by. The server
+// does not say whose a request is, so this request's is taken to be the slot
+// reading a prompt about that long. A server that counts a prompt only as far
+// as it has read it gives no such slot until the reading is nearly done;
+// there, with a slot standing idle, so that this request waits for none, the
+// one slot still reading a prompt not yet past this one's length is taken for
+// it. (A Mac Studio, 26 November: nine minutes of reading this request's own
+// prompt were shown as "the server is also answering 1 other request".)
+//
+// A slot taken for this request's own at an earlier look is still its own
 // while it is busy, has not begun a reply and has read no less than it had.
 // A server that reads a prompt chunk by chunk counts the prompt up to the
 // end of the chunk it is in, and for the moment between two chunks its two
@@ -183,7 +179,7 @@ const readWatched = 5 * time.Second
 // 2026, 159K tokens read again after a restart; Jae, of that screen: "ssh
 // ai seems stuck"). One look cannot tell that moment from a short prompt
 // of somebody else's read in full, so the first look that falls into it
-// still says so; seen may be nil, for one look alone.
+// still says so.
 func loadTextSeen(load core.ServerLoad, estimate int, seen *loadSeen) string {
 	busy, mine, reader, readers := 0, -1, -1, 0
 	for i, s := range load.Slots {
@@ -201,22 +197,20 @@ func loadTextSeen(load core.ServerLoad, estimate int, seen *loadSeen) string {
 	if mine < 0 && readers == 1 && busy < len(load.Slots) {
 		mine = reader
 	}
-	if seen != nil {
-		if mine < 0 && seen.slot >= 0 && seen.slot < len(load.Slots) {
-			if s := load.Slots[seen.slot]; s.Busy && !s.Replying && s.Read >= seen.read && s.Prompt <= estimate+slack(estimate) {
-				mine = seen.slot
-			}
+	if mine < 0 && seen.slot >= 0 && seen.slot < len(load.Slots) {
+		if s := load.Slots[seen.slot]; s.Busy && !s.Replying && s.Read >= seen.read && s.Prompt <= estimate+slack(estimate) {
+			mine = seen.slot
 		}
-		if mine != seen.slot {
-			// Another slot, or none: the reading is timed anew.
-			seen.since, seen.judged = time.Time{}, false
-		}
-		seen.slot = mine
-		if mine >= 0 {
-			seen.read = load.Slots[mine].Read
-			if seen.since.IsZero() && !seen.now.IsZero() {
-				seen.since, seen.from = seen.now, seen.read
-			}
+	}
+	if mine != seen.slot {
+		// Another slot, or none: the reading is timed anew.
+		seen.since, seen.judged = time.Time{}, false
+	}
+	seen.slot = mine
+	if mine >= 0 {
+		seen.read = load.Slots[mine].Read
+		if seen.since.IsZero() && !seen.now.IsZero() {
+			seen.since, seen.from = seen.now, seen.read
 		}
 	}
 	switch {
@@ -228,12 +222,8 @@ func loadTextSeen(load core.ServerLoad, estimate int, seen *loadSeen) string {
 		if estimate > s.Prompt {
 			of = "about " + kTokens(estimate)
 		}
-		anew := readsAnew(s, estimate)
-		if seen != nil {
-			if !seen.judged {
-				seen.judged, seen.anew = true, anew
-			}
-			anew = seen.anew
+		if !seen.judged {
+			seen.judged, seen.anew = true, readsAnew(s, estimate)
 		}
 		// A prompt is its conversation and the few words that are new,
 		// and a server that kept the conversation reads the few words.
@@ -243,11 +233,11 @@ func loadTextSeen(load core.ServerLoad, estimate int, seen *loadSeen) string {
 		// 2026: "it takes a long while to answer a simple question. what
 		// is wrong with gnosh").
 		what := "reading the prompt"
-		if anew {
+		if seen.anew {
 			what = "reading the conversation, which the model server did not have in memory"
 		}
 		text := what + ": " + kTokens(s.Read) + " of " + of + " tokens"
-		if seen != nil && !seen.since.IsZero() {
+		if !seen.since.IsZero() {
 			// How long the rest takes at the speed watched so far: a
 			// reading of minutes is no session standing idle, and the
 			// person is told when it ends (Jae, 8 December 2026, of a

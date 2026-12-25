@@ -141,20 +141,15 @@ func (k PublicKey) Fingerprint() string {
 // lineComment is the comment of the line that lets the sender name in.
 func lineComment(name string) string { return "gnosh-inbox-from-" + name }
 
-// KeyLine is the authorized_keys line that lets k leave messages here as
+// KeyLineFrom is the authorized_keys line that lets k leave messages here as
 // the machine name, and do nothing else: restrict takes away the terminal
 // and every forwarding, and command= runs gnosh inbox take --from name in
 // place of whatever the sender asks for. gnosh is this program's path, and
 // dataDir, when it is not "", the data folder the command is to use, for
-// one that is not where gnosh looks by itself.
-func KeyLine(gnosh, dataDir, name string, k PublicKey) (string, error) {
-	return KeyLineFrom(gnosh, dataDir, name, "", k)
-}
-
-// KeyLineFrom is KeyLine for a key that may come only from the addresses
-// given (sshd's from= option: patterns of addresses and host names, CIDR
-// ranges, and ! for a pattern refused), or from anywhere when addresses is
-// "". CheckAddresses holds them first.
+// one that is not where gnosh looks by itself. The key may come only from
+// the addresses given (sshd's from= option: patterns of addresses and host
+// names, CIDR ranges, and ! for a pattern refused), or from anywhere when
+// addresses is "". CheckAddresses holds them first.
 func KeyLineFrom(gnosh, dataDir, name, addresses string, k PublicKey) (string, error) {
 	if err := CheckName(name); err != nil {
 		return "", err
@@ -343,7 +338,7 @@ var loosening = map[string]string{
 	"no-touch-required": "its touch not asked for (no-touch-required)",
 }
 
-// inboxCommand reports whether command is what KeyLine writes for the
+// inboxCommand reports whether command is what KeyLineFrom writes for the
 // sender name: this program's path, maybe after GNOSH_DATA_DIR, and gnosh
 // inbox take --from name, with nothing before or after it.
 func inboxCommand(command, name string) bool {

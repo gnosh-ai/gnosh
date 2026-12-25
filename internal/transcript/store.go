@@ -540,16 +540,6 @@ func (st *Store) List(ctx context.Context, cwd string) ([]Info, error) {
 	return out, nil
 }
 
-// Latest describes the session started in cwd that was written to most
-// recently. It reports false when there is none.
-func (st *Store) Latest(ctx context.Context, cwd string) (Info, bool, error) {
-	list, err := st.List(ctx, cwd)
-	if err != nil || len(list) == 0 {
-		return Info{}, false, err
-	}
-	return list[0], true, nil
-}
-
 // liteEntry is the few fields scanInfo needs from each line.
 type liteEntry struct {
 	Type        EntryType `json:"type"`

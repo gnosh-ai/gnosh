@@ -231,15 +231,6 @@ func (s *Set) WithoutBuiltin(names ...string) *Set {
 	return out
 }
 
-// Load is LoadFrom with one directory for the person's own definitions,
-// or none when userDir is empty.
-func Load(userDir string, projectDirs []string) *Set {
-	if userDir == "" {
-		return LoadFrom(nil, projectDirs, nil)
-	}
-	return LoadFrom([]string{userDir}, projectDirs, nil)
-}
-
 // LoadFrom puts the definitions together, the more specific over the more
 // general where two share a name: the project's (projectDirs, the
 // directory closest to the working directory first), then the person's

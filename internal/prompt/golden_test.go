@@ -175,15 +175,15 @@ func goldenFiles() []goldenFile {
 			texts: []string{textFrameLine, textSlide},
 			cases: func(s *Set) []goldenCase {
 				return []goldenCase{
-					{"in one todo", s.FrameLine(goldenStack[:1], nil)},
-					{"in a todo under a todo", s.FrameLine(goldenStack, nil)},
-					{"a todo with no title", s.FrameLine([]Frame{{ID: "port-env"}}, nil)},
+					{"in one todo", s.FrameLineFor(goldenStack[:1], nil, "")},
+					{"in a todo under a todo", s.FrameLineFor(goldenStack, nil, "")},
+					{"a todo with no title", s.FrameLineFor([]Frame{{ID: "port-env"}}, nil, "")},
 					{"a message typed inside a todo, filed as a todo of its own", s.FrameLineFor(goldenStack, nil, "asked-rename-port-flag")},
 					{"a message whose todo is on the stack already", s.FrameLineFor(goldenStack, nil, "fix-flaky")},
-					{"after a slide", s.FrameLine(goldenStack, []Slide{{Frame: "fix-flaky/find-cause"}})},
-					{"after two slides", s.FrameLine(goldenStack, []Slide{{Frame: "fix-flaky", Before: true}, {Frame: "fix-flaky"}})},
+					{"after a slide", s.FrameLineFor(goldenStack, []Slide{{Frame: "fix-flaky/find-cause"}}, "")},
+					{"after two slides", s.FrameLineFor(goldenStack, []Slide{{Frame: "fix-flaky", Before: true}, {Frame: "fix-flaky"}}, "")},
 					{"a slide told of by itself", s.SlideLine([]Slide{{Frame: "fix-flaky", Before: true}})},
-					{"at the root", s.FrameLine(nil, nil) + s.SlideLine(nil)},
+					{"at the root", s.FrameLineFor(nil, nil, "") + s.SlideLine(nil)},
 					{"a slide of the root", s.SlideLine([]Slide{{Root: true}})},
 					{"a slide of the root, where files were edited", s.SlideLine([]Slide{{Root: true, Files: []string{"internal/net/listen.go"}}})},
 				}
@@ -298,10 +298,10 @@ func goldenFiles() []goldenFile {
 			texts: []string{textAway},
 			cases: func(s *Set) []goldenCase {
 				return []goldenCase{
-					{"the person is away", s.Away()},
-					{"the person is away, with messages of theirs still open", s.Away(goldenAsks...)},
+					{"the person is away", s.AwayWith(nil, nil)},
+					{"the person is away, with messages of theirs still open", s.AwayWith(goldenAsks, nil)},
 					{"the person is away, with a message of theirs on hold", s.AwayWith(goldenAsks[:1], []Ask{goldenHeld})},
-					{"the person is away, with a standing order of theirs", s.Away(goldenAsks[0], goldenStanding)},
+					{"the person is away, with a standing order of theirs", s.AwayWith([]Ask{goldenAsks[0], goldenStanding}, nil)},
 				}
 			},
 		},
@@ -310,11 +310,11 @@ func goldenFiles() []goldenFile {
 			texts: []string{textInterrupted, textInterruptedEnd, textBackgroundEnded, textMemoryGuard, textDiskGuard, textHeaderNote, textDayNote, textMonitorLines, textInboxMessage, textInboxWake, textInboxHoldOver, textAgentEnded, textSubtaskEnded, textBtw, textRecap, textNextPrompt, textReread, textThinkingBudget, textMention, textAgentMention, textPasted, textStructured, textPrintWait, textPrintLeftovers, textStatusLine},
 			cases: func(s *Set) []goldenCase {
 				return []goldenCase{
-					{"the person stopped the turn", s.Interrupted(UserStopped)},
+					{"the person stopped the turn", s.Stopped(Stop{By: UserStopped, Typed: true})},
 					{"the person stopped a reply while it thought", s.Stopped(Stop{By: UserStopped, Typed: true, Thought: "The port is read twice, so the second read waits.\n\nCheck where the flag is parsed."})},
 					{"then gnosh sent a prompt of its own first", s.Stopped(Stop{By: UserStopped, Thought: "The port is read twice."})},
 					{"the session was closed while it thought", s.Stopped(Stop{By: GnoshStopped, Thought: "The port is read twice."})},
-					{"gnosh was stopped", s.Interrupted(GnoshStopped)},
+					{"gnosh was stopped", s.Stopped(Stop{By: GnoshStopped, Typed: true})},
 					{"a background command finished", s.BackgroundEnded(BackgroundEnd{ID: "bash_3", Command: "build the site", Output: "/home/dev/project/.gnosh/tasks/bash_3.out"})},
 					{"one failed", s.BackgroundEnded(BackgroundEnd{ID: "bash_4", Command: "go test -race ./...", State: BackgroundFailed, Code: 2, Output: "/home/dev/project/.gnosh/tasks/bash_4.out"})},
 					{"one was stopped", s.BackgroundEnded(BackgroundEnd{Command: "tail -f server.log", State: BackgroundStopped})},

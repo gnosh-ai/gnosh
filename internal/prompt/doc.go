@@ -231,7 +231,7 @@
 //     the message they just typed comes first. A pop removes what they said from
 //     the model's view, and a message gnosh filed in mem is not lost with
 //     it (spec/DECISIONS.md item 435).
-//   - frame-line (FrameLine) follows it while the session stands in a
+//   - frame-line (FrameLineFor) follows it while the session stands in a
 //     todo: where it stands, the todos under it by their titles, the one
 //     at the bottom first, that a pop removes everything since, and that
 //     other work goes in a todo of its own. Its first sentence and the
@@ -242,7 +242,7 @@
 //     something is answered and no more: the check of the person's
 //     messages closes such a message as answered, and sends nothing on
 //     from it.
-//   - slide (inside FrameLine, or SlideLine by itself) says that the
+//   - slide (inside FrameLineFor, or SlideLine by itself) says that the
 //     oldest part of the conversation left the context to make room, where
 //     the plan still is, and that the reads made there are forgotten.
 //   - large-step (LargeStep) says, once per todo, that the todo has grown
@@ -304,7 +304,7 @@
 //     are /loop's: keep going; show that it is done, since a model once
 //     wrote the word that ends the loop to get out of a hard step; and the
 //     check-in every 25 turns.
-//   - away (Away) is the prompt a session sends itself when the person has
+//   - away (AwayWith) is the prompt a session sends itself when the person has
 //     been away for the awayAfter option's time: their open messages first,
 //     oldest first, then the next step of the recent work, or the most
 //     pressing todo in mem, in a todo of its own; what a wait leaves time
@@ -357,7 +357,7 @@
 //
 // Notices:
 //
-//   - interrupted (Interrupted, Stopped) is put where a turn was stopped, by
+//   - interrupted (Stopped) is put where a turn was stopped, by
 //     the person or because gnosh itself was stopped, so that a reply cut
 //     short is not read as one the model chose to end: with the next prompt,
 //     ahead of its words, and with what the model had thought of the reply,

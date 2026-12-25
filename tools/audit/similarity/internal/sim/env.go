@@ -35,7 +35,6 @@ import (
 	"bufio"
 	"bytes"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -489,9 +488,6 @@ func (w *Writer) Line(fields ...string) {
 	}
 	w.WriteByte('\n')
 }
-
-// Copy writes what r reads.
-func (w *Writer) Copy(r io.Reader) { _, _ = io.Copy(w, r) }
 
 // SortedKeys returns a map's keys in order.
 func SortedKeys[V any](m map[string]V) []string {

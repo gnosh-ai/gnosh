@@ -203,7 +203,7 @@ func TestInboxOverRealSSH(t *testing.T) {
 		t.Fatal(err)
 	}
 	write("gnosh", fmt.Sprintf("#!/bin/sh\nexec env %s=1 %s=%s %s -test.run='^TestInboxHelperProcess$' -- \"$@\"\n", helperEnv, helperHome, farHome, self), 0o755)
-	line, err := KeyLine(at("gnosh"), "", "box2", box2Key)
+	line, err := KeyLineFrom(at("gnosh"), "", "box2", "", box2Key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -280,7 +280,7 @@ func TestInboxOverRealSSH(t *testing.T) {
 	if err != nil || !made {
 		t.Fatalf("the near side's key: %v %v", made, err)
 	}
-	desk, err := KeyLine(at("gnosh"), "", "desk", mustParse(t, keyLine))
+	desk, err := KeyLineFrom(at("gnosh"), "", "desk", "", mustParse(t, keyLine))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -402,8 +402,8 @@ func TestPairOverRealSSH(t *testing.T) {
 		t.Fatalf("pair: exit %d\n%s\n%s", code, out, said)
 	}
 	nearKey, farKey := keyOf(nearHome), keyOf(farHome)
-	onFar, _ := KeyLine(farGnosh, "", "near", nearKey)
-	onNear, _ := KeyLine(nearGnosh, "", "box", farKey)
+	onFar, _ := KeyLineFrom(farGnosh, "", "near", "", nearKey)
+	onNear, _ := KeyLineFrom(nearGnosh, "", "box", "", farKey)
 	if got, want := files(), loginLine+"\n"+onFar+"\n--\n"+onNear+"\n"; got != want {
 		t.Errorf("the authorized_keys files are\n%s\nwant\n%s", got, want)
 	}

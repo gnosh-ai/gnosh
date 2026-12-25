@@ -932,13 +932,10 @@ func TestCreate(t *testing.T) {
 	s1.Close()
 }
 
-func TestListAndLatest(t *testing.T) {
+func TestList(t *testing.T) {
 	st, clock := newStore(t)
 	if list, err := st.List(ctx, cwd); err != nil || len(list) != 0 {
 		t.Errorf("List of a directory with no sessions = %v, %v", list, err)
-	}
-	if _, ok, err := st.Latest(ctx, cwd); ok || err != nil {
-		t.Errorf("Latest with no sessions = %v, %v", ok, err)
 	}
 
 	// Three sessions in one directory, one in a directory whose slug is
@@ -1002,10 +999,6 @@ func TestListAndLatest(t *testing.T) {
 	if list, _ := st.List(ctx, "/work-app"); len(list) != 1 || list[0].ID != twin.ID() {
 		t.Errorf("List of /work-app = %+v, want its one session", list)
 	}
-	latest, ok, err := st.Latest(ctx, "/work/app")
-	if err != nil || !ok || latest.ID != a.ID() {
-		t.Errorf("Latest = %v, %v, %v; want %s", latest.ID, ok, err, a.ID())
-	}
 
 	// A branch says where it came from.
 	ro, _ := st.OpenReadOnly(ctx, b.ID())
@@ -1014,9 +1007,9 @@ func TestListAndLatest(t *testing.T) {
 		t.Fatal(err)
 	}
 	br.Close()
-	latest, _, _ = st.Latest(ctx, "/work/app")
-	if latest.ID != br.ID() || latest.BranchedFrom != b.ID() || latest.Entries != 1 {
-		t.Errorf("after a branch, Latest = %+v", latest)
+	list, _ = st.List(ctx, "/work/app")
+	if len(list) != 4 || list[0].ID != br.ID() || list[0].BranchedFrom != b.ID() || list[0].Entries != 1 {
+		t.Errorf("after a branch, List = %+v, want the branch first", list)
 	}
 }
 

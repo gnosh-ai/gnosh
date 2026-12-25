@@ -221,14 +221,7 @@ func (m *Manager) SetHosts(hosts []Host) {
 	m.hostsMu.Unlock()
 }
 
-// HostNames are the names of the machines calls may name, in the order
-// declared.
-func (m *Manager) HostNames() []string {
-	_, names := m.hostSet()
-	return slices.Clone(names)
-}
-
-// Hosts are the machines calls may name, as declared now, in that order.
+// Hosts are the machines calls may name now, in the order declared.
 func (m *Manager) Hosts() []Host {
 	return listed(m.hostSet())
 }

@@ -15,13 +15,6 @@ type Domains struct {
 	Allowed, Denied []string
 }
 
-// Allows reports whether the host, at the port, may be reached by the
-// lists alone, and says why not when it may not.
-func (d Domains) Allows(host string, port int) (bool, string) {
-	v, why := d.verdict(host, port)
-	return v == listed, why
-}
-
 // A host's standing with the lists.
 const (
 	unlisted = iota // neither list names it: the person may be asked

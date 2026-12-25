@@ -50,9 +50,6 @@ func (d *Dict) Get(k any) (any, bool) {
 	return d.Vals[i], true
 }
 
-// Len is the number of keys.
-func (d *Dict) Len() int { return len(d.Keys) }
-
 // Repr is Python's repr() of a value made of strings, integers, floats,
 // booleans, None (nil), lists ([]any, []string, []int), Tuples and Dicts.
 func Repr(v any) string {

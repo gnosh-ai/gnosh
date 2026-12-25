@@ -494,26 +494,6 @@ type Vars struct {
 	SessionID, SkillDir, ProjectDir, Effort string
 }
 
-// Render writes the skill's text as a model is to read it for one run:
-// the arguments and the named values put in where the text asks for them.
-// args is everything typed after the name.
-//
-// $ARGUMENTS is all of it; $ARGUMENTS[N] and $N are the Nth word, counted
-// from zero, where words are split as a shell splits them; $name is the
-// argument a skill named in its settings. A numbered place with no
-// argument stays as written, and a named one is empty. A backslash before
-// the dollar keeps it as written. What is put in is never read again for
-// more places. When arguments were given and the text had no place for
-// them, they follow at the end.
-func (sk Skill) Render(args string, v Vars) string {
-	r := sk.renderer(args, v)
-	out := r.render(sk.Body)
-	if tail := r.tail(); tail != "" {
-		out = strings.TrimRight(out, "\n") + tail
-	}
-	return out
-}
-
 // Part is a piece of a skill's text for one run: text that stands as it
 // is, or a command (Command) that runs before the model sees the skill,
 // whose output takes its place.
@@ -522,12 +502,23 @@ type Part struct {
 	Command bool
 }
 
-// Parts is Render cut into the skill's text and its commands (!`...` in
-// a line, or a block opened with ```!). The commands are found in the
-// file's own text, before any argument goes in: an argument that holds
-// !`...` is text, and never adds a command to a skill whose file has none
-// (the skills review of 2026-11-19). It fails on a block of commands that
-// is never closed.
+// Parts returns the skill's text as a model is to read it for one run: the
+// arguments and the named values put in where the text asks for them, and
+// the whole cut into its text and its commands (!`...` in a line, or a
+// block opened with ```!). args is everything typed after the name.
+//
+// $ARGUMENTS is all of it; $ARGUMENTS[N] and $N are the Nth word, counted
+// from zero, where words are split as a shell splits them; $name is the
+// argument a skill named in its settings. A numbered place with no
+// argument stays as written, and a named one is empty. A backslash before
+// the dollar keeps it as written. What is put in is never read again for
+// more places. When arguments were given and the text had no place for
+// them, they follow at the end.
+//
+// The commands are found in the file's own text, before any argument goes
+// in: an argument that holds !`...` is text, and never adds a command to a
+// skill whose file has none (the skills review of 2026-11-19). It fails on
+// a block of commands that is never closed.
 func (sk Skill) Parts(args string, v Vars) ([]Part, error) {
 	raw, err := splitCommands(sk.Body)
 	if err != nil {

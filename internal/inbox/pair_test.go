@@ -288,8 +288,8 @@ func TestPairThisMachineAndAHost(t *testing.T) {
 		t.Fatalf("pair: %d\n%s\n%s", r.code, r.out, r.err)
 	}
 	desk, far := p.ownKey(), box2.key()
-	there, _ := KeyLine(box2.gnosh, "", "desk", desk)
-	here, _ := KeyLine("/opt/bin/gnosh", "", "box2", far)
+	there, _ := KeyLineFrom(box2.gnosh, "", "desk", "", desk)
+	here, _ := KeyLineFrom("/opt/bin/gnosh", "", "box2", "", far)
 	if got := read(t, box2.keysFile()); got != there+"\n" {
 		t.Errorf("box2's authorized_keys holds\n%s\nwant\n%s", got, there)
 	}
@@ -337,8 +337,8 @@ func TestPairTwoOtherMachines(t *testing.T) {
 		t.Fatalf("pair: %d\n%s\n%s", r.code, r.out, r.err)
 	}
 	sk, ak := studio.key(), ai2.key()
-	onStudio, _ := KeyLine(studio.gnosh, "", "ai2", ak)
-	onAI2, _ := KeyLine(ai2.gnosh, "", "studio", sk)
+	onStudio, _ := KeyLineFrom(studio.gnosh, "", "ai2", "", ak)
+	onAI2, _ := KeyLineFrom(ai2.gnosh, "", "studio", "", sk)
 	if got := read(t, studio.keysFile()); got != onStudio+"\n" {
 		t.Errorf("studio's authorized_keys holds\n%s\nwant\n%s", got, onStudio)
 	}
@@ -446,7 +446,7 @@ func TestPairAgainWithANewKey(t *testing.T) {
 		t.Fatalf("pair --replace: %d\n%s\n%s", r.code, r.out, r.err)
 	}
 	fresh := box2.key()
-	want, _ := KeyLine("/opt/bin/gnosh", "", "box2", fresh)
+	want, _ := KeyLineFrom("/opt/bin/gnosh", "", "box2", "", fresh)
 	if got := read(t, p.ownKeysFile()); got != want+"\n" {
 		t.Errorf("this machine's authorized_keys holds\n%s\nwant only\n%s", got, want)
 	}
@@ -616,7 +616,7 @@ func TestPairStopsAtTheFirstFailure(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		old, _ := KeyLine("/usr/local/bin/gnosh", "", "desk", mustParse(t, line))
+		old, _ := KeyLineFrom("/usr/local/bin/gnosh", "", "desk", "", mustParse(t, line))
 		box2.write(box2.keysFile(), old+"\n", 0o600)
 		r := p.gnosh("", "inbox", "pair", "box2")
 		if r.code == 0 || !strings.Contains(r.err, "already lets this key in as desk, with another line") || !strings.Contains(r.err, "Nothing was let in on any machine") {

@@ -45,8 +45,10 @@ func TestSafeStream(t *testing.T) {
 		t.Errorf("a stream that left a style open ends with %q, want a reset", end)
 	}
 	st.Write("tail \x1b]0;")
-	st.Reset()
+	if end := st.End(); end != "" {
+		t.Errorf("a stream that ended inside a sequence ends with %q", end)
+	}
 	if got := st.Write("next"); got != "next" {
-		t.Errorf("after Reset the stream wrote %q", got)
+		t.Errorf("after End the stream wrote %q", got)
 	}
 }

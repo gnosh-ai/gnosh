@@ -895,14 +895,6 @@ func (a *Agent) SetModel(m Model) error {
 	return nil
 }
 
-// SetSmallModel changes the model side requests go to first. Nil makes
-// them go to the main model.
-func (a *Agent) SetSmallModel(m *Model) {
-	a.mu.Lock()
-	a.small = m
-	a.mu.Unlock()
-}
-
 // SetThinking sets the thinking level of every later main request to one
 // of the model's levels, or to the model's own default with "". It returns
 // the level now in force. Keeping the choice for future sessions is the

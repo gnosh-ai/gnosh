@@ -65,20 +65,20 @@ func TestParsePublicKey(t *testing.T) {
 
 func TestKeyLine(t *testing.T) {
 	k := mustParse(t, testKey(t, 1))
-	line, err := KeyLine("/home/u/.local/bin/gnosh", "", "box2", k)
+	line, err := KeyLineFrom("/home/u/.local/bin/gnosh", "", "box2", "", k)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := `restrict,command="/home/u/.local/bin/gnosh inbox take --from box2" ` + k.Type + " " + k.Data + " gnosh-inbox-from-box2"
 	if line != want {
-		t.Errorf("KeyLine =\n%s\nwant\n%s", line, want)
+		t.Errorf("KeyLineFrom =\n%s\nwant\n%s", line, want)
 	}
 	l, ok := parseAuthLine(1, line)
 	if !ok || l.sender != "box2" || !l.restricted() || l.key.Data != k.Data {
 		t.Errorf("the line does not read back as box2's, restricted: %+v", l)
 	}
 
-	line, err = KeyLine("/Users/Jane Doe/bin/gnosh", "/srv/gnosh data", "desk", k)
+	line, err = KeyLineFrom("/Users/Jane Doe/bin/gnosh", "/srv/gnosh data", "desk", "", k)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,8 +97,8 @@ func TestKeyLine(t *testing.T) {
 		{"/opt/gnosh", "AI2"},
 		{"/opt/gnosh", "box2 --from desk"},
 	} {
-		if line, err := KeyLine(bad.gnosh, "", bad.name, k); err == nil {
-			t.Errorf("KeyLine(%q, %q) = %s, want a refusal", bad.gnosh, bad.name, line)
+		if line, err := KeyLineFrom(bad.gnosh, "", bad.name, "", k); err == nil {
+			t.Errorf("KeyLineFrom(%q, %q) = %s, want a refusal", bad.gnosh, bad.name, line)
 		}
 	}
 }
@@ -107,7 +107,7 @@ func TestAddLine(t *testing.T) {
 	home := t.TempDir()
 	path := filepath.Join(home, ".ssh", "authorized_keys")
 	k := mustParse(t, testKey(t, 1))
-	line, err := KeyLine("/opt/gnosh", "", "box2", k)
+	line, err := KeyLineFrom("/opt/gnosh", "", "box2", "", k)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func TestAddLine(t *testing.T) {
 	}
 
 	// The same key under the same name with another command.
-	other, _ := KeyLine("/usr/local/bin/gnosh", "", "box2", k)
+	other, _ := KeyLineFrom("/usr/local/bin/gnosh", "", "box2", "", k)
 	if _, err := AddLine(path, other, "box2", k); err == nil || !strings.Contains(err.Error(), "line 1") {
 		t.Errorf("a second command for box2's key: %v, want a refusal naming line 1", err)
 	}
@@ -139,7 +139,7 @@ func TestAddLine(t *testing.T) {
 	if err := os.WriteFile(path, []byte("# my keys\nno-pty "+login.Type+" "+login.Data+" laptop"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	loginLine, _ := KeyLine("/opt/gnosh", "", "laptop", login)
+	loginLine, _ := KeyLineFrom("/opt/gnosh", "", "laptop", "", login)
 	if _, err := AddLine(path, loginLine, "laptop", login); err == nil || !strings.Contains(err.Error(), "line 2") {
 		t.Errorf("the inbox's line for a key that opens a login: %v, want a refusal naming line 2", err)
 	}
@@ -177,8 +177,8 @@ func TestSenders(t *testing.T) {
 		t.Fatal(err)
 	}
 	k1, k2, k3, k4 := mustParse(t, testKey(t, 1)), mustParse(t, testKey(t, 2)), mustParse(t, testKey(t, 3)), mustParse(t, testKey(t, 4))
-	good, _ := KeyLine(gnosh, "", "box2", k1)
-	gone, _ := KeyLine(filepath.Join(dir, "old", "gnosh"), "", "ai", k2)
+	good, _ := KeyLineFrom(gnosh, "", "box2", "", k1)
+	gone, _ := KeyLineFrom(filepath.Join(dir, "old", "gnosh"), "", "ai", "", k2)
 	loose := `command="` + gnosh + ` inbox take --from desk" ` + k3.Type + " " + k3.Data + " loose"
 	path := filepath.Join(dir, "authorized_keys")
 	text := strings.Join([]string{
@@ -255,7 +255,7 @@ func TestSendersSayWhatALineLets(t *testing.T) {
 		keys[i] = mustParse(t, testKey(t, byte(20+i)))
 	}
 	at := func(k PublicKey) string { return k.Type + " " + k.Data }
-	clean, _ := KeyLine(gnosh, "", "box2", keys[0])
+	clean, _ := KeyLineFrom(gnosh, "", "box2", "", keys[0])
 	text := strings.Join([]string{
 		clean,
 		`restrict,command="touch ` + dir + `/pwned; ` + gnosh + ` inbox take --from desk" ` + at(keys[1]),
@@ -312,7 +312,7 @@ func TestSendersSayWhatALineLets(t *testing.T) {
 	}
 
 	// The login line written with a tab is seen: its key is no inbox key.
-	line, _ := KeyLine(gnosh, "", "k5", keys[4])
+	line, _ := KeyLineFrom(gnosh, "", "k5", "", keys[4])
 	if _, err := AddLine(path, line, "k5", keys[4]); err == nil || !strings.Contains(err.Error(), "line 5") {
 		t.Errorf("AddLine of a key a login line holds, written with a tab: %v", err)
 	}
@@ -324,8 +324,8 @@ func TestReplaceLine(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "authorized_keys")
 	old, fresh, login := mustParse(t, testKey(t, 30)), mustParse(t, testKey(t, 31)), mustParse(t, testKey(t, 32))
-	oldLine, _ := KeyLine("/opt/gnosh", "", "box2", old)
-	freshLine, _ := KeyLine("/opt/gnosh", "", "box2", fresh)
+	oldLine, _ := KeyLineFrom("/opt/gnosh", "", "box2", "", old)
+	freshLine, _ := KeyLineFrom("/opt/gnosh", "", "box2", "", fresh)
 	loginLine := "no-pty " + login.Type + " " + login.Data + " laptop"
 	if err := os.WriteFile(path, []byte(loginLine+"\n"+oldLine+"\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -346,7 +346,7 @@ func TestReplaceLine(t *testing.T) {
 	if removed, added, err := ReplaceLine(path, freshLine, "box2", fresh); err != nil || removed != 0 || added {
 		t.Errorf("ReplaceLine again: %d, %v, %v; want nothing changed", removed, added, err)
 	}
-	loginInbox, _ := KeyLine("/opt/gnosh", "", "laptop", login)
+	loginInbox, _ := KeyLineFrom("/opt/gnosh", "", "laptop", "", login)
 	if _, _, err := ReplaceLine(path, loginInbox, "laptop", login); err == nil || !strings.Contains(err.Error(), "for a login") {
 		t.Errorf("ReplaceLine of a login's key: %v", err)
 	}

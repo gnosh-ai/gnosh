@@ -109,7 +109,7 @@ func (l *live) startBackground(s *subSession, in agentInput, stopsAt int64) core
 		// From before it leaves the list of those that run until the
 		// model has been told how it ended, its report is on its way: a
 		// restart that waits for work in the background waits for that
-		// too (restartHolds).
+		// too (restartHoldsWith).
 		l.bgEnding.Add(1)
 		defer l.bgEnding.Add(-1)
 		l.bgMu.Lock()

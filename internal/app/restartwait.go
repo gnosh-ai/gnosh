@@ -75,16 +75,10 @@ func (l *live) restartEvery() time.Duration {
 	return restartLookEvery
 }
 
-// restartHolds lists what a restart would stop or lose now: a turn that
+// restartHoldsWith lists what a restart would stop or lose now: a turn that
 // runs, work in the background, and what the person sent that the model
-// has not read. A command in the background that a restart carries over
-// (handover.go) is not among it.
-func (l *live) restartHolds() []string {
-	return l.restartHoldsWith(l.carries(true))
-}
-
-// restartHoldsWith is restartHolds for a restart that carries the
-// session's background commands over, or does not (carry).
+// has not read. A command in the background is not among it when the
+// restart carries the session's over (carry; handover.go).
 func (l *live) restartHoldsWith(carry bool) []string {
 	var holds []string
 	if l.agent == nil {

@@ -147,8 +147,9 @@ func (st *SafeStream) Write(piece string) string {
 	return out
 }
 
-// End drops what was held back, as Reset does, and returns the style that
-// closes what the text left open, or "".
+// End drops what was held back (the text ended inside a sequence, which is
+// not written), and returns the style that closes what the text left open,
+// or "".
 func (st *SafeStream) End() string {
 	st.held = ""
 	if !st.open {
@@ -157,7 +158,3 @@ func (st *SafeStream) End() string {
 	st.open = false
 	return sgrReset
 }
-
-// Reset drops what was held back: the text ended inside a sequence, which
-// is not written.
-func (st *SafeStream) Reset() { st.held = "" }

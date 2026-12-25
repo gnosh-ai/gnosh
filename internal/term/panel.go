@@ -506,14 +506,6 @@ func (p *Panel) Reset() {
 	p.mu.Unlock()
 }
 
-// SetSynchronized says whether the terminal knows synchronized output, as
-// for Renderer.
-func (p *Panel) SetSynchronized(on bool) {
-	p.mu.Lock()
-	p.synced = on
-	p.mu.Unlock()
-}
-
 // Close gives the screen back: the terminal leaves the alternate screen,
 // with what it showed before as it was, and its wrapping, cursor and mouse
 // as they were. It returns the lines committed while the panel was open.
