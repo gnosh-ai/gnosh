@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -348,7 +347,7 @@ func TestGrepWhatIsLeftOut(t *testing.T) {
 	t.Run("by default", func(t *testing.T) {
 		f := newFixture(t, Options{})
 		make(f)
-		if got, want := names(f, in{"pattern": "needle"}), []string{"seen.txt", "sub/keep.gen"}; !reflect.DeepEqual(got, want) {
+		if got, want := names(f, in{"pattern": "needle"}), []string{".config/settings.txt", ".hidden.txt", "seen.txt", "sub/keep.gen"}; !reflect.DeepEqual(got, want) {
 			t.Errorf("found %v, want %v", got, want)
 		}
 		// Each of them is searched when its path is given.
@@ -430,23 +429,63 @@ func TestGrepWhatIsLeftOut(t *testing.T) {
 	t.Run("ignore rules off", func(t *testing.T) {
 		f := newFixture(t, Options{GrepNoIgnore: true})
 		make(f)
+		// Without the rules nothing tells a repository's files from what
+		// lies in it, so names that start with a dot are left out.
 		if got, want := names(f, in{"pattern": "needle"}), []string{"build/out.txt", "ignored.txt", "seen.txt", "sub/keep.gen", "sub/made.gen"}; !reflect.DeepEqual(got, want) {
 			t.Errorf("found %v, want %v", got, want)
 		}
 	})
-	t.Run("hidden files searched", func(t *testing.T) {
-		f := newFixture(t, Options{GrepHidden: true})
-		make(f)
-		// .git stays out even so; the ignore files themselves are hidden
-		// files with no needle in them.
-		if got, want := names(f, in{"pattern": "needle"}), []string{".config/settings.txt", ".hidden.txt", "seen.txt", "sub/keep.gen"}; !reflect.DeepEqual(got, want) {
-			t.Errorf("found %v, want %v", got, want)
+	t.Run("names that start with a dot", func(t *testing.T) {
+		// In a repository they are searched like any others, also from below
+		// its top, in a repository inside another folder, and where .git is
+		// a file: a rename once ended with the old name in the committed
+		// .github/workflows/ci.yml, after a last search had found nothing
+		// (the bench, 2026-12-23).
+		f := newFixture(t, Options{})
+		f.file(".cache/a.txt", "needle\n")
+		f.file("notes.txt", "needle\n")
+		f.file("repo/.git/HEAD", "needle\n")
+		f.file("repo/.gitignore", ".venv/\n")
+		f.file("repo/.venv/lib.txt", "needle\n")
+		f.file("repo/.github/workflows/ci.yml", "needle\n")
+		f.file("repo/sub/.env.example", "needle\n")
+		f.file("tree/.git", "gitdir: ../repo/.git\n")
+		f.file("tree/.github/ci.yml", "needle\n")
+		inRepo := []string{"repo/.github/workflows/ci.yml", "repo/sub/.env.example"}
+		for path, want := range map[string][]string{
+			".":        append([]string{"notes.txt"}, append(inRepo, "tree/.github/ci.yml")...),
+			"repo":     inRepo,
+			"repo/sub": inRepo[1:],
+			"tree":     {"tree/.github/ci.yml"},
+			".cache":   {".cache/a.txt"},
+		} {
+			if got := names(f, in{"pattern": "needle", "path": f.path(path)}); !reflect.DeepEqual(got, want) {
+				t.Errorf("below %s found %v, want %v", path, got, want)
+			}
+		}
+		// Elsewhere they are passed over, and a search that finds nothing
+		// says so.
+		if got, want := f.ok(f.grep, in{"pattern": "zzz"}), " 1 name that starts with a dot was passed over; give one as path to search it.\n"; !strings.HasSuffix(got, want) {
+			t.Errorf("got %q, want it to end in %q", got, want)
+		}
+		f.file(".profile", "needle\n")
+		mustContain(t, f.ok(f.grep, in{"pattern": "zzz"}), " 2 names that start with a dot were passed over;")
+		for _, input := range []in{{"pattern": "needle"}, {"pattern": "zzz", "path": f.path("repo")}, {"pattern": "zzz", "path": f.path("notes.txt")}} {
+			if got := f.ok(f.grep, input); strings.Contains(got, "with a dot") {
+				t.Errorf("%v: %q", input, got)
+			}
+		}
+		// The option searches them everywhere.
+		all := newFixture(t, Options{GrepHidden: true})
+		all.file(".cache/a.txt", "needle\n")
+		if got := names(all, in{"pattern": "needle"}); !reflect.DeepEqual(got, []string{".cache/a.txt"}) {
+			t.Errorf("with GrepHidden found %v", got)
 		}
 	})
 	t.Run("binary files searched", func(t *testing.T) {
 		f := newFixture(t, Options{GrepBinary: true})
 		make(f)
-		if got, want := names(f, in{"pattern": "needle"}), []string{"binary.dat", "seen.txt", "sub/keep.gen"}; !reflect.DeepEqual(got, want) {
+		if got, want := names(f, in{"pattern": "needle"}), []string{".config/settings.txt", ".hidden.txt", "binary.dat", "seen.txt", "sub/keep.gen"}; !reflect.DeepEqual(got, want) {
 			t.Errorf("found %v, want %v", got, want)
 		}
 		got := f.ok(f.grep, in{"pattern": "needle", "path": f.path("binary.dat"), "output_mode": "content"})
@@ -773,66 +812,6 @@ func TestGrepNoMatches(t *testing.T) {
 	mustContain(t, got, "No matches found: no files were searched under "+empty, "It holds no files")
 	got = f.ok(f.grep, in{"pattern": "zzz", "path": f.path("sub"), "output_mode": "count"})
 	mustContain(t, got, "No matches found. 1 file was searched under "+f.path("sub"))
-}
-
-// A search that found nothing names what it passed over for a leading dot:
-// a rename ended six times with the old name in .github, after a last search
-// had said "No matches found" (the bench, 2026-12-23).
-func TestGrepNamesTheDottedItPassedOver(t *testing.T) {
-	const hint = " Names that start with a dot were not searched: "
-	f := newFixture(t, Options{ReadDenied: func(p string) bool { return filepath.Base(p) == ".secret" }})
-	f.mkdir(".git")
-	f.file(".gitignore", ".venv/\n.log\n")
-	f.file(".github/workflows/ci.yml", "name: tallyho\n")
-	f.file(".venv/lib.txt", "tallyho\n")
-	f.file(".log", "tallyho\n")
-	f.file(".secret", "tallyho\n")
-	f.file("a.txt", "quokka\n")
-	f.file("sub/.env.example", "TALLYHO=1\n")
-	for _, c := range []struct {
-		name  string
-		input in
-		want  string
-	}{
-		{"near before far, folders first, none that is ignored or denied", in{"pattern": "tallyho"}, hint + ".github/, .gitignore, sub/.env.example. Give one as path to search it.\n"},
-		{"a file the type filter leaves out is not named", in{"pattern": "tallyho", "type": "txt"}, hint + ".github/. Give"},
-		{"nor a folder a negated glob names", in{"pattern": "tallyho", "glob": "!.github"}, hint + ".gitignore, sub/.env.example. Give"},
-		{"below the path given", in{"pattern": "tallyho", "path": f.path("sub")}, "It holds no files, or only files that are hidden or left out by ignore rules." + hint + ".env.example. Give"},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			got := f.ok(f.grep, c.input)
-			mustContain(t, got, "No matches found", c.want)
-			for _, not := range []string{".git/", ".venv", ".log", ".secret"} {
-				if strings.Contains(got, not) {
-					t.Errorf("%s is named: %q", not, got)
-				}
-			}
-		})
-	}
-	for name, input := range map[string]in{
-		"a search that found something": {"pattern": "quokka"},
-		"a file":                        {"pattern": "tallyho", "path": f.path("a.txt")},
-	} {
-		if got := f.ok(f.grep, input); strings.Contains(got, "start with a dot") {
-			t.Errorf("%s: %q", name, got)
-		}
-	}
-	if got := f.ok(f.grep, in{"pattern": "tallyho", "path": f.path(".github")}); !strings.Contains(got, "ci.yml") {
-		t.Errorf("a dotted folder given as path: %q", got)
-	}
-
-	many := newFixture(t, Options{})
-	many.file("a.txt", "quokka\n")
-	for _, n := range []string{".a", ".b", ".c", ".d", ".e", ".z/f", "sub/.y/f"} {
-		many.file(n, "x\n")
-	}
-	mustContain(t, many.ok(many.grep, in{"pattern": "tallyho"}), hint+".z/, .a, .b, .c, .d and 2 more. Give one as path to search it.")
-
-	all := newFixture(t, Options{GrepHidden: true})
-	all.file(".a", "x\n")
-	if got := all.ok(all.grep, in{"pattern": "tallyho"}); strings.Contains(got, "start with a dot") {
-		t.Errorf("hidden files were searched: %q", got)
-	}
 }
 
 func TestGrepDescribe(t *testing.T) {

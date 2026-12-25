@@ -108,7 +108,7 @@ have the model write a summary and go on from that.
 
 What these runs showed of gnosh in turn was mended after them, and is not in
 the numbers: an edit told of the wrong fault, two answers of a check misread,
-and a search that did not say it had passed over hidden folders
+and a search that passed over committed files in hidden folders
 (`spec/DECISIONS.md`, 499 to 501).
 
 Each run that ended by itself is a line of

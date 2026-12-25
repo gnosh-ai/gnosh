@@ -129,7 +129,8 @@ type Options struct {
 	GrepNoIgnore bool
 
 	// GrepHidden makes Grep search files and directories whose names start
-	// with a dot. By default it passes over them.
+	// with a dot outside a git repository too. By default it passes over
+	// them there.
 	GrepHidden bool
 
 	// GrepBinary makes Grep search files that look binary. By default it

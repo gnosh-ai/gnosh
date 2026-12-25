@@ -19,8 +19,10 @@ type walkJob struct {
 	// root is the directory to walk: an absolute path with its links
 	// followed.
 	root string
-	// hidden lets the walk visit entries whose names start with a dot.
-	hidden bool
+	// hidden lets the walk visit entries whose names start with a dot;
+	// hiddenInRepo lets it do so inside a git repository, where the ignore
+	// rules say what is not the project's.
+	hidden, hiddenInRepo bool
 	// rules are the ignore rules in force in root, or nil to honour none.
 	rules *ignore.Rules
 	// workers is how many goroutines walk.
@@ -36,10 +38,6 @@ type walkJob struct {
 	// rules would pass over: true visits the file, or enters the
 	// directory, all the same (a name the search spells out).
 	over func(rel string, isDir bool) bool
-	// dotted, when not nil, is told of an entry passed over for nothing but
-	// the dot its name starts with. It is called from several goroutines at
-	// once.
-	dotted func(rel string, isDir bool)
 	// visit is called for every file found: regular files and symbolic
 	// links, nothing else. It is called from several goroutines at once.
 	visit func(f walkedFile)
@@ -65,6 +63,9 @@ type walkProblems struct {
 	// first few, each with its reason.
 	dirs  int
 	first []string
+	// dotted is how many entries were passed over for nothing but the dot
+	// their names start with.
+	dotted int
 }
 
 func (p *walkProblems) add(path string, err error) {
@@ -74,6 +75,22 @@ func (p *walkProblems) add(path string, err error) {
 	if len(p.first) < 3 {
 		p.first = append(p.first, fmt.Sprintf("%s (%v)", path, underlying(err)))
 	}
+}
+
+func (p *walkProblems) passOver() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.dotted++
+}
+
+// dottedHint is added to "no matches" when names were passed over for the
+// dot they start with: what was searched for may be in one of them.
+func (p *walkProblems) dottedHint() string {
+	if p.dotted == 0 {
+		return ""
+	}
+	return fmt.Sprintf(" %s passed over; give one as path to search it.",
+		countOf(p.dotted, "name that starts with a dot was", "names that start with a dot were"))
 }
 
 // note says what was left out, for the end of a result; it is empty when
@@ -237,11 +254,11 @@ func (w *walker) list(task walkTask, root bool) ([]walkTask, error) {
 		if task.rel != "" {
 			rel = task.rel + "/" + name
 		}
-		dotted := !w.job.hidden && strings.HasPrefix(name, ".")
 		ignored := rules != nil && rules.Ignored(name, isDir)
-		if (dotted || ignored) && (w.job.over == nil || !w.job.over(rel, isDir)) {
-			if dotted && !ignored && w.job.dotted != nil {
-				w.job.dotted(rel, isDir)
+		dotted := strings.HasPrefix(name, ".") && !w.job.hidden && !(w.job.hiddenInRepo && rules != nil && rules.InRepo())
+		if (ignored || dotted) && (w.job.over == nil || !w.job.over(rel, isDir)) {
+			if !ignored {
+				w.problems.passOver()
 			}
 			continue
 		}

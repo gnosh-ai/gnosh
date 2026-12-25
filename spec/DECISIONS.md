@@ -12975,26 +12975,25 @@ or kept with the reason said (27).
     with one message judged, with an untouched one beside it, with two, and
     with two entries for the user.
 
-501. **A search that found nothing names what it passed over for a dot.** Found
-    by asking of every rename the benchmark lost (`bench/README.md`) what its
-    last search had said; the runs were made before this. The rulings:
-    - *Grep's "No matches found" for a folder names the entries it passed over
-      for nothing but the dot their names start with:* the nearest five,
-      folders first, and how many more there are. Of the 13 renames gnosh lost,
-      six ended with the old name in `.github/workflows/ci.yml`, five of them in
-      that file alone, after a last search had answered "No matches found. 14
-      files were searched". The tool's description says such names are left
-      out; the answer, which the model went by, did not.
-    - *What an ignore rule leaves out, what may not be read and what the call's
-      own filter leaves out are not named.*
+501. **In a git repository Grep searches names that start with a dot.** Found by
+    asking of every rename the benchmark lost (`bench/README.md`) what its last
+    search had said; the runs were made before this. The rulings:
+    - *Inside a repository a dot hides nothing.* Its ignore rules say what is
+      not the project's, and Glob lists such names already. Of the 13 renames
+      gnosh lost, six ended with the old name in the committed
+      `.github/workflows/ci.yml`, five of them in that file alone, after a last
+      search had answered "No matches found. 14 files were searched".
+    - *Elsewhere they are passed over, as before,* and a search that finds
+      nothing says how many: in a home folder they are the caches, keys and
+      records of its programs, gnosh's own among them, and nothing but the dot
+      says so.
 
-    Weighed against: searching them like any others (in a home folder they are
-    its caches and keys); saying it after every search (one that found
-    something sends nobody away); looking into them and naming the match (a
-    second search, through folders of any size). Tests: the names, their order
-    and the count of the rest; one ignored, one denied, one a filter leaves
-    out; a folder with nothing else in it; a search that found something, one of
-    a file, one of a dotted folder, and one with hidden files searched.
+    Weighed against: only naming what was passed over (the first version: a
+    search that found something else still hid a file of the project, and it
+    took sixty lines); searching them everywhere (that home folder). Tests: a
+    repository, below its top, one inside a folder that is none, one whose
+    `.git` is a file; what its rules leave out; outside one, the count, and
+    none after a search that found something or of one file.
 
 502. **The screen holds what a person wants of a call; what the model alone
     is told is a key away.** Jae, 24 December 2026, of a search of mem in the

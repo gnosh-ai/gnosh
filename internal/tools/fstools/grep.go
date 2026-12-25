@@ -48,7 +48,7 @@ func (t *grepTool) Spec() core.ToolSpec {
 		left = append(left, "files that .gitignore rules leave out")
 	}
 	if !o.GrepHidden {
-		left = append(left, "names that start with a dot")
+		left = append(left, "outside a git repository, names that start with a dot")
 	}
 	if !o.GrepBinary {
 		left = append(left, "files that look binary")
@@ -409,63 +409,6 @@ type grepTally struct {
 	hits       []grepHit
 	unreadable int
 	firstBad   []string
-	// dotted is how many entries were passed over for the dot their names
-	// start with, and nearest the few of them nearest the search directory.
-	dotted  int
-	nearest []dottedEntry
-}
-
-// dottedEntry is an entry passed over for the dot its name starts with; rel
-// is its path below the search directory, with slashes.
-type dottedEntry struct {
-	rel   string
-	isDir bool
-}
-
-// dottedShown is how many of them an answer names.
-const dottedShown = 5
-
-// passOver notes an entry passed over for its dot. The nearest come first,
-// and directories before files, which hold less.
-func (t *grepTally) passOver(e dottedEntry) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.dotted++
-	t.nearest = append(t.nearest, e)
-	sort.Slice(t.nearest, func(i, j int) bool {
-		a, b := t.nearest[i], t.nearest[j]
-		if da, db := strings.Count(a.rel, "/"), strings.Count(b.rel, "/"); da != db {
-			return da < db
-		}
-		if a.isDir != b.isDir {
-			return a.isDir
-		}
-		return a.rel < b.rel
-	})
-	if len(t.nearest) > dottedShown {
-		t.nearest = t.nearest[:dottedShown]
-	}
-}
-
-// dottedHint is added to "no matches" when names were passed over for their
-// dot: the text may be in one of them.
-func (t *grepTally) dottedHint() string {
-	if t.dotted == 0 {
-		return ""
-	}
-	var names []string
-	for _, e := range t.nearest {
-		name := e.rel
-		if e.isDir {
-			name += "/"
-		}
-		names = append(names, name)
-	}
-	list := strings.Join(names, ", ")
-	if more := t.dotted - len(names); more > 0 {
-		list += fmt.Sprintf(" and %d more", more)
-	}
-	return " Names that start with a dot were not searched: " + list + ". Give one as path to search it."
 }
 
 // search searches one file and files what it finds.
@@ -521,22 +464,14 @@ func (t *grepTool) Run(ctx context.Context, call core.ToolCall, env *core.ToolEn
 	switch mode := q.root.info.Mode(); {
 	case mode.IsDir():
 		job := &walkJob{
-			root:    q.root.real,
-			hidden:  o.GrepHidden,
-			rules:   o.ignoreRules(o.GrepNoIgnore, q.root.real),
-			workers: o.SearchWorkers,
-			spread:  true,
-			enter:   q.enters,
-			over:    q.overrides,
-			dotted: func(rel string, isDir bool) {
-				if isDir && !q.enters(rel) || !isDir && !q.wants(rel) {
-					return
-				}
-				below := filepath.FromSlash(rel)
-				if !o.denied(filepath.Join(q.root.abs, below), filepath.Join(q.root.real, below)) {
-					tally.passOver(dottedEntry{rel, isDir})
-				}
-			},
+			root:         q.root.real,
+			hidden:       o.GrepHidden,
+			hiddenInRepo: true,
+			rules:        o.ignoreRules(o.GrepNoIgnore, q.root.real),
+			workers:      o.SearchWorkers,
+			spread:       true,
+			enter:        q.enters,
+			over:         q.overrides,
 			visit: func(f walkedFile) {
 				if f.isLink() {
 					return
@@ -624,7 +559,7 @@ func (t *grepTool) Run(ctx context.Context, call core.ToolCall, env *core.ToolEn
 	}
 
 	if len(hits) == 0 {
-		return finish(q.noMatches(tally, single))
+		return finish(q.noMatches(tally, single) + problems.dottedHint())
 	}
 	switch q.mode {
 	case modeContent:
@@ -661,7 +596,7 @@ func (q *grepQuery) noMatches(tally *grepTally, single bool) string {
 		return fmt.Sprintf("%s was not searched: it does not match %s.", q.root.abs, q.filters())
 	}
 	if searched > 0 {
-		return fmt.Sprintf("No matches found. %s searched under %s.%s%s", countOf(searched, "file was", "files were"), q.root.abs, q.lineBreakHint(), tally.dottedHint())
+		return fmt.Sprintf("No matches found. %s searched under %s.%s", countOf(searched, "file was", "files were"), q.root.abs, q.lineBreakHint())
 	}
 	text := fmt.Sprintf("No matches found: no files were searched under %s.", q.root.abs)
 	switch {
@@ -672,7 +607,7 @@ func (q *grepQuery) noMatches(tally *grepTally, single bool) string {
 	case binary > 0:
 		text += fmt.Sprintf(" %s passed over as binary.", countOf(binary, "file was", "files were"))
 	}
-	return text + tally.dottedHint()
+	return text
 }
 
 // lineBreakHint is added to "no matches" when the pattern asks for a line

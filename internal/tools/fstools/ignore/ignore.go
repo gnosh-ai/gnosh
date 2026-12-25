@@ -227,6 +227,8 @@ type Rules struct {
 	// exclude is the repository's info/exclude, when dir is the top of a
 	// repository.
 	exclude *File
+	// repo says dir is inside a git repository.
+	repo bool
 }
 
 // For returns the rules in force inside dir, an absolute path. It reads
@@ -258,7 +260,7 @@ func For(dir string, opts Options) *Rules {
 		d = parent
 	}
 	if top == "" {
-		return cfg.load(dir, nil, "", true, nil)
+		return cfg.load(dir, nil, "", false, nil)
 	}
 	r := cfg.load(top, nil, "", true, nil)
 	rel, err := filepath.Rel(top, dir)
@@ -288,12 +290,13 @@ func (r *Rules) Enter(name string, has func(name string) bool) *Rules {
 	if len(r.files) == 0 && r.exclude == nil {
 		up = r.up
 	}
-	return r.cfg.load(dir, up, r.prefix+name+"/", false, has)
+	return r.cfg.load(dir, up, r.prefix+name+"/", r.repo, has)
 }
 
-// load reads the ignore files of one directory.
-func (cfg *config) load(dir string, up *Rules, prefix string, top bool, has func(string) bool) *Rules {
-	r := &Rules{cfg: cfg, dir: dir, prefix: prefix, up: up}
+// load reads the ignore files of one directory. repo says it is inside a
+// git repository, whose top has the prefix "".
+func (cfg *config) load(dir string, up *Rules, prefix string, repo bool, has func(string) bool) *Rules {
+	r := &Rules{cfg: cfg, dir: dir, prefix: prefix, up: up, repo: repo}
 	for i := len(cfg.names) - 1; i >= 0; i-- {
 		name := cfg.names[i]
 		if has != nil && !has(name) {
@@ -303,7 +306,7 @@ func (cfg *config) load(dir string, up *Rules, prefix string, top bool, has func
 			r.files = append(r.files, f)
 		}
 	}
-	if top && cfg.gitExclude {
+	if repo && prefix == "" && cfg.gitExclude {
 		if path := gitExcludePath(dir); path != "" {
 			r.exclude = readIgnoreFile(path, cfg.maxFileBytes)
 		}
@@ -338,6 +341,9 @@ func (r *Rules) Ignored(name string, isDir bool) bool {
 
 // Dir returns the directory the rules are for.
 func (r *Rules) Dir() string { return r.dir }
+
+// InRepo reports whether that directory is inside a git repository.
+func (r *Rules) InRepo() bool { return r.repo }
 
 // readIgnoreFile reads and parses one ignore file. It returns nil when the
 // file is missing, unreadable, empty of patterns, or not a regular file:

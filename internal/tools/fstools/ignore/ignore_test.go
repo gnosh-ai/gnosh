@@ -545,6 +545,9 @@ func TestRulesOutsideARepository(t *testing.T) {
 	// Nothing above the starting directory is read when there is no
 	// repository: the "*" one level up must not hide the project.
 	r := For(filepath.Join(root, "proj"), Options{})
+	if r.InRepo() || r.Enter("sub", nil).InRepo() {
+		t.Error("proj is taken for a repository")
+	}
 	checkPaths(t, r, []pathCheck{
 		{"main.go", false, false},
 		{"debug.log", false, true},
@@ -580,6 +583,9 @@ func TestRulesNestedRepositoryStartsAfresh(t *testing.T) {
 	})
 	// Starting inside the inner repository gives the same answers.
 	inner := For(filepath.Join(root, "inner", "sub"), Options{})
+	if !outer.InRepo() || !outer.Enter("plain", nil).InRepo() || !outer.Enter("inner", nil).InRepo() || !inner.InRepo() {
+		t.Error("a folder of a repository is not taken for one")
+	}
 	checkPaths(t, inner, []pathCheck{
 		{"a.log", false, false},
 		{"x.bak", false, true},

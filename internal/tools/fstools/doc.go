@@ -263,9 +263,12 @@
 // pattern sets (?s), and CRLF is read as a line break.
 //
 // In a directory Grep searches every file below it except what ignore
-// rules leave out, names that start with a dot, anything in .git, files
-// that look binary and anything reached through a symbolic link; three
-// options turn the first, second and fourth of those off. A file or
+// rules leave out, anything in .git, files that look binary, anything
+// reached through a symbolic link and, outside a git repository, names that
+// start with a dot; three options turn the first, third and last of those
+// off. (In a repository the ignore rules say what is not the project's.
+// Elsewhere, in a home folder above all, only the dot does, and a search
+// that finds nothing says how many names it passed over for it.) A file or
 // directory given as path is searched whatever it is called. glob keeps
 // the files whose name matches (or, for a glob with a slash, whose path
 // below the search directory does), and reaches them even where they are
@@ -273,10 +276,6 @@
 // and then leaves out directories it names as well ("!vendor"; "!vendor/"
 // directories only). type keeps one kind of file from the table in
 // filetypes.go.
-//
-// A search of a directory that finds nothing names the entries it passed
-// over for nothing but the dot their names start with, the nearest five:
-// what was looked for may be in one of them.
 //
 // The three modes: files_with_matches lists the files that have a match;
 // count lists each such file with its number of matching lines (of
