@@ -90,7 +90,7 @@ have the model write a summary and go on from that.
 
 - *A first pass*, with gnosh `8153c53` and 15 minutes a session. It showed two
   faults of gnosh's: run unattended, it called a wrong argument a question of
-  approval; and an edit missed when the model copied the tab that Read puts
+  approval; and an edit missed when the model copied the tab that Read put
   after a line's number. Both were mended (`spec/DECISIONS.md`, 499), a
   session got 30 minutes, and every run was made anew. The other harnesses
   were not changed. On gpt-oss-120b, the one model that pass finished, gnosh
@@ -107,9 +107,10 @@ have the model write a summary and go on from that.
   restarted the bench there, and made again; and two runs that restart began.
 
 What these runs showed of gnosh in turn was mended after them, and is not in
-the numbers: an edit told of the wrong fault, two answers of a check misread,
-and a search that passed over committed files in hidden folders
-(`spec/DECISIONS.md`, 499 to 501).
+the numbers: Read's tab, still copied into 125 of 2,165 edits, of which gnosh
+left it out of 58 (an arrow stands there now, "The mark after a line's number",
+below); two answers of a check misread; and a search that passed over committed
+files in hidden folders (`spec/DECISIONS.md`, 499 to 501).
 
 Each run that ended by itself is a line of
 [results/2026-12-23.tsv](results/2026-12-23.tsv), those that do not count too,
@@ -152,6 +153,34 @@ summaries and slides.
 | Gemma 4 31B | gnosh, without mem | 3/3, 126 s | 3/3, 289 s | 3/3, 186 s | 3/3, 345 s | 29 | 20.7K / 6.2K | 26.4K | 0 | 0 |
 | Gemma 4 31B | Crush | 3/3, 45 s | 3/3, 399 s | 3/3, 103 s | 3/3, 330 s | 33 | 41.6K / 4.6K | 26.7K | 4 in 4 runs | – |
 | Gemma 4 31B | Codex | 0/3, 165 s | 3/3, 413 s | 3/3, 159 s | 3/3, 288 s | 35 | 22.2K / 6.3K | 30.1K | 4 in 2 runs | – |
+
+### The mark after a line's number, 25 December 2026
+
+Read wrote `12<tab>line`, and these models took the tab for the line's own. So
+each request of the runs above that gnosh's models had answered with an edit was
+sent to its model again, on a rented H200, with nothing changed but that mark
+(those of Gemma, the fewest, twice). Edits whose `old_string` was the file's but
+for its indentation:
+
+| | tab | `\|` | `→` |
+|---|---|---|---|
+| Gemma 4 31B | 145 of 674 | 13 of 662 | 15 of 679 |
+| gpt-oss-120b | 56 of 704 | 6 of 697 | 5 of 711 |
+| GLM-4.7-Flash | 38 of 767 | 8 of 773 | 8 of 785 |
+
+A mark that a line of the file may begin with is copied along too, so sixty
+edits were made up in files with such lines: rows of a table, `||` in
+JavaScript, `::part` in CSS, and Python. Those whose `old_string` was the
+file's:
+
+| of 60 | tab | `\|` | `\|`, padded | `→` | `→`, padded | `:` |
+|---|---|---|---|---|---|---|
+| Gemma 4 31B | 50 | 60 | 60 | 60 | 60 | 60 |
+| gpt-oss-120b | 55 | 30 | 24 | 56 | 59 | 48 |
+| GLM-4.7-Flash | 55 | 40 | 28 | 57 | 60 | 47 |
+
+Crush pads its numbers to six places and writes `|`. On 835 lines of these
+tasks' Go an arrow takes 4% more tokens than a tab, and the padding 20% on top.
 
 ## What it measures, and what it does not
 

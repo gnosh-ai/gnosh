@@ -137,6 +137,9 @@ rules.
 
 ### TOOL-10 Read (P0)
 
+- **A line comes back as its number, an arrow and the line**: `12→line`. CC
+  writes a tab there, which small models took for the line's own and copied into
+  what they sent Edit, as they do a `|` before a table's row (DECISIONS 499).
 - **2,000 lines by default.** At 200 lines the local model paged through
   every source file, one round trip each.
 - **`offset` is the line number to start at**, the first line being 1. It
@@ -198,12 +201,9 @@ And the reverse, **what the agent read and no longer holds**:
   text matches the file as it is now **exactly and only once**; the model is
   told the file holds changes it has not seen, and the file is then treated
   as unread. Any looser match is refused, with word to read the file again.
-- **The tab Read puts after a line's number is left out** where a model copied
-  it in front of the lines of `old_string` and `new_string`, and the answer
-  says so. Text the session itself has replaced misses, and is told so: with
-  the tab left out, the same edit sent twice went to a line one tab out. Any
-  other difference of indentation misses, and the answer says what the line
-  begins with in the file and in `old_string` (DECISIONS 498, 499).
+- **An edit that misses by its indentation** is told what the line begins with
+  in the file and in `old_string`, and is never made to fit: a line one tab out
+  can be another line (DECISIONS 498, 499).
 - A refused edit says **why** and what to do: the file changed since it was
   read, what may have changed it, read it again.
 - A write to a file that was never read says so. (It used to say the file

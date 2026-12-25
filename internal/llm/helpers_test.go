@@ -130,6 +130,7 @@ func startFake(t *testing.T, handler func(f *fake, w http.ResponseWriter, r *htt
 		f.mu.Lock()
 		f.reqs = append(f.reqs, sent{Method: r.Method, Path: r.URL.Path, Query: r.URL.RawQuery, Header: r.Header.Clone(), Body: body, Proto: r.Proto, Close: r.Close})
 		f.mu.Unlock()
+		r.Body = io.NopCloser(bytes.NewReader(body))
 		handler(f, w, r)
 	}))
 	f.srv.Config.ConnState = func(c net.Conn, state http.ConnState) {

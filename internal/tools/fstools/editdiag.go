@@ -30,7 +30,7 @@ func missingText(o *Options, loc *location, text, old string, hadCRLF bool) *fai
 	// The line numbers Read shows, copied along with the text.
 	if stripped, ok := stripLineNumbers(oldLines); ok {
 		if strings.Contains(text, strings.Join(stripped, "\n")) {
-			return failf("%s old_string has the line numbers that %s puts in front of each line (a number and a tab). They are not in the file: send the text without them.", head, o.ReadName)
+			return failf("%s old_string has the line numbers that %s puts in front of each line. They are not in the file: send the text without them.", head, o.ReadName)
 		}
 		oldLines = stripped
 		old = strings.Join(stripped, "\n")
@@ -99,8 +99,7 @@ func missingText(o *Options, loc *location, text, old string, hadCRLF bool) *fai
 const indentDiffers = "only the indentation differs"
 
 // indentNote says how the first line of old that is indented otherwise than
-// the file's begins in each, old standing at line at of the file. (Read puts
-// a tab after a line's number, which a model may take for the line's own.)
+// the file's begins in each, old standing at line at of the file.
 func indentNote(file, old []string, at int) string {
 	for i, line := range old {
 		if at+i > len(file) {
@@ -162,7 +161,7 @@ func numberedLines(lines []string, first, count, maxChars int) string {
 		if dropped > 0 {
 			text += cutMark(dropped)
 		}
-		fmt.Fprintf(&out, "%d\t%s\n", n, text)
+		out.WriteString(numberedLine(n, text))
 	}
 	if count > most {
 		fmt.Fprintf(&out, "[... and %d more lines.]\n", count-most)
@@ -170,10 +169,11 @@ func numberedLines(lines []string, first, count, maxChars int) string {
 	return out.String()
 }
 
-// stripLineNumbers takes the "12<tab>" that Read puts in front of lines
-// off every line. It does so only when every line has one and the numbers
-// count up by one from line to line, as Read's do: a file of tab-separated
-// numbers must not be mistaken for a numbered listing.
+// stripLineNumbers takes the number that Read puts in front of lines off
+// every line, or that of cat -n, which a tab follows. It does so only when
+// every line has one and the numbers count up by one from line to line, as
+// Read's do: a file of numbers in columns must not be mistaken for a numbered
+// listing.
 func stripLineNumbers(lines []string) ([]string, bool) {
 	out := make([]string, len(lines))
 	want := -1
@@ -189,14 +189,18 @@ func stripLineNumbers(lines []string) ([]string, bool) {
 			n = n*10 + int(rest[digits]-'0')
 			digits++
 		}
-		if digits == 0 || digits >= len(rest) || rest[digits] != '\t' {
+		text, ok := strings.CutPrefix(rest[digits:], afterNumber)
+		if !ok {
+			text, ok = strings.CutPrefix(rest[digits:], "\t")
+		}
+		if digits == 0 || !ok {
 			return nil, false
 		}
 		if want >= 0 && n != want {
 			return nil, false
 		}
 		want = n + 1
-		out[i] = rest[digits+1:]
+		out[i] = text
 	}
 	return out, want >= 0
 }

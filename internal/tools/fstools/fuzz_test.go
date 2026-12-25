@@ -180,7 +180,7 @@ func FuzzReadLines(f *testing.F) {
 			}
 			text, _ := showable(line)
 			want.WriteString(strconv.Itoa(i + 1))
-			want.WriteByte('\t')
+			want.WriteString(afterNumber)
 			want.WriteString(text)
 			want.WriteByte('\n')
 			wantShown++

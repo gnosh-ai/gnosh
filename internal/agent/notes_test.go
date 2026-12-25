@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"sync"
@@ -752,8 +754,8 @@ func TestCleanResultCoversWhatTheLoopAnswers(t *testing.T) {
 	}
 }
 
-// The thinking of the turn in progress goes back to the model, where its
-// provider sends it, and is counted; that of a turn that is over is not.
+// The thinking that goes back to the model is counted, and no other: where its
+// provider sends it, that of the turn in progress.
 func TestEstimateCountsTheThinkingThatIsSent(t *testing.T) {
 	think := core.Block{Type: core.BlockThinking, Text: strings.Repeat("hm ", 1000)}
 	call := func(id string) core.Message {
@@ -765,16 +767,111 @@ func TestEstimateCountsTheThinkingThatIsSent(t *testing.T) {
 	done := core.Message{Role: core.RoleAssistant, Blocks: []core.Block{think, core.Text("done")}}
 	first := []core.Message{core.UserText("one"), call("a"), result("a"), done, core.UserText("two")}
 	second := append(slices.Clone(first), call("b"), result("b"), call("c"), result("c"))
-	r := newRig(t, nil)
-	one := r.a.est(think.Text)
+	a, m := &Agent{est: defaultEstimate}, Model{Provider: &fakeModel{name: "fake", resends: resendsTurn}}
 	for _, tt := range []struct {
 		name   string
 		msgs   []core.Message
+		from   int
 		counts int
-	}{{"a turn begins", first, 0}, {"two steps into it", second, 2}} {
-		if got := r.a.estMessages(tt.msgs, true) - r.a.estMessages(tt.msgs, false); got != tt.counts*one {
-			t.Errorf("%s: %d tokens of thinking are counted, want %d", tt.name, got, tt.counts*one)
+	}{{"a turn begins", first, 0, 0}, {"two steps into it", second, 0, 2}, {"two steps, and room for one", second, 6, 1}} {
+		req := &core.Request{Messages: tt.msgs, ThinkingFrom: tt.from}
+		if got, want := a.estWhole(req, m)-a.estMessages(tt.msgs, false), tt.counts*a.est(think.Text); got != want {
+			t.Errorf("%s: %d tokens of thinking are counted, want %d", tt.name, got, want)
 		}
+	}
+}
+
+// No server says how much its count holds of the thinking it was sent back: a
+// chat template may keep it, leave it out, or leave out what came before the
+// last words said to the model. Whatever is thought, said, shown and taken out of
+// the conversation, no request is taken for shorter than the server counts it,
+// and one without thinking is taken for as long as it is.
+func TestNoRequestIsTakenForShorterThanItIs(t *testing.T) {
+	text := func(tokens int) core.Block { return core.Text(strings.Repeat("abc", tokens)) }
+	isWords := func(b core.Block) bool {
+		return b.Type != core.BlockToolResult || slices.ContainsFunc(b.Content, func(c core.Block) bool { return c.Type == core.BlockImage })
+	}
+	for name, keeps := range map[string]func(at, words int) bool{
+		"all of it":                   func(int, int) bool { return true },
+		"none":                        func(int, int) bool { return false },
+		"what follows the last words": func(at, words int) bool { return at > words },
+	} {
+		t.Run(name, func(t *testing.T) {
+			for seed := range uint64(1500) {
+				rng := rand.New(rand.NewPCG(seed, 7))
+				dense := []float64{0.6, 0.75, 1, 1.44}[rng.IntN(4)] // tokens the server counts for each one estimated
+				a := &Agent{est: defaultEstimate, calib: 1, spent: map[string]bool{}}
+				m := Model{Provider: &fakeModel{name: "fake", resends: resendsTurn}, Info: core.ModelInfo{ID: "m"}}
+				var msgs []core.Message
+				add := func(role core.Role, blocks ...core.Block) {
+					if n := len(msgs); n > 0 && msgs[n-1].Role == role {
+						msgs[n-1].Blocks = append(slices.Clone(msgs[n-1].Blocks), blocks...)
+						return
+					}
+					msgs = append(msgs, core.Message{Role: role, Blocks: blocks})
+				}
+				var story []string
+				for step := range 14 {
+					var rounds []int // where each begins
+					for i, msg := range msgs {
+						if len(msg.ToolUses()) > 0 {
+							rounds = append(rounds, i)
+						}
+					}
+					switch k := rng.IntN(10); {
+					case step == 0:
+						add(core.RoleUser, text(3000))
+					case k < 6:
+						id, thought := fmt.Sprint("c", step), []int{0, 10, 500, 3000, 8000}[rng.IntN(5)]
+						add(core.RoleAssistant, core.Block{Type: core.BlockThinking, Text: text(thought).Text}, core.ToolUse(id, "Read", nil))
+						result := []core.Block{text([]int{10, 400, 3000}[rng.IntN(3)])}
+						if rng.IntN(4) == 0 {
+							result = append(result, core.Block{Type: core.BlockImage, Data: []byte("x"), MediaType: "image/png"})
+						}
+						add(core.RoleUser, core.ToolResultBlock(id, core.ToolResult{Content: result}))
+						if rng.IntN(4) == 0 {
+							add(core.RoleUser, text(30))
+						}
+						story = append(story, fmt.Sprintf("a round thinks %d", thought))
+					case k == 6:
+						if msgs[len(msgs)-1].Role == core.RoleUser {
+							add(core.RoleAssistant, core.Block{Type: core.BlockThinking, Text: text(700).Text}, text(200))
+						}
+						add(core.RoleUser, text(50))
+						story = append(story, "the turn ends, and the next begins")
+					case k == 7:
+						add(core.RoleUser, text(50))
+						story = append(story, "words behind a halted turn")
+					case k == 8:
+						a.spend(msgs)
+						story = append(story, "the thinking so far leaves")
+					case len(rounds) > 2:
+						i := rng.IntN(len(rounds) - 2)
+						j := i + 1 + rng.IntN(len(rounds)-2-i)
+						msgs = slices.Delete(slices.Clone(msgs), rounds[i], rounds[j])
+						story = append(story, fmt.Sprintf("messages %d to %d leave", rounds[i], rounds[j]-1))
+					}
+					req, words := a.assemble(setup{model: m}, slices.Clone(msgs)), 0
+					for i, msg := range msgs {
+						if msg.Role == core.RoleUser && slices.ContainsFunc(msg.Blocks, isWords) {
+							words = i
+						}
+					}
+					count, thought := a.estMessages(msgs, false), 0
+					for i := req.ThinkingFrom; i < len(msgs); i++ {
+						n := a.estBlocks(msgs[i].Blocks, true) - a.estBlocks(msgs[i].Blocks, false)
+						if thought += n; keeps(i, words) {
+							count += n
+						}
+					}
+					count = scale(count, dense)
+					if off := a.predict(a.estimate(req, m), m) - count; step > 0 && (off < -20 || thought == 0 && off > 20) {
+						t.Fatalf("seed %d: the request is taken to be %+d tokens off the %d the server counts:\n  %s", seed, off, count, strings.Join(story, "\n  "))
+					}
+					a.counted(req, core.Usage{InputTokens: count}, m)
+				}
+			}
+		})
 	}
 }
 

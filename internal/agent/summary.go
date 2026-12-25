@@ -27,11 +27,11 @@ var errNothingToSummarize = errors.New("there is no conversation to summarize ye
 // The request for a summary begins exactly as the session's own requests
 // do (the same system prompt, tools and messages), so that a local model
 // server reads only the request at its end. It must leave the model room
-// to write. If it does not, it is sent bare, without the system prompt and
-// the tools; if that does not fit either, with the earliest part of the
-// conversation left out. A summary the model was cut off in is not
-// accepted: it is asked for again with less. If nothing fits, the
-// conversation stays as it was.
+// to write. If it does not, it is sent without the model's own thinking,
+// then bare, without the system prompt and the tools; if that does not fit
+// either, with the earliest part of the conversation left out. A summary the
+// model was cut off in is not accepted: it is asked for again with less. If
+// nothing fits, the conversation stays as it was.
 //
 // It runs between turns. part, when not nil, is the part of the
 // conversation the person asked a summary of (SummaryPart).
@@ -101,6 +101,11 @@ func (a *Agent) summarize(ctx context.Context, instructions string, part *Summar
 	room := summaryRoom(lim.window)
 	fits := func(req *core.Request) (int, bool) {
 		est := a.estimate(req, su.model)
+		if a.predict(est, su.model)+room > lim.window {
+			// (The model's own thinking, before a message is.)
+			req.ThinkingFrom = len(req.Messages)
+			est = a.estimate(req, su.model)
+		}
 		return est, a.predict(est, su.model)+room <= lim.window
 	}
 	text := ""
@@ -161,7 +166,7 @@ func (a *Agent) summarize(ctx context.Context, instructions string, part *Summar
 	}
 	if !done {
 		bare := a.assemble(su, nil)
-		bare.System, bare.Tools = nil, nil
+		bare.System, bare.Tools, bare.ThinkingFrom = nil, nil, len(msgs)
 		sent = 0 // the bare request is tried whatever its size
 		done, err = try(withAsk(bare, msgs, ask))
 		if err != nil {

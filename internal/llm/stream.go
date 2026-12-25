@@ -2,6 +2,7 @@ package llm
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"io"
@@ -16,12 +17,13 @@ import (
 type wire interface {
 	// streamURL is where a request for a streamed answer is sent.
 	streamURL() string
-	// encode writes the JSON body that asks for req's answer as a stream.
-	encode(req *core.Request) ([]byte, error)
-	// newDecoder makes the reader of one answer's stream. begun is to be
-	// called when the stream shows that the answer has begun without an
-	// event that says so reaching the caller.
-	newDecoder(begun func()) decoder
+	// encode writes the JSON body that asks for req's answer as a stream, the
+	// model's own thinking in field.
+	encode(req *core.Request, field thinkingField) ([]byte, error)
+	// newDecoder makes the reader of the stream of one answer of model's. begun
+	// is to be called when the stream shows that the answer has begun without
+	// an event that says so reaching the caller.
+	newDecoder(model string, begun func()) decoder
 }
 
 // decoder turns one answer's server-sent events into core's events. It
@@ -70,7 +72,7 @@ func (p *provider) stream(ctx context.Context, w wire, req *core.Request) iter.S
 				p.traceFn(TraceRecord{Kind: TraceIgnored, Data: string(line)})
 			}
 		}
-		dec := w.newDecoder(x.lim.begun)
+		dec := w.newDecoder(req.Model, x.lim.begun)
 
 		var out []core.Event
 		begun := false
@@ -186,12 +188,15 @@ func (p *provider) endedEarly(last []byte) *core.ProviderError {
 // images it may not have read (images.go). Without that, a picture a tool
 // read would fail every later request of the session in the same way,
 // since the conversation keeps it.
-// One that does not take the thinking in a request is sent it again without
-// (thinking.go).
+// One that wants the thinking in every reply of a request, or does not take it,
+// is sent it again so (thinking.go), and from then on once it has answered.
 func (p *provider) open(ctx context.Context, w wire, req *core.Request) (*exchange, error) {
 	send := p.prepared(req)
+	known := p.thinkingField(send.Model)
+	field := known
+	var first error // the refusal that had the thinking sent in another form
 	for {
-		body, err := w.encode(send)
+		body, err := w.encode(send, field)
 		if err != nil {
 			return nil, err
 		}
@@ -201,17 +206,26 @@ func (p *provider) open(ctx context.Context, w wire, req *core.Request) (*exchan
 		}
 		if x.ok() {
 			p.took(send)
+			if field != known {
+				p.thinkingFields.Store(send.Model, field)
+			}
 			return x, nil
 		}
 		err = x.statusError()
 		x.close()
-		if p.afterThinkingError(send, err) {
+		if next, again := p.afterImageError(req, send, err); again {
+			send = next
 			continue
 		}
-		next, again := p.afterImageError(req, send, err)
-		if !again {
+		named := p.refusedThinking(send, err)
+		if named == "" {
 			return nil, err
 		}
-		send = next
+		first = cmp.Or(first, err)
+		next, more := field.after(named)
+		if !more {
+			return nil, first // (it was for something else)
+		}
+		field = next
 	}
 }

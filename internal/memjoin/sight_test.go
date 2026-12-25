@@ -79,12 +79,12 @@ func TestSightSince(t *testing.T) {
 func TestWrittenSaysAResultCameWithPictures(t *testing.T) {
 	out := written([]event{
 		{kind: evCall, tool: "Read", input: []byte(`{"file_path":"/w/frame.png"}`), answered: true, text: "[/w/frame.png: a PNG image, 80 KiB.]", pictures: 1},
-		{kind: evCall, tool: "Read", input: []byte(`{"file_path":"/w/notes.txt"}`), answered: true, text: "1\tnotes"},
+		{kind: evCall, tool: "Read", input: []byte(`{"file_path":"/w/notes.txt"}`), answered: true, text: "1→notes"},
 		{kind: evCall, tool: "shots", input: []byte(`{}`), answered: true, text: "three views", pictures: 3},
 	}, clipLevels[0])
 	has(t, "the laid-out conversation", out,
 		"the tool returned, with 1 picture: [/w/frame.png: a PNG image, 80 KiB.]",
-		"the tool returned: 1\tnotes",
+		"the tool returned: 1→notes",
 		"the tool returned, with 3 pictures: three views")
 }
 

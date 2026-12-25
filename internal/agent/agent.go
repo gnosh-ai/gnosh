@@ -333,6 +333,10 @@ type Agent struct {
 	// They are written under mu, for Holds.
 	holds    int
 	holdsFor string
+	// spent are the marks (thoughtMark) of replies whose thinking no longer goes
+	// back to the model (spend). It is written under mu, for the requests made
+	// beside the loop.
+	spent map[string]bool
 	// afterSlide is the slide that waits for the request after it, on a
 	// server that moves what a slide keeps (Model.CacheReuse); nil when none
 	// does.
@@ -448,6 +452,7 @@ func newAgent(opts Options, parent *Agent, sub SubOptions) (*Agent, error) {
 		questions: make(map[string]chan Answer),
 		asking:    make(map[string]string),
 		calib:     1,
+		spent:     make(map[string]bool),
 	}
 	if a.store == nil {
 		a.store = new(sync.Map)

@@ -198,7 +198,7 @@ func numberedText(first int, lines ...string) string {
 	var b strings.Builder
 	for i, l := range lines {
 		b.WriteString(itoa(first + i))
-		b.WriteByte('\t')
+		b.WriteString(afterNumber)
 		b.WriteString(l)
 		b.WriteByte('\n')
 	}

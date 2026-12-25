@@ -705,7 +705,7 @@ func (a *Agent) settle() error {
 
 // reanchor ties the estimates of a session opened again to the provider's
 // count of its newest request, as they were tied in the process that sent
-// it (counted). Without it a reopened session goes by its estimate alone,
+// it (tie). Without it a reopened session goes by its estimate alone,
 // which ran a seventh over the provider's count on a long conversation (a
 // Mac Studio session, 27 November: 255,772 against llama.cpp's 222,855).
 // Past the point where room is made that started a summary of a
@@ -733,7 +733,7 @@ func (a *Agent) reanchor() {
 				continue // (written before replies kept their estimate)
 			}
 			if e.Model == m.Info.ID && e.Provider == m.Provider.Name() {
-				a.counted(e.Estimate, e.Usage, m)
+				a.tie(anchor{est: e.Estimate}, e.Usage, m)
 			}
 			return
 		}

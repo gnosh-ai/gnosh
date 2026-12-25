@@ -31,8 +31,8 @@ func (o *openAI) Stream(ctx context.Context, req *core.Request) iter.Seq2[core.E
 
 func (o *openAI) streamURL() string { return o.endpoint("/chat/completions", nil) }
 
-func (o *openAI) encode(req *core.Request) ([]byte, error) {
-	body, err := o.chatBody(req, true)
+func (o *openAI) encode(req *core.Request, field thinkingField) ([]byte, error) {
+	body, err := o.chatBody(req, field, true)
 	if err != nil {
 		return nil, err
 	}
@@ -71,8 +71,8 @@ func (o *openAI) toolsOf(specs []core.ToolSpec) ([]obj, error) {
 
 // chatBody builds a chat-completions request body, before any extra
 // fields are merged in.
-func (o *openAI) chatBody(req *core.Request, stream bool) (obj, error) {
-	msgs, marks := o.messages(req)
+func (o *openAI) chatBody(req *core.Request, field thinkingField, stream bool) (obj, error) {
+	msgs, marks := o.messages(req, field)
 	body := obj{"messages": msgs}
 	if o.kind == TypeLlamaCpp && stream && len(marks) > 0 {
 		// The messages from which a later request may differ from this one:
@@ -138,20 +138,31 @@ func (p *provider) schema(t core.ToolSpec) (json.RawMessage, error) {
 }
 
 // messages turns a request's system prompt and conversation into the
-// format's message list, and names those at which a cut point stands
-// (core.Block.CutPoint), by their places in it.
-func (o *openAI) messages(req *core.Request) (out []obj, marks []int) {
+// format's message list, the model's own thinking in field, and names those at
+// which a cut point stands (core.Block.CutPoint), by their places in it.
+func (o *openAI) messages(req *core.Request, field thinkingField) (out []obj, marks []int) {
 	if sys := joinParts(req.System); sys != "" {
 		out = append(out, obj{"role": "system", "content": sys})
 	}
 	names := make(map[string]string) // tool call id -> tool name
-	thinking := o.thinkingFrom(req)
+	thinking := o.thinkingFrom(req, field)
 	for i, m := range req.Messages {
 		if m.Role == core.RoleAssistant {
 			if slices.ContainsFunc(m.Blocks, func(b core.Block) bool { return b.CutPoint }) {
 				marks = append(marks, len(out))
 			}
-			out = append(out, o.assistantMessage(m, names, i >= thinking))
+			msg := o.assistantMessage(m, names)
+			thought := ""
+			if i >= thinking {
+				thought = thinkingOf(m)
+			}
+			if thought == "" && field.every {
+				thought = " " // (the least that the APIs of DeepSeek and Kimi accept)
+			}
+			if thought != "" && field.name != "" {
+				msg[field.name] = thought
+			}
+			out = append(out, msg)
 		} else {
 			msgs, cuts := o.userMessages(m, names)
 			for _, k := range cuts {
@@ -179,9 +190,8 @@ func joinParts(parts []string) string {
 }
 
 // assistantMessage turns one assistant turn into one message: its text in
-// content, its tool calls in tool_calls and, if it is to be sent, its
-// thinking in the field the server has for it.
-func (o *openAI) assistantMessage(m core.Message, names map[string]string, thinking bool) obj {
+// content and its tool calls in tool_calls.
+func (o *openAI) assistantMessage(m core.Message, names map[string]string) obj {
 	var text strings.Builder
 	var calls []obj
 	for _, b := range m.Blocks {
@@ -201,9 +211,6 @@ func (o *openAI) assistantMessage(m core.Message, names map[string]string, think
 		}
 	}
 	msg := obj{"role": "assistant", "content": text.String()}
-	if s := thinkingOf(m); thinking && s != "" {
-		msg[o.thinkingField()] = s
-	}
 	if len(calls) > 0 {
 		msg["tool_calls"] = calls
 	}
@@ -398,6 +405,7 @@ func (c *chatCall) whole() bool {
 // chatDecoder reads the stream of one chat-completions answer.
 type chatDecoder struct {
 	p     *provider
+	model string
 	split *thinkSplitter // nil when <think> tags are left alone
 
 	calls   []*chatCall
@@ -413,8 +421,8 @@ type chatDecoder struct {
 	last       []byte // the last chunk, for error reports
 }
 
-func (o *openAI) newDecoder(func()) decoder {
-	d := &chatDecoder{p: o.provider}
+func (o *openAI) newDecoder(model string, _ func()) decoder {
+	d := &chatDecoder{p: o.provider, model: model}
 	if o.splitThinkTags {
 		d.split = &thinkSplitter{}
 	}
@@ -489,14 +497,15 @@ func (d *chatDecoder) event(out []core.Event, ev sseEvent) ([]core.Event, bool, 
 func (d *chatDecoder) delta(out []core.Event, delta *chatDelta) []core.Event {
 	// Reasoning has two names. A server that sends both sends the same
 	// words twice, so only the first is read.
+	field := "reasoning_content"
 	thinking, _ := jsonString(delta.ReasoningContent)
-	short := thinking == ""
-	if short {
+	if thinking == "" {
+		field = "reasoning"
 		thinking, _ = jsonString(delta.Reasoning)
 	}
 	if thinking != "" {
-		if d.p.saysReasoning.Load() != short {
-			d.p.saysReasoning.Store(short)
+		if !d.fieldThink {
+			d.p.thinkingFields.LoadOrStore(d.model, thinkingField{name: field})
 		}
 		d.fieldThink = true
 		d.answered = true

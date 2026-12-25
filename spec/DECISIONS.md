@@ -12883,10 +12883,14 @@ or kept with the reason said (27).
     ended in any of five ways, which must go out.
 
     Jae, 24 December 2026, before items 497 to 501 were released: "if you're
-    sure it's the right elegant solution, check again". A second Claude, shown
-    the code and not what was claimed of it, found eight faults in 497 to 500,
-    and the first another as it mended them. Each was shown by a test that
-    failed, and what they changed is in the rulings of the four.
+    sure it's the right elegant solution, check again". Seven more Claudes, one
+    after another, were shown the code and not what was claimed of it, and found
+    50 faults in 497 to 500, each shown by a test that failed. The last 33 lay
+    in the mends of those before them, or beside them, so what they lay in was
+    designed anew, and its guards went: how the model's thinking leaves a
+    request, and how a server's wish about it is learned (498), the mark after
+    Read's line numbers (499), and what counts as a check's yes, its no, and
+    whose an entry is (500). The four stand here as they are now.
 
 498. **Within a turn the model goes on from its own thinking.** Found on 23
     December 2026 running the benchmark again with gpt-oss-120b on vLLM
@@ -12898,43 +12902,105 @@ or kept with the reason said (27).
     85 to 243. The rulings:
     - *The thinking of the turn in progress goes back,* that of each reply
       after the last one that called no tool, under the name the server's own
-      answers give it (`reasoning_content` or `reasoning`). That of turns that
-      are over does not: the models' chat templates leave it out.
-    - *A server that refuses the field* is sent the request again without it,
-      and none under that name from then on: its answers may tell the other. It
-      is a refusal that names the field, and not `reasoning_effort` or a model
-      called `phi-4-reasoning`.
+      answers give it (`reasoning_content` or `reasoning`), and none before one
+      has. That of turns that are over does not, where the server does not ask
+      for it: the models' chat templates leave it out.
+    - *A server's refusal tells what it wants.* One that names the field, and
+      not `reasoning_effort` or a model called `phi-4-reasoning`, is answered
+      with the field in every reply, that of turns that are over too, and a
+      space where the thinking is left out, under the refusal's name for it if no
+      answer has given one, and under `reasoning_content` after `reasoning`,
+      which is a word too; a second refusal with the field in none. What the
+      server then answers stays for that model, and nothing else does. A refusal
+      of something else may name it as well (of a level the model lacks,
+      `reasoning.effort`): refused in every form, the first is what the person is
+      told, and one of a picture or of a request too long is taken for that. By
+      their own documents the APIs of DeepSeek and Kimi refuse a conversation
+      with tools in which a reply lacks the field (a space is the least they
+      accept, says the code of LiteLLM, which talks to both); 1.26.0, which sent
+      none, cannot go on there after a model's first call of a tool.
     - *A llama.cpp server is still sent none.* Its template drops a turn's
       thinking once the next begins, so the server would read that whole turn
       again at every prompt, minutes on a machine of one's own. What a model
       there would gain is not measured.
-    - *What is sent is counted* in the size of a request and of what a slide
-      frees. Where the request still does not fit it goes without the thinking,
-      before a last resort takes anything (497): the model can think again, and
-      cannot get back the task. (One long thought used to end the turn.)
+    - *It is the first thing to go.* Where a request is over the point at which
+      room is made, it goes without what the model has thought so far: the model
+      can think again, and cannot get back what was said and done. What it
+      thinks after that goes back to it again. The request for a summary, a side
+      question and a session told to make no room by itself go without it too,
+      where it has no room. (It was the last thing to go, and then weighed
+      against the newest round: a thought of 10,500 tokens in a window of 16,000
+      took five of the turn's six rounds with it, and was then left out all the
+      same.)
+    - *Little room is not made at a high price.* A server that keeps what it has
+      read reads again all that follows the first thought to leave. Where that is
+      more than the room it makes, and the room less than a tenth of the window,
+      the oldest rounds leave in the same request, and all is read anew once, not
+      again a few rounds on. Over 110 rounds of some 2,000 tokens in a window of
+      128,000, with thoughts of up to 250 tokens, a server so read 146,000 to
+      154,000 tokens again, and 338,000 to 346,000 with the thinking leaving by
+      itself; with longer ones 243,000 to 323,000, and 270,000 to 336,000. Of the
+      conversation 50,000 to 53,000 tokens stood in a request on average, against
+      53,000. (Going by the price alone read less again, and left 38,000 of the
+      conversation at worst, which the model cannot get back.)
+    - *What a request went without stays out* of those after it, so that each
+      begins as the one before and the server reads only what is new.
+    - *How much of it a server counts is read from its counts,* since none says
+      so, and a template may leave out all of it or what came before the last
+      words said to the model. A count is taken to run off the estimate as the
+      last one did, and what it then lacks is thinking that was left out. That
+      stays out of the next estimate, unless the words it was left out for have
+      gone since (a pop, a slide); the newest reply's counts in full. A count
+      that comes with a refusal stands in place of the last one. Taken for
+      counted, a thought of 6,000 tokens that was not made every later request
+      look shorter than it was: they went out over the window, and the turn
+      ended. Over 31,222 requests of random sessions to each of three made-up
+      servers, the size was at most 7,878 tokens too low where all of it is
+      counted, 4,101 where none is (28,166 before) and 6,797 where what follows
+      the last words is (28,403).
     - *A call to a tool named like a call on mem* (`mem.Todo`) is told how mem
       is called, not only which tools there are: gpt-oss made that call, and
       left mem alone from then on.
     - *An edit that misses by its indentation* is told what the line begins
-      with in the file and in `old_string`: gpt-oss took the tab Read puts
-      after a line's number for the line's own, and sent the same edit three
-      times.
+      with in the file and in `old_string`: gpt-oss took the tab that stood
+      after Read's line numbers (499) for the line's own, and sent the same edit
+      three times.
 
     Weighed against: all the thinking there is (a long session fills with it,
     and a template drops it unread); a setting (the refusal is noticed without
-    one); running `mem.Todo` for the model (its arguments are not Gno). Gaps:
-    where gnosh says something between two steps, some templates (GLM's,
-    Gemma's) leave out the thinking before it. Tests: which replies'
-    thinking goes to each type of server, and under which name; a refusal of
-    the field, and one of something else; the request's prefix unchanged
-    within a turn; the size of a request, of a view and of a slide's cut; a
-    turn and the next, end to end, on both types; a thought that fits, one that
-    does not and one longer than the window; mem called as a tool; the edit.
+    one); the servers that want it by name (a list ages, and a gateway has a
+    name of its own); a name for the field before an answer gives one (a guess,
+    which some servers refuse and others drop unread); telling from a count
+    which of the three a server does, and sizing by that (one wrong guess cost
+    22,008 tokens where all is counted); running `mem.Todo` for the model (its
+    arguments are not Gno). Gaps: where gnosh says something between two steps,
+    some templates (GLM's, Gemma's) leave out the thinking before it, which
+    counts until the server's next count; a session opened again goes on without
+    what the model thought before it was closed; a side question slides nothing,
+    so one asked after a halted turn with a large last round may be too long;
+    the APIs of DeepSeek and Kimi were not asked themselves. Tests: which
+    replies' thinking goes to each type of server, under which name, and none
+    before an answer has given it; a refusal of the field, one of a reply
+    without it, by servers that answer under one name and want another too, and
+    one of a level, of a picture and of a request too long that names it; a
+    server that wants every reply's, over turns that end alike, room made and
+    the session opened again; a model that takes a turn over; the request's
+    prefix unchanged within a turn; what a server reads again, and for how much
+    room, with thoughts of four lengths; what leaves with short thoughts, longer
+    ones, long ones at the end and the newest; the size of requests against the
+    counts of the three servers, with rounds leaving; a turn and the next, end
+    to end, on both types; a thought that fits, one that does not and one longer
+    than the window, with every round that was there before it; five files in
+    one round after one that is sent whatever is asked; a summary and a side
+    question after one; sixty random sessions, closed and opened again, with
+    files, pastes and halts, on servers of every kind, ones that refuse the
+    field, or a reply without it, or count nothing among them; mem called as a
+    tool; the edit.
 
 499. **A call with a wrong argument is told so in a run nobody attends, and an
-    edit leaves out Read's own tab.** Found the same night as 498, by reading
-    every error gnosh's tools gave the models in the benchmark's first pass
-    (`bench/README.md`). The rulings:
+    arrow stands after Read's line numbers.** Found the same night as 498, by
+    reading every error gnosh's tools gave the models in the benchmark's first
+    pass (`bench/README.md`). The rulings:
     - *A call that names no file, command or address is told what is wrong with
       its arguments,* with a person there or not. The gate judges first, and had
       nothing to judge: a `Write` with `path` for `file_path` was answered "it
@@ -12947,33 +13013,36 @@ or kept with the reason said (27).
     - *A relative path in a call whose arguments are wrong is taken from the
       working directory,* as the tools take it, and no longer one that cannot
       be judged.
-    - *Edit leaves out the tab Read puts after a line's number* where a model
-      copied it in front of the lines, and says so. All 38 of Gemma 4 31B's
-      edits that missed by their indentation were that, most of them sent again
-      unchanged. It does so only where that is plain: every line with text in
-      both strings begins with a tab (the first may have nothing in front of
-      it, as one that begins partway has), the first that does with the same
-      white space in both, and what is left of `old_string` is in the file,
-      from the start of a line. Where that is in more places than one, the
-      answer says so, as of any text. (The first version took one place only,
-      and told the model of the indentation alone: 74 of Gemma's 88 misses in
-      the runs that count, which were made with it.)
-    - *Text the session itself has replaced is not looked for so.* Small models
-      send one edit twice, and with a tab left out the second went to a line
-      one tab out. It misses, and is told that the text was replaced already.
+    - *Read writes `12→line`,* and so do the lines an edit shows. It wrote a tab
+      there, as Claude Code does, and small models took that tab for the line's
+      own: 125 of gnosh's 2,165 edits in the runs that count had one tab too
+      many, 81 of them among Gemma 4 31B's 360. An edit that missed so was
+      mostly sent again as it was. Each request those edits had answered was
+      then sent to its model again with only the mark changed: off by their
+      indentation were 239 of 2,145 with the tab and 28 of 2,175 with the arrow.
+      A mark that a line may begin with is copied along as well: of 180 made-up
+      edits in tables, CSS and the like, 160 were right with the tab, 130 with a
+      `|`, 155 with a colon and 173 with the arrow (`bench/README.md`).
+    - *Edit does not guess.* Its first versions here left the copied tab out by
+      themselves, where that was plain, and kept what each file had held before
+      its changes, so that an edit sent twice would not go to a line one tab out
+      the second time. Each could still change a line that was not meant. Now
+      there is nothing to leave out: such text misses, and is told how (498).
     - *A tool called `mem_Todo` is answered as `mem.Todo` is* (498).
 
     Weighed against: `path` taken for `file_path` (a second name for one
-    argument, which every permission rule and hook would have to know); another
-    mark than a tab after Read's numbers (it is Claude Code's form, which
-    models know); any difference of indentation forgiven (where indentation
-    has a meaning, that is a guess). Tests: a wrong argument of Write, Bash,
-    Read and Grep in a run with permissions skipped, one with nobody to ask and
-    one that refuses what would ask, the right call after it, and a rule
-    against the tool; a relative path judged by where it leads; six edits with
-    the tab left out, one in two places, refused and then with `replace_all`,
-    and five that miss as before; text already replaced, by an edit and by a
-    Write, in a file that was there and in one the session made.
+    argument, which every permission rule and hook would have to know); the tab,
+    as the form models know from Claude Code (the first version's reason, which
+    nobody had measured); the arrow after numbers padded to one width (two tokens
+    more a line, for 179 of those 180 right, and no more of Gemma's); any
+    difference of indentation forgiven (where indentation has a meaning, that is
+    a guess). Gaps: Claude's models were not asked; a session opened again keeps
+    the tabs it was shown before.
+    Tests: a wrong argument of Write, Bash, Read and Grep in a run with
+    permissions skipped, one with nobody to ask and one that refuses what would
+    ask, the right call after it, and a rule against the tool; a relative path
+    judged by where it leads; the form in what Read, an edit and a miss show;
+    numbers copied along with either mark, and numbers that are the file's own.
 
 500. **A check's answer in a small model's loose hand is still read.** Found the
     same night, by reading every such answer gnosh could not read in the
@@ -12982,25 +13051,48 @@ or kept with the reason said (27).
     - *The review of a close counts where only its reason is no JSON.*
       GLM-4.7-Flash left out the reason's opening quote, or its key, in 12
       reviews of five runs (`{"ok": false, "the edit is not shown"}`), and each
-      close was kept unchecked, one of them against the review's no. The one
-      `"ok"` of the answer counts now, and what follows it is the reason. An
-      answer with two is not read, as before. The judge of a goal is read by the
-      same code.
+      close was kept unchecked, one of them against the review's no. A yes
+      counts only where it is all there is and its reason holds no other key and
+      no brace, as in all twelve: any other may be taken back in the same breath
+      (`{"ok": true, it is shown} or {"ok": false, …}?`), and is not read, as
+      before. A no counts however it goes on, as an answer that cannot be read
+      lets the close through, and the rest is its reason, whatever that holds.
+      `{"ok": true|false, …}`, the form for both, is neither.
+    - *A verdict is JSON with "ok" and a reason, as it was asked for, and the
+      last such counts.* Words, code, an example or what a program prints
+      (`{ ok: false, error: "no such file" }`) may stand before it or after, and
+      a model may think better of its first. Only an answer without one is read
+      by an "ok" that gives no reason or is no JSON, by the first in it: one that
+      quotes a program's `{"ok": false, …}` and gives no verdict of its own is
+      still read as a no. The judge of a goal is read by the same code.
     - *One message judged, and an entry for "the user" and one for "the
       agent": the user's is the message's.* gpt-oss-120b answered so in three
       of its ten runs of two sessions. The message, found done, stayed open; in
       one of them the next session finished all six changes, was told by the
       check that it had not stopped after two, and took four out again. With
-      two messages judged, two entries for the user, or another that may be the
-      message's by a name copied loosely, nothing is read, as before.
+      two entries for the user, or another that may be the message's by a name
+      copied loosely, nothing is read, as before. With two messages judged, an
+      entry for the agent says that the entries go by who spoke, and none is
+      matched by its place. One that has another word of a message's name in it
+      is no speaker's: "agent tests" is `asked-write-agent-test`, "the agent's
+      reply" the agent's, and "reply to the user" not the user's.
+    - *A name copied loosely goes to the message it is most like,* as the names
+      a model makes for todos go to their texts, and only else by its place. With
+      two such entries the other way round each message got the other's verdict,
+      and one like the name of a message that the turn did not touch was taken
+      for another's. The number in "message 2" is a place, and no likeness to
+      `asked-continue-2`.
 
     Weighed against: a server's own JSON mode (not every server has one, and
     what a model answers when held to a form is to be tried, not guessed); the
-    prompt in other words (a small model slips all the same). Tests: thirteen
-    answers of a review or a goal's judge, eight of them read; entries for the
-    user and the agent with one message judged, with an untouched one beside it,
-    with two, with two entries for the user, and with a loose name beside the
-    user's.
+    prompt in other words (a small model slips all the same). Tests: 70 answers
+    of a review or a goal's judge, 45 of them read; entries for the user and
+    the agent, in six wordings, with one message judged, with an untouched one
+    beside it, with two, with a loose name beside the user's, and with messages
+    about an agent and a user; two entries for the user, for one message and for
+    two; one entry for one message, whatever it is called; names copied loosely
+    in another order than asked, one of a message the turn did not touch, with
+    and without an entry of its own, and "message 1" and "message 2".
 
 501. **In a git repository Grep searches names that start with a dot.** Found by
     asking of every rename the benchmark lost (`bench/README.md`) what its last

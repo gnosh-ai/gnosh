@@ -289,10 +289,15 @@ prompt's own [F]:
   sentence"}` or `{"ok": false, "reason": "what is not shown or still
   missing, in one sentence, said to the agent"}`.
 
-Read the verdict as the JSON object anywhere in the answer, past any
-thinking tags. One that is JSON but for its reason, whose opening quote or key
-a small model left out (`{"ok": false, "the edit is not shown"}`), counts all
-the same, where the answer says `"ok"` once.
+Read the verdict as the last JSON object in the answer with "ok" and a reason,
+past any thinking tags: words, code, an example or what a program prints may
+stand beside it. An answer without one is read by the first "ok" in it, one with
+no reason or one that is no JSON (a small model leaves out the opening quote or
+the key of its reason: `{"ok": false, "the edit is not shown"}`). A yes then
+counts only where it is the whole answer and its reason holds no other key and
+no brace: any other may be taken back in the same breath, and is no verdict. A
+no counts however it goes on, as an answer that cannot be read lets the close
+through. The form for both (`{"ok": true|false, …}`) is neither.
 
 **Refusal** [F]:
 

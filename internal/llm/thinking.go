@@ -1,9 +1,11 @@
 package llm
 
 import (
+	"cmp"
 	"errors"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/gnosh-ai/gnosh/internal/core"
@@ -12,67 +14,85 @@ import (
 // This file is the thinking a request sends the model back on the
 // chat-completions types (Config.HistoryThinking). A reasoning model plans
 // in it, and between the steps of a turn it goes on from what it thought:
-// one that is not given it thinks the whole of it again at every step.
-// Its chat template leaves out the thinking of turns that are over.
+// one that is not given it thinks the whole of it again at every step. Most
+// chat templates leave out the thinking of turns that are over; a server that
+// wants it in every reply reads that too (thinkingField).
 
-// refusal is a model whose server refused the thinking of a request, and what
-// the request had called it.
-type refusal struct{ model, field string }
-
-// ResendsThinking reports whether the thinking of the turn in progress would go
-// back to the model with req (core.ThinkingResender). Anthropic's API wants it
-// back whatever room there is.
-func (p *provider) ResendsThinking(req *core.Request) bool {
-	if p.historyThinking == "drop" || req.NoPastThinking && p.kind != TypeAnthropic {
-		return false
-	}
-	_, refused := p.noThinking.Load(refusal{req.Model, p.thinkingField()})
-	return !refused
+// ThinkingFrom returns where in req's messages the thinking begins that goes
+// back to the model with them (core.ThinkingResender).
+func (p *provider) ThinkingFrom(req *core.Request) int {
+	return p.thinkingFrom(req, p.thinkingField(req.Model))
 }
 
-// thinkingFrom returns the index of the first message of req whose thinking
-// is sent.
-func (p *provider) thinkingFrom(req *core.Request) int {
+// thinkingFrom is ThinkingFrom for a request sent with field. Anthropic's API
+// wants the thinking back whatever room there is.
+func (p *provider) thinkingFrom(req *core.Request, field thinkingField) int {
+	from, none := req.ThinkingFrom, len(req.Messages)
 	switch {
-	case !p.ResendsThinking(req):
-		return len(req.Messages)
-	case p.historyThinking == "turn":
-		return core.TurnInProgress(req.Messages)
+	case p.historyThinking == "drop":
+		return none
+	case p.kind == TypeAnthropic:
+		return 0
+	case field.name == "":
+		return none
+	case p.historyThinking == "turn" && !field.every:
+		from = max(from, core.TurnInProgress(req.Messages))
 	}
-	return 0
+	return min(from, none)
 }
 
-// thinkingField is what the server calls the thinking of a message.
-func (p *provider) thinkingField() string {
-	if p.saysReasoning.Load() {
-		return "reasoning"
-	}
-	return "reasoning_content"
+// thinkingField is the field of a reply that a model's thinking goes back in.
+type thinkingField struct {
+	name  string // as the server's answers give it, or else its refusal; "" before either
+	every bool   // it goes in every reply, a space where the thinking is left out
+	none  bool   // the server does not take it: it has no name
 }
 
-// namesThinking finds a name for it in a server's refusal, and no longer name
-// it is part of: another field's (reasoning_effort), a model's
+func (p *provider) thinkingField(model string) thinkingField {
+	v, _ := p.thinkingFields.Load(model)
+	field, _ := v.(thinkingField)
+	return field
+}
+
+// after is what to send in place of f once a server has refused it, and called the
+// field named. The server may miss it in a reply, as the APIs of DeepSeek and Kimi
+// do in a conversation with tools, or not take it: so every reply has it next, and
+// once that is refused too, none has. more is false once none had it.
+func (f thinkingField) after(named string) (next thinkingField, more bool) {
+	switch {
+	case f.none:
+		return f, false
+	case !f.every:
+		// (Its answers know the name better: a refusal may come from a template,
+		// or from a server behind this one.)
+		return thinkingField{name: cmp.Or(f.name, named), every: true}, true
+	case f.name == "reasoning":
+		// (A word too, which its refusal may have used for the longer name.)
+		return thinkingField{name: "reasoning_content", every: true}, true
+	}
+	return thinkingField{none: true}, true
+}
+
+// namesThinking finds a name for the field in a server's refusal, and no longer
+// name it is part of: another field's (reasoning_effort), a model's
 // (phi-4-reasoning).
-var namesThinking = regexp.MustCompile(`(^|[^\w/-])reasoning(_content)?([^\w/-]|$)`)
+var namesThinking = regexp.MustCompile(`(?:^|[^\w/-])(reasoning(?:_content)?)(?:[^\w/-]|$)`)
 
-// afterThinkingError reports whether err is a server that does not take the
-// thinking send holds: it is then to be sent the request again, and is sent
-// none under that name from now on. (It may have another for it, which its
-// answers tell.)
-func (p *provider) afterThinkingError(send *core.Request, err error) bool {
+// refusedThinking returns the name err has for the field, when it may be a server's
+// refusal of the thinking in send, and "" when it is not. (A request that is too
+// long is made to fit by who sent it, whatever made it so long.)
+func (p *provider) refusedThinking(send *core.Request, err error) string {
 	var pe *core.ProviderError
-	if p.kind == TypeAnthropic || !errors.As(err, &pe) ||
+	if p.kind == TypeAnthropic || !errors.As(err, &pe) || pe.Kind == core.ErrContextTooLong ||
 		pe.Status != http.StatusBadRequest && pe.Status != http.StatusUnprocessableEntity ||
-		!namesThinking.MatchString(strings.ToLower(pe.Message+"\n"+pe.Body)) {
-		return false
+		!slices.ContainsFunc(send.Messages, func(m core.Message) bool { return m.Role == core.RoleAssistant }) {
+		return ""
 	}
-	for _, m := range send.Messages[p.thinkingFrom(send):] {
-		if m.Role == core.RoleAssistant && thinkingOf(m) != "" {
-			p.noThinking.Store(refusal{send.Model, p.thinkingField()}, true)
-			return true
-		}
+	named := ""
+	for _, m := range namesThinking.FindAllStringSubmatch(strings.ToLower(pe.Message+"\n"+pe.Body), -1) {
+		named = max(named, m[1]) // (where both stand there, "reasoning" is a word of the server's own)
 	}
-	return false
+	return named
 }
 
 // thinkingOf returns a message's thinking, its blocks a blank line apart.

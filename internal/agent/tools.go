@@ -772,18 +772,16 @@ func (a *Agent) cutContent(content []core.Block, most int) []core.Block {
 // results of one round may come to together: what the model can hold, up to
 // the point where gnosh makes room by itself, less what stays besides them:
 // what every request begins with, the prompt being answered, the reply that
-// made the calls, and the conversation's first message, what the session
-// opened with in it. (Of a large rest of that message, a long paste, a quarter
-// of the window is counted, and of a long thought in the reply: the one goes
-// as a last resort, and the other is left out.) It is a sixteenth of the window
-// at least.
+// made the calls, without the thinking in it that can be left out, and the
+// conversation's first message, what the session opened with in it. (Of a large
+// rest of that message, a long paste, a quarter of the window is counted: it
+// goes as a last resort.) It is a sixteenth of the window at least.
 func (a *Agent) roundRoom(su setup, t *turn, rep *reply) int {
 	window := a.limits(su).window
 	room := int(float64(defaultPoint(window)) / a.calib)
-	req := a.assemble(su, nil)
-	said := a.estBlocks(rep.msg.Blocks, false)
-	thought := a.estBlocks(rep.msg.Blocks, su.model.resendsThinking(req)) - said
-	room -= a.estFixed(req) + t.asked + t.opening + min(t.first, window/4) + said + min(thought, window/4)
+	req := a.assemble(su, []core.Message{rep.msg})
+	req.ThinkingFrom = 1
+	room -= a.estWhole(req, su.model) + t.asked + t.opening + min(t.first, window/4)
 	return max(room, window/16)
 }
 

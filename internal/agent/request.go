@@ -94,6 +94,11 @@ type anchor struct {
 	est   int
 	real  int
 	model string
+	// thought is the estimate of the model's own thinking that the request sent
+	// back, late that of the part after the last words said to the model, and
+	// unread that of what the count does not hold, which est is without
+	// (counted).
+	thought, late, unread int
 }
 
 // predict says about how many tokens a request with estimate est is for
@@ -110,21 +115,42 @@ func scale(n int, by float64) int {
 	return int(float64(n)*by + 0.5)
 }
 
-// counted takes a provider's count for a request the loop had estimated.
-// A report without a prompt count is no report.
-func (a *Agent) counted(est int, u core.Usage, m Model) {
-	real := u.PromptTokens()
-	if real <= 0 || est <= 0 {
+// counted takes a provider's count for req, and returns the estimate that goes
+// with it. No server says how much its count holds of the thinking it is sent
+// back: a model's chat template may leave out all of it, or what came before
+// the last words said to the model. The count tells: it is taken to run off the
+// estimate as the last one did, and what it then lacks is thinking.
+func (a *Agent) counted(req *core.Request, u core.Usage, m Model) int {
+	thought, late, _, _ := a.estThinking(req, m)
+	est := a.estWhole(req, m)
+	unread := min(max(est-scale(u.PromptTokens(), 1/a.calib), 0), thought)
+	a.tie(anchor{est: est - unread, thought: thought, late: late, unread: unread}, u, m)
+	return est - unread
+}
+
+// tie ties the estimates to a provider's count for the request that n has the
+// estimates of. A report without a prompt count is no report.
+func (a *Agent) tie(n anchor, u core.Usage, m Model) {
+	n.ok, n.real, n.model = true, u.PromptTokens(), modelKey(m)
+	if n.real <= 0 || n.est <= 0 {
 		return
 	}
-	a.calib = min(max(float64(real)/float64(est), 0.5), 3)
-	a.anchor = anchor{ok: true, est: est, real: real, model: modelKey(m)}
+	a.setCalib(min(max(float64(n.real)/float64(n.est), 0.5), 3))
+	a.anchor = n
 	if a.heldFor != modelKey(m) {
 		a.held, a.heldFor = 0, modelKey(m)
 	}
-	a.held = max(a.held, real)
+	a.held = max(a.held, n.real)
 	a.mu.Lock()
-	a.holds, a.holdsFor = real+u.OutputTokens, modelKey(m)
+	a.holds, a.holdsFor = n.real+u.OutputTokens, modelKey(m)
+	a.mu.Unlock()
+}
+
+// setCalib sets how far the estimates run off the provider's counts. It writes
+// under mu, for a side question, whose request is made beside the loop.
+func (a *Agent) setCalib(by float64) {
+	a.mu.Lock()
+	a.calib = by
 	a.mu.Unlock()
 }
 
@@ -164,19 +190,15 @@ func (a *Agent) estBlocks(blocks []core.Block, thinking bool) int {
 }
 
 // estMessages guesses the tokens of messages, with the wiring's own guess
-// for a message when it gave one. The thinking that is sent back is that
-// of the turn in progress.
+// for a message when it gave one.
 func (a *Agent) estMessages(msgs []core.Message, thinking bool) int {
-	n, from := 0, len(msgs)
-	if thinking {
-		from = core.TurnInProgress(msgs)
-	}
-	for i, m := range msgs {
+	n := 0
+	for _, m := range msgs {
 		if f := a.opts.EstimateMessage; f != nil {
 			n += f(m)
 			continue
 		}
-		n += 4 + a.estBlocks(m.Blocks, i >= from)
+		n += 4 + a.estBlocks(m.Blocks, thinking)
 	}
 	return n
 }
@@ -214,17 +236,66 @@ func (a *Agent) estFixed(req *core.Request) int {
 	return n
 }
 
-// resendsThinking reports whether req gives m its own thinking of the turn in
-// progress back, which then counts. The provider is asked each time: a server
-// may have refused it since.
-func (m Model) resendsThinking(req *core.Request) bool {
-	r, ok := m.Provider.(core.ThinkingResender)
-	return ok && r.ResendsThinking(req)
+// thinkingFrom returns where in req's messages m's own thinking begins that goes
+// back to it with them, and so counts: their number, when none does. The
+// provider is asked each time: a server may have refused it since.
+func (m Model) thinkingFrom(req *core.Request) int {
+	if r, ok := m.Provider.(core.ThinkingResender); ok {
+		return r.ThinkingFrom(req)
+	}
+	return len(req.Messages)
 }
 
-// estimate guesses the tokens of a whole request.
+// estWhole guesses the tokens of a whole request, with all of the model's own
+// thinking that it sends back.
+func (a *Agent) estWhole(req *core.Request, m Model) int {
+	thought, _, _, _ := a.estThinking(req, m)
+	return a.estFixed(req) + a.estMessages(req.Messages, false) + thought
+}
+
+// estimate guesses the tokens of a whole request, without the thinking that the
+// last count did not hold. What has gone since is taken to have been of it; and
+// where words have gone that some of it was left out for, all that is there
+// counts, as the server may read it now.
 func (a *Agent) estimate(req *core.Request, m Model) int {
-	return a.estFixed(req) + a.estMessages(req.Messages, m.resendsThinking(req))
+	n := a.estWhole(req, m)
+	if c := a.anchor; c.ok && c.model == modelKey(m) {
+		if thought, late, newest, _ := a.estThinking(req, m); late-newest <= c.late {
+			n -= max(c.unread-max(c.thought+newest-thought, 0), 0)
+		}
+	}
+	return n
+}
+
+// estThinking guesses the tokens of the model's own thinking that req sends
+// back: all of it, the part after the last words said to the model, and that of
+// its newest reply, which no count was for. first is the place of the first
+// reply that has any.
+func (a *Agent) estThinking(req *core.Request, m Model) (thought, late, newest, first int) {
+	words, end := false, len(req.Messages)-1
+	for i, from := end, m.thinkingFrom(req); i >= from; i-- {
+		msg := req.Messages[i : i+1]
+		if msg[0].Role != core.RoleAssistant {
+			// (To the model a picture in a call's result is words too: a
+			// chat-completions request sends it as the user's.)
+			words = words || slices.ContainsFunc(msg[0].Blocks, func(b core.Block) bool {
+				return b.Type != core.BlockToolResult || slices.ContainsFunc(b.Content, func(c core.Block) bool { return c.Type == core.BlockImage })
+			})
+			continue
+		}
+		n := a.estMessages(msg, true) - a.estMessages(msg, false)
+		if n == 0 {
+			continue
+		}
+		thought, first = thought+n, i
+		if !words {
+			late += n
+		}
+		if i >= end-1 {
+			newest = n
+		}
+	}
+	return thought, late, newest, first
 }
 
 // assemble makes the request for msgs as the session stands.
@@ -247,7 +318,49 @@ func (a *Agent) assemble(su setup, msgs []core.Message) *core.Request {
 		req.PromptTools = append([]core.ToolSpec{}, su.shown...)
 	}
 	a.dated(req, m)
+	a.mu.Lock()
+	for i, msg := range slices.Backward(msgs) {
+		if a.spent[thoughtMark(msg)] {
+			req.ThinkingFrom = i + 1
+			break
+		}
+	}
+	a.mu.Unlock()
+	// (Settled here: the answer to another request, a sub-agent's say, may
+	// change what the provider would send between now and then.)
+	req.ThinkingFrom = m.thinkingFrom(req)
 	return req
+}
+
+// spend has the model's own thinking in msgs go back to it no more, and reports
+// whether there is a reply among them that this was not yet so for.
+func (a *Agent) spend(msgs []core.Message) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	had := len(a.spent)
+	for _, msg := range msgs {
+		if mark := thoughtMark(msg); mark != "" {
+			a.spent[mark] = true
+		}
+	}
+	return len(a.spent) > had
+}
+
+// thoughtMark is what a reply with thinking in it is known by while others leave
+// the conversation: the id of its first call, or where it calls no tool what it
+// thought and said. It is "" for any other message.
+func thoughtMark(msg core.Message) string {
+	if !slices.ContainsFunc(msg.Blocks, func(b core.Block) bool { return b.Type == core.BlockThinking }) {
+		return ""
+	}
+	mark := ""
+	for _, b := range msg.Blocks {
+		if b.Type == core.BlockToolUse {
+			return b.ID
+		}
+		mark += b.Text
+	}
+	return mark
 }
 
 // SameTools reports whether two lists of tools are the same, in the same
@@ -443,18 +556,18 @@ func (a *Agent) Size() int {
 	if err != nil || len(v.Messages) == 0 {
 		return 0
 	}
-	return a.estimate(a.assemble(su, v.Messages), su.model)
+	return a.estWhole(a.assemble(su, v.Messages), su.model)
 }
 
 // fit builds the next request and makes sure the model can hold it. Above
-// the point it asks the log to slide: the oldest part of the conversation
-// leaves the view, and no model is asked for anything. It never makes a
-// summary (DECISIONS 497). A request above the hard limit is never
-// returned: where what a slide may take does not bring the request under
-// it, the model's own thinking is left out of it, and then the slide goes on
-// as a last resort, until the prompt being answered and the newest reply with
-// its results are all there is; and when those do not fit either, fit ends
-// with a *fitError.
+// the point the model's own thinking leaves the request, and when that makes
+// too little room, or little for all that a server then has to read again, it
+// asks the log to slide: the oldest part of the conversation leaves the view,
+// and no model is asked for anything. It never makes a summary (DECISIONS 497).
+// A request above the hard limit is never returned: where what a slide may take
+// does not bring the request under it, the slide goes on as a last resort,
+// until the prompt being answered and the newest reply with its results are
+// all there is; and when those do not fit either, fit ends with a *fitError.
 //
 // extra is the estimate of what is about to be added to the conversation
 // and is not in the log yet: the prompt, when fit runs before a prompt
@@ -463,8 +576,8 @@ func (a *Agent) Size() int {
 // after it has the prompt in the log, and can let go of all before it.
 func (a *Agent) fit(ctx context.Context, t *turn, moment RoomMoment, extra int) (fitted, error) {
 	var (
+		anew   int           // what a server reads again since the thinking left at this point
 		slid   bool          // room was made at this point
-		bare   bool          // the request goes without the model's own thinking
 		last   bool          // what a slide may take is gone: the last resort
 		before = math.MaxInt // the size before the last slide
 		told   string        // what the model was last told of a slide made here
@@ -479,7 +592,6 @@ func (a *Agent) fit(ctx context.Context, t *turn, moment RoomMoment, extra int) 
 			return fitted{}, err
 		}
 		req := a.assemble(su, v.Messages)
-		req.NoPastThinking = bare
 		est := a.estimate(req, su.model)
 		lim := a.limits(su)
 		predicted := a.predict(est+extra, su.model)
@@ -503,15 +615,28 @@ func (a *Agent) fit(ctx context.Context, t *turn, moment RoomMoment, extra int) 
 				su.model.label(), tokens(lim.window), tokens(fixed))}
 		}
 
-		if predicted <= lim.point || last && predicted <= lim.hard {
+		// Room is made for the rounds that follow too: a tenth of the
+		// window, or less where the person's point leaves less.
+		need := predicted - lim.point + min(lim.window/10, lim.point/8)
+		if need <= 0 || predicted+anew <= lim.point || (last || su.noAuto) && predicted <= lim.hard {
 			return fr, nil
+		}
+		// The model's own thinking goes before anything that was said or done:
+		// it can think again, and what leaves the conversation it cannot get
+		// back. What it thinks from here on goes back to it again. A server that
+		// keeps what it has read reads all that follows the first of it again;
+		// where that is more than the room it makes, and the room less than this,
+		// the oldest rounds leave with it: all is read anew once, and not again a
+		// few rounds on. (A provider may send all of it whatever is asked.)
+		thought, _, _, first := a.estThinking(req, su.model)
+		if thought > 0 && a.spend(v.Messages) {
+			// (The newest reply and its results it has not read yet.)
+			anew = scale(a.estMessages(v.Messages[first:max(first, len(v.Messages)-2)], false), a.calib)
+			continue
 		}
 		grown := fmt.Sprintf("The conversation has grown to about %s tokens, and %s can read %s at once. ",
 			tokens(predicted), su.model.label(), tokens(lim.window))
 		if su.noAuto {
-			if predicted <= lim.hard {
-				return fr, nil
-			}
 			return fitted{}, &fitError{grown + "Making room automatically is turned off. " +
 				"Start a new session, switch to a model with a larger window (/model), or run /compact."}
 		}
@@ -550,22 +675,19 @@ func (a *Agent) fit(ctx context.Context, t *turn, moment RoomMoment, extra int) 
 			return fr, nil
 		}
 
-		// Room is made for the rounds that follow too: a tenth of the
-		// window, or less where the person's point leaves less. (A slide that
-		// did not make the request smaller will not do so the next time
-		// either.)
+		// (A slide that did not make the request smaller will not do so the
+		// next time either.)
 		if predicted < before {
-			need := predicted - lim.point + min(lim.window/10, lim.point/8)
 			if last {
 				need = predicted - lim.hard
 			}
 			a.setPhase(PhaseRoom, "making room in the model's context")
-			freed := a.slide(ctx, t, moment, need, last, su.model.resendsThinking(req), &told)
+			freed := a.slide(ctx, t, moment, need, last, thought > 0, &told)
 			if ctx.Err() != nil {
 				return fitted{}, errStopped
 			}
 			if freed > 0 {
-				slid, before = true, predicted
+				anew, slid, before = 0, true, predicted
 				continue
 			}
 		}
@@ -574,10 +696,6 @@ func (a *Agent) fit(ctx context.Context, t *turn, moment RoomMoment, extra int) 
 		switch {
 		case predicted <= lim.hard || moment != RoomMidTurn:
 			return fr, nil
-		case !bare && su.model.resendsThinking(req):
-			// (The model can think again. What the last resort takes, the
-			// task among it, it cannot get back.)
-			bare, before = true, math.MaxInt
 		case !last:
 			last, before = true, math.MaxInt
 		default:

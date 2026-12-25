@@ -15,7 +15,7 @@ import (
 // loop does, without a connection.
 func decodeStream(w wire, raw []byte) ([]core.Event, error) {
 	rd := newSSEReader(bytes.NewReader(raw))
-	dec := w.newDecoder(func() {})
+	dec := w.newDecoder("m", func() {})
 	var all, out []core.Event
 	for {
 		ev, err := rd.next()

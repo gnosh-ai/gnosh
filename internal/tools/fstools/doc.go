@@ -105,13 +105,13 @@
 // Arguments: file_path; offset, the line to start at, counting from 1;
 // limit, the number of lines.
 //
-// Read shows the file's lines, each as its number, a tab, and the line,
-// with no padding. Without a limit it shows Options.ReadDefaultLines
-// lines (2000); with one, as many as asked. Either way one call shows at
-// most Options.ReadMaxBytes of text (100000 bytes), and a line longer
-// than Options.ReadMaxLineChars characters (2000) is cut and marked. The
-// file is read as a stream: neither a huge file nor a huge line is ever
-// held whole.
+// Read shows the file's lines, each as its number, an arrow, and the line,
+// with no padding (afterNumber). Without a limit it shows
+// Options.ReadDefaultLines lines (2000); with one, as many as asked. Either
+// way one call shows at most Options.ReadMaxBytes of text (100000 bytes),
+// and a line longer than Options.ReadMaxLineChars characters (2000) is cut
+// and marked. The file is read as a stream: neither a huge file nor a huge
+// line is ever held whole.
 //
 // After the lines come notes in square brackets, only when there is
 // something to say: that the file goes on and which offset continues,

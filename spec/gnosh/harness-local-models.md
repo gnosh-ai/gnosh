@@ -174,13 +174,18 @@ sent again as it is (LOOP-50); a session that keeps resending it is dead.
 
 - Writing `/no_think` into the prompt text is **not** a switch: newer Qwen
   ignores it. Only the request field works.
-- The model's reasoning arrives apart from its answer and is stored as
-  thinking, not as answer text (UI-22). An OpenAI-compatible server is sent
-  that of the turn in progress back with each request that has room for it
-  (LOOP-50), a llama.cpp server none (DECISIONS 498). When a short answer has to be read
-  as data (a title, a JSON verdict), any thinking that leaked into the text
-  is stripped first, and the JSON is taken from the first `{` to the last
-  `}`.
+- The model's reasoning arrives apart from its answer and is stored as thinking,
+  not as answer text (UI-22). An OpenAI-compatible server is sent that of the
+  turn in progress back with each request that has room for it (LOOP-50), once
+  an answer has shown the field it goes in. One that refuses a request over that
+  field is sent it in every reply, that of turns that are over too, and a space
+  where the thinking is left out; and in none, if it refuses that as well. What
+  it then answers holds from there on. A refusal of a picture, or of a request
+  too long, is not one over that field, whatever words it uses. A llama.cpp
+  server is sent none (DECISIONS 498). When a short answer has to be read as
+  data (a title, a JSON verdict), any thinking that leaked into the text is
+  stripped first, and the JSON is taken from the first `{` to the last `}` (of a
+  verdict that says "ok", as `close-check.md` has it).
 - Side requests ask for the lowest level (LOOP-42).
 
 ---

@@ -190,10 +190,11 @@
 //	                   with nothing between them, in content; its tool_use
 //	                   blocks in tool_calls, their arguments as a JSON
 //	                   string
-//	thinking block     in reasoning_content, or in reasoning where the
-//	                   server's answers call it that: that of the turn in
-//	                   progress for openai, none for llamacpp
-//	                   (Config.HistoryThinking)
+//	thinking block     in the field the server's answers give it in
+//	                   (reasoning_content or reasoning): that of the turn
+//	                   in progress for openai, none for llamacpp
+//	                   (Config.HistoryThinking). A server that refuses a
+//	                   reply without the field is sent it in every one
 //	Request.Tools      tools[].function: name, description, parameters
 //	MaxTokens          max_completion_tokens (see Config.MaxTokensField)
 //	Temperature, TopP  temperature, top_p

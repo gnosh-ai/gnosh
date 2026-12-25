@@ -3,6 +3,7 @@ package agent
 import (
 	"encoding/binary"
 	"hash/fnv"
+	"slices"
 	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/core"
@@ -35,7 +36,8 @@ type CacheTotals struct {
 	LastMiss   time.Time
 	// Rebuilds counts the main requests that began otherwise than the one
 	// before, which no cache can serve: after a summary, a slide, mem
-	// putting a frame away, a rewind, a new system prompt or tools.
+	// putting a frame away, a rewind, a new system prompt or tools, or
+	// without thinking that the one before gave the model back.
 	Rebuilds int
 }
 
@@ -75,7 +77,10 @@ func (a *Agent) printRequest(req *core.Request) cachePrint {
 		h.Write([]byte{0})
 	}
 	p := cachePrint{sums: []uint64{h.Sum64()}, ests: []int{a.estFixed(req)}}
-	for _, m := range req.Messages {
+	for i, m := range req.Messages {
+		if i < req.ThinkingFrom {
+			m.Blocks = slices.DeleteFunc(slices.Clone(m.Blocks), func(b core.Block) bool { return b.Type == core.BlockThinking })
+		}
 		h.Reset()
 		h.Write([]byte(m.Role))
 		hashBlocks(h, m.Blocks)

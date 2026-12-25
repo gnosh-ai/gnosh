@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/core"
@@ -97,9 +96,11 @@ type Config struct {
 	//	        carries a signature or an opaque payload, its default; it
 	//	        knows no "turn"
 	//
-	// openai and llamacpp send it as reasoning_content, or as reasoning when
-	// the server's answers call it that. A server that refuses the field is
-	// sent the request again without, and none under that name from then on.
+	// openai and llamacpp send it in the field that the server's answers give
+	// it in (reasoning_content or reasoning), and none before one has. A server
+	// that refuses it is sent the request again without, and none from then on;
+	// one that refuses a reply without it, as DeepSeek's and Kimi's do, is sent
+	// it in every reply, that of turns that are over too.
 	// Anthropic thinking blocks without a signature came from another provider
 	// and are never sent to it.
 	HistoryThinking string
@@ -222,11 +223,9 @@ type provider struct {
 	// (images.go).
 	fewImages sync.Map
 
-	// noThinking holds the refusals of the thinking of a request, and
-	// saysReasoning is whether the server calls thinking "reasoning"
-	// (thinking.go).
-	noThinking    sync.Map // refusal → true
-	saysReasoning atomic.Bool
+	// thinkingFields holds the thinkingField of each model whose server has
+	// shown it, by an answer or a refusal (thinking.go).
+	thinkingFields sync.Map
 }
 
 // newProvider checks a Config and makes the provider it describes, with

@@ -645,44 +645,70 @@ func (j *join) reviewClose(ctx context.Context, w window, callID string, cl gnov
 	return done(v)
 }
 
-// readVerdict reads a judge's answer: one JSON object with "ok" and
-// "reason", wherever in the answer it stands.
-func readVerdict(text string) (verdict, bool) {
-	obj, ok := agent.JSONObject(text)
-	if !ok {
-		return looseVerdict(text)
+// readVerdict reads a judge's answer: the last JSON object in it with "ok" and a
+// reason, as it was asked for. Words, code, an example or what a program prints
+// may stand beside it. Without one, an answer that is one object is read by its
+// "ok", and any other as a small model wrote it (looseVerdict).
+func readVerdict(text string) (last verdict, read bool) {
+	for i := 0; i < len(text); i++ {
+		var obj json.RawMessage
+		if text[i] != '{' || json.NewDecoder(strings.NewReader(text[i:])).Decode(&obj) != nil {
+			continue
+		}
+		if v, says, _ := jsonVerdict(obj); says && v.reason != "" {
+			last, read = v, true
+		}
+		i += len(obj) - 1 // (an object inside it is part of it)
 	}
-	var v struct {
+	if read {
+		return last, true
+	}
+	if obj, one := agent.JSONObject(text); one {
+		if v, says, err := jsonVerdict([]byte(obj)); err == nil {
+			return v, says
+		}
+	}
+	return looseVerdict(text)
+}
+
+// jsonVerdict reads a JSON object as a verdict. says is false for one without "ok".
+func jsonVerdict(obj []byte) (v verdict, says bool, err error) {
+	var a struct {
 		OK     *bool  `json:"ok"`
 		Basis  string `json:"basis"`
 		Reason string `json:"reason"`
 	}
-	if json.Unmarshal([]byte(obj), &v) != nil || v.OK == nil {
-		return verdict{}, false
+	if err := json.Unmarshal(obj, &a); err != nil || a.OK == nil {
+		return verdict{}, false, err
 	}
-	return verdict{ok: *v.OK, basis: v.Basis, reason: strings.TrimSpace(v.Reason)}, true
+	return verdict{ok: *a.OK, basis: a.Basis, reason: strings.TrimSpace(a.Reason)}, true, nil
 }
 
-// verdictOK is where a judge's answer says yes or no, and on what basis.
-var verdictOK = regexp.MustCompile(`\{\s*"ok"\s*:\s*(true|false)\b(?:\s*,\s*"basis"\s*:\s*"(\w+)")?`)
+// looseYes is a whole answer, but for a code fence, that says yes and whose
+// reason lacks its opening quote or its key: {"ok": true, "the edit is shown"}.
+// otherKey, in such a reason, is a sign that more than a reason stands there.
+// looseOK is the first object in an answer that says "ok", however it is written:
+// the word it has for that, and all that follows as its reason.
+var (
+	looseYes = regexp.MustCompile("(?s)^(?:```(?:json)?\\s*)?" +
+		`\{\s*"ok"\s*:\s*true\s*,(?:\s*"basis"\s*:\s*"(\w+)"\s*,)?\s*(?:"reason"\s*:\s*"?|")([^{}]+?)"?\s*\}` +
+		"(?:\\s*```)?$")
+	otherKey = regexp.MustCompile(`(?i)["']\s*[:=]|\bok\s*[:=]`)
+	looseOK  = regexp.MustCompile(`(?is)\{\s*["']?ok["']?\s*[:=]\s*["']?(\w*)["']?(?:\s*,\s*"basis"\s*:\s*"\w*")?(?:\s*[,;]?\s*["']?reason["']?\s*:)?(.*)`)
+)
 
-// looseVerdict reads an answer that is JSON but for its reason, whose
-// opening quote or key a small model left out: {"ok": false, "the edit is
-// not shown"}. Its yes or no stands all the same, where it says one only,
-// and what comes after is the reason.
+// looseVerdict reads an answer that holds no verdict as it was asked for. A yes
+// counts only where the answer is as looseYes has it, as any other may be taken back
+// in the same breath; a no however it goes on, as an answer that cannot be read lets
+// a close through.
 func looseVerdict(text string) (verdict, bool) {
-	said := verdictOK.FindAllStringSubmatch(text, 2)
-	at := verdictOK.FindStringIndex(text)
-	end := strings.LastIndexByte(text, '}')
-	if len(said) != 1 || end < at[1] {
-		return verdict{}, false
+	if m := looseYes.FindStringSubmatch(strings.TrimSpace(text)); m != nil && !otherKey.MatchString(m[2]) {
+		return verdict{ok: true, basis: m[1], reason: strings.TrimSpace(m[2])}, true
 	}
-	reason := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(text[at[1]:end]), ","))
-	if r, ok := strings.CutPrefix(reason, `"reason"`); ok {
-		reason = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(r), ":"))
+	if m := looseOK.FindStringSubmatch(text); m != nil && strings.EqualFold(m[1], "false") {
+		return verdict{reason: strings.Trim(m[2], " \t\r\n,;{}\"'`")}, true
 	}
-	reason = strings.TrimSuffix(strings.TrimPrefix(reason, `"`), `"`)
-	return verdict{ok: said[0][1] == "true", basis: said[0][2], reason: strings.TrimSpace(reason)}, true
+	return verdict{}, false
 }
 
 // closesKept is the tools' ClosesKept slot: after a call whose closes

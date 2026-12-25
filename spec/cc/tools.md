@@ -123,7 +123,8 @@ Behaviour:
 - Text is returned with line numbers: **the line number, a tab, the line**.
   The hooks page shows the text the model receives for a Read as
   `1\tfrom __future__ import annotations\n2\t...`. Whether the number is
-  padded is not stated (the example is not); gnosh does not pad.
+  padded is not stated (the example is not); gnosh does not pad, and writes
+  `→` for the tab (DECISIONS 499).
 - Empty file: a notice that the file exists but is empty (not an error).
 - `offset` beyond the last line: a notice giving the file's line count.
 - Directories are not readable; the model lists them with a shell command.

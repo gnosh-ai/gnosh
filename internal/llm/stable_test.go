@@ -58,16 +58,17 @@ func TestRequestsOnlyGrow(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			field := thinkingField{name: "reasoning_content"} // (as an answer would show)
 			var before sentBody
 			for n := 1; n <= len(turns); n += 2 {
 				req := base
 				req.Messages = turns[:n]
-				raw, err := p.(wire).encode(&req)
+				raw, err := p.(wire).encode(&req, field)
 				if err != nil {
 					t.Fatal(err)
 				}
 				// The same request is written the same way every time.
-				if again, _ := p.(wire).encode(&req); !bytes.Equal(raw, again) {
+				if again, _ := p.(wire).encode(&req, field); !bytes.Equal(raw, again) {
 					t.Errorf("%s/%s: one request, written twice, came out differently", typ, history)
 				}
 				// Anthropic's cache marks move with the end of the

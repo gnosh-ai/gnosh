@@ -53,14 +53,23 @@ type fakeModel struct {
 	// does (n_prompt_tokens, n_ctx).
 	says    bool
 	longest int // the longest request that was accepted, in real tokens
-	// resends says whether a request gives the model its own thinking back;
-	// nil: none does.
-	resends func(*core.Request) bool
+	// resends says where in a request's messages the thinking begins that goes
+	// back to the model; nil: none does.
+	resends func(*core.Request) int
 }
 
-// ResendsThinking makes the model a core.ThinkingResender.
-func (f *fakeModel) ResendsThinking(req *core.Request) bool {
-	return f.resends != nil && f.resends(req)
+// ThinkingFrom makes the model a core.ThinkingResender.
+func (f *fakeModel) ThinkingFrom(req *core.Request) int {
+	if f.resends == nil {
+		return len(req.Messages)
+	}
+	return f.resends(req)
+}
+
+// resendsTurn gives the model its thinking of the turn in progress back, where
+// there is room for it.
+func resendsTurn(req *core.Request) int {
+	return max(req.ThinkingFrom, core.TurnInProgress(req.Messages))
 }
 
 // realTokens counts a request the way the honest model does.

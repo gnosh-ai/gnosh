@@ -3,6 +3,7 @@ package fstools
 import (
 	"bytes"
 	"fmt"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -20,6 +21,18 @@ const utf8BOM = "\xef\xbb\xbf"
 // replacement is the character shown in place of bytes that are not
 // valid UTF-8.
 const replacement = "\uFFFD"
+
+// afterNumber stands between a line's number and the line wherever the model
+// is shown one. Hardly a line of any file begins with it: a mark that one may
+// begin with is copied along by small models, a tab as part of the line's
+// indentation, a "|" as the first of a table's row (spec/DECISIONS.md item
+// 499).
+const afterNumber = "→"
+
+// numberedLine is line n of a file as the model is shown it.
+func numberedLine(n int, text string) string {
+	return strconv.Itoa(n) + afterNumber + text + "\n"
+}
 
 // looksBinary reports whether the start of a file marks it as binary: it
 // holds a NUL byte, which text does not. That is the test git uses.

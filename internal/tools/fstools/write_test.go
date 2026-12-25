@@ -684,7 +684,7 @@ func TestWritesToDifferentFilesAtOnce(t *testing.T) {
 				return
 			}
 			res, err = f.read.Run(context.Background(), call(in{"file_path": p}), f.env)
-			if err != nil || res.IsError || core.TextOf(res.Content) != "1\t"+content {
+			if err != nil || res.IsError || core.TextOf(res.Content) != "1→"+content {
 				t.Errorf("read %d: %v %q", i, err, core.TextOf(res.Content))
 			}
 			res, err = f.edit.Run(context.Background(), call(in{"file_path": p, "old_string": "content", "new_string": "CONTENT"}), f.env)

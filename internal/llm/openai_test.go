@@ -808,6 +808,7 @@ func TestOpenAIRequest(t *testing.T) {
 func TestOpenAIRequestThinkingKept(t *testing.T) {
 	f := newFake(t, playing(okStream))
 	p := f.provider(TypeOpenAI, func(c *Config) { c.HistoryThinking = "keep"; c.MaxTokensField = "max_tokens" })
+	p.(*openAI).thinkingFields.Store("m", thinkingField{name: "reasoning_content"}) // (as an answer would show)
 	req := &core.Request{
 		Model: "m",
 		Messages: []core.Message{

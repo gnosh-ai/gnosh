@@ -450,6 +450,10 @@ func (a *Agent) asideRequest(sr SideRequest, m Model, wide bool) (*core.Request,
 	for id := range a.unfinished {
 		running[id] = true
 	}
+	calib, point := a.calib, defaultPoint(m.window())
+	if p := a.context.Point; p > 0 {
+		point = min(point, p)
+	}
 	a.mu.Unlock()
 	for i := range msgs {
 		if msgs[i].Role != core.RoleUser || len(running) == 0 {
@@ -475,6 +479,10 @@ func (a *Agent) asideRequest(sr SideRequest, m Model, wide bool) (*core.Request,
 	}
 	req := a.assemble(su, msgs)
 	req.Model = m.Info.ID
+	if scale(a.estWhole(req, m), calib) > point {
+		// (As the session's own goes without what has no room.)
+		req.ThinkingFrom = len(msgs)
+	}
 	thinking, thought := m.sideThinking(true, wide)
 	req.Thinking = thinking
 	if sr.MaxTokens > 0 {

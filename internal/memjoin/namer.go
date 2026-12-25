@@ -2,6 +2,7 @@ package memjoin
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -171,27 +172,13 @@ func fit(name, text string) int {
 	return n
 }
 
-// matchNames gives each text its name. A small model sometimes answers in
-// another order than it was asked in, and once swapped a task's name with
-// its todo's; so when another order of the names fits the texts better in
-// all, that order is taken (every order is tried, for up to seven texts).
-// A name that shares no word with its text is dropped, and so is a name
-// given twice: the names of one call must differ.
+// matchNames gives each text its name, in the order that fits best
+// (bestOrder). A name that shares no word with its text is dropped, and so
+// is a name given twice: the names of one call must differ.
 func matchNames(texts, names []string) []string {
 	out := make([]string, len(texts))
 	copy(out, names)
-	if len(texts) > 1 && len(texts) <= maxMatched {
-		best, bestFit := out, total(texts, out)
-		perm := make([]string, len(out))
-		copy(perm, out)
-		permute(perm, 0, func(order []string) {
-			if f := total(texts, order); f > bestFit {
-				bestFit = f
-				best = append([]string(nil), order...)
-			}
-		})
-		out = best
-	}
+	out = bestOrder(texts, out)
 	seen := map[string]bool{}
 	for i, name := range out {
 		if name == "" {
@@ -204,6 +191,24 @@ func matchNames(texts, names []string) []string {
 		seen[name] = true
 	}
 	return out
+}
+
+// bestOrder puts names in the order of the texts they are for, of which there
+// are as many. A small model sometimes answers in another order than it was
+// asked in, and once swapped a task's name with its todo's; so when another
+// order of the names fits the texts better in all, that order is taken (every
+// order is tried, for up to seven texts).
+func bestOrder(texts, names []string) []string {
+	if len(texts) > maxMatched {
+		return names
+	}
+	best, bestFit := names, total(texts, names)
+	permute(slices.Clone(names), 0, func(order []string) {
+		if f := total(texts, order); f > bestFit {
+			best, bestFit = slices.Clone(order), f
+		}
+	})
+	return best
 }
 
 // total is how well names fit texts, each name with the text at its

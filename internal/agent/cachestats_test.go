@@ -47,6 +47,20 @@ func TestCacheTotals(t *testing.T) {
 		t.Fatalf("after a summary and a new system prompt: %+v", c)
 	}
 
+	// Thinking that a request no longer gives the model back: it begins
+	// otherwise than the one before, and the server missed nothing.
+	thinks := &Agent{est: defaultEstimate}
+	conv = []core.Message{core.UserText("read it"),
+		{Role: core.RoleAssistant, Blocks: []core.Block{{Type: core.BlockThinking, Text: long("hm")}, core.ToolUse("a", "Read", nil)}},
+		{Role: core.RoleUser, Blocks: []core.Block{core.ToolResultBlock("a", core.TextResult(long("line")))}}}
+	thinks.cacheSeen(req("S", conv), core.Usage{InputTokens: 9000, CacheReadTokens: 20}, now)
+	without := req("S", conv)
+	without.ThinkingFrom = 2
+	thinks.cacheSeen(without, core.Usage{InputTokens: 5000, CacheReadTokens: 20}, now)
+	if c := thinks.Usage().Cache; c.Rebuilds != 1 || c.Misses != 0 {
+		t.Errorf("after thinking was left out: %+v", c)
+	}
+
 	// A server that never says.
 	b := &Agent{est: defaultEstimate}
 	conv = []core.Message{core.UserText(long("first"))}

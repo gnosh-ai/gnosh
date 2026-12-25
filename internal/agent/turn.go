@@ -392,10 +392,11 @@ func (a *Agent) request(ctx context.Context, t *turn) (*reply, *outcome) {
 // window is the window, and its count of the request scales the
 // estimates (llama.cpp's n_ctx and n_prompt_tokens; a guess had taken
 // the window for 15K tokens where the server said 32K, and found that
-// nothing could fit). With no count of the provider's own to go by, the
-// estimate is the likelier culprit, and it is scaled up until this request
-// counts as too long; otherwise the window is taken to be smaller. Either
-// way the next fit must make the request shorter.
+// nothing could fit), in place of its count of the one before: by that the
+// same request might be taken to fit again. With no count of its own to go
+// by, the estimate is the likelier culprit, and it is scaled up until this
+// request counts as too long; otherwise the window is taken to be smaller.
+// Either way the next fit must make the request shorter.
 func (a *Agent) refusedAsTooLong(fr fitted, cause *core.ProviderError) {
 	m := fr.su.model
 	if cause != nil && (cause.Window > 0 || cause.Tokens > 0) {
@@ -411,7 +412,9 @@ func (a *Agent) refusedAsTooLong(fr fitted, cause *core.ProviderError) {
 		changed := false
 		if cause.Tokens > 0 && fr.est > 0 {
 			if c := min(float64(cause.Tokens)/float64(fr.est), 3); c > a.calib {
-				a.calib, changed = c, true
+				a.setCalib(c)
+				a.anchor = anchor{}
+				changed = true
 				a.notice(LevelWarning, "context", fmt.Sprintf("%s, where gnosh had taken it for about %s. gnosh's estimates were too low; it now counts %.0f%% more, and makes room.",
 					said, tokens(fr.predicted), (c-1)*100))
 				said = ""
@@ -433,7 +436,7 @@ func (a *Agent) refusedAsTooLong(fr fitted, cause *core.ProviderError) {
 	if !(a.anchor.ok && a.anchor.model == modelKey(m)) && fr.est > 0 {
 		c := min(max(float64(fr.lim.window+1)/float64(fr.est), a.calib), 3)
 		if scale(fr.est, c) > fr.lim.hard {
-			a.calib = c
+			a.setCalib(c)
 			a.notice(LevelWarning, "context", fmt.Sprintf(
 				"%s refused a request as too long for its context, though gnosh took it for about %s tokens against a window of %s. "+
 					"gnosh's estimates were too low; it now counts %.0f%% more, and makes room.",

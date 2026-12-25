@@ -785,6 +785,39 @@ func TestResultsOfARoundFitTogether(t *testing.T) {
 	}
 }
 
+// The results of a round are not cut for the thinking in its reply, which leaves
+// the requests first; but they are where the provider sends it whatever is asked,
+// as then it stays beside them.
+func TestResultsAreCutForThinkingThatStays(t *testing.T) {
+	for _, tt := range []struct {
+		name        string
+		resends     func(*core.Request) int
+		least, most int // about how many tokens the results come to
+	}{
+		{"it can leave", resendsTurn, 5500, 6500},
+		{"it stays", func(*core.Request) int { return 0 }, 2500, 3500},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newRig(t, func(o *Options) {
+				o.Model.Info.ContextWindow = 8000
+				o.Tools = []core.Tool{fileTool(1900)}
+			})
+			r.model.honest, r.model.window, r.model.resends = true, 8000, tt.resends
+			r.model.push(thinks(3000, reads("a", "b", "c", "d", "e")), say("read"))
+			if res := r.run("read the five files"); res.Reason != EndCompleted || r.model.refused != 0 {
+				t.Fatalf("result = %+v, and %d requests over the window were sent", res, r.model.refused)
+			}
+			total := 0
+			for _, e := range r.log.of(EntryResult) {
+				total += r.a.est(core.TextOf(e.Result.Content))
+			}
+			if total < tt.least || total > tt.most {
+				t.Errorf("the results come to %d tokens, want %d to %d", total, tt.least, tt.most)
+			}
+		})
+	}
+}
+
 // Pictures are whole or not there: those of one reply that do not fit in the
 // window together are left out, each with a line in its place, and the words
 // beside them stay. Eleven of them ended the turn.
@@ -820,22 +853,22 @@ func TestPicturesOfARoundFitTogether(t *testing.T) {
 	}
 }
 
-// The model's own thinking goes back to it within a turn, and is left out of
-// a request that has no room for it before anything it cannot think again is:
-// the round it stands in always stays, and a long thought ended the turn. A
-// provider may send it all the same, and then the turn does end.
+// The model's own thinking goes back to it within a turn, and leaves the
+// requests before anything does that it cannot think again: the round it stands
+// in always stays, and a long thought ended the turn. A provider may send it all
+// the same, and then the turn does end.
 func TestALongThoughtIsLeftOut(t *testing.T) {
 	for _, tt := range []struct {
 		name    string
 		tokens  int // about how long the thought is
-		resends func(*core.Request) bool
-		bare    bool
+		resends func(*core.Request) int
+		from    int // where the thinking begins that the second request sends back
 		want    EndReason
 	}{
-		{"there is room for it", 2000, func(req *core.Request) bool { return !req.NoPastThinking }, false, EndCompleted},
-		{"there is none", 9000, func(req *core.Request) bool { return !req.NoPastThinking }, true, EndCompleted},
-		{"it is not sent at all", 9000, func(*core.Request) bool { return false }, false, EndCompleted},
-		{"it is sent whatever is asked", 9000, func(*core.Request) bool { return true }, false, EndFailed},
+		{"there is room for it", 2000, resendsTurn, 0, EndCompleted},
+		{"there is none", 9000, resendsTurn, 2, EndCompleted},
+		{"it is not sent at all", 9000, nil, 3, EndCompleted},
+		{"it is sent whatever is asked", 9000, func(*core.Request) int { return 0 }, 0, EndFailed},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			log := &slideLog{memLog: newMemLog()}
@@ -845,9 +878,7 @@ func TestALongThoughtIsLeftOut(t *testing.T) {
 				o.Tools = []core.Tool{fileTool(600)}
 			})
 			r.model.honest, r.model.window, r.model.resends = true, 8000, tt.resends
-			thinks := use(tc("a", "Read", `{"file_path":"/a"}`))
-			thinks.evs = append([]core.Event{{Type: core.EventThinkingDelta, Text: strings.Repeat("hm, let me see\n", tt.tokens/5)}}, thinks.evs...)
-			r.model.push(thinks, use(tc("b", "Read", `{"file_path":"/b"}`)), say("read"))
+			r.model.push(thinks(tt.tokens, reads("a")), reads("b"), say("read"))
 			res := r.run("read the two files")
 			if res.Reason != tt.want {
 				t.Fatalf("result = %+v", res)
@@ -862,8 +893,8 @@ func TestALongThoughtIsLeftOut(t *testing.T) {
 				}
 				return
 			}
-			if got := reqs[1].NoPastThinking; got != tt.bare {
-				t.Errorf("the thinking was left out: %v, want %v", got, tt.bare)
+			if got := reqs[1].ThinkingFrom; got != tt.from {
+				t.Errorf("the second request sends the thinking from message %d on back, want %d", got, tt.from)
 			}
 			for _, e := range r.log.of(EntryResult) {
 				if text := core.TextOf(e.Result.Content); strings.Contains(text, "was cut here") {
@@ -872,6 +903,181 @@ func TestALongThoughtIsLeftOut(t *testing.T) {
 			}
 			if slices.ContainsFunc(log.asked, func(ask RoomRequest) bool { return ask.LastResort }) {
 				t.Errorf("a last resort was asked for: %+v", log.asked)
+			}
+		})
+	}
+}
+
+// reads is a reply that reads a file in a call by each of these ids.
+func reads(ids ...string) step {
+	var calls []core.ToolCall
+	for _, id := range ids {
+		calls = append(calls, tc(id, "Read", fmt.Sprintf(`{"file_path":"/%s"}`, id)))
+	}
+	return use(calls...)
+}
+
+// thinks is the reply st, which the model comes to after a thought of about this
+// many tokens.
+func thinks(tokens int, st step) step {
+	st.evs = append([]core.Event{{Type: core.EventThinkingDelta, Text: strings.Repeat("hm, let me see\n", tokens/5)}}, st.evs...)
+	return st
+}
+
+// thinkingIn lists the replies, by the first call of each, whose thinking a
+// request gives the model back.
+func thinkingIn(req *core.Request) string {
+	var ids []string
+	for i, m := range req.Messages {
+		if i >= req.ThinkingFrom && slices.ContainsFunc(m.Blocks, func(b core.Block) bool { return b.Type == core.BlockThinking }) {
+			ids = append(ids, m.ToolUses()[0].ID)
+		}
+	}
+	return strings.Join(ids, " ")
+}
+
+// What the model thought leaves the requests before any round of the
+// conversation does, and it stays out: when the turn is halted and the person
+// says to go on, and also when the rounds that it left with have been popped.
+// What the model thinks after that goes back to it.
+func TestThinkingLeavesBeforeAnyRound(t *testing.T) {
+	for _, popped := range []bool{false, true} {
+		log := &slideLog{memLog: newMemLog()}
+		most := 6
+		r := newRig(t, func(o *Options) {
+			o.Log = log
+			o.Model.Info.ContextWindow = 16000
+			o.Tools = []core.Tool{fileTool(600)}
+			o.Moments.MoreRounds = func(_ string, n int) (bool, string) { return n < most, "that is enough" }
+		})
+		r.model.honest, r.model.window, r.model.resends = true, 16000, resendsTurn
+		for i, tokens := range []int{10000, 100, 100, 100, 100, 100} {
+			r.model.push(thinks(tokens, reads(fmt.Sprint("r", i))))
+		}
+		if res := r.run("read the files"); res.Reason != EndHalted {
+			t.Fatalf("result = %+v", res)
+		}
+		want := []string{"", "r0", "r0 r1", "r0 r1 r2", "", "r4"}
+		if popped {
+			log.mu.Lock()
+			for _, e := range log.entries {
+				if id := e.ToolUseID; id >= "r3" || e.Kind == EntryAssistant && e.Message.ToolUses()[0].ID >= "r3" {
+					log.cut[e.ID] = true
+				}
+			}
+			log.mu.Unlock()
+			want = append(want, "", "r6")
+		} else {
+			want = append(want, "r4 r5", "r4 r5 r6")
+		}
+		most = 100
+		r.model.push(thinks(100, reads("r6")), say("read"))
+		if res := r.run("go on"); res.Reason != EndCompleted {
+			t.Fatalf("result = %+v", res)
+		}
+		var got []string
+		for _, req := range r.model.requests() {
+			got = append(got, thinkingIn(req))
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("popped: %v: the requests gave back the thinking of %q, want %q", popped, got, want)
+		}
+		if len(log.asked) != 0 || r.model.refused != 0 {
+			t.Errorf("popped: %v: rounds left for the thinking (%+v), or %d requests were refused", popped, log.asked, r.model.refused)
+		}
+	}
+}
+
+// A server that keeps what it has read reads again all that follows the first
+// thought to leave. Where that is more than the room it makes, and the room less
+// than a tenth of the window, the oldest rounds leave with it. Else none does:
+// for thoughts that make more, a few long ones at the end, or the newest, which it
+// has not read yet.
+func TestWhatLeavesWithTheThinking(t *testing.T) {
+	const rounds = 18 // of some 640 tokens each, with room for 20
+	for _, tt := range []struct {
+		name         string
+		tokens, from int // how long the thoughts are, and the round of the first
+		slides       int
+		sent         string // the thinking that the last request gives back
+	}{
+		{"a short one in each round", 100, 0, 1, ""},
+		{"a longer one in each round", 200, 0, 0, "r16 r17"},
+		{"long ones in the last two", 1500, rounds - 2, 0, ""},
+		{"the newest", 1500, rounds - 1, 0, ""},
+	} {
+		log := &slideLog{memLog: newMemLog()}
+		r := newRig(t, func(o *Options) {
+			o.Log = log
+			o.Model.Info.ContextWindow = 16000
+			o.Tools = []core.Tool{fileTool(600)}
+		})
+		r.model.honest, r.model.window, r.model.resends = true, 16000, resendsTurn
+		for i := range rounds {
+			st := reads(fmt.Sprint("r", i))
+			if i >= tt.from {
+				st = thinks(tt.tokens, st)
+			}
+			r.model.push(st)
+		}
+		r.model.push(say("read"))
+		if res := r.run("read the files"); res.Reason != EndCompleted {
+			t.Fatalf("%s: result = %+v", tt.name, res)
+		}
+		reqs := r.model.requests()
+		if got := thinkingIn(reqs[rounds]); got != tt.sent || len(log.asked) != tt.slides || r.model.refused != 0 {
+			t.Errorf("%s: the last request gives back the thinking of %q, want %q, room was asked for %d times, want %d, and %d requests were refused", tt.name, got, tt.sent, len(log.asked), tt.slides, r.model.refused)
+		}
+	}
+}
+
+// Asked for a summary, or a side question, after a turn that was halted with its
+// long thought still in the conversation, the model is sent all of it but the
+// thought. How long that is, the counts so far tell. And a summary it was cut off
+// in is asked for again without the thought.
+func TestAskedAfterALongThought(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		summary bool
+		thought int
+		dense   float64
+		answers []step
+		want    []string // the thinking that each request after the turn gives back
+	}{
+		{"a summary, the window full", true, 16000, 1, []step{say("PELICAN")}, []string{""}},
+		{"a side question, the window full", false, 16000, 1, []step{say("PELICAN")}, []string{""}},
+		{"a summary of dense text", true, 10500, 1.5, []step{say("PELICAN")}, []string{""}},
+		{"a side question on dense text", false, 10500, 1.5, []step{say("PELICAN")}, []string{""}},
+		{"a side question, and room", false, 3000, 1, []step{say("PELICAN")}, []string{"a"}},
+		{"a summary, and room, that is cut off", true, 3000, 1, []step{cutOff(), say("PELICAN")}, []string{"a", ""}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newRig(t, func(o *Options) {
+				o.Model.Info.ContextWindow = 16000
+				o.System = []string{strings.Repeat("Be brief. ", 100)}
+				o.Tools = []core.Tool{fileTool(600)}
+				o.Moments.MoreRounds = func(string, int) (bool, string) { return false, "that is enough" }
+			})
+			r.model.honest, r.model.window, r.model.dense, r.model.resends = true, 16000, tt.dense, resendsTurn
+			r.model.push(append([]step{say("Noted."), thinks(tt.thought, reads("a"))}, tt.answers...)...)
+			r.run("the word is PELICAN")
+			r.run("read a")
+			if !tt.summary {
+				if _, err := r.a.Side(context.Background(), SideRequest{Purpose: "btw", Session: true, Prompt: "what is the word?"}); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := r.a.Compact(""); err != nil {
+				t.Fatal(err)
+			}
+			r.idle()
+			var got []string
+			for i, req := range r.model.requests()[2:] {
+				if got = append(got, thinkingIn(req)); len(req.Messages) != 5 || i == 0 && len(req.System) == 0 {
+					t.Errorf("request %d holds %d messages, want all 5, and %d parts of a system prompt", i, len(req.Messages), len(req.System))
+				}
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("the requests gave back the thinking of %q, want %q", got, tt.want)
 			}
 		})
 	}
@@ -1218,6 +1424,22 @@ func TestContextTooLongWithTheServersNumbers(t *testing.T) {
 	warn := notices(r.rec, LevelWarning)
 	if len(warn) != 1 || !strings.Contains(warn[0], "against a window of 3,000") {
 		t.Errorf("warnings = %v", warn)
+	}
+}
+
+// What it counted in the request that it refused holds for that request, and
+// not what it had counted in the one before: what is new there is what was
+// taken for too little.
+func TestARefusedRequestIsNotTakenToFitAgain(t *testing.T) {
+	r := newRig(t, func(o *Options) { o.Model.Info.ContextWindow = 16000 })
+	su := r.a.setup()
+	r.a.tie(anchor{est: 12000}, core.Usage{InputTokens: 12000}, su.model)
+	r.a.refusedAsTooLong(fitted{est: 12600, predicted: 12600, su: su, lim: r.a.limits(su)}, &core.ProviderError{Tokens: 16400, Window: 16000})
+	if got := r.a.predict(12600, su.model); got != 16400 {
+		t.Errorf("the request is taken for %d tokens, where the server counted 16,400", got)
+	}
+	if got := r.a.limits(su).window; got != 16000 {
+		t.Errorf("the window is taken to be %d, and the server said 16,000", got)
 	}
 }
 

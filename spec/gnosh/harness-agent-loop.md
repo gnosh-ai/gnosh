@@ -471,12 +471,16 @@ followed had no room to be written.)
 Order of remedies:
 
 1. **Frames**: finished todos are already out of the context (`frames.md`).
-2. **The slide**: the oldest rounds leave, and where they are not enough
-   whole exchanges, in the frames the session stands in, or in the root when
-   it stands in none: the root is a frame too (`frames.md` §8, DECISIONS
-   402).
-3. **The model's own thinking** of the turn in progress, where it is sent back
-   (LM-5): the request goes without it, since the model can think again.
+2. **The model's own thinking**, where it is sent back (LM-5): it can think
+   again, and cannot get back what leaves the conversation. What it thinks
+   after that goes back to it again. A summary, a side question and a session
+   whose `autoCompactEnabled` is off go without it too, where it has no room.
+3. **The slide**, where the thinking makes too little room. It is made in the
+   same request where the thinking makes less than a tenth of the window, and
+   less than a server then reads again: all that follows the first thought to
+   leave. The oldest rounds go, and where they are not enough whole exchanges,
+   in the frames the session stands in, or in the root when it stands in none:
+   the root is a frame too (`frames.md` §8, DECISIONS 402).
 4. **The last resort**, when nothing more can go by the slide's rules and the
    request is still more than the model can hold: all but the prompt, the
    newest reply with its results, and what the session opened with: the
@@ -487,9 +491,10 @@ Order of remedies:
 
 So that what the last resort leaves always fits, **the results of one reply's
 calls are kept to what the window has room for beside them**: up to the point
-where room is made, less the instructions and tools, the prompt, the reply,
-what the session opened with and the rest of the conversation's first message
-(at most a quarter of the window of that rest, and of what the reply thought).
+where room is made, less the instructions and tools, the prompt, the reply
+(without the thinking that can be left out), what the session opened with and
+the rest of the conversation's first message (at most a quarter of the window
+of that rest).
 A result may take what is left once each call still to come has half an even
 share. One that is cut says so, and how to read the rest; a picture is whole or
 left out, with a line in its place. (Five files of a
@@ -518,6 +523,15 @@ The count used is the provider's own, from the last reply's usage. Where
 gnosh has to estimate (text not yet sent), an estimate from characters is
 scaled by how far the last estimate was off; number-heavy text ran 1.44
 times the plain estimate on the AI box.
+
+No count says how much it holds of the model's own thinking that the request
+sent back (LM-5): a chat template may leave out all of it, or what came before
+the last words said to the model, a note of gnosh's too. The count is taken to
+run off the estimate as the last one did, and what it then lacks is thinking
+that was left out. That stays out of the next estimate, unless the words it was
+left out for have gone since, with a pop or a slide; the newest reply's thinking
+counts in full (DECISIONS 498). A count that comes with a refusal stands in
+place of the last one.
 
 A session opened again goes on from the count of its newest request: each
 reply keeps the estimate of the request it answered beside the provider's

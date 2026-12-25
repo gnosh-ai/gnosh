@@ -62,7 +62,7 @@ func (a *anthropic) apiURL(suffix string, query url.Values) string {
 
 func (a *anthropic) streamURL() string { return a.apiURL("/messages", nil) }
 
-func (a *anthropic) encode(req *core.Request) ([]byte, error) {
+func (a *anthropic) encode(req *core.Request, _ thinkingField) ([]byte, error) {
 	body, err := a.messagesBody(req, a.promptCache)
 	if err != nil {
 		return nil, err
@@ -349,7 +349,7 @@ type claudeDecoder struct {
 	last     []byte // the last event, for error reports
 }
 
-func (a *anthropic) newDecoder(begun func()) decoder {
+func (a *anthropic) newDecoder(_ string, begun func()) decoder {
 	return &claudeDecoder{p: a.provider, begun: begun, open: make(map[int]*claudeOpen)}
 }
 

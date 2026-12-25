@@ -84,7 +84,7 @@ func TestLogRoundTrip(t *testing.T) {
 		{Kind: agent.EntryNote, Turn: "t1", Prompt: "p1", Source: "hook", Blocks: []core.Block{core.Text(prompt.Wrap("the build is green"))}},
 		{Kind: agent.EntryTurn, Turn: "t1"},
 		callEntry("t1", "c1", "Read", `{"file_path":"a.txt"}`),
-		resultEntry("t1", "c1", "Read", "1\thello"),
+		resultEntry("t1", "c1", "Read", "1→hello"),
 		{Kind: agent.EntryNotice, Turn: "t1", Source: "loop", Blocks: []core.Block{core.Text("a line for the person")}},
 		answerEntry("t1", "It says hello."),
 	}
@@ -99,7 +99,7 @@ func TestLogRoundTrip(t *testing.T) {
 	}
 	want := "user: text(what is in a.txt?) text(<gnosh>the build is green</gnosh>)\n" +
 		"assistant: call(c1)\n" +
-		"user: result(c1: 1\thello)\n" +
+		"user: result(c1: 1→hello)\n" +
 		"assistant: text(It says hello.)"
 	if got := shape(v.Messages); got != want {
 		t.Errorf("the view:\n%s\nwant:\n%s", got, want)
@@ -121,7 +121,7 @@ func TestLogRoundTrip(t *testing.T) {
 				t.Errorf("the prompt read back: %+v", e)
 			}
 		case agent.EntryResult:
-			if e.ToolUseID != "c1" || e.ToolName != "Read" || core.TextOf(e.Result.Content) != "1\thello" {
+			if e.ToolUseID != "c1" || e.ToolName != "Read" || core.TextOf(e.Result.Content) != "1→hello" {
 				t.Errorf("the result read back: %+v", e)
 			}
 		case agent.EntryAssistant:

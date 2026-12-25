@@ -518,12 +518,13 @@ With
 - `H` = the most a request may be: `W` less a little for the reply
   (LOOP-50),
 
-if `T − E > P`, slide: free `need = (T − E) − P + W/10`, in the frames the
-session stands in or, standing in none, in the root. "The slide frees what
-is over the point as asked and a tenth of the window besides, so the rounds
-that follow have room." (An eighth of `P` where that is less, as with an
-earlier point of the person's.) It is tried again until the request is under
-`P` or nothing more goes.
+if `T − E > P`, room is made for `need = (T − E) − P + W/10`: the model's own
+thinking leaves the request, and where that is not enough (LOOP-50) the rest
+slides, in the frames the session stands in or, standing in none, in the root.
+"The slide frees what is over the point as asked and a tenth of the window
+besides, so the rounds that follow have room." (An eighth of `P` where that is
+less, as with an earlier point of the person's.) It is tried again until the
+request is under `P` or nothing more goes.
 
 A request still over `P` then is sent while it is under `H`. Over `H`, in the
 middle of a turn, comes the last resort (§8.10); before a prompt goes out it
@@ -769,9 +770,7 @@ A slide by these rules leaves the anchors, the prompt and the newest round,
 and they can be too much by themselves: a large paste as the first message, a
 round of large results behind a new one, a prompt that was itself too long
 and failed. With nothing left to cut and the request still too big to send,
-in the middle of a turn, the model's own thinking is left out of the request
-first, where it is sent back (LM-5): it can think again. If that is not enough
-the rules give way, in this order, until it fits:
+in the middle of a turn, the rules give way, in this order, until it fits:
 
 1. what lies between the view's first message, which holds the task, and the
    message the prompt is in;
@@ -876,8 +875,8 @@ until the next usage report." [D]
 1. When rows are removed (pop or slide), estimate their tokens with the
    harness's usual estimator, counting only rows the model still had (not
    already removed by an inner pop, not behind the summary), and add it to
-   the session's pending estimate `E`. The thinking of a turn that is over is
-   not sent again (DECISIONS 498) and counts for nothing.
+   the session's pending estimate `E`. The model's own thinking counts for
+   nothing there where it is not sent back (DECISIONS 498).
 2. Wherever the harness decides about compaction or about room (the two
    slide points, the large-step line, how much a big read may bring in), use
    `T − E`.

@@ -1,6 +1,7 @@
 package memjoin
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -797,10 +798,10 @@ func (v askVerdict) holds() bool {
 }
 
 // readVerdicts reads the check's answer. An entry is matched to its ask by
-// name, or by its place when the answer has one entry for each ask and the
-// name does not match: a small model copies a name loosely. An ask with no
-// verdict that can be read stays due. An ask in progress waits on something
-// that is there (waitsOnSomething), or it is not done.
+// name, or by the likeness of the names and its place when the answer has one
+// entry for each ask and the name does not match: a small model copies a name
+// loosely. An ask with no verdict that can be read stays due. An ask in progress
+// waits on something that is there (waitsOnSomething), or it is not done.
 func readVerdicts(text string, judged []askJudged, beside []string) (map[string]askVerdict, error) {
 	obj, ok := agent.JSONObject(text)
 	if !ok {
@@ -824,17 +825,18 @@ func readVerdicts(text string, judged []askJudged, beside []string) (map[string]
 		entries = []entry{v.entry}
 	}
 	out := map[string]askVerdict{}
-	// An entry that names an ask exactly is that ask's. The others are
-	// matched by their place, among the turn's own asks alone and only when
-	// there is one such entry for each of those: a small model copies a
-	// name loosely. An entry so matched never takes an ask that has an
-	// entry of its own. A message the turn did not touch, shown for the
-	// person's word alone (heard), is matched by its exact name or not at
-	// all: a verdict that put the wrong one on hold would be worse than
-	// none.
+	// An entry that names an ask exactly is that ask's. The others are for
+	// the ask whose name they are most like, and else for the one at their
+	// place, among the turn's own asks alone and only when there is one such
+	// entry for each of those: a small model copies a name loosely. An entry so
+	// matched never takes an ask that has an entry of its own. A message the
+	// turn did not touch, shown for the person's word alone (heard), is matched
+	// by its exact name or not at all: a verdict that put the wrong one on hold
+	// would be worse than none.
 	named, heard := map[string]bool{}, map[string]bool{}
-	var own []string
+	var shown, own []string // (the turn's own are shown first)
 	for _, x := range judged {
+		shown = append(shown, x.rec.Name)
 		if x.heard {
 			heard[x.rec.Name] = true
 		} else {
@@ -844,35 +846,38 @@ func readVerdicts(text string, judged []askJudged, beside []string) (map[string]
 	var rest, users, agents []int
 	for i, e := range entries {
 		name := strings.Trim(strings.TrimSpace(e.Name), "`\"'")
-		switch {
-		case slices.ContainsFunc(judged, func(x askJudged) bool { return x.rec.Name == name }):
+		if slices.ContainsFunc(judged, func(x askJudged) bool { return x.rec.Name == name }) {
 			named[name] = true
-		case hasWord(name, "user"):
+		} else if who := speaker(name, judged); who == "user" {
 			users = append(users, i)
-		case hasWord(name, "agent", "assistant"):
+		} else if who != "" {
 			agents = append(agents, i)
 		}
 		if !heard[name] {
 			rest = append(rest, i)
 		}
 	}
+	// (An untouched one with an entry of its own takes no other.)
+	shown = slices.DeleteFunc(shown, func(name string) bool { return heard[name] && named[name] })
 	place := map[int]string{}
 	switch {
 	case len(own) == 1 && len(users) == 1 && len(rest) == 1+len(agents):
 		// One message judged, and an entry for each who spoke, "the user"
 		// and "the agent": the user's is the message's.
 		place[users[0]] = own[0]
-	case len(users) > 0 && len(agents) > 0:
-		// Of more messages than one, such entries do not say which is meant.
-	case len(rest) == len(own):
+	case len(entries) > 1 && len(agents) > 0:
+		// Of more messages than one, entries for who spoke do not say which is
+		// meant.
+	case len(rest) == len(own), len(rest) == len(shown):
+		// One entry for each of the turn's own, or for each ask shown. (The
+		// number in "message 2" is the entry's place, and no part of a name.)
+		texts := make([]string, len(shown))
 		for k, i := range rest {
-			place[i] = own[k]
+			texts[k] = strings.Trim(entries[i].Name, "#0123456789 ")
 		}
-	case len(entries) == len(judged):
-		// One entry for each ask shown, in the order shown.
-		for i := range entries {
-			if !judged[i].heard {
-				place[i] = judged[i].rec.Name
+		for k, name := range bestOrder(texts, shown)[:len(rest)] {
+			if !heard[name] {
+				place[rest[k]] = name
 			}
 		}
 	}
@@ -914,11 +919,28 @@ func readVerdicts(text string, judged []askJudged, beside []string) (map[string]
 	return out, nil
 }
 
-// hasWord reports whether the name an entry gives has one of words in it: "the
-// user" and "user-request" have "user".
-func hasWord(name string, words ...string) bool {
-	parts := strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return r < 'a' || r > 'z' })
-	return slices.ContainsFunc(parts, func(p string) bool { return slices.Contains(words, p) })
+// speaker says who spoke, "user" or "agent", when an entry is named for that
+// ("the user's message", "agent-report"), and not for whom it was ("reply to the
+// user"). One that has another word of a judged message's name in it is named for
+// a message: "agent docs" is asked-agent-docs.
+func speaker(name string, judged []askJudged) string {
+	who := ""
+	for _, w := range wordsOf(name) {
+		switch w {
+		case "user":
+			who = cmp.Or(who, "user")
+		case "agent", "assistant":
+			who = cmp.Or(who, "agent")
+		case "to":
+			return who
+		case "the", "s", "asked": // (every message's name begins with "asked")
+		default:
+			if slices.ContainsFunc(judged, func(x askJudged) bool { return fit(w, x.rec.Name) > 0 }) {
+				return ""
+			}
+		}
+	}
+	return who
 }
 
 // An ask in progress waits on something, and the session goes back to it

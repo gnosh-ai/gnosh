@@ -316,8 +316,10 @@ func (a *Agent) exchange(ctx context.Context, t *turn, purpose string, req *core
 		if err == nil {
 			a.rs = retryState{}
 			if purpose == "main" {
-				a.counted(est, rep.usage, m)
-				rep.est = est
+				rep.est = a.counted(req, rep.usage, m)
+				// (The thinking it went without stays out of those that follow,
+				// which begin as it did: a server keeps what it has read.)
+				a.spend(req.Messages[:req.ThinkingFrom])
 			}
 			return rep, nil
 		}

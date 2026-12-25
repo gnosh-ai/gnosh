@@ -10,7 +10,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -36,7 +35,7 @@ func (t *readTool) props() []prop {
 // Spec tells the model what Read does.
 func (t *readTool) Spec() core.ToolSpec {
 	o := t.opts
-	desc := fmt.Sprintf(`Reads a file. Each line comes back as its number, a tab, then the line; the number and the tab are not in the file, so leave them out of what you send %[1]s or %[2]s.
+	desc := fmt.Sprintf(`Reads a file. Each line comes back as its number, a →, then the line; the number and the → are not in the file, so leave them out of what you send %[1]s or %[2]s.
 
 One call shows at most %[3]d lines (or limit) and %[4]d bytes; a line over %[5]d characters is cut. For a large file, find what you need with %[6]s first.
 
@@ -629,20 +628,16 @@ func (r *textRead) endLine(terminated bool) {
 		if dropped > 0 {
 			text += cutMark(dropped)
 		}
-		cost := len(text) + 1
-		num := strconv.Itoa(r.lineNo)
+		cost, shown := len(text)+1, numberedLine(r.lineNo, text)
 		switch {
 		case r.shown > 0 && r.shownBytes+cost > r.maxBytes:
 			r.full = true
 			r.stoppedByBytes = true
-		case r.shown > 0 && r.maxOut > 0 && r.out.Len()+len(num)+1+cost > r.maxOut:
+		case r.shown > 0 && r.maxOut > 0 && r.out.Len()+len(shown) > r.maxOut:
 			r.full = true
 			r.stoppedByOut = true
 		default:
-			r.out.WriteString(num)
-			r.out.WriteByte('\t')
-			r.out.WriteString(text)
-			r.out.WriteByte('\n')
+			r.out.WriteString(shown)
 			if r.shown == 0 {
 				r.firstShown = r.lineNo
 			}

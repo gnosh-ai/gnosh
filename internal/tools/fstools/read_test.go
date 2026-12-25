@@ -20,7 +20,7 @@ func TestReadShowsNumberedLines(t *testing.T) {
 	if res.IsError {
 		t.Fatalf("failed: %s", core.TextOf(res.Content))
 	}
-	want := "1\talpha\n2\tbeta\n3\t\n4\tgamma\n"
+	want := "1→alpha\n2→beta\n3→\n4→gamma\n"
 	if got := core.TextOf(res.Content); got != want {
 		t.Errorf("text = %q, want %q", got, want)
 	}
@@ -123,11 +123,11 @@ func TestReadDefaultLineCapAndPaging(t *testing.T) {
 	f := newFixture(t, Options{})
 	p := f.file("long.txt", manyLines(4500))
 	text := f.ok(f.read, in{"file_path": p})
-	if n := strings.Count(text, "\tline "); n != 2000 {
+	if n := strings.Count(text, "→line "); n != 2000 {
 		t.Fatalf("showed %d lines, want the default 2000", n)
 	}
-	mustContain(t, text, "2000\tline 2000\n", "[Showing lines 1-2000 of 4500. To read on, call Read again with offset=2001.]")
-	mustNotContain(t, text, "2001\t")
+	mustContain(t, text, "2000→line 2000\n", "[Showing lines 1-2000 of 4500. To read on, call Read again with offset=2001.]")
+	mustNotContain(t, text, "2001→")
 	if st := States(f.env); len(st) != 1 || st[0].Full {
 		t.Fatalf("States = %+v, want the file seen in part", st)
 	}
@@ -137,13 +137,13 @@ func TestReadDefaultLineCapAndPaging(t *testing.T) {
 		t.Fatal("seen in full after two of three pages")
 	}
 	text = f.ok(f.read, in{"file_path": p, "offset": 4001})
-	mustContain(t, text, "4500\tline 4500\n", "Showing lines 4001-4500 of 4500: this is the end of the file.")
+	mustContain(t, text, "4500→line 4500\n", "Showing lines 4001-4500 of 4500: this is the end of the file.")
 	if st := States(f.env); !st[0].Full {
 		t.Fatal("not seen in full after reading every page")
 	}
 	// An explicit limit may ask for more than the default.
 	text = f.ok(f.read, in{"file_path": p, "limit": 3000})
-	if n := strings.Count(text, "\tline "); n != 3000 {
+	if n := strings.Count(text, "→line "); n != 3000 {
 		t.Errorf("limit 3000 showed %d lines", n)
 	}
 }
@@ -154,7 +154,7 @@ func TestReadByteCap(t *testing.T) {
 	p := f.file("bytes.txt", strings.Repeat("123456789\n", 50))
 	res := f.run(f.read, in{"file_path": p})
 	text := core.TextOf(res.Content)
-	if n := strings.Count(text, "\t123456789\n"); n != 10 {
+	if n := strings.Count(text, "→123456789\n"); n != 10 {
 		t.Fatalf("showed %d lines, want 10 (100 bytes)", n)
 	}
 	mustContain(t, text, "Showing lines 1-10 of 50.", "stopped at the 100 bytes one call may show", "offset=11")
@@ -163,25 +163,25 @@ func TestReadByteCap(t *testing.T) {
 	}
 	// The cap holds whatever limit is asked for.
 	text = f.ok(f.read, in{"file_path": p, "offset": 11, "limit": 40})
-	if n := strings.Count(text, "\t123456789\n"); n != 10 {
+	if n := strings.Count(text, "→123456789\n"); n != 10 {
 		t.Errorf("with limit 40 showed %d lines, want 10", n)
 	}
 	mustContain(t, text, "Showing lines 11-20 of 50.")
 	// One line is always shown, however long.
 	big := f.file("one.txt", strings.Repeat("x", 500)+"\nnext\n")
 	text = f.ok(f.read, in{"file_path": big})
-	mustContain(t, text, "1\t"+strings.Repeat("x", 500)+"\n", "Showing lines 1-1 of 2.")
+	mustContain(t, text, "1→"+strings.Repeat("x", 500)+"\n", "Showing lines 1-1 of 2.")
 }
 
 func TestReadCutsLongLines(t *testing.T) {
 	f := newFixture(t, Options{ReadMaxLineChars: 10})
 	p := f.file("wide.txt", "short\n"+strings.Repeat("a", 25)+"\nexactly-10\n"+strings.Repeat("日", 12)+"\nlast\n")
 	text := f.ok(f.read, in{"file_path": p})
-	want := "1\tshort\n" +
-		"2\taaaaaaaaaa [... 15 more characters on this line]\n" +
-		"3\texactly-10\n" +
-		"4\t" + strings.Repeat("日", 10) + " [... 2 more characters on this line]\n" +
-		"5\tlast\n"
+	want := "1→short\n" +
+		"2→aaaaaaaaaa [... 15 more characters on this line]\n" +
+		"3→exactly-10\n" +
+		"4→" + strings.Repeat("日", 10) + " [... 2 more characters on this line]\n" +
+		"5→last\n"
 	if text != want {
 		t.Errorf("text =\n%q\nwant\n%q", text, want)
 	}
@@ -204,7 +204,7 @@ func TestReadHugeLine(t *testing.T) {
 	if len(text) > 4000 {
 		t.Fatalf("the result is %d bytes; the long line was not cut", len(text))
 	}
-	mustContain(t, text, "1\tfirst\n", fmt.Sprintf("[... %d more characters on this line]", 5<<20-2000), "3\tlast\n")
+	mustContain(t, text, "1→first\n", fmt.Sprintf("[... %d more characters on this line]", 5<<20-2000), "3→last\n")
 }
 
 func TestReadHugeFile(t *testing.T) {
@@ -222,10 +222,10 @@ func TestReadHugeFile(t *testing.T) {
 	p := f.file("big.txt", b.String())
 
 	text := f.ok(f.read, in{"file_path": p})
-	mustContain(t, text, "1\t1 ", fmt.Sprintf("[Showing lines 1-2000 of %d. To read on, call Read again with offset=2001.]", lines))
+	mustContain(t, text, "1→1 ", fmt.Sprintf("[Showing lines 1-2000 of %d. To read on, call Read again with offset=2001.]", lines))
 	// Deep in the file.
 	text = f.ok(f.read, in{"file_path": p, "offset": lines - 1, "limit": 5})
-	mustContain(t, text, fmt.Sprintf("%d\t%d", lines-1, lines-1), fmt.Sprintf("%d\t%d", lines, lines), "this is the end of the file")
+	mustContain(t, text, fmt.Sprintf("%d→%d", lines-1, lines-1), fmt.Sprintf("%d→%d", lines, lines), "this is the end of the file")
 
 	// With a small counting allowance the lines past the page are not
 	// counted, and the note says so instead of guessing.
@@ -246,14 +246,14 @@ func TestReadNoTrailingLineBreak(t *testing.T) {
 	f := newFixture(t, Options{})
 	p := f.file("a.txt", "one\ntwo")
 	res := f.run(f.read, in{"file_path": p})
-	if got, want := core.TextOf(res.Content), "1\tone\n2\ttwo\n"; got != want {
+	if got, want := core.TextOf(res.Content), "1→one\n2→two\n"; got != want {
 		t.Errorf("text = %q, want %q", got, want)
 	}
 	if got := metaOf(t, res, "file", "totalLines"); got != 2 {
 		t.Errorf("totalLines = %v, want 2", got)
 	}
 	one := f.file("b.txt", "only")
-	if got, want := f.ok(f.read, in{"file_path": one}), "1\tonly\n"; got != want {
+	if got, want := f.ok(f.read, in{"file_path": one}), "1→only\n"; got != want {
 		t.Errorf("text = %q, want %q", got, want)
 	}
 }
@@ -263,26 +263,26 @@ func TestReadLineEndingsAndMarks(t *testing.T) {
 	t.Run("CRLF", func(t *testing.T) {
 		p := f.file("crlf.txt", "one\r\ntwo\r\nthree\r\n")
 		text := f.ok(f.read, in{"file_path": p})
-		mustContain(t, text, "1\tone\n2\ttwo\n3\tthree\n", "Lines end with CRLF", "Edit matches line breaks either way")
+		mustContain(t, text, "1→one\n2→two\n3→three\n", "Lines end with CRLF", "Edit matches line breaks either way")
 		mustNotContain(t, text, "\r")
 	})
 	t.Run("mixed", func(t *testing.T) {
 		p := f.file("mixed.txt", "one\r\ntwo\nthree\r\n")
 		text := f.ok(f.read, in{"file_path": p})
-		mustContain(t, text, "1\tone\n2\ttwo\n3\tthree\n", "Line endings are mixed")
+		mustContain(t, text, "1→one\n2→two\n3→three\n", "Line endings are mixed")
 		mustNotContain(t, text, "\r")
 	})
 	t.Run("a carriage return inside a line stays", func(t *testing.T) {
 		p := f.file("cr.txt", "a\rb\nc\n")
 		text := f.ok(f.read, in{"file_path": p})
-		if text != "1\ta\rb\n2\tc\n" {
+		if text != "1→a\rb\n2→c\n" {
 			t.Errorf("text = %q", text)
 		}
 	})
 	t.Run("byte order mark", func(t *testing.T) {
 		p := f.file("bom.txt", utf8BOM+"first\nsecond\n")
 		text := f.ok(f.read, in{"file_path": p})
-		mustContain(t, text, "1\tfirst\n2\tsecond\n", "byte order mark")
+		mustContain(t, text, "1→first\n2→second\n", "byte order mark")
 		// The note is about the top of the file only.
 		text = f.ok(f.read, in{"file_path": p, "offset": 2})
 		mustNotContain(t, text, "byte order mark")
@@ -290,12 +290,12 @@ func TestReadLineEndingsAndMarks(t *testing.T) {
 	t.Run("invalid UTF-8", func(t *testing.T) {
 		p := f.file("latin1.txt", "caf\xe9 au lait\nplain\n\xff\xfe\xfdx\n")
 		text := f.ok(f.read, in{"file_path": p})
-		mustContain(t, text, "1\tcaf"+replacement+" au lait\n2\tplain\n3\t"+replacement+"x\n", "in 2 places", "not valid UTF-8", "U+FFFD")
+		mustContain(t, text, "1→caf"+replacement+" au lait\n2→plain\n3→"+replacement+"x\n", "in 2 places", "not valid UTF-8", "U+FFFD")
 	})
 	t.Run("a NUL byte past the start is replaced", func(t *testing.T) {
 		p := f.file("nul.txt", strings.Repeat("text line\n", 1000)+"bad\x00byte\n")
 		text := f.ok(f.read, in{"file_path": p, "offset": 1001})
-		mustContain(t, text, "1001\tbad"+replacement+"byte\n")
+		mustContain(t, text, "1001→bad"+replacement+"byte\n")
 	})
 }
 
@@ -372,7 +372,7 @@ func TestReadImages(t *testing.T) {
 	})
 	t.Run("a name alone does not make an image", func(t *testing.T) {
 		p := f.file("fake.png", "just text\n")
-		if got := f.ok(f.read, in{"file_path": p}); got != "1\tjust text\n" {
+		if got := f.ok(f.read, in{"file_path": p}); got != "1→just text\n" {
 			t.Errorf("text = %q", got)
 		}
 	})
@@ -413,7 +413,7 @@ func TestReadFollowsLinks(t *testing.T) {
 	t.Run("to a file", func(t *testing.T) {
 		link := f.symlink("real/target.txt", "link.txt")
 		res := f.run(f.read, in{"file_path": link})
-		if got := core.TextOf(res.Content); got != "1\tthrough the link\n" {
+		if got := core.TextOf(res.Content); got != "1→through the link\n" {
 			t.Fatalf("text = %q", got)
 		}
 		if got := metaOf(t, res, "file", "filePath"); got != link {
@@ -498,10 +498,10 @@ func TestReadArguments(t *testing.T) {
 	}
 	t.Run("a relative path is taken from the working directory", func(t *testing.T) {
 		f.file("sub/b.txt", "relative\n")
-		if got := f.ok(f.read, in{"file_path": "sub/b.txt"}); got != "1\trelative\n" {
+		if got := f.ok(f.read, in{"file_path": "sub/b.txt"}); got != "1→relative\n" {
 			t.Errorf("text = %q", got)
 		}
-		if got := f.ok(f.read, in{"file_path": "./sub/../sub/./b.txt"}); got != "1\trelative\n" {
+		if got := f.ok(f.read, in{"file_path": "./sub/../sub/./b.txt"}); got != "1→relative\n" {
 			t.Errorf("text = %q", got)
 		}
 	})
@@ -512,13 +512,13 @@ func TestReadArguments(t *testing.T) {
 		}
 	})
 	t.Run("paths are cleaned", func(t *testing.T) {
-		if got := f.ok(f.read, in{"file_path": f.dir + "//sub/../a.txt"}); got != "1\thello\n" {
+		if got := f.ok(f.read, in{"file_path": f.dir + "//sub/../a.txt"}); got != "1→hello\n" {
 			t.Errorf("text = %q", got)
 		}
 	})
 	t.Run("the home directory, when one is given", func(t *testing.T) {
 		home := newFixture(t, Options{HomeDir: f.dir})
-		if got := home.ok(home.read, in{"file_path": "~/a.txt"}); got != "1\thello\n" {
+		if got := home.ok(home.read, in{"file_path": "~/a.txt"}); got != "1→hello\n" {
 			t.Errorf("text = %q", got)
 		}
 		home.fails(home.read, in{"file_path": "~other/a.txt"}, "not expanded")
@@ -602,14 +602,14 @@ func TestReadKernelFile(t *testing.T) {
 	}
 	f := newFixture(t, Options{})
 	text := f.ok(f.read, in{"file_path": p})
-	mustContain(t, text, "1\tName:")
+	mustContain(t, text, "1→Name:")
 }
 
 func TestReadNamesWithOddCharacters(t *testing.T) {
 	f := newFixture(t, Options{})
 	for _, name := range []string{"with space.txt", "ünï-cødé.txt", "日本語.txt", "#hash", "~tilde-inside", "a'b\"c.txt", "new\nline.txt"} {
 		p := f.file(filepath.Join("odd", name), "ok\n")
-		if got := f.ok(f.read, in{"file_path": p}); got != "1\tok\n" {
+		if got := f.ok(f.read, in{"file_path": p}); got != "1→ok\n" {
 			t.Errorf("%q: text = %q", name, got)
 		}
 	}
@@ -627,7 +627,7 @@ func TestReadAllowLarge(t *testing.T) {
 	got := f.ok(f.read, in{"file_path": p})
 	mustContain(t, got, "This call stopped at the 1000 bytes one call may show")
 	got = f.ok(f.read, in{"file_path": p, "allow_large": true})
-	mustContain(t, got, "1500\tline 1500\n")
+	mustContain(t, got, "1500→line 1500\n")
 	if strings.Contains(got, "To read on") {
 		t.Errorf("a whole read with allow_large says to read on: %s", got[len(got)-200:])
 	}
@@ -638,7 +638,7 @@ func TestReadAllowLarge(t *testing.T) {
 	}
 	// A limit given still holds.
 	got = f.ok(f.read, in{"file_path": p, "allow_large": true, "limit": 10})
-	mustContain(t, got, "10\tline 10\n", "Showing lines 1-10")
+	mustContain(t, got, "10→line 10\n", "Showing lines 1-10")
 	// Less room than the file: as much as there is room for.
 	room = 5000
 	got = f.ok(f.read, in{"file_path": p, "allow_large": true})

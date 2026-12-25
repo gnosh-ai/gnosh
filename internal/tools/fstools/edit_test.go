@@ -36,7 +36,7 @@ func TestEditReplacesExactText(t *testing.T) {
 	}
 	text := core.TextOf(res.Content)
 	mustContain(t, text, "Edited "+p+": 1 replacement, at line 4.", "Lines 1-5 are now:\n",
-		"3\tfunc main() {\n4\t\tprintln(\"goodbye\")\n5\t}\n")
+		"3→func main() {\n4→\tprintln(\"goodbye\")\n5→}\n")
 	wantDisplay := core.Display{Kind: "diff", Title: "main.go", Path: p, Before: original, After: want}
 	if res.Display == nil || *res.Display != wantDisplay {
 		t.Errorf("Display = %+v", res.Display)
@@ -76,20 +76,20 @@ func TestEditShapesOfChange(t *testing.T) {
 		wantLine      string // "at line N" in the result
 		wantInSnippet string
 	}{
-		{"within a line", "a b c\n", "b", "B", "a B c\n", "at line 1", "1\ta B c\n"},
-		{"delete text", "a b c\n", " b", "", "a c\n", "at line 1", "1\ta c\n"},
-		{"delete whole lines", "1\n2\n3\n4\n5\n", "2\n3\n", "", "1\n4\n5\n", "at line 2", "1\t1\n2\t4\n3\t5\n"},
-		{"insert lines", "1\n2\n", "1\n", "1\na\nb\n", "1\na\nb\n2\n", "at line 1", "1\t1\n2\ta\n3\tb\n4\t2\n"},
-		{"join lines", "a\nb\nc\n", "a\nb", "ab", "ab\nc\n", "at line 1", "1\tab\n2\tc\n"},
-		{"at the very start", "start middle end", "start", "START", "START middle end", "at line 1", "1\tSTART middle end\n"},
-		{"at the very end", "start middle end", "end", "END", "start middle END", "at line 1", "1\tstart middle END\n"},
-		{"the whole file", "all\n", "all\n", "everything\nnew\n", "everything\nnew\n", "at line 1", "1\teverything\n2\tnew\n"},
+		{"within a line", "a b c\n", "b", "B", "a B c\n", "at line 1", "1→a B c\n"},
+		{"delete text", "a b c\n", " b", "", "a c\n", "at line 1", "1→a c\n"},
+		{"delete whole lines", "1\n2\n3\n4\n5\n", "2\n3\n", "", "1\n4\n5\n", "at line 2", "1→1\n2→4\n3→5\n"},
+		{"insert lines", "1\n2\n", "1\n", "1\na\nb\n", "1\na\nb\n2\n", "at line 1", "1→1\n2→a\n3→b\n4→2\n"},
+		{"join lines", "a\nb\nc\n", "a\nb", "ab", "ab\nc\n", "at line 1", "1→ab\n2→c\n"},
+		{"at the very start", "start middle end", "start", "START", "START middle end", "at line 1", "1→START middle end\n"},
+		{"at the very end", "start middle end", "end", "END", "start middle END", "at line 1", "1→start middle END\n"},
+		{"the whole file", "all\n", "all\n", "everything\nnew\n", "everything\nnew\n", "at line 1", "1→everything\n2→new\n"},
 		{"to nothing at all", "all\n", "all\n", "", "", "at line 1", ""},
-		{"only a line break", "a\n\nb\n", "\n\n", "\n", "a\nb\n", "at line 1", "1\ta\n2\tb\n"},
-		{"unicode", "naïve café 日本\n", "café", "thé", "naïve thé 日本\n", "at line 1", "1\tnaïve thé 日本\n"},
-		{"special characters are not a pattern", "x = a.*b + [c] (d) $1 \\n\n", "a.*b + [c] (d) $1 \\n", "$0 \\1 .*", "x = $0 \\1 .*\n", "at line 1", "1\tx = $0 \\1 .*\n"},
-		{"leading whitespace counts", "\tif x {\n\t\ty()\n\t}\n", "\t\ty()", "\t\tz()", "\tif x {\n\t\tz()\n\t}\n", "at line 2", "2\t\t\tz()\n"},
-		{"deep in a file", manyLines(100), "line 57\n", "LINE 57\n", strings.Replace(manyLines(100), "line 57\n", "LINE 57\n", 1), "at line 57", "54\tline 54\n55\tline 55\n56\tline 56\n57\tLINE 57\n58\tline 58\n59\tline 59\n60\tline 60\n"},
+		{"only a line break", "a\n\nb\n", "\n\n", "\n", "a\nb\n", "at line 1", "1→a\n2→b\n"},
+		{"unicode", "naïve café 日本\n", "café", "thé", "naïve thé 日本\n", "at line 1", "1→naïve thé 日本\n"},
+		{"special characters are not a pattern", "x = a.*b + [c] (d) $1 \\n\n", "a.*b + [c] (d) $1 \\n", "$0 \\1 .*", "x = $0 \\1 .*\n", "at line 1", "1→x = $0 \\1 .*\n"},
+		{"leading whitespace counts", "\tif x {\n\t\ty()\n\t}\n", "\t\ty()", "\t\tz()", "\tif x {\n\t\tz()\n\t}\n", "at line 2", "2→\t\tz()\n"},
+		{"deep in a file", manyLines(100), "line 57\n", "LINE 57\n", strings.Replace(manyLines(100), "line 57\n", "LINE 57\n", 1), "at line 57", "54→line 54\n55→line 55\n56→line 56\n57→LINE 57\n58→line 58\n59→line 59\n60→line 60\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -114,8 +114,8 @@ func TestEditSnippet(t *testing.T) {
 		p := f.file("f.txt", "top\nHERE\nbottom\n")
 		res := f.readThenEdit(p, "HERE\n", manyLines(40))
 		text := core.TextOf(res.Content)
-		mustContain(t, text, "Lines 1-25 are now:\n1\ttop\n2\tline 1\n", "25\tline 24\n", "[... 16 more lines of the new text follow.]")
-		mustNotContain(t, text, "26\t", "bottom")
+		mustContain(t, text, "Lines 1-25 are now:\n1→top\n2→line 1\n", "25→line 24\n", "[... 16 more lines of the new text follow.]")
+		mustNotContain(t, text, "26→", "bottom")
 	})
 	t.Run("turned off", func(t *testing.T) {
 		f := newFixture(t, Options{EditContextLines: -1})
@@ -129,13 +129,13 @@ func TestEditSnippet(t *testing.T) {
 		f := newFixture(t, Options{EditContextLines: 1})
 		p := f.file("f.txt", manyLines(9))
 		res := f.readThenEdit(p, "line 5", "five")
-		mustContain(t, core.TextOf(res.Content), "Lines 4-6 are now:\n4\tline 4\n5\tfive\n6\tline 6\n")
+		mustContain(t, core.TextOf(res.Content), "Lines 4-6 are now:\n4→line 4\n5→five\n6→line 6\n")
 	})
 	t.Run("long lines are cut as Read cuts them", func(t *testing.T) {
 		f := newFixture(t, Options{ReadMaxLineChars: 20})
 		p := f.file("f.txt", strings.Repeat("x", 50)+" end\n")
 		res := f.readThenEdit(p, "xxxxx end", "yyyyy end")
-		mustContain(t, core.TextOf(res.Content), "1\t"+strings.Repeat("x", 20)+" [... 34 more characters on this line]\n")
+		mustContain(t, core.TextOf(res.Content), "1→"+strings.Repeat("x", 20)+" [... 34 more characters on this line]\n")
 	})
 }
 
@@ -207,120 +207,6 @@ func TestEditOfAFileChangedBehindItsBack(t *testing.T) {
 	f.ok(f.edit, in{"file_path": q, "old_string": "line 25\n", "new_string": "y\n"})
 }
 
-// The tab Read puts after a line's number, copied in front of every line of
-// both strings, is left out, and the reply says so. Where that is not plain
-// the edit misses, as it did.
-func TestEditLeavesOutReadsTab(t *testing.T) {
-	const src = "func f() {\n\tif x {\n\t\treturn 1\n\t}\n\n\treturn 1\n}\nvar a = 1\n"
-	for _, tc := range []struct{ name, old, repl, want string }{
-		{"one line", "\t\tif x {", "\t\tif y {", "func f() {\n\tif y {\n\t\treturn 1\n\t}\n\n\treturn 1\n}\nvar a = 1\n"},
-		{"several, one of them blank", "\t\t}\n\n\t\treturn 1\n\t}\n", "\t\t}\n\n\t\t// Two.\n\t\treturn 2\n\t}\n", "func f() {\n\tif x {\n\t\treturn 1\n\t}\n\n\t// Two.\n\treturn 2\n}\nvar a = 1\n"},
-		{"a line that is not indented", "\tvar a = 1", "\tvar a = 2", "func f() {\n\tif x {\n\t\treturn 1\n\t}\n\n\treturn 1\n}\nvar a = 2\n"},
-		{"a first line that begins partway", "if x {\n\t\t\treturn 1\n\t\t}", "if y {\n\t\t\treturn 3\n\t\t}", "func f() {\n\tif y {\n\t\treturn 3\n\t}\n\n\treturn 1\n}\nvar a = 1\n"},
-		{"several lines for one", "x {\n\t\t\treturn 1\n\t\t}", "x {}", "func f() {\n\tif x {}\n\n\treturn 1\n}\nvar a = 1\n"},
-		{"taken out", "\t\t\treturn 1\n\t\t}\n\n", "", "func f() {\n\tif x {\n\treturn 1\n}\nvar a = 1\n"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			f := newFixture(t, Options{})
-			p := f.file("a.go", src)
-			f.ok(f.read, in{"file_path": p})
-			res := f.ok(f.edit, in{"file_path": p, "old_string": tc.old, "new_string": tc.repl})
-			if got := f.content(p); got != tc.want {
-				t.Errorf("the file is\n%q, want\n%q", got, tc.want)
-			}
-			if !strings.Contains(res, "began with one tab too many, the one Read puts after a line's number") {
-				t.Errorf("the reply does not say what was left out: %s", res)
-			}
-		})
-	}
-	for _, tc := range []struct {
-		name, old, repl string
-		all             bool
-		says            string
-	}{
-		{"the new text is indented as the file is", "\t\tif x {", "\tif y {", false, "was not found"},
-		{"so are its lines after the first", "if x {\n\t\t\treturn 1", "if x {\n\t\treturn 2", false, "was not found"},
-		{"a line of the new text without the tab", "\t\tif x {", "\t\tif y {\n// Why.", false, "was not found"},
-		{"a later line of the old text without the tab", "\tfunc f() {\n\t\tif x {\n\t\t\treturn 1\n}", "", false, "was not found"},
-		{"in two places", "\t\treturn 1\n", "\t\treturn 2\n", false, "old_string without the tab Read puts after a line's number, which it has in front of its lines, is found 2 times"},
-		{"not at the start of a line", "\ta = 1", "\ta = 2", false, "was not found"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			f := newFixture(t, Options{})
-			// (With the tab of "in two places" taken off, both returns match.)
-			p := f.file("a.go", strings.Replace(src, "\t\treturn 1", "\treturn 1", 1))
-			f.ok(f.read, in{"file_path": p})
-			f.fails(f.edit, in{"file_path": p, "old_string": tc.old, "new_string": tc.repl, "replace_all": tc.all}, tc.says)
-			if tc.name == "in two places" {
-				f.ok(f.edit, in{"file_path": p, "old_string": tc.old, "new_string": tc.repl, "replace_all": true})
-				if got := f.content(p); strings.Count(got, "\n\treturn 2\n") != 2 {
-					t.Errorf("with replace_all the file is\n%q", got)
-				}
-			}
-		})
-	}
-}
-
-// Text the session itself has replaced is not another line's with Read's tab in
-// front: the same edit sent twice, as small models send them, went to a line
-// one tab out the second time. It misses and says why, as text from before
-// another edit or a Write does.
-func TestEditOfTextAlreadyReplaced(t *testing.T) {
-	const src = "func f() error {\n\tif a {\n\t\tx()\n\t\treturn err\n\t}\n\tx()\n\treturn err\n}\n"
-	edit := in{"old_string": "\t\treturn err\n", "new_string": "\t\treturn a\n"}
-	whole := in{"content": strings.Replace(src, "\t\treturn err\n", "\t\treturn a\n", 1)}
-	for _, tc := range []struct {
-		name      string
-		held      string // what the file held as the session came to it; if not src, it wrote src there
-		eol       string
-		first     in
-		old, repl string
-	}{
-		{"the same edit", src, "\n", edit, "\t\treturn err\n", "\t\treturn a\n"},
-		{"other new text", src, "\n", edit, "\t\treturn err\n", "\t\treturn b\n"},
-		{"the lines around it too", src, "\n", edit, "\t\tx()\n\t\treturn err\n", "\t\tx()\n\t\treturn b\n"},
-		{"after a Write", src, "\n", whole, "\t\treturn err\n", "\t\treturn a\n"},
-		{"after a Write, with CRLF", src, "\r\n", whole, "\t\tx()\n\t\treturn err\n", "\t\tx()\n\t\treturn a\n"},
-		{"in a file the session made", "", "\n", edit, "\t\treturn err\n", "\t\treturn a\n"},
-		{"in a file that held an empty line", "\n", "\n", edit, "\t\tx()\n\t\treturn err\n", "\t\tx()\n\t\treturn a\n"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			f := newFixture(t, Options{})
-			p := f.path("a.go")
-			if tc.held != "" {
-				f.file("a.go", strings.ReplaceAll(tc.held, "\n", tc.eol))
-				f.ok(f.read, in{"file_path": p})
-			}
-			if tc.held != src {
-				f.ok(f.write, in{"file_path": p, "content": src})
-			}
-			tool := f.edit
-			if tc.first["content"] != nil {
-				tool = f.write
-			}
-			tc.first["file_path"] = p
-			f.ok(tool, tc.first)
-			was := f.content(p)
-			f.fails(f.edit, in{"file_path": p, "old_string": tc.old, "new_string": tc.repl},
-				"so nothing was changed: this session has already replaced that text", "send its text as the file has it, without the tab Read puts after a line's number")
-			if got := f.content(p); got != was {
-				t.Errorf("the file is\n%q, and was\n%q", got, was)
-			}
-			f.ok(f.edit, in{"file_path": p, "old_string": "\tx()\n\treturn err\n}", "new_string": "\tx()\n\treturn nil\n}"})
-		})
-	}
-
-	// An edit elsewhere does not keep Read's tab from being left out.
-	f := newFixture(t, Options{})
-	p := f.file("a.go", src)
-	f.ok(f.read, in{"file_path": p})
-	f.ok(f.edit, in{"file_path": p, "old_string": "func f()", "new_string": "func g()"})
-	f.ok(f.edit, in{"file_path": p, "old_string": "\t\tif a {", "new_string": "\t\tif b {"})
-	if got := f.content(p); !strings.HasPrefix(got, "func g() error {\n\tif b {\n") {
-		t.Errorf("the file is\n%q", got)
-	}
-}
-
 func TestEditTextNotFound(t *testing.T) {
 	curly := "say “hello” to the ‘world’ — now\n"
 	tests := []struct {
@@ -333,10 +219,10 @@ func TestEditTextNotFound(t *testing.T) {
 			"indentation",
 			"func f() {\n\tif x {\n\t\treturn 1\n\t}\n}\n",
 			"    if x {\n        return 1\n    }",
-			[]string{"was not found", "nothing was changed", "The closest text is at lines 2-4", "only the indentation differs: line 2 begins with 1 tab, and old_string has 4 spaces there", "2\t\tif x {\n3\t\t\treturn 1\n4\t\t}\n", "Copy the text exactly"},
+			[]string{"was not found", "nothing was changed", "The closest text is at lines 2-4", "only the indentation differs: line 2 begins with 1 tab, and old_string has 4 spaces there", "2→\tif x {\n3→\t\treturn 1\n4→\t}\n", "Copy the text exactly"},
 		},
 		{
-			"the tab after Read's line number, taken for the line's own",
+			"one tab too many, and a space",
 			"func f() {\n\ts.onHand -= qty\n}\n",
 			"\t\t s.onHand -= qty",
 			[]string{"The closest text is at line 2, where only the indentation differs: line 2 begins with 1 tab, and old_string has 2 tabs and 1 space there."},
@@ -345,40 +231,46 @@ func TestEditTextNotFound(t *testing.T) {
 			"spaces at the ends of lines",
 			"alpha  \nbeta\t\ngamma\n",
 			"alpha\nbeta\ngamma",
-			[]string{"The closest text is at lines 1-3", "only spaces or tabs at the ends of lines differ", "1\talpha  \n"},
+			[]string{"The closest text is at lines 1-3", "only spaces or tabs at the ends of lines differ", "1→alpha  \n"},
 		},
 		{
 			"spacing inside a line",
 			"x := foo(a,  b)\n",
 			"foo(a, b)",
-			[]string{"The closest text is at line 1", "only the spacing differs", "1\tx := foo(a,  b)\n"},
+			[]string{"The closest text is at line 1", "only the spacing differs", "1→x := foo(a,  b)\n"},
 		},
 		{
 			"letter case",
 			"first\nHello World\n",
 			"hello world",
-			[]string{"The closest text is at line 2", "only the letter case differs", "2\tHello World\n"},
+			[]string{"The closest text is at line 2", "only the letter case differs", "2→Hello World\n"},
 		},
 		{
 			"typographic characters",
 			curly,
 			"say \"hello\" to the 'world' - now",
-			[]string{"The closest text is at line 1", "typographic characters", "1\t" + curly},
+			[]string{"The closest text is at line 1", "typographic characters", "1→" + curly},
 		},
 		{
 			"the line numbers Read shows",
 			"alpha\nbeta\ngamma\n",
-			"1\talpha\n2\tbeta",
+			"1→alpha\n2→beta",
+			[]string{"was not found", "old_string has the line numbers that Read puts in front of each line", "send the text without them"},
+		},
+		{
+			"line numbers as cat -n writes them",
+			"alpha\nbeta\ngamma\n",
+			"     1\talpha\n     2\tbeta\n",
 			[]string{"was not found", "old_string has the line numbers that Read puts in front of each line", "send the text without them"},
 		},
 		{
 			"line numbers and something else wrong",
 			"alpha\nbeta\ngamma\n",
-			"1\talpha\n2\tbetta\n3\tgamma",
+			"1→alpha\n2→betta\n3→gamma",
 			[]string{"also has the line numbers Read shows", "The first line of old_string is at line 1", "line 2 of old_string does not match", `old_string has "betta"`, `the file has "beta"`},
 		},
 		{
-			"tab-separated numbers are not line numbers",
+			"numbers in columns are not line numbers",
 			"7\tseven\n9\tnine\n",
 			"7\tseven\n9\tnein",
 			[]string{"The first line of old_string is at line 1", `old_string has "9\tnein"`},
@@ -399,7 +291,7 @@ func TestEditTextNotFound(t *testing.T) {
 			"a later line differs",
 			"func a() {\n\treturn 1\n}\n\nfunc b() {\n\treturn 2\n}\n",
 			"func b() {\n\treturn 3\n}",
-			[]string{"The first line of old_string is at line 5 of the file", "line 2 of old_string does not match", `old_string has "\treturn 3"`, `the file has "\treturn 2"`, "5\tfunc b() {\n6\t\treturn 2\n7\t}\n"},
+			[]string{"The first line of old_string is at line 5 of the file", "line 2 of old_string does not match", `old_string has "\treturn 3"`, `the file has "\treturn 2"`, "5→func b() {\n6→\treturn 2\n7→}\n"},
 		},
 		{
 			"old_string runs past the end",

@@ -175,7 +175,7 @@ func TestCloseCheck(t *testing.T) {
 		"Files the agent's edits and writes changed in the todo: none",
 		"The result the agent is closing the todo with, which is its claim:\n  README.md now says colour, not color",
 		"the agent called Read: {\"file_path\":\"README.md\"}",
-		"the tool returned: 1\t# The docs",
+		"the tool returned: 1→# The docs",
 		"Is that result what came of the todo \"fix the typo in README.md\", and not of other work?")
 	body := sides[0].JSON
 	if body["temperature"] != float64(0) || body["max_tokens"] != float64(1500) {

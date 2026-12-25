@@ -234,11 +234,11 @@ func TestStdinOfEveryEvent(t *testing.T) {
 		{
 			name: "PostToolBatch",
 			in: Input{Event: PostToolBatch, ToolCalls: []BatchCall{
-				{ToolName: "Read", ToolUseID: "toolu_01", ToolInput: json.RawMessage(`{"file_path":"/p/a.go"}`), ToolResponse: "1\tpackage a"},
+				{ToolName: "Read", ToolUseID: "toolu_01", ToolInput: json.RawMessage(`{"file_path":"/p/a.go"}`), ToolResponse: "1→package a"},
 				{ToolName: "Bash", ToolUseID: "toolu_02", ToolResponse: "Exit code 1"},
 			}},
 			want: with(common(PostToolBatch), map[string]any{"permission_mode": "default", "tool_calls": []any{
-				map[string]any{"tool_name": "Read", "tool_use_id": "toolu_01", "tool_input": map[string]any{"file_path": "/p/a.go"}, "tool_response": "1\tpackage a"},
+				map[string]any{"tool_name": "Read", "tool_use_id": "toolu_01", "tool_input": map[string]any{"file_path": "/p/a.go"}, "tool_response": "1→package a"},
 				map[string]any{"tool_name": "Bash", "tool_use_id": "toolu_02", "tool_input": map[string]any{}, "tool_response": "Exit code 1"},
 			}}),
 		},

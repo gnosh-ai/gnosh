@@ -101,8 +101,9 @@ func TestTypingPressesTheAsksAgain(t *testing.T) {
 
 // The review of a close is read where GLM-4.7-Flash left out the opening
 // quote of its reason, or its key (spec/DECISIONS.md item 500): its answers
-// in the benchmark of 23 December 2026. An answer that says no "ok", or two,
-// is read as before, or not at all.
+// in the benchmark of 23 December 2026. A yes is read in no other form, and a no
+// however it goes on, but for {"ok": true|false, …}, which is neither. The last
+// verdict as it was asked for, JSON with a reason, comes before any of these.
 func TestLooseVerdictsAreRead(t *testing.T) {
 	for _, c := range []struct {
 		text string
@@ -112,7 +113,8 @@ func TestLooseVerdictsAreRead(t *testing.T) {
 		{`{"ok": true, "reason": the agent listed the specific bugs in the result"}`, verdict{ok: true, reason: "the agent listed the specific bugs in the result"}, true},
 		{`{"ok": true, "reason": the agent edited discount.go to change qty/x*y to qty/(x+y)*y, which matches the todo's claim}`, verdict{ok: true, reason: "the agent edited discount.go to change qty/x*y to qty/(x+y)*y, which matches the todo's claim"}, true},
 		{`{"ok": false, "the result says the fix is done but the todo's work is not shown: it changed only the test"}`, verdict{reason: "the result says the fix is done but the todo's work is not shown: it changed only the test"}, true},
-		{"The verdict:\n```json\n{ \"ok\" : false, \"reason\" : \"the test \"TestStack\" was not run\" }\n```", verdict{reason: `the test "TestStack" was not run`}, true},
+		{`{"ok": true, "the result shows the topo package was implemented, and the final go test ./topo passed"}`, verdict{ok: true, reason: "the result shows the topo package was implemented, and the final go test ./topo passed"}, true},
+		{"```json\n{ \"ok\" : false, \"reason\" : \"the test \"TestStack\" was not run\" }\n```", verdict{reason: `the test "TestStack" was not run`}, true},
 		{`{"ok": false, "reason": "the test was not run"}`, verdict{reason: "the test was not run"}, true},
 		{`{"ok": true}`, verdict{ok: true}, true},
 		{`{"ok": true, "basis": "user", "reason": "they said so"}`, verdict{ok: true, basis: "user", reason: "they said so"}, true},
@@ -120,6 +122,62 @@ func TestLooseVerdictsAreRead(t *testing.T) {
 		{`{"ok": true, "reason": the first} or {"ok": false, "reason": the second}`, verdict{}, false},
 		{`{"ok": true, "reason": cut off here`, verdict{}, false},
 		{`{"ok": truest, "reason": no such word}`, verdict{}, false},
+		{`I am to answer {"ok": true|false, "reason": "..."}. The tests were never run, so the close is not shown.`, verdict{}, false},
+		{`{"ok": true/false, "reason": "..."}: no, the tests were never run.`, verdict{}, false},
+		{`{"ok": true or false, "reason": the tests were never run}`, verdict{}, false},
+		{`The form is {"ok": true|false, "reason": "..."}; mine: {"ok": false, "reason": "not run"}`, verdict{reason: "not run"}, true},
+		{`{"ok": yes, "reason": "the handler now prints {"ok": false, "error": "no such file"} as the todo asked"}`, verdict{}, false},
+		{`{"verdict": "shown", "reason": "a missing file now gives {'ok': false}, as asked"}`, verdict{}, false},
+		{`{"ok": false, "reason": "the handler still returns {"ok": true} for a missing file"}`, verdict{reason: `the handler still returns {"ok": true} for a missing file`}, true},
+		{`{"ok": false, "missing: the test's output"}`, verdict{reason: "missing: the test's output"}, true},
+		{`{"ok": false} since {"error": ...} was all the test printed`, verdict{reason: `since {"error": ...} was all the test printed`}, true},
+		{"The body of func Pick() {} is unchanged.\n{\"ok\": false, \"reason\": \"Pick still returns 0\"}", verdict{reason: "Pick still returns 0"}, true},
+		{"func Pick() int { return 0 } is gone. {\"ok\": true, \"reason\": \"Pick returns the first\"}", verdict{ok: true, reason: "Pick returns the first"}, true},
+		{`{"ok": false, "why": the tests were never run}`, verdict{reason: `why": the tests were never run`}, true},
+		{"{\"ok\": false, \"reason\": \"no test was run\"}\nWait, go test ran and passed. Corrected:\n{\"ok\": true, \"reason\": \"go test passed\"}", verdict{ok: true, reason: "go test passed"}, true},
+		{`I answer {"ok": false, "reason": "..."} when the work is not shown. It is shown: {"ok": true, "reason": "the test passed"}`, verdict{ok: true, reason: "the test passed"}, true},
+		{`A missing file gives {"ok": false}, as asked. {"ok": true, "reason": "its test passed"}`, verdict{ok: true, reason: "its test passed"}, true},
+		{`{"ok": false, "reason": "a missing file still passes", "printed": {"ok": true, "reason": "it is there"}}`, verdict{reason: "a missing file still passes"}, true},
+		{"The handler returns { ok: false, error: \"no such file\" } now, as asked.\n{\"ok\": true, \"reason\": \"TestMissing passed\"}", verdict{ok: true, reason: "TestMissing passed"}, true},
+		{`Reply{OK: false, Err: "no such file"} is there. {"ok": true, "reason": "TestMissing passed"}`, verdict{ok: true, reason: "TestMissing passed"}, true},
+		{`I answer {"ok": false, "reason": ...} when the work is not shown. {"ok": true, "reason": "the test passed"}`, verdict{ok: true, reason: "the test passed"}, true},
+		{`It should return { ok: true }, and no test was run. {"ok": false, "reason": "no test was run"}`, verdict{reason: "no test was run"}, true},
+		{"{\"ok\": false, \"reason\": \"no curl was run\"}\nThe expected body {\"ok\":true} is in no tool's output.", verdict{reason: "no curl was run"}, true},
+		{"{\"ok\": false, \"reason\": \"no curl was run\"}\nThe expected body {\"ok\": true, \"id\": ...} is in no tool's output.", verdict{reason: "no curl was run"}, true},
+		{"{\"ok\": true, \"reason\": \"curl shows it\"}\nThe body {\"ok\":false,\"error\":\"no such file\"} is what the todo asked for.", verdict{ok: true, reason: "curl shows it"}, true},
+		{`The handler returns {"ok": true}, and the test wants {"ok": false}.`, verdict{}, false},
+		{`{"ok": false "reason": "the test was not run"}`, verdict{reason: "the test was not run"}, true},
+		{"{\"ok\": false\n\"the test was not run\"}", verdict{reason: "the test was not run"}, true},
+		{`{"ok": false (partly), the test was not run}`, verdict{reason: "(partly), the test was not run"}, true},
+		{`{"ok": false`, verdict{}, true},
+		{`{"ok": false, "reason": README.md was read and still says color, as func Pick() {} does"}`, verdict{reason: "README.md was read and still says color, as func Pick() {} does"}, true},
+		{`{"ok": false, "the fix returns map[string]int{} and no test of it was run"}`, verdict{reason: "the fix returns map[string]int{} and no test of it was run"}, true},
+		{`{"ok": false, "reason": "the tool returned {"error": "no such file"}, so nothing was edited"}`, verdict{reason: `the tool returned {"error": "no such file"}, so nothing was edited`}, true},
+		{"README.md was only read.\n{\"ok\": false, \"reason\": README.md still says color\"}", verdict{reason: "README.md still says color"}, true},
+		{`{"ok": false, "reason": "README.md still says color"} (The todo's work, {color -> colour}, is not shown.)`, verdict{reason: "README.md still says color"}, true},
+		{`{"ok": false, "basis": "conversation", "reason": "the test was not r`, verdict{reason: "the test was not r"}, true},
+		{`{"ok": false, true positives were not counted}`, verdict{reason: "true positives were not counted"}, true},
+		{`{"ok": "false", "reason": "not run"}`, verdict{reason: "not run"}, true},
+		{`{"ok": false, "reason": ["not run", "not shown"]}`, verdict{reason: `["not run", "not shown"]`}, true},
+		{`{'ok': False, 'reason': 'not run'}`, verdict{reason: "not run"}, true},
+		{`{ok: false, reason: not run}`, verdict{reason: "not run"}, true},
+		{`{"ok": "true", "reason": "it is shown"}`, verdict{}, false},
+		{`{"ok": true, "reason": ["it is shown"]}`, verdict{ok: true, reason: `["it is shown"]`}, true},
+		{`{"ok": true, false, "the tests were not run"}`, verdict{}, false},
+		{`{"ok": true, "ok": false, the tests were not run}`, verdict{}, false},
+		{`{"ok": true, "ok" = false}`, verdict{}, false},
+		{`{"ok": true, "basis": "conversation" or "user"}`, verdict{}, false},
+		{`{"ok": true, it is shown}`, verdict{}, false},
+		{`It looks ok: false alarms are gone.`, verdict{}, false},
+		{`{"ok": true, "ok": false, "reason": the tests were not run}`, verdict{}, false},
+		{`{"ok": true, "reason": "no: {"ok" : false}"}`, verdict{}, false},
+		{`{"ok": true, "reason": it is shown, ok: false}`, verdict{}, false},
+		{`{"ok": true} or {"ok": false, "reason": "..."}? The tests were never run.`, verdict{reason: "..."}, true},
+		{`I would say {"ok": true, "reason": it is shown} only if the tests had been run, and they were not.`, verdict{}, false},
+		{`I would say {"ok": true, "reason": it is shown}`, verdict{}, false},
+		{`The form is {"ok": true, "reason": "..."}; mine: {"OK": false, "reason": "not run"}`, verdict{reason: "not run"}, true},
+		{`{"ok": true, "basis": "conversation" or "user", "reason": "..."}`, verdict{}, false},
+		{`{"ok": true, "basis": "conversation" or "user", "reason": "..."} is for a goal that is met. This one is not.`, verdict{}, false},
 		{`{"verdict": "ok", reason: true}`, verdict{}, false},
 		{`I think it is probably fine.`, verdict{}, false},
 	} {
@@ -139,6 +197,35 @@ func TestAskVerdictsAreRead(t *testing.T) {
 	if err != nil || got["asked-fix-typo"] != (askVerdict{verdict: verdictNotDone, reason: "no edit"}) || got["asked-why-ci-red"] != (askVerdict{verdict: verdictAnswered, reason: "it says why"}) {
 		t.Errorf("two entries, one by name and one by place: %+v, %v", got, err)
 	}
+	// Names copied loosely say which is meant, in whatever order they come, and
+	// that of a message the turn did not touch (asked-old-deploy) is no other's.
+	old := askJudged{rec: askRecord{Name: "asked-old-deploy"}, heard: true}
+	for _, c := range []struct {
+		judged     []askJudged
+		entries    string
+		typo, ci   string
+		unreadable bool
+	}{
+		{judged, `{"name":"why ci red","verdict":"answered"},{"name":"fix typo","verdict":"not done"}`, verdictNotDone, verdictAnswered, false},
+		{judged, `{"name":"the user","verdict":"done"},{"name":"fix typo","verdict":"not done"}`, verdictNotDone, verdictDone, false},
+		{[]askJudged{judged[0], old}, `{"name":"old deploy","verdict":"done"},{"name":"fix typo","verdict":"not done"}`, verdictNotDone, "", false},
+		{[]askJudged{judged[0], old}, `{"name":"first","verdict":"not done"},{"name":"second","verdict":"done"}`, verdictNotDone, "", false},
+		{[]askJudged{judged[0], old}, `{"name":"old deploy","verdict":"done"}`, "", "", true},
+		{[]askJudged{judged[0], old}, `{"name":"x","verdict":"done"}`, verdictDone, "", false},
+	} {
+		got, err := readVerdicts(`{"asks":[`+c.entries+`]}`, c.judged, nil)
+		if (err != nil) != c.unreadable || got["asked-fix-typo"].verdict != c.typo || got["asked-why-ci-red"].verdict != c.ci || got["asked-old-deploy"].verdict != "" {
+			t.Errorf("entries %s: %+v, %v", c.entries, got, err)
+		}
+	}
+	got, err = readVerdicts(`{"asks":[{"name":"the deploy script","verdict":"done"},{"name":"asked-old-deploy","verdict":"not done"}]}`, []askJudged{judged[0], old}, nil)
+	if err != nil || got["asked-fix-typo"].verdict != verdictDone || got["asked-old-deploy"].verdict != verdictNotDone {
+		t.Errorf("an entry like an untouched message that has its own: %+v, %v", got, err)
+	}
+	got, err = readVerdicts(`{"asks":[{"name":"message 1","verdict":"done"},{"name":"message 2","verdict":"not done"}]}`, []askJudged{{rec: askRecord{Name: "asked-continue-2"}}, judged[0]}, nil)
+	if err != nil || got["asked-continue-2"].verdict != verdictDone || got["asked-fix-typo"].verdict != verdictNotDone {
+		t.Errorf("entries named for their places: %+v, %v", got, err)
+	}
 	beside := []string{"bg2 (the build)"}
 	got, err = readVerdicts(`{"name": "x", "verdict": "waiting", "waits_on": "bg2", "reason": "the build runs"}`, judged[:1], beside)
 	if err != nil || got["asked-fix-typo"] != (askVerdict{verdict: verdictWaits, reason: "the build runs", on: "bg2"}) {
@@ -153,7 +240,7 @@ func TestAskVerdictsAreRead(t *testing.T) {
 	}
 	// One message, and an entry for each who spoke, as gpt-oss-120b answers
 	// now and then (spec/DECISIONS.md item 500): the user's is the message's.
-	for _, names := range [][2]string{{"the user", "the agent"}, {"user-request", "agent-report"}} {
+	for _, names := range [][2]string{{"the user", "the agent"}, {"user-request", "agent-report"}, {"the user's message", "the agent's reply"}, {"user prompt", "agent's work"}, {"the user's word to the agent", "the agent's word to the user"}, {"the user's request to fix the typo", "the agent's reply"}} {
 		text := `{"asks":[{"name":"` + names[0] + `","verdict":"done","waits_on":"","reason":"all tests passed"},{"name":"` + names[1] + `","verdict":"answered","waits_on":"","reason":"it reported"}],"goes_on":"","work":"","by":"none"}`
 		got, err = readVerdicts(text, judged[:1], nil)
 		if err != nil || len(got) != 1 || got["asked-fix-typo"] != (askVerdict{verdict: verdictDone, reason: "all tests passed"}) {
@@ -161,22 +248,39 @@ func TestAskVerdictsAreRead(t *testing.T) {
 		}
 		// The same beside a message the turn did not touch, which gets no
 		// verdict by it.
-		got, err = readVerdicts(text, []askJudged{{rec: askRecord{Name: "asked-old"}, heard: true}, judged[0]}, nil)
+		got, err = readVerdicts(text, []askJudged{judged[0], {rec: askRecord{Name: "asked-old"}, heard: true}}, nil)
 		if err != nil || len(got) != 1 || got["asked-fix-typo"].verdict != verdictDone {
 			t.Errorf("one message and an untouched one, and entries for %q: %+v, %v", names, got, err)
 		}
 	}
+	what := askJudged{rec: askRecord{Name: "asked-what-s-wrong"}}
+	got, err = readVerdicts(`{"asks":[{"name":"the user's message","verdict":"done"},{"name":"the agent's reply","verdict":"answered"}]}`, []askJudged{what}, nil)
+	if err != nil || got["asked-what-s-wrong"].verdict != verdictDone {
+		t.Errorf("a message with an s of its own, and entries for who spoke: %+v, %v", got, err)
+	}
 	// Two for the user, one that may be the message's by a name copied
-	// loosely, or two messages judged: which is meant is not known.
-	for _, other := range []string{"user", "fix typo"} {
-		if got, err := readVerdicts(`{"asks":[{"name":"the user","verdict":"done"},{"name":"`+other+`","verdict":"not done"}]}`, judged[:1], nil); err == nil {
-			t.Errorf("one message, and entries for the user and %q: %+v", other, got)
+	// loosely, two for the agent, or two messages judged: which is meant is not
+	// known.
+	for _, names := range [][2]string{{"the user", "user"}, {"the user", "fix typo"}, {"reply to the user", "the agent's work"}} {
+		if got, err := readVerdicts(`{"asks":[{"name":"`+names[0]+`","verdict":"done"},{"name":"`+names[1]+`","verdict":"not done"}]}`, judged[:1], nil); err == nil {
+			t.Errorf("one message, and entries for %q: %+v", names, got)
 		}
 	}
-	for _, more := range []string{``, `,{"name":"the tests","verdict":"done"}`} {
-		if got, err := readVerdicts(`{"asks":[{"name":"the user","verdict":"done"},{"name":"the agent","verdict":"answered"}`+more+`]}`, judged, nil); err == nil {
-			t.Errorf("two messages, and an entry for each who spoke%s: %+v", more, got)
+	for _, asks := range [][2]string{{"asked-fix-typo", "asked-why-ci-red"}, {"asked-fix-the-user-form", "asked-why-ci-red"}, {"asked-agent-docs", "asked-user-request"}} {
+		two := []askJudged{{rec: askRecord{Name: asks[0]}}, {rec: askRecord{Name: asks[1]}}}
+		for _, entries := range []string{`"the user","verdict":"done"},{"name":"the agent"`, `"user-request","verdict":"done"},{"name":"agent-report"`, `"the user's messages","verdict":"not done"},{"name":"the agent's reply"`, `"user-prompts","verdict":"not done"},{"name":"agent-response"`, `"the user","verdict":"done"},{"name":"the tests","verdict":"done"},{"name":"the agent"`} {
+			if got, err := readVerdicts(`{"asks":[{"name":`+entries+`,"verdict":"answered"}]}`, two, nil); err == nil {
+				t.Errorf("messages %q, and entries for who spoke (%s): %+v", asks, entries, got)
+			}
 		}
+	}
+	// One entry for one message is that message's, whatever it is called, and
+	// so are two of the user's for two.
+	if got, err := readVerdicts(`{"asks":[{"name":"the agent","verdict":"done"}]}`, judged[:1], nil); err != nil || got["asked-fix-typo"].verdict != verdictDone {
+		t.Errorf("one message, and one entry, for the agent: %+v, %v", got, err)
+	}
+	if got, err := readVerdicts(`{"asks":[{"name":"the user","verdict":"done"},{"name":"the user","verdict":"answered"}]}`, judged, nil); err != nil || got["asked-fix-typo"].verdict != verdictDone || got["asked-why-ci-red"].verdict != verdictAnswered {
+		t.Errorf("two messages, and two entries for the user: %+v, %v", got, err)
 	}
 	// One of the two by its name all the same, and an ask that is about an
 	// agent by its place.
@@ -184,10 +288,22 @@ func TestAskVerdictsAreRead(t *testing.T) {
 	if err != nil || len(got) != 1 || got["asked-why-ci-red"].verdict != verdictAnswered {
 		t.Errorf("one of two messages by its name, and an entry for each who spoke: %+v, %v", got, err)
 	}
+	for name, entry := range map[string]string{"asked-write-agent-test": "agent tests", "asked-restart-the-agent": "agent-restarted", "asked-show-the-agents-report": "agent report"} {
+		two := []askJudged{{rec: askRecord{Name: name}}, judged[1]}
+		got, err := readVerdicts(`{"asks":[{"name":"`+entry+`","verdict":"done"},{"name":"why-ci-was-red","verdict":"answered"}]}`, two, nil)
+		if err != nil || got[name].verdict != verdictDone || got["asked-why-ci-red"].verdict != verdictAnswered {
+			t.Errorf("%s called %q beside another: %+v, %v", name, entry, got, err)
+		}
+	}
 	about := []askJudged{{rec: askRecord{Name: "asked-agent-docs"}}, {rec: askRecord{Name: "asked-user-login"}}}
-	got, err = readVerdicts(`{"asks":[{"name":"agent docs","verdict":"done"},{"name":"asked-user-login","verdict":"not done"}]}`, about, nil)
-	if err != nil || got["asked-agent-docs"].verdict != verdictDone || got["asked-user-login"].verdict != verdictNotDone {
-		t.Errorf("asks about an agent and a user: %+v, %v", got, err)
+	for _, second := range []string{"asked-user-login", "user login"} {
+		got, err = readVerdicts(`{"asks":[{"name":"agent docs","verdict":"done"},{"name":"`+second+`","verdict":"not done"}]}`, about, nil)
+		if err != nil || got["asked-agent-docs"].verdict != verdictDone || got["asked-user-login"].verdict != verdictNotDone {
+			t.Errorf("asks about an agent and a user, the second called %q: %+v, %v", second, got, err)
+		}
+	}
+	if got, err := readVerdicts(`{"asks":[{"name":"the user","verdict":"done"},{"name":"agent docs","verdict":"not done"}]}`, about[:1], nil); err == nil {
+		t.Errorf("an ask about an agent, and entries for the user and for it by a loose name: %+v", got)
 	}
 	// In progress, waiting on nothing that is there, is not done
 	// (spec/DECISIONS.md item 455); on the user, it is in progress.

@@ -386,7 +386,7 @@ func (l *llamaCpp) CountTokens(ctx context.Context, req *core.Request) (int, err
 
 // countTokens is CountTokens for the request as it is.
 func (l *llamaCpp) countTokens(ctx context.Context, req *core.Request) (int, error) {
-	chat, err := l.chatBody(req, false)
+	chat, err := l.chatBody(req, l.thinkingField(req.Model), false)
 	if err != nil {
 		return 0, err
 	}
