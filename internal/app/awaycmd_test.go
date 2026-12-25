@@ -70,16 +70,3 @@ func TestAwayToggle(t *testing.T) {
 	})
 	r.wantCode(t, 0)
 }
-
-// A model's server is the person's own on this machine or their network,
-// and a third party's elsewhere.
-func TestOwnServer(t *testing.T) {
-	for address, own := range map[string]bool{
-		"http://127.0.0.1:8080/v1": true, "localhost:11434": true, "http://studio.local:8080": true,
-		"http://100.101.102.103:8080": true, "https://api.anthropic.com": false, "": false, "api.openai.com": false,
-	} {
-		if got := ownServer(address); got != own {
-			t.Errorf("%q: own %v", address, got)
-		}
-	}
-}

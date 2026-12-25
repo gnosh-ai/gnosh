@@ -179,6 +179,34 @@ func TestFallbackOnTheSameLocalServer(t *testing.T) {
 	}
 }
 
+// A fallback's server is told from the one that failed by itself, and not
+// by the address they are shown at: another provider's model on the server
+// that failed is passed over, and one on another server of one's own that
+// is shown alike takes the turn.
+func TestFallbackGoesByTheServer(t *testing.T) {
+	same, elsewhere := &fakeModel{name: "same"}, &fakeModel{name: "elsewhere"}
+	on := func(m *fakeModel, server string) Fallback {
+		return Fallback{Name: m.name + "/m", Make: func(context.Context) (Model, error) {
+			return Model{Provider: m, Info: core.ModelInfo{ID: "m"}, Address: "http://203.0.113.7:8080", Server: server, Local: true}, nil
+		}}
+	}
+	r := newRig(t, func(o *Options) {
+		o.Model.Local = true
+		o.Fallbacks = []Fallback{on(same, o.Model.Server), on(elsewhere, "two")}
+	})
+	r.model.answer(func(*core.Request, int) step { return broken(core.ErrOverloaded, 503) })
+	elsewhere.push(say("from there"))
+	if res := r.run("hello"); res.Reason != EndCompleted || res.Text != "from there" {
+		t.Fatalf("result = %+v", res)
+	}
+	if n := same.count(); n != 0 {
+		t.Errorf("the busy server was asked %d times for another provider's model", n)
+	}
+	if warned := strings.Join(notices(r.rec, LevelWarning), "\n"); !strings.Contains(warned, "same/m is passed over: it is on the same model server") || strings.Contains(warned, "elsewhere/m is passed over") {
+		t.Errorf("warnings:\n%s", warned)
+	}
+}
+
 // r0 is the session's own provider, as Options names it.
 func r0(o *Options) core.Provider { return o.Model.Provider }
 

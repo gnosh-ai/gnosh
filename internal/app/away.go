@@ -5,8 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"net"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,7 +12,6 @@ import (
 	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
-	"github.com/gnosh-ai/gnosh/internal/config"
 	"github.com/gnosh-ai/gnosh/internal/permission"
 	"github.com/gnosh-ai/gnosh/internal/prompt"
 )
@@ -195,18 +192,6 @@ func (l *live) awaySetting() (seconds int, chosen bool) {
 		return 0, false
 	}
 	return l.cfg.Options.AwayAfter.V, l.cfg.Options.AwayAfter.Set
-}
-
-// ownServer reports whether a model's address is on this machine or the
-// person's own network, where work while they are away costs no more.
-func ownServer(address string) bool {
-	host := strings.TrimSpace(address)
-	if u, err := url.Parse(host); err == nil && u.Host != "" {
-		host = u.Hostname()
-	} else if h, _, err := net.SplitHostPort(host); err == nil {
-		host = h
-	}
-	return config.IsLocal(host)
 }
 
 // awayOnAfter is what /away on sets awayAfter to, in seconds, unless the

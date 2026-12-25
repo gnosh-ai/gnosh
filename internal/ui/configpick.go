@@ -14,9 +14,10 @@ import (
 // Claude Code's opens its settings: each option with its value and where
 // that comes from. Enter on one that is true or false turns it over; one
 // that takes one of a few words asks which; any other asks for its value,
-// the one in force to begin with. The change is the command /config
-// key=value, which keeps it for every project from gnosh's next start
-// (and puts the few that can be in force at once), as typing it does.
+// the one in force to begin with, which Enter leaves as it is. The change
+// is the command /config key=value, which keeps it for every project from
+// gnosh's next start (and puts the few that can be in force at once), as
+// typing it does.
 
 // configChooser is a session whose controls list gnosh's options
 // (app.SessionControls).
@@ -110,10 +111,12 @@ func (s *session) changeOption(ch app.ConfigChoice) {
 		pick := &question{q: agent.Question{Kind: "config", Title: ch.Key + " takes " + oneLine(ch.Takes) + ". Enter sets it; with nothing, what /config set is taken away."}}
 		pick.ui = menu.NewInput(menu.InputOptions{Title: pick.q.Title, Initial: initial, Placeholder: oneLine(ch.Value), AllowEmpty: true, Theme: s.th.Menu, Metrics: s.m})
 		pick.local = func(res menu.Result) {
-			if res.Cancelled {
+			value := strings.TrimSpace(res.Text)
+			if res.Cancelled || ch.Set && value == ch.Value {
+				// (As it is shown, an address is without what may be a
+				// secret in it: kept so, it would lead nowhere.)
 				return
 			}
-			value := strings.TrimSpace(res.Text)
 			if value == "" {
 				s.run("/config " + ch.Key + "=")
 				return

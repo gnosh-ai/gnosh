@@ -545,5 +545,5 @@ func (a *Agent) sidePlaceOf(m Model) bool {
 		return true
 	}
 	main := a.setup().model
-	return m.Address != "" && main.Address != "" && m.Address != main.Address
+	return m.Server != "" && main.Server != "" && m.Server != main.Server
 }

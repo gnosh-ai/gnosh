@@ -663,12 +663,20 @@ func TestSidePlace(t *testing.T) {
 		{"a provider that is not local", nil, true},
 		{"a small model on the same server", func(o *Options) {
 			o.Model.Local = true
-			o.Small = &Model{Provider: &fakeModel{name: "small"}, Info: core.ModelInfo{ID: "tiny"}, Address: o.Model.Address, Local: true}
+			o.Small = &Model{Provider: &fakeModel{name: "small"}, Info: core.ModelInfo{ID: "tiny"}, Address: o.Model.Address, Server: o.Model.Server, Local: true}
 		}, false},
 		{"a small model on another server", func(o *Options) {
 			o.Model.Local = true
-			o.Small = &Model{Provider: &fakeModel{name: "small"}, Info: core.ModelInfo{ID: "tiny"}, Address: "http://203.0.113.9:8081", Local: true}
+			o.Small = &Model{Provider: &fakeModel{name: "small"}, Info: core.ModelInfo{ID: "tiny"}, Address: "http://203.0.113.9:8081", Server: "two", Local: true}
 		}, true},
+		{"a small model on another server that is shown alike", func(o *Options) {
+			o.Model.Local = true
+			o.Small = &Model{Provider: &fakeModel{name: "small"}, Info: core.ModelInfo{ID: "tiny"}, Address: o.Model.Address, Server: "two", Local: true}
+		}, true},
+		{"a small model on a server that is not known", func(o *Options) {
+			o.Model.Local = true
+			o.Small = &Model{Provider: &fakeModel{name: "small"}, Info: core.ModelInfo{ID: "tiny"}, Address: "http://203.0.113.9:8081", Local: true}
+		}, false},
 	} {
 		r := newRig(t, c.mod)
 		if got := r.a.SidePlace(); got != c.want {

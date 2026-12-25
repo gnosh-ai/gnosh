@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"iter"
 	"maps"
@@ -62,6 +64,19 @@ func dialOnly(ctx context.Context, raw string) error {
 		return err
 	}
 	return conn.Close()
+}
+
+// serverID tells the model server at an address from any other
+// (agent.Model.Server): a digest of its scheme, host and whole path, since
+// the path can hold a token. A user name, a password and a query name no
+// other server, and are left out of it.
+func serverID(address string) string {
+	u, err := url.Parse(address)
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(u.Scheme + "://" + u.Host + u.EscapedPath()))
+	return hex.EncodeToString(sum[:])
 }
 
 // providerFor returns the client of a configured provider, making it the
@@ -349,6 +364,7 @@ func (l *live) buildModel(ctx context.Context, ref config.ModelRef, slot config.
 		Provider: pu.prov,
 		Info:     info,
 		Address:  pu.endpoint.Display,
+		Server:   serverID(pu.endpoint.URL),
 		Local:    pu.endpoint.Local,
 		Levels:   levels,
 		Level:    level,

@@ -29,6 +29,12 @@ type Model struct {
 	// It is only used in messages, so that a failure names the server.
 	Address string
 
+	// Server tells the provider's server from any other: models with the
+	// same one are on one server. It is only compared and never shown;
+	// Address, which is shown, may leave out what tells two servers apart.
+	// Empty means that is not known.
+	Server string
+
 	// Local says the provider is a model server on the person's own machine
 	// or network. For such a server a reply that is cut off at the length
 	// limit, when no limit was asked for, means the server's real window

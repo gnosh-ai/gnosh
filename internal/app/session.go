@@ -1702,7 +1702,7 @@ func (l *live) info() SessionInfo {
 	}
 	info.NotifyHooks = l.hooks.has(hooks.Notification)
 	_, chosen := l.awaySetting()
-	info.AskAway, info.OwnServer = l.interactive && !chosen, ownServer(m.Address)
+	info.AskAway, info.OwnServer = l.interactive && !chosen, m.Local
 	return info
 }
 

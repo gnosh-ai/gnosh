@@ -101,7 +101,7 @@ func (a *Agent) fallTo(ctx context.Context, from Model, est int) (Model, bool) {
 	a.fellOut[modelKey(from)] = true
 	if from.Local {
 		a.fellOut[serverKey(from)] = true
-		if from.Address != "" {
+		if from.Server != "" {
 			a.fellOut[addressKey(from)] = true
 		}
 	}
@@ -137,7 +137,7 @@ func (a *Agent) fallTo(ctx context.Context, from Model, est int) (Model, bool) {
 			continue
 		}
 		addr := ""
-		if m.Address != "" {
+		if m.Server != "" {
 			addr = addressKey(m)
 		}
 		switch {
@@ -178,7 +178,7 @@ func (a *Agent) fallTo(ctx context.Context, from Model, est int) (Model, bool) {
 }
 
 // serverKey and addressKey name a model's server, by its provider and by
-// its address, among the things that failed in a turn.
+// where it is (Model.Server), among the things that failed in a turn.
 func serverKey(m Model) string {
 	if m.Provider == nil {
 		return ""
@@ -186,7 +186,7 @@ func serverKey(m Model) string {
 	return "server\x00" + m.Provider.Name()
 }
 
-func addressKey(m Model) string { return "address\x00" + m.Address }
+func addressKey(m Model) string { return "address\x00" + m.Server }
 
 // fellBackEnds puts the session's own model back in force, at the end of a
 // turn.

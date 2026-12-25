@@ -68,7 +68,7 @@ type stopNote struct {
 // serverOf names a model's server and the model on it, as the place a
 // conversation is held is named (serverPlace.server).
 func serverOf(m agent.Model) string {
-	return m.Address + " " + m.Info.ID
+	return m.Server + " " + m.Info.ID
 }
 
 // stopMoment takes the main session's events as they go by: it keeps which

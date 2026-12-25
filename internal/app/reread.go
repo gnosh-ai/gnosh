@@ -358,7 +358,7 @@ func (l *live) rereadLook(ctx context.Context) {
 	if err != nil {
 		return
 	}
-	server := m.Address + " " + m.Info.ID
+	server := serverOf(m)
 	now := l.p.now()
 	// A server that keeps slots on its disk, when the session has it do so
 	// (slotfile.go).

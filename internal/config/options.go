@@ -758,6 +758,8 @@ func checkURL(s string) string {
 		return "it cannot be read as an address"
 	case u.Hostname() == "":
 		return "it names no host"
+	case strings.Contains(s, "…"):
+		return "it is as gnosh shows an address, with … for what may be a secret in it; write it whole"
 	}
 	if p := u.Port(); p != "" {
 		if n, err := strconv.Atoi(p); err != nil || n < 1 || n > 65535 {

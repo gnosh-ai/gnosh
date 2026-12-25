@@ -180,6 +180,53 @@ func TestPaceCheckWithoutASidePlace(t *testing.T) {
 	}
 }
 
+// A small model that a router of one's own serves at a path of its own is
+// on another server than the session's, though the two are shown alike,
+// without the long pieces of their paths: side requests have a place of
+// their own there, and the slots of one are not taken for the other's.
+func TestServersShownAlikeAreTwo(t *testing.T) {
+	w := apptest.NewWorld(t)
+	w.Settings(`{"providers": {
+		"big": {"type": "llamacpp", "baseUrl": "` + w.Model.URL + `/upstream/Qwen3-Coder-30B-A3B-Instruct/v1"},
+		"small": {"type": "llamacpp", "baseUrl": "` + w.Model.URL + `/upstream/Qwen3-4B-Instruct-2507/v1"}},
+		"models": {"big/qwen": {"contextWindow": 262144}, "small/qwen": {"contextWindow": 32768}},
+		"model": "big/qwen", "smallModel": "small/qwen"}`)
+	_, r := attach(t, w, nil, func(ctx context.Context, c SessionControls, f *scripted) int {
+		l := c.(*controls).cur()
+		big, small := l.agent.Model(), l.small.model
+		if want := w.Model.URL + "/upstream/Qwen…/v1"; big.Address != want || small.Address != want {
+			t.Errorf("the servers are shown as %s and %s, want both as %s", big.Address, small.Address, want)
+		}
+		if !l.agent.SidePlace() {
+			t.Error("a small model on a server of its own is taken to be on the session's")
+		}
+		if serverOf(big) == serverOf(small) {
+			t.Error("the slots of one server are taken for the other's")
+		}
+		c.Quit("prompt_input_exit")
+		return 0
+	})
+	r.wantCode(t, 0)
+}
+
+// A server is told by the whole of its address but what names no other
+// server: a user name, a password and a query.
+func TestServerID(t *testing.T) {
+	const at = "http://box.lan:8080/upstream/Qwen3-Coder-30B-A3B-Instruct/v1"
+	for address, same := range map[string]bool{
+		at: true,
+		"http://me:pw@box.lan:8080/upstream/Qwen3-Coder-30B-A3B-Instruct/v1?key=sekrit": true,
+		"http://box.lan:8080/upstream/Qwen3-4B-Instruct-2507/v1":                        false,
+		"http://box.lan:8081/upstream/Qwen3-Coder-30B-A3B-Instruct/v1":                  false,
+		"https://box.lan:8080/upstream/Qwen3-Coder-30B-A3B-Instruct/v1":                 false,
+		"::not an address": false,
+	} {
+		if got := serverID(address) == serverID(at); got != same {
+			t.Errorf("%s is the same server: %v, want %v", address, got, same)
+		}
+	}
+}
+
 // A look's answer is read past what comes around it; one that cannot be
 // read is no finding. Its guess of the time left is in minutes; one that
 // is missing or below nothing is no guess (-1), and a week is the most.

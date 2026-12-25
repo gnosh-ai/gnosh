@@ -79,3 +79,32 @@ func TestConfigPicker(t *testing.T) {
 		t.Fatalf("/config verbose ran %q", got)
 	}
 }
+
+// Enter on a value as it was put in the box changes nothing. It is the
+// value as it is shown, and an address is shown with what may be a secret
+// left out: kept so, it would lead nowhere.
+func TestConfigPickerLeavesAValueAsItWas(t *testing.T) {
+	g := newRig(t, 120, 30, text.NoColor, func(c *controls) {
+		c.options = []app.ConfigChoice{
+			{Key: "webSearchUrl", What: "the server WebSearch asks", Value: "https://search.example.com/abcd…/", Origin: "gnosh.json", Takes: "an address", Set: true},
+		}
+		c.info.Commands = append(c.info.Commands, "config")
+	})
+	ran := func() []string {
+		g.c.mu.Lock()
+		defer g.c.mu.Unlock()
+		return slices.Clone(g.c.commands)
+	}
+	g.keys(`"/config" <Enter> <Enter>`)
+	g.liveHas("webSearchUrl takes an address", "https://search.example.com/abcd…/")
+	g.keys(`<Enter>`)
+	if got := ran(); len(got) != 0 {
+		t.Fatalf("Enter on the value as it was ran %q", got)
+	}
+	// With nothing, or another value, the change is made.
+	g.keys(`"/config" <Enter> <Enter> <Ctrl+U> <Enter>`)
+	g.keys(`"/config" <Enter> <Enter> <Ctrl+U> "http://127.0.0.1:8888" <Enter>`)
+	if got := ran(); len(got) != 2 || got[0] != "/config webSearchUrl=" || got[1] != "/config webSearchUrl=http://127.0.0.1:8888" {
+		t.Fatalf("the picker ran %q", got)
+	}
+}

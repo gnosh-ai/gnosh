@@ -640,7 +640,7 @@ func newRig(t *testing.T, mod func(o *Options)) *rig {
 		SessionID:   "session-1",
 		Cwd:         "/work",
 		Interactive: true,
-		Model:       Model{Provider: r.model, Info: core.ModelInfo{ID: "big", ContextWindow: 100000}, Address: "http://203.0.113.7:8080"},
+		Model:       Model{Provider: r.model, Info: core.ModelInfo{ID: "big", ContextWindow: 100000}, Address: "http://203.0.113.7:8080", Server: "one"},
 		Log:         r.log,
 		Gate:        AllowAll,
 		OnEvent:     r.rec.on,
