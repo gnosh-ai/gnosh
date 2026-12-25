@@ -26,7 +26,8 @@ import (
 // /resume), a session's name, and the subcommands that look at what
 // gnosh keeps without starting a model (dirs, logs, models, session).
 
-// thousands writes a count of tokens the way the status line does.
+// thousands writes a count of tokens in thousands, to one decimal: 850,
+// 12.3K. K is its only unit, so a window of a million reads 1000.0K.
 func thousands(n int) string {
 	if n < 1000 {
 		return strconv.Itoa(n)

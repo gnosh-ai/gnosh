@@ -213,9 +213,9 @@ func bytesText(n int64) string {
 		return ""
 	case n < 1000:
 		return fmt.Sprintf("%d B", n)
-	case n < 1000*1000:
+	case n < 999_500: // (What would round to 1000 KB is 1.0 MB.)
 		return fmt.Sprintf("%.0f KB", float64(n)/1000)
-	case n < 1000*1000*1000:
+	case n < 999_950_000: // (What would round to 1000.0 MB is 1.0 GB.)
 		return fmt.Sprintf("%.1f MB", float64(n)/1e6)
 	}
 	return fmt.Sprintf("%.1f GB", float64(n)/1e9)

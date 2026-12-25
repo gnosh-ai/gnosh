@@ -341,7 +341,13 @@ func TestSideRows(t *testing.T) {
 			t.Errorf("cardRows(%d, %d) = %d, %d, want %d, %d", c.rows, c.day, shown, body, c.shown, c.body)
 		}
 	}
-	if got := bytesText(1_100_000); got != "1.1 MB" {
-		t.Errorf("bytesText = %q", got)
+	// A size that would round to a thousand of its unit is one of the next.
+	for n, want := range map[int64]string{
+		999: "999 B", 1000: "1 KB", 999_499: "999 KB", 999_500: "1.0 MB", 1_100_000: "1.1 MB",
+		999_949_999: "999.9 MB", 999_950_000: "1.0 GB",
+	} {
+		if got := bytesText(n); got != want {
+			t.Errorf("bytesText(%d) = %q, want %q", n, got, want)
+		}
 	}
 }
