@@ -577,11 +577,11 @@ func (p *program) modelsCommand(ctx context.Context, inv cli.Invocation) int {
 		for _, e := range pc.Endpoints {
 			names, err := listModelNames(ctx, pc, e)
 			if err != nil {
-				fmt.Fprintf(p.stdout, "%s at %s: its list of models could not be read (%v)\n", pc.Name, e.URL, err)
+				fmt.Fprintf(p.stdout, "%s at %s: its list of models could not be read (%v)\n", pc.Name, e.Display, err)
 				continue
 			}
 			reached = true
-			fmt.Fprintf(p.stdout, "%s at %s:\n", pc.Name, e.URL)
+			fmt.Fprintf(p.stdout, "%s at %s:\n", pc.Name, e.Display)
 			for _, name := range names {
 				mark := ""
 				if pc.Name+"/"+name == inUse {

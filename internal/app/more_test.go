@@ -308,6 +308,19 @@ func TestSubcommandsThatLook(t *testing.T) {
 	}
 }
 
+// gnosh models names each server without the password, the query string and
+// the token its address may hold, one that answers and one that does not.
+func TestModelsHidesAnAddressesSecret(t *testing.T) {
+	w := apptest.NewWorld(t)
+	at := strings.TrimPrefix(w.Model.URL, "http://")
+	w.Settings(`{"providers": {
+		"mine": {"type": "llamacpp", "baseUrl": "http://me:s3cret-pw@` + at + `?key=k3y-abc"},
+		"gone": {"type": "llamacpp", "baseUrl": "http://me:s3cret-pw@127.0.0.1:1/abcdefghijklmnopqrstuvwx/v1?key=k3y-abc"}}}`)
+	r := run(t, w, "models").wantCode(t, 0)
+	has(t, "models", r.out, "mine at http://"+at+"/v1?…:\n", "gone at http://127.0.0.1:1/abcd…/v1?…: its list of models could not be read (")
+	hasNot(t, "models", r.out+r.err, "s3cret-pw", "k3y-abc", "abcdefgh")
+}
+
 // --bare is minimal mode: the tools are Bash, Read, Edit and Write, the
 // features are off (no mem, so no line about it on the prompt), no hook
 // runs even from --settings, and no context file is read.
