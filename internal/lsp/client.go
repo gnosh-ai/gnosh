@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gnosh-ai/gnosh/internal/execpath"
 )
@@ -627,7 +628,7 @@ func (c *Client) Close() error {
 	return nil
 }
 
-// tail keeps the last max bytes written to it.
+// tail keeps the last max bytes written to it, from a character's start.
 type tail struct {
 	mu  sync.Mutex
 	max int
@@ -642,6 +643,9 @@ func (t *tail) Write(p []byte) (int, error) {
 	}
 	t.b = append(t.b, p...)
 	if over := len(t.b) - t.max; over > 0 {
+		for over < len(t.b) && !utf8.RuneStart(t.b[over]) {
+			over++
+		}
 		t.b = append(t.b[:0], t.b[over:]...)
 	}
 	return len(p), nil

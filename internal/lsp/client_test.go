@@ -306,6 +306,37 @@ func TestServerThatIsNotProtocolIsDisconnected(t *testing.T) {
 	}
 }
 
+// A server's words are cut between characters, never inside one: those a
+// message quotes, and the end that is kept of what it wrote on its standard
+// error.
+func TestServersWordsAreCutBetweenCharacters(t *testing.T) {
+	for _, c := range []struct {
+		s    string
+		n    int
+		want string
+	}{
+		{"plain words", 11, "plain words"}, {"plain words", 5, "plain..."},
+		{"日本語", 9, "日本語"}, {"日本語", 8, "日本..."}, {"日本語", 7, "日本..."}, {"日本語", 6, "日本..."},
+		{"café", 4, "caf..."}, {"😀", 3, "..."}, {"日", 0, "..."},
+	} {
+		if got := clip(c.s, c.n); got != c.want {
+			t.Errorf("clip(%q, %d) = %q, want %q", c.s, c.n, got, c.want)
+		}
+	}
+	_, err := readMessage(bufio.NewReaderSize(strings.NewReader(strings.Repeat("日", 40)+"\r\n\r\n"), maxHeader))
+	if want := `"` + strings.Repeat("日", 26) + `..."`; err == nil || !strings.HasSuffix(err.Error(), want) {
+		t.Errorf("a line that is no header: %v, want it to end with %s", err, want)
+	}
+
+	errs := &tail{max: 7}
+	for _, p := range []string{"日本", "語"} {
+		_, _ = errs.Write([]byte(p))
+	}
+	if got := errs.String(); got != "本語" {
+		t.Errorf("the last 7 bytes of 日本語 are kept as %q", got)
+	}
+}
+
 // Positions: a model's 1-based line and character, counted in code
 // points, against the protocol's UTF-16 units from zero.
 func TestPositions(t *testing.T) {

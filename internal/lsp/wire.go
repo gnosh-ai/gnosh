@@ -8,6 +8,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // The most a server's message may be: headers of up to 64 KiB and a body
@@ -73,10 +74,13 @@ func frame(body []byte) []byte {
 	return b.Bytes()
 }
 
-// clip cuts s to at most n bytes, for a message.
+// clip cuts s to at most n bytes, at a character's start, for a message.
 func clip(s string, n int) string {
 	if len(s) <= n {
 		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
 	}
 	return s[:n] + "..."
 }
