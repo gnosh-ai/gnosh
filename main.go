@@ -101,6 +101,7 @@ func main() {
 	// see it.
 	environ := os.Environ()
 	_ = os.Unsetenv(app.RestartedEnv)
+	_ = os.Unsetenv(app.TrustedEnv)
 	_ = os.Unsetenv(app.MovedEnv)
 	_ = os.Unsetenv(app.TreeMoveEnv)
 	_ = os.Unsetenv(app.AsksEnv)

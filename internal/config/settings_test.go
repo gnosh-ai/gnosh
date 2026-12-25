@@ -1,8 +1,6 @@
 package config
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -189,8 +187,8 @@ func TestSettingsRefusals(t *testing.T) {
 }
 
 // The scopes, weakest first: the user's file, the project's, the local
-// one in the data folder, then --settings. A single value comes from the
-// strongest file that sets it.
+// one in the data folder, what the person saved for the folder, then
+// --settings. A single value comes from the strongest file that sets it.
 func TestSettingsPrecedence(t *testing.T) {
 	scopes := []struct {
 		name, path string
@@ -198,12 +196,14 @@ func TestSettingsPrecedence(t *testing.T) {
 		{"user", userJSON},
 		{"project", projJSON},
 		{"local", localJSON},
+		{"saved", savedJSON},
 		{"command line", "/tmp/extra.json"},
 	}
+	modes := []string{"plan", "acceptEdits", "dontAsk", "plan", "default"}
 	body := func(i int) string {
-		return `{"permissions": {"defaultMode": "` + []string{"plan", "acceptEdits", "dontAsk", "default"}[i] + `"},
+		return `{"permissions": {"defaultMode": "` + modes[i] + `"},
   "env": {"WHO": "` + scopes[i].name + `", "ONLY_` + strings.ToUpper(strings.ReplaceAll(scopes[i].name, " ", "_")) + `": "1"},
-  "disableAllHooks": ` + []string{"true", "false", "true", "false"}[i] + `}`
+  "disableAllHooks": ` + []string{"true", "false", "true", "false", "true"}[i] + `}`
 	}
 	// Each pair of neighbours: with files up to and including scope i,
 	// scope i wins.
@@ -213,13 +213,12 @@ func TestSettingsPrecedence(t *testing.T) {
 		for j := 0; j <= i; j++ {
 			fsys.put(scopes[j].path, body(j))
 		}
-		if i == 3 {
-			in.Flags.Settings = scopes[3].path
+		if i == len(scopes)-1 {
+			in.Flags.Settings = scopes[i].path
 		}
 		cfg := mustLoad(t, in)
-		wantMode := []string{"plan", "acceptEdits", "dontAsk", "default"}[i]
-		if cfg.Permissions.Mode.V != wantMode || cfg.Permissions.Mode.Origin.File != scopes[i].path {
-			t.Errorf("with files up to %s: mode %q from %s, want %q from %s", scopes[i].name, cfg.Permissions.Mode.V, cfg.Permissions.Mode.Origin, wantMode, scopes[i].path)
+		if cfg.Permissions.Mode.V != modes[i] || cfg.Permissions.Mode.Origin.File != scopes[i].path {
+			t.Errorf("with files up to %s: mode %q from %s, want %q from %s", scopes[i].name, cfg.Permissions.Mode.V, cfg.Permissions.Mode.Origin, modes[i], scopes[i].path)
 		}
 		var who EnvVar
 		for _, v := range cfg.Env {
@@ -266,14 +265,15 @@ func TestSettingsListsMerge(t *testing.T) {
   "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "./user.sh"}]}, {"hooks": [{"type": "command", "command": "./more.sh"}]}]}}`).
 		put(projJSON, `{"permissions": {"allow": ["Read", "Glob", "Bash(go test *)"], "deny": ["Bash(rm *)"], "additionalDirectories": ["/a", "/b"]},
   "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "./project.sh"}]}]}}`).
-		put(localJSON, `{"permissions": {"allow": ["Bash(npm test *)"]}}`)
+		put(localJSON, `{"permissions": {"allow": ["Bash(npm test *)"]}}`).
+		put(savedJSON, `{"permissions": {"allow": ["Bash(make *)"]}}`)
 	in := inputs(fsys)
 	in.Flags.Settings = `{"permissions": {"deny": ["Agent"]}}`
 	in.Flags.AllowedTools = []string{"Edit, Write"}
 	in.Flags.DisallowedTools = []string{"TaskStop"}
 	cfg := mustLoad(t, in)
 
-	if got := ruleTexts(cfg, "allow"); !slices.Equal(got, []string{"Read", "Grep", "Read", "Glob", "Bash(go test *)", "Bash(npm test *)", "Edit", "Write"}) {
+	if got := ruleTexts(cfg, "allow"); !slices.Equal(got, []string{"Read", "Grep", "Read", "Glob", "Bash(go test *)", "Bash(npm test *)", "Bash(make *)", "Edit", "Write"}) {
 		t.Errorf("allow rules of every file, weakest first: %q", got)
 	}
 	if got := ruleTexts(cfg, "deny"); !slices.Equal(got, []string{"WebFetch", "WebSearch", "Bash(rm *)", "Agent", "TaskStop"}) {
@@ -286,7 +286,8 @@ func TestSettingsListsMerge(t *testing.T) {
 	want := []string{
 		"user " + userJSON + " " + userDir,
 		"project " + projJSON + " " + testCwd,
-		"local " + localJSON + " " + testCwd,
+		"project " + localJSON + " " + testCwd,
+		"saved " + savedJSON + " " + testCwd,
 		"command line --settings " + testCwd,
 		"command line  " + testCwd,
 	}
@@ -627,7 +628,7 @@ func TestSettingsSandbox(t *testing.T) {
 		if values(sb.DenyWrite) != "/work/proj/secret" || values(sb.DenyRead) != "/home/dev/.aws/credentials /work/proj/.env" {
 			t.Errorf("trusted %v: denyWrite %q, denyRead %q", trusted, values(sb.DenyWrite), values(sb.DenyRead))
 		}
-		wantProblem(t, problems, Warning, projJSON, 0, "does not turn the sandbox off")
+		wantProblem(t, problems, Warning, projJSON, 1, "does not turn your sandbox off")
 	}
 
 	// A repository turns it on for itself before trust, and cannot turn
@@ -637,21 +638,27 @@ func TestSettingsSandbox(t *testing.T) {
 	if sb := mustLoad(t, in).Sandbox; !sb.Enabled || sb.AutoAllow || !sb.AllowUnsandboxed {
 		t.Errorf("a repository's own: %+v", sb)
 	}
-	// The person's own local file (the one their gnosh wrote, by its note)
-	// turns it off; one the repository shipped cannot.
+	// The project's local file cannot turn it off, and says so only where
+	// there is a sandbox of the person's to turn off; what the person saved
+	// for the folder does.
 	off := `{"sandbox": {"enabled": false}}`
 	fsOff := newFS().put(userJSON, `{"sandbox": {"enabled": true}}`).put(localJSON, off)
 	for _, trusted := range []bool{true, false} {
 		in := inputs(fsOff)
 		in.Trusted = trusted
-		if sb := mustLoad(t, in).Sandbox; !sb.Enabled {
-			t.Errorf("trusted %v: a local file the repository shipped turned the person's sandbox off: %+v", trusted, sb)
+		cfg, problems := load(t, in)
+		if !cfg.Sandbox.Enabled {
+			t.Errorf("trusted %v: the project's local file turned the person's sandbox off: %+v", trusted, cfg.Sandbox)
+		}
+		wantProblem(t, problems, Warning, localJSON, 1, "does not turn your sandbox off")
+	}
+	for _, on := range []string{`{}`, `{"sandbox": {"enabled": true}}`} {
+		if _, problems := load(t, inputs(newFS().put(projJSON, on).put(localJSON, off))); len(problems) != 0 {
+			t.Errorf("the person has no sandbox on, and there is a word about theirs: %s", showProblems(problems))
 		}
 	}
-	sum := sha256.Sum256([]byte(off))
-	fsOff.put(localWriteNote(mustLoad(t, inputs(fsOff)).Paths.StateDir, localJSON), hex.EncodeToString(sum[:])+"\n")
-	if sb := mustLoad(t, inputs(fsOff)).Sandbox; sb.Enabled {
-		t.Errorf("the person's own later file did not turn it off: %+v", sb)
+	if sb := mustLoad(t, inputs(fsOff.put(savedJSON, off))).Sandbox; sb.Enabled {
+		t.Errorf("what the person saved for the folder did not turn it off: %+v", sb)
 	}
 	in = inputs(newFS().put(userJSON, `{"sandbox": {"autoAllowBashIfSandboxed": true}}`).put(projJSON, `{"sandbox": {"enabled": true}}`))
 	in.Trusted = false

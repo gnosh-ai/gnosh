@@ -111,7 +111,7 @@ func projectDefDirs(cfg *config.Config, kind string, more []string) []string {
 
 // dataDirLeadsOut is where the project's data folder really is when it is
 // a link that leads out of the project, or "": what gnosh writes there
-// (saved approvals, work trees, delivered files) would land wherever a
+// (work trees, delivered files) would land wherever a
 // cloned repository's link points. A data folder the person named by an
 // absolute path (projectDataDir) is theirs, wherever it is.
 func dataDirLeadsOut(cfg *config.Config) string {
@@ -272,10 +272,9 @@ func (l *live) skillOverridesLocked() map[string]string {
 }
 
 // setSkillOverride sets how far the skill name is seen ("on" and the
-// like) for the rest of the session, and keeps it in the project's local
-// settings file, as Claude Code's /skills does.
+// like) for the rest of the session, and saves it for the folder.
 func (l *live) setSkillOverride(name, how string) error {
-	err := l.editLocalSettings(func(doc map[string]json.RawMessage) error {
+	err := l.editSavedSettings(func(doc map[string]json.RawMessage) error {
 		over := map[string]string{}
 		if raw, ok := doc["skillOverrides"]; ok {
 			if err := json.Unmarshal(raw, &over); err != nil {
@@ -1108,9 +1107,7 @@ var skillVisibilityWords = map[string]string{
 }
 
 // skillsAct is /skills <name> on|name-only|user-invocable-only|off: how
-// far the skill is seen, from now on and in later sessions, kept in the
-// project's local settings file (skillOverrides), as Claude Code's /skills
-// does.
+// far the skill is seen, from now on and in the folder's later sessions.
 func (l *live) skillsAct(c *SlashContext, set *skill.Set, words []string) {
 	if len(words) != 2 || !slices.Contains(config.SkillVisibilities, words[1]) {
 		c.Say("/skills <name> %s sets how far a skill is seen; with nothing after it, /skills lists them.", strings.Join(config.SkillVisibilities, "|"))
@@ -1125,7 +1122,7 @@ func (l *live) skillsAct(c *SlashContext, set *skill.Set, words []string) {
 		c.Say("The skill %s was left as it was: %v.", name, strings.TrimRight(err.Error(), "."))
 		return
 	}
-	c.Say("The skill %s is %s, and kept so in %s.", name, skillVisibilityWords[how], l.cfg.Paths.LocalSettings)
+	c.Say("The skill %s is %s, and stays so %s.", name, skillVisibilityWords[how], l.savedWhere())
 }
 
 func (l *live) slashSkills(ctx context.Context, c *SlashContext) error {

@@ -61,6 +61,10 @@ func TestRelaunchArgs(t *testing.T) {
 		// the session only.
 		{`--cwd /work/app --trust-folder -c`, Relaunch{Session: id, Cwd: "/work/lib"}, []string{"--cwd=/work/lib", "--resume=" + id}},
 		{`--trust-folder -c`, Relaunch{Session: id, Cwd: "/home/u", TrustFolder: true}, []string{"--cwd=/home/u", "--trust-folder", "--resume=" + id}},
+		// The folder was trusted with a yes for the session only: the new
+		// start is told, once.
+		{`-c`, Relaunch{Session: id, TrustFolder: true}, []string{"--trust-folder", "--resume=" + id}},
+		{`--trust-folder -c`, Relaunch{Session: id, TrustFolder: true}, []string{"--trust-folder", "--resume=" + id}},
 		// EnterWorktree: a session started without --worktree gets it;
 		// ExitWorktree: one in a work tree goes back out.
 		{`-c`, Relaunch{Session: id, Tree: "calm-otter"}, []string{"--worktree=calm-otter", "--resume=" + id}},
@@ -115,8 +119,9 @@ func TestRelaunchArgs(t *testing.T) {
 		}
 		before.AddDirs = append(before.AddDirs, c.r.AddDirs...)
 		if c.r.Cwd != "" {
-			before.Cwd, before.TrustFolder = c.r.Cwd, c.r.TrustFolder
+			before.Cwd, before.TrustFolder = c.r.Cwd, false
 		}
+		before.TrustFolder = before.TrustFolder || c.r.TrustFolder
 		if !reflect.DeepEqual(before, after) {
 			t.Errorf("%s: the relaunch reads otherwise:\n got %+v\nwant %+v", c.line, after, before)
 		}

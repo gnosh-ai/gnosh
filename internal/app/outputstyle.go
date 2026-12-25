@@ -263,8 +263,7 @@ func (l *live) systemNow() []string {
 
 // slashOutputStyle is /output-style: with nothing after it, the styles
 // there are, the one in force marked; with a name, that style from the
-// next message on, kept in the project's local settings file as Claude
-// Code keeps it.
+// next message on, saved for the folder.
 func (l *live) slashOutputStyle(ctx context.Context, c *SlashContext) error {
 	l.styleMu.Lock()
 	styles := append([]outputStyle(nil), l.styles...)
@@ -272,7 +271,7 @@ func (l *live) slashOutputStyle(ctx context.Context, c *SlashContext) error {
 	now := l.styleNow()
 	want := strings.TrimSpace(c.Args)
 	if want == "" {
-		c.Say("Output styles (/output-style <name> switches; it is kept in %s):", l.tilde(l.cfg.Paths.LocalSettings))
+		c.Say("Output styles (/output-style <name> switches it %s):", l.savedWhere())
 		mark := func(name string) string {
 			if name == now {
 				return "*"
@@ -297,7 +296,7 @@ func (l *live) slashOutputStyle(ctx context.Context, c *SlashContext) error {
 		}
 		name = st.Name
 	}
-	err := l.editLocalSettings(func(doc map[string]json.RawMessage) error {
+	err := l.editSavedSettings(func(doc map[string]json.RawMessage) error {
 		opts := map[string]json.RawMessage{}
 		if raw, ok := doc["options"]; ok {
 			if err := json.Unmarshal(raw, &opts); err != nil {
@@ -323,11 +322,6 @@ func (l *live) slashOutputStyle(ctx context.Context, c *SlashContext) error {
 	if err := l.setStyle(name); err != nil {
 		return err
 	}
-	c.Say("The output style is %s from your next message on (kept in %s).", name, l.tilde(l.cfg.Paths.LocalSettings))
-	if !l.st.trusted {
-		// A project's files count for nothing in a folder that is not
-		// trusted, the one gnosh writes too.
-		c.Say("This folder is not trusted, so the choice holds for this session only; trust it (gnosh trust) for it to hold in later ones.")
-	}
+	c.Say("The output style is %s from your next message on, and stays so %s.", name, l.savedWhere())
 	return nil
 }

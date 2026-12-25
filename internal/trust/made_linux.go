@@ -11,20 +11,14 @@ import (
 
 // madeAt is when the folder at path was made, and whether the system says:
 // ext4, xfs and btrfs do, and no program can change it there. A container's
-// overlay does not count: a folder of its image is made anew, by its time,
-// when something is first written in it.
+// overlay passes it on. (A folder of the container's image is made anew, by
+// its time, when something is first written in it, and is taken for another
+// from then on: the person is asked once more. And the top folder of a FAT
+// disk says 0, with the same number on every disk.)
 func madeAt(path string, _ fs.FileInfo) (time.Time, bool) {
-	var on unix.Statfs_t
-	if err := unix.Statfs(path, &on); err != nil || on.Type == unix.OVERLAYFS_SUPER_MAGIC {
-		return time.Time{}, false
-	}
 	var st unix.Statx_t
-	if err := unix.Statx(unix.AT_FDCWD, path, 0, unix.STATX_BTIME, &st); err != nil || st.Mask&unix.STATX_BTIME == 0 {
+	if err := unix.Statx(unix.AT_FDCWD, path, 0, unix.STATX_BTIME, &st); err != nil || st.Mask&unix.STATX_BTIME == 0 || st.Btime.Sec <= 0 {
 		return time.Time{}, false
 	}
 	return time.Unix(st.Btime.Sec, int64(st.Btime.Nsec)), true
 }
-
-// madeMovesBack says that a program can give a folder an earlier time of
-// making than it has.
-const madeMovesBack = false

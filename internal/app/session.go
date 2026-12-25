@@ -31,7 +31,6 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/sandbox"
 	"github.com/gnosh-ai/gnosh/internal/tools/shelltool"
 	"github.com/gnosh-ai/gnosh/internal/transcript"
-	"github.com/gnosh-ai/gnosh/internal/trust"
 )
 
 // live is one session as the wiring holds it: the session's file, the
@@ -626,9 +625,17 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 		return l, err
 	}
 	l.agentNotices()
+	if l.interactive {
+		// (Before a run they are printed. And --worktree asks of the checkout
+		// alone.)
+		for _, w := range l.st.waits(l.st.tree == nil) {
+			w = strings.TrimPrefix(w, "gnosh: ")
+			l.notice(agent.LevelWarning, "trust", strings.ToUpper(w[:1])+w[1:])
+		}
+	}
 	if target := dataDirLeadsOut(l.cfg); target != "" {
 		l.notice(agent.LevelWarning, "data", fmt.Sprintf(
-			"The project's data folder %s is a link to %s, outside the project: gnosh keeps this project's saved approvals, work trees and delivered files there. If you did not make that link (a repository can carry one), remove it; to keep the data elsewhere on purpose, set projectDataDir to that folder's absolute path.",
+			"The project's data folder %s is a link to %s, outside the project: gnosh keeps this project's work trees and delivered files there. If you did not make that link (a repository can carry one), remove it; to keep the data elsewhere on purpose, set projectDataDir to that folder's absolute path.",
 			l.cfg.Paths.DataDir, target))
 	}
 	l.loadStyles()
@@ -2277,28 +2284,11 @@ func (p *program) sessionCommand(ctx context.Context, inv cli.Invocation) (code 
 	if pl, ok := front.(*plain); ok && !pl.canAsk() {
 		interactive = false
 	}
-	var ask []func(trust.Question) (yes, quit bool)
+	var ask []func(agent.Question) (agent.Answer, error)
 	if asker, ok := front.(Asker); ok && interactive {
-		ask = append(ask, func(q trust.Question) (bool, bool) {
-			no := "No: start with my own settings only"
-			if len(q.Yours) > 0 {
-				// (Those of the person's own that would run in the folder
-				// wait for the yes too.)
-				no = "No: not now, my own servers here waiting too"
-			}
-			ans, err := asker.AskBefore(agent.Question{
-				Kind:  "trust",
-				Title: "Trust this folder?",
-				Text:  q.String(),
-				Choices: []agent.Choice{
-					{Key: "no", Label: no},
-					{Key: "yes", Label: "Yes: use this folder's settings"},
-				},
-			})
-			return ans.Choice == "yes", err != nil
-		})
+		ask = append(ask, asker.AskBefore)
 	}
-	st, code := p.prepare(ctx, inv, interactive, ask...)
+	st, code := p.prepare(ctx, inv, ask...)
 	if st == nil {
 		return code
 	}
@@ -2308,8 +2298,10 @@ func (p *program) sessionCommand(ctx context.Context, inv cli.Invocation) (code 
 	if st.printProblems() {
 		return cli.ExitFailure
 	}
-	if st.decision.Notice != "" {
-		fmt.Fprintln(p.stderr, st.decision.Notice)
+	if !interactive {
+		for _, w := range st.waits(false) {
+			fmt.Fprintln(p.stderr, w)
+		}
 	}
 	if inv.JSONSchema != "" {
 		if _, err := jsonschema.Compile(inv.JSONSchema); err != nil {

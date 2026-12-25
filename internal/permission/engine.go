@@ -22,8 +22,7 @@ type Layer struct {
 	// layer with no Base cannot hold /path rules.
 	Base string
 	// FromProject marks a layer the project folder supplied. A
-	// ScopeProject layer always counts as one; a local settings file that
-	// is tracked in git or reached through a link must set it.
+	// ScopeProject layer always counts as one; any other must set it.
 	FromProject bool
 	// Allow, Ask and Deny are the rules, as written.
 	Allow, Ask, Deny []string
@@ -435,7 +434,7 @@ func (e *Engine) startMode(asked Mode) (Mode, error) {
 			if err != nil {
 				return "", fmt.Errorf("defaultMode in %s: %w", ly.Name, err)
 			}
-			repo := ly.FromProject || sc == ScopeLocal || sc == ScopeProject
+			repo := ly.FromProject || sc == ScopeProject
 			switch {
 			case fell:
 				e.notes = append(e.notes, fmt.Sprintf("defaultMode \"auto\" in %s: gnosh has no such mode; the session starts in \"default\"", ly.Name))
@@ -517,8 +516,7 @@ func (e *Engine) SetTrusted(trusted bool) {
 
 // Grant adds an allow rule that a person approved at a prompt. With
 // GrantSession it lasts until the session ends; with GrantLocal the caller
-// also writes it to the project's local settings file. The rule must be
-// one an allow list accepts.
+// also saves it for the folder. The rule must be one an allow list accepts.
 func (e *Engine) Grant(rule string, scope GrantScope) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -535,15 +533,16 @@ func (e *Engine) Grant(rule string, scope GrantScope) error {
 }
 
 // The names of the session's own layers, as Decision.Source and Explain
-// give them: the approvals for this session alone, and the rules kept for
-// the project while it runs (GrantLocal, Keep).
+// give them: the approvals for this session alone, and the rules saved for
+// the folder, those saved while it runs (GrantLocal, Keep) and those saved
+// before.
 const (
 	SessionLayer = "approved for this session"
-	KeptLayer    = "approved at a prompt and kept"
+	KeptLayer    = "the settings saved for this folder"
 )
 
-// Keep puts rule on list (allow, ask or deny) among the rules kept for
-// the project, where an approval kept at a prompt goes (GrantLocal): in
+// Keep puts rule on list (allow, ask or deny) among the rules saved for
+// the folder, where an approval kept at a prompt goes (GrantLocal): in
 // force at once. added is false when it was there already. The caller
 // writes it down.
 func (e *Engine) Keep(rule string, list List) (added bool, err error) {
@@ -559,35 +558,14 @@ func (e *Engine) Unkeep(rule string, list List) {
 	e.saved.drop(rule, list)
 }
 
-// KeepOnly drops from the rules kept for the project every one that the
-// project's local settings file no longer holds (held: its rules, by list),
-// as that file is read again: a rule the person took out of it by hand
-// stayed in force until the session ended (the approvals review of
-// 2026-11-19).
-func (e *Engine) KeepOnly(held map[List][]string) {
+// DropKept drops the rules saved while the session runs, once the folder's
+// saved settings were read again and their rules put in force (AddLayer): they
+// hold these, but for one the person took out by hand, which stayed in force
+// until the session ended (the approvals review of 2026-11-19).
+func (e *Engine) DropKept() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	for _, list := range []List{ListAllow, ListAsk, ListDeny} {
-		cs, _ := e.saved.list(list)
-		if cs == nil {
-			continue
-		}
-		in := map[string]bool{}
-		for _, rule := range held[list] {
-			if r, err := ParseRule(rule); err == nil {
-				in[r.String()] = true
-			}
-		}
-		var gone []string
-		for _, c := range *cs {
-			if !in[c.Rule.String()] {
-				gone = append(gone, c.Rule.String())
-			}
-		}
-		for _, rule := range gone {
-			e.saved.drop(rule, list)
-		}
-	}
+	e.saved = &layer{Layer: Layer{Scope: ScopeLocal, Name: KeptLayer}, base: e.cwd}
 }
 
 // keepIn adds rule to the list of the layer ly, once; added is false when

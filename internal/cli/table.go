@@ -195,7 +195,7 @@ func Default() *Table {
 		help: "Extra settings for this run: a file, or the JSON itself. They win over the settings files for the keys they name.",
 		set:  func(i *Invocation, v flagValue) { i.Settings = v.text }})
 	settingSrc := t.add(&flag{names: "--setting-sources", kind: kindText, arg: "list", group: groupSettings, pri: 1,
-		help: "Which settings files to read: any of user, project and local, with commas between.",
+		help: "Which settings files to read: any of user, project and local, with commas between. What you saved in gnosh for the folder is local.",
 		check: func(v string) string {
 			_, problem := settingSources(v)
 			return problem

@@ -248,6 +248,9 @@ func newQuestion(th *Theme, m text.Metrics, width int, q agent.Question, at int)
 		hint := ""
 		if q.Kind == "permission" {
 			hint = "no"
+		} else if q.Kind == "trust" && no < 0 {
+			// (One about what the person saved: passed over, it comes again.)
+			hint = "ask next time"
 		}
 		// On a question about letting something happen, the cursor keys
 		// stop at the ends rather than going round from no to yes, and a

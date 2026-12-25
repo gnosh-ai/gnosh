@@ -12,8 +12,8 @@ type Paths struct {
 	ConfigDir string
 	// StateDir holds what gnosh itself writes for the user: the state
 	// file and the trust record. It is $GNOSH_DATA_DIR, else
-	// $XDG_DATA_HOME/gnosh, else ~/.local/share/gnosh. No config file is
-	// ever read from it.
+	// $XDG_DATA_HOME/gnosh, else ~/.local/share/gnosh. The one settings file
+	// in it is SavedSettings.
 	StateDir string
 	// CacheDir is $XDG_CACHE_HOME/gnosh, else ~/.cache/gnosh.
 	CacheDir string
@@ -25,17 +25,21 @@ type Paths struct {
 	StateFile string
 	// TrustDir is where the record of trusted folders is kept.
 	TrustDir string
+	// SavedSettings is the file of what the person saved for this folder
+	// inside gnosh, there or not yet: approvals kept at a question or with
+	// /permissions, and what /output-style, /sandbox and /skills keep. It
+	// is "" when none is given (Inputs.SavedSettings).
+	SavedSettings string
 
 	// ProjectSettings is the project's gnosh.json that was found in the
 	// working directory, or "".
 	ProjectSettings string
-	// DataDir is the project's data folder, where the settings file that
-	// gnosh itself writes is kept. It is the closest folder of the
+	// DataDir is the project's data folder. It is the closest folder of the
 	// configured name (.gnosh, or the projectDataDir option) on the way up
 	// to the project root, else a new one at the project root. Load does
 	// not create it.
 	DataDir string
-	// LocalSettings is the settings file in the data folder, where
-	// approvals a person saves are written.
+	// LocalSettings is the settings file in the data folder: the project's,
+	// as its gnosh.json is. gnosh never writes it.
 	LocalSettings string
 }

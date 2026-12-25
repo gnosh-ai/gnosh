@@ -645,6 +645,29 @@ func TestLoopPanic(t *testing.T) {
 	}
 }
 
+// A question about what the person saved has no "no" among its choices, which
+// Esc would give: Esc passes it over, as the screen says, and is no answer.
+func TestAskBeforePassedOver(t *testing.T) {
+	q := agent.Question{Kind: "trust", Title: "Use these again?", Text: "You chose these.",
+		Choices: []agent.Choice{{Key: "none", Label: "No"}, {Key: "yes", Label: "Yes"}}}
+	at := &clock{at: stamp}
+	l := &loop{t: t, ft: newFakeTerm(80, 30, vtest.AllAnswers), c: newControls(), now: at.Now}
+	l.u = l.make()
+	got := make(chan error, 1)
+	go func() { _, err := l.u.AskBefore(q); got <- err }()
+	l.has("Use these again?", "> 1. No", "Esc ask next time")
+	at.add(time.Second)
+	l.keys(`<Esc>`)
+	select {
+	case err := <-got:
+		if !errors.Is(err, app.ErrUnanswered) {
+			t.Fatalf("Esc gave %v", err)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("Esc did not end the question")
+	}
+}
+
 // A question before the session exists: the terminal is taken for it and
 // given back after it, keys typed before it could be read do not answer
 // it, and the answer stays in the scrollback.

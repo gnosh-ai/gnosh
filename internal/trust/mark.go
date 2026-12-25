@@ -52,13 +52,10 @@ func look(path string) (m Mark, device uint64, err error) {
 }
 
 // Same reports whether m, taken of a folder earlier, is the mark of the
-// folder that has the mark now. When it was made settles it, wherever the
+// folder that has the mark now: when it was made settles it, wherever the
 // system said so as m was taken.
 func (m Mark) Same(now Mark) bool {
-	if m.Inode != now.Inode {
-		return false
-	}
-	return m.Made.IsZero() || now.Made.Equal(m.Made) || madeMovesBack && !now.Made.IsZero() && now.Made.Before(m.Made)
+	return m.Inode == now.Inode && (m.Made.IsZero() || now.Made.Equal(m.Made))
 }
 
 // MadeAfter reports whether the folder was made after t, a time in whole

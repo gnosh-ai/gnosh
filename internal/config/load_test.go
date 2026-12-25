@@ -193,7 +193,7 @@ func TestGoldenMacFile(t *testing.T) {
 	}
 }
 
-// The six layers, weakest first, a pair of neighbours at a time: each
+// The seven layers, weakest first, a pair of neighbours at a time: each
 // layer added on top of the ones before it wins, and says where the value
 // came from.
 func TestPrecedenceLayerByLayer(t *testing.T) {
@@ -245,16 +245,25 @@ func TestPrecedenceLayerByLayer(t *testing.T) {
 		t.Errorf("settings.local.json over the project's gnosh.json: %+v", m)
 	}
 
-	// 5. The environment over the project's files.
+	// 5. What the person saved for the folder over the project's files.
+	fsys.put(savedJSON, `{"options": {"autoCompactWindow": 135000}, "model": "p/from-saved"}`)
+	if w := window(); w.V != 135000 || w.Origin.Layer != LayerSaved || w.Origin.File != savedJSON {
+		t.Errorf("the saved settings over the project's gnosh.json: %+v", w)
+	}
+	if m := large(); m.V.ID != "from-saved" || m.Origin.Layer != LayerSaved {
+		t.Errorf("the saved settings over the project's local file: %+v", m)
+	}
+
+	// 6. The environment over every settings file.
 	in.Environ = append(in.Environ, "CLAUDE_CODE_AUTO_COMPACT_WINDOW=140000", "GNOSH_SAFE_MODE=0")
 	if w := window(); w.V != 140000 || w.Origin.Layer != LayerEnv || w.Origin.Name != "$CLAUDE_CODE_AUTO_COMPACT_WINDOW" {
-		t.Errorf("environment over project gnosh.json: %+v", w)
+		t.Errorf("environment over the saved settings: %+v", w)
 	}
 	if s := mustLoad(t, in).Switches.SafeMode; s.V || !s.Set || s.Origin.Layer != LayerEnv {
 		t.Errorf("environment: safe mode %+v", s)
 	}
 
-	// 6. The command line over the environment, and over everything.
+	// 7. The command line over the environment, and over everything.
 	in.Flags.SafeMode = true
 	in.Flags.Model = "p/from-flag"
 	if s := mustLoad(t, in).Switches.SafeMode; !s.V || s.Origin.Layer != LayerFlag || s.Origin.Name != "--safe-mode" {
@@ -374,7 +383,7 @@ func TestProjectFiles(t *testing.T) {
 	}
 
 	// The files read are listed in order, with their roles.
-	fsys := newFS().put(userJSON, "{}").put(statePath, "{}").put(projJSON, "{}").put(localJSON, "{}")
+	fsys := newFS().put(userJSON, "{}").put(statePath, "{}").put(projJSON, "{}").put(localJSON, "{}").put(savedJSON, "{}")
 	in = inputs(fsys)
 	in.Flags.Settings = "{}"
 	cfg = mustLoad(t, in)
@@ -384,8 +393,8 @@ func TestProjectFiles(t *testing.T) {
 	}
 	want := []string{
 		"user settings " + userJSON, "user state " + statePath,
-		"project settings " + projJSON, "local settings " + localJSON,
-		"command line settings --settings",
+		"project settings " + projJSON, "project settings " + localJSON,
+		"saved settings " + savedJSON, "command line settings --settings",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("files read:\n got %q\nwant %q", got, want)
@@ -1479,9 +1488,9 @@ func TestHeldIsTakenAwayAfterEveryMerge(t *testing.T) {
 	b.hosts = []Host{{Name: "h", Origin: proj}}
 	b.hooks = []Hook{{Event: "Stop", Command: "mine", Origin: user}, {Event: "Stop", Command: "theirs", Origin: local}}
 	b.hooksOff.put(true, proj)
-	b.addRule("allow", Rule{Text: "Bash", Origin: local}, "local", localJSON, testCwd)
-	b.addRule("ask", Rule{Text: "Read", Origin: local}, "local", localJSON, testCwd)
-	b.addRule("deny", Rule{Text: "WebFetch", Origin: local}, "local", localJSON, testCwd)
+	b.addRule("allow", Rule{Text: "Bash", Origin: local}, "project", localJSON, testCwd)
+	b.addRule("ask", Rule{Text: "Read", Origin: local}, "project", localJSON, testCwd)
+	b.addRule("deny", Rule{Text: "WebFetch", Origin: local}, "project", localJSON, testCwd)
 	b.addRule("allow", Rule{Text: "Read", Origin: user}, "user", userJSON, userDir)
 	b.mode.put("bypassPermissions", proj)
 	b.bypassDisabled.put(true, proj)
@@ -1727,6 +1736,13 @@ func TestCheckWrite(t *testing.T) {
 	if _, err := fsys.Stat(localJSON); err == nil {
 		t.Errorf("CheckWrite created a file")
 	}
+	// With can also take a file away.
+	gone := With(fsys, userJSON, nil)
+	_, statErr := gone.Stat(userJSON)
+	_, readErr := gone.ReadFile(userJSON)
+	if !errors.Is(statErr, os.ErrNotExist) || !errors.Is(readErr, os.ErrNotExist) {
+		t.Errorf("a file taken away: Stat gives %v, and ReadFile %v", statErr, readErr)
+	}
 }
 
 // CFG-40 case 11, and whatever else only another part of gnosh can judge
@@ -1969,12 +1985,15 @@ func TestLoadFromTheRealFileSystem(t *testing.T) {
 	if data, _ := os.ReadFile(path); string(data) != files[path] {
 		t.Errorf("CheckWrite changed the file on disk")
 	}
-	// A project's first saved approval is checked before there is a data
-	// folder to own it.
+	// A folder's first saved approval is checked before there is a file, or
+	// a folder for it.
 	first := in
-	first.Cwd, first.ProjectRoot = home, home
-	if _, err := CheckWrite(first, filepath.Join(home, ".gnosh", "settings.local.json"), []byte(`{"permissions": {"allow": ["Bash(go test *)"]}}`)); err != nil {
+	first.SavedSettings = filepath.Join(dataDir, "saved-settings", "proj.json")
+	if _, err := CheckWrite(first, first.SavedSettings, []byte(`{"permissions": {"allow": ["Bash(go test *)"]}}`)); err != nil {
 		t.Errorf("a first approval: %v", err)
+	}
+	if _, err := CheckWrite(first, first.SavedSettings, []byte(`{"permissions": {"allow": "Bash"}}`)); err == nil {
+		t.Error("CheckWrite let a first approval through that gnosh would not load")
 	}
 	if err := WriteFileAtomic(path, []byte(websiteFile), 0o600); err != nil {
 		t.Fatal(err)
@@ -1994,7 +2013,8 @@ func TestSettingSources(t *testing.T) {
 		put(userJSON, "{"+one+`, "options": {"memoryText": "full"}, "permissions": {"deny": ["WebFetch"]}}`).
 		put(statePath, `{"models": {"model": "p/m"}}`).
 		put(projJSON, `{"options": {"memoryText": "lean", "debug": true}, "permissions": {"deny": ["Bash"]}}`).
-		put(localJSON, `{"permissions": {"allow": ["Read"]}}`)
+		put(localJSON, `{"permissions": {"allow": ["Read"]}}`).
+		put(savedJSON, `{"permissions": {"allow": ["Grep"]}}`)
 	read := func(sources ...string) (*Config, []string) {
 		in := inputs(fsys)
 		in.Flags.SettingSources = sources
@@ -2006,7 +2026,7 @@ func TestSettingSources(t *testing.T) {
 		}
 		return cfg, files
 	}
-	all := []string{"user settings", "user state", "project settings", "local settings", "command line settings"}
+	all := []string{"user settings", "user state", "project settings", "project settings", "saved settings", "command line settings"}
 	if _, files := read(); !slices.Equal(files, all) {
 		t.Errorf("no flag reads everything: %q", files)
 	}
@@ -2017,6 +2037,11 @@ func TestSettingSources(t *testing.T) {
 	if !slices.Equal(files, []string{"user settings", "user state", "command line settings"}) ||
 		cfg.Options.MemoryText.V != "full" || cfg.Options.Debug.V || !slices.Equal(ruleTexts(cfg, "deny"), []string{"WebFetch"}) || len(ruleTexts(cfg, "allow")) != 0 {
 		t.Errorf("user only: %q", files)
+	}
+	// "local" is both what the project's local file says and what the person
+	// saved for the folder.
+	if cfg, files := read("user", "local"); !slices.Equal(files, []string{"user settings", "user state", "project settings", "saved settings", "command line settings"}) || !slices.Equal(ruleTexts(cfg, "allow"), []string{"Read", "Grep"}) {
+		t.Errorf("user and local: %q, allow %q", files, ruleTexts(cfg, "allow"))
 	}
 	// With the user's file left out there is no provider, so the model
 	// the state file chose has nothing to stand on: it is dropped with a
@@ -2264,12 +2289,12 @@ func TestProjectEnvCannotMoveOwnDirs(t *testing.T) {
 	}
 	// What gnosh tells the gnosh it starts again is taken from no file,
 	// the person's own neither (the cd review of 2026-11-19).
-	in = inputs(newFS().put(userJSON, `{"env": {"GNOSH_MOVED_FROM": "/tmp/x", "GNOSH_RESTARTED": "1", "GNOSH_TREE_MOVE": "{}", "GNOSH_RUN_ASKS": "/tmp/r", "GNOSH_RESTART_ASKED": "why", "KEEP": "1"}}`))
+	in = inputs(newFS().put(userJSON, `{"env": {"GNOSH_MOVED_FROM": "/tmp/x", "GNOSH_RESTARTED": "1", "_GNOSH_WAS_TRUSTED": "1", "GNOSH_TREE_MOVE": "{}", "GNOSH_RUN_ASKS": "/tmp/r", "GNOSH_RESTART_ASKED": "why", "KEEP": "1"}}`))
 	cfg, probs = load(t, in)
 	if got := envOf(cfg); !slices.Equal(got, []string{"KEEP=1"}) {
 		t.Errorf("the markers in force: %q", got)
 	}
-	for _, name := range []string{"GNOSH_MOVED_FROM", "GNOSH_RESTARTED", "GNOSH_TREE_MOVE", "GNOSH_RUN_ASKS", "GNOSH_RESTART_ASKED"} {
+	for _, name := range []string{"GNOSH_MOVED_FROM", "GNOSH_RESTARTED", "_GNOSH_WAS_TRUSTED", "GNOSH_TREE_MOVE", "GNOSH_RUN_ASKS", "GNOSH_RESTART_ASKED"} {
 		wantProblem(t, probs, Warning, userJSON, 1, `"env.`+name+`" is not taken from a settings file`)
 	}
 }

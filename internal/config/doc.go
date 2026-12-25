@@ -14,26 +14,28 @@
 //  3. The state file: what was chosen inside gnosh with /model, /think and
 //     /autocompact. It outranks the user's gnosh.json, so a choice sticks.
 //  4. The project's files: gnosh.json in the working directory, then the
-//     settings.local.json in the project's data folder, where approvals a
-//     person saves are written. They are in force only in a trusted folder.
-//  5. Environment variables.
-//  6. The command line (--settings, then the single flags), which holds for
+//     settings.local.json in the project's data folder. They are in force
+//     only in a trusted folder.
+//  5. The saved settings: what the person saved for this folder inside gnosh
+//     (an approval kept at a question, /permissions, /output-style, /sandbox,
+//     /skills). They are the person's, in any folder (saved.go).
+//  6. Environment variables.
+//  7. The command line (--settings, then the single flags), which holds for
 //     the one run and is never saved.
 //
-// The user's file, the project's two files and what --settings names all
-// have one format and take the same keys. Every value in the Config
-// carries its Origin: the layer, and the file and line or the flag or
-// variable that set it.
+// The user's file, the project's two files, the saved settings and what
+// --settings names all have one format and take the same keys. Every value
+// in the Config carries its Origin: the layer, and the file and line or the
+// flag or variable that set it.
 //
 // # Where things live
 //
 // The user's config directory is $GNOSH_CONFIG_DIR, else
 // $XDG_CONFIG_HOME/gnosh, else ~/.config/gnosh. The user's state directory
-// (the state file, the trust record) is $GNOSH_DATA_DIR, else
-// $XDG_DATA_HOME/gnosh, else ~/.local/share/gnosh; no config file is ever
-// read from it. A project's data folder is .gnosh: the closest one on the
-// way up to the project root, or a new one at the root. Paths has them
-// all.
+// (the state file, the trust record, the saved settings) is
+// $GNOSH_DATA_DIR, else $XDG_DATA_HOME/gnosh, else ~/.local/share/gnosh. A
+// project's data folder is .gnosh: the closest one on the way up to the
+// project root, or a new one at the root. Paths has them all.
 //
 // # The format
 //
@@ -441,6 +443,10 @@
 // startup whether or not the folder is trusted: a deny rule in a file that
 // could not be read would not be in force.
 //
+// What the person saved for a folder that was at this one's path before it
+// holds here where it forbids something, in a trusted folder too, and the rest
+// waits until they say whether it is for this one as well (Config.Unsure).
+//
 // # Hosts
 //
 // A host is another machine the model may run commands on: a name, the
@@ -465,14 +471,14 @@
 // # What gnosh writes
 //
 // gnosh never writes a gnosh.json: that file is the person's, comments and
-// all. The one settings file gnosh writes is settings.local.json in the
-// project's data folder, when a person answers a permission question with
-// "don't ask again". It reads the file as any other, so a person may edit
-// it and put comments in it; but when gnosh next saves an approval it
-// writes the whole file again as plain JSON, and the comments and trailing
-// commas that were in it are gone. What is to be written is checked first
-// (CheckWrite), so gnosh cannot write a file it would then refuse to load.
-// The state file is gnosh's alone and is strict JSON.
+// all. Nor does it write a settings file in a project, which is the
+// project's. The one settings file it writes is the saved settings of a
+// folder, in the user's state directory. It reads the file as any other, so
+// a person may edit it and put comments in it; but when gnosh next saves
+// something it writes the whole file again as plain JSON, and the comments
+// and trailing commas that were in it are gone. What is to be written is
+// checked first (CheckWrite), so gnosh cannot write a file it would then
+// refuse to load. The state file is gnosh's alone and is strict JSON.
 //
 // # What a caller does with the Config
 //

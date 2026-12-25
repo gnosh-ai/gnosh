@@ -39,6 +39,7 @@ func readFile(s *source, data []byte) {
 		s.errorf(root.line, "a config file holds one JSON object, in braces, with the keys %s. This one holds %s, so none of it is in force.", keyNames(topKeys), root.kind.word())
 		return
 	}
+	root.leaveOut(s.without)
 	given := map[string]jfield{}
 	for _, f := range s.unique(root, "") {
 		if !hasKey(topKeys, f.key) {
@@ -815,7 +816,7 @@ func (s *source) options(f jfield) {
 			continue
 		}
 		key, v, o := "options."+def.key, m.val, s.at(m.line)
-		if def.ownOnly && (s.scope == "project" || s.scope == "local") {
+		if def.ownOnly && s.scope == "project" {
 			s.probs.warnf(s.file, m.line, "%q is not taken from a project's file, so that a repository cannot change how the box takes your keys. Set it in your own gnosh.json, with /config, or with --settings.", key)
 			continue
 		}

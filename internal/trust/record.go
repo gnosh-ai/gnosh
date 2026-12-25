@@ -260,7 +260,7 @@ func (e *Entry) current() (bool, string) {
 		same = same && dev == e.Device && !now.MadeAfter(e.Added)
 	}
 	if !same {
-		return false, fmt.Sprintf("the folder now at %s is not the one that was trusted (it was replaced, or moved here), so it is asked about again", e.Path)
+		return false, fmt.Sprintf("the folder at %s is not the one you trusted: it was made, restored or moved there since", e.Path)
 	}
 	return true, ""
 }

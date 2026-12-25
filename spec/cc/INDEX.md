@@ -210,8 +210,7 @@ session with `/clear`, `/compact`, `/model`, `/help`, `/exit`.
 ## Open decisions for Jae
 
 1. Read `~/.claude` and `.claude` settings as a fallback layer under gnosh's
-   own, and write saved approvals to gnosh's own local file
-   (`settings.md`).
+   own (`settings.md`).
 2. Be stricter than Claude Code about untrusted folders in `-p`: no project
    hooks, `env` or skill grants unless the folder is trusted
    (`permissions.md` §11).

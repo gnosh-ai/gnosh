@@ -6,8 +6,8 @@ import (
 	"strconv"
 )
 
-// Layer is one of the six places a setting can come from. Each outranks the
-// ones before it.
+// Layer is one of the eight places a setting can come from. Each outranks
+// the ones before it.
 type Layer int
 
 const (
@@ -21,6 +21,13 @@ const (
 	// LayerProject is a file of the project's: its gnosh.json, or the
 	// settings file in its data folder.
 	LayerProject
+	// LayerBefore is what the person saved for the folder before this one, where
+	// it forbids something: one that was at its path (Unsure.Limits), or the
+	// checkout it is a work tree of (Inputs.SavedLimits).
+	LayerBefore
+	// LayerSaved is what the person saved for the folder inside gnosh:
+	// approvals, an output style (Paths.SavedSettings).
+	LayerSaved
 	// LayerEnv is an environment variable.
 	LayerEnv
 	// LayerFlag is the command line. It holds for the one run and is never
@@ -37,6 +44,10 @@ func (l Layer) String() string {
 		return "state"
 	case LayerProject:
 		return "project"
+	case LayerBefore:
+		return "the settings saved for the folder before this one, or its checkout"
+	case LayerSaved:
+		return "the settings saved for this folder"
 	case LayerEnv:
 		return "environment"
 	case LayerFlag:
@@ -61,6 +72,8 @@ type Origin struct {
 // "$API_TIMEOUT_MS", "--model".
 func (o Origin) String() string {
 	switch {
+	case o.Layer == LayerBefore || o.Layer == LayerSaved:
+		// (The name of the file is a number.)
 	case o.File != "" && o.Line > 0:
 		return o.File + ":" + strconv.Itoa(o.Line)
 	case o.File != "":

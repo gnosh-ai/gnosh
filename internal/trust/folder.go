@@ -50,6 +50,16 @@ func (f *Folder) note(format string, args ...any) {
 	f.Notes = append(f.Notes, fmt.Sprintf(format, args...))
 }
 
+// HasWorktrees reports whether the repository lists worktrees that share Key.
+func (f Folder) HasWorktrees() bool {
+	if !f.Worktree && (len(f.Notes) > 0 || f.CommonDir != filepath.Join(f.Key, ".git")) {
+		// (Each is keyed on itself there.)
+		return false
+	}
+	trees, _ := os.ReadDir(filepath.Join(f.CommonDir, "worktrees"))
+	return len(trees) > 0
+}
+
 // Resolve works out the Folder for the directory start, which must be an
 // absolute path. home is the user's home directory, or "" when there is
 // none to protect.

@@ -133,6 +133,32 @@ func TestResolveWorktree(t *testing.T) {
 	}
 }
 
+// A repository has worktrees that share its key where it lists some, and they
+// are keyed on it.
+func TestHasWorktrees(t *testing.T) {
+	tmp := root(t)
+	alone := repo(t, filepath.Join(tmp, "alone"), "")
+	main := repo(t, filepath.Join(tmp, "main"), "")
+	wt := worktree(t, main, filepath.Join(tmp, "feature"), "feature")
+	unsure := repo(t, filepath.Join(tmp, "unsure"), "[include]\n\tpath = elsewhere\n")
+	worktree(t, unsure, filepath.Join(tmp, "other"), "other")
+	link := mkdir(t, tmp, "link")
+	symlink(t, filepath.Join(main, ".git"), filepath.Join(link, ".git"))
+	super := repo(t, filepath.Join(tmp, "super"), "")
+	sub, subTree := filepath.Join(super, "lib"), filepath.Join(tmp, "lib-one")
+	modules := filepath.Join(super, ".git", "modules", "lib")
+	write(t, filepath.Join(modules, "config"), "[core]\n\tworktree = ../../../lib\n")
+	write(t, filepath.Join(sub, ".git"), "gitdir: "+modules+"\n")
+	write(t, filepath.Join(modules, "worktrees", "one", "commondir"), "../..\n")
+	write(t, filepath.Join(modules, "worktrees", "one", "gitdir"), filepath.Join(subTree, ".git")+"\n")
+	write(t, filepath.Join(subTree, ".git"), "gitdir: "+filepath.Join(modules, "worktrees", "one")+"\n")
+	for dir, want := range map[string]bool{tmp: false, alone: false, main: true, wt: true, unsure: false, link: false, sub: false, subTree: true} {
+		if f := resolve(t, dir, ""); f.HasWorktrees() != want {
+			t.Errorf("%s has worktrees that share its key: %v, want %v: %+v", dir, !want, want, f)
+		}
+	}
+}
+
 // SAFE-8 case 3, and the tricks around it: a folder cannot borrow a
 // trusted repository's trust by what it puts in a .git of its own.
 func TestResolveRefusesBorrowedTrust(t *testing.T) {

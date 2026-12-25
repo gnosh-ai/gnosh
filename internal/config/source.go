@@ -36,12 +36,11 @@ type source struct {
 	// line.
 	file  string
 	layer Layer
-	// scope is "user", "project", "local" or "command line".
+	// scope is "user", "project", "saved", "before" (saved for the folder
+	// before this one, or for its checkout) or "command line".
 	scope string
-	// theirs says the file is the repository's, not the person's: a
-	// project's, or a local file gnosh did not write (one shipped in the
-	// repository), which waits for the folder's trust as a project's does.
-	theirs bool
+	// without is what the file is read without (loader.moved).
+	without Saved
 	// baseDir is the directory the file is in.
 	baseDir string
 	// ruleDir is what a permission rule's "/path" is under.

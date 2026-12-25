@@ -224,9 +224,14 @@ func Report(f Folder, held []Holding) string {
 
 // Notice is the one line a run with nobody to ask prints on stderr when a
 // folder's settings are held: that the folder is not trusted, that its
-// project settings are off, and the two ways to use them.
+// project settings are off, and the two ways to use them, or the one there is
+// for a folder that is never recorded.
 func Notice(f Folder) string {
-	return fmt.Sprintf("gnosh: the folder %s is not trusted, so its own project settings are off. To use them: gnosh trust %s, or --trust-folder for this one run.", Escape(f.Root), Escape(f.Root))
+	use := "gnosh trust " + Escape(f.Root) + ", or --trust-folder for this one run"
+	if f.SessionOnly {
+		use = "--trust-folder, for this one run"
+	}
+	return fmt.Sprintf("gnosh: the folder %s is not trusted, so its own project settings are off. To use them: %s.", Escape(f.Root), use)
 }
 
 // Asked is what Decide is told.

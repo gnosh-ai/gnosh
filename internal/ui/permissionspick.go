@@ -12,10 +12,10 @@ import (
 
 // /permissions with nothing after it is a picker, as Claude Code's
 // /permissions is: a rule typed into one of the three rows that add one is
-// added (/permissions allow, ask or deny, which keeps it in the project's
-// local settings file), and a rule picked from the list is taken out,
-// after a yes (/permissions remove). A rule from a file gnosh does not
-// write is named with its file, and left.
+// added (/permissions allow, ask or deny, which saves it for the folder),
+// and a rule picked from the list is taken out, after a yes (/permissions
+// remove). A rule from a file gnosh does not write is named with its file,
+// and left.
 //
 // Its first row changes the permission mode, which Claude Code's does not
 // (Jae, 17 December 2026: "make it possible from /permissions"): a list of

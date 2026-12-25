@@ -152,9 +152,9 @@ func TestQuestion(t *testing.T) {
 	}
 
 	// Trusted before, and asked about again: why is said, in both.
-	q.Why = "the folder now at /work/proj is not the one that was trusted"
+	q.Why = "the folder at /work/proj is not the one you trusted"
 	for _, text := range []string{q.String(), q.Facts()} {
-		if !strings.Contains(text, "\nThe folder now at /work/proj is not the one that was trusted.\n") {
+		if !strings.Contains(text, "\nThe folder at /work/proj is not the one you trusted.\n") {
 			t.Errorf("why the folder is asked about again is not said:\n%s", text)
 		}
 	}
@@ -231,6 +231,11 @@ func TestNotice(t *testing.T) {
 		if !strings.Contains(n, piece) {
 			t.Errorf("the notice should say %q: %s", piece, n)
 		}
+	}
+	// (gnosh trust refuses the home folder.)
+	n = Notice(Folder{Root: "/home/dev", Key: "/home/dev", SessionOnly: true})
+	if strings.Contains(n, "gnosh trust") || !strings.Contains(n, "--trust-folder") {
+		t.Errorf("the notice for the home folder: %s", n)
 	}
 }
 

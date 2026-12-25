@@ -3,9 +3,9 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -238,9 +238,9 @@ func TestAWrongArgumentIsNotAQuestionOfApproval(t *testing.T) {
 	hasNot(t, "what a refused tool's call is told", toolResult(t, w, 1, "c1"), "takes no argument")
 }
 
-// At the terminal: "don't ask again" writes the rule where the config
-// says approvals are kept, and the same call is not asked about again; a
-// bare no stops the turn, and the model is not sent the refusal.
+// At the terminal: "don't ask again" saves the rule for the folder, and the
+// same call is not asked about again; a bare no stops the turn, and the
+// model is not sent the refusal.
 func TestGateAnswersOfThePerson(t *testing.T) {
 	w := apptest.NewWorld(t,
 		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Bash", Args: `{"command":"touch made.txt"}`}}},
@@ -251,7 +251,7 @@ func TestGateAnswersOfThePerson(t *testing.T) {
 	s.see("Type a prompt and Enter.")
 	s.typeLine("make it twice")
 	s.see("? Allow Bash?")
-	s.see("  2. Yes, and don't ask again for Bash(touch made.txt)")
+	s.see("  2. Yes, and don't ask again for Bash(touch made.txt) in sessions started in " + w.Dir)
 	s.typeLine("2")
 	// The second, identical call runs without a question.
 	s.see("Made twice.")
@@ -259,7 +259,7 @@ func TestGateAnswersOfThePerson(t *testing.T) {
 	if strings.Count(s.out.String(), "? Allow Bash?") != 1 {
 		t.Errorf("the same call was asked about twice after \"don't ask again\":\n%s", clip(s.out.String()))
 	}
-	has(t, "the settings file approvals are kept in", w.Read(".gnosh/settings.local.json"), "Bash(touch made.txt)")
+	has(t, "what is saved", w.Read(savedFile(t, w)), "Bash(touch made.txt)")
 
 	// A bare no.
 	s.typeLine("now something else")
@@ -278,17 +278,18 @@ func TestGateAnswersOfThePerson(t *testing.T) {
 	checkSession(t, w, w.Sessions()[0])
 }
 
-// The settings file approvals are kept in is read as every config file is,
-// so what a person wrote in it by hand, with comments and a comma after a
-// last item, does not stop an approval from being saved. The file is then
-// written again whole, as plain JSON: the rules that were in it are kept,
-// and the comments are not.
+// The file approvals are saved in is read as every config file is, so what
+// a person wrote in it by hand, with comments and a comma after a last item,
+// does not stop an approval from being saved. The file is then written again
+// whole: the rules that were in it are kept, and the comments are not, but
+// for the first line, which says the folder it is for.
 func TestSavedApprovalReadsWhatAPersonWrote(t *testing.T) {
 	w := apptest.NewWorld(t,
 		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Bash", Args: `{"command":"touch made.txt"}`}}},
 		apptest.Reply{Text: "Made."})
-	const local = ".gnosh/settings.local.json"
-	w.Write(local, "{\n  // what I never want run here\n  \"permissions\": {\n    \"deny\": [\"Bash(rm *)\",],  /* and no more */\n  },\n}\n")
+	run(t, w, "-p", "/permissions ask Bash(git push *)").wantCode(t, 0)
+	saved := savedFile(t, w)
+	w.Write(saved, "{\n  // what I never want run here\n  \"permissions\": {\n    \"deny\": [\"Bash(rm *)\",],  /* and no more */\n  },\n}\n")
 	s := sit(t, w)
 	s.see("Type a prompt and Enter.")
 	s.typeLine("make it")
@@ -301,14 +302,15 @@ func TestSavedApprovalReadsWhatAPersonWrote(t *testing.T) {
 	s.exit()
 	hasNot(t, "what the session said", s.out.String(), "could not be written down")
 
-	got := w.Read(local)
-	has(t, "the settings file", got, "Bash(touch made.txt)", "Bash(rm *)")
-	hasNot(t, "the settings file", got, "//", "/*", "never want")
+	first, got, _ := strings.Cut(w.Read(saved), "\n")
+	if want := fmt.Sprintf("// Saved in gnosh for %q.", w.Dir); first != want {
+		t.Errorf("the saved file begins with %q, want %q", first, want)
+	}
 	var doc struct {
 		Permissions struct{ Allow, Deny []string }
 	}
 	if err := json.Unmarshal([]byte(got), &doc); err != nil {
-		t.Fatalf("the settings file gnosh wrote is not plain JSON: %v\n%s", err, got)
+		t.Fatalf("what gnosh wrote under the first line is not plain JSON: %v\n%s", err, got)
 	}
 	if !slices.Equal(doc.Permissions.Allow, []string{"Bash(touch made.txt)"}) || !slices.Equal(doc.Permissions.Deny, []string{"Bash(rm *)"}) {
 		t.Errorf("the rules after the save: %+v", doc.Permissions)
@@ -318,36 +320,35 @@ func TestSavedApprovalReadsWhatAPersonWrote(t *testing.T) {
 	has(t, "/permissions after the save", out, "Bash(rm *)")
 }
 
-// /permissions allow, ask and deny put a rule in force and in the
-// project's local settings file; /permissions remove takes it out of
-// both; a rule from another file is named and left, and a rule gnosh would
-// not load is not written.
+// /permissions allow, ask and deny put a rule in force and save it for the
+// folder; /permissions remove takes it out of both; a rule from another file
+// is named and left, and a rule gnosh would not load is not written.
 func TestPermissionsEditsRules(t *testing.T) {
 	w := apptest.NewWorld(t)
 	w.Deny("Bash(curl *)")
-	local := filepath.Join(w.Dir, ".gnosh", "settings.local.json")
 	perm := func(args string) string {
 		t.Helper()
 		return run(t, w, "--trust-folder", "-p", "/permissions "+args).wantCode(t, 0).out
 	}
-	has(t, "deny", perm("deny Bash(rm *)"), "The deny rule Bash(rm *) is in force, and kept in "+local)
-	has(t, "the local file", w.Read(local), `"deny"`, "Bash(rm *)")
-	has(t, "the next session", perm(""), "Bash(rm *)", "from "+local)
+	has(t, "deny", perm("deny Bash(rm *)"), "The deny rule Bash(rm *) is in force, and stays so in sessions started in "+w.Dir)
+	saved := savedFile(t, w)
+	has(t, "what is saved", w.Read(saved), `"deny"`, "Bash(rm *)")
+	has(t, "the next session", perm(""), "Bash(rm *)", "from the settings saved for this folder", "hold in sessions started in")
 	has(t, "allow, quoted", perm(`allow "Bash(go test *)"`), "The allow rule Bash(go test *) is in force")
-	has(t, "remove", perm("remove Bash(rm *)"), "The deny rule Bash(rm *) is taken out.")
-	if got := w.Read(local); strings.Contains(got, "Bash(rm *)") || !strings.Contains(got, "Bash(go test *)") {
-		t.Errorf("the local file after the removal:\n%s", got)
+	has(t, "remove", perm("remove Bash(rm *)"), "The deny rule Bash(rm *) is taken out, and stays so in sessions started in "+w.Dir+".")
+	if got := w.Read(saved); strings.Contains(got, "Bash(rm *)") || !strings.Contains(got, "Bash(go test *)") {
+		t.Errorf("what is saved after the removal:\n%s", got)
 	}
 	hasNot(t, "the next session", perm(""), "Bash(rm *)")
 	has(t, "a rule in the user's file", perm("remove Bash(curl *)"), "the deny rule Bash(curl *) comes from", "which gnosh does not write")
 	has(t, "a rule gnosh would not load", perm("allow NoSuchTool"), "NoSuchTool was not added")
-	hasNot(t, "the local file", w.Read(local), "NoSuchTool")
+	hasNot(t, "what is saved", w.Read(saved), "NoSuchTool")
 	has(t, "a rule that is not there", perm("remove Bash(ls *)"), "No rule Bash(ls *) is in force")
 	// The same words on two lists: removing one, named, leaves the other.
 	perm("allow Bash(git push *)")
 	perm("ask Bash(git push *)")
-	has(t, "remove from one list", perm("remove allow Bash(git push *)"), "The allow rule Bash(git push *) is taken out.")
-	if got := w.Read(local); !strings.Contains(got, `"ask": [`) || !strings.Contains(got, "Bash(git push *)") {
+	has(t, "remove from one list", perm("remove allow Bash(git push *)"), "The allow rule Bash(git push *) is taken out, and stays so in sessions started in "+w.Dir+".")
+	if got := w.Read(saved); !strings.Contains(got, `"ask": [`) || !strings.Contains(got, "Bash(git push *)") {
 		t.Errorf("the ask rule went with the allow rule:\n%s", got)
 	}
 	has(t, "no rule", perm("deny"), "/permissions takes allow, ask, deny or remove")

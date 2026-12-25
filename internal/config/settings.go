@@ -67,7 +67,7 @@ func (s *source) settingsPermissions(f jfield) {
 				s.errorf(m.line, "\"permissions.denyInsteadOfPrompting\" is true or false, and here it is %s.", m.val.kind.word())
 				continue
 			}
-			if s.scope == "project" || s.scope == "local" {
+			if s.scope == "project" {
 				s.probs.warnf(s.file, m.line, "\"permissions.denyInsteadOfPrompting\" is not taken from a project's file, so it is not in force here. Set it in your own gnosh.json, or with --settings.")
 				continue
 			}
@@ -110,7 +110,7 @@ func (s *source) settingsMode(m jfield) {
 	if mode == "manual" {
 		mode = "default"
 	}
-	fromProject := s.scope == "project" || s.scope == "local"
+	fromProject := s.scope == "project"
 	switch {
 	case mode == "auto":
 		s.probs.warnf(s.file, m.line, "\"permissions.defaultMode\" is \"auto\", which gnosh does not have (it needs a second model to review each action). The session starts in the default mode, which asks more, not less.")
@@ -534,6 +534,11 @@ func (s *source) fileSuggestion(f jfield) {
 // from the most seen to the least.
 var SkillVisibilities = []string{"on", "name-only", "user-invocable-only", "off"}
 
+// hidesAsMuch reports whether a leaves a skill seen no further than b does.
+func hidesAsMuch(a, b Value[string]) bool {
+	return slices.Index(SkillVisibilities, a.V) >= slices.Index(SkillVisibilities, b.V)
+}
+
 // settingsSkillOverrides reads skillOverrides: how far each skill is seen,
 // by its name. Each value only takes away (a skill's own file says the
 // most it is seen), so a folder that is not trusted keeps its own too.
@@ -571,7 +576,7 @@ func (s *source) settingsEnv(f jfield) {
 			s.probs.warnf(s.file, m.line, "\"env.%s\" is not taken from a settings file: gnosh sets it itself, to tell the gnosh it starts again what happened, and a gnosh a command starts must not be told so (it would take a move or a restart that never was).", m.key)
 			continue
 		}
-		if movesOwnDirs(m.key) && (s.scope == "project" || s.scope == "local") {
+		if movesOwnDirs(m.key) && s.scope == "project" {
 			s.probs.warnf(s.file, m.line, "\"env.%s\" is not taken from a project's file: it moves where gnosh and the programs it starts keep their own files. Set it in your own gnosh.json if you mean it.", m.key)
 			continue
 		}
@@ -589,7 +594,7 @@ func (s *source) settingsEnv(f jfield) {
 // never was (the cd review of 2026-11-19).
 func handoffMarker(name string) bool {
 	switch name {
-	case "GNOSH_RESTARTED", "GNOSH_MOVED_FROM", "GNOSH_TREE_MOVE", "GNOSH_RUN_ASKS", "GNOSH_RESTART_ASKED":
+	case "GNOSH_RESTARTED", "_GNOSH_WAS_TRUSTED", "GNOSH_MOVED_FROM", "GNOSH_TREE_MOVE", "GNOSH_RUN_ASKS", "GNOSH_RESTART_ASKED":
 		return true
 	}
 	return false

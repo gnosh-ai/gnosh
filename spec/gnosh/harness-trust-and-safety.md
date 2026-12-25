@@ -113,17 +113,24 @@ important, how it can go wrong".
   the first of two duplicate keys and matched names exactly, while the
   loader took the last and ignored letter case, so the question could show
   less than what would run.)
+- What the person saved in gnosh for the folder is theirs, and no part of
+  this question. Where gnosh cannot be sure that it is theirs, or was saved
+  for this very folder, it shows it and asks, once, before this question
+  (`spec/DECISIONS.md` item 507).
 
 ### SAFE-5 Without a person (P1)
 
 `gnosh run` (and `-p`) never asks. In an untrusted folder it leaves the
 project's settings out and says so in **one line on stderr**: that the
 folder is not trusted, that its project settings are off, and the two ways
-to use them (`gnosh trust <folder>`, or `--trust-folder` for one run).
+to use them (`gnosh trust <folder>`, or `--trust-folder` for one run). What
+was saved for another folder that was there before is told in a line too.
 
 ### SAFE-6 The record (P1)
 
 - Kept in the user's state directory (CFG-2), **never in the project**.
+- For **that very folder**: another put in its place is not trusted, and the
+  question says why it comes again.
 - Keyed on a git repository's **main checkout**, so its worktrees share it.
 - A worktree shares a repository's trust only when the repository lists
   that worktree as its own. A folder cannot borrow a trusted repository's
@@ -133,7 +140,7 @@ to use them (`gnosh trust <folder>`, or `--trust-folder` for one run).
 - Outside a repository, a trusted folder covers the folders under it that
   are not repositories of their own.
 - The **home directory** is trusted for one session at a time and never
-  recorded.
+  recorded; a session that starts again keeps it.
 
 ### SAFE-7 From the command line (P1)
 

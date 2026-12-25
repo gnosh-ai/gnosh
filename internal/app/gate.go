@@ -6,17 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
-	"github.com/gnosh-ai/gnosh/internal/config"
 	"github.com/gnosh-ai/gnosh/internal/core"
-	"github.com/gnosh-ai/gnosh/internal/filelock"
 	"github.com/gnosh-ai/gnosh/internal/hooks"
 	"github.com/gnosh-ai/gnosh/internal/permission"
 	"github.com/gnosh-ai/gnosh/internal/prompt"
@@ -794,7 +790,7 @@ func (l *live) permissionQuestion(call core.ToolCall, action core.Action, d perm
 		case s.Mode != "":
 			label = fmt.Sprintf("Yes, and switch to %s for the rest of the session", s.Mode)
 		case s.Scope == permission.GrantLocal:
-			label = fmt.Sprintf("Yes, and don't ask again for %s (kept in %s)", trust.Escape(strings.Join(s.Rules, ", ")), l.cfg.Paths.LocalSettings)
+			label = fmt.Sprintf("Yes, and don't ask again for %s %s", trust.Escape(strings.Join(s.Rules, ", ")), l.savedWhere())
 		default:
 			label = fmt.Sprintf("Yes, and don't ask again this session for %s", trust.Escape(strings.Join(s.Rules, ", ")))
 		}
@@ -876,7 +872,7 @@ func showLines(s string) string {
 
 // keepApproval acts on a "yes, and don't ask again": the suggested rules
 // are in force from the next call on, and the ones that are to be kept are
-// written to the settings file the config names for that.
+// saved for the folder.
 func (l *live) keepApproval(s permission.Suggestion) {
 	if s.Mode != "" {
 		if err := l.setMode(s.Mode); err != nil {
@@ -898,7 +894,7 @@ func (l *live) keepApproval(s permission.Suggestion) {
 		return
 	}
 	if err := l.saveRules(kept); err != nil {
-		// Held for the session alone: the rules kept for the project are
+		// Held for the session alone: the rules kept for the folder are
 		// what its file holds, which a later reading of it puts back.
 		for _, rule := range kept {
 			l.engine.Unkeep(rule, permission.ListAllow)
@@ -906,208 +902,6 @@ func (l *live) keepApproval(s permission.Suggestion) {
 		}
 		l.notice(agent.LevelWarning, "permission", fmt.Sprintf("The approval holds for this session, but it could not be written down (%v), so gnosh will ask again next time.", err))
 	}
-}
-
-// saveRules adds allow rules to the project's local settings file, the one
-// place gnosh itself writes settings. The file as it would then be is
-// checked the way every config file is checked before a byte is written,
-// so that gnosh can never write a file it would then refuse to load.
-//
-// The file is read as every config file is, so comments a person put in it
-// and a comma after a last item do not stop an approval from being saved;
-// but it is written again whole, as plain JSON, and they are not in what
-// is written.
-func (l *live) saveRules(rules []string) error {
-	return l.editLocalRules(func(lists map[string][]string) {
-		for _, r := range rules {
-			if !slices.Contains(lists["allow"], r) {
-				lists["allow"] = append(lists["allow"], r)
-			}
-		}
-	})
-}
-
-// editLocalRules changes the permission rules of the project's local
-// settings file: change is handed the file's allow, ask and deny lists.
-func (l *live) editLocalRules(change func(lists map[string][]string)) error {
-	return l.editLocalSettings(func(doc map[string]json.RawMessage) error {
-		perms := map[string]json.RawMessage{}
-		if raw, ok := doc["permissions"]; ok {
-			if err := json.Unmarshal(raw, &perms); err != nil {
-				return fmt.Errorf("its \"permissions\" are not an object (%v)", err)
-			}
-		}
-		names := []string{"allow", "ask", "deny"}
-		lists := map[string][]string{}
-		for _, name := range names {
-			if raw, ok := perms[name]; ok {
-				var rules []string
-				if err := json.Unmarshal(raw, &rules); err != nil {
-					return fmt.Errorf("its \"permissions.%s\" is not a list of rules (%v)", name, err)
-				}
-				lists[name] = rules
-			}
-		}
-		change(lists)
-		for _, name := range names {
-			rules := lists[name]
-			if _, had := perms[name]; len(rules) == 0 && !had {
-				continue
-			}
-			raw, err := json.Marshal(append([]string{}, rules...))
-			if err != nil {
-				return err
-			}
-			perms[name] = raw
-		}
-		raw, err := json.Marshal(perms)
-		doc["permissions"] = raw
-		return err
-	})
-}
-
-// editLocalSettings changes the project's local settings file
-// (.gnosh/settings.local.json, never committed), which gnosh writes as
-// plain JSON, as Claude Code does its own: change is handed the file's
-// keys, under the file's lock, and an error from it leaves the file as it
-// is. A file gnosh would not load is not written.
-func (l *live) editLocalSettings(change func(doc map[string]json.RawMessage) error) error {
-	path := l.cfg.Paths.LocalSettings
-	dir := filepath.Dir(path)
-	// Never through a link: a repository's .gnosh, or its settings file,
-	// linked to the person's own gnosh.json had a copy of it, keys and
-	// all, written into the repository (the settings-commands review of
-	// 2026-11-20).
-	if target := dataDirLeadsOut(l.cfg); target != "" {
-		return fmt.Errorf("the project's data folder %s is a link to %s, outside the project, so gnosh does not write there; remove the link", dir, target)
-	}
-	if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSymlink != 0 {
-		return fmt.Errorf("%s is a link, and the file gnosh keeps your saved approvals in never is one, so nothing was written; remove the link", path)
-	}
-	_, statErr := os.Stat(dir)
-	fresh := errors.Is(statErr, os.ErrNotExist)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	if fresh {
-		// The project's data folder is never committed.
-		_ = config.WriteFileAtomic(filepath.Join(dir, ".gitignore"), []byte("*\n"), 0o600)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	release, err := filelock.File(ctx, path+".lock")
-	if err != nil {
-		return fmt.Errorf("the settings file is being written by another gnosh: %w", err)
-	}
-	defer release()
-	before := stampOf(path)
-
-	doc := map[string]json.RawMessage{}
-	if data, err := os.ReadFile(path); err == nil && len(strings.TrimSpace(string(data))) > 0 {
-		plain, err := config.StandardJSON(data)
-		if err == nil {
-			if dup := config.DuplicateKey(plain); dup != "" {
-				// (Read last-wins, the first of the two would be lost.)
-				return fmt.Errorf("%s holds %q twice, which gnosh does not load, so it was left as it is; take one out", path, dup)
-			}
-			err = json.Unmarshal(plain, &doc)
-		}
-		if err != nil {
-			return fmt.Errorf("%s is not JSON gnosh can read (%v); it was left as it is", path, err)
-		}
-	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	if err := change(doc); err != nil {
-		return fmt.Errorf("%s was left as it is: %w", path, err)
-	}
-	content, err := json.MarshalIndent(doc, "", "  ")
-	if err != nil {
-		return err
-	}
-	content = append(content, '\n')
-	if _, err := config.CheckWrite(l.st.inputs, path, content); err != nil {
-		return fmt.Errorf("gnosh would not load %s with the change in it, so it was not written: %w", path, err)
-	}
-	if err := config.WriteFileAtomic(path, content, 0o600); err != nil {
-		return err
-	}
-	if err := config.NoteLocalWrite(l.cfg.Paths.StateDir, path, content); err != nil {
-		l.flog.logf("config", "%v", err)
-	}
-	keepOutOfGit(path)
-	// (What gnosh writes it has put in force already, unless the file
-	// held a change of the person's that was not yet taken in.)
-	l.sawOwnWrite(path, before)
-	return nil
-}
-
-// keepOutOfGit has git pass over the settings file gnosh writes, by a line
-// in the repository's info/exclude, which git keeps for this clone and
-// never commits, unless the data folder's own .gitignore already does. The
-// .gitignore was written only when gnosh made the folder, and a folder a
-// work tree or the repository's own agents made first left the file to be
-// committed with the person's saved approvals (the settings-commands
-// review of 2026-11-20). Claude Code puts its own file in git's excludes
-// the same way, on first write.
-func keepOutOfGit(path string) {
-	if data, err := os.ReadFile(filepath.Join(filepath.Dir(path), ".gitignore")); err == nil {
-		for _, line := range strings.Split(string(data), "\n") {
-			if l := strings.TrimSpace(line); l == "*" || l == filepath.Base(path) || l == "/"+filepath.Base(path) {
-				return
-			}
-		}
-	}
-	top := ""
-	for d := filepath.Dir(path); ; d = filepath.Dir(d) {
-		if _, err := os.Lstat(filepath.Join(d, ".git")); err == nil {
-			top = d
-			break
-		}
-		if d == filepath.Dir(d) {
-			return
-		}
-	}
-	gd := repoGitDir(top)
-	if gd == "" {
-		return
-	}
-	if data, err := os.ReadFile(filepath.Join(gd, "commondir")); err == nil {
-		// A linked work tree's excludes are the repository's.
-		common := strings.TrimSpace(string(data))
-		if !filepath.IsAbs(common) {
-			common = filepath.Join(gd, common)
-		}
-		gd = filepath.Clean(common)
-	}
-	rel, err := filepath.Rel(top, path)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return
-	}
-	line := "/" + filepath.ToSlash(rel)
-	exclude := filepath.Join(gd, "info", "exclude")
-	if info, err := os.Lstat(exclude); err == nil && !info.Mode().IsRegular() {
-		return
-	}
-	data, _ := os.ReadFile(exclude)
-	for _, l := range strings.Split(string(data), "\n") {
-		if strings.TrimSpace(l) == line {
-			return
-		}
-	}
-	if err := os.MkdirAll(filepath.Dir(exclude), 0o755); err != nil {
-		return
-	}
-	f, err := os.OpenFile(exclude, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o644)
-	if err != nil {
-		return
-	}
-	defer f.Close()
-	lead := ""
-	if len(data) > 0 && !strings.HasSuffix(string(data), "\n") {
-		lead = "\n"
-	}
-	_, _ = f.WriteString(lead + "# gnosh keeps this clone's saved approvals here\n" + line + "\n")
 }
 
 // outsideTree says why a session or sub-agent with the work tree t may not change

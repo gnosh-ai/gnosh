@@ -29,6 +29,7 @@ const (
 	statePath = "/home/dev/.local/share/gnosh/state.json"
 	projJSON  = "/work/proj/gnosh.json"
 	localJSON = "/work/proj/.gnosh/settings.local.json"
+	savedJSON = "/home/dev/.local/share/gnosh/saved-settings/proj.json"
 	testUID   = 1000
 )
 
@@ -140,6 +141,7 @@ func inputs(fsys *memFS) Inputs {
 		Environ:       []string{"HOME=" + testHome, "PATH=/usr/bin"},
 		Home:          testHome,
 		Cwd:           testCwd,
+		SavedSettings: savedJSON,
 		Trusted:       true,
 		KeepUntrusted: restricts,
 		Built:         Everything(),

@@ -86,7 +86,7 @@ func (l *live) slashCd(ctx context.Context, c *SlashContext) error {
 	if _, err := l.goOnArgs(c, "cd"); err != nil {
 		return err
 	}
-	sessionOnly, err := l.cdTrust(ctx, c, dir, cur)
+	trusted, once, err := l.cdTrust(ctx, c, dir, cur)
 	if err != nil {
 		return err
 	}
@@ -105,13 +105,13 @@ func (l *live) slashCd(ctx context.Context, c *SlashContext) error {
 	}
 	// (Made once the file has moved: a session opened from its file is
 	// opened from where the file is now.)
-	args, err := l.goOnArgs(c, "cd", func(r *cli.Relaunch) { r.Cwd, r.TrustFolder = dir, sessionOnly })
+	args, err := l.goOnArgs(c, "cd", func(r *cli.Relaunch) { r.Cwd, r.TrustFolder = dir, once })
 	if err != nil {
 		return fmt.Errorf("the session is now one of %s's, but gnosh cannot start again there (%v). /exit ends it, and gnosh -c run in %s goes on with it", dir, err, dir)
 	}
 	p := l.p
 	p.restartMu.Lock()
-	p.restart, p.moving = args, cur
+	p.restart, p.moving, p.trusted = args, cur, trusted
 	p.restartMu.Unlock()
 	c.Say("The session moves to %s: gnosh starts again there, with that folder's own settings, instructions and skills.%s", dir, l.loopEndsNote())
 	return nil
@@ -196,30 +196,35 @@ func followLink(p string) (next string, followed bool, err error) {
 	return p, false, nil
 }
 
-// cdTrust settles the folder dir's trust as a start in it would, before
-// the session moves there: a folder recorded as trusted, or with nothing
-// waiting for trust, needs no question; any other is asked about, and a
-// yes is recorded. sessionOnly says the yes could not be recorded (the
-// home folder, or a folder that holds it, is trusted one session at a
-// time), so the new start is to be told with --trust-folder. A no, and a
-// configuration with mistakes, leave the session where it is (cur).
-func (l *live) cdTrust(ctx context.Context, c *SlashContext, dir, cur string) (sessionOnly bool, err error) {
+// cdTrust settles, as a start in the folder dir would, what the person saved
+// there and whether the folder is trusted, before the session moves to it: a
+// folder recorded as trusted, or with nothing waiting for trust, needs no
+// question; any other is asked about, and a yes is recorded. once says the
+// yes could not be recorded (the home folder, or a folder that holds it, is
+// trusted one session at a time), so the new start is to be told with
+// --trust-folder. A no, a question left, and a configuration with mistakes
+// leave the session where it is (cur).
+func (l *live) cdTrust(ctx context.Context, c *SlashContext, dir, cur string) (trusted, once bool, err error) {
 	p := l.p
 	inv := l.inv
 	inv.Cwd, inv.TrustFolder, inv.Worktree = dir, false, false
 	folder, err := trust.Resolve(dir, p.home)
 	if err != nil {
-		return false, fmt.Errorf("the session stays in %s: %v", cur, err)
+		return false, false, fmt.Errorf("the session stays in %s: %v", cur, err)
 	}
-	st := &startup{p: p, inv: inv, folder: folder}
-	st.gitPrograms = trust.GitPrograms(folder)
+	st := p.startupIn(inv, folder)
 	st.load(false)
 	if st.cfg == nil {
-		return false, cdMistakes(dir, cur, st.problems)
+		return false, false, cdMistakes(dir, cur, st.problems)
 	}
-	held := st.heldList()
 	record := st.trustStore()
 	verdict := record.Check(folder)
+	if err := st.askSaved(func(q agent.Question) (agent.Answer, error) { return c.Agent.Ask(ctx, q) }, c.Say, verdict.Trusted); err != nil {
+		return false, false, fmt.Errorf("the session stays in %s: the question about what you saved in %s was not answered", cur, dir)
+	} else if st.cfg == nil {
+		return false, false, cdMistakes(dir, cur, st.problems)
+	}
+	held := st.heldList()
 	d := trust.Decide(trust.Asked{Folder: folder, Verdict: verdict, Interactive: true, Held: len(held)})
 	if d.Ask {
 		q := trust.NewQuestion(folder, st.cfg.HeldFiles(), held)
@@ -234,12 +239,12 @@ func (l *live) cdTrust(ctx context.Context, c *SlashContext, dir, cur string) (s
 			},
 		})
 		if err != nil || ans.Choice != "yes" {
-			return false, fmt.Errorf("the session stays in %s: %s was not trusted", cur, dir)
+			return false, false, fmt.Errorf("the session stays in %s: %s was not trusted", cur, dir)
 		}
 		if err := record.Trust(folder); err != nil {
 			// The home folder is trusted for one session at a time; and a
 			// record that cannot be written is not a reason to stay.
-			sessionOnly = true
+			once = true
 			if !errors.Is(err, trust.ErrSessionOnly) {
 				c.Say("%s is trusted for this session, but that could not be recorded (%v), so gnosh will ask again next time.", dir, err)
 			}
@@ -249,13 +254,13 @@ func (l *live) cdTrust(ctx context.Context, c *SlashContext, dir, cur string) (s
 	if d.Trusted {
 		st.load(true)
 		if st.cfg == nil {
-			return false, cdMistakes(dir, cur, st.problems)
+			return false, false, cdMistakes(dir, cur, st.problems)
 		}
 	}
 	if len(config.Errors(st.problems)) > 0 {
-		return false, cdMistakes(dir, cur, st.problems)
+		return false, false, cdMistakes(dir, cur, st.problems)
 	}
-	return sessionOnly, nil
+	return d.Trusted, once, nil
 }
 
 // cdMistakes is the refusal of a folder whose configuration a start in it
@@ -349,11 +354,15 @@ func moveInto(from, to string) error {
 }
 
 // movingEnv is what the gnosh /cd starts is told, the folder the session
-// left, and the one EnterWorktree or ExitWorktree starts, what moved.
+// left, and the one EnterWorktree or ExitWorktree starts, what moved; and
+// each, that the session's folder was trusted.
 func (p *program) movingEnv() []string {
 	p.restartMu.Lock()
 	defer p.restartMu.Unlock()
 	var env []string
+	if p.trusted {
+		env = append(env, TrustedEnv+"=1")
+	}
 	if p.moving != "" {
 		env = append(env, MovedEnv+"="+p.moving)
 	}

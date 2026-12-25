@@ -273,9 +273,10 @@ each for what it is good at.
 5. **`env`**: apply the whole block to the subprocesses gnosh starts (so
    hooks and commands see what they expect); for gnosh's own behaviour
    honour only the variables in section 6.
-6. **Where gnosh writes.** "Don't ask again" approvals go to
-   `.gnosh/settings.local.json`, not into Claude Code's file — reading
-   Claude Code's files is safe, writing them is not gnosh's business.
+6. **Where gnosh writes.** "Don't ask again" approvals go to gnosh's own
+   state directory (`spec/DECISIONS.md` item 507), not into the project nor
+   Claude Code's file — reading Claude Code's files is safe, writing them is
+   not gnosh's business.
 7. **State** (trust decisions, session index): gnosh's own file under
    `~/.gnosh/`. gnosh never reads or writes `~/.claude.json`, with one
    optional exception in `mcp.md` (importing MCP servers).
@@ -284,9 +285,8 @@ each for what it is good at.
    (`attribution: false`), and it honours an `attribution` block if one is
    set.
 
-Things for Jae to say yes or no to: the fallback read of `~/.claude` and
-`.claude` (point 3), and writing approvals to `.gnosh/` rather than
-`.claude/` (point 6).
+For Jae to say yes or no to: the fallback read of `~/.claude` and `.claude`
+(point 3).
 
 ## What gnosh adopts
 
@@ -310,7 +310,6 @@ Things for Jae to say yes or no to: the fallback read of `~/.claude` and
       `fileCheckpointingEnabled`, `verbose`, `respondToBashCommands`,
       `respectGitignore`, `claudeMdExcludes`, `agent`, `outputStyle`.
 - [ ] The settings-error dialog; `/status`; `/config key=value`.
-- [ ] Global git-excludes entry for the local settings file.
 
 **P2**
 

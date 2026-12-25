@@ -29,19 +29,20 @@ func inItsPlace(t *testing.T, w *apptest.World) {
 		if err := os.Mkdir(w.Dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if now, err := trust.MarkOf(w.Dir); err != nil || now.Inode == was.Inode || i == 199 {
+		now, err := trust.MarkOf(w.Dir)
+		if err != nil || now.Inode == was.Inode || i == 199 {
 			return
 		}
 		// Another number: put away, so that the next folder has the next.
-		if err := os.Rename(w.Dir, filepath.Join(w.Root, "tmp", fmt.Sprint("aside", i))); err != nil {
+		if err := os.Rename(w.Dir, filepath.Join(w.Root, "tmp", fmt.Sprint("aside", now.Inode))); err != nil {
 			t.Fatal(err)
 		}
 	}
 }
 
 // Another project put where a trusted one was deleted is not trusted: its
-// hook does not run, and whoever starts gnosh there is asked, and told why
-// a folder they trusted is asked about again.
+// hook does not run, and whoever starts gnosh there, or moves there with /cd,
+// is asked, and told why a folder they trusted is asked about again.
 func TestAProjectPutInATrustedOnesPlace(t *testing.T) {
 	w := apptest.NewWorld(t, apptest.Reply{Text: "One."}, apptest.Reply{Text: "Two."})
 	ran := filepath.Join(w.Home, "ran")
@@ -61,9 +62,17 @@ func TestAProjectPutInATrustedOnesPlace(t *testing.T) {
 	has(t, "a run's warnings", run(t, w, "-p", "hi").wantCode(t, 0).err, "is not trusted")
 	s := sit(t, w)
 	s.see("Do you trust the files in this folder?")
-	s.see("is not the one that was trusted")
+	s.see("is not the one you trusted")
 	s.typeLine("1")
 	s.see("Type a prompt and Enter.")
+	s.typeLine("/exit")
+	s.exit()
+	s = sitWith(t, w, func(o *Options) { o.Relaunch = func(_, _ []string) error { return os.ErrPermission } }, "--cwd", w.Root)
+	s.see("Type a prompt and Enter.")
+	s.typeLine("/cd " + w.Dir)
+	s.see("is not the one you trusted")
+	s.typeLine("1")
+	s.see("the session stays in " + w.Root)
 	s.typeLine("/exit")
 	s.exit()
 	if _, err := os.Stat(ran); err == nil {

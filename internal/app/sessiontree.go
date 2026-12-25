@@ -126,8 +126,14 @@ func (st *startup) enterTree(ctx context.Context, trusted bool) int {
 	if err != nil {
 		return fail("%v", err)
 	}
-	st.folder, st.tree = folder, t
-	st.gitPrograms = trust.GitPrograms(folder)
+	// (A tree can be a folder of its own, as a submodule's is. gnosh made it
+	// from this checkout, or git lists it as its own: it is trusted as that is,
+	// and what is forbidden there is forbidden here, also where the person keeps
+	// the work trees elsewhere, projectDataDir.)
+	limits := st.limitsFor(folder)
+	st.in(folder)
+	st.savedLimits = limits
+	st.tree = t
 	st.load(true)
 	if st.cfg == nil {
 		// The work tree's own configuration has a mistake (its commit's,

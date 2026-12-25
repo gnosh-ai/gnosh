@@ -581,8 +581,7 @@ func ensureDataDir(cfg *config.Config) {
 
 // sandboxAllowed are the hosts allowedDomains lets through: with
 // strictAllowlist, those of the person's own files alone, as Claude Code
-// leaves a repository's out then (the sandbox review; a project's local
-// file is left out with them, as gnosh cannot tell here whose it is).
+// leaves a repository's out then (the sandbox review).
 func sandboxAllowed(sc config.Sandbox) []string {
 	var out []string
 	for _, it := range sc.AllowedDomains {
@@ -619,7 +618,7 @@ func (l *live) sandboxNetworkText(network bool) string {
 // nothing lets through, as Claude Code asks: in bypassPermissions mode it
 // may, in dontAsk mode and where nobody can be asked it may not. "Yes"
 // lets it reach the host for the session; "Yes, and don't ask again"
-// keeps a WebFetch(domain:...) allow rule for the project, which Claude
+// saves a WebFetch(domain:...) allow rule for the folder, which Claude
 // Code's sandbox takes in too.
 //
 // forced is for a host an ask rule names: asked even in bypassPermissions
@@ -655,7 +654,7 @@ func (l *live) askNetHost(ctx context.Context, host string, port int, forced boo
 	lead += " The answer is for the host on every port."
 	form := QuestionForm{EscCancels: true, Lead: lead,
 		Questions: []FormQuestion{{Question: q, Header: "Network", NoOther: true,
-			Options: []FormOption{{Label: yesLabel, Description: "for this session"}, {Label: keep, Description: "keeps WebFetch(domain:" + host + ") for this project"}, {Label: refuse}}}}}
+			Options: []FormOption{{Label: yesLabel, Description: "for this session"}, {Label: keep, Description: "allows WebFetch(domain:" + host + ") " + l.savedWhere()}, {Label: refuse}}}}}
 	ans, err := l.agent.Ask(ctx, agent.Question{Kind: questionKind, Title: "Let a sandboxed command reach " + host + "?", Text: form.Lead, Data: form})
 	if err != nil {
 		return false, no + "the question was not answered", false

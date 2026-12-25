@@ -15,11 +15,11 @@ import (
 
 // slashSandbox is Claude Code's /sandbox: how the sandbox stands (its
 // panel's Config and Dependencies), and, with a word after it, the choice
-// of its Mode and Overrides tabs, saved to the project's local settings
-// as Claude Code saves them: auto (the sandbox on, its commands run
-// without asking), regular (on, each asking as it would without it), off,
-// strict (the model cannot ask a command out of it) and loose (it can).
-// The choice is in force from the session's next start (/restart).
+// of its Mode and Overrides tabs, saved for the folder: auto (the sandbox
+// on, its commands run without asking), regular (on, each asking as it
+// would without it), off, strict (the model cannot ask a command out of it)
+// and loose (it can). The choice is in force from the session's next start
+// (/restart).
 func (l *live) slashSandbox(ctx context.Context, c *SlashContext) error {
 	arg := strings.ToLower(strings.TrimSpace(c.Args))
 	if arg == "" {
@@ -36,7 +36,7 @@ func (l *live) slashSandbox(ctx context.Context, c *SlashContext) error {
 	if set == nil {
 		return fmt.Errorf("/sandbox takes auto, regular, off, strict or loose, or nothing to say how it stands; %q is none of them", arg)
 	}
-	err := l.editLocalSettings(func(doc map[string]json.RawMessage) error {
+	err := l.editSavedSettings(func(doc map[string]json.RawMessage) error {
 		sb := map[string]json.RawMessage{}
 		if raw, ok := doc["sandbox"]; ok {
 			if err := json.Unmarshal(raw, &sb); err != nil {
@@ -53,7 +53,31 @@ func (l *live) slashSandbox(ctx context.Context, c *SlashContext) error {
 	if err != nil {
 		return err
 	}
-	c.Say("Saved to %s; it is in force from the session's next start (/restart).", l.cfg.Paths.LocalSettings)
+	in, when := l.st.inputsNow(), "from the next start (/restart) on"
+	if s := in.Flags.SettingSources; s != nil && !slices.Contains(s, "local") {
+		// (It holds in the starts that read what is saved.)
+		in.Flags.SettingSources = append(slices.Clone(s), "local")
+		when = "but not in one with the --setting-sources of this one"
+	}
+	if cfg, _, err := config.Load(in); err == nil && cfg != nil {
+		var still string
+		var by config.Origin
+		switch sb := cfg.Sandbox; {
+		case arg == "off" && sb.Enabled:
+			still, by = "the sandbox stays on", sb.Origin
+		case (arg == "auto" || arg == "regular") && !sb.Enabled:
+			still, by = "the sandbox stays off", sb.Origin
+		case arg == "auto":
+			still, by = "the sandbox's commands go on asking", sb.AutoAllowOff
+		case arg == "loose":
+			still, by = "the model still cannot ask a command out of the sandbox", sb.UnsandboxedOff
+		}
+		if by != (config.Origin{}) {
+			c.Say("Saved, but %s: %s says so, and that counts over what you save.", still, by)
+			return nil
+		}
+	}
+	c.Say("Saved: it holds %s, %s.", l.savedWhere(), when)
 	return nil
 }
 

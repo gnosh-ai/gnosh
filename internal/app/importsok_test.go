@@ -80,8 +80,9 @@ func TestOutsideImportsLeftOut(t *testing.T) {
 // place with nothing left beside it, and one that cannot be kept leaves
 // what was there, and is said.
 func TestTheAnswerOnImportsIsKeptWhole(t *testing.T) {
-	l := &live{p: &program{now: time.Now}, cfg: &config.Config{}}
-	l.cfg.Paths.StateDir, l.cfg.Paths.ProjectRoot = t.TempDir(), t.TempDir()
+	root := t.TempDir()
+	l := &live{p: &program{now: time.Now}, cfg: &config.Config{}, st: &startup{folder: trust.Folder{Key: root}}}
+	l.cfg.Paths.StateDir, l.cfg.Paths.ProjectRoot = t.TempDir(), root
 	path := l.importsFile()
 	for _, allow := range []bool{true, false} {
 		if err := l.keepOutsideImports(allow); err != nil {
@@ -100,12 +101,11 @@ func TestTheAnswerOnImportsIsKeptWhole(t *testing.T) {
 }
 
 // The answer is for the project's folder as it was then: not for another
-// put in its place, which had it by the path alone. One kept without the
-// folder's mark, as gnosh did until December 2026, counts for a folder that
-// was there then.
+// put in its place, which had it by the path alone; but a repository's work
+// tree has it each time it is made.
 func TestTheAnswerOnImportsIsForThatFolder(t *testing.T) {
-	l := &live{p: &program{now: time.Now}, cfg: &config.Config{}}
 	root := filepath.Join(t.TempDir(), "proj")
+	l := &live{p: &program{now: time.Now}, cfg: &config.Config{}, st: &startup{folder: trust.Folder{Key: root}}}
 	l.cfg.Paths.StateDir, l.cfg.Paths.ProjectRoot = t.TempDir(), root
 	again := func() {
 		t.Helper()
@@ -133,13 +133,33 @@ func TestTheAnswerOnImportsIsForThatFolder(t *testing.T) {
 			t.Fatal("a folder put in the place of another has the answer that was given for that one")
 		}
 	}
-	for when, want := range map[time.Time]bool{time.Now().Add(2 * time.Second): true, time.Now().Add(-2 * time.Second): false} {
-		old := `{"version":1,"project":"` + root + `","allow":true,"when":"` + when.UTC().Format(time.RFC3339) + `"}`
-		if err := os.WriteFile(l.importsFile(), []byte(old), 0o600); err != nil {
+	// One without a mark, as gnosh kept them until December 2026, counts for a
+	// folder that was there then, and from there on for that one alone.
+	old := func(when time.Time) {
+		t.Helper()
+		data := `{"version":1,"project":"` + root + `","allow":true,"when":"` + when.UTC().Format(time.RFC3339) + `"}`
+		if err := os.WriteFile(l.importsFile(), []byte(data), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if _, answered := l.outsideImports(); answered != want {
-			t.Errorf("an answer of %v without a mark counts: %v, want %v", when, answered, want)
-		}
+	}
+	old(time.Now().Add(-2 * time.Second))
+	if _, answered := l.outsideImports(); answered {
+		t.Error("an answer without a mark counts for a folder made after it")
+	}
+	old(time.Now().Add(time.Hour))
+	if allow, answered := l.outsideImports(); !allow || !answered {
+		t.Error("an answer without a mark does not count for the folder that was there then")
+	}
+	again()
+	if _, answered := l.outsideImports(); answered {
+		t.Error("an answer without a mark counts for a second folder")
+	}
+	l.st.folder.Key = t.TempDir()
+	if err := l.keepOutsideImports(true); err != nil {
+		t.Fatal(err)
+	}
+	again()
+	if allow, answered := l.outsideImports(); !allow || !answered {
+		t.Error("the answer for a repository's work tree is gone once the tree is made again")
 	}
 }

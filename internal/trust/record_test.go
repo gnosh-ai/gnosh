@@ -240,10 +240,10 @@ func TestMovedAndReplacedFolders(t *testing.T) {
 	if v.Trusted {
 		t.Errorf("a different folder at a trusted path inherited the trust: %+v", v)
 	}
-	if !strings.Contains(v.Why, "not the one that was trusted") {
+	if !strings.Contains(v.Why, "not the one you trusted") {
 		t.Errorf("why it is asked about again is said: %q", v.Why)
 	}
-	if entries, notes := s.List(); len(entries) != 0 || len(notes) != 1 || !strings.Contains(notes[0], "not the one that was trusted") {
+	if entries, notes := s.List(); len(entries) != 0 || len(notes) != 1 || !strings.Contains(notes[0], "not the one you trusted") {
 		t.Errorf("the record of a replaced folder: %v %q", entries, notes)
 	}
 

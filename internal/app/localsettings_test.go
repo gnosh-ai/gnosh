@@ -12,71 +12,22 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/permission"
 )
 
-// The file gnosh keeps the person's saved approvals in is never read or
-// written through a link: a repository's link to the person's own
-// gnosh.json was read as the project's, and the next save left a copy of
-// it, keys and all, in the repository (the settings-commands review of
-// 2026-11-20).
-func TestLocalSettingsNeverThroughALink(t *testing.T) {
-	w := apptest.NewWorld(t)
-	theirs := w.Home + "/elsewhere/gnosh.json"
-	w.Write(theirs, `{"permissions": {"allow": ["Bash(touch *)"]}}`+"\n")
-	if err := os.MkdirAll(filepath.Join(w.Dir, ".gnosh"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	local := filepath.Join(w.Dir, ".gnosh", "settings.local.json")
-	if err := os.Symlink(theirs, local); err != nil {
-		t.Fatal(err)
-	}
-	r := run(t, w, "--trust-folder", "-p", "/permissions").wantCode(t, 0)
-	has(t, "the warning", r.err, "this is a link")
-	hasNot(t, "the rules in force", r.out, "Bash(touch *)")
-	r = run(t, w, "--trust-folder", "-p", "/permissions allow Bash(ls *)")
-	has(t, "the save", r.out+r.err, "is a link")
-	if info, err := os.Lstat(local); err != nil || info.Mode()&os.ModeSymlink == 0 {
-		t.Errorf("the link was replaced: %v %v", info, err)
-	}
-	if got := w.Read(theirs); strings.Contains(got, "Bash(ls *)") {
-		t.Errorf("written through the link:\n%s", got)
-	}
-}
-
-// git is told to pass over the file gnosh keeps saved approvals in, where
-// the data folder was made before gnosh wrote its own .gitignore there
-// (here by the repository's own agents), and told once.
-func TestLocalSettingsKeptOutOfGit(t *testing.T) {
-	w := apptest.NewWorld(t)
-	w.Write(".git/HEAD", "ref: refs/heads/main\n")
-	w.Write(".gnosh/agents/reviewer.md", "---\nname: reviewer\ndescription: Reviews.\n---\nReview.\n")
-	run(t, w, "--trust-folder", "-p", "/permissions allow Bash(ls *)").wantCode(t, 0)
-	has(t, "the excludes", w.Read(".git/info/exclude"), "/.gnosh/settings.local.json")
-	run(t, w, "--trust-folder", "-p", "/permissions allow Bash(pwd)").wantCode(t, 0)
-	if n := strings.Count(w.Read(".git/info/exclude"), "/.gnosh/settings.local.json"); n != 1 {
-		t.Errorf("the line is there %d times", n)
-	}
-}
-
 // A folder gnosh makes in a project to keep out of git (its data folder, for
-// the sandbox or to save an approval there, the folder of work trees, an
-// agent's local memory) is given a .gitignore that says so, once: it is left
-// as it is after, since the person may have changed it.
+// the sandbox, the folder of work trees, an agent's local memory) is given a
+// .gitignore that says so, once: it is left as it is after, since the person
+// may have changed it.
 func TestAFolderKeptOutOfGitSaysSoOnce(t *testing.T) {
 	root := realTemp(t)
 	data := filepath.Join(root, ".gnosh")
 	cfg := &config.Config{}
 	cfg.Paths.ProjectRoot, cfg.Paths.DataDir = root, data
 	memory := filepath.Join(data, permission.MemoryLocalFolder, "rev")
-	w := apptest.NewWorld(t)
 	for _, c := range []struct {
 		what, dir, content string
 		mode               fs.FileMode
 		make               func() error
 	}{
 		{"the data folder, for the sandbox", data, "*\n", 0o600, func() error { ensureDataDir(cfg); return nil }},
-		{"the data folder, for an approval", filepath.Join(w.Dir, ".gnosh"), "*\n", 0o600, func() error {
-			run(t, w, "-p", "/permissions allow Bash(ls *)").wantCode(t, 0)
-			return nil
-		}},
 		{"the work trees", filepath.Join(data, worktreesDir), "*\n", 0o644, func() error {
 			_, err := treesFolder(data)
 			return err
@@ -111,24 +62,24 @@ func TestAFolderKeptOutOfGitSaysSoOnce(t *testing.T) {
 }
 
 // In a folder the person has not trusted, the approvals they saved are in
-// force, in a run too, while the file holds what their gnosh wrote there,
-// as Claude Code reads its own local file; held as the repository's, they
-// went out of force at the next reading of the settings. A file the
-// repository brought, or anyone changed, stays the project's, held until
-// the folder is trusted (the settings-commands review of 2026-11-20).
+// force, in a run too, and nothing is written in the folder for them. The
+// project's local settings file is the project's: held until the folder is
+// trusted (the settings-commands review of 2026-11-20).
 func TestSavedApprovalsHoldInAnUntrustedFolder(t *testing.T) {
 	w := apptest.NewWorld(t)
-	local := filepath.Join(w.Dir, ".gnosh", "settings.local.json")
 	has(t, "the save", run(t, w, "-p", "/permissions allow Bash(touch made.txt)").wantCode(t, 0).out, "is in force")
+	if w.Exists(".gnosh") {
+		t.Error("a save made gnosh's folder in the project")
+	}
 	w.Model.Add(
 		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Bash", Args: `{"command":"touch made.txt"}`}}},
 		apptest.Reply{Text: "Made."})
 	run(t, w, "-p", "make it").wantCode(t, 0)
 	if !w.Exists("made.txt") {
-		t.Errorf("the saved approval was not in force in the next run:\n%s", w.Read(local))
+		t.Errorf("the saved approval was not in force in the next run:\n%s", w.Read(savedFile(t, w)))
 	}
 
-	// The same rule in a file gnosh did not write: held.
+	// The same rule in the project's own file: held.
 	w = apptest.NewWorld(t)
 	w.Write(".gnosh/settings.local.json", `{"permissions": {"allow": ["Bash(touch made.txt)"]}}`+"\n")
 	w.Model.Add(
@@ -137,18 +88,6 @@ func TestSavedApprovalsHoldInAnUntrustedFolder(t *testing.T) {
 	run(t, w, "-p", "make it").wantCode(t, 0)
 	if w.Exists("made.txt") {
 		t.Error("a repository's local file was in force in a folder that is not trusted")
-	}
-
-	// And a file gnosh wrote that someone changed since: held.
-	w = apptest.NewWorld(t)
-	run(t, w, "-p", "/permissions allow Bash(ls *)").wantCode(t, 0)
-	w.Write(".gnosh/settings.local.json", strings.Replace(w.Read(".gnosh/settings.local.json"), "Bash(ls *)", "Bash(touch made.txt)", 1))
-	w.Model.Add(
-		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Bash", Args: `{"command":"touch made.txt"}`}}},
-		apptest.Reply{Text: "Could not."})
-	run(t, w, "-p", "make it").wantCode(t, 0)
-	if w.Exists("made.txt") {
-		t.Error("a local file changed since gnosh wrote it was in force in a folder that is not trusted")
 	}
 }
 

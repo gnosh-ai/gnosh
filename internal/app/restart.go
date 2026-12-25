@@ -52,6 +52,13 @@ func (c *controls) RelaunchesHere() bool {
 // process's own in main), so nothing it runs sees it.
 const RestartedEnv = "GNOSH_RESTARTED"
 
+// TrustedEnv is set for the gnosh a session goes on in when the session's
+// folder was trusted, so that it asks when it finds the folder is not any
+// more (prepare). As with RestartedEnv, gnosh takes it out of its environment
+// as it starts. (It is not named GNOSH_ as the others are: an earlier gnosh put
+// back in this one's place would take it for a misspelling, and not start.)
+const TrustedEnv = "_GNOSH_WAS_TRUSTED"
+
 // relaunch starts gnosh again with args, in place of this process. It
 // returns only when that could not be done, with the exit code.
 func (p *program) relaunch(args []string) int {
@@ -219,11 +226,12 @@ func (l *live) goOnWith(adjust ...func(*cli.Relaunch)) ([]string, error) {
 
 // relaunchFor is the command line that opens session with this session's
 // flags as they stand: its permission mode, model, thinking level and work
-// tree, and the folders /add-dir added that are still there. fresh says
-// the session has no file yet.
+// tree, its folder's trust when it is for the session alone, and the folders
+// /add-dir added that are still there. fresh says the session has no file
+// yet.
 func (l *live) relaunchFor(session string, fresh bool, adjust ...func(*cli.Relaunch)) ([]string, error) {
 	p := l.p
-	r := cli.Relaunch{Session: session, Fresh: fresh, Mode: string(l.engine.Mode()), Effort: firstOf(l.agent.Model().Level, cli.EffortDefault), SkipWithin: l.st.skipReached.Load()}
+	r := cli.Relaunch{Session: session, Fresh: fresh, Mode: string(l.engine.Mode()), Effort: firstOf(l.agent.Model().Level, cli.EffortDefault), SkipWithin: l.st.skipReached.Load(), TrustFolder: l.st.trustOnce}
 	for _, d := range l.addedDirs {
 		// (A folder gone since would stop the new start: --add-dir takes
 		// folders that are there.)

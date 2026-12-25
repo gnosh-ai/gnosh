@@ -153,7 +153,8 @@ Settings for this run
       the settings files for the keys they name.
   --setting-sources <list>
       Which settings files to read: any of user, project and local, with
-      commas between. (Not built yet.)
+      commas between. What you saved in gnosh for the folder is local. (Not
+      built yet.)
   --mcp-config <files-or-json...>
       MCP servers for this run, as files or the JSON itself, each in the shape
       of .mcp.json. A run waits for them before its turn. (Not built yet.)

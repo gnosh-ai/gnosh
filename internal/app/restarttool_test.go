@@ -54,7 +54,7 @@ func TestRestartTool(t *testing.T) {
 	// before the person has said anything is refused.
 	s = sitWith(t, w, func(o *Options) {
 		relaunch(o)
-		o.Environ = append(slices.Clone(o.Environ), envs[0][len(envs[0])-2:]...)
+		o.Environ = envs[0]
 	}, started[0]...)
 	s.see("Back, and staying.")
 	s.see("-- done in ")

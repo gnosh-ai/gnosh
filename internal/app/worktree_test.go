@@ -227,19 +227,18 @@ func TestSubAgentWorktreeInAWorktreeSession(t *testing.T) {
 }
 
 // What gnosh keeps in a project's data folder is not a work tree's work:
-// the folder of work trees, the local settings file and its lock, the
-// .gitignore gnosh writes; a folder given whole counts when all in it is
-// gnosh's.
+// the folder of work trees, the .gitignore gnosh writes; a folder given
+// whole counts when all in it is gnosh's. The project's local settings file
+// is the project's.
 func TestGnoshOwn(t *testing.T) {
 	tree := t.TempDir()
 	for rel, want := range map[string]bool{
-		".gnosh/worktrees/.gitignore":     true,
-		".gnosh/worktrees/agent-1/x.go":   false,
-		".gnosh/settings.local.json":      true,
-		".gnosh/settings.local.json.lock": true,
-		".gnosh/.gitignore":               true,
-		".gnosh/skills/x/SKILL.md":        false,
-		"main.go":                         false,
+		".gnosh/worktrees/.gitignore":   true,
+		".gnosh/worktrees/agent-1/x.go": false,
+		".gnosh/settings.local.json":    false,
+		".gnosh/.gitignore":             true,
+		".gnosh/skills/x/SKILL.md":      false,
+		"main.go":                       false,
 	} {
 		if got := gnoshOwn(tree, rel); got != want {
 			t.Errorf("gnoshOwn(%q) = %v", rel, got)
@@ -247,7 +246,7 @@ func TestGnoshOwn(t *testing.T) {
 	}
 	os.MkdirAll(filepath.Join(tree, ".gnosh", "worktrees"), 0o755)
 	os.WriteFile(filepath.Join(tree, ".gnosh", "worktrees", ".gitignore"), []byte("*\n"), 0o644)
-	os.WriteFile(filepath.Join(tree, ".gnosh", "settings.local.json"), []byte("{}"), 0o600)
+	os.WriteFile(filepath.Join(tree, ".gnosh", ".gitignore"), []byte("*\n"), 0o600)
 	if !gnoshOwn(tree, ".gnosh/") || !gnoshOwn(tree, ".gnosh/worktrees/") {
 		t.Errorf("a data folder of gnosh's own files alone counted as work")
 	}
@@ -295,9 +294,8 @@ func TestWorktreeFlagKeepsASubAgentsKeptTree(t *testing.T) {
 	has(t, "stderr", r.err, "is kept (it holds")
 }
 
-// An unnamed --worktree session that kept a rule in its local settings
-// file, and changed nothing else, leaves its work tree as it was made: the
-// tree goes at the end.
+// An unnamed --worktree session that saved a rule, and changed nothing in
+// its work tree, leaves it as it was made: the tree goes at the end.
 func TestWorktreeFlagOwnFilesAreNoWork(t *testing.T) {
 	w := repoWorld(t)
 	r := run(t, w, "--trust-folder", "--worktree", "-p", "/permissions allow Bash(ls *)").wantCode(t, 0)

@@ -183,7 +183,7 @@ func listModelNames(ctx context.Context, pc config.Provider, e config.Endpoint) 
 // It says where each kind of sub-agent and each skill came from. It exits
 // 1 when a turn cannot run.
 func (p *program) doctorCommand(ctx context.Context, inv cli.Invocation) int {
-	st, code := p.prepare(ctx, inv, false)
+	st, code := p.prepare(ctx, inv)
 	if st == nil {
 		return code
 	}

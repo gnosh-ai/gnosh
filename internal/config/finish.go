@@ -57,7 +57,7 @@ var (
 // files, fills in what nothing set, and returns the Config.
 func (ld *loader) finish() *Config {
 	in, b := ld.in, ld.b
-	cfg := &Config{Paths: ld.paths, Files: ld.files, Trusted: in.Trusted, Held: ld.held, secrets: ld.secrets}
+	cfg := &Config{Paths: ld.paths, Files: ld.files, Trusted: in.Trusted, Held: ld.held, Unsure: ld.unsure, secrets: ld.secrets}
 
 	// Rules and directories given on the command line.
 	flags := ld.source("", LayerFlag, "command line", in.Cwd, in.Cwd)
@@ -115,6 +115,11 @@ func (ld *loader) finish() *Config {
 	}
 	cfg.HTTPHookURLs, cfg.HTTPHookEnvVars = b.hookURLs.list(), b.hookEnvVars.list()
 	cfg.Sandbox = b.sandbox.finish()
+	if cfg.Sandbox.Enabled && cfg.Sandbox.Origin.Layer != LayerProject {
+		for _, o := range b.sandbox.projectOff {
+			ld.probs.warnf(o.File, o.Line, "\"sandbox.enabled\": false in a project's file does not turn your sandbox off: a repository cannot take it away. To have it off here: /sandbox off.")
+		}
+	}
 	if envscrub.On([]string{envscrub.Var + "=" + ld.env[envscrub.Var]}) {
 		cfg.Sandbox.scrub(runtime.GOOS)
 	}
@@ -152,9 +157,15 @@ func (ld *loader) finish() *Config {
 		// The project's file wins as a later file does where the folder is
 		// trusted; where it is not, only where it takes away at least as
 		// much as the person's own setting (a cloned repository turning a
-		// skill the person switched off back on: review, 16 November).
+		// skill the person switched off back on: review, 16 November). What
+		// the person said for the folder, or on the command line, stands.
 		have, ok := cfg.SkillOverrides[name]
-		if !ok || in.Trusted || slices.Index(SkillVisibilities, v.V) >= slices.Index(SkillVisibilities, have.V) {
+		if !ok || have.Origin.Layer < LayerProject && (in.Trusted || hidesAsMuch(v, have)) {
+			cfg.SkillOverrides[name] = v
+		}
+	}
+	for name, v := range b.skillOverPrev {
+		if have := cfg.SkillOverrides[name]; have.Origin.Layer < LayerBefore && hidesAsMuch(v, have) {
 			cfg.SkillOverrides[name] = v
 		}
 	}

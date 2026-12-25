@@ -176,7 +176,7 @@ func TestSettingsFlagFileWatchedWithCwd(t *testing.T) {
 // rule added while a question waited) is in the write too, and is taken in
 // as any change is (the approvals review of 2026-11-19).
 func TestOwnWriteLeavesAHandEditToBeTakenIn(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "settings.local.json")
+	path := filepath.Join(t.TempDir(), "saved.json")
 	write := func(s string) {
 		if err := os.WriteFile(path, []byte(s), 0o600); err != nil {
 			t.Fatal(err)

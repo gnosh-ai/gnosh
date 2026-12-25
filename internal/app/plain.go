@@ -580,7 +580,7 @@ func (f *plain) parseAnswer(q agent.Question, line string) (agent.Answer, bool) 
 		want = "no"
 	}
 	for _, c := range q.Choices {
-		if want != "" && c.Key == want {
+		if want != "" && c.Key == want || want == "no" && c.Key == "none" {
 			return agent.Answer{Choice: c.Key, Text: rest}, true
 		}
 	}

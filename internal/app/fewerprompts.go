@@ -94,7 +94,7 @@ func (l *live) slashFewerPrompts(ctx context.Context, c *SlashContext) error {
 		}
 		c.Say("%s", line)
 	}
-	c.Say("Keep only what reads and changes nothing: /fewer-permission-prompts add 1 3, or add all. Each is kept in %s, as /permissions allow keeps one; /permissions remove takes one out.", l.tilde(l.cfg.Paths.LocalSettings))
+	c.Say("Keep only what reads and changes nothing: /fewer-permission-prompts add 1 3, or add all. Each is then in force %s, as one of /permissions allow is; /permissions remove takes one out.", l.savedWhere())
 	return nil
 }
 

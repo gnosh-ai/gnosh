@@ -19,6 +19,7 @@ both are silent, the builder chooses, and says so in its report.
    which suits Claude and not a local model with a 64K window. Approvals a
    person saves go to gnosh's own project-local file. (Exact file names and
    how they sit beside `gnoshrc`: `spec/gnosh/harness-config.md`.)
+   (Since item 507 they are saved in the person's state folder.)
 2. **An untrusted folder can only restrict, in every mode.** Until a folder
    is trusted, nothing of its own that runs or grants applies, in print
    mode as much as interactively: its `gnoshrc`, hooks, `env`, allow rules,
@@ -749,6 +750,8 @@ or kept with the reason said (27).
     /permissions lists the rules in force under three rows a rule is
     typed into (allow, ask, deny); picking a rule asks before it is taken
     out. In a run, /permissions still prints the listing.
+    (Since item 507 what is saved lies in the person's state folder, and
+    not in the project.)
 54. **skillOverrides, and /skills sets it,** as Claude Code has them. The
     settings key maps a skill's name to how far it is seen: on (as its
     file says), name-only (the model is told its name and not its
@@ -761,6 +764,7 @@ or kept with the reason said (27).
     settings file, which gnosh writes; /skills with nothing after it is a
     picker of the skills, Enter on one asking how far. gnosh's own
     hiddenSkills option stays beside it.
+    (Since item 507 it is saved in the person's state folder.)
 55. **A settings file changed while the session runs is taken in,** as
     Claude Code takes in a change to its settings files: before each
     request to the model, the settings files (the person's gnosh.json,
@@ -801,6 +805,8 @@ or kept with the reason said (27).
     does, which a folder that is not trusted does not read: the choice
     then holds for the session, and the command says so. A name no style
     has is said at the start, and the default used.
+    (Since item 507 the choice is saved in the person's state folder, and
+    holds in a folder that is not trusted too.)
 58. **A subshell is the commands in it.** A line holding ( ... ) used to
     ask whatever was inside; now each command in it is judged, as Claude
     Code judges every subcommand, and a cd inside moves the subshell
@@ -3359,6 +3365,7 @@ or kept with the reason said (27).
     loader refuses, with a mistake) lost its first copy unseen at the next
     save (the config review of 2026-11-19). The file is left as it is now,
     and the message names the key (config.DuplicateKey).
+    (Since item 507 the file is the one in the person's state folder.)
 
 209. **The agent loop review's fixes (2026-11-19).** A fresh-eyes review of
     internal/agent:
@@ -3893,6 +3900,7 @@ or kept with the reason said (27).
     uses it (a person may keep the data elsewhere on purpose), but says at
     the start where it leads, and that projectDataDir set to an absolute
     path is the way to keep it elsewhere on purpose.
+    (Since item 507 saved approvals are not kept there.)
 
 263. **The text of (( )) that a plain sh cannot be read as commands is
     unreadable.** A shell with no (( )) runs its text as commands in two
@@ -3950,6 +3958,7 @@ or kept with the reason said (27).
     one that could not be written down holds for the session alone. And a
     sub-agent's question says that a yes that keeps a rule keeps it for
     the whole session and all its agents.
+    (Since item 507 the file is the one in the person's state folder.)
 
 269. **A file brought from a host is never written through a link.** The
     copy of a deliverable fetched from a host was written by opening its
@@ -4432,6 +4441,8 @@ or kept with the reason said (27).
     repository's info/exclude (kept by git for this clone, never
     committed) unless the folder's .gitignore covers it, as Claude Code
     puts its own file in git's excludes.
+    (Item 507 ends this: gnosh writes no settings file in a project, and
+    reads this one as it reads the project's gnosh.json.)
 
 309. **Saved approvals are the person's own in a folder they have not
     trusted.** The local settings file was always read as the
@@ -4447,6 +4458,8 @@ or kept with the reason said (27).
     theirs and is in force. A file the repository brought, or one anyone
     changed since gnosh wrote it, is the project's, held until the folder
     is trusted, as before.
+    (Item 507 takes the digest back: it made the person's whatever a
+    repository had put in the file.)
 
 310. **hash's options are read as bash reads them.** "hash -p FILE NAME"
     makes NAME run FILE from then on, and the engine read it as an alias,
@@ -5185,6 +5198,7 @@ or kept with the reason said (27).
     session's next start (/restart): the shell tool and the permission
     engine take the sandbox as the session starts. It works in a gnosh -p
     run too.
+    (Since item 507 the choice is saved in the person's state folder.)
 
 356. **The sandbox's network: allowed hosts through gnosh's proxy.**
     Claude Code's sandbox.network.allowedDomains and deniedDomains, read
@@ -5322,6 +5336,7 @@ or kept with the reason said (27).
     sandboxed command always has HTTP_PROXY and HTTPS_PROXY set, and the
     model is told how its network stands (let through at once, asked
     about, or refused). deniedDomains is never asked about.
+    (Since item 507 the rule is saved in the person's state folder.)
 
 361. **The sandbox's credentials.** Claude Code's sandbox.credentials:
     files ({"path": ..., "mode": "deny"}) a sandboxed command may not
@@ -5674,6 +5689,7 @@ or kept with the reason said (27).
     again first, numbered the same. A model reading JSONL transcripts for
     this, the way Claude Code's skill does, is slow and unsure on a small
     local model; the engine's own judgement is the one that asks.
+    (Since item 507 they are saved in the person's state folder.)
 
 377. **/skill-doctor.** Claude Code's reports what each skill costs and
     how often it is used, flags the listed ones never invoked, and says
@@ -13415,6 +13431,113 @@ or kept with the reason said (27).
     tmux fail on tmux 3.6b, as they did before this item (a line as wide as
     the screen leaves the line above it).
     Tests: one or more per mend, each seen to fail on the old code.
+
+507. **What a person saves in gnosh for a folder is kept apart from the
+    folder, and for that very folder.** Jae, 24 December 2026, of a hole met
+    beside item 506: "make fix and review first", and then "think of the
+    best complete elegant solution and review until convergence and
+    implement". gnosh kept approvals, and what /permissions, /output-style,
+    /sandbox and /skills save, in the project's .gnosh/settings.local.json,
+    and knew the file again as the person's by a digest of the whole of it
+    (item 309). A repository can ship that file. One save in a folder never
+    trusted then made all of it the person's: its rules, its hooks, its own
+    program in the sandbox's place. One file with two writers cannot be told
+    apart afterwards, and a first mend that tried failed its review. Met on
+    the way: ext4 gives a new folder the number of a deleted one, so another
+    project put in a trusted one's place was trusted; the answer about files
+    from outside a project went by its path alone; and with the sandbox on, a
+    project's settings changed while a session ran came in with a change to
+    any other settings file. The rules:
+    - *What a person decides about a folder is kept in their own state
+      folder, for that very folder; what lies in the project is the
+      project's.* A folder is told by its number and the moment it was made,
+      together (`trust.Mark`). Its trust, the answer about outside files and
+      what is saved for it count for that one, and not for another put in its
+      place; what is saved is found again after a rename. A record from
+      before holds no such moment, and counts for a folder that was there
+      then.
+    - *What the person saved for another folder that was at this one's path,
+      or may not have saved at all, holds where it forbids something; the
+      rest waits until they were shown it and said.*
+
+    What comes of them:
+    - What is saved lies in `saved-settings/` in the state folder, a settings
+      file for each folder, one for a repository and all its work trees. It
+      is read after the project's files as the person's own, in a folder that
+      is not trusted too. A choice that keeps an approval says where it will
+      hold. A work tree that is trusted for itself (a submodule's, or one
+      whose repository keeps its git folder elsewhere, or behind a link, or
+      has git settings that include another file) is a folder of its own here
+      too: what is forbidden in the checkout is forbidden in the trees gnosh
+      makes of it, however one is started, and nothing it allows comes along.
+    - .gnosh/settings.local.json is read as the project's gnosh.json is, and
+      gnosh never writes it. What an earlier gnosh saved there is in force in
+      a trusted folder, as the project's; in another the person is asked once
+      whether it is theirs. While the file is as that gnosh left it, what is
+      saved now is not read there any more, so /sandbox off works where an
+      earlier gnosh wrote auto, and /permissions remove takes out a rule of
+      it, which stays out.
+    - What was saved for a folder that another took the place of forbids
+      there what it forbade, until the person takes it out, and they are
+      asked once whether to use the rest. (No is the choice the cursor
+      starts on, so a no loses no deny rule.) Of several that were there,
+      each forbids what it did, whichever was the last, until it is settled
+      in another. An answer notes what each of them held then, so that one
+      saved for since counts again in the next. It notes too what of theirs
+      does not hold here, where the person had said otherwise before: that
+      holds in the next folder. (Three versions went by names and times, and
+      lost a deny rule where folders had come and gone.) So a rule taken out
+      before gnosh was started there by hand holds again in the next one.
+    - A session that started again by itself is asked nothing before it goes
+      on, and says what waits; but for the trust of a folder that had it,
+      without which it would go on with the project's hooks off. A yes for
+      one session, as the home folder's is, goes along with a restart.
+    - Where a settings file keeps the sandbox on or off, its commands
+      asking, or every command in it, what is saved does not change that,
+      and /sandbox names the file.
+    - What was saved for the folder is the person's own to the permission
+      engine as well (ScopeLocal), a permission mode written there by hand
+      too.
+
+    Weighed against: a stricter rule for the one file (a save is refused, or
+    lost, wherever the file holds a grant written by hand); taking an earlier
+    gnosh's saves over unasked (a repository's lines would go with them); a
+    mark left in the folder (a copy carries it, and a repository can ship
+    one); the disk's number in the mark (it changes from one mount to the
+    next).
+    What it costs: a copy, a clone or another disk is another folder, and
+    starts with nothing saved. So is one on a Mac whose dates are set back
+    to before it was made, as rsync -a and tar can do: it is asked about
+    once more. Where the system does not say when a folder was made, its
+    number alone tells it. In a container the state folder has to outlive
+    it, as for trust. What a person writes into the file of saved settings by
+    hand, beyond what gnosh saves, is for that one folder: none of it holds
+    in another put in its place. And a session of an earlier gnosh that stays
+    open does not see what is saved from then on, a deny rule either.
+    Tests: TestASaveBringsNothingOfTheProjectsInForce (eighteen ways, each
+    of which failed before), TestTheProjectsSettingsComeInWithNoOther,
+    TestWhatIsSavedIsForThatVeryFolder, TestSavedFiles, TestSavesAtOnce,
+    TestASaveThatIsNotMade, TestTheModelDoesNotWriteWhatIsSaved,
+    TestWhatWasSavedForTheFolderBefore, TestWhatWasSavedForTwoFoldersBefore,
+    TestFoldersBeforeSavedForElsewhere, TestSavedWhileTheQuestionIsOpen,
+    TestAFolderBackAtItsPath, TestForbiddenAfterItWasLetGo,
+    TestFoldersThatTakeTurns (made-up orders of new folders and old ones back
+    at the path), TestTheFolderBeforeInOtherLetters,
+    TestTwoFoldersInOtherLetters, TestWhatIsSavedInAWorkTree,
+    TestAWorkTreeThatIsAFolderOfItsOwn, TestWhatIsForbiddenInEveryWorkTree,
+    TestWhatWaitsInAWorkTree, TestHasWorktrees,
+    TestAQuestionOnWhatWasSavedLeftOpen, TestAskBeforePassedOver,
+    TestAnAnswerThatCannotBeKept, TestWhatWasSavedIsShownEscaped,
+    TestWhatAnEarlierGnoshSavedInTheProject,
+    TestCdAsksAboutWhatWasSavedThere,
+    TestASessionThatStartedAgainAsksNothing,
+    TestTheHomeFoldersTrustGoesOnOverARestart, TestASavedRuleTakenOutByHand,
+    TestThePickerOffersWhatIsTakenOut, TestADataFolderMadeNearerMeanwhile,
+    TestSandboxWhereTheProjectSaysOtherwise,
+    TestAProjectPutInATrustedOnesPlace,
+    TestTheAnswerOnImportsIsForThatFolder, and the loader's and the mark's
+    own. A hundred and twenty-two guards were taken out one at a time, and
+    each was caught by a test that failed.
 
 508. **Trusting a machine ends the hold its messages began, and work begun
     under a hold says for itself why it is held.** Jae, 24 December 2026, of

@@ -11,7 +11,7 @@ import (
 // Code's /skills is: each with how far it is seen and who may start it;
 // Enter on one asks how far it is to be seen (Claude Code's skillOverrides:
 // on, name-only, user-invocable-only, off), which runs the command /skills
-// <name> <how>, kept in the project's local settings file.
+// <name> <how>, kept for the folder.
 
 // skillsLister is a session whose controls list the skills
 // (app.SessionControls).

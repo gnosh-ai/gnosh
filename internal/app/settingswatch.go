@@ -76,14 +76,19 @@ func stampOf(path string) fileStamp {
 }
 
 // settingsPaths are the settings files the session reads, there or not:
-// the person's own gnosh.json, the project's, the project's local file, and
-// a file --settings names.
+// the person's own gnosh.json, the project's, the project's local file, what
+// the person saved for the folder and for a tree's checkout, and a file
+// --settings names.
 func (l *live) settingsPaths() []string {
 	p := l.cfg.Paths
 	out := []string{p.UserSettings, p.LocalSettings}
 	if project := filepath.Join(l.st.inputs.Cwd, "gnosh.json"); project != p.UserSettings {
 		out = append(out, project)
 	}
+	if saved := l.st.savedFile(); saved != "" {
+		out = append(out, saved)
+	}
+	out = append(out, l.st.savedLimits...)
 	// The --settings file as the loader read it (absFrom: a ~ filled in,
 	// a relative path taken from where gnosh was started). Made again from
 	// the flag, it missed both, and with --cwd named another file, so
@@ -91,6 +96,16 @@ func (l *live) settingsPaths() []string {
 	// 2026-11-19).
 	if s := strings.TrimSpace(l.st.inputs.Flags.Settings); s != "" && !strings.HasPrefix(s, "{") {
 		out = append(out, s)
+	}
+	return out
+}
+
+// projectSettings are the settings files that lie in the project, there or
+// not: its gnosh.json and its local file.
+func (l *live) projectSettings() []string {
+	out := []string{l.cfg.Paths.LocalSettings}
+	if p := filepath.Join(l.st.inputs.Cwd, "gnosh.json"); p != l.cfg.Paths.UserSettings {
+		out = append(out, p)
 	}
 	return out
 }
@@ -170,6 +185,12 @@ func (l *live) settingsChanged(ctx context.Context, info agent.RequestInfo) ([]a
 	names := make([]string, len(pending))
 	for i, p := range pending {
 		names[i] = l.tilde(p)
+		if filepath.Dir(p) == l.st.savedDir() {
+			names[i] = "What you saved for this folder"
+			if slices.Contains(l.st.savedLimits, p) {
+				names[i] = "What you saved for its checkout"
+			}
+		}
 	}
 	which := strings.Join(names, " and ")
 	why, blocked, stopped := l.configChange(ctx, pending)
@@ -186,7 +207,23 @@ func (l *live) settingsChanged(ctx context.Context, info agent.RequestInfo) ([]a
 		l.notice(agent.LevelWarning, "settings", fmt.Sprintf("%s changed, and a ConfigChange hook the user set up blocked it: the session keeps the settings it had. %s", which, oneLine(why, 300)))
 		return nil, nil
 	}
-	cfg, problems, err := config.Load(l.st.inputs)
+	in := l.st.inputsNow()
+	// (A data folder made nearer since is not the session's.)
+	in.DataDir = l.cfg.Paths.DataDir
+	if l.st.sandboxOf(l.cfg).on {
+		// The project's files as they were read when the session started
+		// (sandboxHeldSettings).
+		for _, path := range l.projectSettings() {
+			var text []byte
+			for _, f := range l.cfg.Files {
+				if f.Path == path {
+					text = f.Text
+				}
+			}
+			in.FS = config.With(in.FS, path, text)
+		}
+	}
+	cfg, problems, err := config.Load(in)
 	if err != nil || cfg == nil {
 		why := "it could not be read"
 		if errs := config.Errors(problems); len(errs) > 0 {
@@ -245,6 +282,9 @@ func (l *live) settingsSource(path string) string {
 	case filepath.Join(l.st.inputs.Cwd, "gnosh.json"):
 		return "project_settings"
 	}
+	if filepath.Dir(path) == l.st.savedDir() {
+		return "local_settings"
+	}
 	return ""
 }
 
@@ -281,7 +321,6 @@ func (l *live) applySettings(cfg *config.Config, which string) []agent.Part {
 	for _, sc := range []permission.Scope{permission.ScopeUser, permission.ScopeProject, permission.ScopeLocal, permission.ScopeSettingsFlag} {
 		l.engine.RemoveLayers(sc)
 	}
-	held := map[permission.List][]string{}
 	for _, ly := range cfg.Permissions.Layers {
 		layer := ruleLayer(ly)
 		switch layer.Scope {
@@ -290,15 +329,13 @@ func (l *live) applySettings(cfg *config.Config, which string) []agent.Part {
 				l.notice(agent.LevelWarning, "settings", fmt.Sprintf("A rule of %s could not be put in force (%v).", layer.Name, err))
 			}
 		}
-		if layer.Scope == permission.ScopeLocal {
-			held[permission.ListAllow] = append(held[permission.ListAllow], layer.Allow...)
-			held[permission.ListAsk] = append(held[permission.ListAsk], layer.Ask...)
-			held[permission.ListDeny] = append(held[permission.ListDeny], layer.Deny...)
-		}
 	}
-	// The approvals kept at a prompt are what the local file holds: one
-	// taken out of it by hand is no longer in force.
-	l.engine.KeepOnly(held)
+	// The rules saved for the folder while the session ran are among them now,
+	// but for one taken out by hand, which is no longer in force. (Where what
+	// is saved is not read, --setting-sources, they stay.)
+	if s := l.inv.SettingSources; s == nil || slices.Contains(s, "local") {
+		l.engine.DropKept()
+	}
 	done = append(done, "its permission rules")
 	l.flog.logf("settings", "%s changed: %s in force", which, strings.Join(done, " and "))
 	l.notice(agent.LevelInfo, "settings", fmt.Sprintf("%s changed: %s are in force now; the rest of what it says (hooks, env, options, the model) takes effect in a new session.", which, strings.Join(done, " and ")))
@@ -316,10 +353,7 @@ func (l *live) sandboxHeldSettings(pending []string) []string {
 	if l.st == nil || !l.st.sandboxOf(l.cfg).on {
 		return pending
 	}
-	project := []string{l.cfg.Paths.LocalSettings}
-	if p := filepath.Join(l.st.inputs.Cwd, "gnosh.json"); p != l.cfg.Paths.UserSettings {
-		project = append(project, p)
-	}
+	project := l.projectSettings()
 	var keep, held []string
 	for _, p := range pending {
 		if slices.Contains(project, p) {

@@ -35,8 +35,11 @@ func (c *Config) String() string {
 	line("files read:")
 	for _, f := range c.Files {
 		note := ""
-		if f.Held {
+		switch {
+		case f.Held:
 			note = "  (held: the folder is not trusted)"
+		case f.Scope == "before":
+			note = "  (what it forbids: saved for the folder before this one, or its checkout)"
 		}
 		line("  %-8s %-12s %s%s", f.Role, f.Scope, f.Path, note)
 	}

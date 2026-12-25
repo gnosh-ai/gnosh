@@ -69,6 +69,7 @@ type builder struct {
 	env           map[string]EnvVar
 	skillOver     map[string]Value[string] // the person's own files
 	skillOverProj map[string]Value[string] // the project's
+	skillOverPrev map[string]Value[string] // what holds of the folder before (LayerBefore)
 	opts          Options
 }
 
@@ -82,6 +83,7 @@ func newBuilder(in *Inputs, probs *problems) *builder {
 		env:           map[string]EnvVar{},
 		skillOver:     map[string]Value[string]{},
 		skillOverProj: map[string]Value[string]{},
+		skillOverPrev: map[string]Value[string]{},
 		opts:          defaultOptions(),
 	}
 }
@@ -371,11 +373,15 @@ func (b *builder) setEnv(v EnvVar) {
 
 // setSkillOverride sets how far the skill name is seen. A later file wins;
 // a project's file is kept apart, since in a folder that is not trusted it
-// may only take away (finish).
+// may only take away, and what holds of the folder before, which may never do
+// more (finish).
 func (b *builder) setSkillOverride(name string, v Value[string]) {
 	m := b.skillOver
-	if v.Origin.Layer == LayerProject {
+	switch v.Origin.Layer {
+	case LayerProject:
 		m = b.skillOverProj
+	case LayerBefore:
+		m = b.skillOverPrev
 	}
 	if have, ok := m[name]; ok && v.Origin.Layer < have.Origin.Layer {
 		return

@@ -54,6 +54,20 @@ type startup struct {
 	// own settings are in force.
 	folder  trust.Folder
 	trusted bool
+	// mark is the folder's (its Key's) as the start found it, by which what
+	// the person saved for it inside gnosh is found (savedsettings.go), and
+	// place its path, by which what they saved for a folder before it is.
+	mark  trust.Mark
+	place string
+	// settles is what an answer on what they saved for the folders before it
+	// settles, as the config was read (savedBefore).
+	settles map[string]string
+	// savedLimits are the files of what they saved for the checkout, for a work
+	// tree that is a folder of its own (limitsFor).
+	savedLimits []string
+	// trustOnce says the folder is trusted by a yes that is recorded nowhere:
+	// a gnosh that goes on with the session is told (relaunchFor).
+	trustOnce bool
 	// tree is the git work tree --worktree has the session work in
 	// (sessiontree.go).
 	tree *sessionTree
@@ -183,7 +197,7 @@ func (p *program) absFrom(path string) string {
 // session: with a nil result, what kept the folder or the config from
 // being read has been printed, and the int is the exit code.
 func (p *program) prepared(ctx context.Context, inv cli.Invocation) (*startup, int) {
-	st, code := p.prepare(ctx, inv, false)
+	st, code := p.prepare(ctx, inv)
 	if st == nil || st.cfg == nil {
 		if st != nil {
 			st.printProblems()
@@ -194,14 +208,14 @@ func (p *program) prepared(ctx context.Context, inv cli.Invocation) (*startup, i
 }
 
 // prepare settles the folder a command line works in, its trust and its
-// config. ask, when not nil, is how the person is put the trust question;
-// it reports yes, and whether the person quit instead of answering.
+// config. ask is how the person is put a question before the session is
+// there; its error is that they left instead of answering.
 //
 // With a nil result the folder itself could not be used; the reason has
 // been printed and the int is the exit code. Otherwise the startup is
 // returned even when the config has mistakes: its cfg is then nil and its
 // problems say why.
-func (p *program) prepare(ctx context.Context, inv cli.Invocation, interactive bool, ask ...func(trust.Question) (yes, quit bool)) (*startup, int) {
+func (p *program) prepare(ctx context.Context, inv cli.Invocation, ask ...func(agent.Question) (agent.Answer, error)) (*startup, int) {
 	cwd := p.o.Cwd
 	if inv.Cwd != "" {
 		cwd = p.absFrom(inv.Cwd)
@@ -215,40 +229,66 @@ func (p *program) prepare(ctx context.Context, inv cli.Invocation, interactive b
 		p.errf("%v", err)
 		return nil, cli.ExitFailure
 	}
-	st := &startup{p: p, inv: inv, folder: folder}
-	st.gitPrograms = trust.GitPrograms(folder)
+	st := p.startupIn(inv, folder)
 
 	// First as a folder that is not trusted: that load says what waits.
 	st.load(false)
 	if st.cfg == nil {
 		return st, cli.ExitFailure
 	}
-	st.held = st.heldList()
-
 	record := st.trustStore()
 	verdict := record.Check(folder)
+	if len(ask) > 0 && !p.restarted {
+		if err := st.askSaved(ask[0], p.warnf, verdict.Trusted || inv.TrustFolder); err != nil {
+			return nil, cli.ExitInterrupted
+		} else if st.cfg == nil {
+			return st, cli.ExitFailure
+		}
+	}
+	st.held = st.heldList()
 	st.decision = trust.Decide(trust.Asked{
 		Folder:      folder,
 		Verdict:     verdict,
 		TrustFolder: inv.TrustFolder,
-		Interactive: interactive && len(ask) > 0,
+		// (A session that started again goes on by itself, and a question
+		// before it would keep its work waiting for a person: what waits is
+		// told in it. But for a trust it had and has no more: it would go on
+		// without the project's hooks.)
+		Interactive: len(ask) > 0 && (!p.restarted || p.restartedTrusted),
 		Held:        len(st.held),
 	})
 	trusted := st.decision.Trusted
 	if st.decision.Ask {
 		q := trust.NewQuestion(folder, st.cfg.HeldFiles(), st.held)
 		q.Why = trust.Escape(verdict.Why)
-		yes, quit := ask[0](q)
+		no := "No: start with my own settings only"
+		if len(q.Yours) > 0 {
+			// (Those of the person's own that would run in the folder wait
+			// for the yes too.)
+			no = "No: not now, my own servers here waiting too"
+		}
+		ans, err := ask[0](agent.Question{
+			Kind:  "trust",
+			Title: "Trust this folder?",
+			Text:  q.String(),
+			Choices: []agent.Choice{
+				{Key: "no", Label: no},
+				{Key: "yes", Label: "Yes: use this folder's settings"},
+			},
+		})
 		switch {
-		case quit:
+		case err != nil:
 			return nil, cli.ExitInterrupted
-		case yes:
+		case ans.Choice == "yes":
 			trusted = true
-			if err := record.Trust(folder); err != nil && !errors.Is(err, trust.ErrSessionOnly) {
+			err := record.Trust(folder)
+			st.trustOnce = err != nil
+			if err != nil && !errors.Is(err, trust.ErrSessionOnly) {
 				p.warnf("the folder is trusted for this session, but that could not be recorded (%v), so gnosh will ask again next time.", err)
 			}
 		}
 	}
+	p.trusted = trusted
 	if trusted {
 		st.load(true)
 		if st.cfg == nil {
@@ -313,12 +353,18 @@ func (st *startup) load(trusted bool) {
 		env = append(env, f.Env...)
 	}
 	st.trusted = trusted
+	saved := st.savedFile()
+	var before []string
+	before, st.settles = st.savedBefore(saved)
 	st.inputs = config.Inputs{
 		FS:            config.OS{},
 		Environ:       p.o.Environ,
 		Home:          p.home,
 		Cwd:           st.folder.Start,
 		ProjectRoot:   st.folder.Root,
+		SavedSettings: saved,
+		SavedBefore:   before,
+		SavedLimits:   st.savedLimits,
 		Trusted:       trusted,
 		KeepUntrusted: trust.Restricts,
 		Flags:         flags,
@@ -544,8 +590,10 @@ func ownReads(cfg *config.Config) []string {
 // or bring hooks. (A file given to --settings is added by the caller.)
 func settingsFiles(cfg *config.Config) []string {
 	out := []string{cfg.Paths.UserSettings, filepath.Join(cfg.Paths.Cwd, "gnosh.json"), cfg.Paths.LocalSettings}
-	if p := cfg.Paths.ProjectSettings; p != "" && !slices.Contains(out, p) {
-		out = append(out, p)
+	for _, p := range []string{cfg.Paths.ProjectSettings, cfg.Paths.SavedSettings} {
+		if p != "" && !slices.Contains(out, p) {
+			out = append(out, p)
+		}
 	}
 	return out
 }
@@ -588,8 +636,10 @@ func ruleLayer(l config.RuleLayer) permission.Layer {
 		out.Scope = permission.ScopeUser
 	case "project":
 		out.Scope = permission.ScopeProject
-	case "local":
-		out.Scope = permission.ScopeLocal
+	case "saved":
+		out.Scope, out.Name = permission.ScopeLocal, permission.KeptLayer
+	case "before":
+		out.Scope, out.Name = permission.ScopeLocal, beforeLayer
 	default:
 		out.Scope = permission.ScopeCLI
 		if l.File != "" {

@@ -83,7 +83,12 @@ Built:
   brings, and the LSP tool: where a symbol is defined, what refers to it,
   its type, a file's or the workspace's symbols, implementations, calls.
 - **Permissions:** modes, plan mode included (the model presents its plan
-  with ExitPlanMode and you approve it), and rules; Claude Code's
+  with ExitPlanMode and you approve it), and rules. What you save in gnosh
+  for a folder (an approval, `/permissions`, `/sandbox`, `/output-style`,
+  `/skills`) is kept in `~/.local/share/gnosh`, for that very folder and
+  never in the project: a copy does not have it, another folder put in its
+  place has only what forbids something, until gnosh has asked you, and in
+  a container that directory needs a volume. Claude Code's
   `blockReadsOutsideWorkingDirectories` and
   `blockWritesOutsideWorkingDirectories` keep the file tools inside the
   working directories in every mode, `-y` too. A path below `/net`, where
@@ -241,9 +246,9 @@ Built:
   new session. What fills the window, tool by tool, is `/context all`.
 - **Output styles**, as Claude Code's: `/output-style Concise` (or
   Proactive, Explanatory, Learning) changes how the model replies from the
-  next message on, kept in the project's local settings. A style of your
-  own is a Markdown file in `~/.config/gnosh/output-styles/` (or a trusted
-  project's `.gnosh/output-styles/`) with `name`, `description` and
+  next message on, saved for the project. A style of your own is a Markdown
+  file in `~/.config/gnosh/output-styles/` (or a trusted project's
+  `.gnosh/output-styles/`) with `name`, `description` and
   `keep-coding-instructions` in its frontmatter.
 - **Vim's keys** in the box, as Claude Code's editor mode: `"options":
   {"editorMode": "vim"}` in your gnosh.json, or `/config editorMode=vim`

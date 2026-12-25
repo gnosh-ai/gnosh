@@ -201,6 +201,10 @@ type program struct {
 	// restartedFrom is the BuildID of the gnosh that /restart came from,
 	// when it said (whatsNew).
 	restartedFrom string
+	// trusted says that the session's folder is trusted, for the gnosh that
+	// may go on with it, and restartedTrusted what the one before said of it
+	// (TrustedEnv).
+	trusted, restartedTrusted bool
 	// movedFrom is the folder the session left, in a gnosh /cd started
 	// (MovedEnv).
 	movedFrom string
@@ -444,6 +448,12 @@ func newProgram(o Options) *program {
 		}
 		delete(p.env, AsksEnv)
 		p.o.Environ = slices.DeleteFunc(slices.Clone(p.o.Environ), func(kv string) bool { return strings.HasPrefix(kv, AsksEnv+"=") })
+	}
+	if _, ok := p.env[TrustedEnv]; ok {
+		// Another word of /restart's.
+		p.restartedTrusted = p.restarted
+		delete(p.env, TrustedEnv)
+		p.o.Environ = slices.DeleteFunc(slices.Clone(p.o.Environ), func(kv string) bool { return strings.HasPrefix(kv, TrustedEnv+"=") })
 	}
 	if from, ok := p.env[MovedEnv]; ok {
 		// /cd's word, as /restart's is.
@@ -774,7 +784,7 @@ func signalExit(sig os.Signal) int {
 // made for it. The folder's config is loaded as for doctor: with the trust
 // the record gives it and without asking anybody.
 func (p *program) featureCommand(ctx context.Context, c Command, inv cli.Invocation) int {
-	st, code := p.prepare(ctx, inv, false)
+	st, code := p.prepare(ctx, inv)
 	cc := &CommandContext{
 		Invocation: inv,
 		Stdin:      p.o.Stdin,

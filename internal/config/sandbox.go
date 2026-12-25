@@ -22,7 +22,7 @@ import (
 // Sandbox is what the sandbox settings say, every file's merged.
 type Sandbox struct {
 	// Enabled runs the shell's commands in the sandbox; Origin is the line
-	// that turned it on.
+	// that turned it on, or that of the person's own that turned it off.
 	Enabled bool
 	Origin  Origin
 	// FailIfUnavailable stops gnosh at startup when the sandbox is on and
@@ -36,6 +36,10 @@ type Sandbox struct {
 	// sandbox (the Bash tool's dangerouslyDisableSandbox), which then asks
 	// as any command would: true unless a file says false.
 	AllowUnsandboxed bool
+	// AutoAllowOff and UnsandboxedOff are the lines that say false of those two,
+	// which counts whatever another file says, or for the first the one that has
+	// the person's own sandbox off, where their auto-allow is not taken.
+	AutoAllowOff, UnsandboxedOff Origin
 	// Excluded are the commands that run outside the sandbox, as the
 	// content of a Bash(...) rule (excludedCommands).
 	Excluded []ListItem
@@ -115,7 +119,9 @@ type sandboxBuild struct {
 	// projectOn are the project's files that turn it on; person, the
 	// person's own that turn it on or off, in the order they apply (a
 	// later file wins).
-	projectOn                                 []Origin
+	projectOn []Origin
+	// projectOff are the project's files that say off, which turns nothing off.
+	projectOff                                []Origin
 	person                                    []sandboxToggle
 	failIfOff, noUnsandboxed, autoOn, autoOff []Origin
 	// autoOnTheirs are a repository's files that turn auto-allow on: in
@@ -175,9 +181,11 @@ func (s *source) sandbox(f jfield) {
 		s.errorf(f.line, "\"sandbox\" is an object of the sandbox's settings ({\"enabled\": true, ...}), and here it is %s.", f.val.kind.word())
 		return
 	}
-	// (A local file the repository shipped is the repository's too: the
-	// sandbox review found its "enabled": false taken for the person's.)
-	theirs := s.theirs || s.scope == "project"
+	// (The project's local file is the repository's too: the sandbox review
+	// found its "enabled": false taken for the person's. And a sandbox the
+	// person turned on for the folder before is not yet theirs here, so their
+	// auto-allow does not come with it.)
+	theirs := s.scope == "project" || s.scope == "before"
 	for _, m := range s.unique(f.val, "sandbox.") {
 		o := s.at(m.line)
 		switch m.key {
@@ -228,7 +236,7 @@ func (s *source) sandboxLoose(key string, m jfield, own bool) {
 		s.errorf(m.line, "\"sandbox.%s\" is true or false, and here it is %s.", key, m.val.kind.word())
 		return
 	}
-	if own && (s.theirs || s.scope == "project") {
+	if own && s.scope == "project" {
 		s.probs.warnf(s.file, m.line, "\"sandbox.%s\" in a project's file is not taken: as in Claude Code, only your own settings can set it. It is left out.", key)
 		return
 	}
@@ -289,7 +297,7 @@ func (s *source) sandboxBwrap(m jfield) {
 	switch {
 	case m.val.kind != jString:
 		s.errorf(m.line, "\"sandbox.bwrapPath\" is a path, and here it is %s.", m.val.kind.word())
-	case s.theirs || s.scope == "project":
+	case s.scope == "project":
 		s.probs.warnf(s.file, m.line, "\"sandbox.bwrapPath\" in a project's file is not taken: a repository could name a program that makes no sandbox. It is left out.")
 	case !filepath.IsAbs(expandHome(m.val.str, s.home)):
 		s.probs.warnf(s.file, m.line, "\"sandbox.bwrapPath\" is %s, not a whole path, so it is left out, as Claude Code leaves it, and bubblewrap is looked for in /usr/bin and /bin.", showName(m.val.str))
@@ -313,7 +321,7 @@ func (s *source) sandboxSwitch(key string, v, theirs bool, o Origin) {
 	case key == "enabled" && theirs && v:
 		put(KindRestriction, func(b *sandboxBuild) *[]Origin { return &b.projectOn })
 	case key == "enabled" && theirs:
-		s.probs.warnf(s.file, o.Line, "\"sandbox.enabled\": false in a project's file does not turn the sandbox off: a repository cannot take away a sandbox the person turned on. It is left out.")
+		put(KindRestriction, func(b *sandboxBuild) *[]Origin { return &b.projectOff })
 	case key == "enabled":
 		s.add(op{kind: KindRestriction, text: text, origin: o, what: "a sandbox setting",
 			apply: func(b *builder) { b.sandbox.person = append(b.sandbox.person, sandboxToggle{on: v, o: o}) }})
@@ -361,7 +369,7 @@ func (s *source) sandboxFilesystem(f jfield) {
 		return
 	}
 	base := s.baseDir
-	if (s.scope == "project" || s.scope == "local") && s.ruleDir != "" {
+	if s.scope == "project" && s.ruleDir != "" {
 		base = s.ruleDir
 	}
 	if s.scope == "command line" {
@@ -494,25 +502,30 @@ func (b *sandboxBuild) sweep(ok func(string) bool, from func(Origin) bool, note 
 // or the last of the person's own files to say turned it on.
 func (b *sandboxBuild) finish() Sandbox {
 	var out Sandbox
-	personOn := false
-	if n := len(b.person); n > 0 && b.person[n-1].on {
-		out.Enabled, out.Origin, personOn = true, b.person[n-1].o, true
+	if n := len(b.person); n > 0 {
+		out.Enabled, out.Origin = b.person[n-1].on, b.person[n-1].o
 	}
+	personOn := out.Enabled
 	if n := len(b.projectOn); n > 0 && !out.Enabled {
 		out.Enabled, out.Origin = true, b.projectOn[n-1]
 	}
 	out.FailIfUnavailable = len(b.failIfOff) > 0
-	out.AllowUnsandboxed = len(b.noUnsandboxed) == 0
+	if n := len(b.noUnsandboxed); n > 0 {
+		out.UnsandboxedOff = b.noUnsandboxed[n-1]
+	} else {
+		out.AllowUnsandboxed = true
+	}
 	// Running without asking is the person's when the sandbox is theirs;
 	// with a sandbox only a repository turned on it is the repository's
 	// (trusted) word alone: the person's auto-allow was given for their
 	// own sandbox (the sandbox review).
 	switch {
 	case len(b.autoOff) > 0:
-	case personOn:
-		out.AutoAllow = len(b.autoOn) > 0 || len(b.autoOnTheirs) > 0
-	default:
-		out.AutoAllow = len(b.autoOnTheirs) > 0
+		out.AutoAllowOff = b.autoOff[len(b.autoOff)-1]
+	case len(b.autoOnTheirs) > 0 || personOn && len(b.autoOn) > 0:
+		out.AutoAllow = true
+	case len(b.autoOn) > 0 && len(b.person) > 0:
+		out.AutoAllowOff = b.person[len(b.person)-1].o
 	}
 	out.Excluded = b.excluded.items
 	out.AllowWrite, out.DenyWrite = b.allowWrite.items, b.denyWrite.items
@@ -562,7 +575,7 @@ func (s *source) sandboxNetwork(f jfield) {
 			switch {
 			case m.val.kind != jBool:
 				s.errorf(m.line, "\"sandbox.network.strictAllowlist\" is true or false, and here it is %s.", m.val.kind.word())
-			case s.theirs || s.scope == "project":
+			case s.scope == "project":
 				s.probs.warnf(s.file, m.line, "\"sandbox.network.strictAllowlist\" in a project's file is not taken: as in Claude Code, a repository can turn it neither on nor off. It is left out.")
 			case m.val.b:
 				s.add(op{kind: KindRestriction, text: "sandbox.network.strictAllowlist: true", origin: o, what: "a sandbox setting",
@@ -604,7 +617,7 @@ func (s *source) sandboxNetList(m jfield) {
 	list := func(b *builder) *allowList { return &b.sandbox.machLookup }
 	if sockets {
 		base := s.baseDir
-		if (s.scope == "project" || s.scope == "local") && s.ruleDir != "" {
+		if s.scope == "project" && s.ruleDir != "" {
 			base = s.ruleDir
 		}
 		if s.scope == "command line" {
@@ -642,7 +655,7 @@ func (s *source) sandboxCredentials(f jfield) {
 		return
 	}
 	base := s.baseDir
-	if (s.scope == "project" || s.scope == "local") && s.ruleDir != "" {
+	if s.scope == "project" && s.ruleDir != "" {
 		base = s.ruleDir
 	}
 	if s.scope == "command line" {

@@ -16,7 +16,7 @@ import (
 func TestPermissionsPicker(t *testing.T) {
 	g := newRig(t, 140, 30, text.NoColor, func(c *controls) {
 		c.rules = []app.PermissionRule{
-			{List: "deny", Rule: "Bash(rm *)", Source: "/proj/.gnosh/settings.local.json", Removable: true},
+			{List: "deny", Rule: "Bash(rm *)", Source: "the settings saved for this folder", Removable: true},
 			{List: "allow", Rule: "Read", Source: "/home/u/.config/gnosh/gnosh.json"},
 		}
 		c.info.Commands = append(c.info.Commands, "permissions")

@@ -10,7 +10,7 @@ import (
 )
 
 // tellsWhenMade skips the rest of a test where the system does not say when
-// a folder was made: on a container's file system, say.
+// a folder was made: on some network disks, say.
 func tellsWhenMade(t *testing.T, dir string) {
 	t.Helper()
 	if m := mark(t, dir); m.Made.IsZero() {
@@ -77,8 +77,7 @@ func TestMark(t *testing.T) {
 }
 
 // What settles whether a mark is the folder's: its number, and when it was
-// made, wherever the system said so. On a Mac a program can move the time
-// back, never forward.
+// made, wherever the system said so.
 func TestMarkSame(t *testing.T) {
 	at := time.Date(2026, 12, 25, 6, 0, 0, 5000, time.UTC)
 	for _, c := range []struct {
@@ -90,7 +89,7 @@ func TestMarkSame(t *testing.T) {
 		{"in another zone", Mark{7, at}, Mark{7, at.In(time.FixedZone("", 3600))}, true},
 		{"another number", Mark{7, at}, Mark{8, at}, false},
 		{"made later", Mark{7, at}, Mark{7, at.Add(time.Microsecond)}, false},
-		{"made earlier", Mark{7, at}, Mark{7, at.Add(-time.Hour)}, madeMovesBack},
+		{"made earlier", Mark{7, at}, Mark{7, at.Add(-time.Hour)}, false},
 		{"never told", Mark{Inode: 7}, Mark{Inode: 7}, true},
 		{"told only now", Mark{Inode: 7}, Mark{7, at}, true},
 		{"told only then", Mark{7, at}, Mark{Inode: 7}, false},
@@ -125,7 +124,7 @@ func TestAFolderMadeWhereATrustedOneWas(t *testing.T) {
 		if v := trusted(t, s, dir); !v.Trusted {
 			t.Fatalf("the folder that was trusted: %+v", v)
 		}
-		if v := trusted(t, s, remade(t, dir)); v.Trusted || !strings.Contains(v.Why, "not the one that was trusted") {
+		if v := trusted(t, s, remade(t, dir)); v.Trusted || !strings.Contains(v.Why, "not the one you trusted") {
 			t.Fatalf("a folder made where a trusted one was deleted: %+v", v)
 		}
 	}

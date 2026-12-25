@@ -2259,6 +2259,31 @@ from working, and that trust taken away reaches a running session, and the
 work begun meanwhile, as well. An independent look found a way round the hold
 in each of two versions before this one.
 
+Then, of a hole met beside those faults, which he was told of:
+
+> whats the hole?
+
+> make fix and review first
+
+> help me understand what the problem is with ascii, short succinct plain language
+
+> how does claude code deal with this
+
+> think of the best complete elegant solution and review until convergence and implement
+
+> and then ship in the next one
+
+Set: what a person saves in gnosh for a folder is kept apart from the folder,
+and for that very folder (`spec/DECISIONS.md` item 507). His: that the hole be
+mended and reviewed before anything else; that the first mend, which failed its
+review, give way to the best whole design; when it ships. Claude's own: the
+hole, and the three faults met on the way; the design, written four times over
+and read by two other Claudes, and the build by six; its two rules; that what
+an earlier gnosh saved is asked about, once, and only where it matters; that
+what was forbidden in a folder holds for another put in its place, whatever is
+answered; the questions' words; that a session which started again by itself is
+told and not asked.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

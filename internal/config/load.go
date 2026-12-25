@@ -37,6 +37,22 @@ type Inputs struct {
 	// falls back to Cwd.
 	ProjectRoot string
 
+	// SavedSettings is the file of what the person saved for this folder
+	// inside gnosh, there or not (Paths.SavedSettings). Empty means none.
+	SavedSettings string
+	// SavedBefore are those of the folders that were at this one's path before
+	// it, there or not, the last written first, but for the ones that were
+	// settled here, or in another of them as they are now (Answers.Before).
+	SavedBefore []string
+	// SavedLimits are more of them, of which what forbids something holds here
+	// too and nothing is asked: those of the checkout this work tree was made
+	// from, where the tree is a folder of its own.
+	SavedLimits []string
+	// DataDir is the project's data folder, for a session that reads its
+	// settings again: the one it started with, whatever was made since.
+	// Empty has Load look for it.
+	DataDir string
+
 	// Trusted reports that the folder's own settings may be put in force:
 	// the folder is in the trust record, was trusted for this run with
 	// --trust-folder, or the person just said yes.
@@ -110,8 +126,9 @@ type Flags struct {
 	Settings string
 	// SettingSources is --setting-sources: whose files are read at all,
 	// any of "user" (the user's gnosh.json), "project" (the project's)
-	// and "local" (the settings file in the project's data folder). Nil
-	// means all three. The state file and --settings are read either way.
+	// and "local" (the settings file in the project's data folder, and what
+	// the person saved for the folder inside gnosh). Nil means all three.
+	// The state file and --settings are read either way.
 	SettingSources []string
 	// SafeMode is --safe-mode, and Bare is --bare, which turns safe mode
 	// on as well.
@@ -224,9 +241,15 @@ type loader struct {
 	secrets *secrets
 	b       *builder
 
-	paths Paths
-	files []File
-	held  []Held
+	paths  Paths
+	files  []File
+	held   []Held
+	unsure Unsure
+	// earlier is that the project's local settings file is as an earlier
+	// gnosh of the person's left it, and moved what of it is saved for the
+	// folder now, and not read there any more.
+	earlier bool
+	moved   Saved
 	// projectFiles are the paths of the project's own config files,
 	// whether or not they are there and whether or not they were read.
 	projectFiles []string
@@ -305,9 +328,13 @@ func (ld *loader) userName(uid int) string {
 // sudo, say) is not used, and that is said out loud, with the fix. Nor is
 // one when only one of the two owners can be told, as when the file was
 // taken away once it was read. (Neither can on a system whose files have
-// no owner gnosh reads, nor of a file about to be written in a folder that
-// is not there yet: CheckWrite.)
+// no owner gnosh reads.)
 func (ld *loader) ownedByFolderOwner(path string) bool {
+	if path == ld.paths.LocalSettings && ld.earlier {
+		// (That gnosh wrote it in a folder of another account's too, and did
+		// not go by this then.)
+		return true
+	}
 	fileUID, ok1 := ld.in.FS.Owner(path)
 	dirUID, ok2 := ld.in.FS.Owner(filepath.Dir(path))
 	if ok1 != ok2 {
@@ -347,10 +374,17 @@ func (ld *loader) file(path string, layer Layer, scope, ruleDir string, project 
 	if project && !ld.ownedByFolderOwner(path) {
 		return false
 	}
-	src := ld.source(path, layer, scope, filepath.Dir(path), ruleDir)
-	src.theirs = project
+	base := filepath.Dir(path)
+	if layer == LayerSaved {
+		// (It lies in the state directory, and is about the folder.)
+		base = ruleDir
+	}
+	src := ld.source(path, layer, scope, base, ruleDir)
+	if path == ld.paths.LocalSettings {
+		src.without = ld.moved
+	}
 	readFile(src, data)
-	ld.apply(src, File{Path: path, Role: "settings", Scope: scope}, project)
+	ld.apply(src, File{Path: path, Role: "settings", Scope: scope, Text: data}, project)
 	return true
 }
 
@@ -390,27 +424,13 @@ func (ld *loader) run() *Config {
 		}
 	}
 
-	// The project's data folder, and the settings file gnosh itself
-	// writes there (saved approvals).
+	// The project's data folder, and the settings file in it: the
+	// project's, as its gnosh.json is, whoever wrote it.
 	ld.dataDir()
 	p.LocalSettings = filepath.Join(p.DataDir, "settings.local.json")
-	own := ld.ownLocal(p.LocalSettings)
-	if !own {
-		ld.projectFiles = append(ld.projectFiles, p.LocalSettings)
-	}
+	ld.projectFiles = append(ld.projectFiles, p.LocalSettings)
 	if reads("local") {
-		if linkedFile(in.FS, p.LocalSettings) {
-			// The file gnosh writes the person's saved approvals in is
-			// never a link: a repository's link to the person's own
-			// gnosh.json was read as the project's, and the next save left
-			// a copy of it in the repository (the settings-commands review
-			// of 2026-11-20).
-			ld.probs.warnf(p.LocalSettings, 0, "this is a link, and the file gnosh keeps your saved approvals in never is one, so it was not read, and nothing is saved there. Remove the link.")
-		} else {
-			// (The person's own while it holds what their gnosh wrote:
-			// localwrite.go.)
-			ld.file(p.LocalSettings, LayerProject, "local", in.Cwd, !own)
-		}
+		ld.local()
 	}
 
 	// --settings: a file, or the JSON itself.
@@ -488,6 +508,7 @@ func (ld *loader) dirs() {
 	p.CacheDir = filepath.Join(xdg("XDG_CACHE_HOME", ".cache"), "gnosh")
 	p.StateFile = filepath.Join(p.StateDir, "state.json")
 	p.TrustDir = filepath.Join(p.StateDir, "trusted-folders")
+	p.SavedSettings = ld.in.SavedSettings
 }
 
 // isProjectFile reports whether path is one of the folder's own settings
@@ -513,9 +534,13 @@ func (ld *loader) isProjectFile(path string) bool {
 
 // dataDir finds the project's data folder: the closest folder of the
 // configured name on the way up to the project root, or a new one at the
-// project root.
+// project root. (A session that reads its settings again has it already.)
 func (ld *loader) dataDir() {
 	in, p := ld.in, &ld.paths
+	if in.DataDir != "" {
+		p.DataDir = in.DataDir
+		return
+	}
 	name := ld.b.opts.ProjectDataDir.V
 	if filepath.IsAbs(name) {
 		p.DataDir = filepath.Clean(name)
@@ -629,12 +654,19 @@ func CheckWrite(in Inputs, path string, content []byte) ([]Problem, error) {
 	if in.FS == nil {
 		return nil, errors.New("config: CheckWrite was given no file system")
 	}
-	in.FS = overlay{FS: in.FS, path: filepath.Clean(path), data: content}
+	in.FS = With(in.FS, path, content)
 	_, problems, err := Load(in)
 	return problems, err
 }
 
-// overlay is a file system in which one file holds other bytes.
+// With is fsys with the file at path as it is given: holding data, or not
+// there when data is nil.
+func With(fsys FS, path string, data []byte) FS {
+	return overlay{FS: fsys, path: filepath.Clean(path), data: data}
+}
+
+// overlay is a file system in which one file holds other bytes, or is not
+// there (With).
 type overlay struct {
 	FS
 	path string
@@ -644,6 +676,9 @@ type overlay struct {
 // ReadFile gives the stand-in bytes for the one file, and reads any other.
 func (o overlay) ReadFile(name string) ([]byte, error) {
 	if filepath.Clean(name) == o.path {
+		if o.data == nil {
+			return nil, fs.ErrNotExist
+		}
 		return o.data, nil
 	}
 	return o.FS.ReadFile(name)
@@ -652,6 +687,9 @@ func (o overlay) ReadFile(name string) ([]byte, error) {
 // Stat describes the one file as an ordinary file of the stand-in size.
 func (o overlay) Stat(name string) (fs.FileInfo, error) {
 	if filepath.Clean(name) == o.path {
+		if o.data == nil {
+			return nil, fs.ErrNotExist
+		}
 		return overlayInfo{name: filepath.Base(name), size: int64(len(o.data))}, nil
 	}
 	return o.FS.Stat(name)

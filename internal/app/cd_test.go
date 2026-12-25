@@ -105,11 +105,14 @@ func TestCd(t *testing.T) {
 	if !slices.Contains(envs[0], MovedEnv+"="+w.Dir) || !slices.ContainsFunc(envs[0], func(kv string) bool { return strings.HasPrefix(kv, RestartedEnv+"=") }) {
 		t.Errorf("the gnosh /cd starts is not told it moved, and from where: %q", envs[0])
 	}
+	if !slices.Contains(envs[0], TrustedEnv+"=1") {
+		t.Error("the gnosh /cd starts is not told that the folder is trusted")
+	}
 
 	// The gnosh it starts goes on in the lib, trusted now, and tells the
 	// model where it is.
 	s = sitWith(t, w, func(o *Options) {
-		o.Environ = append(slices.Clone(o.Environ), envs[0][len(envs[0])-2:]...)
+		o.Environ = envs[0]
 	}, started[0]...)
 	s.see("Type a prompt and Enter.")
 	s.typeLine("where are we")

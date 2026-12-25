@@ -318,15 +318,15 @@ func treeHolds(ctx context.Context, environ []string, wt *worktree) ([]string, e
 
 // gnoshOwn reports whether rel, a path git status gives in the work tree
 // at tree, is only what gnosh itself keeps in a project's data folder
-// (.gnosh): the folder of work trees, the local settings file and its
-// lock, the .gitignore gnosh writes there. A --worktree session's data
-// folder is inside its work tree, and those are not its work. A folder
-// git gives whole counts when all that is in it is gnosh's.
+// (.gnosh): the folder of work trees, and the .gitignore gnosh writes. A
+// --worktree session's data folder is inside its work tree, and those are
+// not its work. A folder git gives whole counts when all that is in it is
+// gnosh's.
 func gnoshOwn(tree, rel string) bool {
 	rel = strings.TrimSuffix(rel, "/")
 	own := func(rel string) bool {
 		switch rel {
-		case ownDir + "/.gitignore", ownDir + "/settings.local.json", ownDir + "/settings.local.json.lock", ownDir + "/" + worktreesDir + "/.gitignore":
+		case ownDir + "/.gitignore", ownDir + "/" + worktreesDir + "/.gitignore":
 			return true
 		case ownDir + "/" + worktreesDir:
 			// The folder of work trees is gnosh's only while no work tree is

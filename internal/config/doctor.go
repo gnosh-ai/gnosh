@@ -143,9 +143,14 @@ func Doctor(ctx context.Context, cfg *Config, problems []Problem, pr Probes) []F
 		switch {
 		case f.Held:
 			add("config", Note, "held: %s (the project's %s). The folder is not trusted, so only what restricts the agent was taken from it.", f.Path, f.Role)
+		case f.Scope == "before":
+			add("config", Fine, "read %s (what you saved for the folder before this one, or its checkout: what it forbids holds here too)", f.Path)
 		default:
 			add("config", Fine, "read %s (%s %s)", f.Path, f.Scope, f.Role)
 		}
+	}
+	if len(cfg.Unsure.Before) > 0 {
+		add("config", Note, "what you chose for the folder that was here before waits: gnosh asks about it when you start it here by hand.")
 	}
 	if len(cfg.Files) == 0 {
 		add("config", Note, "no config file was found, so gnosh runs on its defaults. Your own settings belong in %s.", cfg.Paths.UserSettings)
@@ -446,7 +451,7 @@ func Doctor(ctx context.Context, cfg *Config, problems []Problem, pr Probes) []F
 	}
 
 	// 7. Trust.
-	project := slices.ContainsFunc(cfg.Files, func(f File) bool { return f.Scope == "project" || f.Scope == "local" })
+	project := slices.ContainsFunc(cfg.Files, func(f File) bool { return f.Scope == "project" })
 	switch {
 	case !project:
 		add("trust", Fine, "this folder has no settings of its own.")

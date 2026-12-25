@@ -167,8 +167,8 @@ func TestUntrustedFolder(t *testing.T) {
 		Layer{Scope: ScopeProject, Name: "project settings", DefaultMode: "acceptEdits",
 			Allow: []string{"Bash(make *)", "Edit(**)"}, Deny: []string{"Bash(curl *)"}, Ask: []string{"Bash(git push *)"},
 			Dirs: []string{"/elsewhere"}},
-		Layer{Scope: ScopeLocal, Name: "local settings tracked in git", FromProject: true, Allow: []string{"Bash(npm *)"}},
-		Layer{Scope: ScopeLocal, Name: "local settings", Allow: []string{"Bash(cargo *)"}},
+		Layer{Scope: ScopeSettingsFlag, Name: "a file of the project's", FromProject: true, Allow: []string{"Bash(npm *)"}},
+		Layer{Scope: ScopeLocal, Name: "saved settings", Allow: []string{"Bash(cargo *)"}},
 	)
 	e := mustEngine(t, o)
 	check := func(when string, want map[string]Behavior) {
@@ -183,8 +183,8 @@ func TestUntrustedFolder(t *testing.T) {
 	// take away.
 	check("untrusted", map[string]Behavior{
 		"make all":         Ask,   // the project's allow rule waits
-		"npm ci":           Ask,   // so does a local file the repository carries
-		"cargo build":      Allow, // the user's own local file applies
+		"npm ci":           Ask,   // so does another file the repository carries
+		"cargo build":      Allow, // what the user saved for the folder applies
 		"go test ./...":    Allow, // so do the user's settings
 		"curl x":           Deny,  // the project's deny rule applies
 		"git push":         Ask,   // and its ask rule
@@ -201,7 +201,7 @@ func TestUntrustedFolder(t *testing.T) {
 	for _, r := range x.Rules {
 		if r.Held {
 			held++
-			if r.List != ListAllow || (r.Source != "project settings" && r.Source != "local settings tracked in git") {
+			if r.List != ListAllow || (r.Source != "project settings" && r.Source != "a file of the project's") {
 				t.Errorf("held rule: %+v", r)
 			}
 		}
@@ -248,7 +248,7 @@ func TestStartMode(t *testing.T) {
 		{"--settings beats the files", "", []src{{ScopeLocal, "plan"}, {ScopeSettingsFlag, "acceptEdits"}}, false, ModeAcceptEdits, false},
 		{"bypass from the user's settings", "", []src{{ScopeUser, "bypassPermissions"}}, false, ModeBypass, false},
 		{"bypass from a project is ignored", "", []src{{ScopeProject, "bypassPermissions"}}, false, ModeDefault, false},
-		{"bypass from local settings is ignored", "", []src{{ScopeUser, "plan"}, {ScopeLocal, "bypassPermissions"}}, false, ModePlan, false},
+		{"bypass from what was saved for the folder", "", []src{{ScopeUser, "plan"}, {ScopeLocal, "bypassPermissions"}}, false, ModeBypass, false},
 		{"auto in settings is default", "", []src{{ScopeUser, "auto"}}, false, ModeDefault, false},
 		{"bypass switched off, flag", ModeBypass, nil, true, "", true},
 		{"bypass switched off, settings", "", []src{{ScopeUser, "bypassPermissions"}}, true, ModeDefault, false},
@@ -376,7 +376,7 @@ func TestGrantAndExplain(t *testing.T) {
 		"deny Bash(rm *) <user settings>",
 		"ask Bash(git push *) <user settings>",
 		"allow Bash(git commit *) <user settings>",
-		"allow Bash(make *) <approved at a prompt and kept>",
+		"allow Bash(make *) <the settings saved for this folder>",
 		"allow Edit(//proj/a.go) <approved for this session>",
 		"allow Bash(rm *) <approved for this session>",
 	}
@@ -731,10 +731,10 @@ func TestDecideAt(t *testing.T) {
 	wg.Wait()
 }
 
-// The approvals kept for the project are what its local file holds: one the
-// file no longer holds, taken out by hand, is no longer in force once the
-// file is read again (the approvals review of 2026-11-19).
-func TestKeepOnlyDropsWhatTheFileNoLongerHolds(t *testing.T) {
+// The rules saved for the folder are what its saved settings hold: one they no
+// longer hold, taken out by hand, is no longer in force once they are read
+// again (the approvals review of 2026-11-19), and the others are there once.
+func TestDropKeptLeavesWhatTheFileHolds(t *testing.T) {
 	e := engine(t, ModeDefault, rules{})
 	for _, r := range []string{"Bash(make deploy)", "Bash(make test)"} {
 		if err := e.Grant(r, GrantLocal); err != nil {
@@ -744,7 +744,13 @@ func TestKeepOnlyDropsWhatTheFileNoLongerHolds(t *testing.T) {
 	if d := bash(e, "make deploy"); d.Behavior != Allow {
 		t.Fatalf("a kept approval: %s", d.Behavior)
 	}
-	e.KeepOnly(map[List][]string{ListAllow: {"Bash(make test)"}})
+	if err := e.AddLayer(Layer{Scope: ScopeLocal, Name: KeptLayer, Allow: []string{"Bash(make test)"}}); err != nil {
+		t.Fatal(err)
+	}
+	e.DropKept()
+	if n := len(e.Explain().Rules); n != 1 {
+		t.Errorf("%d rules are listed, want the one the file holds", n)
+	}
 	if d := bash(e, "make deploy"); d.Behavior != Ask {
 		t.Errorf("an approval the file no longer holds is still in force: %s", d.Behavior)
 	}

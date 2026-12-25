@@ -188,7 +188,7 @@ func permission(id string) agent.Question {
 		Text: "  $ rm -rf build\nWhy gnosh asks: the command changes files, and no rule allows it.",
 		Choices: []agent.Choice{
 			{Key: "yes", Label: "Yes, this once"},
-			{Key: "always:0", Label: "Yes, and don't ask again for Bash(rm -rf build) (kept in .gnosh/settings.local.json)"},
+			{Key: "always:0", Label: "Yes, and don't ask again for Bash(rm -rf build) in /src/app and all its work trees"},
 			{Key: "no", Label: "No (alone it stops the turn; with words after it, the model reads them and carries on)"},
 		},
 		CallID: "c1", Tool: "Bash",

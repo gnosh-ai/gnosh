@@ -32,23 +32,19 @@ type importsAnswer struct {
 	Project string `json:"project"`
 	Allow   bool   `json:"allow"`
 	When    string `json:"when"`
-	// Folder is the mark of the project's folder: the answer is for that one,
-	// and for none put in its place.
+	// Folder is the mark of the project's folder (of its repository, for a
+	// work tree, which may be made again and again): the answer is for that
+	// one, and for none put in its place.
 	Folder trust.Mark `json:"folder,omitzero"`
-}
-
-// importsRoot is the folder of this session's project, its links followed.
-func (l *live) importsRoot() string {
-	root := firstOf(l.cfg.Context.ProjectRoot, l.cfg.Paths.ProjectRoot, l.cfg.Paths.Cwd)
-	if real, err := filepath.EvalSymlinks(root); err == nil {
-		return real
-	}
-	return root
 }
 
 // importsFile is where the answer for this session's project is kept.
 func (l *live) importsFile() string {
-	sum := sha256.Sum256([]byte(l.importsRoot()))
+	root := firstOf(l.cfg.Context.ProjectRoot, l.cfg.Paths.ProjectRoot, l.cfg.Paths.Cwd)
+	if real, err := filepath.EvalSymlinks(root); err == nil {
+		root = real
+	}
+	sum := sha256.Sum256([]byte(root))
 	return filepath.Join(l.cfg.Paths.StateDir, "imports", hex.EncodeToString(sum[:16])+".json")
 }
 
@@ -67,42 +63,53 @@ func (l *live) outsideImports() (allow, answered bool) {
 	if json.Unmarshal(data, &a) != nil || a.Version != 1 {
 		return false, false
 	}
-	now, err := trust.MarkOf(l.importsRoot())
+	now, err := trust.MarkOf(l.st.folder.Key)
 	if err != nil {
 		return false, false
 	}
 	if a.Folder == (trust.Mark{}) {
-		// (An answer from before December 2026 holds no mark.)
+		// (An answer from before December 2026 holds no mark. It is given that
+		// of the folder it is first found to be for.)
 		if when, err := time.Parse(time.RFC3339, a.When); err != nil || now.MadeAfter(when) {
 			return false, false
 		}
-	} else if !a.Folder.Same(now) {
+		a.Folder = now
+		_ = l.writeImports(a)
+	}
+	if !a.Folder.Same(now) {
 		return false, false
 	}
 	return a.Allow, true
 }
 
-// keepOutsideImports keeps the person's answer for this project, whole or
-// not at all, in a file that is the person's alone.
+// keepOutsideImports keeps the person's answer for this project.
 func (l *live) keepOutsideImports(allow bool) error {
+	folder, err := trust.MarkOf(l.st.folder.Key)
+	if err != nil {
+		return err
+	}
+	return l.writeImports(importsAnswer{Version: 1, Project: firstOf(l.cfg.Context.ProjectRoot, l.cfg.Paths.ProjectRoot, l.cfg.Paths.Cwd), Allow: allow, When: l.p.now().UTC().Format("2006-01-02T15:04:05Z"), Folder: folder})
+}
+
+// writeImports writes the answer for this project, whole or not at all, in a
+// file that is the person's alone.
+func (l *live) writeImports(a importsAnswer) error {
 	path := l.importsFile()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	folder, err := trust.MarkOf(l.importsRoot())
-	if err != nil {
-		return err
-	}
-	data, _ := json.Marshal(importsAnswer{Version: 1, Project: firstOf(l.cfg.Context.ProjectRoot, l.cfg.Paths.ProjectRoot, l.cfg.Paths.Cwd), Allow: allow, When: l.p.now().UTC().Format("2006-01-02T15:04:05Z"), Folder: folder})
+	data, _ := json.Marshal(a)
 	return config.WriteFileAtomic(path, append(data, '\n'), 0o600)
 }
 
 // askOutsideImports puts the question, when the session is attended, has
 // not been asked it for this project, and set leaves files out for want
 // of a yes. It reports whether the files are to be read again, now let in.
+// (A session that started again goes on by itself, without a question before
+// it, as in prepare.)
 func (l *live) askOutsideImports(set *instructions.Set) bool {
 	out := set.Unapproved()
-	if len(out) == 0 || !l.interactive {
+	if len(out) == 0 || !l.interactive || l.p.restarted && l.reopen == "" && l.source != "clear" {
 		return false
 	}
 	if _, answered := l.outsideImports(); answered {

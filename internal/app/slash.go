@@ -263,7 +263,7 @@ func (s *slashSet) own() []SlashCommand {
 		{Name: "rewind", Aliases: []string{"checkpoint", "undo"}, Args: "[number [all|files|summarize|summarize-before [what to keep]]]", Summary: "Take the conversation back to before one of your prompts; with all, the files Write and Edit changed too; with files, the files alone; with summarize, keeping a summary of what followed it; with summarize-before, making what came before it a summary.", Run: l.slashRewind},
 		{Name: "plan", Args: "[task]", Summary: "Switch to plan mode: the model looks and plans, and changes nothing. With a task after it, starts on it.", Run: l.slashPlan},
 		{Name: "add-dir", Args: "<directory>", Summary: "Add a working directory for the rest of this session. With nothing after it, lists them.", Run: l.slashAddDir},
-		{Name: "sandbox", Args: "[auto|regular|off|strict|loose]", Summary: "Say how the sandbox stands: whether the shell's commands run in it, what they may write, and what asks. With a word after it, choose its mode for this project (saved to its local settings, in force from the next start).", InRun: true, Run: l.slashSandbox},
+		{Name: "sandbox", Args: "[auto|regular|off|strict|loose]", Summary: "Say how the sandbox stands: whether the shell's commands run in it, what they may write, and what asks. With a word after it, choose its mode for this project (in force from the next start).", InRun: true, Run: l.slashSandbox},
 		{Name: "cd", Args: "<folder>", Summary: "Move this session to another folder, keeping the conversation: from then on that folder's own settings, instructions and skills are in force, and gnosh -c there goes on with it.", Run: l.slashCd},
 		{Name: "panel", Aliases: []string{"sidebar"}, Summary: "Show or hide the side panel: the files this session changed and its deliverables, beside the conversation, on the whole screen.",
 			Run: func(context.Context, *SlashContext) error {
@@ -1049,18 +1049,17 @@ func (l *live) slashPermissions(ctx context.Context, c *SlashContext) error {
 	for _, n := range x.Notes {
 		c.Say("note: %s", n)
 	}
-	c.Say("Rules are written in the settings files; an approval you save goes to %s, and so does /permissions allow, ask or deny <rule>. /permissions remove <rule> takes one out.", l.cfg.Paths.LocalSettings)
+	c.Say("Rules are written in the settings files. The approvals you save, and the rules /permissions allow, ask or deny adds, hold %s, and are kept in %s; /permissions remove <rule> takes one out.", l.savedWhere(), l.tilde(l.st.savedFile()))
 	return nil
 }
 
 // permissionsAct is /permissions allow|ask|deny <rule>, which puts the
-// rule in force and in the project's local settings file, and /permissions
-// remove <rule>, which takes it out of both, as Claude Code's /permissions
-// does. A rule in another file is named and left: gnosh's own files may
-// hold the person's comments, which a rewrite would lose.
+// rule in force and saves it for the folder, and /permissions remove
+// <rule>, which takes it out of both, as Claude Code's /permissions does. A
+// rule in another file is named and left: gnosh's own files may hold the
+// person's comments, which a rewrite would lose.
 func (l *live) permissionsAct(c *SlashContext, verb, rule string) {
 	const usage = "/permissions takes allow, ask, deny or remove, and a rule: /permissions deny Bash(rm *), say. With nothing after it, it lists the rules."
-	local := l.cfg.Paths.LocalSettings
 	if n := len(rule); n >= 2 && (rule[0] == '"' || rule[0] == '\'') && rule[n-1] == rule[0] {
 		rule = rule[1 : n-1]
 	}
@@ -1076,7 +1075,7 @@ func (l *live) permissionsAct(c *SlashContext, verb, rule string) {
 			c.Say("%s was not added: %v.", visible(rule), strings.TrimRight(err.Error(), "."))
 			return
 		}
-		err = l.editLocalRules(func(lists map[string][]string) {
+		err = l.editSavedRules(func(lists map[string][]string) {
 			if !slices.Contains(lists[verb], rule) {
 				lists[verb] = append(lists[verb], rule)
 			}
@@ -1090,7 +1089,7 @@ func (l *live) permissionsAct(c *SlashContext, verb, rule string) {
 			c.Say("%s was not added: %v.", visible(rule), strings.TrimRight(err.Error(), "."))
 			return
 		}
-		c.Say("The %s rule %s is in force, and kept in %s.", verb, visible(rule), local)
+		c.Say("The %s rule %s is in force, and stays so %s.", verb, visible(rule), l.savedWhere())
 	case "remove", "rm", "delete":
 		// remove [allow|ask|deny] <rule>: with a list named, the rule is
 		// taken out of that list alone (the picker names it), so that an
@@ -1118,24 +1117,18 @@ func (l *live) permissionsAct(c *SlashContext, verb, rule string) {
 				continue
 			}
 			found = true
-			switch r.Source {
-			case permission.KeptLayer, permission.SessionLayer, local:
+			switch {
+			case l.takesOut(r.Source):
+				l.engine.Drop(want, r.List, r.Source)
 				if done[r.List] {
 					continue
 				}
 				done[r.List] = true
-				l.engine.Drop(want, r.List, local)
-				err := l.editLocalRules(func(lists map[string][]string) {
-					lists[string(r.List)] = slices.DeleteFunc(lists[string(r.List)], func(s string) bool {
-						p, err := permission.ParseRule(s)
-						return s == rule || err == nil && p.String() == want
-					})
-				})
-				if err != nil {
-					c.Say("The %s rule %s is out of force for this session, and could not be taken out of %s: %v.", r.List, visible(want), local, strings.TrimRight(err.Error(), "."))
+				if err := l.takeOut(want, r.List); err != nil {
+					c.Say("The %s rule %s is out of force for this session, and could not be taken out of what is saved: %v.", r.List, visible(want), strings.TrimRight(err.Error(), "."))
 					continue
 				}
-				c.Say("The %s rule %s is taken out.", r.List, visible(want))
+				c.Say("The %s rule %s is taken out, and stays so %s.", r.List, visible(want), l.savedWhere())
 			default:
 				elsewhere = append(elsewhere, fmt.Sprintf("the %s rule %s comes from %s", r.List, want, r.Source))
 			}

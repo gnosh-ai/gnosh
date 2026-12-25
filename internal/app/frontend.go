@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"time"
@@ -57,9 +58,14 @@ type Frontend interface {
 // front end that is not one is treated as having nobody to ask.
 type Asker interface {
 	// AskBefore puts the question and returns the answer. An error means
-	// the person left instead of answering.
+	// the person left instead of answering, or, for ErrUnanswered, passed
+	// the question over (Esc, where none of the choices has the key "no").
 	AskBefore(q agent.Question) (agent.Answer, error)
 }
+
+// ErrUnanswered is Asker.AskBefore's error for a question the person passed
+// over.
+var ErrUnanswered = errors.New("the question was left unanswered")
 
 // Suggester is a Frontend that shows the person's likely next prompt
 // (SuggestionEvent) in its box. Only for one is the model asked for it

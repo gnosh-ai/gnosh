@@ -27,7 +27,7 @@ func (p *program) updateCommand(ctx context.Context, inv cli.Invocation) int {
 	// folder's config can be read; a config with mistakes does not stand
 	// in the way of a newer gnosh.
 	var file, lock string
-	if st, _ := p.prepare(ctx, inv, false); st != nil && st.cfg != nil {
+	if st, _ := p.prepare(ctx, inv); st != nil && st.cfg != nil {
 		file = filepath.Join(st.cfg.Paths.StateDir, "releases.json")
 		lock = filepath.Join(st.cfg.Paths.StateDir, "update.lock")
 	}

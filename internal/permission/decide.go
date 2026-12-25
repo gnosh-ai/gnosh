@@ -52,8 +52,8 @@ type Decision struct {
 type Suggestion struct {
 	// Rules are allow rules to add, all of them together.
 	Rules []string
-	// Scope says where the spec keeps such an approval: for the session
-	// only, or in the project's local settings.
+	// Scope says how long the spec keeps such an approval: for the session
+	// only, or for the folder.
 	Scope GrantScope
 	// Mode, when set, means the suggestion is to switch the session to
 	// that mode instead of adding rules.

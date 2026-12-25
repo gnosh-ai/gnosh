@@ -67,7 +67,7 @@ func TestEnterAndExitWorktree(t *testing.T) {
 	// the session back out.
 	s = sitWith(t, w, func(o *Options) {
 		relaunch(o)
-		o.Environ = append(slices.Clone(o.Environ), envs[0][len(envs[0])-2:]...)
+		o.Environ = envs[0]
 	}, started[0]...)
 	s.see("In the tree now.")
 	s.see("-- done in ")
@@ -84,7 +84,7 @@ func TestEnterAndExitWorktree(t *testing.T) {
 	asked := len(w.Model.Requests())
 	s = sitWith(t, w, func(o *Options) {
 		relaunch(o)
-		o.Environ = append(slices.Clone(o.Environ), envs[1][len(envs[1])-2:]...)
+		o.Environ = envs[1]
 	}, started[1]...)
 	s.see("Type a prompt and Enter.")
 	s.typeLine("leave it")
@@ -104,7 +104,7 @@ func TestEnterAndExitWorktree(t *testing.T) {
 
 	// The gnosh that starts then goes on in the checkout.
 	s = sitWith(t, w, func(o *Options) {
-		o.Environ = append(slices.Clone(o.Environ), envs[2][len(envs[2])-2:]...)
+		o.Environ = envs[2]
 	}, started[2]...)
 	s.see("Back in the checkout.")
 	s.typeLine("/exit")

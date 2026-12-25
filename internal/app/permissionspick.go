@@ -1,6 +1,9 @@
 package app
 
-import "github.com/gnosh-ai/gnosh/internal/permission"
+import (
+	"github.com/gnosh-ai/gnosh/internal/config"
+	"github.com/gnosh-ai/gnosh/internal/permission"
+)
 
 // PermissionRule is a rule in force, as the /permissions picker lists it,
 // in the order the engine looks at them: deny, then ask, then allow.
@@ -13,10 +16,18 @@ type PermissionRule struct {
 	Source string
 	// Held says it waits for the folder to be trusted.
 	Held bool
-	// Removable says /permissions remove takes it out: it is in the
-	// project's local settings file, which gnosh writes, or among the
-	// session's own approvals.
+	// Removable says /permissions remove takes it out (takesOut).
 	Removable bool
+}
+
+// takesOut reports whether /permissions remove takes out a rule from source:
+// one saved for the folder or for one before it, or one of the session's own
+// approvals; and one in the project's local file while that is as an earlier
+// gnosh left it.
+func (l *live) takesOut(source string) bool {
+	p := l.cfg.Paths
+	return source == permission.KeptLayer || source == permission.SessionLayer || source == beforeLayer ||
+		source == p.LocalSettings && config.EarlierSave(config.OS{}, p.StateDir, p.LocalSettings) != nil
 }
 
 // PermissionRules lists the rules in force, and the permission mode, for
@@ -38,7 +49,7 @@ func (l *live) permissionRules() (string, []PermissionRule) {
 			}
 			out = append(out, PermissionRule{
 				List: string(r.List), Rule: r.Rule, Source: r.Source, Held: r.Held,
-				Removable: r.Source == permission.KeptLayer || r.Source == permission.SessionLayer || r.Source == l.cfg.Paths.LocalSettings,
+				Removable: l.takesOut(r.Source),
 			})
 		}
 	}

@@ -102,18 +102,16 @@ func TestExcludedCall(t *testing.T) {
 	}
 }
 
-// /sandbox says how the sandbox stands, and saves a mode chosen to the
-// project's local settings, in force from the next start.
+// /sandbox says how the sandbox stands, and saves a mode chosen for the
+// folder, in force from the next start.
 func TestSlashSandbox(t *testing.T) {
 	w := apptest.NewWorld(t)
 	r := run(t, w, "-p", "/sandbox").wantCode(t, 0)
 	has(t, "/sandbox with it off", r.out, "The sandbox is off", "/sandbox auto")
 	r = run(t, w, "-p", "/sandbox auto").wantCode(t, 0)
-	has(t, "/sandbox auto", r.out, "Saved to", "settings.local.json", "/restart")
-	local := w.Read(".gnosh/settings.local.json")
-	if !strings.Contains(local, `"enabled": true`) || !strings.Contains(local, `"autoAllowBashIfSandboxed": true`) {
-		t.Errorf("the local settings: %s", local)
-	}
+	has(t, "/sandbox auto", r.out, "Saved: it holds in sessions started in "+w.Dir+", from the next start (/restart) on.")
+	saved := savedFile(t, w)
+	has(t, "what is saved", w.Read(saved), `"enabled": true`, `"autoAllowBashIfSandboxed": true`)
 	if st := sandbox.Check(); st.OK {
 		r = run(t, w, "-p", "/sandbox").wantCode(t, 0)
 		has(t, "/sandbox with it on", r.out, "The sandbox is on", "Mode: auto-allow", "Writes: ", "Network: through gnosh's proxy")
@@ -132,9 +130,7 @@ func TestSlashSandbox(t *testing.T) {
 		}
 	}
 	run(t, w, "-p", "/sandbox strict").wantCode(t, 0)
-	if local := w.Read(".gnosh/settings.local.json"); !strings.Contains(local, `"allowUnsandboxedCommands": false`) || !strings.Contains(local, `"enabled": true`) {
-		t.Errorf("strict lost the mode: %s", local)
-	}
+	has(t, "strict, with the mode kept", w.Read(saved), `"allowUnsandboxedCommands": false`, `"enabled": true`)
 	r = run(t, w, "-p", "/sandbox maybe")
 	has(t, "a word it does not take", r.out+r.err, "/sandbox takes auto, regular, off, strict or loose")
 }

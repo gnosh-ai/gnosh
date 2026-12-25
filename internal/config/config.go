@@ -26,6 +26,9 @@ type Config struct {
 	// folder, and in one that has no settings waiting for trust. The trust
 	// question is asked only when Held is not empty, and lists it.
 	Held []Held
+	// Unsure is what the person may have saved for the folder, for the app
+	// to show them and ask.
+	Unsure Unsure
 
 	// Providers are the model providers, in the order they were first
 	// declared. Disabled ones and ones that cannot be used are included,
@@ -127,11 +130,15 @@ type File struct {
 	// the command line as JSON.
 	Path string
 	// Role is "settings" for a file a person or gnosh writes settings in
-	// (gnosh.json, settings.local.json, what --settings names), and
-	// "state" for the state file.
+	// (gnosh.json, settings.local.json, the saved settings, what --settings
+	// names), and "state" for the state file.
 	Role string
-	// Scope is "user", "project", "local" or "command line".
+	// Scope is "user", "project", "saved", "before" (what forbids something of
+	// what was saved for the folder before this one, or for its checkout) or
+	// "command line".
 	Scope string
+	// Text is what a settings file held.
+	Text []byte
 	// Held reports that the file is the project's and the folder is not
 	// trusted, so only what restricts the agent was taken from it.
 	Held bool
@@ -445,7 +452,7 @@ type Hook struct {
 	// the hook runs only for a call a deny rule of that text would refuse
 	// or could apply to; on any other event it never runs.
 	If string
-	// Scope is "user", "project", "local" or "command line".
+	// Scope is "user", "project", "saved" or "command line".
 	Scope string
 	// BaseDir is the directory of the file that configured the hook.
 	BaseDir string
@@ -494,11 +501,10 @@ type Permissions struct {
 	// or to change, a path outside the working directories, in every
 	// mode. A true in any file holds; false is the same as not set.
 	BlockReads, BlockWrites Value[bool]
-	// ProjectDirs are those of Dirs that a file the project supplied
-	// added (its gnosh.json, or a settings.local.json gnosh did not
-	// write). The blocks do not count them as working directories, as
-	// Claude Code's do not: a repository can turn a block on for itself,
-	// and cannot widen the person's.
+	// ProjectDirs are those of Dirs that a file of the project's added (its
+	// gnosh.json or settings.local.json). The blocks do not count them as
+	// working directories, as Claude Code's do not: a repository can turn a
+	// block on for itself, and cannot widen the person's.
 	ProjectDirs []string
 	// Layers are the rules, one layer per file or flag that gave any,
 	// weakest first. Deny rules of every layer count, then ask rules, then
@@ -513,14 +519,15 @@ type Permissions struct {
 
 // RuleLayer is the permission rules of one source.
 type RuleLayer struct {
-	// Scope is "user", "project", "local" or "command line".
+	// Scope is a File's.
 	Scope string
 	// File is the file the rules are in, or "" for a flag.
 	File string
 	// BaseDir is what a rule path that starts with a single slash is
 	// under: the config directory for the user's file, the working
-	// directory for the project's files and for flags, and the file's own
-	// directory for a file given with --settings.
+	// directory for the project's files, for what was saved for the folder
+	// and for flags, and the file's own directory for a file given with
+	// --settings.
 	BaseDir          string
 	Allow, Ask, Deny []Rule
 }

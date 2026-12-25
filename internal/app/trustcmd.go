@@ -110,7 +110,7 @@ func (p *program) trustCommand(ctx context.Context, inv cli.Invocation) int {
 	at := inv
 	at.Cwd = dir
 	at.TrustFolder = false
-	st, code := p.prepare(ctx, at, false)
+	st, code := p.prepare(ctx, at)
 	if st == nil {
 		return code
 	}

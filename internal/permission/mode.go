@@ -130,9 +130,8 @@ const (
 	ScopeUser Scope = "user"
 	// ScopeProject: settings that came with the project folder.
 	ScopeProject Scope = "project"
-	// ScopeLocal: the user's private settings for one project. A local
-	// file that is tracked in git, or reached through a link, belongs to
-	// the project: its Layer must then set FromProject.
+	// ScopeLocal: what the user saved for one folder, which is kept outside
+	// it.
 	ScopeLocal Scope = "local"
 	// ScopeSettingsFlag: a file or JSON given to --settings.
 	ScopeSettingsFlag Scope = "flag-settings"
@@ -150,7 +149,7 @@ type GrantScope string
 const (
 	// GrantSession: until the session ends; never written to a file.
 	GrantSession GrantScope = "session"
-	// GrantLocal: kept. The caller writes the rule to the project's local
-	// settings file; the engine applies it from now on.
+	// GrantLocal: kept. The caller saves the rule for the folder; the engine
+	// applies it from now on.
 	GrantLocal GrantScope = "local"
 )

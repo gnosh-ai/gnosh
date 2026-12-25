@@ -94,11 +94,13 @@ load and mean the same thing in the new gnosh.
 | The user's config | `$XDG_CONFIG_HOME/gnosh/gnoshrc`, default `~/.config/gnosh/gnoshrc` | `GNOSH_GLOBAL_CONFIG` names another directory. |
 | A project's config | `gnoshrc` or `.gnoshrc` in the working directory | Counts only in a trusted folder (SAFE-1). The dotted name wins over the plain one. |
 | The user's global context files | `~/.config/gnosh/GNOSH.md` and `~/.config/AGENTS.md` | See CFG-20. |
-| The user's state | `$XDG_DATA_HOME/gnosh/`, default `~/.local/share/gnosh/` | Written by gnosh, never by hand; `GNOSH_GLOBAL_DATA` names another directory. gnosh never runs a config file found here. |
+| The user's state | `$XDG_DATA_HOME/gnosh/`, default `~/.local/share/gnosh/` | Written by gnosh, and by hand only what was saved for a folder (`saved-settings/`); `GNOSH_GLOBAL_DATA` names another directory. gnosh never runs a config file found here. |
 | A project's data | `.gnosh/` in the project | Sessions, logs, `mem`, the artifact register. The closest `.gnosh/` on the way up to the project root is used, so a subfolder shares its project's. |
 
 The state directory holds, each in its own file: the settings chosen inside
-the program (model, thinking level per model, the auto-compact window), the
+the program (model, thinking level per model, the auto-compact window), what
+the person saved for each folder (approvals, the output style, the sandbox's
+mode, how far skills are seen; `spec/DECISIONS.md` item 507), the
 trusted-folders record (SAFE-6), the answer to the analytics question
 (SAFE-32), the list of projects opened, and one environment file per session
 for SessionStart hooks (HOOK-23).
@@ -124,8 +126,12 @@ From weakest to strongest:
 3. The user's state file (what he chose inside gnosh: `/model`, `/think`,
    `/autocompact`).
 4. The project's `gnoshrc`, in a trusted folder.
-5. Environment variables (section 6).
-6. Command-line flags, which hold for the one run and are never saved
+5. What the user saved for the folder inside gnosh (`/output-style`,
+   `/sandbox`, `/skills`), trusted or not; and under it, where that forbids
+   something, what they saved for a folder that was at its path before, or
+   for the checkout of a work tree that is a folder of its own.
+6. Environment variables (section 6).
+7. Command-line flags, which hold for the one run and are never saved
    (`-m`, `--permission-mode`, `--add-dir`, the tool flags).
 
 Within one file, later lines win. `doctor` and `/status` say which of these

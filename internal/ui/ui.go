@@ -676,7 +676,7 @@ func (u *UI) AskBefore(q agent.Question) (ans agent.Answer, err error) {
 			ans, words, how := qs.answer(res)
 			record(words)
 			if how == endLeft {
-				return agent.Answer{}, errors.New("the question was left unanswered")
+				return agent.Answer{}, app.ErrUnanswered
 			}
 			return ans, nil
 		}

@@ -34,9 +34,10 @@ type Relaunch struct {
 	AddDirs []string
 	// Cwd is the folder /cd moved the session to, which --cwd names in
 	// place of the command line's. --trust-folder was about the folder
-	// the session left and goes, unless TrustFolder gives it again: the
-	// new folder was trusted for the session only, which no record keeps.
-	Cwd         string
+	// the session left, and goes.
+	Cwd string
+	// TrustFolder says the folder the new start is in was trusted for the
+	// session only, which no record keeps: --trust-folder tells it.
 	TrustFolder bool
 	// SkipWithin says the person put skipping permissions within reach
 	// in the session, with a yes in /permissions: the new start has it
@@ -71,7 +72,7 @@ func (t *Table) RelaunchArgs(args []string, r Relaunch) ([]string, error) {
 		return nil, fmt.Errorf("the command line did not open a session")
 	}
 	var out []string
-	yolo, skipped, within, model, tree := false, false, false, false, false
+	yolo, skipped, within, model, tree, trust := false, false, false, false, false, false
 	for _, o := range p.occs {
 		switch name := o.f.main(); {
 		case o.f.id == idContinue || o.f.id == idResume || o.f.id == idSessionID || o.f.id == idFork || name == "--name":
@@ -108,6 +109,8 @@ func (t *Table) RelaunchArgs(args []string, r Relaunch) ([]string, error) {
 			continue
 		case (name == "--cwd" || name == "--trust-folder") && r.Cwd != "":
 			continue
+		case name == "--trust-folder":
+			trust = true
 		}
 		out = append(out, o.spelled()...)
 	}
@@ -122,9 +125,9 @@ func (t *Table) RelaunchArgs(args []string, r Relaunch) ([]string, error) {
 	}
 	if r.Cwd != "" {
 		out = append(out, "--cwd="+r.Cwd)
-		if r.TrustFolder {
-			out = append(out, "--trust-folder")
-		}
+	}
+	if r.TrustFolder && !trust {
+		out = append(out, "--trust-folder")
 	}
 	switch {
 	case r.Mode == ModeBypassPermissions || r.Mode == "" && yolo:

@@ -1,7 +1,6 @@
 package app
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -10,7 +9,7 @@ import (
 
 // /fewer-permission-prompts lists the allow rules that would have let the
 // folder's past calls run without a question, the most used first, and
-// keeps the ones picked by number in the project's local settings, as
+// saves the ones picked by number for the folder, as
 // /permissions allow does; what is allowed then drops off the list, and a
 // read-only command, never asked about, is never on it. A call that did
 // not run (refused, here with nobody to ask) counts for nothing, and the
@@ -46,9 +45,8 @@ func TestFewerPermissionPrompts(t *testing.T) {
 	// the person's back.
 	r := few("add 1")
 	has(t, "add with no list", r.out+r.err, "has given none in this session yet")
-	local := filepath.Join(w.Dir, ".gnosh", "settings.local.json")
-	if w.Exists(local) {
-		t.Errorf("a rule was kept with no list shown:\n%s", w.Read(local))
+	if saved := savedFile(t, w); saved != "" {
+		t.Errorf("a rule was kept with no list shown:\n%s", w.Read(saved))
 	}
 	// In a session: the list, then add.
 	s := sitWith(t, w, nil, "--trust-folder")
@@ -56,12 +54,12 @@ func TestFewerPermissionPrompts(t *testing.T) {
 	s.typeLine("/fewer-permission-prompts")
 	s.see(" 1. Bash(kubectl get *)")
 	s.typeLine("/fewer-permission-prompts add 1")
-	s.see("is in force, and kept in " + local)
+	s.see("is in force, and stays so in sessions started in " + w.Dir)
 	s.typeLine("/fewer-permission-prompts add 9")
 	s.see("is not one of the list's numbers")
 	s.typeLine("/exit")
 	s.exit()
-	has(t, "the local file", w.Read(local), `"allow"`, "kubectl get")
+	has(t, "what is saved", w.Read(savedFile(t, w)), `"allow"`, "kubectl get")
 	after := few("").wantCode(t, 0).out
 	has(t, "the list after", after, "Bash(terraform plan)", "Bash(helm list)")
 	hasNot(t, "the list after", after, "kubectl")
