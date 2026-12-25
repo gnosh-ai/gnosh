@@ -137,8 +137,8 @@ func TestDescriptionsStateTheLimits(t *testing.T) {
 	// What the options turn off, the descriptions stop promising.
 	loose := New(Options{GlobNoIgnore: true, GlobSkipHidden: true, GrepNoIgnore: true, GrepHidden: true, GrepBinary: true})
 	mustContain(t, loose[3].Spec().Description, "are listed too", "are passed over")
-	mustNotContain(t, loose[4].Spec().Description, "files that .gitignore rules leave out", "start with a dot", "look binary")
-	mustContain(t, loose[4].Spec().Description, "anything in a .git directory")
+	mustNotContain(t, loose[4].Spec().Description, "files .gitignore rules leave out", "start with a dot", "binary files")
+	mustContain(t, loose[4].Spec().Description, ".git directories")
 }
 
 func TestDefaults(t *testing.T) {

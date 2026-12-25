@@ -45,15 +45,15 @@ func (t *grepTool) Spec() core.ToolSpec {
 	o := t.opts
 	var left []string
 	if !o.GrepNoIgnore {
-		left = append(left, "files that .gitignore rules leave out")
+		left = append(left, "files .gitignore rules leave out")
 	}
 	if !o.GrepHidden {
 		left = append(left, "outside a git repository, names that start with a dot")
 	}
 	if !o.GrepBinary {
-		left = append(left, "files that look binary")
+		left = append(left, "binary files")
 	}
-	left = append(left, "anything in a .git directory", "symbolic links")
+	left = append(left, ".git directories", "symbolic links")
 	desc := fmt.Sprintf(`Searches file contents for a regular expression. output_mode files_with_matches (the default) lists the files with a match; content shows the matching lines, and only it takes -A, -B, -C, -n and -o; count gives how many lines match in each file.
 
 The pattern is Go RE2: no look-ahead or look-behind and no backreferences, and \b, \w, \d and \s are ASCII only (\p{L} is a letter and \p{N} a digit in any script). The characters ( ) [ ] { } . * + ? | ^ $ and \ are special: put a backslash before one to search for it.
