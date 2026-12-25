@@ -73,15 +73,21 @@ func TestURLAllowed(t *testing.T) {
 	}
 }
 
-// An http hook's address is shown, in the startup check's words and in its
-// records, without what can hold a secret: no query, no user, and no long
-// piece of its path.
+// An address is shown without what can hold a secret: no query, no user, and
+// no long piece of its path, where a webhook's or a gateway's token stands.
+// An http hook's is shown so in the startup check's words and in its records.
 func TestShownURL(t *testing.T) {
 	for raw, want := range map[string]string{
-		"https://hooks.example.com/check":                               "https://hooks.example.com/check",
-		"https://hooks.example.com/check?key=s3cret":                    "https://hooks.example.com/check?…",
-		"https://me:pw@hooks.example.com/x":                             "https://hooks.example.com/x",
-		"https://hooks.slack.example/services/T0/B0/abcdefghijklmnop0q": "https://hooks.slack.example/services/T0/B0/abcd…",
+		"https://hooks.example.com/check":                                                         "https://hooks.example.com/check",
+		"https://hooks.example.com/check?key=s3cret":                                              "https://hooks.example.com/check?…",
+		"https://me:pw@hooks.example.com/x":                                                       "https://hooks.example.com/x",
+		"https://hooks.slack.example/services/T0/B0/abcdefghijklmnop0q":                           "https://hooks.slack.example/services/T0/B0/abcd…",
+		"http://127.0.0.1:8080/v1":                                                                "http://127.0.0.1:8080/v1",
+		"https://api.example.com/compatible-mode/v1":                                              "https://api.example.com/compatible-mode/v1",
+		"https://ghp_abcdefghijklmnop:pw@api.example.com/v1":                                      "https://api.example.com/v1",
+		"https://gateway.example.com/v1/0123456789abcdef0123456789abcdef/mine/openai":             "https://gateway.example.com/v1/0123…/mine/openai",
+		"https://hooks.example.com/services/T0123ABCD/B0123ABCD/abcdefghijklmnopqrstuvwx#part":    "https://hooks.example.com/services/T0123ABCD/B0123ABCD/abcd…",
+		"https://me:pw@search.example.com:8443/abcdefghijklmnopqrstuvwx/search?format=json&k=pw2": "https://search.example.com:8443/abcd…/search?…",
 		"::not a url": "(an address that cannot be read)",
 	} {
 		if got := ShownURL(raw); got != want {

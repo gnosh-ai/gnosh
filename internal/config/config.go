@@ -299,7 +299,7 @@ type Endpoint struct {
 	// carry a password, or a token in its path or its query string, so
 	// neither is for showing or logging: Display is.
 	URL string
-	// Display is URL without what can hold a secret (DisplayURL).
+	// Display is URL without what can hold a secret (hooks.ShownURL).
 	Display string
 	// Local reports that the address is on the user's own machine or
 	// network: localhost, a loopback, private or link-local address, the

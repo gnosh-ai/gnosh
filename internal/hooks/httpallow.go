@@ -71,14 +71,14 @@ func normalURL(s string) string {
 	return strings.ToLower(scheme) + "://" + user + host + port + tail
 }
 
-// ShownURL is an http hook's address as it is shown and logged: no user
-// name or password, no query string, and each long piece of the path cut
-// to its start, since a webhook's path is often its secret (Slack's
-// /services/T…/B…/<token>, Discord's /api/webhooks/<id>/<token>). The
-// whole address went to /status, gnosh doctor, /hooks and the hook records
-// (the config review of 2026-11-19), and to the startup check's warnings
-// and the hooks' own records until 2026-11-20. The addresses of the servers
-// a configuration names are shown by the same rule (config.DisplayURL).
+// ShownURL is an address as it is shown and logged, an http hook's or that
+// of a server the configuration names (a model server, an embedding or a
+// search server): no user name or password, no query string, and each long
+// piece of the path cut to its start, since a webhook's path is often its
+// secret (Slack's /services/T…/B…/<token>, Discord's
+// /api/webhooks/<id>/<token>). A hook's whole address went to /status, gnosh
+// doctor, /hooks and the hook records (the config review of 2026-11-19), and
+// to the startup check's warnings and the hooks' own records until 2026-11-20.
 func ShownURL(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {

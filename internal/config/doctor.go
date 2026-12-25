@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/gnosh-ai/gnosh/internal/execpath"
+	"github.com/gnosh-ai/gnosh/internal/hooks"
 )
 
 // givenPath is the PATH a program gnosh starts is given, when it is not
@@ -406,7 +407,7 @@ func Doctor(ctx context.Context, cfg *Config, problems []Problem, pr Probes) []F
 		if s.v.V == "" {
 			continue
 		}
-		at := DisplayURL(s.v.V)
+		at := hooks.ShownURL(s.v.V)
 		if pr.Connect == nil {
 			add("tools", Note, "%s is %s (%s). Whether it answers was not checked.", s.name, at, s.v.Origin)
 		} else if err := pr.Connect(ctx, s.v.V); err != nil {

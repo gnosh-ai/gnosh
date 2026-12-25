@@ -251,31 +251,6 @@ func TestProblemsShowNoSecret(t *testing.T) {
 	}
 }
 
-// An address is shown without what can hold a secret: no user name or
-// password, no query, and no long piece of its path, where a webhook's or
-// a gateway's token stands. An http hook's is shown by the same rule
-// (hooks.ShownURL).
-func TestDisplayURL(t *testing.T) {
-	for raw, want := range map[string]string{
-		"http://127.0.0.1:8080/v1":                                                                "http://127.0.0.1:8080/v1",
-		"https://api.example.com/compatible-mode/v1":                                              "https://api.example.com/compatible-mode/v1",
-		"https://ghp_abcdefghijklmnop:pw@api.example.com/v1":                                      "https://api.example.com/v1",
-		"https://api.example.com/v1?key=sekrit":                                                   "https://api.example.com/v1?…",
-		"https://gateway.example.com/v1/0123456789abcdef0123456789abcdef/mine/openai":             "https://gateway.example.com/v1/0123…/mine/openai",
-		"https://hooks.example.com/services/T0123ABCD/B0123ABCD/abcdefghijklmnopqrstuvwx#part":    "https://hooks.example.com/services/T0123ABCD/B0123ABCD/abcd…",
-		"https://me:pw@search.example.com:8443/abcdefghijklmnopqrstuvwx/search?format=json&k=pw2": "https://search.example.com:8443/abcd…/search?…",
-		"::not a url": "(an address that cannot be read)",
-	} {
-		got := DisplayURL(raw)
-		if got != want {
-			t.Errorf("DisplayURL(%q) = %q, want %q", raw, got, want)
-		}
-		if hook := (Hook{URL: raw}).CommandLine(); hook != "POST "+got {
-			t.Errorf("%q is shown as %q, and as an http hook's address as %q", raw, got, hook)
-		}
-	}
-}
-
 // A Secret prints as hidden under every verb, and is empty when empty.
 func TestSecret(t *testing.T) {
 	s := NewSecret("sk-provider-key-0123456789")

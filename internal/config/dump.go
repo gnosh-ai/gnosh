@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/gnosh-ai/gnosh/internal/hooks"
 )
 
 // String describes the whole configuration, one setting to a line, each
@@ -250,7 +252,7 @@ func (o *Options) All() []OptionValue {
 			v.Text, v.Set, v.Origin, v.JSON = x.V, x.Set, x.Origin, jsonOf(x.V)
 			if d.kind == oURL && x.Set {
 				// An address can hold a secret; it is shown without.
-				v.Text = DisplayURL(x.V)
+				v.Text = hooks.ShownURL(x.V)
 			}
 		case d.list != nil:
 			items := *d.list(o)

@@ -460,7 +460,7 @@
 // in logs and in JSON. No Problem and no line of Config.String or Doctor
 // holds one. An address is shown without its user name, its password, its
 // query and the long pieces of its path, any of which can be a token
-// (DisplayURL).
+// (hooks.ShownURL).
 //
 // # What gnosh writes
 //

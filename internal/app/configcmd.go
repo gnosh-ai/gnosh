@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/gnosh-ai/gnosh/internal/config"
+	"github.com/gnosh-ai/gnosh/internal/hooks"
 )
 
 // This file is /config (spec/cc/slash-commands-and-skills.md 2): gnosh's
@@ -262,7 +263,7 @@ func jsonText(raw json.RawMessage) string {
 // whole (the settings-commands review of 2026-11-20).
 func shownValue(s string) string {
 	if u, err := url.Parse(s); err == nil && u.Scheme != "" && u.Host != "" {
-		return config.DisplayURL(s)
+		return hooks.ShownURL(s)
 	}
 	return s
 }

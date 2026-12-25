@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/gnosh-ai/gnosh/internal/hooks"
 )
 
 func TestStateRoundTrip(t *testing.T) {
@@ -379,8 +381,8 @@ func TestParseOption(t *testing.T) {
 		{"memoryText", "short", "", `"lean", "full"`},
 		{"memEmbeddingsUrl", "http://127.0.0.1:8091/v1", `"http://127.0.0.1:8091/v1"`, ""},
 		{"memEmbeddingsUrl", "ftp://x", "", "http:// or https://"},
-		{"memEmbeddingsUrl", DisplayURL("https://embed.example.com/abcdefghijklmnopqrstuvwx/v1"), "", "write it whole"},
-		{"memEmbeddingsUrl", DisplayURL("https://embed.example.com/v1?key=sekrit"), "", "write it whole"},
+		{"memEmbeddingsUrl", hooks.ShownURL("https://embed.example.com/abcdefghijklmnopqrstuvwx/v1"), "", "write it whole"},
+		{"memEmbeddingsUrl", hooks.ShownURL("https://embed.example.com/v1?key=sekrit"), "", "write it whole"},
 		{"deliverablesServer", "off", `"off"`, ""},
 		{"deliverablesServer", "0.0.0.0:80", "", "this machine alone"},
 		{"projectDataDir", "'my data'", `"my data"`, ""},

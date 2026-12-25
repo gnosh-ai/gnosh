@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gnosh-ai/gnosh/internal/config"
 	"github.com/gnosh-ai/gnosh/internal/core"
+	"github.com/gnosh-ai/gnosh/internal/hooks"
 )
 
 // This file is WebSearch: Claude Code's tool, with its name and its
@@ -97,7 +97,7 @@ func (t *webSearchTool) Describe(call core.ToolCall, env *core.ToolEnv) (core.Ac
 	// The question shows the server without what can hold a secret (a
 	// password in the address), and the whole query (read refuses one
 	// longer than it shows): what is sent is what the person agrees to.
-	act := core.Action{Kind: core.ActionNetwork, URL: config.DisplayURL(t.base), Summary: "Search the web: " + oneLine(in.Query, webSearchMaxQuery)}
+	act := core.Action{Kind: core.ActionNetwork, URL: hooks.ShownURL(t.base), Summary: "Search the web: " + oneLine(in.Query, webSearchMaxQuery)}
 	if wrong != "" {
 		return act, errors.New(wrong)
 	}

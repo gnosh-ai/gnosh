@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/envscrub"
+	"github.com/gnosh-ai/gnosh/internal/hooks"
 )
 
 // The time limits of a model request when nothing sets them (LM-1, LM-2,
@@ -386,7 +387,7 @@ func (ld *loader) providers(limits Limits) {
 		for i := range p.Endpoints {
 			e := &p.Endpoints[i]
 			e.URL = apiRoot(e.Given, t)
-			e.Display = DisplayURL(e.URL)
+			e.Display = hooks.ShownURL(e.URL)
 			if u, err := url.Parse(e.URL); err == nil {
 				e.Local = IsLocal(u.Hostname())
 			}
