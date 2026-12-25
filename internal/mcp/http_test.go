@@ -255,6 +255,12 @@ func TestHTTPFailures(t *testing.T) {
 	if _, err := StartHTTP(ctx, "x", url, nil, Options{}); !errors.Is(err, ErrUnreachable) || !strings.Contains(err.Error(), "could not be reached") {
 		t.Errorf("nobody there: %v", err)
 	}
+	// Its address, whose rest may hold a key, is not spelled out in what is
+	// said of it.
+	keyed := strings.Replace(url, "http://", "http://user:pw@", 1) + "/s/abcdefghijklmnopqrstuvwx/mcp?key=sekrit"
+	if _, err := StartHTTP(ctx, "x", keyed, nil, Options{}); !errors.Is(err, ErrUnreachable) || strings.Contains(err.Error(), "user") || strings.Contains(err.Error(), "ijklmnop") || strings.Contains(err.Error(), "sekrit") {
+		t.Errorf("nobody there, at an address that holds a key: %v", err)
+	}
 
 	// A server that says at length what went wrong is quoted up to a
 	// character's end.

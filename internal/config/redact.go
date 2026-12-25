@@ -3,6 +3,8 @@ package config
 import (
 	"net/url"
 	"strings"
+
+	"github.com/gnosh-ai/gnosh/internal/hooks"
 )
 
 // secrets remembers every secret value a load came across, so that none of
@@ -30,7 +32,9 @@ func (s *secrets) add(v string) {
 }
 
 // addURL remembers the parts of an address that can hold a secret: the
-// password, and the query string.
+// password, and the query string. (A long piece of the path can too, and
+// can as well be a model's name, which messages have to say: DisplayURL
+// alone keeps it back.)
 func (s *secrets) addURL(raw string) {
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -61,16 +65,8 @@ func (s *secrets) scrub(text string) string {
 	return text
 }
 
-// DisplayURL is an address without the parts that can hold a secret: no
-// user name or password, and no query string.
-func DisplayURL(raw string) string {
-	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" {
-		return "(an address that cannot be read)"
-	}
-	out := u.Scheme + "://" + u.Host + u.EscapedPath()
-	if u.RawQuery != "" {
-		out += "?…"
-	}
-	return out
-}
+// DisplayURL is the address of a server the configuration names (a model
+// server, an embedding or a search server) as it is shown and logged,
+// without the parts that can hold a secret: by the one rule an http hook's
+// address is shown by (hooks.ShownURL).
+func DisplayURL(raw string) string { return hooks.ShownURL(raw) }

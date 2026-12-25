@@ -296,10 +296,10 @@ type Endpoint struct {
 	// ends in /v1 whether or not the configured address did.
 	//
 	// Given and URL are for the client that connects. An address can
-	// carry a password or a token in its query string, so neither is for
-	// showing or logging: Display is.
+	// carry a password, or a token in its path or its query string, so
+	// neither is for showing or logging: Display is.
 	URL string
-	// Display is URL without any user name, password or query string.
+	// Display is URL without what can hold a secret (DisplayURL).
 	Display string
 	// Local reports that the address is on the user's own machine or
 	// network: localhost, a loopback, private or link-local address, the

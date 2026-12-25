@@ -77,7 +77,8 @@ func normalURL(s string) string {
 // /services/T…/B…/<token>, Discord's /api/webhooks/<id>/<token>). The
 // whole address went to /status, gnosh doctor, /hooks and the hook records
 // (the config review of 2026-11-19), and to the startup check's warnings
-// and the hooks' own records until 2026-11-20.
+// and the hooks' own records until 2026-11-20. The addresses of the servers
+// a configuration names are shown by the same rule (config.DisplayURL).
 func ShownURL(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {
@@ -96,7 +97,7 @@ func ShownURL(raw string) string {
 	return out
 }
 
-// maxShownPathPiece is the longest piece of a hook's path shown whole.
+// maxShownPathPiece is the longest piece of an address's path shown whole.
 const maxShownPathPiece = 16
 
 // urlMatch reports whether s fits pattern, where * stands for a run of

@@ -10,6 +10,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -132,6 +133,12 @@ func (t *httpTransport) post(ctx context.Context, data []byte) (*http.Response, 
 		done()
 		if t.base.Err() != nil {
 			return nil, nil, "", ErrClosed
+		}
+		// A *url.Error spells out the whole address, whose rest may hold a
+		// key (siteOf). What went wrong is underneath.
+		var uerr *url.Error
+		if errors.As(err, &uerr) {
+			err = uerr.Err
 		}
 		return nil, nil, "", fmt.Errorf("%w: %w", ErrUnreachable, err)
 	}

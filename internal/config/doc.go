@@ -458,7 +458,9 @@
 // A key, a header value, a variable's value and a password inside an
 // address are kept as Secret, which prints as "[hidden]" with every verb,
 // in logs and in JSON. No Problem and no line of Config.String or Doctor
-// holds one.
+// holds one. An address is shown without its user name, its password, its
+// query and the long pieces of its path, any of which can be a token
+// (DisplayURL).
 //
 // # What gnosh writes
 //

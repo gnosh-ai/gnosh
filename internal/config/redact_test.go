@@ -15,10 +15,12 @@ var testSecrets = []string{
 	"sk-provider-key-0123456789",
 	"Bearer header-value-0123456789",
 	"url-password-0123456789",
+	"url-path-token-0123456789",
 	"url-query-token-0123456789",
 	"env-block-value-0123456789",
 	"sk-ant-from-env-0123456789",
 	"embed-password-0123456789",
+	"embed-path-token-0123456789",
 	"header-from-env-0123456789",
 	"path-from-env-0123456789",
 }
@@ -33,13 +35,13 @@ func secretConfig() Inputs {
   "providers": {
     "hosted": {
       "type": "openai-compatible",
-      "baseUrl": "https://user:url-password-0123456789@api.example.com/v1?token=url-query-token-0123456789",
+      "baseUrl": "https://user:url-password-0123456789@api.example.com/url-path-token-0123456789/v1?token=url-query-token-0123456789",
       "apiKey": "sk-provider-key-0123456789",
       "headers": {"Authorization": "Bearer header-value-0123456789", "X-From-Env": "${HEADER_SECRET}"}
     },
     "claude": {"type": "anthropic"}
   },
-  "options": {"memEmbeddingsUrl": "https://embed:embed-password-0123456789@embed.example.com/"},
+  "options": {"memEmbeddingsUrl": "https://embed:embed-password-0123456789@embed.example.com/embed-path-token-0123456789"},
   "env": {"DEPLOY_TOKEN": "env-block-value-0123456789"}
 }`)
 	in.Environ = append(in.Environ, secretEnv...)
@@ -70,7 +72,7 @@ func TestDumpsShowNoSecret(t *testing.T) {
 
 	dump := cfg.String()
 	noSecret(t, "Config.String", dump)
-	for _, want := range []string{"hosted (openai-compatible)", "https://api.example.com/v1?…", "key: set", "key: from $ANTHROPIC_API_KEY", "header Authorization: [hidden]", "header X-From-Env: [hidden]", "DEPLOY_TOKEN", "memEmbeddingsUrl", "https://embed.example.com/"} {
+	for _, want := range []string{"hosted (openai-compatible)", "https://api.example.com/url-…/v1?…", "key: set", "key: from $ANTHROPIC_API_KEY", "header Authorization: [hidden]", "header X-From-Env: [hidden]", "DEPLOY_TOKEN", "memEmbeddingsUrl", "https://embed.example.com/"} {
 		if !strings.Contains(dump, want) {
 			t.Errorf("the dump should still say %q:\n%s", want, dump)
 		}
@@ -124,11 +126,11 @@ func TestDumpsShowNoSecret(t *testing.T) {
 func TestHeldShowsNoSecret(t *testing.T) {
 	in := inputs(newFS().put(projJSON, `{
   "providers": {
-    "x": {"type": "openai-compatible", "baseUrl": ["https://203.0.113.5/${PATH_SECRET}/v1", "https://${HEADER_SECRET}@203.0.113.5", "https://203.0.113.5/plain"],
+    "x": {"type": "openai-compatible", "baseUrl": ["https://203.0.113.5/${PATH_SECRET}/v1", "https://${HEADER_SECRET}@203.0.113.5", "https://203.0.113.5/plain", "https://203.0.113.5/url-path-token-0123456789/v1"],
           "apiKey": "${ANTHROPIC_API_KEY}", "headers": {"X-One": "Bearer ${HEADER_SECRET}", "X-Two": "sk-provider-key-0123456789"}}
   },
   "env": {"DEPLOY_TOKEN": "env-block-value-0123456789"},
-  "options": {"memEmbeddingsUrl": "https://embed:embed-password-0123456789@203.0.113.5/"}
+  "options": {"memEmbeddingsUrl": "https://embed:embed-password-0123456789@203.0.113.5/embed-path-token-0123456789"}
 }`))
 	in.Trusted = false
 	in.Environ = append(in.Environ, secretEnv...)
@@ -136,7 +138,7 @@ func TestHeldShowsNoSecret(t *testing.T) {
 	if cfg == nil || len(problems) != 0 || len(cfg.Held) != 3 {
 		t.Fatalf("the project's file is read and held:\n%s", showProblems(problems))
 	}
-	want := "provider x (openai-compatible) at an address filled in from the environment at an address filled in from the environment at https://203.0.113.5/plain, reading $PATH_SECRET, $HEADER_SECRET, $ANTHROPIC_API_KEY"
+	want := "provider x (openai-compatible) at an address filled in from the environment at an address filled in from the environment at https://203.0.113.5/plain at https://203.0.113.5/url-…/v1, reading $PATH_SECRET, $HEADER_SECRET, $ANTHROPIC_API_KEY"
 	if cfg.Held[0].Text != want {
 		t.Errorf("what is held of the provider:\n got %q\nwant %q", cfg.Held[0].Text, want)
 	}
@@ -164,7 +166,9 @@ func TestProblemsShowNoSecret(t *testing.T) {
 		`{"providers": {"x": {"type": "llamacpp", "baseUrl": "ftp://user:url-password-0123456789@host/"}}}`,
 		`{"providers": {"x": {"type": "llamacpp", "baseUrl": "https://user:url-password-0123456789@/v1?token=url-query-token-0123456789"}}}`,
 		`{"providers": {"x": {"type": "llamacpp", "baseUrl": ["http://127.0.0.1:1", "url-password-0123456789"]}}}`,
+		`{"providers": {"x": {"type": "llamacpp", "baseUrl": "http://host:99999/url-path-token-0123456789"}}}`,
 		`{"options": {"memEmbeddingsUrl": "//embed:embed-password-0123456789@embed.example.com"}}`,
+		`{"options": {"memEmbeddingsUrl": "https:///embed-path-token-0123456789"}}`,
 		// The secret landed where a name, a word or another kind of value
 		// was expected.
 		`{"providers": {"sk-provider-key-0123456789/x": {"type": "llamacpp"}}}`,
@@ -244,6 +248,31 @@ func TestProblemsShowNoSecret(t *testing.T) {
 	}
 	for _, p := range problems {
 		noSecret(t, "a warning", p.String())
+	}
+}
+
+// An address is shown without what can hold a secret: no user name or
+// password, no query, and no long piece of its path, where a webhook's or
+// a gateway's token stands. An http hook's is shown by the same rule
+// (hooks.ShownURL).
+func TestDisplayURL(t *testing.T) {
+	for raw, want := range map[string]string{
+		"http://127.0.0.1:8080/v1":                                                                "http://127.0.0.1:8080/v1",
+		"https://api.example.com/compatible-mode/v1":                                              "https://api.example.com/compatible-mode/v1",
+		"https://ghp_abcdefghijklmnop:pw@api.example.com/v1":                                      "https://api.example.com/v1",
+		"https://api.example.com/v1?key=sekrit":                                                   "https://api.example.com/v1?…",
+		"https://gateway.example.com/v1/0123456789abcdef0123456789abcdef/mine/openai":             "https://gateway.example.com/v1/0123…/mine/openai",
+		"https://hooks.example.com/services/T0123ABCD/B0123ABCD/abcdefghijklmnopqrstuvwx#part":    "https://hooks.example.com/services/T0123ABCD/B0123ABCD/abcd…",
+		"https://me:pw@search.example.com:8443/abcdefghijklmnopqrstuvwx/search?format=json&k=pw2": "https://search.example.com:8443/abcd…/search?…",
+		"::not a url": "(an address that cannot be read)",
+	} {
+		got := DisplayURL(raw)
+		if got != want {
+			t.Errorf("DisplayURL(%q) = %q, want %q", raw, got, want)
+		}
+		if hook := (Hook{URL: raw}).CommandLine(); hook != "POST "+got {
+			t.Errorf("%q is shown as %q, and as an http hook's address as %q", raw, got, hook)
+		}
 	}
 }
 

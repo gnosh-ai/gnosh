@@ -263,3 +263,22 @@ func TestOAuthConfig(t *testing.T) {
 		}
 	}
 }
+
+// A server at a URL is shown by its scheme and host alone, since the rest
+// of its address may hold a key; an address that cannot be read is shown as
+// far as its path, and not at all where it has a user name and a password,
+// one of whose characters may be what cuts it short.
+func TestSiteOf(t *testing.T) {
+	for raw, want := range map[string]string{
+		"https://mcp.example.org/s/abcdefgh/mcp?key=sekrit": "https://mcp.example.org",
+		"https://me:sekrit@mcp.example.org:8443/mcp":        "https://mcp.example.org:8443",
+		"https://mcp.example.org:port/s/abcdefgh":           "https://mcp.example.org:port",
+		"https://me:100%sekrit@mcp.example.org/mcp":         "a URL that cannot be read",
+		"https://me:sek/rit@mcp.example.org/mcp":            "a URL that cannot be read",
+		"mcp.example.org/s/abcdefgh":                        "a URL that cannot be read",
+	} {
+		if got := siteOf(raw); got != want {
+			t.Errorf("siteOf(%q) = %q, want %q", raw, got, want)
+		}
+	}
+}

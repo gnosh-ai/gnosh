@@ -249,7 +249,7 @@ func (o *Options) All() []OptionValue {
 			x := d.text(o)
 			v.Text, v.Set, v.Origin, v.JSON = x.V, x.Set, x.Origin, jsonOf(x.V)
 			if d.kind == oURL && x.Set {
-				// An address can carry a password; it is shown without.
+				// An address can hold a secret; it is shown without.
 				v.Text = DisplayURL(x.V)
 			}
 		case d.list != nil:

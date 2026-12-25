@@ -9,6 +9,7 @@ import (
 	"io"
 	"maps"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"regexp"
@@ -997,6 +998,12 @@ func (r *Runner) post(ctx context.Context, h Hook, body []byte, env []string, li
 	resp, err := hookClient.Do(req)
 	if err != nil {
 		if !stopped() {
+			// A *url.Error spells out the whole address, which can hold a
+			// secret (ShownURL). What went wrong is underneath.
+			var uerr *url.Error
+			if errors.As(err, &uerr) {
+				err = uerr.Err
+			}
 			p.startErr = err
 		}
 		return p

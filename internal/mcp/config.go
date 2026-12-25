@@ -403,12 +403,13 @@ func parseConfig(path, scope string, servers map[string]json.RawMessage, project
 }
 
 // siteOf is a URL's scheme and host, or as much of the URL as is not its
-// path, query or fragment when it cannot be read.
+// path, query or fragment when it cannot be read; one that cannot be read
+// and has an @ may hold a password anywhere before it, and is not shown.
 func siteOf(raw string) string {
 	if u, err := url.Parse(raw); err == nil && u.Host != "" {
 		return u.Scheme + "://" + u.Host
 	}
-	if i := strings.Index(raw, "://"); i >= 0 {
+	if i := strings.Index(raw, "://"); i >= 0 && !strings.Contains(raw, "@") {
 		rest := raw[i+3:]
 		if j := strings.IndexAny(rest, "/?#"); j >= 0 {
 			rest = rest[:j]

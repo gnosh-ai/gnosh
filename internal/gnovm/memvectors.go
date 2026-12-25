@@ -20,6 +20,7 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -99,6 +100,13 @@ func (e *memEmbedder) embed(ctx context.Context, texts []string) ([][]int8, stri
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := e.client.Do(req)
 	if err != nil {
+		// A *url.Error spells out the server's whole address, which can hold
+		// a password or a key, and what embed answers goes to the log. What
+		// went wrong is underneath.
+		var uerr *url.Error
+		if errors.As(err, &uerr) {
+			err = uerr.Err
+		}
 		return nil, "", err
 	}
 	defer resp.Body.Close()
@@ -184,7 +192,7 @@ func (e *memEmbedder) query(ctx context.Context, words string) ([][]int8, string
 	memLate.Store(e.base, true)
 	if _, warned := memLateWarned.LoadOrStore(e.base, true); !warned {
 		slog.Warn("mem's embedding server did not answer a search in time; mem searched by words alone, and the request goes on so its connection is kept",
-			"server", e.base, "wait", memEmbedWait)
+			"wait", memEmbedWait)
 	}
 	return nil, "", errMemEmbedLate
 }

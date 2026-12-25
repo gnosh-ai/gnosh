@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"hash/fnv"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -659,4 +660,29 @@ func TestTheEmbedderFollowsNobody(t *testing.T) {
 	_, _, err := newMemEmbedder(on.URL).query(context.Background(), "the kettle")
 	require.Error(t, err)
 	require.Zero(t, f.answered.Load())
+}
+
+// What goes to the log about the embedding server does not spell out its
+// address, which can hold a password or a key: not when it answers a search
+// too late, nor when nobody is there.
+func TestTheLogLeavesTheEmbeddersAddressOut(t *testing.T) {
+	f := newFakeEmbedder(t)
+	f.wait.Store(int64(100 * time.Millisecond))
+	e := newMemEmbedder(strings.Replace(f.URL, "http://", "http://user:pw@", 1) + "/abcdefghijklmnopqrstuvwx/v1")
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+	defer log.SetOutput(os.Stderr)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, _, err := e.query(ctx, "the kettle")
+	require.ErrorIs(t, err, errMemEmbedLate)
+	log.SetOutput(os.Stderr)
+	require.Contains(t, logged.String(), "did not answer a search in time")
+	f.Close()
+	_, _, err = e.embed(context.Background(), []string{"the kettle"})
+	require.ErrorContains(t, err, "connection refused")
+	for _, secret := range []string{"user", "ijklmnop"} {
+		require.NotContains(t, logged.String(), secret)
+		require.NotContains(t, err.Error(), secret)
+	}
 }

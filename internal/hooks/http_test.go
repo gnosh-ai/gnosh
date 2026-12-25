@@ -3,6 +3,7 @@ package hooks
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -89,12 +90,18 @@ func TestHTTPHooks(t *testing.T) {
 		t.Errorf("a slow server: %+v", out)
 	}
 
-	// And one nobody answers at.
+	// And one nobody answers at. Its address, which may hold a secret, is
+	// not spelled out in what the model and the record are told of it.
 	gone := hook
-	gone.URL = "http://127.0.0.1:1/check"
+	gone.URL = "http://user:pw@127.0.0.1:1/services/abcdefghijklmnopqrstuvwx?key=sekrit"
 	out = run(t, newRunner(t, opts, gone), input(PreToolUse))
-	if !out.Blocked || !strings.Contains(out.Reason, "its server could not be reached") {
+	if !out.Blocked || !strings.Contains(out.Reason, "its server could not be reached (dial tcp 127.0.0.1:1:") {
 		t.Errorf("no server: %+v", out)
+	}
+	for _, secret := range []string{"user", "ijklmnop", "sekrit"} {
+		if said := fmt.Sprintf("%+v", out); strings.Contains(said, secret) {
+			t.Errorf("a server that is gone shows %q of its address: %s", secret, said)
+		}
 	}
 
 	// The hooks block takes the same hook.
