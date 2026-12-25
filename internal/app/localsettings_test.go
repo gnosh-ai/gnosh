@@ -1,12 +1,15 @@
 package app
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
+	"github.com/gnosh-ai/gnosh/internal/config"
+	"github.com/gnosh-ai/gnosh/internal/permission"
 )
 
 // The file gnosh keeps the person's saved approvals in is never read or
@@ -50,6 +53,60 @@ func TestLocalSettingsKeptOutOfGit(t *testing.T) {
 	run(t, w, "--trust-folder", "-p", "/permissions allow Bash(pwd)").wantCode(t, 0)
 	if n := strings.Count(w.Read(".git/info/exclude"), "/.gnosh/settings.local.json"); n != 1 {
 		t.Errorf("the line is there %d times", n)
+	}
+}
+
+// A folder gnosh makes in a project to keep out of git (its data folder, for
+// the sandbox or to save an approval there, the folder of work trees, an
+// agent's local memory) is given a .gitignore that says so, once: it is left
+// as it is after, since the person may have changed it.
+func TestAFolderKeptOutOfGitSaysSoOnce(t *testing.T) {
+	root := realTemp(t)
+	data := filepath.Join(root, ".gnosh")
+	cfg := &config.Config{}
+	cfg.Paths.ProjectRoot, cfg.Paths.DataDir = root, data
+	memory := filepath.Join(data, permission.MemoryLocalFolder, "rev")
+	w := apptest.NewWorld(t)
+	for _, c := range []struct {
+		what, dir, content string
+		mode               fs.FileMode
+		make               func() error
+	}{
+		{"the data folder, for the sandbox", data, "*\n", 0o600, func() error { ensureDataDir(cfg); return nil }},
+		{"the data folder, for an approval", filepath.Join(w.Dir, ".gnosh"), "*\n", 0o600, func() error {
+			run(t, w, "-p", "/permissions allow Bash(ls *)").wantCode(t, 0)
+			return nil
+		}},
+		{"the work trees", filepath.Join(data, worktreesDir), "*\n", 0o644, func() error {
+			_, err := treesFolder(data)
+			return err
+		}},
+		{"an agent's local memory", memory, "# An agent's local memory, which gnosh keeps out of version control.\n*\n", 0o644, func() error {
+			_, _, err := openAgentMemory(memory, root, "local")
+			return err
+		}},
+	} {
+		path := filepath.Join(c.dir, ".gitignore")
+		holds := func(want string) {
+			t.Helper()
+			if got, err := os.ReadFile(path); err != nil || string(got) != want {
+				t.Errorf("%s: its .gitignore holds %q (%v), want %q", c.what, got, err, want)
+			}
+		}
+		if err := c.make(); err != nil {
+			t.Fatal(err)
+		}
+		holds(c.content)
+		if info, err := os.Lstat(path); err != nil {
+			t.Error(err)
+		} else if info.Mode() != c.mode {
+			t.Errorf("%s: its .gitignore is %v, want %v", c.what, info.Mode(), c.mode)
+		}
+		writeTo(t, path, "mine\n")
+		if err := c.make(); err != nil {
+			t.Fatal(err)
+		}
+		holds("mine\n")
 	}
 }
 

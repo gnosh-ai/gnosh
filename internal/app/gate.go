@@ -982,7 +982,7 @@ func (l *live) editLocalSettings(change func(doc map[string]json.RawMessage) err
 	}
 	if fresh {
 		// The project's data folder is never committed.
-		_ = os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("*\n"), 0o600)
+		_ = config.WriteFileAtomic(filepath.Join(dir, ".gitignore"), []byte("*\n"), 0o600)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

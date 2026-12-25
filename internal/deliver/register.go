@@ -317,10 +317,10 @@ func (r *register) makeFolder() error {
 		return err
 	}
 	if fresh {
-		_ = os.WriteFile(filepath.Join(project, ".gitignore"), []byte("*\n"), 0o600)
+		_ = config.WriteFileAtomic(filepath.Join(project, ".gitignore"), []byte("*\n"), 0o600)
 	}
 	if ignore := filepath.Join(r.dir, ".gitignore"); !exists(ignore) {
-		_ = os.WriteFile(ignore, []byte("*\n"), 0o600)
+		_ = config.WriteFileAtomic(ignore, []byte("*\n"), 0o600)
 	}
 	return nil
 }

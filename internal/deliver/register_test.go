@@ -86,6 +86,11 @@ func TestRegisterTokens(t *testing.T) {
 		if data, err := os.ReadFile(ignore); err != nil || string(data) != "*\n" {
 			t.Errorf("%s holds %q (%v), want the line that keeps the folder out of git", ignore, data, err)
 		}
+		if st, err := os.Lstat(ignore); err != nil {
+			t.Error(err)
+		} else if st.Mode() != 0o600 {
+			t.Errorf("%s is %v, want 0600", ignore, st.Mode())
+		}
 	}
 	if st, err := os.Stat(r.dir); err != nil || st.Mode().Perm() != 0o700 {
 		t.Errorf("the folder's mode is %v (%v)", st.Mode(), err)

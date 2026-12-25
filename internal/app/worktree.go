@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
+	"github.com/gnosh-ai/gnosh/internal/config"
 )
 
 // This file is a sub-agent's own git work tree (isolation: worktree,
@@ -210,7 +211,7 @@ func treesFolder(dataDir string) (string, error) {
 		return "", fmt.Errorf("the folder for work trees could not be made: %v", err)
 	}
 	if ignore := filepath.Join(root, ".gitignore"); !fileExists(ignore) {
-		_ = os.WriteFile(ignore, []byte("*\n"), 0o644)
+		_ = config.WriteFileAtomic(ignore, []byte("*\n"), 0o644)
 	}
 	return root, nil
 }

@@ -575,7 +575,7 @@ func ensureDataDir(cfg *config.Config) {
 		return
 	}
 	if os.MkdirAll(dir, 0o700) == nil {
-		_ = os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("*\n"), 0o600)
+		_ = config.WriteFileAtomic(filepath.Join(dir, ".gitignore"), []byte("*\n"), 0o600)
 	}
 }
 

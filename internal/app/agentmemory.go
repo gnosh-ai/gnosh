@@ -135,7 +135,7 @@ func openAgentMemory(dir, base, scope string) (index string, cut bool, err error
 	if scope == "local" {
 		ignore := filepath.Join(dir, ".gitignore")
 		if _, err := os.Lstat(ignore); errors.Is(err, os.ErrNotExist) {
-			_ = os.WriteFile(ignore, []byte("# An agent's local memory, which gnosh keeps out of version control.\n*\n"), 0o644)
+			_ = config.WriteFileAtomic(ignore, []byte("# An agent's local memory, which gnosh keeps out of version control.\n*\n"), 0o644)
 		}
 	}
 	f, err := openNoLink(filepath.Join(dir, memoryIndex))
