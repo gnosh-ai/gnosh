@@ -166,11 +166,21 @@ func start(ctx context.Context, env []string, name string, args ...string) error
 	return nil
 }
 
-// tail keeps the first words a program says, for the error it ends with.
+// tail keeps the end of what a program says, from a character's start: its
+// last words are why it failed.
 type tail struct{ b []byte }
 
+// tailKept is how much of the end a tail keeps.
+const tailKept = 4 << 10
+
 func (t *tail) Write(p []byte) (int, error) {
-	t.b = append(t.b, p[:min(len(p), 4096-min(len(t.b), 4096))]...)
+	t.b = append(t.b, p...)
+	if over := len(t.b) - tailKept; over > 0 {
+		for over < len(t.b) && !utf8.RuneStart(t.b[over]) {
+			over++
+		}
+		t.b = append(t.b[:0], t.b[over:]...)
+	}
 	return len(p), nil
 }
 

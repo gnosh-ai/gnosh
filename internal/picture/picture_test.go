@@ -403,6 +403,30 @@ func TestNewViewer(t *testing.T) {
 	}
 }
 
+// A program's last words are its last line, cut to 200 characters; the end
+// that is kept of a longer line begins with a whole one.
+func TestTailsLastWords(t *testing.T) {
+	for _, c := range []struct{ what, wrote, want string }{
+		{"nothing", " \n\n", ""},
+		{"two lines", "a warning\nno application knows it\n\n", "no application knows it"},
+		{"more than is kept", strings.Repeat("a warning\n", tailKept) + "no application knows it\n", "no application knows it"},
+		{"a long line", "one\n" + strings.Repeat("語", 201), strings.Repeat("語", 200) + "…"},
+		{"a line longer than is kept", strings.Repeat("語", tailKept), strings.Repeat("語", 200) + "…"},
+	} {
+		// (In pieces that end inside characters, as a pipe is read.)
+		var said tail
+		for p := []byte(c.wrote); len(p) > 0; p = p[min(1000, len(p)):] {
+			_, _ = said.Write(p[:min(1000, len(p))])
+		}
+		if got := said.last(); got != c.want {
+			t.Errorf("%s: %q, want %q", c.what, got, c.want)
+		}
+		if len(said.b) > tailKept {
+			t.Errorf("%s: %d bytes are kept", c.what, len(said.b))
+		}
+	}
+}
+
 // A program that fails says why; one that goes on showing the picture is
 // left to it.
 func TestStart(t *testing.T) {
@@ -411,6 +435,10 @@ func TestStart(t *testing.T) {
 	}
 	if err := start(context.Background(), nil, "/bin/sh", "-c", "echo one; echo 'no application knows it' >&2; exit 1"); err == nil || err.Error() != "sh: no application knows it" {
 		t.Errorf("a program that fails: %v", err)
+	}
+	// Its last words are why, however much it warned of before them.
+	if err := start(context.Background(), nil, "/bin/sh", "-c", "i=0; while [ $i -lt 200 ]; do i=$((i+1)); echo \"warning $i: a theme is missing\"; done; echo 'no application knows it' >&2; exit 1"); err == nil || err.Error() != "sh: no application knows it" {
+		t.Errorf("a program that fails after many warnings: %v", err)
 	}
 	if err := start(context.Background(), nil, "/no/such/program"); err == nil {
 		t.Error("a program that is not there did not fail")
