@@ -120,6 +120,39 @@ func TestRenameWaitsBehindClear(t *testing.T) {
 	}
 }
 
+// A command that acts at once, typed while another runs (a side question may
+// wait minutes for the model), runs as soon as that is done, though the turn
+// runs on; the others wait for the turn's end, and /rename behind them. The
+// queue says of each what it waits for.
+func TestAtOnceBehindARunningCommand(t *testing.T) {
+	g := newRig(t, 100, 40, text.NoColor, func(c *controls) {
+		c.info.Commands = append(c.info.Commands, "btw", "rename")
+	})
+	g.keys(`"first" <Enter>`).start()
+	// (The commands are held until released, as they run away from the
+	// loop.)
+	g.hold = true
+	g.keys(`"/btw is it done?" <Enter> "/rename one" <Enter> "/compact" <Enter>`)
+	g.liveHas("queued: /rename one  (runs when /btw ends)", "queued: /compact  (runs when the turn ends)")
+	g.keys(`"/status" <Enter> "/rename two" <Enter>`)
+	ran := []string{"/btw is it done?", "/rename one", "/status"}
+	for range len(ran) + 1 {
+		g.release()
+	}
+	if !slices.Equal(g.c.commands, ran) {
+		t.Fatalf("commands run with the turn still running: %q, want %q", g.c.commands, ran)
+	}
+	g.liveHas("queued: /compact  (runs when the turn ends)", "queued: /rename two  (runs when the turn ends)")
+	g.ev(turnEnd(agent.EndCompleted), idle())
+	ran = append(ran, "/compact", "/rename two")
+	for range 2 {
+		g.release()
+	}
+	if !slices.Equal(g.c.commands, ran) {
+		t.Fatalf("commands run: %q, want %q", g.c.commands, ran)
+	}
+}
+
 // A /clear taken back out of the queue (Up) stops nothing more.
 func TestClearTakenBackStopsNothingMore(t *testing.T) {
 	g := newRig(t, 100, 24, text.NoColor, withClear)

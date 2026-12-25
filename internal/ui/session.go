@@ -366,8 +366,8 @@ type session struct {
 	queue []agent.QueuedPrompt
 	loop  bool
 
-	// cmdq are slash commands that wait for the turn to end, cmdRun the
-	// one that is running, and cmdStop what stops it. cmdShown says the
+	// cmdq are slash commands that wait for the turn to end, or for cmdRun,
+	// the one that is running, and cmdStop is what stops it. cmdShown says the
 	// running one was shown as typed when it started.
 	cmdq     []string
 	cmdRun   string

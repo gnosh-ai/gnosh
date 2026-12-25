@@ -686,16 +686,12 @@ var ownCommands = []struct {
 // for it (clearNow).
 func (s *session) command(d editor.Draft) {
 	line := strings.TrimSpace(d.Text)
-	word, _, _ := strings.Cut(strings.TrimPrefix(line, "/"), " ")
 	for _, own := range ownCommands {
 		if own.words[strings.ToLower(line)] && own.take(s, line) {
 			return
 		}
 	}
-	// (/rename keeps its place behind a command that waits: by then /clear
-	// or /resume may have opened another session, the one it was typed for.)
-	word = strings.ToLower(word)
-	if s.busy && (!atOnce[word] || word == "rename" && len(s.cmdq) > 0) {
+	if s.waitsForTurn(line, len(s.cmdq) > 0) {
 		if s.clearCommand(line) {
 			s.clearNow(line)
 			return
@@ -705,6 +701,16 @@ func (s *session) command(d editor.Draft) {
 		return
 	}
 	s.run(line)
+}
+
+// waitsForTurn reports whether a slash command waits for the end of the turn
+// that runs: every one does but those that act at once. behind says another
+// waits before it: /rename keeps its place then, since /clear or /resume may
+// have opened another session by the time it runs, the one it was typed for.
+func (s *session) waitsForTurn(line string, behind bool) bool {
+	word, _, _ := strings.Cut(strings.TrimPrefix(line, "/"), " ")
+	word = strings.ToLower(word)
+	return s.busy && (!atOnce[word] || word == "rename" && behind)
 }
 
 // shownCommand is a slash command's line as the interface shows it and
@@ -1000,16 +1006,22 @@ func (s *session) ran(line string, res app.CommandResult, err error) {
 	s.nextCommand()
 }
 
-// nextCommand runs the next slash command that waited for the session to
-// go idle.
+// nextCommand runs the next slash command that waited for the session to go
+// idle, or for the command before it to be done. While a turn runs that is
+// the first that acts at once: it does not wait for the turn as well.
 func (s *session) nextCommand() {
-	if s.busy || s.cmdRun != "" || len(s.cmdq) == 0 || s.done {
+	if s.cmdRun != "" || s.done {
 		return
 	}
-	line := s.cmdq[0]
-	s.cmdq = s.cmdq[1:]
-	s.queued()
-	s.run(line)
+	for i, line := range s.cmdq {
+		if s.waitsForTurn(line, i > 0) {
+			continue
+		}
+		s.cmdq = slices.Delete(s.cmdq, i, i+1)
+		s.queued()
+		s.run(line)
+		return
+	}
 }
 
 // interrupt stops the turn that is running, all of it and at once, and a

@@ -220,7 +220,9 @@
 // into the box for editing, and Enter sends it again as one prompt. A
 // slash command typed during a turn waits for the session to go idle,
 // unless it is one of the few that act at once (/status, /model,
-// /permissions, /think and the like). A prompt that comes back (a hook
+// /permissions, /think and the like). Commands run one at a time: one of
+// those typed while another runs (/btw waits for the model) is next when
+// that is done, also while the turn runs. A prompt that comes back (a hook
 // refused it, the session was stopped while it was being checked) is put
 // in the box again, in front of anything typed since, with the reason in
 // the scrollback.

@@ -37,8 +37,8 @@ func TestCommandShownWhenItStarts(t *testing.T) {
 }
 
 // A side question that waits (/btw, /recap: minutes on a local model) is
-// let go by Esc alone, and the turn goes on; and /exit does not wait
-// behind it (the side-request review of 2026-11-19).
+// let go by Esc alone, and the turn goes on; and /exit waits neither
+// behind it nor for the turn (the side-request review of 2026-11-19).
 func TestSideQuestionLetGo(t *testing.T) {
 	var lines []string
 	g := newRig(t, 100, 24, text.NoColor, func(c *controls) {
@@ -54,6 +54,7 @@ func TestSideQuestionLetGo(t *testing.T) {
 			return app.CommandResult{Handled: true, Name: strings.TrimPrefix(line, "/"), Quit: line == "/exit"}, nil
 		}
 	})
+	g.keys(`"first" <Enter>`).start()
 	// (The commands are held until released, as they run away from the
 	// loop.)
 	g.hold = true

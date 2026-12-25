@@ -811,6 +811,33 @@ func TestRenameWhileTheModelWritesWithTheProgram(t *testing.T) {
 	}
 }
 
+// A command that acts at once, typed while a side question waits for its
+// answer, with the real program, runs when that has come, while the turn runs
+// on: here a command of the model's that does not end. (It waited in the queue
+// for the turn's end.)
+func TestAtOnceBehindASideQuestionWithTheProgram(t *testing.T) {
+	side := make(chan struct{})
+	w := apptest.NewWorld(t,
+		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Bash", Args: `{"command":"tail -f /dev/null"}`}}},
+		apptest.Reply{Text: "The side question's answer.", Hold: side},
+	)
+	w.Allow("Bash(tail *)")
+	p := runProgram(t, w)
+	p.has("manual mode", "idle")
+	p.keys(`"wait a while" <Enter>`)
+	p.has("running tail -f /dev/null")
+	p.keys(`"/btw what is it doing?" <Enter> "/rename ship it" <Enter>`)
+	p.has("queued: /rename ship it")
+	close(side)
+	p.has("The side question's answer.", `The session is named "ship it".`)
+	p.keys(`<Esc>`)
+	p.has("stopped by you")
+	p.keys(`<Ctrl+D> <Ctrl+D>`)
+	if code := p.end(); code != 0 {
+		t.Fatalf("exit code %d\nstderr:\n%s", code, p.errs.String())
+	}
+}
+
 // Sent at once while a command runs: the command moves to the background,
 // where it goes on, and the model reads the queued prompt in the same
 // turn, which is not stopped.

@@ -441,9 +441,13 @@ func (s *session) personQueue() []string {
 // row each, on at most most rows.
 func (s *session) queueLines(width, most int) []string {
 	waiting := s.personQueue()
-	for _, line := range s.cmdq {
+	for i, line := range s.cmdq {
 		shown, _ := shownCommand(line)
-		waiting = append(waiting, shown+"  (runs when the turn ends)")
+		what := "the turn"
+		if s.cmdRun != "" && !s.waitsForTurn(line, i > 0) {
+			what, _, _ = strings.Cut(s.cmdRun, " ")
+		}
+		waiting = append(waiting, shown+"  (runs when "+what+" ends)")
 	}
 	if len(waiting) == 0 || most < 1 {
 		return nil
