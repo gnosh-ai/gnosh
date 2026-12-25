@@ -441,7 +441,8 @@ func loadKey(stateDir string, random io.Reader) ([]byte, error) {
 		return nil, fmt.Errorf("no key could be drawn to seal delivered files with: %w", err)
 	}
 	// The file is made only if it is not there: of two sessions that start
-	// at once, one writes the key and the other reads it.
+	// at once, one writes the key and the other reads it. It is flushed to
+	// disk, as it is written this once and a cut one holds no key.
 	f, err := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if errors.Is(err, os.ErrExist) {
 		return awaitKey(read)
@@ -450,6 +451,9 @@ func loadKey(stateDir string, random io.Reader) ([]byte, error) {
 		return nil, fmt.Errorf("the key that seals delivered files could not be kept in %s: %w", file, err)
 	}
 	_, werr := f.WriteString(hex.EncodeToString(key) + "\n")
+	if werr == nil {
+		werr = f.Sync()
+	}
 	if cerr := f.Close(); werr == nil {
 		werr = cerr
 	}
