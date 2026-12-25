@@ -42,26 +42,40 @@ on disk. It is written in Go, from scratch (see PROVENANCE.md).
 | `internal/agent` | The loop: send, stream, ask the gate, run tools, feed results back, repeat. It imports only `internal/core`; the model, the tools, the log, the gate, the moments and the turn-end drivers are ports. |
 | `internal/transcript` | Sessions as append-only JSONL files, and the view the model is sent: rewinds, summaries, the frame rule, the slide, asides, repair. `CONFORMANCE.md` ties it to `spec/gnosh/frames.md`. |
 | `internal/permission` | The decision engine: modes, rules, its own reader of shell command lines, path rules, the read-only command table, protected paths. |
+| `internal/netpath` | The paths that reach off the machine the moment anything so much as looks at them (`/dev/tcp`, `/net`), so that no check takes looking at one for reading. |
+| `internal/sandbox` | A shell command inside the operating system's own sandbox, as Claude Code's Bash sandbox has it: bubblewrap on Linux, Seatbelt on macOS. Which commands run in it, and what they may then do without asking, is the caller's. |
 | `internal/hooks` | Hook events and their protocol, strict configuration, failing closed. |
 | `internal/config`, `internal/trust` | `gnosh.json` (JSON with comments: Claude Code's `permissions`, `hooks` and `env`, and gnosh's own `providers`, `models`, `hosts` and `options` beside them), the state file, `doctor`; the folder-trust record and what an untrusted folder may still do. |
 | `internal/cli` | The argument parser and the table of commands and flags. |
 | `internal/instructions` | The instruction files a project and a person keep for the model. |
 | `internal/prompt` | Every word gnosh says to a model, one text per file, and the defusing of control tokens. |
-| `internal/tools/fstools` | Read, Write, Edit, Glob, Grep, and the gitignore matching they share. |
+| `internal/tools/fstools` | Read, Write, Edit, Glob, Grep, and the gitignore matching (`internal/tools/fstools/ignore`) and wildcards (`internal/tools/fstools/wild`) they share. |
 | `internal/tools/shelltool` | Bash, background commands, stopping them, and the one road to a declared host: commands there, and copying a file back. |
-| `internal/text` | Text for terminals: grapheme clusters, display width, ANSI-aware wrapping and truncation, styles, colour profiles, gradients. Pure functions. |
+| `internal/tools/webtool` | A web page fetched for the WebFetch tool and turned into text a model can read. It fetches from the open web only, never from this machine or a private network. |
+| `internal/mcp` | A client of MCP servers, outside programs that offer tools: JSON-RPC with a server it starts, over its standard input and output, or with one at a URL, over HTTP. |
+| `internal/lsp` | A client of language servers, for Claude Code's LSP tool and the diagnostics it reports after each edit. It never asks a server to change a file. |
+| `internal/text` | Text for terminals: grapheme clusters, display width, ANSI-aware wrapping and truncation, styles, colour profiles, gradients. Pure functions. `internal/text/gen` writes its tables. |
 | `internal/term` | The terminal itself: raw mode, key decoding, resize, capabilities, the live-region renderer. `internal/term/vtest` is a screen emulator for tests. |
 | `internal/markdown` | Streaming Markdown to styled lines, with a rule for which lines are final. |
 | `internal/diff` | Line and word differences, the unified format, a terminal rendering. |
-| `internal/ui`, `internal/ui/editor`, `internal/ui/menu` | The interactive session: committed scrollback above, a small live region below; the prompt box; the questions put to a person. |
-| `internal/app` | The program: startup and shutdown, the session, the adapters that attach the loop's ports to the packages above, print mode, the plain session, sub-agents, the feature seam. |
+| `internal/ui`, `internal/ui/editor`, `internal/ui/menu` | The interactive session: committed scrollback above, a small live region below; the prompt box; the questions put to a person. `internal/ui/editor/keyscript` turns a line of text into the keys it names, for tests. |
+| `internal/app` | The program: startup and shutdown, the session, the adapters that attach the loop's ports to the packages above, print mode, the plain session, sub-agents, the feature seam. `internal/app/apptest` is what the tests of the program are run against: a scripted model server and a home of its own. |
+| `internal/app/agentdef` | The definitions of sub-agents: what kinds the Agent tool can start, and what each starts with. A definition is a Markdown file in the form Claude Code uses. |
+| `internal/app/skill` | Skills: instructions a person keeps on disk for a kind of task, which they run by typing `/name` and a model runs with the Skill tool. The file format, the folders and the fields are Claude Code's. |
 | `internal/memjoin` | A feature: the GnoVM machines, `mem` and frames joined to the program, as `spec/gnosh/integration-contract.md` lists it. |
 | `internal/pushlook` | The look at what a `git push` of the model's sends, as git makes it: a `git` that goes first on its command's PATH, the hooks that one gives a push, and gnosh as they start it. |
 | `internal/deliver` | A feature: deliverables. The `Deliver` tool by which the model names the thing a person asked for, the list of them (built from the session's file), and the small server that hands a delivered file over as an address, on this machine only. |
 | `internal/inbox` | A feature: messages between a person's machines. `gnosh inbox`: the inbox in gnosh's data folder, a message taken in by the forced command of a sender's key line (no port of its own), sent with ssh and a key of its own, the line that lets a key in, two machines paired over the person's own ssh (`gnosh inbox pair`); and in a session, a message told to the model before its next reply as another machine's words, never a turn of its own. |
-| `internal/gnovm`, `internal/gnovm/tools`, `internal/gnochain`, `internal/swarm`, `gno/` | Carried from the earlier gnosh (see `CARRIED.md`): the GnoVM machines, `mem`, the four tools a model calls, the chain client, the swarm demo, the shared realm. |
+| `internal/improve` | A feature: gnosh's work on itself, `gnosh improve`. While the person is away, the machine's own model looks in its sessions for one fault of gnosh's and writes the fix, which is opened as a pull request (`internal/improve/ghapi`, a small client of GitHub's API) once nothing of the sessions shows in it (`internal/improve/privacy`) and the tests pass; a machine set to merge audits such pull requests and merges them. |
+| `internal/gnovm`, `internal/gnovm/tools`, `internal/gnochain`, `internal/swarm/cmd/swarmdemo`, `gno/` | Carried from the earlier gnosh (see `CARRIED.md`): the GnoVM machines, `mem`, the four tools a model calls, the chain client, the swarm demo, the shared realm. `internal/gnovm/internal/syncstdlibs` copies gno's standard library in. |
+| `internal/gnodocs` | Two of the Gno project's own guides, how realms call one another and what a realm's author checks, for the model to audit new Gno code against. |
 | `internal/relay`, `internal/clipboard`, `internal/picture` | `gnosh ssh`, which runs on the person's own machine: the far side's copies put on its clipboard, the picture on that clipboard sent back when gnosh there asks for it, and the pictures gnosh there sends opened with its own program. `internal/picture` is what both ends share: the form pictures travel in, what counts as one, and the viewer. |
 | `internal/filelock`, `internal/buildinfo` | Small helpers the carried code needs, written fresh. |
+| `internal/shellquote` | Text written so that a POSIX shell reads it as one word: for a command line gnosh shows a person to copy, and for the command it hands ssh for another machine. |
+| `internal/execpath` | The program a command names, found as it will be started: on the PATH of the environment it is given, and not on gnosh's own. |
+| `internal/envscrub` | The credentials taken out of the environment of the programs gnosh starts, as Claude Code's `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` does when it is 1. |
+| `internal/cron` | The five-field schedules of cron(8), and when one next comes due: what gnosh's scheduled prompts (CronCreate, `/loop` with an interval) run on. |
+| `internal/jsonschema` | JSON values checked against a JSON Schema, for `--json-schema`: a run's structured output must conform to the schema the person gave. |
 | `internal/update` | gnosh's releases: reading what a release says of itself, telling whether it is newer than a build, fetching the program for a machine and holding it against the release's SHA-256, and the swap by rename. It asks nobody: `internal/app` (update.go) decides when to look and puts the question. `tools/release/` makes a release. |
 
 ## Rules for every package
