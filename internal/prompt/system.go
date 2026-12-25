@@ -20,7 +20,7 @@ const (
 type MemoryForm int
 
 const (
-	// MemoryLean is the text "memory", and the default. It is under 1,500
+	// MemoryLean is the text "memory", and the default. It is about 1,650
 	// tokens, and leaves to mem's own receipts and refusals, and to the
 	// frame line, what they say at the moment it matters.
 	MemoryLean MemoryForm = iota

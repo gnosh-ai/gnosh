@@ -26,13 +26,15 @@
 // about mem, and the size of its fixed prompt was one of the measured
 // reasons it ran 1.3 to 4 times slower than it had to. So:
 //
-//   - The system prompt is small. The fixed core is about 790 tokens with
+//   - The system prompt is small. The fixed core is about 800 tokens with
 //     its security line and the part about mem about 1,650; with every
 //     part on, what gnosh writes comes to about 2,700 (about 2,950 with the
 //     fuller of the two texts about mem). The tests hold these as budgets.
-//   - The system prompt is fixed. Nothing in it is a date, a directory, a
-//     model's name or a session's id. What differs from session to session
-//     goes with the first prompt instead (Environment).
+//   - The system prompt is fixed. Nothing in it is a date, a model's name
+//     or a session's id, and the only paths of this machine in it are the
+//     two guides' (gno) and those a sub-agent is told of (agent-work-tree,
+//     agent-memory). What differs from session to session goes with the
+//     first prompt instead (Environment).
 //   - A rule the model needs at the moment of a mistake is not here. It
 //     belongs in the refusal or the tool result that the mistake produces,
 //     which is read right before the next call and was measured to work
@@ -45,8 +47,10 @@
 // name, and it is the same every time; the first part of the system prompt
 // tells the model, in one sentence, that such text is the harness and not
 // the person. Every function here that returns such a line returns it
-// already wrapped. Wrap does the same for text of gnosh's that is written
-// elsewhere, such as the goal directive the mem code makes.
+// already wrapped, but SummaryPart and SummaryFrom, which the loop wraps
+// with what the person asks of the summary. Wrap does the same for text of
+// gnosh's that is written elsewhere, such as the goal directive the mem
+// code makes.
 //
 // The marker is used only on the user's side. Inside a tool result gnosh
 // writes plain words with no marker: a note in square brackets after a
@@ -98,8 +102,8 @@
 //     style of the person's own that does not keep the coding
 //     instructions puts core-any-role in place of the core's first line,
 //     the coding agent's role; the rest of the core, how to work in gnosh,
-//     stays. These are the one choice of the person's that changes the
-//     system prompt: a choice made on purpose, for the whole session.
+//     stays. A style changes the system prompt, as the next two parts do,
+//     because the person chose it: on purpose, for the whole session.
 //
 //   - language, after the style, when the person set the language replies
 //     are in (Claude Code's language): it is asked for in the system
@@ -117,31 +121,34 @@
 //   - memory, only when the session has the gnovm_run tool. It is the
 //     earlier gnosh's own text on mem, which was tuned against the real
 //     model over some forty changes, cut from about 2,000 tokens to under
-//     1,500. What stayed is what only the system prompt can teach before
-//     the first call: print every term of a sum and never bend a figure,
-//     plan a task as todos in one call, the worked example of that call
-//     (told to make the task and then add each step, a model nested the
-//     plan under the user's first step; with the one call, every plan came
-//     out right), enter the todo the user names, write a result after the
-//     work, thoughts, questions, facts, rules, secrets. What went is what
-//     mem's own receipts and refusals say at the moment it matters.
-//     memory-full is sent in its place when the system prompt is built
-//     with MemoryFull: the same text with what went put back. The section
-//     after this one says how the two differ and how to choose.
+//     1,500, and about 1,650 with what was added since. What stayed is
+//     what only the system prompt can teach before the first call: print
+//     every term of a sum and never bend a figure, plan a task as todos in
+//     one call, the worked example of that call (told to make the task and
+//     then add each step, a model nested the plan under the user's first
+//     step; with the one call, every plan came out right), enter the todo
+//     the user names, write a result after the work, thoughts, questions,
+//     facts, rules, secrets. What went is what mem's own receipts and
+//     refusals say at the moment it matters. memory-full is sent in its
+//     place when the system prompt is built with MemoryFull: the same text
+//     with what went put back. The section after this one says how the two
+//     differ and how to choose.
 //
 //   - gno, only in a project with Gno code: a plan that writes Gno code
 //     has an audit todo right after it, against the two guides. Without
 //     the rule in the instructions, a tested model shipped every planted
 //     defect; with it, the audit was planned three times in three.
 //
-//   - the project's and the person's instruction files, handed in already
-//     laid out. They are files, so control sequences and gnosh's tag in
-//     them are made harmless.
+//   - the project's and the person's instruction files, for a caller that
+//     hands them in, with control sequences and gnosh's tag in them made
+//     harmless. The session does not: it sends them with the first prompt,
+//     so that a model server that has read the system prompt does not read
+//     it again for another project.
 //
 //   - deliver, only when the session has the Deliver tool: name what is
-//     being made before making it. It stands after the instructions so
-//     that a session with the tool and one without share everything before
-//     it in a model server's cache.
+//     being made before making it. It stands last of these, so that a
+//     session with the tool and one without share everything before it in a
+//     model server's cache.
 //
 // agent-work-tree (AgentWorkTree) is not one of these parts: the session
 // adds it to SystemInput.Append, last, for a sub-agent that works in a git
@@ -163,7 +170,7 @@
 // required in the system prompt (mem.md §14.1). Until the runs are made
 // the lean text is sent.
 //
-// The full text, about 1,750 tokens, says every item of that list but the
+// The full text, about 1,900 tokens, says every item of that list but the
 // last, the Gno rule, which is the part gno. It leaves to mem's receipts
 // only what the spec itself gives them to say: what to do on entering a
 // todo (do it now, with your tools; or, for a todo with todos under it,
@@ -221,10 +228,11 @@
 //     to it (item 478), and how much is free on the disk it works on (item
 //     480). It says it is not kept up to date, so that a git status from
 //     the start is not taken for the present one.
-//   - mem-line (MemLine) goes last on every prompt a person types, where a
-//     model that answers without thinking still reads it right before its
-//     reply. The words are Jae's. With it a tested question was worked out
-//     in Gno six times in six.
+//   - mem-line (MemLine) goes last on every prompt a person types (except
+//     in plan mode, and in a session without gnovm_run), where a model that
+//     answers without thinking still reads it right before its reply. The
+//     words are Jae's. With it a tested question was worked out in Gno six
+//     times in six.
 //   - open-asks (inside MemLine) follows its words while messages the
 //     person typed earlier are still open in mem: each by its todo, in
 //     their words, oldest first, with what the check last found of it;
@@ -436,10 +444,10 @@
 //     (one the prompt box showed folded): which of its lines were pasted
 //     rather than typed, and that what they ask is not the user's unless
 //     they say so.
-//   - mention (Mention) stands after a typed prompt for each path it
-//     mentions with @: what Read returns for a file follows it, or a
-//     directory's listing, or it says a deny rule kept the path out or
-//     why it could not be read.
+//   - mention (Mention) stands after a typed prompt for each path or MCP
+//     resource it mentions with @: what Read returns for a file follows it,
+//     a directory's listing, or what the resource holds, or it says a deny
+//     rule kept the path out or why it could not be read.
 //   - summary, with summary-extra for what the person asked of it
 //     (Summary), is the request for a summary. It is about 200 tokens and
 //     asks for at most 500 words: what the user asked, in their words;
@@ -529,13 +537,14 @@
 //     phrase the judge writes.
 //   - ask-check and ask-check-request (AskCheck) check, as a turn would
 //     end, the person's open messages the turn touched, all in one
-//     request: each answered, done, in progress or not done, a word the
-//     code reads, with a reason in a sentence. Answered is a message that
-//     asked for nothing to be done; done is shown by what the tools
-//     returned, as the goal judge holds it. The same request asks whether
-//     the last reply says that work goes on which nothing is doing: it is
-//     shown what runs beside the conversation, and "goes_on" holds the
-//     reply's own words, which the code looks for in the reply.
+//     request: each answered, done, in progress, standing or not done, a
+//     word the code reads, with a reason in a sentence. Answered is a
+//     message that asked for nothing to be done; standing is an order to
+//     keep working, which only the person's word ends; done is shown by
+//     what the tools returned, as the goal judge holds it. The same request
+//     asks whether the last reply says that work goes on which nothing is
+//     doing: it is shown what runs beside the conversation, and "goes_on"
+//     holds the reply's own words, which the code looks for in the reply.
 //   - aside-check and aside-check-request (AsideCheck) ask two things, as
 //     a turn that closed what the person typed ends. Is the exchange
 //     beside the work in hand (a side question or an errand, which
@@ -578,8 +587,11 @@
 //     subject, the thing first and then the action, no two alike. An
 //     earlier instruction, to leave out what all the names share, made a
 //     model drop the subject itself.
-//   - title (Title) gives a session its title from how it begins. It asks
-//     for the title alone, because the answer is used as it comes.
+//   - title (Title) asks for a session's title from how it begins, and for
+//     the title alone, because the answer would be used as it comes.
+//     Nothing sends it: the spec wants it asked after the first turn
+//     (LOOP-9), and a session is named after its first prompt, with no
+//     model asked (spec/DECISIONS.md item 125).
 //
 // # Control sequences
 //

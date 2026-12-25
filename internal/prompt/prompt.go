@@ -378,7 +378,7 @@ func specs() []spec {
 			may:  []string{"no_mem", "no_conversation"},
 			when: "What that request shows the judge."},
 		{name: textAskCheck, kind: KindSide,
-			when: "The instructions of the request that checks, as a turn would end, the person's open messages the turn touched: answered, done, in progress or not done; and whether the last reply says that work goes on which nothing is doing."},
+			when: "The instructions of the request that checks, as a turn would end, the person's open messages the turn touched: answered, done, in progress, standing or not done; and whether the last reply says that work goes on which nothing is doing."},
 		{name: textAskRequest, kind: KindSide, may: []string{"asks", "no_asks", "beside", "no_beside", "conversation", "no_conversation"},
 			when: "What that request shows: each message with what mem says of it, what runs beside the conversation, and the end of the conversation."},
 		{name: textAsideCheck, kind: KindSide,
@@ -405,7 +405,7 @@ func specs() []spec {
 		{name: textAskLabelRequest, kind: KindSide, need: []string{"words"}, may: []string{"open", "asked", "before"},
 			when: "What that request shows: the message, after what is open, or was asked before it, and the end of the reply it answered."},
 		{name: textTitle, kind: KindSide,
-			when: "The instructions of the request that gives a session its title, after its first turn."},
+			when: "Not sent: a session is named after its first prompt. The instructions of a request that would give it a title, after its first turn."},
 	}, guideSpecs()...)
 }
 
