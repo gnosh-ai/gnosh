@@ -302,11 +302,19 @@ func (ld *loader) userName(uid int) string {
 
 // ownedByFolderOwner checks that a project's config file belongs to
 // whoever owns the folder it is in. A file someone else wrote there (with
-// sudo, say) is not used, and that is said out loud, with the fix.
+// sudo, say) is not used, and that is said out loud, with the fix. Nor is
+// one when only one of the two owners can be told, as when the file was
+// taken away once it was read. (Neither can on a system whose files have
+// no owner gnosh reads, nor of a file about to be written in a folder that
+// is not there yet: CheckWrite.)
 func (ld *loader) ownedByFolderOwner(path string) bool {
 	fileUID, ok1 := ld.in.FS.Owner(path)
 	dirUID, ok2 := ld.in.FS.Owner(filepath.Dir(path))
-	if !ok1 || !ok2 || fileUID == dirUID {
+	if ok1 != ok2 {
+		ld.probs.errorf(path, 0, "gnosh could not tell who owns this file, or who owns the folder it is in (was it moved or removed just now?). gnosh does not take a project's settings from a file someone else owns, so nothing in it is in force, including anything it switches off. Start gnosh again.")
+		return false
+	}
+	if !ok1 || fileUID == dirUID {
 		return true
 	}
 	ld.probs.errorf(path, 0, "this file belongs to %s, and the folder it is in belongs to %s. gnosh does not take a project's settings from a file someone else owns, so nothing in it is in force, including anything it switches off. If it is yours (written with sudo, say), give it back with: chown %d %s — or remove it.",

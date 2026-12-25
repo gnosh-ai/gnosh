@@ -16,8 +16,9 @@ const (
 )
 
 // mine reports whether the file belongs to the account this process runs
-// as.
+// as. One whose owner cannot be told does not: the inbox's key and its
+// folders are used on this word.
 func mine(info os.FileInfo) bool {
 	s, ok := info.Sys().(*syscall.Stat_t)
-	return !ok || int(s.Uid) == os.Getuid()
+	return ok && int(s.Uid) == os.Getuid()
 }

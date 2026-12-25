@@ -1660,6 +1660,39 @@ func TestProjectFileOwnedBySomeoneElse(t *testing.T) {
 	mustLoad(t, inputs(fsys))
 }
 
+// ownerlessFS is a memFS that cannot tell who owns some of its files, or
+// any of them when it names none.
+type ownerlessFS struct {
+	*memFS
+	names []string
+}
+
+func (o ownerlessFS) Owner(name string) (int, bool) {
+	if len(o.names) == 0 || slices.Contains(o.names, name) {
+		return 0, false
+	}
+	return o.memFS.Owner(name)
+}
+
+// A project's settings file whose owner cannot be told, where its folder's
+// can (it was taken away between being read and being asked about), is not
+// taken for the folder's owner's: it stops startup as a stranger's does. On
+// a system where no file has an owner gnosh can read, it is used.
+func TestProjectFileWhoseOwnerCannotBeTold(t *testing.T) {
+	for _, path := range []string{projJSON, localJSON} {
+		fsys := newFS().put(path, `{"permissions": {"deny": ["Bash"]}}`)
+		in := inputs(fsys)
+		in.FS = ownerlessFS{fsys, []string{path}}
+		cfg, problems := load(t, in)
+		if cfg != nil {
+			t.Fatalf("%s, whose owner cannot be told, is in force", path)
+		}
+		wantProblem(t, problems, Error, path, 0, "could not tell who owns this file", "including anything it switches off", "Start gnosh again")
+		in.FS = ownerlessFS{memFS: fsys}
+		mustLoad(t, in)
+	}
+}
+
 // CFG-40 case 14 and CFG-41: one check, used everywhere. A command of
 // gnosh's own that is about to write a settings file asks first, and is
 // told exactly what Load would say.
@@ -1935,6 +1968,13 @@ func TestLoadFromTheRealFileSystem(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(path); string(data) != files[path] {
 		t.Errorf("CheckWrite changed the file on disk")
+	}
+	// A project's first saved approval is checked before there is a data
+	// folder to own it.
+	first := in
+	first.Cwd, first.ProjectRoot = home, home
+	if _, err := CheckWrite(first, filepath.Join(home, ".gnosh", "settings.local.json"), []byte(`{"permissions": {"allow": ["Bash(go test *)"]}}`)); err != nil {
+		t.Errorf("a first approval: %v", err)
 	}
 	if err := WriteFileAtomic(path, []byte(websiteFile), 0o600); err != nil {
 		t.Fatal(err)

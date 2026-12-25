@@ -8,10 +8,11 @@ import (
 )
 
 // strangerOwns reports whether a file belongs to an account other than
-// this process's and root's.
+// this process's and root's. One whose owner cannot be told counts as a
+// stranger's: it is not served.
 func strangerOwns(st os.FileInfo) bool {
 	s, ok := st.Sys().(*syscall.Stat_t)
-	return ok && s.Uid != 0 && int(s.Uid) != os.Getuid()
+	return !ok || s.Uid != 0 && int(s.Uid) != os.Getuid()
 }
 
 // mayRead asks the system whether this process may read the file at path,
