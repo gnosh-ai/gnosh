@@ -14,17 +14,31 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
 
-// The cut a prompt made is found past gnosh's notes to itself and to the
-// person, and past a name given to the session meanwhile, where they stand
-// between it and the prompt's own entries. At a reply the look back stops.
+// The cut a prompt made is found past all that may be written between it and
+// the prompt's own entries: gnosh's notes to itself and to the person, a slide
+// made for the prompt with the line that tells the model of it, a name given
+// to the session meanwhile, a todo moved, another prompt put in line or taken
+// back. At anything of the conversation, or the end of a turn, the look back
+// stops.
 func TestAsideCutBeforeAPrompt(t *testing.T) {
+	line := func(source string) transcript.Entry {
+		return new(sessionLog).encode(agent.Entry{Kind: agent.EntryNote, Source: source})[0]
+	}
 	for name, c := range map[string]struct {
 		between []transcript.Entry
 		found   bool
 	}{
-		"nothing":          {nil, true},
-		"notes and a name": {[]transcript.Entry{{Type: transcript.TypeMeta}, {Type: transcript.TypeTitle}, {Type: typeNotice}}, true},
-		"a reply":          {[]transcript.Entry{{Type: transcript.TypeAssistant}}, false},
+		"nothing":              {nil, true},
+		"notes and a name":     {[]transcript.Entry{{Type: transcript.TypeMeta}, {Type: transcript.TypeTitle}, {Type: typeNotice}}, true},
+		"a slide and its line": {[]transcript.Entry{{Type: transcript.TypeFrame, Op: transcript.OpSlide}, {Type: typeNotice}, line("room")}, true},
+		"a todo moved":         {[]transcript.Entry{{Type: transcript.TypeFrame, Op: transcript.OpMove}}, true},
+		"a prompt in line":     {[]transcript.Entry{{Type: typeQueued}}, true},
+		"a prompt taken back":  {[]transcript.Entry{{Type: typeQueued}, {Type: typeUnqueued}}, true},
+		"a reply":              {[]transcript.Entry{{Type: transcript.TypeAssistant}}, false},
+		"a !command's output":  {[]transcript.Entry{line("shell")}, false},
+		"a pop":                {[]transcript.Entry{{Type: transcript.TypeFrame, Op: transcript.OpPop}}, false},
+		"a summary":            {[]transcript.Entry{{Type: transcript.TypeSummary}}, false},
+		"a turn's end":         {[]transcript.Entry{{Type: typeTurn}}, false},
 	} {
 		entries := append([]transcript.Entry{{Type: transcript.TypeUser}, {Type: transcript.TypeFrame, Op: transcript.OpAside}}, c.between...)
 		at, want := len(entries), 1

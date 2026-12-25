@@ -1636,7 +1636,8 @@ again before it is changed.
 The cut is part of what the prompt after it did: a conversation taken back
 to before that prompt (`/rewind`) goes back to before the frame entry too,
 so the exchange is whole in the view again, and open, and the line the cut
-left is gone with the entry that held it.
+left is gone with the entry that held it. A slide made to fit that prompt
+stands between the two (section 8.2), and is taken back with the cut.
 
 Before it writes the entry, the harness has the rule itself say what the
 cut would take (as for a pop's receipt), and writes none that would take a

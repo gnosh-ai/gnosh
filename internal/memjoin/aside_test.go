@@ -1015,6 +1015,141 @@ func TestRewindToBeforeTheCutBringsTheSideQuestionBack(t *testing.T) {
 	}
 }
 
+// A slide made to fit the message that cut an exchange stands between the cut
+// and the message, and at the root so does the line that tells the model of
+// it. A conversation taken back to before the message goes back to before all
+// three: the model reads the exchange again, its call with it, and what slid.
+func TestRewindPastASlideBringsTheExchangeBack(t *testing.T) {
+	const (
+		work     = "read the three files"
+		question = "which word does greet.txt hold?"
+		more     = "and how many letters is that?"
+		other    = "now, what is two plus two?"
+	)
+	read := func(name string) map[string]any { return map[string]any{"file_path": name} }
+	w := newWorld(t,
+		reply(call("c1", "Read", read("alpha.txt"))),
+		reply(call("c2", "Read", read("bravo.txt"))),
+		reply(call("c3", "Read", read("charlie.txt"))),
+		says("I read the three files."),
+		reply(call("c4", "Read", read("greet.txt"))),
+		says("It holds the word hello."),
+		says("Four."),
+		says("Five."),
+	)
+	for _, name := range []string{"alpha", "bravo", "charlie"} {
+		w.Write(name+".txt", filler(name, 4000))
+	}
+	w.Write("greet.txt", asideLong("hello"))
+	w.Model.SetWindow(windowWithRoom(startTokens(t, work)))
+	w.script.onSide = func(kind string, r apptest.Request) *apptest.Reply {
+		shown := lastUserOf(r)
+		switch {
+		case kind == sideAside && strings.Contains(shown, question):
+			return &apptest.Reply{Text: needsJSON(needsWords)}
+		case kind == sideNext && strings.Contains(shown, other):
+			return &apptest.Reply{Text: `{"goes_on": false}`}
+		}
+		return nil
+	}
+	_, res := w.attach(func(ctx context.Context, c app.SessionControls, f *front) int {
+		f.say(ctx, c, work)
+		f.say(ctx, c, question)
+		// (Long enough to take the conversation over the point where room is
+		// made.)
+		f.say(ctx, c, other+"\n"+filler("pasted", 12000))
+		points := c.RewindPoints()
+		if _, err := c.Rewind(ctx, points[len(points)-1].ID); err != nil {
+			t.Errorf("the rewind to before %q: %v", other, err)
+			return 1
+		}
+		f.say(ctx, c, more)
+		c.Quit("prompt_input_exit")
+		return 0
+	}, "-y")
+	res.wantCode(t, 0)
+	w.script.done()
+
+	const slid = "left your context to make room"
+	reqs := w.script.requests()
+	cut := wholeOf(reqs[len(reqs)-2])
+	has(t, "the request of the message that cut", cut, slid, other)
+	hasNot(t, "the request of the message that cut", cut, "bravo line 0005", "hello\n")
+	last := wholeOf(reqs[len(reqs)-1])
+	has(t, "the request after the rewind", last, "bravo line 0005", question, "hello\n", "It holds the word hello.", more)
+	hasNot(t, "the request after the rewind", last, slid, "Removed from your context", other)
+}
+
+// A message typed while the one that cut a side question goes out is written
+// down as waiting, between the cut and that one. A conversation taken back to
+// before the first of the two has the question in view again; and the second,
+// which went out after the first and is taken back with it, does not come back
+// as one that was never sent.
+func TestRewindPastAMessageTypedMeanwhileBringsTheSideQuestionBack(t *testing.T) {
+	const second = "and say so in the README"
+	w := newWorld(t, append(asidePlan(),
+		says(asideAnswer),
+		says("Going on with the rename."),
+		says("The README says so."),
+		says(asideMoreSaid),
+	)...)
+	w.script.onSide = asideSides(asideMore)
+	var controls app.SessionControls
+	w.tune = func(o *Options) {
+		o.joined = func(c *app.Contribution, _ *join) {
+			// (Asked for its lines after the join, which has made the cut.)
+			c.PromptLines = append(c.PromptLines, func(_ context.Context, info agent.LineInfo) ([]agent.Part, error) {
+				if info.Prompt.Text != asideBack {
+					return nil, nil
+				}
+				if _, err := controls.Submit(agent.Prompt{Text: second}); err != nil {
+					t.Errorf("the second message could not be sent: %v", err)
+				}
+				for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+					if q := controls.Queued(); len(q) == 1 && !q[0].Checking {
+						return nil, nil
+					} else if time.Now().After(deadline) {
+						t.Errorf("the second message does not stand in line: %+v", q)
+						return nil, nil
+					}
+				}
+			})
+		}
+	}
+	f, res := w.attach(func(ctx context.Context, c app.SessionControls, f *front) int {
+		controls = c
+		f.say(ctx, c, asideWork)
+		f.say(ctx, c, asideQuestion)
+		f.say(ctx, c, asideBack)
+		points := c.RewindPoints()
+		if n := len(points); n != 4 || points[n-2].Text != asideBack || points[n-1].Text != second {
+			t.Errorf("the points to go back to: %+v", points)
+			return 1
+		}
+		if _, err := c.Rewind(ctx, points[2].ID); err != nil {
+			t.Errorf("the rewind to before %q: %v", asideBack, err)
+			return 1
+		}
+		f.say(ctx, c, asideMore)
+		c.Quit("prompt_input_exit")
+		return 0
+	}, "-y")
+	res.wantCode(t, 0)
+	w.script.done()
+
+	reqs := w.script.requests()
+	last := conversation(reqs[len(reqs)-1])
+	has(t, "the request after the rewind", last, asideStand, asideQuestion, asideAnswer, asideMore)
+	hasNot(t, "the request after the rewind", last, asideBack, second)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, ev := range f.events {
+		if r, ok := ev.(*agent.PromptReturnedEvent); ok {
+			t.Errorf("the message %q came back as one that was not sent: %s", r.Prompt.Text, r.Reason)
+		}
+	}
+}
+
 // A prompt of gnosh's own that starts a turn alone while a message of the
 // person's is still being let in does not cut: the message joins that
 // turn or follows it, and may go on with the side question. (Prompts are

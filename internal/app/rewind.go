@@ -106,8 +106,8 @@ func (l *live) rewindGroup() (points []RewindPoint, before, queued map[string]st
 			points = append(points, RewindPoint{ID: entries[i].UUID, Text: text, Time: e.Time})
 			if at, ok := first[e.ID]; ok && at > 0 {
 				// A side question this prompt took out of the model's view
-				// comes back with it: the cut stands right before the
-				// prompt's own entries, and is part of what the prompt did.
+				// comes back with it: the cut stands before the prompt's
+				// own entries, and is part of what the prompt did.
 				at = asideCutBefore(entries, at)
 				if at > 0 {
 					before[entries[i].UUID] = entries[at-1].UUID
@@ -124,24 +124,35 @@ func (l *live) rewindGroup() (points []RewindPoint, before, queued map[string]st
 // asideCutBefore returns where what a prompt wrote begins, given where its
 // own entries begin: at the cut of an exchange that the prompt made, an
 // aside's or an answered exchange's (transcript.OpAside, OpAnswered,
-// spec/gnosh/frames.md section 16.4), when one stands
-// right before them with nothing between but what gnosh noted for itself
-// and told the person, or a name given to the session meanwhile (/rename
-// acts while a turn runs). The cut is written as the prompt goes out, before
-// the prompt's own entries, so a conversation taken back to before the
-// prompt has the exchange whole in the model's view again, and no line
-// of what the cut left behind: that line is the cut entry's own.
+// spec/gnosh/frames.md section 16.4), when one stands before them with
+// nothing of the conversation between. The cut is written as the prompt goes
+// out, before the prompt's own entries. Between the two may stand what gnosh
+// noted for itself and told the person; a slide made to fit the prompt, with
+// the line that tells the model of it; and what the person did meanwhile: a
+// name given to the session (/rename acts while a turn runs), a todo moved
+// (/mem), another prompt put in line or taken back. A conversation taken back
+// to before the prompt has the exchange whole in the model's view again, and
+// no line of what the cut left behind: that line is the cut entry's own.
 func asideCutBefore(entries []transcript.Entry, at int) int {
 	for k := at - 1; k >= 0; k-- {
 		switch e := &entries[k]; {
 		case e.Type == transcript.TypeFrame && (e.Op == transcript.OpAside || e.Op == transcript.OpAnswered):
 			return k
-		case e.Type == transcript.TypeMeta, e.Type == transcript.TypeTitle, e.Type == typeNotice:
+		case e.Type == transcript.TypeFrame && (e.Op == transcript.OpSlide || e.Op == transcript.OpMove), tellsOfSlide(e):
+		case e.Type == transcript.TypeMeta, e.Type == transcript.TypeTitle, e.Type == typeNotice, e.Type == typeQueued, e.Type == typeUnqueued:
 		default:
 			return at
 		}
 	}
 	return at
+}
+
+// tellsOfSlide reports whether an entry is the hidden line that tells the
+// model of a slide, which the loop writes right after the slide
+// (agent.Room.Reminder).
+func tellsOfSlide(e *transcript.Entry) bool {
+	f, ok := loopOf(e)
+	return ok && f.Kind == agent.EntryNote && f.Source == "room"
 }
 
 // rewindPoints is SessionControls.RewindPoints. The session's file is
