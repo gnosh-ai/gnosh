@@ -663,6 +663,20 @@ type Contribution struct {
 	// agent of the session, so it must return at once.
 	Holds func() string
 
+	// HoldMark and HoldsWork are for a hold the person can lift for good
+	// and put back (gnosh inbox trust and untrust): the work begun under it
+	// (hold.go) follows them, where that of a feature with neither is held
+	// to its end. HoldMark, when not nil, returns the mark such work
+	// carries, begun now: a line for each thing that holds the session, or
+	// would with nothing lifted, and "" for none. HoldsWork, when not nil,
+	// says why work with mark, lines of HoldMark's, is held now, or returns
+	// "" once all they name is lifted; a line that is none of the
+	// feature's, as an older gnosh may have left it in the session's file,
+	// holds the work. The first feature that has HoldsWork answers. Both are
+	// asked at calls too, so they must return at once.
+	HoldMark  func() string
+	HoldsWork func(mark string) string
+
 	// Hooks, when not nil, may change the options the hook runner is made
 	// with, before it is made: the path hooks are given as
 	// GNOSH_MEM_STATUS, the guards of the feature's tools. It must leave

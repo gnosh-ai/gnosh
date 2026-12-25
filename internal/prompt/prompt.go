@@ -347,7 +347,7 @@ func specs() []spec {
 		{name: textPlanGnovm, kind: KindResult, need: []string{"tool"},
 			when: "As the answer to a gnovm tool that runs or changes something, called while the session is in plan mode."},
 		{name: textHoldGnovm, kind: KindResult, need: []string{"tool"},
-			when: "As the answer to a gnovm tool that runs or changes something, called while the inbox hold holds the session."},
+			when: "As the answer to a gnovm tool that runs or changes something, called while the inbox hold holds the session, or the work the call is part of."},
 		{name: textReportCaution, kind: KindResult, may: []string{"marked", "bypass"},
 			when: "In front of a sub-agent's report that holds text written like a harness's notes or a conversation's turns, or names a way to turn permission checks off."},
 		{name: textMissingResult, kind: KindResult,

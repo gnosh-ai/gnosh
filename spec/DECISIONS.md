@@ -10589,8 +10589,10 @@ or kept with the reason said (27).
       list is the receiver's, by name, in the inbox's own folder, which the
       model can neither read nor change, and read as each message is told,
       so that taking trust away holds every message told after it, those
-      already waiting too; a name is bound to one key by its line in
-      authorized_keys, and another key for it goes in only with --replace.
+      already waiting too (since item 508 those told already as well, and
+      trust given ends a hold that is on); a name is bound to one key by its
+      line in authorized_keys, and another key for it goes in only with
+      --replace.
       Weighed against: a --trusted mark on the key line, recorded in each
       message by take (trust then lives with the audited line and its
       parsing, and a message taken before trust was taken away would keep
@@ -10773,7 +10775,8 @@ or kept with the reason said (27).
       background commands, Monitors and sub-agents are kept in the
       session's file (a meta entry, as the scheduled prompts are), and
       taken up as the session starts again, before a command's news is let
-      through; the mark of a command that runs no more is dropped.
+      through; the mark of a command that runs no more is dropped (since
+      item 508 only once its news is told).
     - *The wake budget lived in memory.* A restart gave every machine its
       wakes back. The wakes of the last hour are kept in the session's
       folder (inbox-wakes, beside inbox-waiting), so the gap and each
@@ -13320,3 +13323,77 @@ or kept with the reason said (27).
     tmux fail on tmux 3.6b, as they did before this item (a line as wide as
     the screen leaves the line above it).
     Tests: one or more per mend, each seen to fail on the old code.
+
+508. **Trusting a machine ends the hold its messages began, and work begun
+    under a hold says for itself why it is held.** Jae, 24 December 2026, of
+    gnosh 1.26.0 in the chat on a machine at home: "i get a TaskStop modal
+    even though bypasspermissions is on". It was the inbox hold (item 471),
+    made to happen on the released program: a message of a machine he had
+    not trusted was in the chat. Two faults beside it would have kept the
+    cure, `gnosh inbox trust`, from working:
+    - *Trust did not reach a session that runs.* The command says that a
+      session told such a message goes on in its own permission mode, and
+      one that was held went on asking until something was typed there, or
+      gnosh started again. Each call is weighed now by whom the person
+      trusts as it is made, and they are told what that changed as the
+      session next looks at the inbox, every two seconds and before each
+      request. Trust given ends the hold once every machine that keeps it is
+      trusted. Trust taken away holds the session for what that machine said
+      since the person last typed, told while it was trusted or not, as a
+      restart did already: who takes trust away has cause to doubt those
+      words. Each machine holds for itself: a restart, which took up the
+      last of two alone, takes up both, and a prompt typed between their
+      messages ends the first one's.
+    - *Work begun under a hold asked on, for a reason that was not so.* The
+      news of a Monitor begun under the hold makes held turns to the
+      Monitor's end, whatever is typed (the audits of item 471). Their
+      questions said that nothing had been typed since, and nothing lifted
+      them, trust included. They say now that the work may go back to a
+      message, and is held until it ends, and trust lets go of it too: a
+      scheduled prompt, a sub-agent and what a background command wakes
+      (Contribution.HoldsWork). mem's answer to a held call says both.
+
+    So the mark that such work carries (app's hold.go) says who spoke, not
+    whether they hold: each machine whose message was told and not typed
+    after as the work began, trusted or not (Contribution.HoldMark), and the
+    whole mark of the work it was begun by. Two versions before it weighed
+    the trust as the mark was made. An independent look before the push
+    found a way through each, and both were made to happen on the real
+    program, a job stopped unasked. In the first a machine's hold took the
+    place of another's, and trusting that one freed the work of both. In the
+    second what a held Monitor began while its machine was trusted was free
+    for good, the trust taken back or not. A mark that a gnosh before this
+    item left in a session's file may name too few machines, and no trust
+    lifts it: it ends with its work.
+
+    Marks are made under trust too, so a session that a trusted machine
+    drives makes many, and each was written to the session's file with all
+    the others: 392 MB for 3,000 sub-agents. It is written now with none but
+    those of the commands that have news to come: 1.2 MB. A held command that
+    ended while gnosh started again lost its mark; it keeps it. And the mark
+    of a command that is gone leaves the file too, where a later start gave
+    it to a new command that had come to have its id.
+
+    Weighed against: a TaskStop that runs under the hold (it writes and
+    sends nothing, but a message could then end a long run of the person's;
+    that every change asks is Jae's ruling, and his to loosen); letting go
+    of the work as the person types (a prompt scheduled under the hold ran
+    its command once they had typed "thanks"); no trust for held work (the
+    Monitor of a machine he trusts would have asked on for hours); leaving
+    what begins under trust free of a mark (a loop would go on with the
+    words of a machine the person has cause to doubt).
+    What it costs: what a machine said before it was trusted may act too,
+    which is what trusting it says; and an older gnosh that takes up such a
+    session knows the mark of the last sub-agent alone.
+    Not done: a question on the screen as trust is given still waits for its
+    answer, which the next hold's account then counts.
+    Tests: TestTrustEndsTheHold, TestTheInboxHold and
+    TestTheHoldOutlivesARestart (two machines, trust given and taken away),
+    TestTrustLetsGoOfTheWorkBegunUnderTheHold (older marks too),
+    TestWorkIsLetGoWithTheHoldItWasBegunUnder (a Monitor, a TaskStop with
+    permissions skipped, and what is begun under trust),
+    TestWorkCarriesEveryHoldItWasBegunUnder, TestAMarkKeepsEveryHold,
+    TestALoopRunCarriesTheHold, TestTheMarksOfSubAgentsStayInTheFile,
+    TestAMarkOfACommandGoneIsDropped and
+    TestAHeldCommandKeepsItsHoldThroughARestart. Twenty-four guards were
+    taken out one at a time, and each was caught by a test that failed.

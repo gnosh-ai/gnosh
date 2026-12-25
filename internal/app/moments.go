@@ -548,7 +548,7 @@ func (l *live) cwdMoved(ctx context.Context, dir string) {
 func (l *live) afterToolWith(ctx context.Context, done agent.ToolDone, instr *instructions.Set, contribs []joined, env func() *core.ToolEnv) (agent.ToolVerdict, error) {
 	var v agent.ToolVerdict
 	var errs []error
-	// A background command or Monitor a call started under a hold carries
+	// A background command or Monitor a call started with a mark carries
 	// it (hold.go).
 	l.markHeldWork(done)
 	v.Context = append(v.Context, l.lateInstructionsFor(ctx, instr, done)...)
@@ -997,8 +997,8 @@ func (l *live) turnEnded(ctx context.Context, res agent.TurnResult) {
 		}
 	}
 	l.offerRestart()
-	// (A /loop's next run made as a held turn ends carries the hold.)
-	l.loopTurnEnded(l.holdFor(""))
+	// (A /loop's next run made as a marked turn ends carries the mark.)
+	l.loopTurnEnded(l.markFor(""))
 	person := l.personSpoke()
 	l.awayTurnEnded(res)
 	l.updateTurnEnded(person)

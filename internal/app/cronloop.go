@@ -110,7 +110,7 @@ func (l *live) dropWakes() {
 }
 
 // wakeAt puts the self-paced loop's next run on the books, at at, in place
-// of any pending one. held is the hold it was made under, which it carries
+// of any pending one. held is the mark it was made with, which it carries
 // (hold.go), or "".
 func (l *live) wakeAt(at time.Time, text, held string) *cronTask {
 	t := &cronTask{id: newTaskID(), prompt: text, created: l.p.now(), next: at, loop: true, wake: true, held: held}
@@ -151,8 +151,8 @@ func (l *live) hasWake() bool {
 
 // loopTurnEnded follows a self-paced loop as a turn ends: a run that
 // scheduled nothing gets one more, 20 minutes on, and a loop whose
-// fallback run scheduled nothing either is over. held is the hold the turn
-// ended under, which that run carries, or "".
+// fallback run scheduled nothing either is over. held is the mark the turn
+// ended with, which that run carries, or "".
 func (l *live) loopTurnEnded(held string) {
 	self := l.currentLoop()
 	if self == nil {
@@ -255,7 +255,7 @@ type savedTask struct {
 	Recurring bool      `json:"recurring"`
 	Created   time.Time `json:"created"`
 	Loop      bool      `json:"loop,omitempty"`
-	// Held is the hold the task was made under, which it carries (hold.go).
+	// Held is the mark the task was made with, which it carries (hold.go).
 	Held string `json:"held,omitempty"`
 }
 

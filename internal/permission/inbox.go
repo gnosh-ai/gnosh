@@ -17,7 +17,7 @@ var inboxChanges = map[string]string{
 	"drop":  "This takes messages out of this machine's inbox (gnosh inbox drop): its sessions would not be told them.",
 	"clear": "This takes messages out of this machine's inbox (gnosh inbox clear): its sessions would not be told them.",
 	"read":  "This marks the messages of this machine's inbox as told (gnosh inbox read): a session that starts would not be told them.",
-	"trust": "This marks another machine as trusted (gnosh inbox trust): its messages would start no inbox hold, and could act here in the session's own permission mode.",
+	"trust": "This marks another machine as trusted (gnosh inbox trust): its messages, those told already included, would hold no session here, and could act in the session's own permission mode.",
 	// (untrust only takes trust away, and still is the person's to do: a
 	// model that could would be one more way to change what holds it.)
 	"untrust": "This takes another machine's trust away (gnosh inbox untrust): the person's list of the machines whose messages may act here.",

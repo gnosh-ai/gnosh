@@ -766,10 +766,13 @@ and what was refused), and the model is told with your prompt that the
 message is still the other machine's words, not yours. Messages wake a
 session at most once in three minutes, and one machine at most six times
 an hour; what comes meanwhile is told with the next turn. A machine you trust
-(`gnosh inbox trust <name>`; `untrust` takes it back) starts no hold: its
-messages act here in the session's own mode. Trust a machine only if you
-control it fully and want the two to drive each other unattended: a prompt
-injection on that machine can then act here as this session may.
+(`gnosh inbox trust <name>`) holds nothing: its messages, those told already
+too, and the work begun under them act here in the session's own mode.
+`gnosh inbox untrust <name>` takes it back, and both ask you again: the
+session for what the machine said since you last typed, the work to its end.
+Trust a machine only if you control it fully and want the two to drive each
+other unattended: a prompt injection on that machine can then act here as
+this session may.
 
 What your machines say to each other stays on your machines: a session is
 told no message while its model, a fallback model or the small model is

@@ -63,7 +63,7 @@ func (f *feature) session(_ context.Context, s *app.Session) (*app.Contribution,
 	if s.SubAgent || !s.Interactive || s.Dirs.State == "" {
 		return &app.Contribution{}, nil
 	}
-	c := &chat{f: f, s: s, box: f.box(s.Dirs.State), stop: make(chan struct{}), seen: map[string]bool{}, told: map[string]bool{}, found: map[string]time.Time{}, queued: map[string]time.Time{}, wakes: map[string][]time.Time{}, spent: map[string]bool{}}
+	c := &chat{f: f, s: s, box: f.box(s.Dirs.State), stop: make(chan struct{}), seen: map[string]bool{}, told: map[string]bool{}, toldFrom: map[string]time.Time{}, found: map[string]time.Time{}, queued: map[string]time.Time{}, wakes: map[string][]time.Time{}, spent: map[string]bool{}}
 	c.box.Now = s.Now
 	c.since = c.now()
 	c.remember()
@@ -73,6 +73,8 @@ func (f *feature) session(_ context.Context, s *app.Session) (*app.Contribution,
 		AfterStored:   c.afterStored,
 		TurnEnded:     c.turnEnded,
 		Holds:         c.holds,
+		HoldMark:      c.holdMark,
+		HoldsWork:     c.holdsWork,
 		Slash: []app.SlashCommand{{
 			Name:    "inbox",
 			Summary: "The messages your other machines sent to this one's inbox: who sent each, when, and what it says.",
@@ -118,13 +120,13 @@ type chat struct {
 	// line, by its id: such a prompt goes out later, and ends the inbox
 	// hold only when it was typed after the messages that hold it came.
 	found, queued map[string]time.Time
-	// held says the inbox hold is on: a message from heldFrom, a machine
-	// the person does not trust, was told, the newest of them found at
-	// heldLatest, and the person has not typed since. While it holds,
-	// every change of the session's asks the person (Contribution.Holds).
-	held       bool
-	heldFrom   string
-	heldLatest time.Time
+	// toldFrom are the machines whose messages were told and not typed
+	// after yet, trusted or not, with when the newest of each was found.
+	// While one of them is not trusted the inbox hold is on: every change
+	// of the session's asks the person (holding). held are those the
+	// person was last told hold the session (status, weigh).
+	toldFrom map[string]time.Time
+	held     []string
 	// wokeFor is when the newest message a turn was woken for was found,
 	// and lastWake when that was: a message is woken for once, and the
 	// session at most once in wakeGap. wakes are, by machine, when its
@@ -163,9 +165,7 @@ func (c *chat) remember() {
 				if !ok {
 					at = e.Timestamp
 				}
-				if c.held && at.After(c.heldLatest) {
-					c.held = false
-				}
+				c.typedPrompt(at)
 			}
 			// Only the inbox's own notes: a reply of the model's, or any
 			// other entry, that quotes a block's start tells nothing.
@@ -175,12 +175,12 @@ func (c *chat) remember() {
 			for _, m := range toldRule.FindAllStringSubmatch(e.Message.Text(), -1) {
 				c.told[m[1]] = true
 				c.seen[m[1]] = true
-				if _, from, _ := c.box.named(m[1]); from != "" && !c.box.IsTrusted(from) {
-					c.held, c.heldFrom, c.heldLatest = true, from, e.Timestamp
+				if _, from, _ := c.box.named(m[1]); from != "" {
+					c.toldFrom[from] = e.Timestamp
 				}
 			}
 		}
-		if c.held {
+		if c.held = c.holding(); len(c.held) > 0 {
 			c.status()
 		}
 	}
@@ -282,8 +282,10 @@ func (c *chat) close(context.Context) { c.once.Do(func() { close(c.stop) }) }
 // be told before the next request (beforeRequest, or a turn wake starts),
 // and the person is shown a line of it as it is found. A message is seen once it is read, or found to be no
 // message: one that moved or went while it was looked at is looked for
-// again.
+// again. First the person is told what their trust changed of the inbox hold
+// (weigh).
 func (c *chat) look() {
+	c.weigh()
 	all, err := c.box.entries()
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -353,24 +355,12 @@ func (c *chat) promptLines(_ context.Context, info agent.LineInfo) ([]agent.Part
 	if !inLine {
 		typed = c.now()
 	}
-	ended := c.held && typed.After(c.heldLatest)
-	if ended {
-		c.held = false
-		c.status()
-	}
+	ended := c.typedPrompt(typed)
 	c.mu.Unlock()
 	if !ended {
 		return nil, nil
 	}
-	// (The account is the program's, asked with c.mu let go: the program
-	// asks the inbox whether it holds while it holds its own lock.)
-	text := "The inbox hold is over: you typed. Changes run as your permission mode lets them again."
-	if c.s.HoldAccount != nil {
-		if account := c.s.HoldAccount(); account != "" {
-			text += " " + account
-		}
-	}
-	c.notice(agent.LevelInfo, text)
+	c.holdOver("you typed")
 	texts := c.s.Texts
 	if texts == nil {
 		texts = prompt.Builtin()
@@ -649,29 +639,137 @@ func (c *chat) turnEnded(context.Context, agent.TurnResult) {
 func (c *chat) holds() string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if !c.held {
+	from := c.holding()
+	if len(from) == 0 {
 		return ""
 	}
-	return "A message from another machine (" + c.heldFrom + ") is in this conversation. Until a prompt is typed here, every call that may change something asks first, whatever the permission mode (the inbox hold)."
+	return "A message from another machine (" + strings.Join(from, ", ") + ") is in this conversation. Until a prompt is typed here, every call that may change something asks first, whatever the permission mode (the inbox hold)."
 }
 
-// hold starts the inbox hold, or keeps it on: a message from from, found at
-// found, was told, and the person does not trust from. The caller holds
-// c.mu.
+// holding are the machines whose messages hold the session now: told, not
+// typed after, and not trusted. The caller holds c.mu, or is the session's
+// start.
+func (c *chat) holding() []string {
+	return c.untrusted(slices.Collect(maps.Keys(c.toldFrom)))
+}
+
+// untrusted are the machines among names that the person does not trust,
+// sorted.
+func (c *chat) untrusted(names []string) []string {
+	names = slices.DeleteFunc(names, c.box.IsTrusted)
+	slices.Sort(names)
+	return names
+}
+
+// markPrefix begins each line of the inbox hold's marks; the rest is a
+// machine's name.
+const markPrefix = "inbox hold: a message from "
+
+// holdMark is the mark that work begun now carries (Contribution.HoldMark):
+// the machines whose messages were told and not typed after, trusted or not.
+func (c *chat) holdMark() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var lines []string
+	for from := range c.toldFrom {
+		lines = append(lines, markPrefix+from)
+	}
+	slices.Sort(lines)
+	return strings.Join(lines, "\n")
+}
+
+// holdsWork says why work with mark is held now, or "" when the person
+// trusts every machine it names (Contribution.HoldsWork). A line that names
+// none was left by a gnosh before item 508, in words that could leave a
+// machine out: no trust lifts it.
+func (c *chat) holdsWork(mark string) string {
+	var names []string
+	known := true
+	for _, line := range strings.Split(mark, "\n") {
+		name, named := strings.CutPrefix(line, markPrefix)
+		known = known && named
+		names = append(names, name)
+	}
+	by := ""
+	if known {
+		if names = c.untrusted(names); len(names) == 0 {
+			return ""
+		}
+		by = " (" + strings.Join(names, ", ") + ")"
+	}
+	return "This work may go back to a message from another machine" + by + ". Until it ends, every call of it that may change something asks first, whatever is typed meanwhile and whatever the permission mode (the inbox hold)."
+}
+
+// untilYouType is what the person is told of the inbox hold as it begins.
+const untilYouType = "Until you type, every change asks you first, whatever the permission mode; where nobody can answer, it is refused."
+
+// hold notes that a message from from, found at found, was told, and starts
+// the inbox hold, or keeps it on, when the person does not trust from. The
+// caller holds c.mu.
 func (c *chat) hold(from string, found time.Time) {
-	if c.held {
-		if found.After(c.heldLatest) {
-			c.heldLatest = found
-		}
-		if !strings.Contains(", "+c.heldFrom+", ", ", "+from+", ") {
-			c.heldFrom += ", " + from
-			c.status()
-		}
+	if last, on := c.toldFrom[from]; !on || found.After(last) {
+		c.toldFrom[from] = found
+	}
+	if slices.Contains(c.held, from) || c.box.IsTrusted(from) {
 		return
 	}
-	c.held, c.heldFrom, c.heldLatest = true, from, found
-	c.notice(agent.LevelWarning, fmt.Sprintf("Inbox hold: a message from %s came, and the model was told it. Until you type, every change asks you first, whatever the permission mode; where nobody can answer, it is refused. Reading in the session's folders runs as before; a read elsewhere, or of a credential's file, asks too. If %s is a machine of yours that should act here unasked, run gnosh inbox trust %s in a terminal of your own.", from, from, from))
+	if len(c.held) == 0 {
+		c.notice(agent.LevelWarning, fmt.Sprintf("Inbox hold: a message from %s came, and the model was told it. %s Reading in the session's folders runs as before; a read elsewhere, or of a credential's file, asks too. If %s is a machine of yours that should act here unasked, run gnosh inbox trust %s in a terminal of your own.", from, untilYouType, from, from))
+	}
+	c.held = append(slices.Clone(c.held), from)
+	slices.Sort(c.held)
 	c.status()
+}
+
+// weigh tells the person of the inbox hold as their trust changes it
+// (spec/DECISIONS.md item 508): given to the machines that hold the
+// session, it ends the hold, and taken away, it holds the session for what
+// that machine said since they last typed. The calls themselves are weighed
+// as they are made (holding), and a restart finds the same (remember).
+func (c *chat) weigh() {
+	c.mu.Lock()
+	was, now := c.held, c.holding()
+	if slices.Equal(was, now) {
+		c.mu.Unlock()
+		return
+	}
+	c.held = now
+	c.status()
+	c.mu.Unlock()
+	switch {
+	case len(now) == 0:
+		c.holdOver("you trust " + strings.Join(was, " and ") + " now")
+	case len(was) == 0:
+		c.notice(agent.LevelWarning, "Inbox hold: you no longer trust "+strings.Join(now, " and ")+", and the model was told a message from there. "+untilYouType)
+	}
+}
+
+// typedPrompt takes a prompt the person typed at at, which ends the inbox
+// hold for every machine whose messages all came before, and reports
+// whether that ended the hold the person was told of. The caller holds
+// c.mu, or is the session's start.
+func (c *chat) typedPrompt(at time.Time) (ended bool) {
+	maps.DeleteFunc(c.toldFrom, func(_ string, found time.Time) bool { return at.After(found) })
+	left := slices.DeleteFunc(slices.Clone(c.held), func(from string) bool { _, on := c.toldFrom[from]; return !on })
+	if len(left) == len(c.held) {
+		return false
+	}
+	c.held = left
+	c.status()
+	return len(left) == 0
+}
+
+// holdOver tells the person that the inbox hold is over, and why, with
+// what happened under it (Session.HoldAccount). It is called with c.mu let
+// go: the account is the program's to give.
+func (c *chat) holdOver(why string) {
+	text := "The inbox hold is over: " + why + ". Changes run as your permission mode lets them again."
+	if c.s.HoldAccount != nil {
+		if account := c.s.HoldAccount(); account != "" {
+			text += " " + account
+		}
+	}
+	c.notice(agent.LevelInfo, text)
 }
 
 // status puts the inbox hold on the status line, or takes it off. The
@@ -680,8 +778,8 @@ func (c *chat) status() {
 	if c.s.Status == nil {
 		return
 	}
-	if c.held {
-		c.s.Status(partSource, "inbox hold ("+c.heldFrom+"): changes ask until you type")
+	if len(c.held) > 0 {
+		c.s.Status(partSource, "inbox hold ("+strings.Join(c.held, ", ")+"): changes ask until you type")
 	} else {
 		c.s.Status(partSource, "")
 	}
@@ -860,7 +958,7 @@ func (c *chat) afterStored(_ context.Context, e agent.Entry, _ []transcript.Entr
 		// A message of a machine the person does not trust starts the
 		// inbox hold, from when it was found (as the note is stored, now,
 		// for one found before the program started).
-		if _, from, _ := c.box.named(id); from != "" && !c.box.IsTrusted(from) {
+		if _, from, _ := c.box.named(id); from != "" {
 			found, ok := c.found[id]
 			if !ok {
 				found = c.now()

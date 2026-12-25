@@ -495,8 +495,8 @@
 //     same bytes in and out of plan mode, and the call is refused with
 //     what plan mode means for the machines and for mem, and what to do
 //     once the plan is approved. hold-gnovm (HoldRefusal) answers them
-//     the same way while the inbox hold holds the session, in which mem
-//     is treated as in plan mode until the user types.
+//     the same way while the inbox hold holds the session, or the work it
+//     is doing was begun under it, in which mem is treated as in plan mode.
 //   - report-caution (ReportCaution) stands in front of a sub-agent's
 //     report in which ScanReport found text written like a harness's
 //     notes or a conversation's turns, which it marked with a backslash,

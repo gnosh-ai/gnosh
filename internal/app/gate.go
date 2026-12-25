@@ -250,13 +250,22 @@ func (g *gate) Check(ctx context.Context, req agent.GateRequest) (dec agent.Deci
 			l.looked.Delete(call.ID)
 		}
 	}
+	// (A call that runs is marked for what it starts, held now or not:
+	// markFor, markHeldWork. The mark is taken before the hold is weighed,
+	// so that a prompt typed meanwhile cannot leave a held call without.)
+	mark := l.markFor(req.AgentID)
+	defer func() {
+		if err == nil && cannot == nil && dec.Allow {
+			l.keepHeld(&l.hold.calls, call.ID, mark)
+		}
+	}()
 	held, asked := l.holdFor(req.AgentID), false
 	var look permission.Look
 	if held != "" {
 		look = l.engine.Looks(req.AgentID, cwd, call.Name, call, action)
 		defer func() {
 			if err == nil && cannot == nil {
-				l.heldDecision(held, call, action, look, asked, dec)
+				l.heldDecision(call, action, look, asked, dec)
 			}
 		}()
 	}

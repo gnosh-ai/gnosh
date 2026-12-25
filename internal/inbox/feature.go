@@ -673,9 +673,9 @@ func (f *feature) trust(ctx context.Context, c *app.CommandContext, trusted bool
 	case !changed:
 		fmt.Fprintf(c.Stdout, "%s is not trusted: nothing was changed.\n", name)
 	case trusted:
-		fmt.Fprintf(c.Stdout, "Trusted %s: its messages start no inbox hold here, so a session told one goes on in its own permission mode. A prompt injection on %s can then act here as this session may. gnosh inbox untrust %s takes it back.\n", name, name, name)
+		fmt.Fprintf(c.Stdout, "Trusted %s: its messages hold no session here, those told already included, so one told only them goes on in its own permission mode. A prompt injection on %s can then act here as this session may. gnosh inbox untrust %s takes it back.\n", name, name, name)
 	default:
-		fmt.Fprintf(c.Stdout, "%s is no longer trusted: a session told its messages asks you before every change until you type.\n", name)
+		fmt.Fprintf(c.Stdout, "%s is no longer trusted: a session told its messages asks you before every change until you type, and work begun under them to its end.\n", name)
 	}
 	return cli.ExitOK
 }

@@ -612,9 +612,9 @@ func (l *live) newSub(ctx context.Context, parent *agent.Agent, owner *subSessio
 		}
 		s.id = s.ts.ID()
 	}
-	// Started by a call that ran while the session was held, it carries
-	// the hold for its whole life, whatever the person types meanwhile
-	// (hold.go); so does one taken up again by such a call (SendMessage).
+	// Started by a call that ran with a mark, it carries the mark for its
+	// whole life, whatever the person types meanwhile (hold.go); so does
+	// one taken up again by such a call (SendMessage).
 	l.keepHeld(&l.hold.agents, s.id, l.heldCallWhy(callID))
 	if resume == "" {
 		meta := []transcript.Entry{

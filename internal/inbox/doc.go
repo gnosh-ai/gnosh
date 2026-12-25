@@ -190,11 +190,15 @@
 // the messages are still their machines' words and not the person's
 // instruction (prompt.InboxHoldOver). It is kept in the session's file, so
 // a restart (which the model may ask for) does not lift it. A machine the
-// person trusts (trust.go) starts no hold: its messages may act here in
-// the session's own mode. Messages wake an idle session at most once in
-// three minutes, and one machine at most six times an hour (wakeGap,
-// wakesBySender), kept through a restart in the session's folder
-// (inbox-wakes); what comes meanwhile is told with the next turn.
+// person trusts (trust.go) holds nothing: its messages, and the work begun
+// under them, may act here in the session's own mode. The trust is weighed
+// at each call (chat.holding, chat.holdsWork), so that what the person
+// gives or takes back reaches a session that runs, and they are told what
+// it changed as the inbox is next looked at (chat.weigh). Messages wake an
+// idle session at most once in three minutes, and one machine at most six
+// times an hour (wakeGap, wakesBySender), kept through a restart in the
+// session's folder (inbox-wakes); what comes meanwhile is told with the
+// next turn.
 //
 // A session is told no message while a model of its is hosted: its model,
 // a fallback model, or the small model gnosh's side requests read the

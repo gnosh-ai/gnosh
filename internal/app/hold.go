@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/core"
@@ -31,6 +33,11 @@ import (
 //     when it fires or ends, is held from its first request to its end,
 //     whatever the person typed in between: every change it makes asks the
 //     person, and where nobody can answer it is refused.
+//   - A mark names what holds the session, or would if the person took back
+//     what lifts it (Contribution.HoldMark; gnosh inbox trust and untrust).
+//     Whether it holds the work is weighed at each of the work's calls
+//     (HoldsWork), and what the work begins carries the whole mark on
+//     (markFor), so that a hold put back holds that too.
 //   - What ran under a hold, what asked and what was refused, is kept, and
 //     the person is shown it when the hold ends (HoldAccount): the files
 //     read, those among them where a credential is kept, and the calls
@@ -39,13 +46,15 @@ import (
 // holdState is the session's record of the holds past the features' own.
 type holdState struct {
 	mu sync.Mutex
-	// turn is the hold the turn under way carries, as the news of work
-	// begun under one; "" when it carries none.
+	// turn is the mark of the turn under way, as the news of work that
+	// carries one; "" when it carries none. told says the person was told
+	// that this turn is held.
 	turn string
-	// calls are the holds the calls that ran under one were made under, by
-	// call id, until their results are in; agents the holds the sub-agents
-	// begun under one carry, by their ids; work those of the background
-	// commands and Monitors begun under one, by their task ids.
+	told atomic.Bool
+	// calls are the marks of the calls that ran with one, by call id, until
+	// their results are in; agents those of the sub-agents begun with one,
+	// by their ids; work those of the background commands and Monitors
+	// begun with one, by their task ids.
 	calls, agents, work map[string]string
 	// log is what happened under a hold since the person was last told.
 	log []heldCall
@@ -68,11 +77,31 @@ type heldCall struct {
 
 // holdFor says why the calls of the agent who ("" for the session's own)
 // are held to the person's yes now, or "": a feature holds the session, or
-// the call is part of work begun under a hold.
+// the call is part of work whose mark holds it.
 func (l *live) holdFor(who string) string {
 	if why := l.holds(); why != "" {
 		return why
 	}
+	return l.holdsWork(l.workMark(who))
+}
+
+// holdsWork says why work with this mark is held now, or "" when it has
+// none, or the person has lifted all that it names (Contribution.HoldsWork).
+func (l *live) holdsWork(mark string) string {
+	if mark == "" {
+		return ""
+	}
+	for _, c := range l.contribs {
+		if c.c.HoldsWork != nil {
+			return c.c.HoldsWork(mark)
+		}
+	}
+	return mark
+}
+
+// workMark is the mark of the work the calls of the agent who are part of,
+// or "".
+func (l *live) workMark(who string) string {
 	l.hold.mu.Lock()
 	defer l.hold.mu.Unlock()
 	if who == "" {
@@ -81,7 +110,33 @@ func (l *live) holdFor(who string) string {
 	return l.hold.agents[who]
 }
 
-// heldCallWhy returns the hold the call with this id ran under, or "".
+// markFor is the mark of what a call of the agent who begins now: that of
+// the work the call is part of, and the features' own. A feature that gives
+// none has the reason it holds for stand as one, to the work's end.
+func (l *live) markFor(who string) string {
+	mark := l.workMark(who)
+	for _, c := range l.contribs {
+		switch {
+		case c.c.HoldMark != nil:
+			mark = addMark(mark, c.c.HoldMark())
+		case c.c.Holds != nil:
+			mark = addMark(mark, c.c.Holds())
+		}
+	}
+	return mark
+}
+
+// addMark is mark with the lines of more put to it, each once.
+func addMark(mark, more string) string {
+	for _, line := range strings.Split(more, "\n") {
+		if line != "" && !slices.Contains(strings.Split(mark, "\n"), line) {
+			mark = strings.TrimPrefix(mark+"\n"+line, "\n")
+		}
+	}
+	return mark
+}
+
+// heldCallWhy returns the mark of the call with this id, or "".
 func (l *live) heldCallWhy(id string) string {
 	if id == "" {
 		return ""
@@ -91,12 +146,12 @@ func (l *live) heldCallWhy(id string) string {
 	return l.hold.calls[id]
 }
 
-// keepHeld records under m the hold why for key, when there is one. The
-// marks of background work and of sub-agents are kept in the session's
-// file too (keepHoldsLocked): a restart that carries a command over brings
-// its mark with it.
-func (l *live) keepHeld(m *map[string]string, key, why string) {
-	if why == "" || key == "" {
+// keepHeld puts mark, when there is one, to key's own in m. The marks of
+// background work and of sub-agents are kept in the session's file too
+// (keepHoldsLocked): a restart that carries a command over brings its mark
+// with it.
+func (l *live) keepHeld(m *map[string]string, key, mark string) {
+	if mark == "" || key == "" {
 		return
 	}
 	l.hold.mu.Lock()
@@ -104,80 +159,94 @@ func (l *live) keepHeld(m *map[string]string, key, why string) {
 	if *m == nil {
 		*m = map[string]string{}
 	}
-	(*m)[key] = why
-	if m == &l.hold.work || m == &l.hold.agents {
-		l.keepHoldsLocked()
+	(*m)[key] = addMark((*m)[key], mark)
+	switch m {
+	case &l.hold.work:
+		l.keepHoldsLocked("")
+	case &l.hold.agents:
+		l.keepHoldsLocked(key)
 	}
 }
 
 // metaHolds is the key of the meta entries that hold the marks of the
 // background work and the sub-agents begun under a hold, as JSON
-// (savedHolds); the last one is in force.
+// (savedHolds).
 const metaHolds = "holds"
 
-// savedHolds is what the session's file keeps of the holds.
+// savedHolds is what one such entry keeps: the marks of the background
+// commands with news to come, where the last entry is in force, and that of
+// one sub-agent, where its own last is. (Every mark in every entry, as
+// before item 508, makes a file that grows with the square of their
+// number.)
 type savedHolds struct {
 	Work   map[string]string `json:"work,omitempty"`
 	Agents map[string]string `json:"agents,omitempty"`
 }
 
-// keepHoldsLocked writes the marks of the background work and the
-// sub-agents to the session's file. It is called with l.hold.mu held.
-func (l *live) keepHoldsLocked() {
+// keepHoldsLocked writes the marks of the background commands that have news
+// to come, and that of the sub-agent with the id agent when there is one, to
+// the session's file. It is called with l.hold.mu held.
+func (l *live) keepHoldsLocked(agent string) {
 	if l.ts == nil {
 		return
 	}
-	data, _ := json.Marshal(savedHolds{Work: l.hold.work, Agents: l.hold.agents})
+	s := savedHolds{Work: map[string]string{}}
+	if l.shell != nil {
+		for _, t := range l.shell.Tasks() {
+			if mark := l.hold.work[t.ID]; mark != "" && (t.Running || !t.Announced) {
+				s.Work[t.ID] = mark
+			}
+		}
+	}
+	if agent != "" {
+		s.Agents = map[string]string{agent: l.hold.agents[agent]}
+	}
+	data, _ := json.Marshal(s)
 	if _, err := l.ts.Append(transcript.MetaEntry(metaHolds, string(data))); err != nil {
 		l.flog.logf("hold", "the marks of the work begun under a hold could not be kept in the session's file: %v", err)
 	}
 }
 
 // restoreHolds takes up the marks the session's file keeps, as the session
-// starts: a command a restart carried over (it runs here, by its id) keeps
-// its hold, and so does a sub-agent taken up again (SendMessage). A mark of
-// a command that runs no more is dropped: a new one may come to have its
-// id.
+// starts: a command a restart carried over (it is here, by its id) keeps its
+// hold, and so does a sub-agent taken up again (SendMessage). The mark of a
+// command that is not here is dropped, in the file too: a new one may come
+// to have its id.
 func (l *live) restoreHolds() {
 	if l.ts == nil {
 		return
 	}
-	entries := l.ts.Entries()
-	for i := len(entries) - 1; i >= 0; i-- {
-		e := entries[i]
-		if e.Type != transcript.TypeMeta || e.Key != metaHolds {
-			continue
-		}
+	var work map[string]string
+	agents := map[string]string{}
+	for _, e := range l.ts.Entries() {
 		var s savedHolds
-		if json.Unmarshal([]byte(e.Value), &s) != nil {
-			return
+		if e.Type == transcript.TypeMeta && e.Key == metaHolds && json.Unmarshal([]byte(e.Value), &s) == nil {
+			work = s.Work
+			maps.Copy(agents, s.Agents)
 		}
-		running := map[string]bool{}
-		if l.shell != nil {
-			for _, t := range l.shell.Tasks() {
-				running[t.ID] = t.Running
-			}
+	}
+	here := map[string]bool{}
+	if l.shell != nil {
+		for _, t := range l.shell.Tasks() {
+			here[t.ID] = true
 		}
-		for id := range s.Work {
-			if !running[id] {
-				delete(s.Work, id)
-			}
-		}
-		l.hold.mu.Lock()
-		l.hold.work, l.hold.agents = s.Work, s.Agents
-		l.hold.mu.Unlock()
-		return
+	}
+	kept := len(work)
+	maps.DeleteFunc(work, func(id, _ string) bool { return !here[id] })
+	l.hold.mu.Lock()
+	defer l.hold.mu.Unlock()
+	l.hold.work, l.hold.agents = work, agents
+	if len(work) < kept {
+		l.keepHoldsLocked("")
 	}
 }
 
-// heldDecision records a call the gate decided while the session was held
-// (why), with what the engine found it reads (look), whether the person
-// was asked, and the decision. A call that runs is marked, for what it
-// starts (markHeldWork).
-func (l *live) heldDecision(why string, call core.ToolCall, action core.Action, look permission.Look, asked bool, dec agent.Decision) {
+// heldDecision records a call the gate decided while the session was
+// held, with what the engine found it reads (look), whether the person was
+// asked, and the decision.
+func (l *live) heldDecision(call core.ToolCall, action core.Action, look permission.Look, asked bool, dec agent.Decision) {
 	c := heldCall{what: heldWhat(call, action), ran: dec.Allow, asked: asked}
 	if dec.Allow {
-		l.keepHeld(&l.hold.calls, call.ID, why)
 		c.reads, c.secret = look.Reads, look.Secret
 	} else {
 		c.why = oneLine(strings.TrimPrefix(dec.Reason, "This call did not run: "), 120)
@@ -205,34 +274,34 @@ func heldWhat(call core.ToolCall, action core.Action) string {
 	return call.Name
 }
 
-// markHeldWork marks what a call that ran under a hold started with that hold:
-// a background command or a Monitor, by the task id its result names. It
-// is called as every call's result is in, the sub-agents' included.
+// markHeldWork marks what a call that ran with a mark started: a background
+// command or a Monitor, by the task id its result names. It is called as
+// every call's result is in, the sub-agents' included.
 func (l *live) markHeldWork(done agent.ToolDone) {
 	l.hold.mu.Lock()
-	why := l.hold.calls[done.Call.ID]
+	mark := l.hold.calls[done.Call.ID]
 	delete(l.hold.calls, done.Call.ID)
 	l.hold.mu.Unlock()
-	if why == "" {
+	if mark == "" {
 		return
 	}
 	for _, key := range []string{"backgroundTaskId", "taskId"} {
 		if id, ok := done.Result.Meta[key].(string); ok && id != "" {
-			l.keepHeld(&l.hold.work, id, why)
+			l.keepHeld(&l.hold.work, id, mark)
 		}
 	}
 }
 
 // metaHeld is the key under which a scheduled prompt made under a hold
-// carries it, in its Meta.
+// carries its mark, in its Meta.
 const metaHeld = "heldBy"
 
-// heldPrompt says what hold the prompt going out carries, or "": a
-// scheduled prompt made under one (metaHeld), or the news of a background
-// command, Monitor or sub-agent begun under one (its Trigger).
+// heldPrompt is the mark the prompt going out carries, or "": that of a
+// scheduled prompt made under a hold (metaHeld), or of the background
+// command, Monitor or sub-agent it is the news of (its Trigger).
 func (l *live) heldPrompt(p agent.Prompt) string {
-	if why, ok := p.Meta[metaHeld].(string); ok && why != "" {
-		return why
+	if mark, ok := p.Meta[metaHeld].(string); ok && mark != "" {
+		return mark
 	}
 	if p.Trigger == "" {
 		return ""
@@ -246,34 +315,32 @@ func (l *live) heldPrompt(p agent.Prompt) string {
 }
 
 // holdTurnLines is a PromptLines provider: a prompt that is the news of work
-// begun under a hold holds the turn it starts or joins, to its end
-// (holdTurnEnded). It tells the model nothing.
+// begun under a hold puts the work's mark on the turn it starts or joins,
+// to its end (holdTurnEnded). It tells the model nothing, and the person,
+// once a turn, that the turn is held.
 func (l *live) holdTurnLines(_ context.Context, info agent.LineInfo) ([]agent.Part, error) {
-	why := l.heldPrompt(info.Prompt)
-	if why == "" {
+	mark := l.heldPrompt(info.Prompt)
+	if mark == "" {
 		return nil, nil
 	}
 	l.hold.mu.Lock()
-	was := l.hold.turn
-	l.hold.turn = why
+	l.hold.turn = addMark(l.hold.turn, mark)
 	l.hold.mu.Unlock()
-	if was == "" {
-		l.notice(agent.LevelWarning, "hold", "This turn is the news of work begun while the session was held (the inbox hold): until it ends, every change it makes asks you first, whatever the permission mode; where nobody can answer, it is refused.")
+	if l.holdsWork(l.workMark("")) != "" && l.hold.told.CompareAndSwap(false, true) {
+		l.notice(agent.LevelWarning, "hold", "This turn is the news of work begun while the session was held, or would be now (the inbox hold): until it ends, every change it makes asks you first, whatever the permission mode; where nobody can answer, it is refused.")
 	}
 	return nil, nil
 }
 
-// holdTurnEnded ends the hold the turn that ended carried, and shows the
-// person what happened under it.
+// holdTurnEnded takes its mark off the turn that ended, and shows the
+// person what happened under it when they were told that it is held.
 func (l *live) holdTurnEnded() {
 	l.hold.mu.Lock()
-	was := l.hold.turn
 	l.hold.turn = ""
 	l.hold.mu.Unlock()
-	if was == "" {
-		return
+	if l.hold.told.Swap(false) {
+		l.notice(agent.LevelInfo, "hold", "The held turn is over. "+l.holdAccount())
 	}
-	l.notice(agent.LevelInfo, "hold", "The turn begun by work made while the session was held is over. "+l.holdAccount())
 }
 
 // holdAccount says what happened while the session was held, since the

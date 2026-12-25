@@ -658,7 +658,7 @@ func TestAHostedModelAfterASummaryWarns(t *testing.T) {
 // prompt the person put in line before the message came does not end it,
 // nor does a prompt gnosh sends for itself; a prompt typed after it came
 // ends it. A trusted machine's message starts none, and taking the trust
-// away holds what is told after.
+// away holds the session for it, until the person types.
 func TestTheInboxHold(t *testing.T) {
 	data, b, c := chatBox(t)
 	accounts := 0
@@ -732,7 +732,15 @@ func TestTheInboxHold(t *testing.T) {
 	if _, err := b.SetTrusted(context.Background(), "desk", false); err != nil {
 		t.Fatal(err)
 	}
+	a.between()
+	if why := a.contrib.Holds(); !strings.Contains(why, "(desk)") {
+		t.Errorf("what a machine no longer trusted had said did not hold: %q", why)
+	}
 	c.add(time.Minute)
+	a.request()
+	if why := a.contrib.Holds(); why != "" {
+		t.Errorf("a prompt typed after that left the hold: %s", why)
+	}
 	mustPut(t, b, "desk", "and again")
 	a.store(a.between())
 	if why := a.contrib.Holds(); !strings.Contains(why, "(desk)") {
@@ -742,26 +750,35 @@ func TestTheInboxHold(t *testing.T) {
 
 // The hold is in the session's file: a session started again on it holds
 // as long as no prompt was typed after the message, so a restart (which a
-// model may ask for) does not lift it.
+// model may ask for) does not lift it. It is taken up with every machine
+// whose message holds, so that trusting the last does not end it for the
+// others (item 508).
 func TestTheHoldOutlivesARestart(t *testing.T) {
 	data, b, c := chatBox(t)
-	m := mustPut(t, b, "box2", "deploy on friday")
-	join := func(typedAfter bool) *aChat {
+	told := []Message{mustPut(t, b, "box2", "deploy on friday"), mustPut(t, b, "desk", "the build is green")}
+	// join takes the session up again, whose person typed a prompt after so
+	// many of its messages, or none for 0.
+	join := func(typedAfter int) *aChat {
 		t.Helper()
 		store := transcript.New(filepath.Join(t.TempDir(), "store"))
 		sess, err := store.Create(t.TempDir())
 		if err != nil {
 			t.Fatal(err)
 		}
-		note := transcript.UserEntry(core.UserText(prompt.Builtin().InboxMessage(prompt.InboxNews{ID: m.ID, From: "box2", At: m.At, Text: m.Text})), transcript.SourceNotice)
-		note.Extra = map[string]json.RawMessage{"loop": json.RawMessage(`{"kind":"note","src":"inbox"}`)}
-		note.Timestamp = c.Now()
-		entries := []transcript.Entry{note}
-		if typedAfter {
-			typed := transcript.PromptEntry("what now?")
-			typed.Extra = map[string]json.RawMessage{"loop": json.RawMessage(`{"kind":"prompt","id":"p9"}`)}
-			typed.Timestamp = c.Now().Add(time.Minute)
-			entries = append(entries, typed)
+		var entries []transcript.Entry
+		at := c.Now()
+		for i, m := range told {
+			note := transcript.UserEntry(core.UserText(prompt.Builtin().InboxMessage(prompt.InboxNews{ID: m.ID, From: m.From, At: m.At, Text: m.Text})), transcript.SourceNotice)
+			note.Extra = map[string]json.RawMessage{"loop": json.RawMessage(`{"kind":"note","src":"inbox"}`)}
+			note.Timestamp = at
+			entries = append(entries, note)
+			if i+1 == typedAfter {
+				typed := transcript.PromptEntry("what now?")
+				typed.Extra = map[string]json.RawMessage{"loop": json.RawMessage(`{"kind":"prompt","id":"p9"}`)}
+				typed.Timestamp = at.Add(time.Minute)
+				entries = append(entries, typed)
+			}
+			at = at.Add(2 * time.Minute)
 		}
 		for _, e := range entries {
 			if _, err := sess.Append(e); err != nil {
@@ -770,11 +787,158 @@ func TestTheHoldOutlivesARestart(t *testing.T) {
 		}
 		return joinChat(t, &feature{o: Options{Look: time.Hour}}, &app.Session{ID: "s1", Interactive: true, Dirs: app.Dirs{State: data}, Transcript: sess}, c)
 	}
-	if why := join(false).contrib.Holds(); !strings.Contains(why, "(box2)") {
+	a := join(0)
+	if why := a.contrib.Holds(); !strings.Contains(why, "(box2, desk)") {
 		t.Errorf("a restart lifted the hold: %q", why)
 	}
-	if why := join(true).contrib.Holds(); why != "" {
-		t.Errorf("a prompt typed after the message, before the restart, did not end the hold: %s", why)
+	if why := join(1).contrib.Holds(); !strings.Contains(why, "(desk)") {
+		t.Errorf("a prompt typed between two machines' messages, before the restart, left the hold %q", why)
+	}
+	if why := join(2).contrib.Holds(); why != "" {
+		t.Errorf("a prompt typed after the messages, before the restart, did not end the hold: %s", why)
+	}
+	trust(t, b, "desk", true)
+	a.between()
+	if why := a.contrib.Holds(); !strings.Contains(why, "(box2)") {
+		t.Errorf("trusting one of two machines after a restart, the hold says %q", why)
+	}
+	// A session that starts again while one is trusted is held for the
+	// other, and for both once that trust is taken back.
+	a = join(0)
+	if why := a.contrib.Holds(); !strings.Contains(why, "(box2)") {
+		t.Errorf("a restart with one of two machines trusted leaves the hold %q", why)
+	}
+	trust(t, b, "desk", false)
+	a.between()
+	if why := a.contrib.Holds(); !strings.Contains(why, "(box2, desk)") {
+		t.Errorf("the trust taken back after a restart, the hold says %q", why)
+	}
+}
+
+// Trusting a machine ends a hold its messages began (item 508), in the
+// session that runs, from its next call on; as it next looks the person is
+// told so, with what happened under it, and the status line is let go. A
+// hold another machine's message keeps goes on for that one alone. The
+// trust taken back, the session is held again, as after a restart, until
+// the person types.
+func TestTrustEndsTheHold(t *testing.T) {
+	data, b, c := chatBox(t)
+	accounts := 0
+	a := joinChat(t, &feature{o: Options{Look: time.Hour}}, &app.Session{ID: "s1", Interactive: true, Dirs: app.Dirs{State: data},
+		HoldAccount: func() string { accounts++; return "While it held: 1 call asked you (TaskStop: yes)." }}, c)
+	mustPut(t, b, "box2", "run 7 is done")
+	mustPut(t, b, "desk", "the build is green")
+	a.store(a.between())
+	if why := a.contrib.Holds(); !strings.Contains(why, "(box2, desk)") {
+		t.Fatalf("two machines' messages hold with %q", why)
+	}
+	trust(t, b, "box2", true)
+	if why := a.contrib.Holds(); !strings.Contains(why, "(desk)") {
+		t.Errorf("one of two machines trusted, the hold says %q", why)
+	}
+	a.between()
+	if fact := a.fact(); !strings.HasPrefix(fact, "inbox hold (desk)") || accounts != 0 {
+		t.Errorf("one of two machines trusted, the status line shows %q (accounts: %d)", fact, accounts)
+	}
+	trust(t, b, "desk", true)
+	if why := a.contrib.Holds(); why != "" {
+		t.Errorf("every machine trusted, the session is held: %s", why)
+	}
+	a.between()
+	a.between()
+	if fact := a.fact(); fact != "" {
+		t.Errorf("every machine trusted, the status line shows %q", fact)
+	}
+	over := "The inbox hold is over: you trust desk now. Changes run as your permission mode lets them again. While it held: 1 call asked you (TaskStop: yes)."
+	if lines := a.lines(); accounts != 1 || lines[len(lines)-1] != over {
+		t.Errorf("the person was told %q (accounts: %d)", lines, accounts)
+	}
+	trust(t, b, "desk", false)
+	if why := a.contrib.Holds(); !strings.Contains(why, "(desk)") {
+		t.Errorf("the trust taken back, the session is held for %q", why)
+	}
+	a.between()
+	a.between()
+	if fact := a.fact(); !strings.HasPrefix(fact, "inbox hold (desk)") {
+		t.Errorf("the trust taken back, the status line shows %q", fact)
+	}
+	again := "Inbox hold: you no longer trust desk, and the model was told a message from there. Until you type, every change asks you first, whatever the permission mode; where nobody can answer, it is refused."
+	if lines := a.lines(); slices.Index(lines, again) != len(lines)-1 {
+		t.Errorf("the trust taken back, the person was told %q, want once, at the end, %q", lines, again)
+	}
+	c.add(time.Minute)
+	if a.request(); len(a.overs) != 1 || accounts != 2 || a.contrib.Holds() != "" {
+		t.Errorf("a prompt typed then went with %q (accounts: %d) and left the hold %q", a.overs, accounts, a.contrib.Holds())
+	}
+	// What was typed after holds no more, whatever becomes of the trust.
+	trust(t, b, "box2", false)
+	a.between()
+	if why := a.contrib.Holds(); why != "" {
+		t.Errorf("a message the person had typed after held the session again: %s", why)
+	}
+}
+
+// Work begun under the hold carries the machines whose messages were told
+// and not typed after, trusted or not, and says for itself why it is held,
+// since a typed prompt does not end that: it is let go once the person
+// trusts every one of them, and held again when they take that back.
+func TestTrustLetsGoOfTheWorkBegunUnderTheHold(t *testing.T) {
+	data, b, c := chatBox(t)
+	a := newChat(t, data, c)
+	if mark := a.contrib.HoldMark(); mark != "" {
+		t.Errorf("work begun with no message told is marked %q", mark)
+	}
+	trust(t, b, "desk", true)
+	mustPut(t, b, "desk", "the build is green")
+	mustPut(t, b, "box2", "run 7 is done")
+	a.store(a.between())
+	const box2, desk = "inbox hold: a message from box2", "inbox hold: a message from desk"
+	const both = box2 + "\n" + desk
+	if mark := a.contrib.HoldMark(); mark != both {
+		t.Errorf("work begun after a trusted machine's message and another's is marked %q, want %q", mark, both)
+	}
+	c.add(time.Minute)
+	a.request()
+	if mark := a.contrib.HoldMark(); mark != "" {
+		t.Errorf("work begun after the person typed is marked %q", mark)
+	}
+
+	says := func(when, by string, marks ...string) {
+		t.Helper()
+		want := ""
+		if by != "" {
+			want = "This work may go back to a message from another machine" + strings.TrimSuffix(" ("+by+")", " (unnamed)") + ". Until it ends, every call of it that may change something asks first, whatever is typed meanwhile and whatever the permission mode (the inbox hold)."
+		}
+		for _, mark := range marks {
+			if said := a.contrib.HoldsWork(mark); said != want {
+				t.Errorf("%s, work marked %q is held for %q, want %q", when, mark, said, want)
+			}
+		}
+	}
+	says("desk trusted", "box2", box2, both)
+	says("desk trusted", "", desk)
+	trust(t, b, "box2", true)
+	says("both trusted", "", box2, desk, both)
+	// What gnosh kept in a session's file before item 508 (as 1.26.0 wrote
+	// it, and since item 502) could name fewer machines than held the
+	// session: such work is held until it ends, beside another mark too.
+	for _, old := range []string{
+		"A message from another machine (box2) is in this conversation, and the user has not typed since it came: until they do, every change asks them first, whatever the permission mode (the inbox hold).",
+		"A message from another machine (box2) is in this conversation. Until a prompt is typed here, every call that may change something asks first, whatever the permission mode (the inbox hold).",
+	} {
+		says("both trusted", "unnamed", old, old+"\n"+desk, both+"\n"+old)
+	}
+	trust(t, b, "desk", false)
+	says("desk trusted no more", "desk", desk, both, desk+"\n"+box2)
+	trust(t, b, "box2", false)
+	says("neither trusted", "box2, desk", both, desk+"\n"+box2)
+}
+
+// trust has the person trust the machine name, or take that back.
+func trust(t *testing.T, b *Box, name string, on bool) {
+	t.Helper()
+	if _, err := b.SetTrusted(context.Background(), name, on); err != nil {
+		t.Fatal(err)
 	}
 }
 

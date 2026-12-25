@@ -58,7 +58,7 @@ type cronTask struct {
 	// loop says /loop made it, and wake that it is a self-paced loop's
 	// next run (ScheduleWakeup): no schedule, once, at next.
 	loop, wake bool
-	// held is the hold it was made under (a feature's, the inbox hold),
+	// held is the mark it was made with (of a hold, the inbox's),
 	// which each of its runs carries (hold.go), or "".
 	held string
 }
@@ -81,8 +81,8 @@ func (l *live) cronOff() string {
 }
 
 // schedule adds a task: the schedule expr, the prompt it sends, whether it
-// recurs, and the hold it was made under, if any. It returns the task, or
-// an error in words for the model.
+// recurs, and the mark of a hold it was made with, if any. It returns the
+// task, or an error in words for the model.
 func (l *live) schedule(expr, prompt string, recurring, loop bool, held string) (*cronTask, error) {
 	prompt = strings.TrimSpace(prompt)
 	if prompt == "" {
@@ -247,8 +247,8 @@ func (l *live) fireDue() {
 		p.Trigger = CronTrigger(task.id)
 	}
 	if task.held != "" {
-		// Made while the session was held: the turn it starts is held to
-		// its end (hold.go).
+		// Made with a mark: the turn it starts carries it to its end
+		// (hold.go).
 		p.Meta = map[string]any{metaHeld: task.held}
 	}
 	if _, err := l.agent.Submit(p); err != nil {

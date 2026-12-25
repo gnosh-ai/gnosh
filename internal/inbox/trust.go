@@ -21,13 +21,14 @@ import (
 // a prompt injection on such a machine can then act here with this
 // session's full mode. Trust is the receiver's to give, kept by name in
 // the inbox's own folder (trustedFile), which the model can neither read
-// nor change, and read as each message is told, so that taking trust away
-// holds every message told after it, those already waiting too. A name is
-// bound to one key by its line in authorized_keys: another key for it
-// goes in only with --replace, which is itself a change only the person
-// makes. trust and untrust are refused to gnosh's own shell tool, and the
-// permission engine asks about them in every mode, as about every change
-// to the inbox (spec/DECISIONS.md item 471).
+// nor change, and read at each call a message may hold (chat.holding,
+// chat.holdsWork), so that giving it, and taking it away, counts for what
+// was told already as for what comes after. A name is bound to one key by
+// its line in authorized_keys: another key for it goes in only with
+// --replace, which is itself a change only the person makes. trust and
+// untrust are refused to gnosh's own shell tool, and the permission engine
+// asks about them in every mode, as about every change to the inbox
+// (spec/DECISIONS.md items 471 and 508).
 
 // trustedFile is the file, in the inbox's folder, of the names of the
 // machines the person trusts, one a line.

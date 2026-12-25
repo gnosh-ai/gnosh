@@ -2244,6 +2244,19 @@ helpers worked a batch each and Claude read every line; that the same fault
 was looked for everywhere; that one mend was held back after an independent
 look at it; what was left for him, named in the item.
 
+The same day, of a chat on a machine at home:
+
+> on ssh studio gnosh 1.26.0 i get a TaskStop modal even though bypasspermissions is on
+
+Set: trusting a machine ends the hold its messages began, in a session that
+runs too, and work begun under a hold says for itself why it is held
+(`spec/DECISIONS.md` item 508). His: the report. Claude's own: that it was the
+inbox hold, made to happen on the released program; that the hold still asks
+about a TaskStop; both mends, for what would have kept the cure he was given
+from working, and that trust taken away reaches a running session, and the
+work begun meanwhile, as well. An independent look found a way round the hold
+in each of two versions before this one.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

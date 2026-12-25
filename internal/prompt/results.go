@@ -96,8 +96,9 @@ func (s *Set) PlanRefusal(tool string) string {
 }
 
 // HoldRefusal is PlanRefusal while the inbox hold holds the session: mem
-// is not changed until the user types (spec/DECISIONS.md item 471). It
-// ends without a full stop, as PlanRefusal does.
+// is not changed until the user types, nor by work begun under the hold
+// (spec/DECISIONS.md items 471 and 508). It ends without a full stop, as
+// PlanRefusal does.
 func (s *Set) HoldRefusal(tool string) string {
 	return s.fill(textHoldGnovm, values{"tool": oneLine(tool, maxName)})
 }
