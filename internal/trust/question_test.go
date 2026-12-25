@@ -151,6 +151,14 @@ func TestQuestion(t *testing.T) {
 		t.Errorf("the facts hold a blank line or the start's choices:\n%s", facts)
 	}
 
+	// Trusted before, and asked about again: why is said, in both.
+	q.Why = "the folder now at /work/proj is not the one that was trusted"
+	for _, text := range []string{q.String(), q.Facts()} {
+		if !strings.Contains(text, "\nThe folder now at /work/proj is not the one that was trusted.\n") {
+			t.Errorf("why the folder is asked about again is not said:\n%s", text)
+		}
+	}
+
 	// The home directory: a yes lasts for the session.
 	q = NewQuestion(Folder{Root: "/home/dev", Key: "/home/dev", SessionOnly: true}, nil, held)
 	if !q.SessionOnly || !strings.Contains(q.String(), "for this session") || strings.Contains(q.String(), "from now on") {

@@ -219,12 +219,15 @@ func (l *live) cdTrust(ctx context.Context, c *SlashContext, dir, cur string) (s
 	}
 	held := st.heldList()
 	record := st.trustStore()
-	d := trust.Decide(trust.Asked{Folder: folder, Verdict: record.Check(folder), Interactive: true, Held: len(held)})
+	verdict := record.Check(folder)
+	d := trust.Decide(trust.Asked{Folder: folder, Verdict: verdict, Interactive: true, Held: len(held)})
 	if d.Ask {
+		q := trust.NewQuestion(folder, st.cfg.HeldFiles(), held)
+		q.Why = trust.Escape(verdict.Why)
 		ans, err := c.Agent.Ask(ctx, agent.Question{
 			Kind:  "trust",
 			Title: "Trust " + dir + "? The session moves there only if it is.",
-			Text:  trust.NewQuestion(folder, st.cfg.HeldFiles(), held).Facts(),
+			Text:  q.Facts(),
 			Choices: []agent.Choice{
 				{Key: "no", Label: "No: stay in " + cur},
 				{Key: "yes", Label: "Yes: use this folder's settings, and move there"},

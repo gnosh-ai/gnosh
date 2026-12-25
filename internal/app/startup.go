@@ -226,16 +226,19 @@ func (p *program) prepare(ctx context.Context, inv cli.Invocation, interactive b
 	st.held = st.heldList()
 
 	record := st.trustStore()
+	verdict := record.Check(folder)
 	st.decision = trust.Decide(trust.Asked{
 		Folder:      folder,
-		Verdict:     record.Check(folder),
+		Verdict:     verdict,
 		TrustFolder: inv.TrustFolder,
 		Interactive: interactive && len(ask) > 0,
 		Held:        len(st.held),
 	})
 	trusted := st.decision.Trusted
 	if st.decision.Ask {
-		yes, quit := ask[0](trust.NewQuestion(folder, st.cfg.HeldFiles(), st.held))
+		q := trust.NewQuestion(folder, st.cfg.HeldFiles(), st.held)
+		q.Why = trust.Escape(verdict.Why)
+		yes, quit := ask[0](q)
 		switch {
 		case quit:
 			return nil, cli.ExitInterrupted

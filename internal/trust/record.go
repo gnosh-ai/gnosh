@@ -45,6 +45,9 @@ type Entry struct {
 	// Device and Inode are the numbers that told the folder from any other
 	// on the day it was trusted.
 	Device, Inode uint64
+	// Made is when the folder was made: zero in an entry of an older gnosh,
+	// and where the system does not say (Mark).
+	Made time.Time
 }
 
 // entryVersion is the version written to every file of the record.
@@ -63,6 +66,9 @@ type entryFile struct {
 	// write here as the user can also compute it, and nothing gnosh could
 	// keep on the same disk would stop that.
 	Check string `json:"check"`
+	// Made is when the folder was made. It is not in Check, so that an older
+	// gnosh, which does not know it, still reads the entry.
+	Made string `json:"made,omitempty"`
 }
 
 // digest computes an entry file's Check.
@@ -120,15 +126,17 @@ func (s *Store) Trust(f Folder) error {
 	if f.SessionOnly || s.sessionOnly(f.Key) {
 		return ErrSessionOnly
 	}
-	info, err := os.Stat(f.Key)
-	if err != nil || !info.IsDir() {
+	mark, dev, err := look(f.Key)
+	switch {
+	case errors.Is(err, errNotTold):
+		return fmt.Errorf("the folder %s could not be recorded as trusted: this system does not say which folder is which, so a record could not be checked later", f.Key)
+	case err != nil:
 		return fmt.Errorf("the folder %s could not be recorded as trusted: it is not a folder that is there", f.Key)
 	}
-	dev, ino, _, ok := identity(info)
-	if !ok {
-		return fmt.Errorf("the folder %s could not be recorded as trusted: this system does not say which folder is which, so a record could not be checked later", f.Key)
+	e := entryFile{Version: entryVersion, Path: f.Key, Device: dev, Inode: mark.Inode, Added: s.now().UTC().Format(time.RFC3339)}
+	if !mark.Made.IsZero() {
+		e.Made = mark.Made.Format(time.RFC3339Nano)
 	}
-	e := entryFile{Version: entryVersion, Path: f.Key, Device: dev, Inode: ino, Added: s.now().UTC().Format(time.RFC3339)}
 	e.Check = e.digest()
 	data, err := json.MarshalIndent(e, "", "  ")
 	if err != nil {
@@ -218,17 +226,22 @@ func (s *Store) read(file string) (*Entry, string) {
 		return nil, fmt.Sprintf("the trust record %s is not as gnosh wrote it (it cannot be read), so it does not count", file)
 	}
 	added, terr := time.Parse(time.RFC3339, e.Added)
+	var made time.Time
+	var merr error
+	if e.Made != "" {
+		made, merr = time.Parse(time.RFC3339, e.Made)
+	}
 	switch {
 	case e.Version != entryVersion:
 		return nil, fmt.Sprintf("the trust record %s is of a version this gnosh does not read, so it does not count", file)
-	case e.Check != e.digest() || terr != nil:
+	case e.Check != e.digest() || terr != nil || merr != nil:
 		return nil, fmt.Sprintf("the trust record %s is not as gnosh wrote it (it was changed by something else), so it does not count", file)
 	case !filepath.IsAbs(e.Path) || filepath.Clean(e.Path) != e.Path || s.fileFor(e.Path) != file:
 		return nil, fmt.Sprintf("the trust record %s is not the record of the folder it names, so it does not count", file)
 	case s.sessionOnly(e.Path):
 		return nil, fmt.Sprintf("the trust record %s is for the home directory or a folder that holds it, which is never recorded, so it does not count", file)
 	}
-	return &Entry{Path: e.Path, Added: added, Device: e.Device, Inode: e.Inode}, ""
+	return &Entry{Path: e.Path, Added: added, Device: e.Device, Inode: e.Inode, Made: made}, ""
 }
 
 // current reports whether the folder an entry names is still the folder
@@ -236,12 +249,17 @@ func (s *Store) read(file string) (*Entry, string) {
 // and whatever is later put at the old path is a different folder: it
 // does not inherit the trust.
 func (e *Entry) current() (bool, string) {
-	info, err := os.Stat(e.Path)
-	if err != nil || !info.IsDir() {
+	now, dev, err := look(e.Path)
+	if err != nil && !errors.Is(err, errNotTold) {
 		return false, fmt.Sprintf("the folder %s that was trusted is no longer there", e.Path)
 	}
-	dev, ino, _, ok := identity(info)
-	if !ok || dev != e.Device || ino != e.Inode {
+	same := err == nil && Mark{Inode: e.Inode, Made: e.Made}.Same(now)
+	if e.Made.IsZero() {
+		// Nothing says when the folder that was trusted was made: the device
+		// number counts too, and a folder made after the entry is another.
+		same = same && dev == e.Device && !now.MadeAfter(e.Added)
+	}
+	if !same {
 		return false, fmt.Sprintf("the folder now at %s is not the one that was trusted (it was replaced, or moved here), so it is asked about again", e.Path)
 	}
 	return true, ""

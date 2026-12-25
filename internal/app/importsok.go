@@ -9,10 +9,12 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/config"
 	"github.com/gnosh-ai/gnosh/internal/instructions"
+	"github.com/gnosh-ai/gnosh/internal/trust"
 )
 
 // This file is the question Claude Code puts once per project when its
@@ -30,20 +32,29 @@ type importsAnswer struct {
 	Project string `json:"project"`
 	Allow   bool   `json:"allow"`
 	When    string `json:"when"`
+	// Folder is the mark of the project's folder: the answer is for that one,
+	// and for none put in its place.
+	Folder trust.Mark `json:"folder,omitzero"`
+}
+
+// importsRoot is the folder of this session's project, its links followed.
+func (l *live) importsRoot() string {
+	root := firstOf(l.cfg.Context.ProjectRoot, l.cfg.Paths.ProjectRoot, l.cfg.Paths.Cwd)
+	if real, err := filepath.EvalSymlinks(root); err == nil {
+		return real
+	}
+	return root
 }
 
 // importsFile is where the answer for this session's project is kept.
 func (l *live) importsFile() string {
-	root := firstOf(l.cfg.Context.ProjectRoot, l.cfg.Paths.ProjectRoot, l.cfg.Paths.Cwd)
-	if real, err := filepath.EvalSymlinks(root); err == nil {
-		root = real
-	}
-	sum := sha256.Sum256([]byte(root))
+	sum := sha256.Sum256([]byte(l.importsRoot()))
 	return filepath.Join(l.cfg.Paths.StateDir, "imports", hex.EncodeToString(sum[:16])+".json")
 }
 
 // outsideImports reports what the person said of this project's files from
-// outside it, and whether they said anything.
+// outside it, and whether they said anything. What was said of a folder
+// that was there before counts for nothing.
 func (l *live) outsideImports() (allow, answered bool) {
 	if l.cfg.Paths.StateDir == "" {
 		return false, false
@@ -56,6 +67,18 @@ func (l *live) outsideImports() (allow, answered bool) {
 	if json.Unmarshal(data, &a) != nil || a.Version != 1 {
 		return false, false
 	}
+	now, err := trust.MarkOf(l.importsRoot())
+	if err != nil {
+		return false, false
+	}
+	if a.Folder == (trust.Mark{}) {
+		// (An answer from before December 2026 holds no mark.)
+		if when, err := time.Parse(time.RFC3339, a.When); err != nil || now.MadeAfter(when) {
+			return false, false
+		}
+	} else if !a.Folder.Same(now) {
+		return false, false
+	}
 	return a.Allow, true
 }
 
@@ -66,7 +89,11 @@ func (l *live) keepOutsideImports(allow bool) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	data, _ := json.Marshal(importsAnswer{Version: 1, Project: firstOf(l.cfg.Context.ProjectRoot, l.cfg.Paths.ProjectRoot, l.cfg.Paths.Cwd), Allow: allow, When: l.p.now().UTC().Format("2006-01-02T15:04:05Z")})
+	folder, err := trust.MarkOf(l.importsRoot())
+	if err != nil {
+		return err
+	}
+	data, _ := json.Marshal(importsAnswer{Version: 1, Project: firstOf(l.cfg.Context.ProjectRoot, l.cfg.Paths.ProjectRoot, l.cfg.Paths.Cwd), Allow: allow, When: l.p.now().UTC().Format("2006-01-02T15:04:05Z"), Folder: folder})
 	return config.WriteFileAtomic(path, append(data, '\n'), 0o600)
 }
 

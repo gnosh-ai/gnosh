@@ -1,12 +1,15 @@
 package app
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
 	"github.com/gnosh-ai/gnosh/internal/config"
+	"github.com/gnosh-ai/gnosh/internal/trust"
 )
 
 // A project's instruction file that brings in a file from outside the
@@ -94,4 +97,49 @@ func TestTheAnswerOnImportsIsKeptWhole(t *testing.T) {
 		t.Error("an answer that could not be kept was taken for kept")
 	}
 	stillInTheWay(t, path)
+}
+
+// The answer is for the project's folder as it was then: not for another
+// put in its place, which had it by the path alone. One kept without the
+// folder's mark, as gnosh did until December 2026, counts for a folder that
+// was there then.
+func TestTheAnswerOnImportsIsForThatFolder(t *testing.T) {
+	l := &live{p: &program{now: time.Now}, cfg: &config.Config{}}
+	root := filepath.Join(t.TempDir(), "proj")
+	l.cfg.Paths.StateDir, l.cfg.Paths.ProjectRoot = t.TempDir(), root
+	again := func() {
+		t.Helper()
+		if err := os.RemoveAll(root); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(20 * time.Millisecond) // (the clock of a file system ticks every few)
+		if err := os.Mkdir(root, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	again()
+	if m, err := trust.MarkOf(root); err != nil || m.Made.IsZero() {
+		t.Skip("this file system does not say when a folder was made")
+	}
+	for range 5 {
+		if err := l.keepOutsideImports(true); err != nil {
+			t.Fatal(err)
+		}
+		if allow, answered := l.outsideImports(); !allow || !answered {
+			t.Fatal("the answer does not count for the folder it was given for")
+		}
+		again()
+		if _, answered := l.outsideImports(); answered {
+			t.Fatal("a folder put in the place of another has the answer that was given for that one")
+		}
+	}
+	for when, want := range map[time.Time]bool{time.Now().Add(2 * time.Second): true, time.Now().Add(-2 * time.Second): false} {
+		old := `{"version":1,"project":"` + root + `","allow":true,"when":"` + when.UTC().Format(time.RFC3339) + `"}`
+		if err := os.WriteFile(l.importsFile(), []byte(old), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, answered := l.outsideImports(); answered != want {
+			t.Errorf("an answer of %v without a mark counts: %v, want %v", when, answered, want)
+		}
+	}
 }

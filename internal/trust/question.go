@@ -51,6 +51,9 @@ type Question struct {
 	// SessionOnly reports that a yes lasts for this session and is not
 	// recorded, as for the home directory.
 	SessionOnly bool
+	// Why says why the folder is asked about again when the record knows of
+	// it (Verdict.Why), safe to print. The caller sets it.
+	Why string
 }
 
 // NewQuestion builds the trust question for a folder from the config files
@@ -132,9 +135,13 @@ func (q Question) String() string {
 	return b.String()
 }
 
-// write puts in what is held and what could go wrong, with gap between
-// the parts (a blank line in String, none in Facts).
+// write puts in why it is asked again, what is held and what could go
+// wrong, with gap between the parts (a blank line in String, none in
+// Facts).
 func (q Question) write(b *strings.Builder, gap string) {
+	if q.Why != "" && !q.SessionOnly {
+		b.WriteString(strings.ToUpper(q.Why[:1]) + q.Why[1:] + ".\n" + gap)
+	}
 	if len(q.Would) > 0 {
 		b.WriteString("Its own settings are not in force.")
 		if len(q.Files) > 0 {
