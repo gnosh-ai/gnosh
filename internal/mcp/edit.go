@@ -191,8 +191,8 @@ func descend(root *object, pl Place, create bool) ([]*object, []string, error) {
 	return chain, keys, nil
 }
 
-// writeAtomically writes a file by renaming a full copy over it, so that it
-// is never seen half written.
+// writeAtomically writes a file by renaming a full copy over it, synced
+// first, so that it is never seen half written.
 func writeAtomically(path string, data []byte, mode fs.FileMode) error {
 	if info, err := os.Stat(path); err == nil {
 		mode = info.Mode().Perm()
@@ -212,6 +212,10 @@ func writeAtomically(path string, data []byte, mode fs.FileMode) error {
 		return err
 	}
 	if err := tmp.Chmod(mode); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
 		tmp.Close()
 		return err
 	}

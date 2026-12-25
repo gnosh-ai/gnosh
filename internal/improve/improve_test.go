@@ -222,6 +222,38 @@ func TestStore(t *testing.T) {
 	require.True(t, Due(State{}, 4*time.Hour, day1))
 }
 
+// The state is written whole, for its person alone, with nothing left
+// beside it; and where it cannot be written, what is in its place stands,
+// and that is said.
+func TestStateIsWrittenWhole(t *testing.T) {
+	store := Open(t.TempDir())
+	path := filepath.Join(store.Dir(), "state.json")
+	at := time.Date(2026, 12, 13, 23, 0, 0, 0, time.UTC)
+	require.NoError(t, store.SaveState(State{LastRun: at, Reviewed: map[string]Reviewed{"7": {Head: "abc", Outcome: "merged"}}}))
+	require.NoError(t, store.SaveState(State{LastRun: at.Add(time.Hour)}))
+	back, err := store.State()
+	require.NoError(t, err)
+	require.True(t, back.LastRun.Equal(at.Add(time.Hour)))
+	require.Empty(t, back.Reviewed)
+	info, err := os.Lstat(path)
+	require.NoError(t, err)
+	require.Equal(t, os.FileMode(0o600), info.Mode())
+	alone := func() {
+		t.Helper()
+		list, err := os.ReadDir(store.Dir())
+		require.NoError(t, err)
+		require.Len(t, list, 1, "a temporary file was left: %v", list)
+	}
+	alone()
+
+	require.NoError(t, os.Remove(path))
+	require.NoError(t, os.MkdirAll(filepath.Join(path, "inside"), 0o700))
+	require.Error(t, store.SaveState(State{LastRun: at}), "a folder is where the state goes")
+	_, err = os.Stat(filepath.Join(path, "inside"))
+	require.NoError(t, err)
+	alone()
+}
+
 // writeSession writes a session file of entries under the state directory
 // state, in project, as gnosh writes them.
 func writeSession(t *testing.T, state, project, id string, entries ...transcript.Entry) string {

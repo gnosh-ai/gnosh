@@ -3,8 +3,10 @@ package app
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
+	"github.com/gnosh-ai/gnosh/internal/config"
 )
 
 // A project's instruction file that brings in a file from outside the
@@ -69,4 +71,27 @@ func TestOutsideImportsLeftOut(t *testing.T) {
 	w.Model.Add(apptest.Reply{Text: "Three."})
 	r = run(t, w, "-p", "hi").wantCode(t, 0)
 	hasNot(t, "a run's warnings after a no", r.err, "outside the project")
+}
+
+// The answer is kept whole, for the person alone: the next one takes its
+// place with nothing left beside it, and one that cannot be kept leaves
+// what was there, and is said.
+func TestTheAnswerOnImportsIsKeptWhole(t *testing.T) {
+	l := &live{p: &program{now: time.Now}, cfg: &config.Config{}}
+	l.cfg.Paths.StateDir, l.cfg.Paths.ProjectRoot = t.TempDir(), t.TempDir()
+	path := l.importsFile()
+	for _, allow := range []bool{true, false} {
+		if err := l.keepOutsideImports(allow); err != nil {
+			t.Fatal(err)
+		}
+		if got, answered := l.outsideImports(); !answered || got != allow {
+			t.Errorf("the answer %v reads back as %v (answered: %v)", allow, got, answered)
+		}
+		aloneIn(t, path, 0o600)
+	}
+	inTheWay(t, path)
+	if err := l.keepOutsideImports(true); err == nil {
+		t.Error("an answer that could not be kept was taken for kept")
+	}
+	stillInTheWay(t, path)
 }

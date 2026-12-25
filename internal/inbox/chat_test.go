@@ -1022,3 +1022,98 @@ func TestAWakesFileOutOfTimeWakesAnyway(t *testing.T) {
 		}
 	}
 }
+
+// tightDir is a folder whose path is so long that the file rel below it
+// still fits in a path and one with a longer name does not: a write that
+// goes by a temporary file beside it fails there, for root too.
+func tightDir(t *testing.T, rel string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for n := 200; n > 0; {
+		next := filepath.Join(dir, strings.Repeat("d", n))
+		if _, err := os.Lstat(filepath.Join(next, rel)); errors.Is(err, fs.ErrNotExist) {
+			dir = next
+		} else {
+			n--
+		}
+	}
+	if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, rel)), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// What gnosh keeps beside the messages (the machines the person trusts,
+// what a session has to tell and when it was woken, and a long message's
+// copy) is written whole, for the person alone, with nothing left beside
+// it; and where it cannot be written, what was there stands.
+func TestWhatIsKeptBesideTheMessagesIsWrittenWhole(t *testing.T) {
+	at := newClock().Now()
+	id := formatID(at, "box2", "00000001")
+	words := []string{"the first", "the second, and longer"}
+	wakes := []time.Time{time.Unix(0, 5), time.Unix(0, 7)}
+	inSession := func(dir string) *chat { return &chat{s: &app.Session{Dirs: app.Dirs{Session: dir}}} }
+	copied := func(n int) string {
+		return prompt.InboxCopy(prompt.InboxNews{ID: id, From: "box2", At: at, Text: words[n]})
+	}
+	for _, c := range []struct {
+		rel    string   // the file, below the inbox's folder or the session's
+		beside []string // what else its folder holds
+		// write has the file written: n is 0 for the first time, 1 for the next.
+		write func(dir string, n int)
+		want  [2]string
+	}{
+		{trustedFile, []string{"lock", "new", "read", "tmp"}, func(dir string, n int) {
+			changed, err := (&Box{Dir: dir}).SetTrusted(context.Background(), []string{"desk", "box2"}[n], true)
+			if changed != (err == nil) {
+				t.Errorf("SetTrusted says changed=%v with the error %v", changed, err)
+			}
+		}, [2]string{"desk\n", "box2\ndesk\n"}},
+		{waitingFile, nil, func(dir string, n int) {
+			c := inSession(dir)
+			c.waiting = []string{"first", "second"}[:n+1]
+			c.keepWaiting()
+		}, [2]string{"first\n", "first\nsecond\n"}},
+		{wakesFile, nil, func(dir string, n int) {
+			c := inSession(dir)
+			c.wakes = map[string][]time.Time{"box2": wakes[:n+1]}
+			c.keepWakes()
+		}, [2]string{"5 box2\n", "5 box2\n7 box2\n"}},
+		{filepath.Join(copiesDir, id+".txt"), nil, func(dir string, n int) {
+			path := inSession(dir).copyOf(Message{ID: id, From: "box2", At: at, Text: words[n]})
+			if data, _ := os.ReadFile(path); path != "" && string(data) != copied(n) {
+				t.Errorf("the model is pointed to %s, which is not the message's copy", path)
+			}
+		}, [2]string{copied(0), copied(1)}},
+	} {
+		check := func(when, path, want string) {
+			t.Helper()
+			if data, err := os.ReadFile(path); err != nil || string(data) != want {
+				t.Errorf("%s: %s holds %q (%v), want %q", c.rel, when, data, err, want)
+			}
+			if info, err := os.Lstat(path); err != nil {
+				t.Errorf("%s: %s %v", c.rel, when, err)
+			} else if info.Mode() != 0o600 {
+				t.Errorf("%s: %s it is %v, want a plain file of 0600", c.rel, when, info.Mode())
+			}
+			names := append([]string{filepath.Base(path)}, c.beside...)
+			slices.Sort(names)
+			if got := files(t, filepath.Dir(path)); !slices.Equal(got, names) {
+				t.Errorf("%s: %s its folder holds %q, want %q", c.rel, when, got, names)
+			}
+		}
+		dir := t.TempDir()
+		for n, want := range c.want {
+			c.write(dir, n)
+			check(fmt.Sprintf("written %d times,", n+1), filepath.Join(dir, c.rel), want)
+		}
+
+		dir = tightDir(t, c.rel)
+		path := filepath.Join(dir, c.rel)
+		if err := os.WriteFile(path, []byte(c.want[0]), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		c.write(dir, 1)
+		check("after a write that failed,", path, c.want[0])
+	}
+}

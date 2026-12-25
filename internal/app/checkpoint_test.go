@@ -406,3 +406,125 @@ func TestCopiesOfTheSameContentAreKeptOnce(t *testing.T) {
 		t.Errorf("offered %s, which holds what it held", cp.Path)
 	}
 }
+
+// inTheWay puts a folder with something in it where the file at path goes:
+// no file can take its place then, for root either.
+func inTheWay(t *testing.T, path string) {
+	t.Helper()
+	if err := os.RemoveAll(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(path, "inside"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// aloneIn checks that what is at path has the mode given and that its
+// folder holds nothing else: no temporary file stayed there.
+func aloneIn(t *testing.T, path string, mode fs.FileMode) {
+	t.Helper()
+	if info, err := os.Lstat(path); err != nil {
+		t.Error(err)
+	} else if info.Mode() != mode {
+		t.Errorf("%s is %v, want %v", path, info.Mode(), mode)
+	}
+	if list, _ := os.ReadDir(filepath.Dir(path)); len(list) != 1 {
+		t.Errorf("the folder of %s holds more: %v", path, list)
+	}
+}
+
+// stillInTheWay checks that a write which failed left what inTheWay put at
+// path, and nothing beside it.
+func stillInTheWay(t *testing.T, path string) {
+	t.Helper()
+	aloneIn(t, path, fs.ModeDir|0o700)
+	if _, err := os.Stat(filepath.Join(path, "inside")); err != nil {
+		t.Errorf("what was in the file's place is not as it was: %v", err)
+	}
+}
+
+// A file is put back whole, with the mode it had (0644 when none is known),
+// in a folder made again when it is gone; and where it cannot be, what is
+// in its place stands and nothing is left beside it.
+func TestAFileIsPutBackWhole(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "gone", "f.txt")
+	for _, c := range []struct {
+		content    string
+		mode, want fs.FileMode
+	}{
+		{"the longer of the two\n", 0, 0o644},
+		{"shorter\n", 0o755 | fs.ModeSetuid, 0o755 | fs.ModeSetuid},
+	} {
+		if err := putBack(file, []byte(c.content), c.mode); err != nil {
+			t.Fatal(err)
+		}
+		if b, _ := os.ReadFile(file); string(b) != c.content {
+			t.Errorf("the file put back holds %q, want %q", b, c.content)
+		}
+		aloneIn(t, file, c.want)
+	}
+	inTheWay(t, file)
+	if err := putBack(file, []byte("again\n"), 0o644); err == nil {
+		t.Error("a file was put back where a folder is")
+	}
+	stillInTheWay(t, file)
+}
+
+// A copy is written whole, for the person alone, under a name made of what
+// it holds; one cut short under that name is written anew; and where it
+// cannot be written, what is in its place stands and nothing is left beside
+// it.
+func TestACopyIsWrittenWhole(t *testing.T) {
+	c := openCheckpoints(filepath.Join(t.TempDir(), "checkpoints"), time.Now)
+	const held = "what a file held\n"
+	name, err := c.writeCopy([]byte(held))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(c.dir, name)
+	aloneIn(t, path, 0o600)
+	if err := os.WriteFile(path, []byte(held[:4]), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := c.writeCopy([]byte(held)); err != nil || again != name {
+		t.Errorf("the same content is kept as %q (%v), want %q again", again, err, name)
+	}
+	if b, _ := os.ReadFile(path); string(b) != held {
+		t.Errorf("the copy holds %q, want %q", b, held)
+	}
+	aloneIn(t, path, 0o600)
+	inTheWay(t, path)
+	if _, err := c.writeCopy([]byte(held)); err == nil {
+		t.Error("a copy was written where a folder is")
+	}
+	stillInTheWay(t, path)
+}
+
+// What a file holds is set aside under a new name each time, for the person
+// alone.
+func TestEachSetAsideIsKept(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "f.txt")
+	c := openCheckpoints(filepath.Join(dir, "checkpoints"), func() time.Time { return time.Unix(0, 1) })
+	names := map[string]bool{}
+	for _, held := range []string{"one\n", "two\n"} {
+		writeTo(t, file, held)
+		name, err := c.setAside(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		names[name] = true
+		path := filepath.Join(c.dir, "replaced", name)
+		if b, _ := os.ReadFile(path); string(b) != held || !strings.HasSuffix(name, "-f.txt") {
+			t.Errorf("%s holds %q, want %q", name, b, held)
+		}
+		if info, err := os.Stat(path); err != nil {
+			t.Error(err)
+		} else if info.Mode() != 0o600 {
+			t.Errorf("what was set aside is %v, want 0600", info.Mode())
+		}
+	}
+	if len(names) != 2 {
+		t.Errorf("two copies set aside in one moment share a name: %v", names)
+	}
+}

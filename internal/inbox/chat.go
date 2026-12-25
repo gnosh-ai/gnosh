@@ -233,9 +233,9 @@ func (c *chat) waitingPath() string {
 	return filepath.Join(c.s.Dirs.Session, waitingFile)
 }
 
-// keepWaiting writes the names that wait to the session's waitingFile, in
-// a file of its own renamed into place. It is called with mu held. A file
-// that cannot be written costs only a restart's memory of them.
+// keepWaiting writes the names that wait to the session's waitingFile,
+// whole or not at all. It is called with mu held. A file that cannot be
+// written costs only a restart's memory of them.
 func (c *chat) keepWaiting() {
 	path := c.waitingPath()
 	if path == "" {
@@ -248,13 +248,7 @@ func (c *chat) keepWaiting() {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, []byte(strings.Join(c.waiting, "\n")+"\n"), 0o600); err != nil {
-		return
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		os.Remove(tmp)
-	}
+	_ = config.WriteFileAtomic(path, []byte(strings.Join(c.waiting, "\n")+"\n"), 0o600)
 }
 
 // ready begins the look at the inbox.
@@ -543,9 +537,8 @@ func (c *chat) wake() {
 const wakesFile = "inbox-wakes"
 
 // keepWakes writes the wakes of the last senderWindow to the session's
-// wakesFile, in a file of its own renamed into place. It is called with mu
-// held. A file that cannot be written costs only a restart's memory of
-// them.
+// wakesFile, whole or not at all. It is called with mu held. A file that
+// cannot be written costs only a restart's memory of them.
 func (c *chat) keepWakes() {
 	if c.s.Dirs.Session == "" {
 		return
@@ -564,13 +557,7 @@ func (c *chat) keepWakes() {
 	if err := os.MkdirAll(c.s.Dirs.Session, 0o700); err != nil {
 		return
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, []byte(b.String()), 0o600); err != nil {
-		return
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		os.Remove(tmp)
-	}
+	_ = config.WriteFileAtomic(path, []byte(b.String()), 0o600)
 }
 
 // rememberWakes takes up the wakes the session's wakesFile keeps, those of
@@ -797,14 +784,9 @@ func (c *chat) copyOf(m Message) string {
 	if fi, err := os.Lstat(dir); err != nil || !fi.IsDir() {
 		return ""
 	}
-	tmp, err := os.CreateTemp(dir, ".part-*")
-	if err != nil {
-		return ""
-	}
 	path := filepath.Join(dir, m.ID+".txt")
-	_, werr := tmp.WriteString(prompt.InboxCopy(prompt.InboxNews{ID: m.ID, From: m.From, At: m.At, Text: m.Text}))
-	if cerr := tmp.Close(); werr != nil || cerr != nil || os.Rename(tmp.Name(), path) != nil {
-		_ = os.Remove(tmp.Name())
+	text := prompt.InboxCopy(prompt.InboxNews{ID: m.ID, From: m.From, At: m.At, Text: m.Text})
+	if err := config.WriteFileAtomic(path, []byte(text), 0o600); err != nil {
 		return ""
 	}
 	return path

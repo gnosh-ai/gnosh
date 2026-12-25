@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
+	"github.com/gnosh-ai/gnosh/internal/config"
 	"github.com/gnosh-ai/gnosh/internal/instructions"
 )
 
@@ -58,30 +59,15 @@ func (l *live) outsideImports() (allow, answered bool) {
 	return a.Allow, true
 }
 
-// keepOutsideImports keeps the person's answer for this project, written
-// whole to a temporary name and renamed into place, the person's alone.
+// keepOutsideImports keeps the person's answer for this project, whole or
+// not at all, in a file that is the person's alone.
 func (l *live) keepOutsideImports(allow bool) error {
 	path := l.importsFile()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
 	data, _ := json.Marshal(importsAnswer{Version: 1, Project: firstOf(l.cfg.Context.ProjectRoot, l.cfg.Paths.ProjectRoot, l.cfg.Paths.Cwd), Allow: allow, When: l.p.now().UTC().Format("2006-01-02T15:04:05Z")})
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".answer-*")
-	if err != nil {
-		return err
-	}
-	_, werr := tmp.Write(append(data, '\n'))
-	cerr := tmp.Close()
-	if werr == nil {
-		werr = cerr
-	}
-	if werr == nil {
-		werr = os.Rename(tmp.Name(), path)
-	}
-	if werr != nil {
-		_ = os.Remove(tmp.Name())
-	}
-	return werr
+	return config.WriteFileAtomic(path, append(data, '\n'), 0o600)
 }
 
 // askOutsideImports puts the question, when the session is attended, has

@@ -187,6 +187,49 @@ func TestEntry(t *testing.T) {
 	}
 }
 
+// A file of servers is written whole, with the mode it has, and nothing is
+// left beside it; and where it cannot be written, what is in its place
+// stands.
+func TestWriteAtomically(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "mcp.json")
+	alone := func() {
+		t.Helper()
+		if list, err := os.ReadDir(dir); err != nil || len(list) != 1 {
+			t.Errorf("the folder holds %v (%v), want the one", list, err)
+		}
+	}
+	if err := os.WriteFile(path, []byte("the longer of the two\n"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeAtomically(path, []byte("shorter\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "shorter\n" {
+		t.Errorf("the file holds %q (%v)", data, err)
+	}
+	if info, err := os.Stat(path); err != nil {
+		t.Error(err)
+	} else if info.Mode() != 0o640 {
+		t.Errorf("the file is %v, want the 0640 it was", info.Mode())
+	}
+	alone()
+
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(path, "inside"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeAtomically(path, []byte("again\n"), 0o600); err == nil {
+		t.Error("a file was written where a folder is")
+	}
+	if _, err := os.Stat(filepath.Join(path, "inside")); err != nil {
+		t.Errorf("what was in the file's place is not as it was: %v", err)
+	}
+	alone()
+}
+
 // A server of the project's own in the user's file (the local scope) wins
 // over the project's .mcp.json, which wins over the user's.
 func TestLocalScope(t *testing.T) {

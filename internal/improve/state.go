@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/gnosh-ai/gnosh/internal/config"
 	lock "github.com/gnosh-ai/gnosh/internal/filelock"
 )
 
@@ -103,13 +104,16 @@ func (s *Store) State() (State, error) {
 	return st, nil
 }
 
-// SaveState writes st, whole, by a rename.
+// SaveState writes st, whole or not at all.
 func (s *Store) SaveState(st State) error {
 	raw, err := json.MarshalIndent(st, "", "  ")
 	if err != nil {
 		return err
 	}
-	return writeFile(filepath.Join(s.dir, "state.json"), raw)
+	if err := os.MkdirAll(s.dir, 0o700); err != nil {
+		return err
+	}
+	return config.WriteFileAtomic(filepath.Join(s.dir, "state.json"), raw, 0o600)
 }
 
 // Due reports whether a run is due at now: every has passed since the
@@ -193,16 +197,4 @@ func readLines(path string, fn func([]byte)) error {
 		fn(sc.Bytes())
 	}
 	return sc.Err()
-}
-
-// writeFile writes data to path by way of a file beside it and a rename.
-func writeFile(path string, data []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
 }

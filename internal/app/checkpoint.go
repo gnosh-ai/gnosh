@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
+	"github.com/gnosh-ai/gnosh/internal/config"
 	"github.com/gnosh-ai/gnosh/internal/core"
 	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
@@ -275,12 +276,10 @@ func (c *checkpoints) writeCopy(data []byte) (string, error) {
 			return name, nil
 		}
 	}
-	part, err := c.write("", "", data)
-	if err != nil {
+	if err := os.MkdirAll(c.dir, 0o700); err != nil {
 		return "", err
 	}
-	if err := os.Rename(filepath.Join(c.dir, part), path); err != nil {
-		_ = os.Remove(filepath.Join(c.dir, part))
+	if err := config.WriteFileAtomic(path, data, 0o600); err != nil {
 		return "", err
 	}
 	return name, nil
@@ -483,8 +482,8 @@ func (c *checkpoints) prune() error {
 		}
 		lines = append(append(lines, line...), '\n')
 	}
-	// The prompts are noted first: a rewind must never take what is left
-	// for all there was.
+	// The prompts are noted first, and on disk before the index without them
+	// is: a rewind must never take what is left for all there was.
 	var names []byte
 	for p := range drop {
 		names = append(append(names, p...), '\n')
@@ -494,6 +493,9 @@ func (c *checkpoints) prune() error {
 		return err
 	}
 	_, werr := f.Write(names)
+	if werr == nil {
+		werr = f.Sync()
+	}
 	if cerr := f.Close(); werr == nil {
 		werr = cerr
 	}
@@ -583,40 +585,6 @@ func (c *checkpoints) lose(prompt string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.lost[prompt] = true
-}
-
-// write puts data into a new file of the store, in its folder sub, and
-// returns the file's name there. Each name is new: a name made from a count
-// could be given twice when the index lost a line.
-func (c *checkpoints) write(sub, base string, data []byte) (string, error) {
-	return c.writeFrom(sub, base, bytes.NewReader(data))
-}
-
-// writeFrom is write, of what from reads.
-func (c *checkpoints) writeFrom(sub, base string, from io.Reader) (string, error) {
-	dir := filepath.Join(c.dir, sub)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", err
-	}
-	var r [4]byte
-	_, _ = rand.Read(r[:])
-	name := strconv.FormatInt(c.now().UnixNano(), 36) + "-" + hex.EncodeToString(r[:])
-	if sub != "" {
-		name += "-" + base
-	}
-	f, err := os.OpenFile(filepath.Join(dir, name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return "", err
-	}
-	_, werr := io.Copy(f, from)
-	if cerr := f.Close(); werr == nil {
-		werr = cerr
-	}
-	if werr != nil {
-		_ = os.Remove(filepath.Join(dir, name))
-		return "", werr
-	}
-	return name, nil
 }
 
 // index adds cp to the store's index file.
@@ -935,18 +903,42 @@ func holds(path string, want []byte) (bool, error) {
 }
 
 // setAside copies what the file at path holds into the store's folder
-// "replaced", and returns the copy's name there.
+// "replaced", and returns the copy's name there, a new one each time. The
+// copy is flushed to disk: the file is put back or taken away next, and
+// what it held is then nowhere else.
 func (c *checkpoints) setAside(path string) (string, error) {
-	f, err := os.Open(path)
+	from, err := os.Open(path)
 	if err != nil {
 		return "", err
 	}
-	defer f.Close()
-	return c.writeFrom("replaced", filepath.Base(path), io.LimitReader(f, setAsideMost))
+	defer from.Close()
+	dir := filepath.Join(c.dir, "replaced")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	var r [4]byte
+	_, _ = rand.Read(r[:])
+	name := strconv.FormatInt(c.now().UnixNano(), 36) + "-" + hex.EncodeToString(r[:]) + "-" + filepath.Base(path)
+	f, err := os.OpenFile(filepath.Join(dir, name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return "", err
+	}
+	_, werr := io.Copy(f, io.LimitReader(from, setAsideMost))
+	if werr == nil {
+		werr = f.Sync()
+	}
+	if cerr := f.Close(); werr == nil {
+		werr = cerr
+	}
+	if werr != nil {
+		_ = os.Remove(filepath.Join(dir, name))
+		return "", werr
+	}
+	return name, nil
 }
 
-// putBack writes data as the file at path, whole or not at all: into a
-// new file beside it, which then takes its place.
+// putBack writes data as the file at path, whole or not at all, in a folder
+// made again when it is gone.
 func putBack(path string, data []byte, mode fs.FileMode) error {
 	if mode == 0 {
 		mode = 0o644
@@ -954,25 +946,7 @@ func putBack(path string, data []byte, mode fs.FileMode) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".gnosh-")
-	if err != nil {
-		return err
-	}
-	tmp := f.Name()
-	_, werr := f.Write(data)
-	if werr == nil {
-		werr = f.Chmod(mode)
-	}
-	if cerr := f.Close(); werr == nil {
-		werr = cerr
-	}
-	if werr == nil {
-		werr = os.Rename(tmp, path)
-	}
-	if werr != nil {
-		_ = os.Remove(tmp)
-	}
-	return werr
+	return config.WriteFileAtomic(path, data, mode)
 }
 
 // keepFile is the file tools' BeforeChange: a file is about to change,

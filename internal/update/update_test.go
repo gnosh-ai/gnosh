@@ -456,6 +456,11 @@ func TestState(t *testing.T) {
 	if left, _ := os.ReadDir(filepath.Dir(path)); len(left) != 1 {
 		t.Errorf("writing the state left %d files, want the one", len(left))
 	}
+	if info, err := os.Lstat(path); err != nil {
+		t.Error(err)
+	} else if info.Mode() != 0o600 {
+		t.Errorf("the state is %v, want 0600", info.Mode())
+	}
 	// A file that holds a release no release.json could hold names
 	// nothing to fetch; what the person said to pass over is kept.
 	if err := os.WriteFile(path, []byte(`{"checked":"2026-12-09T01:02:03Z","skipped":"1.3.0","latest":{"version":5,"semver":"1.4.0","commit":"x","files":{"linux-amd64":{"name":"../../gnosh"}}}}`), 0o600); err != nil {
@@ -469,6 +474,23 @@ func TestState(t *testing.T) {
 	}
 	if s := ReadState(path); !s.Checked.IsZero() || s.Latest != nil {
 		t.Errorf("a file that is not one is read as %+v", s)
+	}
+	// Where it cannot be written, that is said, what is in its place
+	// stands and nothing is left beside it.
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(path, "inside"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := (State{Checked: at}).Write(path); err == nil || !strings.Contains(err.Error(), "could not be kept in "+path) {
+		t.Errorf("a state written where a folder is: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(path, "inside")); err != nil {
+		t.Errorf("what was in the state's place is not as it was: %v", err)
+	}
+	if left, _ := os.ReadDir(filepath.Dir(path)); len(left) != 1 {
+		t.Errorf("a write that failed left %v", left)
 	}
 }
 

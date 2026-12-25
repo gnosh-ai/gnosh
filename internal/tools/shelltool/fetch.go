@@ -112,7 +112,8 @@ func CopyCommand(path string, most int64) string {
 // there; nothing else is run and nothing is written on the other machine.
 // The copy may take as long as the longest foreground command
 // (Options.MaxTimeout), and it stops when ctx is cancelled or the manager
-// is closed. dst is written only when the whole file has arrived: on any
+// is closed. dst is written only when the whole file has arrived, and is
+// flushed to disk, for a caller that renames it into its place: on any
 // failure it is not there afterwards, and FileCopy.Problem says what
 // happened.
 func (m *Manager) CopyFromHost(ctx context.Context, name, path, dst string, most int64) FileCopy {
@@ -303,6 +304,9 @@ func readCopy(spool, dst string, most int64) (copyRead, error) {
 	}
 	copied, err := io.CopyN(out, r, n)
 	got.copied = copied
+	if err == nil {
+		err = out.Sync()
+	}
 	if cerr := out.Close(); err == nil || errors.Is(err, io.EOF) {
 		err = cerr
 	}

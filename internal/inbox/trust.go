@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/gnosh-ai/gnosh/internal/config"
 )
 
 // A machine the person marks as trusted (gnosh inbox trust NAME) is one
@@ -101,22 +103,11 @@ func (b *Box) SetTrusted(ctx context.Context, name string, trusted bool) (change
 	} else {
 		names = slices.DeleteFunc(names, func(n string) bool { return n == name })
 	}
-	path := filepath.Join(b.Dir, trustedFile)
-	tmp, err := os.CreateTemp(b.Dir, ".trusted-*")
-	if err != nil {
-		return false, err
-	}
 	text := ""
 	if len(names) > 0 {
 		text = strings.Join(names, "\n") + "\n"
 	}
-	_, werr := tmp.WriteString(text)
-	if cerr := tmp.Close(); werr != nil || cerr != nil {
-		os.Remove(tmp.Name())
-		return false, errors.Join(werr, cerr)
-	}
-	if err := os.Rename(tmp.Name(), path); err != nil {
-		os.Remove(tmp.Name())
+	if err := config.WriteFileAtomic(filepath.Join(b.Dir, trustedFile), []byte(text), 0o600); err != nil {
 		return false, err
 	}
 	return true, nil

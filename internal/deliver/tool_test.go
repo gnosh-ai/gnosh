@@ -407,6 +407,13 @@ func TestDeliverFromAHost(t *testing.T) {
 	if strings.Contains(b.list(), "another") {
 		t.Errorf("a file that could not be fetched is on the list: %q", b.list())
 	}
+	// The copy made before stands, with no part of another beside it.
+	if _, _, body := fetch(t, http.MethodGet, address); body != "a second cut" {
+		t.Errorf("after a copy that failed the address serves %q", body)
+	}
+	if hidden, _ := filepath.Glob(filepath.Join(filepath.Dir(copies[0]), ".*")); len(hidden) != 0 {
+		t.Errorf("a copy that failed left %q", hidden)
+	}
 }
 
 // A file on a host that is larger than gnosh copies back is recorded with
