@@ -5,7 +5,6 @@ package ui
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -35,17 +34,7 @@ func TestThoughtClicksBinding(t *testing.T) {
 	if os.Getenv("GNOSH_TMUX") != "1" {
 		t.Skip("set GNOSH_TMUX=1 to try gnosh's tmux binding")
 	}
-	if _, err := exec.LookPath("tmux"); err != nil {
-		t.Skip("tmux is not installed")
-	}
-	sock := fmt.Sprintf("gnosh-click-%d", os.Getpid())
-	tmux := func(args ...string) string {
-		cmd := exec.Command("tmux", append([]string{"-L", sock, "-f", "/dev/null"}, args...)...)
-		cmd.Env = append(os.Environ(), "LC_ALL=C.UTF-8", "TERM=xterm-256color")
-		out, _ := cmd.CombinedOutput()
-		return strings.TrimRight(string(out), "\n")
-	}
-	defer tmux("kill-server")
+	tmux, sock := apptest.Tmux(t)
 	tmux("new-session", "-d", "-s", "t", "-x", "60", "-y", "10", "sleep 3600")
 	major, minor, ok := tmuxRelease(strings.TrimPrefix(tmux("-V"), "tmux "))
 	if !ok || major == 3 && minor < 4 {

@@ -5,7 +5,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -243,16 +242,9 @@ func TestSidePaneInTmux(t *testing.T) {
 // terminal's clipboard is its buffer.
 func farTerminal(t *testing.T, p *pane, cols, rows int) func(args ...string) string {
 	t.Helper()
-	sock := fmt.Sprintf("gnosh-main-outer-%d", os.Getpid())
-	outer := func(args ...string) string {
-		c := exec.Command("tmux", append([]string{"-L", sock, "-f", "/dev/null"}, args...)...)
-		c.Env = append(os.Environ(), "LC_ALL=C.UTF-8", "TERM=xterm-256color")
-		out, _ := c.CombinedOutput()
-		return strings.TrimRight(string(out), "\n")
-	}
-	t.Cleanup(func() { outer("kill-server") })
+	outer, _ := apptest.Tmux(t)
 	outer("new-session", "-d", "-s", "o", "-x", fmt.Sprint(cols), "-y", fmt.Sprint(rows),
-		fmt.Sprintf("env -u TMUX -u TMUX_PANE tmux -L gnosh-main-%d attach -t main", os.Getpid()))
+		"env -u TMUX -u TMUX_PANE tmux -L "+p.socket+" attach -t main")
 	outer("set", "-s", "set-clipboard", "on")
 	p.until("the terminal has joined the session", func() bool {
 		return p.tmux("display-message", "-p", "-t", "main", "#{session_attached}") == "1"

@@ -17,8 +17,9 @@ import (
 // gnosh takes its window over as it would any terminal, and what the
 // window shows is what a person would see.
 type pane struct {
-	t    *testing.T
-	tmux func(args ...string) string
+	t      *testing.T
+	tmux   func(args ...string) string
+	socket string
 }
 
 // quoted is a word as a shell takes it literally.
@@ -33,18 +34,8 @@ func openTmux(t *testing.T, w *apptest.World, command string) *pane {
 	if os.Getenv("GNOSH_UI_TMUX") != "1" {
 		t.Skip("set GNOSH_UI_TMUX=1 to try gnosh in tmux")
 	}
-	if _, err := exec.LookPath("tmux"); err != nil {
-		t.Skip("tmux is not installed")
-	}
-	socket := fmt.Sprintf("gnosh-main-%d", os.Getpid())
 	p := &pane{t: t}
-	p.tmux = func(args ...string) string {
-		cmd := exec.Command("tmux", append([]string{"-L", socket, "-f", "/dev/null"}, args...)...)
-		cmd.Env = append(os.Environ(), "LC_ALL=C.UTF-8", "TERM=xterm-256color")
-		out, _ := cmd.CombinedOutput()
-		return strings.TrimRight(string(out), "\n")
-	}
-	t.Cleanup(func() { p.tmux("kill-server") })
+	p.tmux, p.socket = apptest.Tmux(t)
 	p.tmux("new-session", "-d", "-s", "main", "-x", "100", "-y", "30", "-c", w.Dir, command)
 	return p
 }

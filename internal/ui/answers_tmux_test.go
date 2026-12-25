@@ -4,8 +4,6 @@ package ui
 
 import (
 	"fmt"
-	"os"
-	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -32,16 +30,10 @@ func (ps *panes) seenFrom(w *apptest.World, cols, rows int, env ...string) *farT
 		cmd+` -y; echo "gnosh ended with $?"; exec sleep 3600`)
 	ps.tmux("set", "-g", "mouse", "on")
 	p := &pane{t: ps.t, tmux: ps.tmux, name: "main"}
-	sock := fmt.Sprintf("gnosh-outer-%d", os.Getpid())
-	f := &farTerminal{p: p, outer: func(args ...string) string {
-		c := exec.Command("tmux", append([]string{"-L", sock, "-f", "/dev/null"}, args...)...)
-		c.Env = append(os.Environ(), "LC_ALL=C.UTF-8", "TERM=xterm-256color")
-		out, _ := c.CombinedOutput()
-		return strings.TrimRight(string(out), "\n")
-	}}
-	ps.t.Cleanup(func() { f.outer("kill-server") })
+	f := &farTerminal{p: p}
+	f.outer, _ = apptest.Tmux(ps.t)
 	f.outer("new-session", "-d", "-s", "o", "-x", fmt.Sprint(cols), "-y", fmt.Sprint(rows),
-		fmt.Sprintf("env -u TMUX -u TMUX_PANE tmux -L gnosh-ui-%d attach -t main", os.Getpid()))
+		"env -u TMUX -u TMUX_PANE tmux -L "+ps.socket+" attach -t main")
 	f.outer("set", "-s", "set-clipboard", "on")
 	// The terminal has joined the session, and came over ssh, as tmux
 	// noted when it joined.

@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strconv"
@@ -14,6 +13,7 @@ import (
 
 	xterm "golang.org/x/term"
 
+	"github.com/gnosh-ai/gnosh/internal/app/apptest"
 	"github.com/gnosh-ai/gnosh/internal/term/vtest"
 )
 
@@ -107,17 +107,7 @@ func TestRendererInTmux(t *testing.T) {
 	if os.Getenv("GNOSH_TMUX") != "1" {
 		t.Skip("set GNOSH_TMUX=1 to try the renderer in tmux")
 	}
-	if _, err := exec.LookPath("tmux"); err != nil {
-		t.Skip("tmux is not installed")
-	}
-	socket := fmt.Sprintf("gnosh-term-%d", os.Getpid())
-	tmux := func(args ...string) string {
-		cmd := exec.Command("tmux", append([]string{"-L", socket, "-f", "/dev/null"}, args...)...)
-		cmd.Env = append(os.Environ(), "LC_ALL=C.UTF-8", "TERM=xterm-256color")
-		out, _ := cmd.CombinedOutput()
-		return strings.TrimRight(string(out), "\n")
-	}
-	defer tmux("kill-server")
+	tmux, _ := apptest.Tmux(t)
 	// A session that outlives the others keeps the server running.
 	tmux("new-session", "-d", "-s", "keep", "sleep 3600")
 	long := "0123456789abcdefghijklmnopqrstuvwxyzABCD"

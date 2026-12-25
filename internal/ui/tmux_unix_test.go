@@ -3,13 +3,13 @@
 package ui
 
 import (
-	"fmt"
 	"os"
-	"os/exec"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/gnosh-ai/gnosh/internal/app/apptest"
 )
 
 // TestTmuxPaneJumps shows, on a tmux server of the test's own, that going
@@ -20,17 +20,7 @@ func TestTmuxPaneJumps(t *testing.T) {
 	if os.Getenv("GNOSH_TMUX") != "1" {
 		t.Skip("set GNOSH_TMUX=1 to try Ctrl+Q's tmux pane")
 	}
-	if _, err := exec.LookPath("tmux"); err != nil {
-		t.Skip("tmux is not installed")
-	}
-	sock := fmt.Sprintf("gnosh-ui-%d", os.Getpid())
-	tmux := func(args ...string) string {
-		cmd := exec.Command("tmux", append([]string{"-L", sock, "-f", "/dev/null"}, args...)...)
-		cmd.Env = append(os.Environ(), "LC_ALL=C.UTF-8", "TERM=xterm-256color")
-		out, _ := cmd.CombinedOutput()
-		return strings.TrimRight(string(out), "\n")
-	}
-	defer tmux("kill-server")
+	tmux, sock := apptest.Tmux(t)
 	tmux("new-session", "-d", "-s", "t", "-x", "60", "-y", "10", "seq 1 200; sleep 3600")
 	p := tmuxPane{pane: tmux("display-message", "-p", "-t", "t", "#{pane_id}"), sock: sock}
 	for deadline := time.Now().Add(5 * time.Second); !strings.Contains(tmux("capture-pane", "-p", "-t", p.pane), "200"); time.Sleep(50 * time.Millisecond) {
@@ -84,17 +74,7 @@ func TestTmuxPaneJumpsWhileItIsWrittenTo(t *testing.T) {
 	if os.Getenv("GNOSH_TMUX") != "1" {
 		t.Skip("set GNOSH_TMUX=1 to try Ctrl+Q's tmux pane")
 	}
-	if _, err := exec.LookPath("tmux"); err != nil {
-		t.Skip("tmux is not installed")
-	}
-	sock := fmt.Sprintf("gnosh-ui-w-%d", os.Getpid())
-	tmux := func(args ...string) string {
-		cmd := exec.Command("tmux", append([]string{"-L", sock, "-f", "/dev/null"}, args...)...)
-		cmd.Env = append(os.Environ(), "LC_ALL=C.UTF-8", "TERM=xterm-256color")
-		out, _ := cmd.CombinedOutput()
-		return strings.TrimRight(string(out), "\n")
-	}
-	defer tmux("kill-server")
+	tmux, sock := apptest.Tmux(t)
 	tmux("new-session", "-d", "-s", "t", "-x", "60", "-y", "10", "i=0; while :; do i=$((i+1)); echo line $i; sleep 0.002; done")
 	p := tmuxPane{pane: tmux("display-message", "-p", "-t", "t", "#{pane_id}"), sock: sock}
 	time.Sleep(500 * time.Millisecond)

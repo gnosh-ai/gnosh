@@ -243,9 +243,10 @@ func TestWithAFailingServer(t *testing.T) {
 
 // panes is a tmux server of a test's own.
 type panes struct {
-	t    *testing.T
-	tmux func(args ...string) string
-	self string
+	t      *testing.T
+	tmux   func(args ...string) string
+	socket string
+	self   string
 }
 
 // pane is one pane of it, with gnosh running in it.
@@ -262,22 +263,12 @@ func startPanes(t *testing.T) *panes {
 	if os.Getenv("GNOSH_UI_TMUX") != "1" {
 		t.Skip("set GNOSH_UI_TMUX=1 to try the interface in tmux")
 	}
-	if _, err := exec.LookPath("tmux"); err != nil {
-		t.Skip("tmux is not installed")
-	}
-	socket := fmt.Sprintf("gnosh-ui-%d", os.Getpid())
-	tmux := func(args ...string) string {
-		cmd := exec.Command("tmux", append([]string{"-L", socket, "-f", "/dev/null"}, args...)...)
-		cmd.Env = append(os.Environ(), "LC_ALL=C.UTF-8", "TERM=xterm-256color")
-		out, _ := cmd.CombinedOutput()
-		return strings.TrimRight(string(out), "\n")
-	}
-	t.Cleanup(func() { tmux("kill-server") })
+	tmux, socket := apptest.Tmux(t)
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &panes{t: t, tmux: tmux, self: self}
+	return &panes{t: t, tmux: tmux, socket: socket, self: self}
 }
 
 // gnosh is the command line that runs gnosh in a world, with the world's
