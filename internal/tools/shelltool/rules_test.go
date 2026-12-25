@@ -452,6 +452,10 @@ func TestWaitOnOwnName(t *testing.T) {
 			}
 		}
 	}
+	// The brackets take in the whole of the first character.
+	if err := ownNameWait("übersicht"); !strings.Contains(err.Error(), "pgrep -f '[ü]bersicht'") {
+		t.Errorf("the refusal of a loop that waits on übersicht:\n%s", err)
+	}
 	res := run(t, t.Context(), m, BashName, env, args{argCommand: "while pgrep -f seedposts >/dev/null; do sleep 60; done; touch ran"})
 	if !res.IsError || !strings.Contains(core.TextOf(res.Content), "that loop never ends") {
 		t.Errorf("Run of a loop that waits on its own name: %q", core.TextOf(res.Content))

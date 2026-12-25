@@ -441,9 +441,7 @@ func (s *session) thinking(piece string) {
 	}
 	rp.thinkRest += piece
 	if !s.detail {
-		if len(rp.thinkRest) > thinkKeep {
-			rp.thinkRest = rp.thinkRest[len(rp.thinkRest)-thinkKeep:]
-		}
+		rp.thinkRest = endOf(rp.thinkRest, thinkKeep)
 		return
 	}
 	if i := strings.LastIndexByte(rp.thinkRest, '\n'); i >= 0 {

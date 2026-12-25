@@ -44,13 +44,12 @@ func newProgressSink(fn func(core.Progress), callID string) *progressSink {
 func (s *progressSink) write(p []byte) {
 	s.mu.Lock()
 	if len(s.pending)+len(p) > progressBacklogBytes {
-		// The listener is behind. Keep the newest output.
-		s.dropped += int64(len(s.pending))
+		// The listener is behind. Keep the newest output, from the start of
+		// a character.
+		s.dropped += int64(len(s.pending) + len(p))
 		s.pending = s.pending[:0]
-		if over := len(p) - progressBacklogBytes; over > 0 {
-			s.dropped += int64(over)
-			p = p[over:]
-		}
+		p = dropBrokenStart(p[max(len(p)-progressBacklogBytes, 0):])
+		s.dropped -= int64(len(p))
 	}
 	s.pending = append(s.pending, p...)
 	s.mu.Unlock()

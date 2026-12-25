@@ -279,6 +279,21 @@ func TestGnokeyToolRefuses(t *testing.T) {
 	}
 }
 
+// More than the model is given of what gnokey printed is cut between two
+// characters, and how much was left out is said.
+func TestGnokeyToolCutsALongAnswer(t *testing.T) {
+	w := gnokeyWorld(t,
+		apptest.Reply{Calls: []apptest.Call{gnokeyCallOf("c1", "gnokey query vm/qrender -data 'gno.land/r/demo/poem:'")}},
+		apptest.Reply{Text: "Read."})
+	w.Write(w.Root+"/answer", "x"+strings.Repeat("語", gnokeyOutput/3+1000))
+	w.Script(w.Root+"/gnobin/gnokey", "cat "+w.Root+"/answer")
+	gnokeySession(t, w, "read the poem", "", "-y")
+	want := "x" + strings.Repeat("語", gnokeyOutput/3-1) + "\n[3003 more bytes of gnokey's output were left out]"
+	if got := toolResult(t, w, 1, "c1"); got != want {
+		t.Errorf("the end of what the model read: %q", got[max(len(got)-80, 0):])
+	}
+}
+
 // A gnokey that is not the one the session started with is handed no
 // password: a model that rebuilt or replaced it would read the password.
 func TestGnokeyToolRefusesAChangedGnokey(t *testing.T) {

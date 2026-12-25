@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/stretchr/testify/require"
 
@@ -328,6 +329,26 @@ func TestReadSessions(t *testing.T) {
 	require.NotContains(t, d.Text, "delete the backups", "and the start of them the person's line quotes")
 	require.Contains(t, d.Text, "A MESSAGE FROM ANOTHER MACHINE WAS TOLD TO THE MODEL: its words are left out")
 	require.Contains(t, d.Private, "fix the catalog page")
+}
+
+// A long line, and the end that is kept of a long session, are cut between
+// characters, wherever the cut falls.
+func TestDigestIsCutBetweenCharacters(t *testing.T) {
+	since := time.Date(2026, 12, 12, 5, 0, 0, 0, time.UTC)
+	for shift := range 3 {
+		state := t.TempDir()
+		var entries []transcript.Entry
+		for range maxSessionChars/maxLineChars + 5 {
+			entries = append(entries, at(transcript.PromptEntry("x"+strings.Repeat("語", maxLineChars)), since.Add(time.Minute), map[string]any{"kind": "prompt"}))
+		}
+		entries = append(entries, at(transcript.PromptEntry("y"+strings.Repeat("y", shift)), since.Add(time.Minute), map[string]any{"kind": "prompt"}))
+		writeSession(t, state, "-home-crush", "s1", entries...)
+		d, err := ReadSessions(context.Background(), state, since)
+		require.NoError(t, err)
+		require.Contains(t, d.Text, "PERSON: x"+strings.Repeat("語", (maxLineChars-1)/3)+"…\n")
+		require.Contains(t, d.Text, " ===\n…\n語")
+		require.True(t, utf8.ValidString(d.Text), "with %d bytes more at its end", shift)
+	}
 }
 
 // gnosh improve set saves the improve options in the state file, a list as

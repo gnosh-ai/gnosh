@@ -163,6 +163,26 @@ func TestHugeOutput(t *testing.T) {
 	}
 }
 
+// Live output that is dropped is dropped up to the start of a character,
+// though the pieces it comes in end inside one, and all of what was dropped
+// is counted.
+func TestLiveOutputIsDroppedBetweenCharacters(t *testing.T) {
+	t.Parallel()
+	text := []byte(strings.Repeat("語", 100000))
+	for _, piece := range []int{len(text), 100000, 32 << 10} {
+		s := &progressSink{wake: make(chan struct{}, 1)} // (nothing takes from it)
+		for p := text; len(p) > 0; p = p[min(piece, len(p)):] {
+			s.write(p[:min(piece, len(p))])
+		}
+		if len(s.pending) == 0 || s.dropped == 0 || s.dropped+int64(len(s.pending)) != int64(len(text)) {
+			t.Errorf("in pieces of %d: %d bytes wait and %d were dropped, of %d", piece, len(s.pending), s.dropped, len(text))
+		}
+		if !utf8.Valid(s.pending) {
+			t.Errorf("in pieces of %d: what waits begins with %q", piece, s.pending[:6])
+		}
+	}
+}
+
 func TestHugeOutputWithASlowListener(t *testing.T) {
 	t.Parallel()
 	m := newManager(t, Options{MaxSpoolBytes: 1 << 20})

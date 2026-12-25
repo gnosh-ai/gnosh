@@ -11,7 +11,10 @@ package gnovm
 
 import (
 	"context"
+	"fmt"
 	"runtime"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -112,6 +115,17 @@ sink = fmt.Sprintf("%v", b)`)
 	res := runErr(t, h, "", `fmt.Sprintf(strings.Repeat("%[1]65536d", 100), 1)`)
 	require.Contains(t, res.Err.Error(), "the widths and precisions of the format add up to over")
 	require.Equal(t, `"    1|ab"`, run(t, h, "", `fmt.Sprintf("%5d|%.2s", 1, "abc")`).Value)
+}
+
+// A long string shown as a value, and what a call prints, are each cut
+// between two characters. (Neither limit is a whole number of characters
+// three bytes long.)
+func TestLongTextIsCutBetweenCharacters(t *testing.T) {
+	t.Parallel()
+	h := newTestHost(t, t.TempDir())
+	require.Equal(t, strconv.Quote(strings.Repeat("語", maxValue/3))+"… (30000 bytes)", run(t, h, "", `strings.Repeat("語", 10000)`).Value)
+	shown := strings.Repeat("語", maxOutput/3)
+	require.Equal(t, shown+fmt.Sprintf("\n… (%d more bytes of output not shown)", 90001-len(shown)), run(t, h, "", `println(strings.Repeat("語", 30000))`).Output)
 }
 
 func TestFmtChargesPerElement(t *testing.T) {

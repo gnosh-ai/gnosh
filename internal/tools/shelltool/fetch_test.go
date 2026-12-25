@@ -296,6 +296,21 @@ func TestCopyFromHostStops(t *testing.T) {
 	}
 }
 
+// Of what the other machine said in place of a file only the end is kept,
+// from the start of a character, wherever the cut falls.
+func TestReadCopyKeepsWholeCharacters(t *testing.T) {
+	for shift := range 3 {
+		spool := filepath.Join(t.TempDir(), "spool")
+		if err := os.WriteFile(spool, []byte("ls: "+strings.Repeat("語", 2000)+strings.Repeat("!", shift)+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		got, err := readCopy(spool, filepath.Join(t.TempDir(), "dst"), 100)
+		if want := strings.Repeat("語", 299) + "…"; err != nil || got.said != want {
+			t.Errorf("with %d bytes more at its end: %.12q (%v), want %.12q", shift, got.said, err, want)
+		}
+	}
+}
+
 // Whatever comes down from the other machine, reading it never crashes,
 // and no more is written to the destination than the size it gave, and
 // nothing at all for a file over the limit.

@@ -137,6 +137,20 @@ func TestPatternBudget(t *testing.T) {
 	}
 }
 
+// A long pattern that is not used is named by its first 40 characters, cut
+// between two of them.
+func TestLongPatternIsNamedByItsStart(t *testing.T) {
+	want := strings.Repeat("語", 40)
+	if _, bad := compilePatterns([]string{strings.Repeat("語", maxPatternLen)}); len(bad) != 1 || bad[0].src != want+"..." {
+		t.Errorf("a pattern too long to read: %q, want %q", bad, want+"...")
+	}
+	nine := strings.Repeat("{a,b}", 9)
+	_, bad := compilePatterns([]string{nine, nine, want + "語", want})
+	if len(bad) != 3 || bad[1].src != want+"..." || bad[2].src != want {
+		t.Errorf("patterns past the budget: %q, want %q and %q", bad, want+"...", want)
+	}
+}
+
 func TestPatternMatchingDoesNotBlowUp(t *testing.T) {
 	// Many "**" against a long path that almost matches: without a memo
 	// this would take longer than the test run.

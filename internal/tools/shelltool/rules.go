@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gnosh-ai/gnosh/internal/core"
 	"github.com/gnosh-ai/gnosh/internal/shellquote"
@@ -315,7 +316,8 @@ func simpleCommand(s string) string {
 
 // ownNameWait is the refusal of a loop that waits on its own name.
 func ownNameWait(pattern string) error {
-	bracketed := "[" + pattern[:1] + "]" + pattern[1:]
+	_, first := utf8.DecodeRuneInString(pattern)
+	bracketed := "[" + pattern[:first] + "]" + pattern[first:]
 	return fmt.Errorf("the command waits in a loop on pgrep -f %s, and that loop never ends: the shell that runs the loop is given the whole command as its own argument, here and on a machine reached with ssh alike, so pgrep -f finds the loop itself for as long as it runs. Wait on the process, not on its name: keep its pid when you start it (some-command & pid=$!) and wait for that (wait $pid in the same shell, or: while kill -0 $pid 2>/dev/null; do sleep 5; done). If the name is all there is, write the pattern so that it cannot match its own text: pgrep -f %s",
 		shellquote.Quote(pattern), shellquote.Quote(bracketed))
 }

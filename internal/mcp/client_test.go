@@ -266,6 +266,18 @@ func TestStartFailures(t *testing.T) {
 	}
 }
 
+// The end that is kept of what a server wrote on its standard error begins
+// with a whole character.
+func TestKeptErrorsBeginWithAWholeCharacter(t *testing.T) {
+	errs := &capped{max: 7}
+	for _, p := range []string{"日本", "語"} {
+		_, _ = errs.Write([]byte(p))
+	}
+	if got := errs.String(); got != "本語" {
+		t.Errorf("the last 7 bytes of 日本語 are kept as %q", got)
+	}
+}
+
 // A server named by its bare name is looked for on the PATH its env gives
 // it, as Claude Code finds it, and not on this process's own.
 func TestStartFindsTheProgramOnItsOwnPath(t *testing.T) {

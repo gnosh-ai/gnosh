@@ -222,6 +222,22 @@ exit 1
 	}
 }
 
+// What a gnosh started as a child said last is its last line, from a
+// character's start where the line is longer than what is kept.
+func TestChildSaid(t *testing.T) {
+	for said, want := range map[string]string{
+		"starting\ngnosh: no session has that id.\n": "no session has that id",
+		strings.Repeat("語", tailKept):                strings.Repeat("語", tailKept/3),
+		"\n":                                         "it printed no session",
+	} {
+		var errs tailWriter
+		_, _ = errs.Write([]byte(said))
+		if got := childSaid(string(errs.b), nil, "it printed no session"); got != want {
+			t.Errorf("of %.20q...: %.20q, want %.20q", said, got, want)
+		}
+	}
+}
+
 // gnosh attach opens the agent view on one run, named by its id, the start
 // of one, or its name, with every folder's runs however old; with no
 // terminal it says how to follow the run instead; a run it cannot find is

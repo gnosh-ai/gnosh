@@ -298,6 +298,21 @@ func TestRunLoggedFromTwoFolders(t *testing.T) {
 	}
 }
 
+// Only the end of a run's log is read. The line it begins in is kept from a
+// character's start, wherever that falls.
+func TestReadRunLogBeginsWithAWholeCharacter(t *testing.T) {
+	const id = "01a1ee90-0000-7000-8000-000000000001"
+	for shift := range 3 {
+		path := filepath.Join(t.TempDir(), id+".background.log")
+		if err := os.WriteFile(path, []byte(strings.Repeat("語", runLogRead/2)+"\nThe end"+strings.Repeat(".", shift)+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if r := readRunLog(path, id, time.Time{}); len(r.output) != 2 || !strings.HasPrefix(r.output[0], "語") {
+			t.Errorf("with %d bytes more at its end, %d lines are kept, the first from %.6q", shift, len(r.output), r.output[0])
+		}
+	}
+}
+
 // Whatever a run's log holds, reading it ends, and gnosh's own lines are
 // taken only from where gnosh writes them.
 func FuzzReadRunLog(f *testing.F) {

@@ -256,6 +256,16 @@ func TestHTTPFailures(t *testing.T) {
 		t.Errorf("nobody there: %v", err)
 	}
 
+	// A server that says at length what went wrong is quoted up to a
+	// character's end.
+	long := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "x"+strings.Repeat("語", 1000), http.StatusInternalServerError)
+	}))
+	defer long.Close()
+	if _, err := StartHTTP(ctx, "x", long.URL, nil, Options{}); err == nil || !strings.HasSuffix(err.Error(), "500 Internal Server Error: x"+strings.Repeat("語", 666)) {
+		t.Errorf("a server that says much: %q", err)
+	}
+
 	// A session the server has ended.
 	f = &fakeHTTP{}
 	srv2 := httptest.NewServer(f)

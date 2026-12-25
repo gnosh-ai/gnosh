@@ -349,7 +349,7 @@ func (u *UI) add(ev any) {
 			if isOutput && l.CallID == e.CallID && same(&l.Meta, &e.Meta) {
 				l.Text += e.Text
 				if len(l.Text) > 2*tailKeep {
-					l.Text = l.Text[len(l.Text)-tailKeep:]
+					l.Text = endOf(l.Text, tailKeep)
 				}
 				return
 			}
@@ -363,7 +363,7 @@ func (u *UI) add(ev any) {
 		}
 		cp := *e
 		if len(cp.Text) > 2*tailKeep {
-			cp.Text = cp.Text[len(cp.Text)-tailKeep:]
+			cp.Text = endOf(cp.Text, tailKeep)
 		}
 		ev = &cp
 	}

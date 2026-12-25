@@ -536,6 +536,9 @@ func (f *lineFilter) grow(b []byte) {
 
 // end closes the line being put together and passes it on if it matches.
 func (f *lineFilter) end(newline bool) {
+	if f.size > len(f.line) {
+		f.line = dropBrokenEnd(f.line) // (it was cut, and maybe inside a character)
+	}
 	switch {
 	case f.broken:
 		f.broken = false

@@ -24,6 +24,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 )
 
 // ProtocolVersion is the version of MCP the client asks for. A server
@@ -856,7 +857,7 @@ func mustJSON(v any) json.RawMessage {
 	return data
 }
 
-// capped keeps the last max bytes written to it.
+// capped keeps the last max bytes written to it, from a character's start.
 type capped struct {
 	mu  sync.Mutex
 	max int
@@ -867,8 +868,11 @@ func (c *capped) Write(p []byte) (int, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.buf = append(c.buf, p...)
-	if len(c.buf) > c.max {
-		c.buf = append([]byte(nil), c.buf[len(c.buf)-c.max:]...)
+	if over := len(c.buf) - c.max; over > 0 {
+		for over < len(c.buf) && !utf8.RuneStart(c.buf[over]) {
+			over++
+		}
+		c.buf = append([]byte(nil), c.buf[over:]...)
 	}
 	return len(p), nil
 }

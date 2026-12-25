@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app/agentdef"
@@ -519,7 +520,8 @@ func (s *runSource) Open(id string) error {
 	return nil
 }
 
-// tailWriter keeps the last tailKept bytes written to it.
+// tailWriter keeps the last tailKept bytes written to it, from a character's
+// start.
 type tailWriter struct{ b []byte }
 
 const tailKept = 4 << 10
@@ -527,6 +529,9 @@ const tailKept = 4 << 10
 func (t *tailWriter) Write(p []byte) (int, error) {
 	t.b = append(t.b, p...)
 	if over := len(t.b) - tailKept; over > 0 {
+		for over < len(t.b) && !utf8.RuneStart(t.b[over]) {
+			over++
+		}
 		t.b = append(t.b[:0], t.b[over:]...)
 	}
 	return len(p), nil

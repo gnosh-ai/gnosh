@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -236,6 +237,20 @@ func TestBackgroundFilterWaitsForWholeLines(t *testing.T) {
 	})
 	if want := "ERROR: half a line\nERROR: second\n"; got.String() != want {
 		t.Errorf("filtered output = %q, want %q", got.String(), want)
+	}
+}
+
+// A line longer than a filter is given is cut between two characters.
+func TestFilterCutsALongLine(t *testing.T) {
+	t.Parallel()
+	out := newCapture(2 * maxLineBytes)
+	f := &lineFilter{re: regexp.MustCompile("^語"), out: out}
+	for p := []byte(strings.Repeat("語", maxLineBytes) + "\n語\n"); len(p) > 0; p = p[min(1000, len(p)):] {
+		_, _ = f.Write(p[:min(1000, len(p))])
+	}
+	f.finish(true)
+	if got, want := string(out.head), strings.Repeat("語", maxLineBytes/3)+"\n語\n"; got != want {
+		t.Errorf("%d bytes that end in %q, want %d that end in %q", len(got), got[len(got)-12:], len(want), want[len(want)-12:])
 	}
 }
 

@@ -439,7 +439,7 @@ func renderAt(tv gno.TypedValue, depth int) string {
 	case gno.StringKind:
 		s := tv.GetString()
 		if len(s) > maxValue {
-			return strconv.Quote(s[:maxValue]) + fmt.Sprintf("… (%d bytes)", len(s))
+			return strconv.Quote(cutText(s, maxValue)) + fmt.Sprintf("… (%d bytes)", len(s))
 		}
 		return strconv.Quote(s)
 	case gno.PointerKind:
@@ -458,13 +458,13 @@ func renderAt(tv gno.TypedValue, depth int) string {
 // never fails, so a program printing a lot is not stopped by its output.
 type capWriter struct {
 	max   int
-	buf   []byte
+	buf   []byte // the first max bytes, and one that says where the cut falls
 	total int64
 }
 
 func (w *capWriter) Write(p []byte) (int, error) {
 	w.total += int64(len(p))
-	if room := w.max - len(w.buf); room > 0 {
+	if room := w.max + 1 - len(w.buf); room > 0 {
 		w.buf = append(w.buf, p[:min(room, len(p))]...)
 	}
 	return len(p), nil
@@ -473,8 +473,9 @@ func (w *capWriter) Write(p []byte) (int, error) {
 func (w *capWriter) reset() { w.buf, w.total = w.buf[:0], 0 }
 
 func (w *capWriter) String() string {
-	if dropped := w.total - int64(len(w.buf)); dropped > 0 {
-		return string(w.buf) + fmt.Sprintf("\n… (%d more bytes of output not shown)", dropped)
+	if len(w.buf) > w.max {
+		kept := cutText(string(w.buf), w.max)
+		return kept + fmt.Sprintf("\n… (%d more bytes of output not shown)", w.total-int64(len(kept)))
 	}
 	return string(w.buf)
 }

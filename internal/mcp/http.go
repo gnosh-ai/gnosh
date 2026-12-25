@@ -167,7 +167,8 @@ func (t *httpTransport) answered(m message, resp *http.Response, done func()) er
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 2000))
 		resp.Body.Close()
 		done()
-		if text := strings.TrimSpace(string(body)); text != "" {
+		// (A character cut in two at its end is left out.)
+		if text := strings.TrimSpace(strings.ToValidUTF8(string(body), "")); text != "" {
 			return fmt.Errorf("mcp: the server answered %s: %s", resp.Status, text)
 		}
 		return fmt.Errorf("mcp: the server answered %s", resp.Status)

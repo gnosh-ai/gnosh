@@ -69,8 +69,9 @@ func ReadSessions(ctx context.Context, state string, since time.Time) (Digest, e
 		}
 		text := strings.Join(lines, "\n")
 		if len(text) > maxSessionChars {
-			// The end of a long session: what it came to.
-			text = "…\n" + text[len(text)-maxSessionChars:]
+			// The end of a long session: what it came to. (A character cut
+			// in two is left out.)
+			text = "…\n" + strings.ToValidUTF8(text[len(text)-maxSessionChars:], "")
 		}
 		block := fmt.Sprintf("=== session %s (project %s), last written %s ===\n%s\n\n", f.id, f.project, f.mod.UTC().Format("2006-01-02 15:04 UTC"), text)
 		if b.Len()+len(block) > maxDigestChars {
@@ -145,7 +146,7 @@ func readSession(ctx context.Context, path string, since time.Time) (lines, priv
 		}
 		private = append(private, text)
 		if len(text) > maxLineChars {
-			text = text[:maxLineChars] + "…"
+			text = strings.ToValidUTF8(text[:maxLineChars], "") + "…"
 		}
 		lines = append(lines, fmt.Sprintf("%s %s: %s", at.UTC().Format("15:04:05"), who, text))
 	}

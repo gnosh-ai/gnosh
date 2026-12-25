@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/text"
 )
 
@@ -105,6 +106,38 @@ func TestSafeLines(t *testing.T) {
 	}
 	if got := tail.last(2); strings.Join(got, "|") != "line of output|the end" {
 		t.Errorf("the tail's last lines are %q", got)
+	}
+}
+
+// The end that is kept of a long output, or of long reasoning, begins with a
+// whole character, wherever the cut falls.
+func TestKeptEndsBeginWithAWholeCharacter(t *testing.T) {
+	for shift := range 3 {
+		long := strings.Repeat("語", outputKeep) + strings.Repeat("x", shift)
+		var whole, pieces tailBuf
+		whole.add(long)
+		for rest := long; rest != ""; rest = rest[min(3000, len(rest)):] {
+			pieces.add(rest[:min(3000, len(rest))])
+		}
+		u := &UI{}
+		u.add(progress("c1", long))
+		waits := u.inbox[0].(*agent.ToolProgressEvent).Text
+		u.add(progress("c1", long))
+		g := newRig(t, 80, 24, text.NoColor)
+		g.ev(thought(long))
+		for what, got := range map[string]string{
+			"a command's output":            outputLines(long)[0],
+			"its last lines":                lastLines(long, 1)[0],
+			"live output":                   whole.last(1)[0],
+			"live output in pieces":         pieces.last(1)[0],
+			"live output that waits":        waits,
+			"live output joined to another": u.inbox[0].(*agent.ToolProgressEvent).Text,
+			"reasoning":                     g.s.reply.thinkRest,
+		} {
+			if !strings.HasPrefix(got, "語語") {
+				t.Errorf("%s, with %d bytes more at its end, begins with %q", what, shift, got[:9])
+			}
+		}
 	}
 }
 

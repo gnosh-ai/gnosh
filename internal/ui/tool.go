@@ -89,8 +89,20 @@ type call struct {
 	subLast string
 }
 
+// endOf is the end of s, at most n bytes of it, from a character's start.
+func endOf(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	from := len(s) - n
+	for from < len(s) && !utf8.RuneStart(s[from]) {
+		from++
+	}
+	return s[from:]
+}
+
 // tailBuf keeps the end of a stream of output: its last tailKeep bytes,
-// and how much there was in all.
+// from a character's start, and how much there was in all.
 type tailBuf struct {
 	data  []byte
 	total int
@@ -100,11 +112,14 @@ type tailBuf struct {
 func (t *tailBuf) add(s string) {
 	t.total += len(s)
 	if len(s) >= tailKeep {
-		t.data = append(t.data[:0], s[len(s)-tailKeep:]...)
+		t.data = append(t.data[:0], endOf(s, tailKeep)...)
 		return
 	}
 	t.data = append(t.data, s...)
 	if over := len(t.data) - tailKeep; over > 0 {
+		for over < len(t.data) && !utf8.RuneStart(t.data[over]) {
+			over++
+		}
 		t.data = append(t.data[:0], t.data[over:]...)
 	}
 }
@@ -118,7 +133,7 @@ func (t *tailBuf) last(n int) []string {
 // Only the end of a long text is looked at.
 func lastLines(s string, n int) []string {
 	if len(s) > tailKeep {
-		s = s[len(s)-tailKeep:]
+		s = endOf(s, tailKeep)
 		if i := strings.IndexByte(s, '\n'); i >= 0 {
 			s = s[i+1:]
 		}
@@ -1178,7 +1193,7 @@ func outputLines(s string) []string {
 	}
 	if len(s) > outputKeep {
 		// A text this long is looked at from its end only.
-		s = s[len(s)-outputKeep:]
+		s = endOf(s, outputKeep)
 		if i := strings.IndexByte(s, '\n'); i >= 0 {
 			s = s[i+1:]
 		}

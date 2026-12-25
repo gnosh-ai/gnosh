@@ -251,7 +251,7 @@ func readCopy(spool, dst string, most int64) (copyRead, error) {
 	keep := func(line []byte) {
 		before = append(before, line...)
 		if len(before) > keepBefore {
-			before = before[len(before)-keepBefore:]
+			before = dropBrokenStart(before[len(before)-keepBefore:])
 		}
 	}
 	for !got.marked {

@@ -317,3 +317,13 @@ func TestPieces(t *testing.T) {
 		}
 	}
 }
+
+// Where a name was found is told by the start of it, cut between two
+// characters.
+func TestFindsString(t *testing.T) {
+	f := newFinds(testNames())
+	f.scan(strings.NewReader("ssh osprey-1 uptime"), "notes/"+strings.Repeat("語", 30)+".md")
+	if got, want := f.String(), "`osprey-1` in notes/"+strings.Repeat("語", 24)+"…"; got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+}

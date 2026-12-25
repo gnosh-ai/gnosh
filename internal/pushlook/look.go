@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gnosh-ai/gnosh/internal/config"
 )
@@ -329,8 +330,11 @@ func (f *finds) String() string {
 			break
 		}
 		at := f.first[name]
-		if len(at) > 80 {
-			at = at[:80] + "…"
+		if cut := 80; len(at) > cut {
+			for cut > 0 && !utf8.RuneStart(at[cut]) {
+				cut--
+			}
+			at = at[:cut] + "…"
 		}
 		text := "`" + name + "` in " + strings.ToValidUTF8(at, "?")
 		switch n := len(f.at[name]) - 1; n {

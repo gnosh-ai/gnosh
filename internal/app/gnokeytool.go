@@ -487,8 +487,11 @@ func (t *gnokeyTool) Run(ctx context.Context, call core.ToolCall, env *core.Tool
 	}
 	text := scrubPassword(out.String(), password)
 	password = ""
-	if len(text) > gnokeyOutput {
-		text = text[:gnokeyOutput] + fmt.Sprintf("\n[%d more bytes of gnokey's output were left out]", len(text)-gnokeyOutput)
+	if cut := gnokeyOutput; len(text) > cut {
+		for cut > 0 && !utf8.RuneStart(text[cut]) {
+			cut--
+		}
+		text = text[:cut] + fmt.Sprintf("\n[%d more bytes of gnokey's output were left out]", len(text)-cut)
 	}
 	text = strings.TrimRight(text, "\n")
 	var exit *exec.ExitError

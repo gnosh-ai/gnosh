@@ -82,15 +82,16 @@ func compilePatterns(list []string) ([]pattern, []badPattern) {
 	room := patternBudget
 	for i, src := range list {
 		if len(src) > maxPatternLen {
-			bad = append(bad, badPattern{src[:40] + "...", fmt.Sprintf("it is longer than %d bytes", maxPatternLen)})
+			start, _ := cutText(src, 40)
+			bad = append(bad, badPattern{start + "...", fmt.Sprintf("it is longer than %d bytes", maxPatternLen)})
 			continue
 		}
 		var alts []string
 		if !expandBraces(src, &room, &alts) {
 			bad = append(bad, badPattern{src, fmt.Sprintf("the patterns of one rule come to more than %d once their braces are written out; this one and those after it are left out", patternBudget)})
 			for _, rest := range list[i+1:] {
-				if len(rest) > 40 {
-					rest = rest[:40] + "..."
+				if start, cut := cutText(rest, 40); cut {
+					rest = start + "..."
 				}
 				bad = append(bad, badPattern{rest, "left out, as above"})
 			}

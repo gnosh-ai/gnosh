@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/cli"
@@ -631,6 +632,10 @@ func readRunLog(path, id string, started time.Time) backgroundRun {
 		_, _ = f.Seek(info.Size()-runLogRead, io.SeekStart)
 	}
 	data, _ := io.ReadAll(io.LimitReader(f, runLogRead))
+	// (The end that is read may begin inside a character, which is left out.)
+	for i := 1; i < utf8.UTFMax && len(data) > 0 && !utf8.RuneStart(data[0]); i++ {
+		data = data[1:]
+	}
 	head := false // the lines logHead wrote after a first line go on
 	for _, line := range strings.Split(string(data), "\n") {
 		if head {
