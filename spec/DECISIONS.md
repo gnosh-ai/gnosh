@@ -13228,22 +13228,20 @@ or kept with the reason said (27).
     it stood. The rulings:
     - *An address is shown by one rule.* `config.DisplayURL` promised to
       leave out what can hold a secret and showed the path, where a
-      webhook's token sits. It is `hooks.ShownURL` now, which hides a
-      path's long pieces, so `/status`, `gnosh doctor`, the trust question
-      and the logs show a model server's address so. A server that cannot
-      be reached no longer has its whole address, user name and query
-      included, in what the model, the log and a hook's record are given
-      (an http hook, an MCP server, mem's embedding server, whose password
-      went to the log).
+      webhook's token sits. The rule is `hooks.ShownURL`, which hides a
+      path's long pieces, and it has that one name now: `/status`, `gnosh
+      doctor`, the trust question, `/config` and the logs show a model
+      server's address so, and `gnosh models`, which printed passwords. A
+      server that cannot be reached no longer has its whole address, user
+      name and query included, in what the model, the log and a hook's
+      record are given (an http hook, an MCP server, a search server, mem's
+      embedding server, whose password went to the log). Nothing is decided
+      on a shown address any more: which model server is which is told by a
+      digest of its whole address, which is compared and never shown, and
+      an address with a … in it is refused as a setting.
     - *A file whose owner cannot be told is nobody's own.* The inbox's key
       and folders, a delivered file and a project's settings were taken for
       the person's then. They are refused, as another account's are.
-    - *A folder added through a link is a working directory by its name and
-      by its own.* On macOS `/tmp` is `/private/tmp`, and a folder added as
-      `/tmp/x` asked at every read. Its links are followed once, as it is
-      added: a link changed later opens nothing, and the links of a folder
-      that only the project's own files add are not followed. Deny and ask
-      rules, and what gnosh guards by a name, hold for it by either name.
     - *What is written is on disk before it takes its place.* Of 29
       routines that write a file beside its place and rename it, 20 never
       flushed it. Eleven do now, eight of them by `config.WriteFileAtomic`,
@@ -13280,13 +13278,24 @@ or kept with the reason said (27).
     Not mended, because it would not happen: a plan's review closed on reads
     made before the change. Since item 504's second commit the check refuses
     it, 3 times of 3 on the small hosted model.
-    Met on the way and left, his to say: the record of carried files
-    (`CARRIED.md`) has not checked since November, and this item changes
-    carried files too; `internal/prompt` claims every word gnosh says to a
-    model, and forty-five places elsewhere hold some; the logs gnosh appends
-    to are flushed as a session closes, and after a crash a rewind's "begun"
-    can outlive the index lines before it; a rewind to one of several
-    prompts that waited together hands the others back as not sent; and
-    `summary.md` still says the conversation is running out of room, which
-    since item 497 only the person decides.
+    Held back: a folder added through a link still asks at every read (on
+    macOS `/tmp` is `/private/tmp`). A first mend followed the link once, as
+    the folder is added; an independent look before it was pushed found
+    calls it let run that had asked before, so it waits for a ruling and
+    another look, with what that look met besides.
+    Met on the way and left, his to say: a shown address still shows a path
+    piece of sixteen bytes or fewer, which a short token is, and an MCP
+    server's address is still shown whole where gnosh asks about it and
+    lists it; the record of
+    carried files (`CARRIED.md`) has not checked since November, and this
+    item changes carried files too; `internal/prompt` claims every word
+    gnosh says to a model, and forty-five places elsewhere hold some; the
+    logs gnosh appends to are flushed as a session closes, and after a crash
+    a rewind's "begun" can outlive the index lines before it; a rewind to
+    one of several prompts that waited together hands the others back as
+    not sent; `summary.md` still says the conversation is running out of
+    room, which since item 497 only the person decides; and two of the tests
+    that hold gnosh's screen against a real tmux fail on tmux 3.6b, as they
+    did before this item (a line as wide as the screen leaves the line
+    above it).
     Tests: one or more per mend, each seen to fail on the old code.

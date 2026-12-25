@@ -2231,7 +2231,8 @@ Set: the faults are mended, each made to happen first, by his standard for a
 change (`spec/DECISIONS.md` item 506). His: that they be mended, and the
 standard. Claude's own: which faults were real and how each is mended; five
 helpers worked a batch each and Claude read every line; that the same fault
-was looked for everywhere; what was left for him, named in the item.
+was looked for everywhere; that one mend was held back after an independent
+look at it; what was left for him, named in the item.
 
 ## Standing rules of his that shaped the build
 
