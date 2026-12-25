@@ -698,7 +698,7 @@ func tokenCount(n int) string {
 	switch {
 	case n < 1000:
 		return fmt.Sprintf("%d", max(n, 0))
-	case n < 1000000:
+	case n < 999500: // (What would round to 1000K is 1.0M.)
 		return fmt.Sprintf("%dK", (n+500)/1000)
 	}
 	return fmt.Sprintf("%.1fM", float64(n)/1e6)

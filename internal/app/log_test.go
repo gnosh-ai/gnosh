@@ -495,3 +495,17 @@ func TestLogNamesItsCutPoints(t *testing.T) {
 		t.Errorf("after the slide the cut points are %q, want %q", got, want)
 	}
 }
+
+// A count is written as the rest of gnosh writes one: what rounds to a
+// thousand thousands is a million.
+func TestTokenCount(t *testing.T) {
+	for n, want := range map[int]string{
+		-5: "0", 0: "0", 850: "850", 999: "999", 1000: "1K", 1499: "1K", 1500: "2K", 44400: "44K",
+		999_499: "999K", 999_500: "1.0M", 999_999: "1.0M", 1_000_000: "1.0M", 1_234_567: "1.2M",
+		999_949_999: "999.9M", 999_999_999: "1000.0M", 1_000_000_000: "1000.0M",
+	} {
+		if got := tokenCount(n); got != want {
+			t.Errorf("tokenCount(%d) = %q, want %q", n, got, want)
+		}
+	}
+}

@@ -391,6 +391,19 @@ func TestStatusLine(t *testing.T) {
 	require.Equal(t, "failed · mem · ran 31ms", statusLine(&mem))
 }
 
+// Gas is written with three digits and a unit; what rounds to a thousand of
+// one unit is one of the next.
+func TestCount(t *testing.T) {
+	for n, want := range map[int64]string{
+		0: "0", 950: "950", 999: "999", 1000: "1k", 1234: "1.23k", 500_000: "500k",
+		999_499: "999k", 999_500: "1M", 999_999: "1M", 1_000_000: "1M", 4_200_000: "4.2M",
+		999_499_999: "999M", 999_500_000: "1G", 999_999_999: "1G", 1_000_000_000: "1G", 100_000_000_000: "100G",
+		999_499_999_999: "999G", 999_500_000_000: "1T", 1_000_000_000_000: "1T", 12_300_000_000_000: "12.3T",
+	} {
+		assert.Equal(t, want, count(n), "%d", n)
+	}
+}
+
 // renderRun puts a result together in the order of machines.md section
 // 9.5: the value and the output (or the error, with what was printed before
 // it), then what gnosh adds about frames, then the status line, then the

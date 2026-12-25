@@ -683,11 +683,15 @@ func vmArg(vm string) string {
 	return vm
 }
 
+// count writes an amount of gas: 950, 4.2M, 1G. A unit begins where three
+// digits of the one below it would round to a thousand.
 func count(n int64) string {
 	switch {
-	case n >= 1e9:
+	case n >= 999_500_000_000:
+		return fmt.Sprintf("%.3gT", float64(n)/1e12)
+	case n >= 999_500_000:
 		return fmt.Sprintf("%.3gG", float64(n)/1e9)
-	case n >= 1e6:
+	case n >= 999_500:
 		return fmt.Sprintf("%.3gM", float64(n)/1e6)
 	case n >= 1e3:
 		return fmt.Sprintf("%.3gk", float64(n)/1e3)

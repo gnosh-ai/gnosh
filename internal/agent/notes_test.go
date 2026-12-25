@@ -555,6 +555,20 @@ func TestEstimateMessage(t *testing.T) {
 	}
 }
 
+// A count is written as the rest of gnosh writes one: what rounds to a
+// thousand thousands is a million.
+func TestTokens(t *testing.T) {
+	for n, want := range map[int]string{
+		0: "0", 850: "850", 999: "999", 1000: "1K", 1499: "1K", 1500: "2K", 44400: "44K",
+		999_499: "999K", 999_500: "1.0M", 999_999: "1.0M", 1_000_000: "1.0M", 1_234_567: "1.2M",
+		999_949_999: "999.9M", 999_999_999: "1000.0M", 1_000_000_000: "1000.0M",
+	} {
+		if got := tokens(n); got != want {
+			t.Errorf("tokens(%d) = %q, want %q", n, got, want)
+		}
+	}
+}
+
 // A result with nothing in it says so: no message a model is sent may
 // hold an empty text block.
 func TestEmptyToolResultSaysSo(t *testing.T) {

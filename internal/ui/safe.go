@@ -239,7 +239,7 @@ func tokens(n int) string {
 		return fmt.Sprint(n)
 	case n < 10_000:
 		return strings.TrimSuffix(fmt.Sprintf("%.1f", float64(n)/1000), ".0") + "k"
-	case n < 1_000_000:
+	case n < 999_500: // (What would round to 1000k is 1M.)
 		return fmt.Sprintf("%dk", (n+500)/1000)
 	}
 	return strings.TrimSuffix(fmt.Sprintf("%.1f", float64(n)/1_000_000), ".0") + "M"

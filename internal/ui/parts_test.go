@@ -22,7 +22,10 @@ func TestWords(t *testing.T) {
 			t.Errorf("span(%v) = %q, want %q", d, got, want)
 		}
 	}
-	for n, want := range map[int]string{0: "0", 812: "812", 1000: "1k", 1234: "1.2k", 9999: "10k", 14200: "14k", 262144: "262k", 1_200_000: "1.2M"} {
+	for n, want := range map[int]string{
+		0: "0", 812: "812", 999: "999", 1000: "1k", 1234: "1.2k", 9999: "10k", 14200: "14k", 262144: "262k",
+		999_499: "999k", 999_500: "1M", 999_999: "1M", 1_000_000: "1M", 1_200_000: "1.2M", 1_000_000_000: "1000M",
+	} {
 		if got := tokens(n); got != want {
 			t.Errorf("tokens(%d) = %q, want %q", n, got, want)
 		}
