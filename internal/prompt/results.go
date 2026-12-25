@@ -13,53 +13,6 @@ import (
 // plain sentence in square brackets; a refusal begins with the words the
 // rest of gnosh knows a refused close by.
 
-// PopNote returns the note appended to the answer of the call that entered
-// a todo, once the todo has been popped: what came between the two was
-// removed from the model's context. calls counts the tool calls of the
-// removed replies by tool name, and messages counts the removed messages,
-// which is said instead when there was no tool call. With nothing removed
-// there is no note.
-//
-// Without the note, a long session's history reads as a row of todos
-// entered and popped at once, and a model copies the row.
-func (s *Set) PopNote(calls map[string]int, messages int) string {
-	return s.cutNote(textPopNote, calls, messages)
-}
-
-// SlideNote returns the note for the place where rounds slid out of the
-// view to make room: it is appended to the answer the view keeps just
-// before them. calls and messages are as for PopNote.
-func (s *Set) SlideNote(calls map[string]int, messages int) string {
-	return s.cutNote(textSlideNote, calls, messages)
-}
-
-func (s *Set) cutNote(name string, calls map[string]int, messages int) string {
-	vals := values{}
-	total := 0
-	var tools []string
-	for _, tool := range slices.Sorted(maps.Keys(calls)) {
-		if n := calls[tool]; n > 0 {
-			total += n
-			tools = append(tools, oneLine(tool, maxName)+" "+strconv.Itoa(n))
-		}
-	}
-	switch {
-	case total == 1:
-		vals.flag("one_call", true)
-		vals["tools"] = tools[0]
-	case total > 1:
-		vals["calls"] = strconv.Itoa(total)
-		vals["tools"] = strings.Join(tools, ", ")
-	case messages == 1:
-		vals.flag("one_message", true)
-	case messages > 1:
-		vals["messages"] = strconv.Itoa(messages)
-	default:
-		return ""
-	}
-	return s.fill(name, vals)
-}
-
 // maxPopChanges is how many changes to mem a pop's receipt names before it
 // counts the rest.
 const maxPopChanges = 4

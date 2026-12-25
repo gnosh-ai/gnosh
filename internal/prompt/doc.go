@@ -474,11 +474,6 @@
 //
 // # Notes inside tool results
 //
-//   - pop-note and slide-note (PopNote, SlideNote) are appended to the
-//     answer that stays when what followed it was removed from the view:
-//     how many tool calls or messages went, and why. Without the note a
-//     long session reads as todos entered and popped at once, and a model
-//     copies that.
 //   - pop-receipt (PopReceipt) follows mem's own lines in the result of
 //     the call that pops a todo: everything since the todo was entered was
 //     removed from the context, the result and the thoughts stay, these

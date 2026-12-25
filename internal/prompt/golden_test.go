@@ -455,20 +455,10 @@ func goldenFiles() []goldenFile {
 			},
 		},
 		{
-			file:  "cut-notes",
-			texts: []string{textPopNote, textSlideNote, textMissingResult},
+			file:  "missing-result",
+			texts: []string{textMissingResult},
 			cases: func(s *Set) []goldenCase {
-				calls := map[string]int{"Read": 3, "Bash": 3, "Edit": 1, "Glob": 0}
 				return []goldenCase{
-					{"a pop over tool calls", s.PopNote(calls, 9)},
-					{"a pop over one tool call", s.PopNote(map[string]int{"Bash": 1}, 2)},
-					{"a pop over messages", s.PopNote(nil, 4)},
-					{"a pop over one message", s.PopNote(nil, 1)},
-					{"a pop over nothing", s.PopNote(nil, 0)},
-					{"a slide over tool calls", s.SlideNote(calls, 9)},
-					{"a slide over one tool call", s.SlideNote(map[string]int{"Read": 1}, 2)},
-					{"a slide over messages", s.SlideNote(nil, 4)},
-					{"a slide over one message", s.SlideNote(nil, 1)},
 					{"a call that never started", s.MissingResult(NotStarted, "")},
 					{"a call the person stopped", s.MissingResult(StoppedRunning, "")},
 					{"a call the turn's end came before", s.MissingResult(TurnEnded, "the user refused a permission")},

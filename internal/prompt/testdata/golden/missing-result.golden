@@ -1,30 +1,3 @@
-=== a pop over tool calls ===
-[Then came the work in it, 7 tool calls (Bash 3, Edit 1, Read 3), removed from your context when you popped it.]
-
-=== a pop over one tool call ===
-[Then came the work in it, 1 tool call (Bash 1), removed from your context when you popped it.]
-
-=== a pop over messages ===
-[Then came 4 messages of work in it, removed from your context when you popped it.]
-
-=== a pop over one message ===
-[Then came 1 message of work in it, removed from your context when you popped it.]
-
-=== a pop over nothing ===
-
-
-=== a slide over tool calls ===
-[Then came 7 tool calls (Bash 3, Edit 1, Read 3), removed from your context to make room.]
-
-=== a slide over one tool call ===
-[Then came 1 tool call (Read 1), removed from your context to make room.]
-
-=== a slide over messages ===
-[Then came 4 messages, removed from your context to make room.]
-
-=== a slide over one message ===
-[Then came 1 message, removed from your context to make room.]
-
 === a call that never started ===
 This call did not run: the user stopped the turn first.
 

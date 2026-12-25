@@ -112,8 +112,6 @@ const (
 	textSummaryFrom      = "summary-from"
 	textSummaryPartIntro = "summary-part-intro"
 	textSummaryFromNote  = "summary-from-note"
-	textPopNote          = "pop-note"
-	textSlideNote        = "slide-note"
 	textPopReceipt       = "pop-receipt"
 	textPlanGnovm        = "plan-gnovm"
 	textHoldGnovm        = "hold-gnovm"
@@ -346,10 +344,6 @@ func specs() []spec {
 		{name: textFilesBack, kind: KindLine, need: []string{"path"}, may: []string{"shown", "named"},
 			when: "After a summary, for each file the model read or changed last that is given back: what Read returns for it follows; and once, the ones that are not given back."},
 
-		{name: textPopNote, kind: KindResult, may: []string{"messages", "one_message", "calls", "one_call", "tools"},
-			when: "Appended to the answer of the call that entered a todo, once the todo is popped: what came between was removed."},
-		{name: textSlideNote, kind: KindResult, may: []string{"messages", "one_message", "calls", "one_call", "tools"},
-			when: "Appended to the answer the view keeps, where rounds after it slid out to make room."},
 		{name: textPopReceipt, kind: KindResult, need: []string{"id"},
 			may:  []string{"nothing", "spared", "one_thought", "thoughts", "files", "changes", "reads"},
 			when: "In the result of the call that pops a todo, after mem's own lines: what the pop removed from the context, and what that changed."},

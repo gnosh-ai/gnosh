@@ -130,8 +130,6 @@ func everyLine(s *Set, v string, check func(what, line string)) {
 
 // everyBare does the same for the texts that are sent with no marker.
 func everyBare(s *Set, v string, check func(what, text string)) {
-	check("PopNote", s.PopNote(map[string]int{v: 2, "Read": 1}, 3))
-	check("SlideNote", s.SlideNote(map[string]int{v: 1}, 3))
 	for why := NotStarted; why <= StillRunning; why++ {
 		check("MissingResult", s.MissingResult(why, v))
 	}

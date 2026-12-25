@@ -60,7 +60,9 @@ type Replacement struct {
 // one that holds a control sequence, one that cannot be read. The error
 // names every such file, what is wrong with it and what the text is
 // given, so that all of them can be mended at once. Nothing is accepted
-// and then ignored.
+// and then ignored, but a copy that was exported and never edited: it
+// changes nothing, also when gnosh no longer has its text, so that a newer
+// gnosh still starts for whoever exported every text of an older one.
 //
 // Only files ending in ".md" are read, so a backup or a note beside them
 // does no harm; names beginning with a dot and folders are passed over. A
@@ -99,11 +101,6 @@ func Load(dir string) (*Set, []Replacement, error) {
 			continue
 		}
 		name := strings.TrimSuffix(file, ".md")
-		t, ok := set.texts[name]
-		if !ok {
-			problems = append(problems, fmt.Errorf("%s: gnosh has no text called %q, so this file would change nothing. The texts are: %s", path, name, strings.Join(Names(), ", ")))
-			continue
-		}
 		if info.Size() > maxReplacement {
 			problems = append(problems, fmt.Errorf("%s: it is %d bytes, far too long to be the text %q", path, info.Size(), name))
 			continue
@@ -118,12 +115,18 @@ func Load(dir string) (*Set, []Replacement, error) {
 			problems = append(problems, fmt.Errorf("%s: %w", path, err))
 			continue
 		}
+		untouched := exported != "" && checksum(body) == exported
+		t, ok := set.texts[name]
+		if !ok && !untouched {
+			problems = append(problems, fmt.Errorf("%s: gnosh has no text called %q, so this file would change nothing. The texts are: %s", path, name, strings.Join(Names(), ", ")))
+			continue
+		}
 		rep := Replacement{Name: name, Path: path, ModTime: info.ModTime()}
-		own := checksum(t.body)
-		rep.Stale = exported != "" && exported != own
+		rep.Stale = exported != "" && (!ok || exported != checksum(t.body))
 		switch {
-		case exported != "" && checksum(body) == exported:
-			// A copy nobody edited, of this build's text or an older one.
+		case untouched:
+			// A copy nobody edited, of this build's text, of an older one,
+			// or of a text gnosh no longer has.
 		case body == t.body:
 			// The person's file says what gnosh says.
 		default:
