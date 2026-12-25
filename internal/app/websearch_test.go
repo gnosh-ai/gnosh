@@ -98,3 +98,25 @@ func TestWebSearchQuestionHidesThePasswordAndShowsTheQuery(t *testing.T) {
 		t.Error("a query longer than the question shows was taken")
 	}
 }
+
+// The model is told of a search server that does not answer without the
+// password, the token and the query its address holds.
+func TestWebSearchHidesTheAddressOfAServerThatIsGone(t *testing.T) {
+	w := apptest.NewWorld(t,
+		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "WebSearch", Args: `{"query":"golang docs"}`}}},
+		apptest.Reply{Text: "No answer."})
+	w.Settings(`{"options": {"webSearchUrl": "http://me:s3cret-pw@127.0.0.1:1/abcdefghijklmnopqrstuvwx"}}`)
+	run(t, w, "--allowedTools", "WebSearch", "-p", "look it up").wantCode(t, 0)
+	got := toolResult(t, w, 1, "c1")
+	has(t, "the result", got, "The search server at 127.0.0.1 did not answer (dial tcp 127.0.0.1:1: ")
+	hasNot(t, "the result", got, "me:", "s3cret-pw", "abcdefgh")
+
+	// One that cannot be read as an address is not said back either.
+	tool := &webSearchTool{base: "https://me:s3cret/pw@searx.example"}
+	res, err := tool.Run(t.Context(), core.ToolCall{Name: "WebSearch", Input: []byte(`{"query":"go"}`)}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	has(t, "the result", res.Content[0].Text, "webSearchUrl")
+	hasNot(t, "the result", res.Content[0].Text, "me:", "s3cret")
+}

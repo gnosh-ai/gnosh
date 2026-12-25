@@ -124,12 +124,19 @@ func (t *webSearchTool) Run(ctx context.Context, call core.ToolCall, env *core.T
 	address := t.base + "/search?" + url.Values{"q": {in.Query}, "format": {"json"}}.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
-		return core.ErrorResult(fmt.Sprintf("Nothing was searched: the search server's address cannot be used (%v). Tell the user: webSearchUrl in gnosh's config.", err)), nil
+		// (Not why: the words of the error quote the address.)
+		return core.ErrorResult("Nothing was searched: the search server's address cannot be read as a URL. Tell the user: webSearchUrl in gnosh's config."), nil
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "gnosh/"+firstOf(t.l.p.o.BuildID, "devel"))
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
+		// A *url.Error spells out the whole address, which can hold a
+		// password or a token; only what went wrong is passed on.
+		var uerr *url.Error
+		if errors.As(err, &uerr) {
+			err = uerr.Err
+		}
 		return core.ErrorResult(fmt.Sprintf("The search server at %s did not answer (%v). Search another way, or tell the user.", server, err)), nil
 	}
 	defer resp.Body.Close()
