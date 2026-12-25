@@ -394,7 +394,7 @@ func TestAMarkOfACommandGoneIsDropped(t *testing.T) {
 	w := apptest.NewWorld(t,
 		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Bash", Args: `{"command": "sleep 30", "description": "wait", "run_in_background": true}`}}},
 		apptest.Reply{Text: "started"},
-		apptest.Reply{Calls: []apptest.Call{{ID: "c2", Name: "Bash", Args: `{"command": "true", "description": "at once", "run_in_background": true}`}}},
+		apptest.Reply{Calls: []apptest.Call{{ID: "c2", Name: "Bash", Args: `{"command": "until [ -e go ]; do sleep 0.05; done", "description": "wait for go", "run_in_background": true}`}}},
 		apptest.Reply{Text: "started again"},
 		apptest.Reply{Calls: []apptest.Call{{ID: "c3", Name: "Bash", Args: `{"command": "touch made-by-a-new-command"}`}}},
 		apptest.Reply{Text: "touched-it"},
@@ -415,6 +415,8 @@ func TestAMarkOfACommandGoneIsDropped(t *testing.T) {
 	s = sitWith(t, w, func(o *Options) { o.Features = append(o.Features, heldBy(&on)) }, "-y", "-c")
 	s.see("Type a prompt and Enter.")
 	s.typeLine("start it again")
+	s.see("started again")
+	w.Write("go", "") // (its news, once its own turn has made its last request)
 	s.see("touched-it")
 	if !w.Exists("made-by-a-new-command") || strings.Contains(s.out.String(), "This turn is the news of work begun while the session was held") {
 		t.Errorf("the news of a new command was held by the mark of one gone:\n%s", s.out.String())
