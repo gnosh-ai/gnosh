@@ -118,6 +118,10 @@ func TestFetch(t *testing.T) {
 		w.Header().Set("Content-Type", "application/x-thing")
 		w.Write([]byte{'a', 0xe9, 'b'})
 	})
+	mux.HandleFunc("/octet-long", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Write([]byte(strings.Repeat("語", 1000)))
+	})
 	srv := httptest.NewTLSServer(mux)
 	defer srv.Close()
 	tlsConf := srv.Client().Transport.(*http.Transport).TLSClientConfig
@@ -146,6 +150,13 @@ func TestFetch(t *testing.T) {
 	p, err = Fetch(ctx, srv.URL+"/plain", small)
 	if err != nil || !p.Cut || p.Bytes != 1000 || len(p.Text) != 1000 {
 		t.Errorf("a page over the bound: bytes %d, cut %v, %v", p.Bytes, p.Cut, err)
+	}
+
+	// It falls between two characters, so that a text sent as octet-stream
+	// is known for one still.
+	p, err = Fetch(ctx, srv.URL+"/octet-long", small)
+	if err != nil || !p.Cut || p.Bytes != 999 || p.ContentType != "text/plain" || p.Text != strings.Repeat("語", 333) || p.Body != nil {
+		t.Errorf("a text over the bound sent as octet-stream: bytes %d, cut %v, %s, a text of %d and a body of %d bytes, %v", p.Bytes, p.Cut, p.ContentType, len(p.Text), len(p.Body), err)
 	}
 
 	// What is not text comes back as its bytes, for the tool to keep, with

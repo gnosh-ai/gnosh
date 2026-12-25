@@ -218,8 +218,13 @@ func Fetch(ctx context.Context, raw string, o Options) (Page, error) {
 	if err != nil {
 		return p, fmt.Errorf("the page could not be read whole: %w", err)
 	}
-	if int64(len(body)) > o.MaxBytes {
-		body, p.Cut = body[:o.MaxBytes], true
+	if cut := o.MaxBytes; int64(len(body)) > cut {
+		// (Between two characters: a text that ends in half of one would
+		// be taken for bytes that are no text.)
+		for i := 1; i < utf8.UTFMax && cut > 0 && !utf8.RuneStart(body[cut]); i++ {
+			cut--
+		}
+		body, p.Cut = body[:cut], true
 	}
 	p.Bytes = len(body)
 	media, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
