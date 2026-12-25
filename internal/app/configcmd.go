@@ -257,12 +257,11 @@ func jsonText(raw json.RawMessage) string {
 	return string(raw)
 }
 
-// shownValue is a value as /config shows it: an address that carries a
-// user name, a password or a query string without them, as the listing
-// shows it; /config key=value said it back whole (the settings-commands
-// review of 2026-11-20).
+// shownValue is a value as /config shows it: an address without what can
+// hold a secret, as the listing shows it; /config key=value said it back
+// whole (the settings-commands review of 2026-11-20).
 func shownValue(s string) string {
-	if u, err := url.Parse(s); err == nil && u.Scheme != "" && u.Host != "" && (u.User != nil || u.RawQuery != "") {
+	if u, err := url.Parse(s); err == nil && u.Scheme != "" && u.Host != "" {
 		return config.DisplayURL(s)
 	}
 	return s

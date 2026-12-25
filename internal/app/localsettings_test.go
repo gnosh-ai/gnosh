@@ -170,9 +170,9 @@ func TestProjectServersNotThroughALink(t *testing.T) {
 	}
 }
 
-// /config says back an address without its password or query string, as
-// its listing shows it; it was said back whole (the settings-commands
-// review of 2026-11-20).
+// /config says back an address without its password, its query string and a
+// token in its path, as its listing shows it; it was said back whole (the
+// settings-commands review of 2026-11-20).
 func TestConfigHidesAnAddressesSecret(t *testing.T) {
 	w := apptest.NewWorld(t)
 	r := run(t, w, "-p", "/config webSearchUrl=https://me:s3cret-pw@search.example/q?key=k3y-abc").wantCode(t, 0)
@@ -180,6 +180,11 @@ func TestConfigHidesAnAddressesSecret(t *testing.T) {
 	hasNot(t, "/config's reply", r.out+r.err, "s3cret-pw", "k3y-abc")
 	r = run(t, w, "-p", "/config webSearchUrl").wantCode(t, 0)
 	hasNot(t, "/config webSearchUrl", r.out+r.err, "s3cret-pw", "k3y-abc")
+	for _, line := range []string{"/config webSearchUrl=https://search.example/abcdefghijklmnopqrstuvwx/", "/config webSearchUrl"} {
+		r = run(t, w, "-p", line).wantCode(t, 0)
+		has(t, line, r.out, "https://search.example/abcd…/")
+		hasNot(t, line, r.out+r.err, "abcdefgh")
+	}
 }
 
 // /focus off after /focus on in the same session keeps a setting that
