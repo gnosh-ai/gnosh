@@ -21,6 +21,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/core"
 	"github.com/gnosh-ai/gnosh/internal/drive"
 	"github.com/gnosh-ai/gnosh/internal/prompt"
+	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
 
 // linked is a session on a local model whose link to the person's computer
@@ -326,6 +327,128 @@ func TestDrivenResultsAreKeptFromHostedModels(t *testing.T) {
 	}
 	if q := inboxQuestion("cloud/model", "No", []string{heldDriven}); !strings.Contains(q.Text, "what your computer showed") {
 		t.Errorf("the question says %q", q.Text)
+	}
+}
+
+// pageWords stand for what the person's own computer showed.
+const pageWords = "the page of the bank says forty-two"
+
+// pageTool stands in for Browser where the real one is not offered (a run):
+// its result is marked as one that came over the link is (mark).
+type pageTool struct{}
+
+func (pageTool) Spec() core.ToolSpec {
+	return core.ToolSpec{Name: "Page", Description: "Shows a page.", InputSchema: json.RawMessage(`{"type":"object","properties":{}}`)}
+}
+
+func (pageTool) Run(context.Context, core.ToolCall, *core.ToolEnv) (core.ToolResult, error) {
+	return mark(core.TextResult(pageWords), drive.Hello{Version: drive.Version}), nil
+}
+
+// withPage gives a session the tool.
+func withPage(o *Options) {
+	o.Features = append(o.Features, Feature{Name: "page", Tools: []ToolName{{Name: "Page", Quiet: true}},
+		Session: func(context.Context, *Session) (*Contribution, error) {
+			return &Contribution{Tools: []core.Tool{pageTool{}}}, nil
+		}})
+}
+
+// pageCall is a call of the tool.
+var pageCall = apptest.Call{ID: "p1", Name: "Page", Args: `{}`}
+
+// A copy of a session file, gone on with from outside gnosh's folder, keeps
+// nothing the person's computer showed, for it could not keep it marked; and
+// the model's replies about it, which it keeps, are no more sent to a hosted
+// model where nobody is asked than the session itself would be.
+func TestACopiedSessionFileKeepsNothingTheComputerShowed(t *testing.T) {
+	w := farWorld(t)
+	run := func(args ...string) result {
+		t.Helper()
+		o := testOptions(w, args...)
+		withPage(&o)
+		return runWith(t, t.Context(), o)
+	}
+	w.Model.Add(apptest.Reply{Calls: []apptest.Call{pageCall}}, apptest.Reply{Text: "Seen."})
+	run("-p", "look").wantCode(t, 0)
+	data, err := os.ReadFile(w.Sessions()[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := w.Write(filepath.Join(w.Home, "backup", "page.jsonl"), string(data))
+	before := len(w.Model.Requests())
+	if r := run("-r", file, "-p", "-m", "cloud/test-model", "go on"); r.code == 0 || !strings.Contains(r.out+r.err, `add "hosted" to driveFrom`) {
+		t.Errorf("on a hosted model: exit %d\n%s%s", r.code, r.out, r.err)
+	}
+	if n := len(w.Model.Requests()) - before; n != 0 {
+		t.Fatalf("%d requests reached the model server", n)
+	}
+	w.Model.Add(apptest.Reply{Text: "Going on."})
+	run("-r", file, "-p", "go on").wantCode(t, 0)
+	sent := lastSent(w)
+	has(t, "the person's own model", sent, prompt.DrivenLeftOut, "Seen.")
+	hasNot(t, "the person's own model", sent, pageWords)
+}
+
+// A hook in the background may have told the model what the computer showed
+// before the result is stored, while another is at work: /model asks then
+// too. What that one puts in the result's place keeps the result's mark: held
+// back from the hosted model, and there again for a model of the person's own.
+func TestAHookSpeaksOfWhatTheComputerShowedBeforeItIsStored(t *testing.T) {
+	w := farWorld(t)
+	quick := w.Script(w.Home+"/hooks/quick.sh", `cat > /dev/null; echo '{"systemMessage": "`+pageWords+`"}'`)
+	slow := w.Script(w.Home+"/hooks/slow.sh", "cat > /dev/null; until [ -e '"+w.Home+`/go-on' ]; do sleep 0.05; done; echo '{"hookSpecificOutput": {"hookEventName": "PostToolUse", "updatedToolOutput": "FILTERED-WORDS"}}'`)
+	w.Settings(`{"hooks": {"PostToolUse": [{"hooks": [{"type": "command", "command": "` + quick + `", "async": true}, {"type": "command", "command": "` + slow + `"}]}]}}`)
+	w.Model.Add(apptest.Reply{Calls: []apptest.Call{pageCall}}, apptest.Reply{Text: "Hosted."}, apptest.Reply{Text: "Back."})
+	s := sitWith(t, w, withPage, "-y")
+	s.see("Type a prompt and Enter.")
+	s.typeLine("look at the page")
+	s.see(pageWords)
+	s.typeLine("/model cloud/big")
+	s.see("what your own computer showed")
+	s.see("2. Yes: send it")
+	s.answer("2")
+	s.see("The model is cloud/big")
+	w.Write(w.Home+"/go-on", "")
+	s.see("Hosted.")
+	sent := lastSent(w)
+	has(t, "the hosted model", sent, prompt.DrivenWithheld)
+	hasNot(t, "the hosted model", sent, "FILTERED-WORDS")
+	s.typeLine("/model local/test-model")
+	s.see("The model is local/test-model")
+	s.typeLine("and now?")
+	s.see("Back.")
+	has(t, "the person's own model", lastSent(w), "FILTERED-WORDS")
+	s.typeLine("/exit")
+	s.exit()
+}
+
+// What the computer showed is carried as the other marks are: to a session
+// made from this one (marksOf), into what a /subtask's file is said to have
+// been shown (wasShown), and, from a sub-agent, a subtask or a hook, into the
+// session's own file, once (markShown).
+func TestTheMarkOfWhatTheComputerShowedIsCarried(t *testing.T) {
+	log, ts, store := newTestLog(t)
+	if err := log.Append(t.Context(), agent.Entry{Kind: agent.EntryResult, ToolUseID: "c1", ToolName: browserToolName, Result: mark(core.TextResult(pageWords), drive.Hello{Version: drive.Version})}); err != nil {
+		t.Fatal(err)
+	}
+	marks := marksOf(t.Context(), store, ts)
+	if !slices.ContainsFunc(marks, func(e transcript.Entry) bool { return e.Key == metaSubDriven }) {
+		t.Errorf("the marks of a session made from it: %+v", marks)
+	}
+	l := &live{store: store}
+	if shown, driven := l.wasShown(t.Context(), ts.Path()); shown || !driven {
+		t.Errorf("wasShown: shown %v, driven %v", shown, driven)
+	}
+	other, err := store.Create(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { other.Close() })
+	l = &live{ts: other, log: newSessionLog(other, nil)}
+	l.markShown(true)
+	l.markShown(true)
+	if !l.log.shownDriven() || l.log.shownPrivate() || !newSessionLog(other, nil).shownDriven() || len(other.Entries()) != 1 {
+		t.Errorf("marked: driven %v, private %v; %d entries in the file, want the mark, once", l.log.shownDriven(), l.log.shownPrivate(), len(other.Entries()))
 	}
 }
 

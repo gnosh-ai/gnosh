@@ -89,7 +89,8 @@ func (h *hookRunner) run(ctx context.Context, in hooks.Input) (hooks.Outcome, er
 				*said = prompt.HookWithheld
 			}
 		}
-		if out.UpdatedOutput != nil && in.Withheld != prompt.PrivateWithheld { // (what was found keeps its mark)
+		if out.UpdatedOutput != nil && in.Withheld != prompt.PrivateWithheld && in.Withheld != prompt.DrivenWithheld {
+			// (A marked result keeps its mark, what stands in its place too.)
 			out.UpdatedOutput, _ = json.Marshal(prompt.HookWithheld)
 		}
 	}
@@ -668,10 +669,13 @@ func (l *live) postToolHooks(ctx context.Context, done agent.ToolDone, env func(
 			return match(rule)
 		}
 	}
-	if in.Withheld = l.withheldText(done.Result); in.Withheld == prompt.PrivateWithheld {
-		// Before it is stored: a hook in the background may speak of it sooner,
-		// and an agent hook in its calls. /model asks from now on.
-		l.markShown()
+	// Before it is stored: a hook in the background may speak of it sooner,
+	// and an agent hook in its calls. /model asks from now on.
+	switch in.Withheld = l.withheldText(done.Result); in.Withheld {
+	case prompt.PrivateWithheld:
+		l.markShown(false)
+	case prompt.DrivenWithheld:
+		l.markShown(true)
 	}
 	text := core.TextOf(done.Result.Content)
 	if done.Result.IsError {

@@ -268,18 +268,27 @@ func (l *live) watchRuns() {
 // it has ended, for it to tell the person: a note that starts a turn of
 // its own when the session is idle, as a background sub-agent's report
 // does. An answer that may hold what the run, whose session file is at path,
-// was shown of the person's other projects (private.go) marks the session,
-// and is not for a hosted model.
+// was shown of the person's other projects (private.go), or of their own
+// computer (drivetool.go), marks the session, and is not for a hosted model.
 func (l *live) subtaskEnded(ctx context.Context, end prompt.SubtaskEnd, path string, printed []string) {
 	if l.agent == nil || l.closing.Load() {
 		return
 	}
-	if l.wasShown(ctx, path) {
-		l.markShown()
-		if who := l.hosted(); who != "" && !l.cfg.Options.ReadsHosted() {
-			l.notice(agent.LevelInfo, "subtask", fmt.Sprintf("What the subtask %s answered is not put in front of the model: it was shown %s, and %s is hosted.", RunShort(end.ID), heldFound, who))
-			return
+	shown, driven := l.wasShown(ctx, path)
+	var held []string
+	if shown {
+		l.markShown(false)
+		if !l.cfg.Options.ReadsHosted() {
+			held = append(held, heldFound)
 		}
+	}
+	if driven {
+		l.markShown(true)
+		held = append(held, heldDriven)
+	}
+	if who := l.hosted(); who != "" && len(held) > 0 {
+		l.notice(agent.LevelInfo, "subtask", fmt.Sprintf("What the subtask %s answered is not put in front of the model: it was shown %s, and %s is hosted.", RunShort(end.ID), strings.Join(held, " and "), who))
+		return
 	}
 	report := strings.TrimSpace(strings.Join(printed, "\n"))
 	if report != "" && len(printed) >= runOutputKept {

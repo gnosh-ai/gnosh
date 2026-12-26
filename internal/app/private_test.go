@@ -14,6 +14,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
 	"github.com/gnosh-ai/gnosh/internal/core"
+	"github.com/gnosh-ai/gnosh/internal/drive"
 	"github.com/gnosh-ai/gnosh/internal/prompt"
 	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
@@ -536,25 +537,35 @@ func TestASubAgentsMarkIsTheSessions(t *testing.T) {
 }
 
 // As the first of each kind held comes into a conversation its files are closed
-// (onHeld): what was found, and a message of the person's other machines, which
-// may have been in line as the model changed.
+// (onHeld): what was found, a message of the person's other machines, which
+// may have been in line as the model changed, and what the person's own
+// computer showed, which onHeld is told is that.
 func TestTheFirstOfEachKindHeldClosesTheFiles(t *testing.T) {
 	ts, err := transcript.New(t.TempDir()).Create(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { ts.Close() })
-	log, closed := newSessionLog(ts, nil), 0
-	log.onHeld = func() { closed++ }
+	log, closed, driven := newSessionLog(ts, nil), 0, 0
+	log.onHeld = func(d bool) {
+		closed++
+		if d {
+			driven++
+		}
+	}
 	found := agent.Entry{Kind: agent.EntryResult, ToolUseID: "c1", ToolName: "Find", Result: core.ToolResult{Content: []core.Block{core.Text("x")}, Meta: map[string]any{core.MetaPrivate: true}}}
 	told := agent.Entry{Kind: agent.EntryNote, Source: inboxSource, Blocks: []core.Block{core.Text("x")}}
-	for i, e := range []agent.Entry{{Kind: agent.EntryNote, Source: "find", Blocks: told.Blocks}, told, told, found, found} {
+	shown := agent.Entry{Kind: agent.EntryResult, ToolUseID: "c2", ToolName: browserToolName, Result: core.ToolResult{Content: []core.Block{core.Text("x")}, Meta: map[string]any{core.MetaDriven: true}}}
+	for i, e := range []agent.Entry{{Kind: agent.EntryNote, Source: "find", Blocks: told.Blocks}, told, told, found, found, shown, shown} {
 		if err := log.Append(t.Context(), e); err != nil {
 			t.Fatal(err)
 		}
-		if want := []int{0, 1, 1, 2, 2}[i]; closed != want {
+		if want := []int{0, 1, 1, 2, 2, 3, 3}[i]; closed != want {
 			t.Errorf("after entry %d they were closed %d times, want %d", i, closed, want)
 		}
+	}
+	if driven != 1 {
+		t.Errorf("onHeld was told %d times that the computer showed it, want 1", driven)
 	}
 }
 
@@ -625,86 +636,102 @@ func TestTheFilesOfWhatWasShownAreClosedToAHostedModel(t *testing.T) {
 }
 
 // The answer of a /subtask may quote what its copy of the conversation was
-// shown of another project: it marks the session as a sub-agent's report does,
-// the copy's file is closed to a hosted model, and a session on one is not
-// given the answer.
+// shown of another project, or of the person's own computer: it marks the
+// session as a sub-agent's report does, the copy's file is closed to a hosted
+// model, and a session on one is not given the answer.
 func TestASubtasksMarkIsTheSessions(t *testing.T) {
-	w := farWorld(t)
-	var copies []string
-	shown := func(o *Options) {
-		withFind(o)
-		o.Detach = func(args, _ []string, log string) (int, error) {
-			for _, a := range args {
-				if id, ok := strings.CutPrefix(a, "--resume="); ok {
-					ts, err := transcript.New(w.DataDir()).Open(t.Context(), id)
+	for _, k := range []struct {
+		name, words, held string
+		show              func(*transcript.Session) error
+	}{
+		{"found", farWords, "what gnosh found in your other projects' memory", func(ts *transcript.Session) error {
+			_, err := ts.Append(transcript.UserEntry(core.UserText(ElsewhereHead+"\n"+farWords), transcript.SourceNotice))
+			return err
+		}},
+		{"driven", pageWords, "what your own computer showed", func(ts *transcript.Session) error {
+			res := mark(core.TextResult(pageWords), drive.Hello{Version: drive.Version})
+			return newSessionLog(ts, nil).Append(context.Background(), agent.Entry{Kind: agent.EntryResult, ToolUseID: "p1", ToolName: browserToolName, Result: res})
+		}},
+	} {
+		t.Run(k.name, func(t *testing.T) {
+			w := farWorld(t)
+			var copies []string
+			shown := func(o *Options) {
+				withFind(o)
+				o.Detach = func(args, _ []string, log string) (int, error) {
+					for _, a := range args {
+						if id, ok := strings.CutPrefix(a, "--resume="); ok {
+							ts, err := transcript.New(w.DataDir()).Open(t.Context(), id)
+							if err != nil {
+								return 0, err
+							}
+							defer ts.Close()
+							if err := k.show(ts); err != nil {
+								return 0, err
+							}
+							copies = append(copies, ts.Path())
+						}
+					}
+					f, err := os.OpenFile(log, os.O_WRONLY|os.O_APPEND, 0)
 					if err != nil {
 						return 0, err
 					}
-					defer ts.Close()
-					if _, err := ts.Append(transcript.UserEntry(core.UserText(ElsewhereHead+"\n"+farWords), transcript.SourceNotice)); err != nil {
-						return 0, err
-					}
-					copies = append(copies, ts.Path())
+					defer f.Close()
+					_, err = fmt.Fprintf(f, "ANSWER-%d\ngnosh: %s%s\n", len(copies), time.Now().UTC().Format(time.RFC3339), runDone)
+					return 4747, err
 				}
 			}
-			f, err := os.OpenFile(log, os.O_WRONLY|os.O_APPEND, 0)
-			if err != nil {
-				return 0, err
+			s := sitWith(t, w, shown)
+			s.see("Type a prompt and Enter.")
+			w.Model.Add(apptest.Reply{Text: "Hi."}, apptest.Reply{Text: "The subtask is back."})
+			s.typeLine("say hi")
+			s.see("-- done in ")
+			s.typeLine("/subtask look it up")
+			s.see("The subtask is back.")
+			if sent := lastSent(w); !strings.Contains(sent, "ANSWER-1") {
+				t.Fatalf("the person's own model was sent:\n%s", sent)
 			}
-			defer f.Close()
-			_, err = fmt.Fprintf(f, "ANSWER-%d\ngnosh: %s%s\n", len(copies), time.Now().UTC().Format(time.RFC3339), runDone)
-			return 4747, err
-		}
-	}
-	s := sitWith(t, w, shown)
-	s.see("Type a prompt and Enter.")
-	w.Model.Add(apptest.Reply{Text: "Hi."}, apptest.Reply{Text: "The subtask is back."})
-	s.typeLine("say hi")
-	s.see("-- done in ")
-	s.typeLine("/subtask look it up")
-	s.see("The subtask is back.")
-	if sent := lastSent(w); !strings.Contains(sent, "ANSWER-1") {
-		t.Fatalf("the person's own model was sent:\n%s", sent)
-	}
 
-	s.typeLine("/model cloud/test-model")
-	s.see("what gnosh found in your other projects' memory")
-	s.see("2. Yes: send it")
-	s.answer("2")
-	s.see("The model is cloud/test-model")
-	w.Model.Add(apptest.Reply{Calls: []apptest.Call{{ID: "r1", Name: "Read", Args: `{"file_path": "` + copies[0] + `"}`}}}, apptest.Reply{Text: "I may not."})
-	s.typeLine("read what it did")
-	s.see("I may not.")
-	if sent := lastSent(w); strings.Contains(sent, farWords) || !strings.Contains(sent, "while a model is hosted refuses this") {
-		t.Errorf("of the copy's file, the hosted model was sent:\n%s", sent)
-	}
-	kept := func(n, refused int) {
-		t.Helper()
-		s.see("answered is not put in front of the model")
-		log, answer := strings.TrimSuffix(copies[n-1], ".jsonl")+".background.log", fmt.Sprint("ANSWER-", n)
-		if b, err := os.ReadFile(log); err != nil || !strings.Contains(string(b), answer) {
-			t.Fatalf("%s does not hold %s (%v)", log, answer, err)
-		}
-		w.Model.Add(apptest.Reply{Calls: []apptest.Call{{ID: "r2", Name: "Read", Args: `{"file_path": "` + log + `"}`}}}, apptest.Reply{Text: "I know of none."})
-		s.typeLine("what did it answer?")
-		s.see("I know of none.")
-		if sent := lastSent(w); strings.Contains(sent, answer) || strings.Count(sent, "while a model is hosted refuses this") != refused {
-			t.Errorf("of %s, the hosted model was sent:\n%s", answer, sent)
-		}
-		s.typeLine("/exit")
-		s.exit()
-	}
-	s.typeLine("/subtask look again")
-	kept(2, 2)
+			s.typeLine("/model cloud/test-model")
+			s.see(k.held)
+			s.see("2. Yes: send it")
+			s.answer("2")
+			s.see("The model is cloud/test-model")
+			w.Model.Add(apptest.Reply{Calls: []apptest.Call{{ID: "r1", Name: "Read", Args: `{"file_path": "` + copies[0] + `"}`}}}, apptest.Reply{Text: "I may not."})
+			s.typeLine("read what it did")
+			s.see("I may not.")
+			if sent := lastSent(w); strings.Contains(sent, k.words) || !strings.Contains(sent, "while a model is hosted refuses this") {
+				t.Errorf("of the copy's file, the hosted model was sent:\n%s", sent)
+			}
+			kept := func(n, refused int) {
+				t.Helper()
+				s.see("answered is not put in front of the model")
+				log, answer := strings.TrimSuffix(copies[n-1], ".jsonl")+".background.log", fmt.Sprint("ANSWER-", n)
+				if b, err := os.ReadFile(log); err != nil || !strings.Contains(string(b), answer) {
+					t.Fatalf("%s does not hold %s (%v)", log, answer, err)
+				}
+				w.Model.Add(apptest.Reply{Calls: []apptest.Call{{ID: "r2", Name: "Read", Args: `{"file_path": "` + log + `"}`}}}, apptest.Reply{Text: "I know of none."})
+				s.typeLine("what did it answer?")
+				s.see("I know of none.")
+				if sent := lastSent(w); strings.Contains(sent, answer) || strings.Count(sent, "while a model is hosted refuses this") != refused {
+					t.Errorf("of %s, the hosted model was sent:\n%s", answer, sent)
+				}
+				s.typeLine("/exit")
+				s.exit()
+			}
+			s.typeLine("/subtask look again")
+			kept(2, 2)
 
-	// Nor is that of a session that was itself shown nothing before.
-	s = sitWith(t, w, shown, "-m", "cloud/test-model")
-	s.see("Type a prompt and Enter.")
-	w.Model.Add(apptest.Reply{Text: "Hi."})
-	s.typeLine("say hi")
-	s.see("-- done in ")
-	s.typeLine("/subtask look there")
-	kept(3, 1)
+			// Nor is that of a session that was itself shown nothing before.
+			s = sitWith(t, w, shown, "-m", "cloud/test-model")
+			s.see("Type a prompt and Enter.")
+			w.Model.Add(apptest.Reply{Text: "Hi."})
+			s.typeLine("say hi")
+			s.see("-- done in ")
+			s.typeLine("/subtask look there")
+			kept(3, 1)
+		})
+	}
 }
 
 // A sub-agent on a hosted model is given a task by a conversation that was

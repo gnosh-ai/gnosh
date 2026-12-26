@@ -36,6 +36,10 @@ const (
 	// (postToolHooks), and of the session this one was made from (marksOf).
 	metaSubShown = "subAgentShownPrivate"
 
+	// metaSubDriven says so of what the person's own computer showed and
+	// keeps from hosted models (core.MetaDriven, drivetool.go).
+	metaSubDriven = "subAgentShownDriven"
+
 	// metaSubOf is the key of the meta entry of a sub-agent's session file that
 	// says which session it worked for.
 	metaSubOf = "subagentOf"
@@ -99,6 +103,16 @@ func (l *sessionLog) withhold(req *core.Request) {
 	}
 }
 
+// isDriven reports whether an entry of the file holds what the person's own
+// computer showed and keeps from hosted models, or says that a sub-agent, a
+// subtask, a hook or the session this one was made from was shown some.
+func isDriven(te *transcript.Entry) bool {
+	if te.Type == transcript.TypeMeta {
+		return te.Key == metaSubDriven
+	}
+	return drivenResult(te)
+}
+
 // drivenResult reports whether an entry of the file is a result that shows
 // what the person's own computer showed and keeps from hosted models
 // (core.MetaDriven, drivetool.go).
@@ -152,16 +166,21 @@ func hider(entries []transcript.Entry, line string, marked func(*transcript.Entr
 	}
 }
 
-// markShown marks the session's own conversation, once: a sub-agent of it, the
-// copy a /subtask set to work, or a hook was shown something marked, and reports
-// to it.
-func (l *live) markShown() {
-	if l.log.private.Swap(true) {
+// markShown marks the session's own conversation, once for each kind: a
+// sub-agent of it, the copy a /subtask set to work, or a hook was shown
+// something marked, and reports to it; with driven, what the person's own
+// computer showed.
+func (l *live) markShown(driven bool) {
+	shown, key, what := &l.log.private, metaSubShown, "the person's other projects"
+	if driven {
+		shown, key, what = &l.log.driven, metaSubDriven, "what the person's own computer showed"
+	}
+	if shown.Swap(true) {
 		return
 	}
 	l.closeHeld()
-	if _, err := l.ts.Append(transcript.MetaEntry(metaSubShown, "yes")); err != nil {
-		l.flog.logf("private", "that a sub-agent, a subtask or a hook was shown the person's other projects could not be kept in the session's file: %v", err)
+	if _, err := l.ts.Append(transcript.MetaEntry(key, "yes")); err != nil {
+		l.flog.logf("private", "that a sub-agent, a subtask or a hook was shown %s could not be kept in the session's file: %v", what, err)
 	}
 }
 
@@ -169,16 +188,16 @@ func (l *live) markShown() {
 // what that conversation was told and shown of what a hosted model is not sent.
 // A sub-agent's file has the marks of the session it worked for too, which its
 // task, its own sub-agents' reports and what it read may speak of; where that
-// one cannot be read, it may have been told and shown both.
+// one cannot be read, it may have been told and shown all.
 func marksOf(ctx context.Context, store *transcript.Store, ts *transcript.Session) []transcript.Entry {
 	log := newSessionLog(ts, nil)
-	told, shown := log.toldInbox(), log.shownPrivate()
+	told, shown, driven := log.toldInbox(), log.shownPrivate(), log.shownDriven()
 	if id := subOf(ts); id != "" {
 		if of, err := store.OpenReadOnly(ctx, id); err != nil {
-			told, shown = true, true
+			told, shown, driven = true, true, true
 		} else {
 			log := newSessionLog(of, nil)
-			told, shown = told || log.toldInbox(), shown || log.shownPrivate()
+			told, shown, driven = told || log.toldInbox(), shown || log.shownPrivate(), driven || log.shownDriven()
 			of.Close()
 		}
 	}
@@ -188,6 +207,9 @@ func marksOf(ctx context.Context, store *transcript.Store, ts *transcript.Sessio
 	}
 	if shown {
 		marks = append(marks, transcript.MetaEntry(metaSubShown, "yes"))
+	}
+	if driven {
+		marks = append(marks, transcript.MetaEntry(metaSubDriven, "yes"))
 	}
 	return marks
 }
@@ -203,14 +225,16 @@ func subOf(ts *transcript.Session) string {
 }
 
 // wasShown reports whether the conversation in the session file at path was
-// shown anything marked: one that cannot be read may have been.
-func (l *live) wasShown(ctx context.Context, path string) bool {
+// shown anything marked, and what the person's own computer showed: one that
+// cannot be read may have been shown both.
+func (l *live) wasShown(ctx context.Context, path string) (shown, driven bool) {
 	ts, err := l.store.OpenPath(ctx, path, true)
 	if err != nil {
-		return true
+		return true, true
 	}
 	defer ts.Close()
-	return newSessionLog(ts, nil).shownPrivate()
+	log := newSessionLog(ts, nil)
+	return log.shownPrivate(), log.shownDriven()
 }
 
 // hostedTo is live.hosted for what the agent with the id reads: a sub-agent, or

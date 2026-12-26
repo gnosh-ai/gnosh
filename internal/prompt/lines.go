@@ -947,6 +947,10 @@ const PrivateLeftOut = "[left out of this copy: it is from another project of th
 // that from hosted models.
 const DrivenWithheld = "[withheld from a hosted model: it is what the user's own computer showed]"
 
+// DrivenLeftOut stands for the same in the copy of a session file that came
+// from outside gnosh's folder.
+const DrivenLeftOut = "[left out of this copy: it is what the user's own computer showed]"
+
 // WithholdInbox returns text with the words of every block of a message
 // from another machine (InboxMessage) replaced by InboxWithheld, and ok
 // set when there was one: for a request to a model that is not on the

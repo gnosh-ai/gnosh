@@ -2356,7 +2356,7 @@ tools and their actions; Apple's Terminal windows, reached only where a link
 opened them; the browser's profile per far machine, spoken to on its pipe,
 with no file addresses, clipboard keys or switches that run programs; what is
 kept from hosted models, unless the word "hosted"; the tests, and the runs by
-hand from his MacBook. Six reviews by other Claudes found the holes these
+hand from his MacBook. Seven reviews by other Claudes found the holes these
 close.
 
 ## Standing rules of his that shaped the build

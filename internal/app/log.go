@@ -87,9 +87,10 @@ type sessionLog struct {
 	// that it holds a message from the person's other machines (inboxgate.go),
 	// and driven that it holds what the person's own computer showed and keeps
 	// from hosted models (core.MetaDriven, drivetool.go). onHeld, when set, is
-	// called as the first of each is about to be stored.
+	// called as the first of each is about to be stored, with driven for what
+	// the computer showed.
 	private, told, driven atomic.Bool
-	onHeld                func()
+	onHeld                func(driven bool)
 	// runAs names the agent the session runs as, when the file does not
 	// say so yet: it is recorded with the first thing stored.
 	runAs string
@@ -188,11 +189,11 @@ func newSessionLog(ts *transcript.Session, texts *prompt.Set) *sessionLog {
 
 // mark notes that the file holds the entry, and reports whether it is the first
 // of its kind among those the person is asked about before they go to a hosted
-// model.
-func (l *sessionLog) mark(te *transcript.Entry) bool {
+// model: shown, of what mem found or the inbox told; driven, of what the
+// person's own computer showed.
+func (l *sessionLog) mark(te *transcript.Entry) (shown, driven bool) {
 	private, told := isPrivate(te) && !l.private.Swap(true), tellsInbox(te) && !l.told.Swap(true)
-	driven := drivenResult(te) && !l.driven.Swap(true)
-	return private || told || driven
+	return private || told, isDriven(te) && !l.driven.Swap(true)
 }
 
 // noteLast notes that the newest prompt is e, written as the entry uuid.
@@ -521,8 +522,12 @@ func (l *sessionLog) Append(ctx context.Context, entries ...agent.Entry) error {
 	}
 	// (Before it is in the file, and so in a view.)
 	for i := range out {
-		if l.mark(&out[i]) && l.onHeld != nil {
-			l.onHeld()
+		shown, driven := l.mark(&out[i])
+		if shown && l.onHeld != nil {
+			l.onHeld(false)
+		}
+		if driven && l.onHeld != nil {
+			l.onHeld(true)
 		}
 	}
 	written, err := l.ts.AppendAll(out...)

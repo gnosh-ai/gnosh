@@ -141,7 +141,7 @@ func inboxQuestion(who, no string, held []string) agent.Question {
 		text += " gnosh holds back what it found there; what the model or a hook wrote about it, or was read again in a session file, goes along."
 	}
 	if slices.Contains(held, heldDriven) {
-		text += " gnosh holds back what your computer showed; what the model wrote about it goes along."
+		text += " gnosh holds back what your computer showed; what the model or a hook wrote about it, or was read again in a session file, goes along."
 	}
 	if len(held) > 1 {
 		of = "of them"

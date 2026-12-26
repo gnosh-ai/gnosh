@@ -667,10 +667,10 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 		return l, err
 	}
 	l.log = newSessionLog(l.ts, l.texts)
-	l.log.onHeld = l.closeHeld
+	l.log.onHeld = func(bool) { l.closeHeld() }
 	// A conversation that was told messages from the person's other
-	// machines, or shown their other projects' mem, starts on a hosted model
-	// only on their yes (inboxgate.go).
+	// machines, or shown their other projects' mem or what their own computer
+	// showed, starts on a hosted model only on their yes (inboxgate.go).
 	if err := l.inboxGateAtStart(front); err != nil {
 		return l, err
 	}
@@ -1001,12 +1001,15 @@ func (l *live) importSession(ctx context.Context, path, cwd string) (*transcript
 		return nil, err
 	}
 	defer src.Close()
-	// (What it was shown of the person's other projects is left out; the
-	// model's replies, which may speak of it, are not: marksOf.)
+	// (What it was shown of the person's other projects, or of their own
+	// computer, is left out, for the copy keeps no mark of it; the model's
+	// replies, which may speak of it, are not: marksOf.)
 	hide := hider(src.Entries(), prompt.PrivateLeftOut, privateResult, true)
+	hideDriven := hider(src.Entries(), prompt.DrivenLeftOut, drivenResult, false)
 	ts, err := l.store.Import(src, cwd, func(e transcript.Entry) (transcript.Entry, bool) {
 		e.Message.Blocks = slices.Clone(e.Message.Blocks)
 		hide(e.Message.Blocks)
+		hideDriven(e.Message.Blocks)
 		return importedEntry(e)
 	})
 	if err != nil {

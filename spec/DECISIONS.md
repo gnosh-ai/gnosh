@@ -14098,7 +14098,20 @@ or kept with the reason said (27).
       conversation and its pace looks among them, whatever the far machine's
       own options say (its notes' word "hosted" in memReads let them go in
       the first version, and the side questions in the second), and the
-      person is asked once before such a model has it.
+      person is asked once before such a model has it. The mark goes where
+      mem's goes (private.go), as one of its own (onHeld and markShown say
+      which kind came, the meta entry subAgentShownDriven keeps it): a
+      PostToolUse hook given such a result marks the session before the
+      result is stored, for a hook in the background may quote it sooner,
+      and what a filter hook puts in its place keeps the result's mark; a
+      copy of a session file from outside gnosh's folder, which keeps no
+      entry's marks, leaves those results out and is marked, for the model's
+      replies in it may speak of them; a session made from this one carries
+      the mark (marksOf); and a /subtask's answer that may quote them is not
+      put in front of a hosted model. A seventh review, which tried on 512
+      the ways out found for item 511, sent such a result to a hosted model
+      through the copy and through a hook at work as /model went; both are
+      mended, with tests.
 
     Weighed against: the session's own connection shared, or a socket
     forwarded back as every ssh starts (no touch, and so the far side, or
@@ -14150,9 +14163,14 @@ or kept with the reason said (27).
     TestBrowserLetsANeverSettlingPromiseGo); the request's code, and a
     request let go while the person is asked
     (TestARequestWhileThePersonIsAskedIsToldOf); what is kept from a hosted
-    model, in its requests and in side questions
+    model, in its requests and in side questions, a copy of the session file
+    from outside, a hook at work, a /subtask's answer, the mark carried
     (TestDrivenResultsAreKeptFromHostedModels,
-    TestSideQuestionsHoldNothingTheComputerShowed); Apple's Terminal, Brave
+    TestSideQuestionsHoldNothingTheComputerShowed,
+    TestACopiedSessionFileKeepsNothingTheComputerShowed,
+    TestAHookSpeaksOfWhatTheComputerShowedBeforeItIsStored,
+    TestASubtasksMarkIsTheSessions, TestTheMarkOfWhatTheComputerShowedIsCarried);
+    Apple's Terminal, Brave
     and the dialog themselves on a Mac, a window of the person's given a
     closed window's device among them, the dialog let go unanswered, a
     file's tab opened through the DevTools port, and an about:blank of a
@@ -14166,7 +14184,7 @@ or kept with the reason said (27).
     gnosh ssh on Jae's MacBook attached to a gnosh in tmux on the devbox,
     whose scripted model ran a command in a Terminal window there and read
     "macOS" back, and opened, read, clicked and photographed a page in Brave
-    (before the dialog). Six independent reviews found the holes named
+    (before the dialog). Seven independent reviews found the holes named
     above and smaller ones; each is mended, with a test. With the DevTools
     port open, the browser is no fence for the person's files: that is said
     in the dialog that opens it.
