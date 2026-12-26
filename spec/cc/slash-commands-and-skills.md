@@ -113,7 +113,7 @@ is gnosh's priority.
 | `/debug [description]` | — | Turn on debug logging for the session and help diagnose a problem. | P2 |
 | `/release-notes` | — | Changelog viewer. | P2 |
 | `/theme`, `/color`, `/tui`, `/focus`, `/scroll-speed`, `/terminal-setup` | — | Look and rendering. | P2 / own design |
-| `/security-review`, `/code-review` (`/review`), `/simplify`, `/verify`, `/run`, `/batch`, `/update-config`, `/fewer-permission-prompts` | — | Bundled skills: prompts shipped with Claude Code. gnosh ships none of Anthropic's text; its equivalents are its own. Built: `/security-review`, `/code-review` (`/review`), `/simplify` and `/verify` as skills of gnosh's own, which the model loads by itself too (DECISIONS 509), and `/fewer-permission-prompts`, which gnosh's engine works out itself rather than a model (DECISIONS 376); also `/skill-doctor` (DECISIONS 377). | the rest not adopted |
+| `/security-review`, `/code-review` (`/review`), `/simplify`, `/verify`, `/run`, `/batch`, `/update-config`, `/fewer-permission-prompts` | — | Bundled skills: prompts shipped with Claude Code. gnosh ships none of Anthropic's text; its equivalents are its own. Built: `/security-review`, `/code-review` (`/review`), `/simplify`, `/verify` and `/two-tree` as skills of gnosh's own, which the model loads by itself too (DECISIONS 509; `/two-tree` is the two-tree search for difficult problems, spec/gnosh/adr-two-tree-search.md), and `/fewer-permission-prompts`, which gnosh's engine works out itself rather than a model (DECISIONS 376); also `/skill-doctor` (DECISIONS 377). | the rest not adopted |
 
 Removed in Claude Code, do not add: `/vim` (v2.1.92; use the editor-mode
 setting), `/pr-comments` (v2.1.91), `/ultraplan`.

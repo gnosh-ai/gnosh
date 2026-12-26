@@ -1,6 +1,6 @@
 # ADR: Two-tree (lightning-style) search for hard problems
 
-Status: **Proposed / in progress (2026-12-25)**  
+Status: **Implemented on branch, CI green; awaiting merge to `main` (2026-12-26)**  
 Branch: `studio/two-tree-search`  
 Author: gnosh session on Jae's Mac Studio  
 Area: `internal/app/ownskills.go`, `internal/prompt/texts/`, `spec/gnosh/`
