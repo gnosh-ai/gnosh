@@ -90,7 +90,7 @@ func TestOwnSkillTypedByThePerson(t *testing.T) {
 	if len(w.Model.Requests()) != n {
 		t.Error("the model was asked with nothing to work on")
 	}
-	has(t, "/help", run(t, w, "-p", "/help").wantCode(t, 0).out, "Skills, typed the same way (/skills says more of each): /simplify, /verify")
+	has(t, "/help", run(t, w, "-p", "/help").wantCode(t, 0).out, "Skills, typed the same way (/skills says more of each): /simplify, /two-tree, /verify")
 	has(t, "/skills", run(t, w, "-p", "/skills").wantCode(t, 0).out, "/simplify [what to simplify]", "gnosh's own (you type /simplify, and the model may load it)", "There are no skills but gnosh's own.")
 
 	w.Write(w.ConfigDir()+"/skills/simplify/SKILL.md", "---\ndescription: OWN-DESC.\n---\nOWN-TEXT of $ARGUMENTS.\n")
@@ -106,7 +106,7 @@ func TestOwnSkillTypedByThePerson(t *testing.T) {
 	run(t, w, "--safe-mode", "-p", "/simplify the parser").wantCode(t, 0)
 	has(t, "safe mode", asked(), "gnosh's own instructions", "Make it simpler")
 
-	w.Settings(`{"skillOverrides": {"simplify": "off", "verify": "off"}}`)
+	w.Settings(`{"skillOverrides": {"simplify": "off", "verify": "off", "two-tree": "off"}}`)
 	run(t, w, "-p", "hi").wantCode(t, 0)
 	reqs = w.Model.Requests()
 	hasNot(t, "switched off", string(reqs[len(reqs)-1].Body), "`simplify`", "`verify`", `"name":"Skill"`)

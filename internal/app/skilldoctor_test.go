@@ -21,7 +21,7 @@ func TestSkillDoctor(t *testing.T) {
 	run(t, w, "-y", "-p", "/deploy").wantCode(t, 0)
 	out := run(t, w, "-p", "/skill-doctor").wantCode(t, 0).out
 	has(t, "/skill-doctor", out, "how often it ran in your last", "/old · user · about", "never ran: /skills old off takes it out", "/deploy · user · about", "ran 2 times, last on",
-		"/simplify · built-in · about", "3 skills in the model's list never ran and take about")
+		"/simplify · built-in · about", "4 skills in the model's list never ran and take about")
 	if strings.Index(out, "/old ·") > strings.Index(out, "/deploy ·") {
 		t.Errorf("the skill never run is not first:\n%s", out)
 	}

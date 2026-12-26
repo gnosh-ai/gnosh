@@ -8,8 +8,8 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/app/skill"
 )
 
-// This file is gnosh's own skills, /simplify and /verify, as Claude Code ships
-// them, in gnosh's words. The person types one, and the model loads one itself
+// This file is gnosh's own skills, /simplify, /verify and /two-tree, in
+// gnosh's words. The person types one, and the model loads one itself
 // (the Skill tool) where their words, their notes or a standing order call for
 // what it is for. One of theirs or of the project's that has the name is used
 // in its place.
@@ -23,6 +23,8 @@ var ownSkills = []skill.Skill{
 		Description: "Make what changed, or what is named, simpler, doing what it did: reuse, less code, less work, the right place, true words. For any simplifying, DRYing, cleaning up or polishing of code, docs or tests; not for bugs."},
 	{Name: "verify", Scope: skill.BuiltIn, Source: "gnosh's own", ArgumentHint: "[what to try]", Body: verifyBody,
 		Description: "Try out what is done, or what is named: run the real thing as its user would, and add the tests that were missing. For when testing is the task, beyond running the tests there are; not for building something or fixing a bug."},
+	{Name: "two-tree", Scope: skill.BuiltIn, Source: "gnosh's own", ArgumentHint: "[the problem]", Body: twoTreeBody,
+		Description: "Solve a difficult or open-ended problem two ways at once: a top-down tree of hypotheses and approaches from first principles, laws, theorems and best practice, and a bottom-up tree of empirical models and real-world constraints, as nested mem frames searched breadth-first until the two frontiers connect."},
 }
 
 // simplifyBody is what /simplify asks for, after what it is to work on
@@ -52,6 +54,19 @@ const verifyBody = `See whether it does what it should: run the real thing as it
 3. Run its tests: which fail already? Then, for each thing in 1 that works, one by one, break its code and run them again. If none fails, write one that does, the project's way or, if need be, of a new kind. Put the code back by editing (git would drop uncommitted work) and see them pass.
 
 Until you have reported, only add tests: fix nothing, loosen none. Say what you ran and saw; what does not work, and how to make it happen; the tests you added; and what you did not run.`
+
+// twoTreeBody is what /two-tree asks for, after what it is to work on. It is
+// the lightning search: a top-down tree of approaches and a bottom-up tree of
+// empirical models, each subdomain a mem frame, hopped breadth-first until
+// the two frontiers connect.
+const twoTreeBody = `Solve the problem in two trees at once, as lightning finds its path: a stepped leader grows down from the question in steps, branching and seeing only what is near its tip, while grounded objects send streamers up; when one meets the other the channel is complete and the bolt strikes. Your leader is top-down and your streamer is bottom-up, and the answer is where they connect.
+
+1. Root: the question itself, as a todo. If it is not already a todo, make it with mem.Todo("...").Push(); record the exact question as a thought. If you stand in a todo for it already, use that.
+2. Two trees under the root, each its own nested frame context: leader, the domain space of approaches and hypotheses from first principles, laws, theorems and best practice, split into subdomains ("zooming down"); streamer, backwards from known empirical observations, measurements, constraints and empirical models. Add each subdomain as a todo under its tree, enter it with Push to work it in its own context, and resolve it with mem.Pop("what this subdomain gave") or mem.Leave("why") while it stays open. Keep what survives as thoughts.
+3. Breadth-first hopping, not exhaustive iteration: keep the open leaves of both trees as the frontier, named in thoughts or todos. Work the shallowest open leaves first, alternating between the two trees; grow a leaf into more buds (nested todos) only when its local field is interesting, and prune it with mem.Drop(name, "why") when not. Do not deepen one branch far while other frontier leaves at the same depth are unexamined.
+4. Grow and prune: for an interesting subdomain, add its child subdomains before descending (one level, breadth-first); for an uninteresting one, drop it with the reason kept as a thought. Never drop without the reason.
+5. Attach: when a leader hypothesis and a streamer model meet -- a hypothesis from principles matches an empirical model or observation, or the observations constrain the approach to one that fits -- record the connection as a thought, state the solution it yields, then verify it by the available checks, tests and tools. If no connection holds yet, keep hopping and growing both frontiers.
+6. Finish: pop the attachment result up through the root, with the connection stated, and say what the solution is and why it is justified.`
 
 // skillParts is a skill's text for one run, cut into its text and its
 // commands. One of gnosh's own begins with what it is to work on.

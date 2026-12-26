@@ -140,7 +140,7 @@ func TestUnchangedSkillsAreNotToldAgain(t *testing.T) {
 // and is told.
 func TestSkillThatComesToASessionWithoutTheTool(t *testing.T) {
 	w := apptest.NewWorld(t)
-	w.Settings(`{"skillOverrides": {"simplify": "off", "verify": "off"}}`)
+	w.Settings(`{"skillOverrides": {"simplify": "off", "verify": "off", "two-tree": "off"}}`)
 	w.Model.Respond(func(n int, r apptest.Request) *apptest.Reply {
 		switch n {
 		case 0:

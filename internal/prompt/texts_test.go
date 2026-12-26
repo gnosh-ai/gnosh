@@ -159,9 +159,11 @@ func TestEveryNameIsUsed(t *testing.T) {
 // pay for all but those 8. The part about mem stayed as it was: the plan's
 // review says what to cut, for three cuts elsewhere in it.
 const (
-	budgetCore   = 801  // the fixed core, security rule included
-	budgetMemory = 1649 // the part about mem
-	budgetSystem = 2700 // every part gnosh writes, all at once
+	budgetCore = 801 // the fixed core, security rule included
+	// (Grew by 38 on 25 December 2026 for the one sentence pointing a
+	// difficult prompt to the two-tree skill; the full text grew the same.)
+	budgetMemory = 1687 // the part about mem
+	budgetSystem = 2738 // every part gnosh writes, all at once
 	budgetLine   = 180  // any line, before its values
 	budgetGuide  = 450  // a page of gnosh's guide to itself: a second or two of reading
 
@@ -170,7 +172,7 @@ const (
 	// in place of the lean text, the whole may be that much larger.
 	// (One more on 24 December 2026: the review's title, in Jae's words,
 	// is three bytes longer: item 505.)
-	budgetMemoryFull = 1906
+	budgetMemoryFull = 1944
 	budgetSystemFull = budgetSystem - budgetMemory + budgetMemoryFull
 )
 

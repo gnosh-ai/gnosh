@@ -742,5 +742,5 @@ func TestSkillsSayTheirCost(t *testing.T) {
 	w.Write(w.ConfigDir()+"/skills/secret/SKILL.md", "---\nname: secret\ndescription: Only the user runs this.\ndisable-model-invocation: true\n---\nSteps.\n")
 	out := run(t, w, "-p", "/skills").wantCode(t, 0).out
 	has(t, "/skills", out, "/deploy", "about 2", "tokens in the model's window", "/secret", "not in the model's list",
-		"The model is told of 3 skills in about")
+		"The model is told of 4 skills in about")
 }
