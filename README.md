@@ -227,14 +227,17 @@ Built:
   (`/review --fix` fixes the bugs it is sure of; `low` to `max` first says
   how thorough to be). Both run in `gnosh -p` too; in a Gno project the
   security review holds Gno code against the Gno guides.
-- **Two skills of gnosh's own, `/simplify` and `/verify`:** the one makes
+- **Three skills of gnosh's own, `/simplify`, `/verify` and `/two-tree`:** the one makes
   what changed on the branch, or what you name after it, simpler (reuse of
   what is there, fewer parts, less work, the right place, true words), doing
-  what it did; the other runs the real thing as its user would, and sees
-  that a test fails where it breaks. The model loads them by itself too,
-  when you ask for such work in your own words or told it to keep working.
-  A skill of yours of the same name is used instead, and `/skills simplify
-  off` turns one off.
+  what it did; the second runs the real thing as its user would, and sees
+  that a test fails where it breaks; the third solves a difficult or
+  open-ended problem as a top-down tree of hypotheses and approaches and a
+  bottom-up tree of empirical models, each subdomain a mem frame, hopped
+  breadth-first until the two frontiers connect. The model loads them by
+  itself too, when you ask for such work in your own words or told it to keep
+  working. A skill of yours of the same name is used instead, and `/skills
+  simplify off` turns one off.
 - **gnokey, with a password the model never sees:** in a Gno project,
   where gno.land's `gnokey` is installed, the model runs it as a tool (queries, unsigned
   transactions, broadcasts, `maketx` and `sign`), and before anything is

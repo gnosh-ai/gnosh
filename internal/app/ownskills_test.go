@@ -9,7 +9,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
 )
 
-// gnosh's own skills, /simplify and /verify: the model is told of them beside
+// gnosh's own skills, /simplify, /verify and /two-tree: the model is told of them beside
 // the person's, and loads one with nobody asked, in plan mode too, since its
 // words are gnosh's; the person's own of the name takes their leave. The text
 // begins with what it is to work on: what changed on this branch, with the
