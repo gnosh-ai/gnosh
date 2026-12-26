@@ -59,10 +59,12 @@ func newMemEmbedder(base string) *memEmbedder {
 	return &memEmbedder{base: strings.TrimSuffix(base, "/"), client: &http.Client{CheckRedirect: stay}}
 }
 
+// memEmbedWait is how long a search waits for its words' vector, and a
+// recall for all of its work, before going on without. (A variable only so
+// tests can lengthen it.)
+var memEmbedWait = 500 * time.Millisecond
+
 const (
-	// memEmbedWait is how long a search waits for its words' vector, and a
-	// recall for all of its work, before going on without.
-	memEmbedWait = 500 * time.Millisecond
 	// memEmbedBatch is how many texts one request embeds, and memFillWait
 	// how long the request may take.
 	memEmbedBatch = 32

@@ -50,10 +50,8 @@ const (
 	// of 110 bore on the prompt; with this, 35 of 58.)
 	memFarStands = 0.32
 	memFarCrowd  = 200
-	// memFarWait is how long a search waits for what is elsewhere. mem.Find
-	// shows memFarFinds rows from there, and about memFarShown bytes of the
-	// text of one: mem.Show has none of them.
-	memFarWait  = 200 * time.Millisecond
+	// mem.Find shows memFarFinds rows from elsewhere, and about memFarShown
+	// bytes of the text of one: mem.Show has none of them.
 	memFarFinds = 5
 	memFarShown = 600
 	// memFarCopied is how much of a row, in one piece, mem keeps no copy of:
@@ -67,6 +65,10 @@ const (
 	memPlaceFile = "project"
 	memApartDir  = "apart"
 )
+
+// memFarWait is how long a search waits for what is elsewhere. (A variable
+// only so tests can lengthen it.)
+var memFarWait = 200 * time.Millisecond
 
 // memReach is what the search of one project's mem reads besides it.
 type memReach struct {

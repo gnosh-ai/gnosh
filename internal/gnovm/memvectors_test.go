@@ -33,6 +33,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// A search is waited for a moment only, as a person at a prompt would wait.
+// The tests, run side by side, are slow on a busy machine: they wait ten times
+// as long, so that none misses what it looks for.
+func init() {
+	memEmbedWait *= 10
+	memFarWait *= 10
+}
+
 // fakeEmbedder is an embedding server for tests. A text's vector counts the
 // concepts its words name, so texts that share a concept are close in
 // meaning whatever their words. It answers 503 while down, and keeps every
@@ -239,7 +247,7 @@ func TestMemFindSaysWhenTheServerWasLate(t *testing.T) {
 
 	out := memOK(t, h, `print(mem.Find("testing suite"))`).Output
 	require.Contains(t, out, `nothing in mem matches "testing suite": the embedding server did not answer this search, so it matched the words only`)
-	require.Contains(t, h.meaningLine(context.Background()), "but the server did not answer its last search within 500ms, which matched words only")
+	require.Contains(t, h.meaningLine(context.Background()), "but the server did not answer its last search within "+memEmbedWait.String()+", which matched words only")
 	require.Eventually(t, func() bool { return f.answered.Load() == answered+1 }, 10*time.Second, 10*time.Millisecond,
 		"the late search's request was answered, not cut")
 
