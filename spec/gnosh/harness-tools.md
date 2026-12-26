@@ -58,7 +58,9 @@ rules, hook matchers). The new gnosh's tools carry CC's names.
 | `todos` | `TodoWrite` | | **Removed 2026-10-30.** `mem` is the only task list. A matcher on `TodoWrite` matches nothing. |
 
 Tools only an interactive main agent has (never a sub-agent, never a run):
-`question`, `gnokey`, `x402_fetch`, `artifact`.
+`question`, `gnokey`, `x402_fetch`, `artifact`; and `Browser` and
+`Terminal`, which drive the person's own machine over ssh
+(spec/DECISIONS.md item 512).
 
 ### TOOL-2 One list of names (P0)
 

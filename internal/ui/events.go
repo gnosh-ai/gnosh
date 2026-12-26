@@ -236,6 +236,12 @@ func (s *session) handle(ev any) {
 		s.dirty = true
 	case *app.PushEvent:
 		ev.Reply <- s.push(ev.Message)
+	case *app.DriveAskEvent:
+		if err := s.host.request(ev.Seq); err != nil {
+			ev.Reply <- err.Error()
+		} else {
+			ev.Reply <- ""
+		}
 	case *app.RestartEvent:
 		if ev.Auto {
 			// gnosh itself wants to start again: a newer one was

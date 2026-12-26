@@ -229,6 +229,15 @@ func (g *gate) Check(ctx context.Context, req agent.GateRequest) (dec agent.Deci
 	if cannot == nil {
 		d = l.askOfPush(cwd, call, action, d)
 	}
+	// Browser and Terminal reach the person's own computer, over a link they
+	// let open: no hook approves a call of theirs (below), and one a hook
+	// changed is put to the person, whatever the rules and the mode say, so
+	// that a hook cannot have the link run what the model did not ask.
+	own := l.engine.OwnRuleTool(call.Name)
+	if own && changed != nil && d.Behavior != permission.Deny {
+		d = permission.Decision{Behavior: permission.Ask, Stage: permission.StageHook, Mode: d.Mode, PersonOnly: true,
+			Reason: "A PreToolUse hook changed what this call runs on your own computer."}
+	}
 	// 2b. Above the mode: what holds every change to the person's own yes,
 	// the inbox hold (Contribution.Holds), and work begun under it, which
 	// carries it (hold.go). A call that only looks runs as the mode lets
@@ -308,7 +317,7 @@ func (g *gate) Check(ctx context.Context, req agent.GateRequest) (dec agent.Deci
 		}
 		return agent.Decision{Reason: l.unattended(d), Unattended: true}, nil
 	}
-	if !confirm && !d.PersonOnly && l.hooks.has(hooks.PermissionRequest) {
+	if !confirm && !d.PersonOnly && !own && l.hooks.has(hooks.PermissionRequest) {
 		out, err := l.hooks.run(ctx, hooks.Input{
 			Event: hooks.PermissionRequest, Cwd: cwd,
 			ToolName: call.Name, ToolInput: hookToolInput(call, cwd, l.cfg.Paths.Home),

@@ -157,6 +157,12 @@ type Options struct {
 	// person's so, where gnosh ssh on a Mac opens them in TextEdit
 	// (spec/DECISIONS.md item 485). /show sends them either way.
 	ShowText Value[bool]
+	// DriveFrom are the far machines, as the person names them to ssh,
+	// whose gnosh may drive a browser of its own and Terminal windows on
+	// this machine through gnosh ssh, once the person's key logs in for it
+	// (spec/DECISIONS.md item 512); the word "hosted" lets what comes from
+	// them go to a hosted model too.
+	DriveFrom []ListItem
 
 	// Debug writes more to the log.
 	Debug Value[bool]
@@ -504,6 +510,10 @@ var optionDefs = []optionDef{
 		what: "over ssh, send the files of text a turn of yours delivered to the machine your terminal is on as it ends, where gnosh ssh on a Mac opens them in TextEdit; false leaves that to /show; not from a project's file",
 		from: fromPlain, ownOnly: true,
 		truth: func(o *Options) *Value[bool] { return &o.ShowText }},
+	{key: "driveFrom", kind: oNameList, def: "none",
+		what: "the machines, as you name them to ssh (\"ai2\"), whose gnosh may drive a browser of its own and Terminal windows on this machine through gnosh ssh, each time your key logs in for it; the word \"hosted\" lets what it sees here go to a model that is not on your own machines too; not from a project's file",
+		from: fromPlain, ownOnly: true,
+		list: func(o *Options) *[]ListItem { return &o.DriveFrom }},
 
 	// gnosh itself.
 	{key: "debug", kind: oBool, def: "false",

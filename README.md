@@ -220,6 +220,9 @@ Built:
   on this machine. Pictures open on your own screen, over ssh too, and
   files of text in TextEdit on a Mac ("Pictures and text over ssh"
   below); `/show` opens them again.
+- **Browser and Terminal:** over ssh, the model drives a browser of its own
+  and Terminal windows on your own machine, where you list the far machine
+  in `driveFrom` there ("Driving your own machine" below).
 - **`/review` (also `/code-review`) and `/security-review`**, as Claude
   Code's: the model reviews the changes since the branch left the default
   branch, committed or not, for bugs or for ways in, and changes no file
@@ -735,6 +738,97 @@ that writes the picture: no terminal, no forwarding, no shared connection.
 Nothing it says reaches the screen; when the picture does not go, or the
 clipboard holds none, a desktop notice says so. gnosh waits for the
 picture for a minute, and Esc stops the wait.
+
+## Driving your own machine
+
+gnosh on a far machine can drive a browser and Terminal windows on your
+own, the one your terminal is on, through the ssh you are in and `gnosh
+ssh` on your side of it: open the program you work on there, run it, watch
+it, look at its page, and so debug it. The model has two tools for that.
+**Terminal** runs a command in a new window of Apple's Terminal, in your own
+shell, where you can watch and type, reads what the window shows, types a
+line into it, presses Ctrl+C, Ctrl+Z or Ctrl+\ there, and closes it.
+**Browser** drives a browser of the far machine's own: Brave, or Chrome,
+Chromium or Edge, started in a profile of its own (in gnosh's state folder,
+`browser/<machine>`), signed in to nothing you did not sign it in to; your
+own browser, its tabs and its logins are out of its reach. It opens pages,
+reads them with their links, buttons and fields numbered, clicks, types,
+presses keys, scrolls, takes screenshots, runs JavaScript in a page, and
+reads what the pages logged. Asked to, it starts the browser with its
+DevTools port open (`port`, from 1024 to 65535) for your own tools, once
+you allow it in a dialog on your computer each time: while it is open, any
+program on your computer can drive that browser, and the far machine can
+have it read your files through it. It takes switches of the browser's own
+(`flags`) from a short list: none that runs a program, writes files outside
+its profile, hides the browser, sends its requests elsewhere, or lets a page
+read your files. It does nothing in a tab that shows a `file:` address, a
+page of the browser's own, a page of a file's origin, or any page on a
+DevTools port, its own or another browser's on your computer, however that
+tab came to be, and takes nothing of such a page (a file you open in one of
+its tabs yourself: not what it logs, nor its title, nor the page again, sent
+back to); it runs each script in the very page it checked, never in one that
+came after it; with the port closed, it reads none of your files (serve a
+folder, with Terminal, and open its address). The pages your computer
+serves it opens and reads, as debugging your program needs. What it
+downloads stays in its own profile, out of your Downloads. It presses no
+clipboard key, so a page gets nothing off your clipboard (a page, clicked,
+can still put text on it, as its copy button does).
+
+A machine drives yours only once you say so, on your machine, in your own
+`gnosh.json` (a project's file cannot): the machines, as you name them to
+ssh,
+
+```json
+{"options": {"driveFrom": ["ai", "ai2", "studio"]}}
+```
+
+The first call of a session asks your machine for a link: gnosh there writes
+a request to the terminal, and `gnosh ssh` asks you, in a dialog on your
+machine, whether to let that machine drive it now. The dialog shows the
+request's code, and gnosh there shows the same code under its call: allow
+only when they match (a request that comes while you are asked is let go,
+and you are told its code). With your Allow, it makes
+a login of its own with your key, as for a picture, so a key that asks for
+Touch ID asks for it then. With Don't Allow, or no answer in a minute, no
+link is made, and that machine's requests are let go for two minutes. The
+login runs the
+gnosh installed on that machine (in `~/.local/bin`, or on its PATH), never a
+program anything shown in your terminal names; the link it opens takes only
+the process that asked; and what goes over it is sealed end to end between
+gnosh there and `gnosh ssh` here, so the login between them carries what it
+can neither read nor change. A
+machine not listed gets nothing: you are told once that it asked, and its
+call says, after a minute, that no link came. The link lasts as long as that
+session, ends with your ssh, and after half an hour without a request; the
+browser closes with your ssh, and the Terminal windows stay, yours to
+close. Terminal reaches only the windows it opened, each known by Terminal's
+own id of it, so a window of yours that later gets the same device is never
+touched; closing one ends what runs in it, and closes the window unless you
+put a tab of yours in it.
+
+The calls are judged as any of gnosh's own tools are: asked about unless a
+rule of yours or the mode lets them (`"allow": ["Browser", "Terminal"]` in
+your own settings, or bypassPermissions); neither a project's allow rule nor
+any hook's approval counts for them, a call a hook changed is put to you,
+and in plan mode each one is put to you. The question shows a command, or a
+script for the page, whole. What
+your machine shows goes to the session's model, so it goes to models on
+your own machines alone, unless the list holds the word `"hosted"`: a call
+under a hosted model is refused, and what came earlier is never sent to one
+that takes the conversation over, its side questions included (you are
+asked once before it does). A machine you list can run what it likes on
+yours through Terminal, as you could at its keyboard. Those rules hold for
+gnosh's own calls there; any other process of yours there can write the
+request too, the session's own model among them where it may run commands,
+and so can a gnosh started in bypassPermissions, and that is what the
+dialog and its code are for: allow a link only when you just asked gnosh
+there to use your browser or Terminal and the codes match, and list only
+machines you trust as you trust this one. A channel that relays gnosh's
+questions to you answers as you do. On Linux the dialog is zenity's.
+
+Inside tmux the request goes out only while gnosh's pane is on your screen.
+Terminal windows want Apple's Terminal, on a Mac; on another system the
+browser alone is driven. Both ends need a gnosh with this.
 
 ## Messages between machines
 

@@ -19,6 +19,7 @@ import (
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/cli"
+	"github.com/gnosh-ai/gnosh/internal/clipboard"
 	"github.com/gnosh-ai/gnosh/internal/config"
 	"github.com/gnosh-ai/gnosh/internal/core"
 	"github.com/gnosh-ai/gnosh/internal/hooks"
@@ -204,6 +205,14 @@ func (l *live) buildTools() error {
 		// And starting gnosh again in the session, at the model's call
 		// (restarttool.go).
 		all = append(all, &restartTool{l: l})
+	}
+	if l.interactive && (l.p.getenv("TMUX") != "" || clipboard.OverSSH(l.p.getenv)) {
+		// Driving the person's own computer, the one their terminal is on,
+		// where gnosh ssh there lets this machine (drivetool.go): in a
+		// session that may be reached over ssh, as one in tmux may be
+		// whenever the person comes back to it.
+		l.drive = &driveLink{l: l}
+		all = append(all, &browserTool{link: l.drive}, &terminalTool{link: l.drive})
 	}
 	if l.interactive {
 		// Calling the person back (pushtool.go).

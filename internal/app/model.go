@@ -705,7 +705,8 @@ func (l *live) outgoing(_ context.Context, provider string, req *core.Request) {
 // conversation log keeps: for a model that is not on the person's own machine
 // or network, the words of the messages from their other machines are
 // withheld, and what mem's search found outside the project (private.go),
-// unless the options inboxToHostedModels and memReads let them go; the
+// unless the options inboxToHostedModels and memReads let them go, and what
+// the person's own computer showed and keeps from such a model, always; the
 // conversation is made harmless; and for the servers that take the thinking
 // switch in a field of their own, the switch is put there.
 func (l *live) prepare(log *sessionLog, provider string, req *core.Request) {
@@ -716,6 +717,7 @@ func (l *live) prepare(log *sessionLog, provider string, req *core.Request) {
 		if !l.cfg.Options.ReadsHosted() {
 			log.withhold(req)
 		}
+		log.withholdDriven(req)
 	}
 	defuseRequest(req)
 	l.typeMu.Lock()

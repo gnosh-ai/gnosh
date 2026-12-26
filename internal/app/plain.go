@@ -1412,6 +1412,8 @@ func (f *plain) Event(ev any) {
 		f.printTasks(ev.Tasks)
 	case *PushEvent:
 		ev.Reply <- "not sent: the plain interface sends no notifications"
+	case *DriveAskEvent:
+		ev.Reply <- "the plain interface writes nothing of gnosh's own to the terminal"
 	case *PaceEvent:
 		// A faster way, or work found stuck; "ok" is not worth a line here.
 		if ev.Pace != "ok" {

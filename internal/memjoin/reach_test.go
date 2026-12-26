@@ -531,6 +531,38 @@ func TestSideQuestionsHoldNothingMarked(t *testing.T) {
 	}
 }
 
+// What the person's own computer showed (the Browser and Terminal tools,
+// core.MetaDriven) is held back from a side question to a hosted model too,
+// though the options here let the notes go (memReads holds "hosted"): the
+// computer's settings kept it.
+func TestSideQuestionsHoldNothingTheComputerShowed(t *testing.T) {
+	ts, err := transcript.New(t.TempDir()).Create(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ts.Close() })
+	e := transcript.UserEntry(core.Message{Blocks: []core.Block{core.ToolResultBlock("c1", core.TextResult("THE-BANK-PAGE"))}}, transcript.SourceToolResults)
+	raw, _ := json.Marshal(map[string]any{"kind": "result", "tool": "Browser", "meta": map[string]any{core.MetaDriven: true}})
+	e.Extra = map[string]json.RawMessage{loopKey: raw}
+	calls := transcript.AssistantEntry(core.Message{Role: core.RoleAssistant, Blocks: []core.Block{
+		{Type: core.BlockToolUse, ID: "c1", Name: "Browser", Input: json.RawMessage(`{"action":"read"}`)},
+	}}, core.StopToolUse)
+	if _, err := ts.AppendAll(calls, e); err != nil {
+		t.Fatal(err)
+	}
+	hosted := ""
+	cfg := &config.Config{}
+	cfg.Options.MemReads.V = "hosted"
+	j := &join{ts: ts, id: ts.ID(), s: &app.Session{Config: cfg, Hosted: func() string { return hosted }}}
+	if got := shownTo(j.events()); !strings.Contains(got, "THE-BANK-PAGE") {
+		t.Errorf("for the person's own models:\n%s", got)
+	}
+	hosted = "the session's model"
+	if got := shownTo(j.events()); strings.Contains(got, "THE-BANK-PAGE") || !strings.Contains(got, prompt.DrivenWithheld) {
+		t.Errorf("for a hosted one:\n%s", got)
+	}
+}
+
 // The harness knows the part of a prompt that shows what was found elsewhere
 // by how mem begins it.
 func TestTheHarnessKnowsMemsPart(t *testing.T) {

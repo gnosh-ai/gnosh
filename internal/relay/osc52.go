@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 
+	"github.com/gnosh-ai/gnosh/internal/drive"
 	"github.com/gnosh-ai/gnosh/internal/term"
 )
 
@@ -20,16 +21,18 @@ const (
 	stOSCEsc        // in such a body, after ESC: ESC \ ends it
 )
 
-// copyBody, askBody, showBody and textBody are how the bodies the scanner
-// looks for begin: a clipboard write (OSC 52); gnosh's request for a picture
-// (its own OSC, term.PictureOSC), whose name follows; a piece of the
-// pictures gnosh sends to be opened here (the same OSC, show.go); and one of
-// the files of text it sends (item 485).
+// copyBody, askBody, showBody, textBody and driveBody are how the bodies the
+// scanner looks for begin: a clipboard write (OSC 52); gnosh's request for a
+// picture (its own OSC, term.PictureOSC), whose name follows; a piece of the
+// pictures gnosh sends to be opened here (the same OSC, show.go); one of the
+// files of text it sends (item 485); and its request for a link to drive
+// this machine (item 512, drive.go).
 var (
-	copyBody = []byte("52;")
-	askBody  = []byte(term.PictureAskBody)
-	showBody = []byte(term.PictureShowBody)
-	textBody = []byte(term.TextShowBody)
+	copyBody  = []byte("52;")
+	askBody   = []byte(term.PictureAskBody)
+	showBody  = []byte(term.PictureShowBody)
+	textBody  = []byte(term.TextShowBody)
+	driveBody = []byte(term.DriveAskBody)
 )
 
 // nameLen is how long a request's name is: 32 hexadecimal digits.
@@ -49,6 +52,9 @@ type finds struct {
 	// texts gets each piece of files of text to be opened here, as shown
 	// gets those of pictures.
 	texts func(piece []byte)
+	// drive gets each request for a link to drive this machine: its name
+	// and the process id of the gnosh that asked (drive.go).
+	drive func(name string, pid int)
 }
 
 // scanner finds the clipboard writes in what the far side sends: OSC 52,
@@ -60,8 +66,10 @@ type finds struct {
 // ssh, spec/DECISIONS.md item 444): ESC ] 46674 ; picture ; name, ended
 // the same way, the name 32 lower-case hexadecimal digits; the pieces of
 // the pictures gnosh sends to be opened here (item 448): ESC ] 46674 ;
-// show ; and what show.go reads; and those of its files of text (item 485),
-// ESC ] 46674 ; text ; and the same.
+// show ; and what show.go reads; those of its files of text (item 485),
+// ESC ] 46674 ; text ; and the same; and its requests for a link (item
+// 512), ESC ] 46674 ; drive ; name ; process id, the name as a picture's and
+// the process id a decimal number (drive.GoodPID).
 type scanner struct {
 	st   int
 	body []byte
@@ -116,11 +124,13 @@ func (s *scanner) wanted() bool {
 	switch {
 	case n > maxCopy:
 		return false
-	case n <= max(len(askBody), len(showBody), len(textBody)) && !bytes.HasPrefix(s.body, copyBody):
+	case n <= max(len(askBody), len(showBody), len(textBody), len(driveBody)) && !bytes.HasPrefix(s.body, copyBody):
 		// Not told apart yet, or only just.
-		return begins(s.body, copyBody) || begins(s.body, askBody) || begins(s.body, showBody) || begins(s.body, textBody)
+		return begins(s.body, copyBody) || begins(s.body, askBody) || begins(s.body, showBody) || begins(s.body, textBody) || begins(s.body, driveBody)
 	case bytes.HasPrefix(s.body, askBody):
 		return n <= len(askBody)+nameLen
+	case bytes.HasPrefix(s.body, driveBody):
+		return n <= len(driveBody)+nameLen+1+7
 	case bytes.HasPrefix(s.body, showBody):
 		return n <= len(showBody)+maxPiece
 	case bytes.HasPrefix(s.body, textBody):
@@ -183,6 +193,13 @@ func (s *scanner) end(f finds) {
 	if piece, ok := bytes.CutPrefix(s.body, textBody); ok {
 		if f.texts != nil {
 			f.texts(piece)
+		}
+		return
+	}
+	if rest, ok := bytes.CutPrefix(s.body, driveBody); ok {
+		name, pid, _ := bytes.Cut(rest, []byte(";"))
+		if n, ok := drive.GoodPID(string(pid)); ok && f.drive != nil && goodName(string(name)) {
+			f.drive(string(name), n)
 		}
 		return
 	}

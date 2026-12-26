@@ -235,6 +235,20 @@ const TextShowBody = "46674;text;"
 // pictures.
 func TextShow(id string, batch []byte) []string { return showPieces(TextShowBody, id, batch) }
 
+// DriveAskBody is what the body of gnosh's OSC begins with that asks the
+// machine the person's terminal is on for a link, by which gnosh here drives
+// a browser and Terminal windows there (spec/DECISIONS.md item 512): the
+// request's name follows, then a ; and this gnosh's process id, the one
+// process the link will take.
+const DriveAskBody = "46674;drive;"
+
+// DriveAsk asks gnosh ssh on the machine the person's terminal is on for a
+// link (internal/drive). name is the request's secret, 32 lower-case
+// hexadecimal digits, and pid the process that will connect to it.
+func DriveAsk(name string, pid int) string {
+	return "\x1b]" + DriveAskBody + stripControls(name) + ";" + strconv.Itoa(pid) + "\x1b\\"
+}
+
 // showPieces is a batch as the sequences whose bodies begin with body.
 func showPieces(body, id string, batch []byte) []string {
 	const size = PictureShowChunk / 4 * 3

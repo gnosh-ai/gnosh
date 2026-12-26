@@ -99,7 +99,7 @@ type startup struct {
 func ownTools() []string {
 	d := fstools.Defaults()
 	return []string{d.ReadName, d.WriteName, d.EditName, d.GlobName, d.GrepName, d.NotebookEditName, shelltool.BashName, shelltool.StopName, shelltool.MonitorName,
-		webFetchName, webSearchName, agentToolName, sendMessageName, askToolName, enterPlanName, exitPlanName, enterTreeName, exitTreeName, restartToolName, cronCreateName, cronListName, cronDeleteName, scheduleWakeupName, pushName, skillToolName, gnokeyToolName}
+		webFetchName, webSearchName, agentToolName, sendMessageName, askToolName, enterPlanName, exitPlanName, enterTreeName, exitTreeName, restartToolName, cronCreateName, cronListName, cronDeleteName, scheduleWakeupName, pushName, skillToolName, gnokeyToolName, browserToolName, terminalToolName}
 }
 
 // toolNames returns the one list of tool names of this program: gnosh's
@@ -475,7 +475,7 @@ func (st *startup) permissionOptions(cfg *config.Config, protected []string) per
 	// gnosh's own tools that Claude Code has no tool like, which the
 	// engine does not know by itself: they ask before every call unless a
 	// rule or the mode allows them.
-	known = append(known, gnokeyToolName)
+	known = append(known, gnokeyToolName, browserToolName, terminalToolName)
 	// Restart never asks, as EnterWorktree, which also starts gnosh again,
 	// does not: what it does, the person can do with /restart, and nothing
 	// is lost by it (restarttool.go).
@@ -489,6 +489,7 @@ func (st *startup) permissionOptions(cfg *config.Config, protected []string) per
 		OnlyTools:       cfg.Permissions.Tools.V,
 		KnownTools:      known,
 		QuietTools:      quiet,
+		OwnRuleTools:    []string{browserToolName, terminalToolName},
 		LookupTools:     st.p.lookupTools(),
 		DisableBypass:   cfg.Permissions.BypassDisabled.V,
 		Resolve:         resolvePath,

@@ -18,8 +18,10 @@
 // to it.
 //
 // The relay puts on the clipboard what the far side sends. It reads the
-// clipboard only when the far side asks for its picture (Ctrl+V in gnosh
-// over ssh, spec/DECISIONS.md item 444), and then only the picture, which
+// clipboard itself only when the far side asks for its picture (Ctrl+V in
+// gnosh over ssh, spec/DECISIONS.md item 444; what a machine driving this
+// one runs in a Terminal window may read it as any program may, below),
+// and then only the picture, which
 // it sends through a login of its own with the person's own arguments: a
 // key that asks for a touch (Touch ID) asks for it then, so the far side
 // can ask for a picture but never take one unseen (picture.go). As in a
@@ -33,6 +35,12 @@
 // and files of text, in TextEdit on a Mac (item 485). Nothing
 // goes back for them. The far side can put pictures and text on the
 // person's screen so, and nothing else.
+//
+// A far machine the person lists in driveFrom, in their own gnosh.json
+// here, may also drive a browser of its own and Terminal windows on this
+// machine (drive.go, item 512): through a login of the relay's own, which
+// the person's key makes, as a picture's (a touch for each link, where the
+// key asks for one). A far machine not listed can ask, and is not let in.
 package relay
 
 import (
@@ -47,6 +55,7 @@ import (
 	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/clipboard"
+	"github.com/gnosh-ai/gnosh/internal/drive"
 	"github.com/gnosh-ai/gnosh/internal/picture"
 	"github.com/gnosh-ai/gnosh/internal/term"
 )
@@ -71,9 +80,20 @@ type Options struct {
 	// Show opens pictures the far side sends on this machine (show.go), and
 	// returns the files they are kept in; nil where there is no desktop to
 	// open them on. ShowText opens the files of text it sends so, in
-	// TextEdit, and is nil but on macOS. When Copy, Picture, Show and
-	// ShowText are all nil, ssh runs with nothing in between.
+	// TextEdit, and is nil but on macOS. When Copy, Picture, Show,
+	// ShowText and DriveAccess are all nil, ssh runs with nothing in
+	// between.
 	Show, ShowText func(ctx context.Context, b picture.Batch) ([]string, error)
+	// DriveAccess reads what the person's own settings say of a far
+	// machine that asks to drive this one's browser and Terminal windows
+	// (drive.go, spec/DECISIONS.md item 512); nil lets none ask. NewMac is
+	// this machine as the links of the far machine host drive it.
+	DriveAccess func(host string) DriveAccess
+	NewMac      func(host string, a DriveAccess) *drive.Mac
+	// Confirm asks the person, away from the terminal, whether a far
+	// machine may open a link now, and says whether they let it; nil, and
+	// no link is made.
+	Confirm func(ctx context.Context, text string) bool
 	// Incoming is the folder on the far side a picture is written to, as
 	// its shell reads it; empty is $HOME/.gnosh/incoming, where gnosh
 	// there waits for it.
@@ -109,7 +129,11 @@ func Main(args []string) int {
 			o.ShowText = v.ShowText
 		}
 	}
-	if o.Picture != nil || o.Show != nil || o.ShowText != nil {
+	if home, err := os.UserHomeDir(); err == nil && drivable(home) {
+		o.DriveAccess, o.NewMac = driveAccess, newMac
+		o.Confirm = confirmer(runtime.GOOS, exec.LookPath, confirmWait)
+	}
+	if o.Picture != nil || o.Show != nil || o.ShowText != nil || o.DriveAccess != nil {
 		o.Notify = notifier(runtime.GOOS, exec.LookPath)
 	}
 	code, sig := run(o)
@@ -134,7 +158,7 @@ func run(o Options) (int, syscall.Signal) {
 		fmt.Fprintf(o.Err, "gnosh ssh: %v\n", err)
 		return 127, 0
 	}
-	if o.Copy == nil && o.Picture == nil && o.Show == nil && o.ShowText == nil || !term.IsTerminal(o.In) || !term.IsTerminal(o.Out) || forks(o.Args) {
+	if o.Copy == nil && o.Picture == nil && o.Show == nil && o.ShowText == nil && o.DriveAccess == nil || !term.IsTerminal(o.In) || !term.IsTerminal(o.Out) || forks(o.Args) {
 		return plain(path, o)
 	}
 	return relay(path, o)

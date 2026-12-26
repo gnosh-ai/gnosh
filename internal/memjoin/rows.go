@@ -74,8 +74,9 @@ type event struct {
 	// showed the model.
 	pictures int
 	// private is that the result shows what mem's search found outside the
-	// project (core.MetaPrivate).
-	private bool
+	// project (core.MetaPrivate), and driven that it shows what the person's
+	// own computer showed and keeps from hosted models (core.MetaDriven).
+	private, driven bool
 
 	// frame is the todo of a push or a pop, and id then the call that made
 	// it.
@@ -97,10 +98,10 @@ func layout(entries []transcript.Entry, session string) []event {
 	entries = transcript.Conversation(entries)
 	// The result of every call, by the call's id.
 	type answer struct {
-		block   *core.Block
-		exit    int
-		has     bool
-		private bool
+		block           *core.Block
+		exit            int
+		has             bool
+		private, driven bool
 	}
 	answers := map[string]answer{}
 	for i := range entries {
@@ -108,10 +109,10 @@ func layout(entries []transcript.Entry, session string) []event {
 		if e.Type != transcript.TypeUser {
 			continue
 		}
-		exit, has, private := resultFacts(e)
+		exit, has, private, driven := resultFacts(e)
 		for k := range e.Message.Blocks {
 			if b := &e.Message.Blocks[k]; b.Type == core.BlockToolResult {
-				answers[b.ToolUseID] = answer{b, exit, has, private}
+				answers[b.ToolUseID] = answer{b, exit, has, private, driven}
 			}
 		}
 	}
@@ -155,7 +156,7 @@ func layout(entries []transcript.Entry, session string) []event {
 					ev.answered, ev.failed = true, a.block.IsError
 					ev.text = core.TextOf(a.block.Content)
 					ev.pictures = picturesIn(a.block.Content)
-					ev.exit, ev.hasExit, ev.private = a.exit, a.has, a.private
+					ev.exit, ev.hasExit, ev.private, ev.driven = a.exit, a.has, a.private, a.driven
 				}
 				out = append(out, ev)
 			}
@@ -201,22 +202,23 @@ func callPath(input json.RawMessage) string {
 }
 
 // resultFacts reads out of what the loop keeps beside a result a command's
-// exit code, and whether the result is private (event.private). The loop
-// keeps a result's facts under the entry's "loop" key; with no exit code
-// there, the caller goes by whether the result is a failure.
-func resultFacts(e *transcript.Entry) (exit int, has, private bool) {
+// exit code, and whether the result is private or driven (event.private,
+// event.driven). The loop keeps a result's facts under the entry's "loop"
+// key; with no exit code there, the caller goes by whether the result is a
+// failure.
+func resultFacts(e *transcript.Entry) (exit int, has, private, driven bool) {
 	raw, ok := e.Extra[loopKey]
 	if !ok {
-		return 0, false, false
+		return 0, false, false, false
 	}
 	var loop struct {
 		Meta map[string]any `json:"meta"`
 	}
 	if json.Unmarshal(raw, &loop) != nil {
-		return 0, false, false
+		return 0, false, false, false
 	}
 	code, has := loop.Meta["exitCode"].(float64)
-	return int(code), has, loop.Meta[core.MetaPrivate] == true
+	return int(code), has, loop.Meta[core.MetaPrivate] == true, loop.Meta[core.MetaDriven] == true
 }
 
 // turnStart returns the index of the event at which the turn of the event

@@ -83,11 +83,13 @@ type sessionLog struct {
 	// entry; begun says the file has been looked at for one.
 	startedWith string
 	begun       bool
-	// private is that the file holds something marked (private.go), and told
-	// that it holds a message from the person's other machines (inboxgate.go).
-	// onHeld, when set, is called as the first of each is about to be stored.
-	private, told atomic.Bool
-	onHeld        func()
+	// private is that the file holds something marked (private.go), told
+	// that it holds a message from the person's other machines (inboxgate.go),
+	// and driven that it holds what the person's own computer showed and keeps
+	// from hosted models (core.MetaDriven, drivetool.go). onHeld, when set, is
+	// called as the first of each is about to be stored.
+	private, told, driven atomic.Bool
+	onHeld                func()
 	// runAs names the agent the session runs as, when the file does not
 	// say so yet: it is recorded with the first thing stored.
 	runAs string
@@ -189,7 +191,8 @@ func newSessionLog(ts *transcript.Session, texts *prompt.Set) *sessionLog {
 // model.
 func (l *sessionLog) mark(te *transcript.Entry) bool {
 	private, told := isPrivate(te) && !l.private.Swap(true), tellsInbox(te) && !l.told.Swap(true)
-	return private || told
+	driven := drivenResult(te) && !l.driven.Swap(true)
+	return private || told || driven
 }
 
 // noteLast notes that the newest prompt is e, written as the entry uuid.

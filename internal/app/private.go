@@ -65,10 +65,15 @@ func privateResult(te *transcript.Entry) bool {
 }
 
 // withheldText is what a hosted model that judges a hook is told in place of a
-// result (hooks.Input.Withheld) that is marked, or that shows a message of the
-// person's other machines; "" for one it may read. A hook's own program is
-// given every result, for it may be there to hide part of it.
+// result (hooks.Input.Withheld) that is marked, that shows what the person's
+// own computer showed (core.MetaDriven, whatever the options say), or that
+// shows a message of the person's other machines; "" for one it may read. A
+// hook's own program is given every result, for it may be there to hide part
+// of it.
 func (l *live) withheldText(res core.ToolResult) string {
+	if res.Meta[core.MetaDriven] == true {
+		return prompt.DrivenWithheld
+	}
 	if res.Meta[core.MetaPrivate] == true && !l.cfg.Options.ReadsHosted() {
 		return prompt.PrivateWithheld
 	}
@@ -88,18 +93,48 @@ func (l *sessionLog) withhold(req *core.Request) {
 	if !l.shownPrivate() {
 		return
 	}
-	hide := hider(l.ts.Entries(), prompt.PrivateWithheld)
+	hide := hider(l.ts.Entries(), prompt.PrivateWithheld, privateResult, true)
+	for _, m := range req.Messages {
+		hide(m.Blocks)
+	}
+}
+
+// drivenResult reports whether an entry of the file is a result that shows
+// what the person's own computer showed and keeps from hosted models
+// (core.MetaDriven, drivetool.go).
+func drivenResult(te *transcript.Entry) bool {
+	if !bytes.Contains(te.Extra[loopExtra], []byte(core.MetaDriven)) {
+		return false
+	}
+	f, _ := loopOf(te)
+	return f.Kind == agent.EntryResult && f.Meta[core.MetaDriven] == true
+}
+
+// shownDriven reports whether the conversation was shown what the person's
+// own computer showed and keeps from hosted models.
+func (l *sessionLog) shownDriven() bool { return l != nil && l.driven.Load() }
+
+// withholdDriven takes what the person's own computer showed out of a request
+// to a hosted model, whatever the options here say: the computer's own
+// settings (driveFrom) are what let it go, and those kept it.
+func (l *sessionLog) withholdDriven(req *core.Request) {
+	if !l.shownDriven() {
+		return
+	}
+	hide := hider(l.ts.Entries(), prompt.DrivenWithheld, drivenResult, false)
 	for _, m := range req.Messages {
 		hide(m.Blocks)
 	}
 }
 
 // hider returns what puts line in the place of all that is marked in blocks
-// of the conversation entries.
-func hider(entries []transcript.Entry, line string) func(blocks []core.Block) {
+// of the conversation entries: the results of the entries marked finds, and,
+// where elsewhere says, the part of a prompt that shows what mem found
+// outside the project.
+func hider(entries []transcript.Entry, line string, marked func(*transcript.Entry) bool, elsewhere bool) func(blocks []core.Block) {
 	results := map[string]bool{}
 	for i := range entries {
-		if te := &entries[i]; privateResult(te) {
+		if te := &entries[i]; marked(te) {
 			for _, b := range te.Message.Blocks {
 				results[b.ToolUseID] = b.Type == core.BlockToolResult
 			}
@@ -108,7 +143,7 @@ func hider(entries []transcript.Entry, line string) func(blocks []core.Block) {
 	return func(blocks []core.Block) {
 		for i := range blocks {
 			switch b := &blocks[i]; {
-			case isElsewhere(*b):
+			case elsewhere && isElsewhere(*b):
 				b.Text = line
 			case b.Type == core.BlockToolResult && results[b.ToolUseID]:
 				b.Content = []core.Block{core.Text(line)}

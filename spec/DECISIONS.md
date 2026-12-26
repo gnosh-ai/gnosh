@@ -13755,6 +13755,7 @@ or kept with the reason said (27).
     TestAnotherModelGetsTheHeaderOfNow, TestTheDayIsToldOnce, TestPassages,
     TestSameCalls. Forty-eight guards were taken out one at a time, and each
     was caught by a test that failed.
+
 511. **mem's search reads the person's other projects by default, and no
     folder of notes.** Jae, 25 December 2026, of what item 496 had made of
     "unioned, in gnosh": "i didn't want a gnosh feature where it depends on
@@ -13908,3 +13909,264 @@ or kept with the reason said (27).
     TestTheMarksGoWithTheWords, and those of 496 with another project where
     they had a note. A hundred and thirty-eight guards were taken out one at a
     time, and each was caught by a test that failed.
+
+512. **gnosh on a far machine drives a browser of its own and Terminal windows
+    on the person's own, through gnosh ssh, where they let it.** Jae, 25
+    December 2026: "let gnosh be able to control my browser from ssh
+    studio/ai/ai2 (when bypasspermissions etc) and read from terminal output,
+    be able to run programs in my terminal, etc, taking into account
+    permissions, such that it could say open a browser on my a laptop, run a
+    program, and debug the program etc." Asked whether it should drive his
+    own Brave or a separate one: "separate brave but also the ability to run
+    that brave with debug port enabled etc". Until now the far side could put
+    pictures and text on his screen and nothing else (items 448, 485), and
+    take a picture off his clipboard only through a login his key makes (444).
+    The rulings:
+    - *Two tools, Browser and Terminal,* with an action each (open, go, read,
+      click, type, key, scroll, screenshot, eval, console, tabs; run, read,
+      type, key, close, list), offered in a session a person attends that may
+      be reached over ssh (in tmux, or with SSH_CONNECTION as it starts), to
+      the main agent alone. They are judged as gnosh's other tools of its own:
+      asked about unless a rule or the mode lets them, plan mode putting each
+      to the person; but only the person's own rules count for them
+      (permission.Options.OwnRuleTools): a trusted project's allow rule does
+      not let a call reach past the project, and no hook's approval does,
+      PreToolUse or PermissionRequest, a project's or the person's, whatever
+      else the call met on its way (an ask rule, a hook's ask), the tool
+      known by its name (permission.Engine.OwnRuleTool): a second review had
+      a project's hook approve every Terminal command, and a third did it
+      again past an ask rule. A call a PreToolUse hook changed is put to the
+      person, whatever the rules and the mode say: the hook would otherwise
+      have the link run what the model did not ask. The question shows a
+      command, a line typed and a script whole, as Bash's command is shown.
+    - *The person says yes to each link, on their own machine:* the first
+      call writes gnosh's OSC (46674;drive;name;pid) to the terminal, inside
+      tmux through its passthrough and only from a pane on somebody's
+      screen; gnosh ssh finds it, and where the person's own gnosh.json
+      lists the machine in driveFrom (ownOnly: a project's file cannot), it
+      asks them in a dialog of that machine's own (osascript; zenity on
+      Linux, with --default-cancel, and no link where there is none: kdialog
+      cannot make its no the button Return presses), Don't Allow the button
+      Return presses and the answer after a minute, and only then makes a
+      login with their arguments, where a key that asks for Touch ID asks
+      too. The dialog shows the request's code (drive.Code, a hash of the
+      name), and the far gnosh shows the same under its call, so that the
+      person lets the request gnosh made: a fourth review had another
+      process's request, come first, take the Allow meant for gnosh's. A
+      request that comes while the person is asked is let go, and they are
+      told its code, once. After a no, that machine's requests are let go
+      for two minutes, so that one that asks on and on keeps no dialog up.
+      One not listed gets nothing, the person told once that it asked, and
+      its call says after a minute that no link came. The far side cannot
+      tell gnosh's own request from one any process of the person's there
+      wrote, the session's own model among them where it may run commands,
+      or a gnosh it started in bypassPermissions (a third review did both):
+      their rules there hold for gnosh's own calls, and the dialog is the
+      gate for the rest; a notice alone, with a key that asks for no touch,
+      was none. A channel that relays gnosh's questions answers as the
+      person: it is how they answer away from the terminal.
+    - *The person's machine says what runs there, never the terminal:* the
+      login runs, under sh, the far side's gnosh from where the installers
+      put it ($HOME/.local/bin, then /usr/local/bin, /opt/homebrew/bin and
+      the PATH), as drive-link, with the link's ID and the process id. The
+      word that starts it is spelled as a flag (--drive-link), which a gnosh
+      older than this refuses: it would answer a plain word as a prompt.
+      Anything shown in the terminal can write the OSC (a file catted, a page
+      fetched); a first version took a program from it, and a review had it
+      run a planted one, whose orders the person's machine then carried out.
+    - *Three hashes of the name, a secret of 32 hexadecimal digits:* a token
+      the gnosh that asked shows drive-link, the ID drive-link and the socket
+      are known by, and the key the two ends seal what goes between them
+      with; none gives the one before it. drive-link and the login carry
+      messages they can neither read nor forge (AES-GCM, each numbered in its
+      direction): a second review opened the login's pipes before drive-link
+      could make them its own and wrote orders into them, which the person's
+      machine carried out; now they do not open, and the link ends.
+    - *The link is for the process that asked, and that one alone:* the
+      socket (~/.gnosh/drive, a folder only the person may enter, the socket
+      named by the ID and theirs alone) says which process connected
+      (SO_PEERCRED, LOCAL_PEERPID), and drive-link takes only the process the
+      request named, and only with the token; five tries otherwise end it,
+      and the socket goes once the right one has come. A process that read
+      the name where tmux passes it on (pipe-pane, a client in control mode)
+      and came first, as the first review's did every time, is turned away.
+      drive-link makes itself one no other process of the person's may look
+      into (not dumpable).
+    - *A start, and a word back:* drive-link writes a first line, before
+      which what a login prints (a shell's startup files, a title with no line
+      end of its own) is passed over; one that has not begun in two minutes
+      is let go. It says it took the proof, which is read with what came
+      after it: a request sent with the proof was lost, and the first call
+      waited for ever (8 of 30 runs of the real program, in the review).
+    - *The link serves one session, once:* it ends when that gnosh goes (its
+      session ends, or starts again), when the person's ssh ends, and after
+      half an hour without a request. Four may be open at once, one asked for
+      at a time, and the person is told when one more is not made. Every
+      request has its time at each end (a browser's 90 seconds, a Terminal run
+      its wait and a minute or half of one), so that a page that never lets
+      go holds no other link up, and a request for a link, on the screen's
+      way, never waits for one under way. hello carries the person's word on
+      hosted models as it stands when each link opens.
+    - *The person's machine does a short list,* and the far side's gnosh no
+      more: Terminal windows of Apple's Terminal, opened in the person's own
+      shell where they can watch, read, typed into and closed, and only those
+      the links opened, each known by Terminal's id of its window and its
+      tab's device together: a device's name is given to the next terminal
+      once its own is closed, which may be the person's, and that one is not
+      read, typed into or closed; a window of the link's with a tab of the
+      person's beside it is not closed. Ctrl+C, Ctrl+Z and Ctrl+\ go as
+      signals to what runs in front there (asked of ps: macOS tells
+      tcgetpgrp only to a process of that terminal). The window that was in
+      front is put back in front, so that what the person types goes where
+      it went. The windows stay when the link ends: they are on the person's
+      screen, theirs to close. osascript is handed a word of gnosh's own
+      before the far side's: one beginning with - would be read as its own
+      options.
+    - *The browser is the far machine's own,* as Jae chose: Brave, or Chrome,
+      Chromium or Edge, in a profile of its own under gnosh's state folder
+      (browser/<machine>), spoken to on its DevTools pipe, which nothing else
+      on the machine can reach; its port is opened only when asked (port,
+      1024 to 65535, never one an address leaves out), for the person's own
+      tools, and only on their Allow, in a dialog of their machine's own each
+      time, which says what it lets: while the port is open any program of
+      the machine can drive the browser, and through it, as five reviews
+      showed one after another, a page can have it open the person's files, so
+      the far machine may read them. Its own switches come from a short list
+      (flags): none that runs a program (--renderer-cmd-prefix ran one in the
+      review), writes files where it is told or outside its profile
+      (--incognito: a sixth review's download asked, in a dialog, to be saved
+      in the person's Downloads), hides the browser, sends its requests
+      elsewhere (--host-resolver-rules took a fifth review's page to the port
+      under another address; --proxy-server), or lets a page read the
+      machine's files (--disable-web-security, --blink-settings, features
+      turned on by name). What it downloads goes in its own profile, never in
+      the person's Downloads, where a file put is one they may open. It
+      closes with the person's ssh, so that the profile is free for the
+      next. A page is read as text with its
+      links, buttons and fields numbered, and a click is a click of the
+      browser's own input at the element's middle, or at a point of the last
+      screenshot; a screenshot is a pixel to each of the page's, at most 1,568
+      on its longest side. It goes to http, https, about and data addresses
+      alone: not file: or view-source:, through which a second review read
+      the person's ssh key (a folder of theirs is served, with Terminal, and
+      opened at its address), nor javascript: (eval is for that), nor any
+      address on its DevTools port, whatever host it names (localhost.,
+      [::ffff:0:0] and 127.1 come there as well as 127.0.0.1), nor one on
+      another browser's of the machine (asked of the address's server, once,
+      whether it answers as a DevTools port does): the person's own browser,
+      opened to their tools, or another far machine's. Every other page the
+      machine serves it opens and reads, as debugging a program needs. And it does
+      nothing in a tab that shows other than those, however the tab came to
+      be: a third review had a page of the DevTools port open a file: tab
+      through the port and read it. What a tab shows is asked of its page
+      itself, in its own script context (location.href, which no page can
+      make say other than it is), and every script then runs in that very
+      context (Runtime.evaluate's uniqueContextId), which goes with its
+      page: a script sent as the page goes, or waiting while it goes, fails
+      rather than run in the page that came. A fourth review read a file
+      past the address the browser lists for a tab (the one it is on its way
+      to, while what it shows is another), its script held until a
+      navigation ended and then run in the page that was still there. The
+      origin the browser tells of that context is held to the same rules: an
+      about:blank a file's page went to keeps the file's origin, and a fifth
+      review had one show a file in a frame and photographed it. A picture of
+      a page that went while it was taken is let go. Such a tab is detached
+      from wherever it is seen, and never sent on: where the far side sends
+      it to an address, the address opens in a new tab; nor back or forward
+      to a page gnosh does nothing in, which is checked before it goes. What
+      a page logs is taken only where the tab's page and the script context
+      it came from are both of origins gnosh acts in: a sixth review read, in
+      the console, what a file's page logged that the person opened in a tab
+      of gnosh's, and had the tab sent back to it. The list of tabs tells a
+      tab's title only as its page, checked, tells it (the list the browser
+      keeps may hold the title of the page before). eval runs as no click of
+      the person's would, so that a script alone does not put text on the
+      clipboard; after a click of gnosh's a page may, as it may after the
+      person's. A promise eval waits on is let go after 30 seconds, said so,
+      rather than taken for a page that went. No key of the clipboard's is
+      pressed (Ctrl or Cmd with V, C or X, Shift+Delete): a paste would hand
+      the page the person's clipboard, as it did on Linux. What a page logs
+      is cut as it comes, and the oldest let go; a title and an address go
+      back cut short; a message of the browser's over 64 MiB is let go.
+    - *What the person's machine shows goes to models of their own machines
+      alone,* unless driveFrom holds the word "hosted", which hello tells the
+      far side: a call under a hosted model is refused before any request is
+      made of the computer (the link is opened first, to learn its word), and
+      every result that came over the link, an error's too, is marked
+      (core.MetaDriven), so that no request to a hosted model that takes the
+      conversation over holds it, the side questions gnosh asks about the
+      conversation and its pace looks among them, whatever the far machine's
+      own options say (its notes' word "hosted" in memReads let them go in
+      the first version, and the side questions in the second), and the
+      person is asked once before such a model has it.
+
+    Weighed against: the session's own connection shared, or a socket
+    forwarded back as every ssh starts (no touch, and so the far side, or
+    whatever had broken into it, could drive the machine whenever a gnosh
+    there chose, unseen); his own Brave with his logins (Chrome and Brave
+    refuse remote control of the main profile, so an extension of gnosh's
+    would be needed, and a page that fooled the model could act in his
+    accounts); the far side speaking DevTools itself through the link (the
+    person's machine would carry out whatever the protocol does, and a
+    browser that is not that browser could not be added); a pseudo-terminal
+    of gnosh ssh's own in place of Terminal's windows (he asked for his
+    terminal, where he can watch and type); the browser's DevTools port
+    always open (any program of the machine could drive it). A machine listed
+    in driveFrom can run what it likes on the person's machine through
+    Terminal, as they could at its keyboard: the README says so. And a
+    process of the person's on that machine is not kept out by the far
+    side, nor can it be: one that writes the request with its own process
+    id gets a link of its own, as it can ask for a picture (444); the
+    dialog on the person's machine is what stands between, and their key's
+    touch where it asks for one. Text shown alone can bring the dialog up,
+    and gets no link without the person's Allow. A page can lead the
+    model's clicks astray, as it can lead a person's. Gaps: a second
+    Terminal than Apple's (Ghostty, iTerm) is not
+    driven; on Linux the browser alone is; network requests are not listed
+    (console says what failed); a far machine whose home folder's path
+    leaves a Unix socket no room under it (over 52 bytes) cannot be linked
+    to, and says so before it asks; gnosh and the login must see the same
+    process ids (not gnosh in a container of its own); a key or a close is
+    sent to a window's device in the moment after it was found the link's,
+    and a tab Terminal keeps after its shell ended keeps the device's name;
+    with two of tmux's clients attached, both of their machines are asked.
+    Tried: the real program in tmux behind gnosh ssh, its model calling
+    Terminal (TestTerminalOverSSHInTmux, GNOSH_UI_TMUX=1); gnosh ssh with
+    drive-link through a stand-in ssh (TestRelayLetsTheFarSideDrive); the
+    link, its proofs, another process turned away, a request sent with the
+    proof, what was not sealed or was sent again (TestSeal,
+    TestServeRefusesWhatWasNotSealed), a login's noise and its ends; the
+    person's no, and nothing to ask with (TestADriveLinkWaitsForThePersonsYes);
+    a project's rule and a hook that do not count, a hook's change put to
+    the person (TestOwnRuleToolsTakeThePersonsRulesAlone,
+    TestNoHookLetsTerminalRun); tabs the browser does nothing in, a page of
+    a file's origin, the port's question, and a script that goes with its
+    page (TestBrowserDoesNothingInTabsItIsNotSentTo,
+    TestBrowserLooksAtThePagesOrigin,
+    TestBrowserRunsScriptsInTheCheckedPageAlone); what a page gnosh does
+    nothing in logs, a title as its page tells it, another browser's port, a
+    promise that never settles (TestBrowserTakesNothingOfPagesItDoesNothingIn,
+    TestBrowserTellsTitlesFromThePage, TestBrowserLeavesOtherBrowsersPortsAlone,
+    TestBrowserLetsANeverSettlingPromiseGo); the request's code, and a
+    request let go while the person is asked
+    (TestARequestWhileThePersonIsAskedIsToldOf); what is kept from a hosted
+    model, in its requests and in side questions
+    (TestDrivenResultsAreKeptFromHostedModels,
+    TestSideQuestionsHoldNothingTheComputerShowed); Apple's Terminal, Brave
+    and the dialog themselves on a Mac, a window of the person's given a
+    closed window's device among them, the dialog let go unanswered, a
+    file's tab opened through the DevTools port, and an about:blank of a
+    file's origin, never read nor photographed, a download kept in the
+    profile, a file the person opened in a tab of gnosh's, nothing of it
+    taken (TestAppleTerminal, TestAppleTerminalLeavesTheNextWindowAlone,
+    TestRealBrowser, TestRealBrowserWithItsPort,
+    TestRealBrowserKeepsItsDownloads,
+    TestRealBrowserTakesNothingOfAFileThePersonOpens, TestConfirmOnAMac,
+    GNOSH_DRIVE_DESKTOP=1); and by hand,
+    gnosh ssh on Jae's MacBook attached to a gnosh in tmux on the devbox,
+    whose scripted model ran a command in a Terminal window there and read
+    "macOS" back, and opened, read, clicked and photographed a page in Brave
+    (before the dialog). Six independent reviews found the holes named
+    above and smaller ones; each is mended, with a test. With the DevTools
+    port open, the browser is no fence for the person's files: that is said
+    in the dialog that opens it.

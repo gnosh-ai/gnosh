@@ -2331,6 +2331,34 @@ command. The reviews of another Claude found the ways by which a hosted model
 could still read what the search had shown, and had one rule on every session
 file take the place of a list of them.
 
+On 25 December 2026:
+
+> let gnosh be able to control my browser from ssh studio/ai/ai2 (when bypasspermissions etc) and read from terminal output, be able to run programs in my terminal, etc, taking into account permissions, such that it could say open a browser on my a laptop, run a program, and debug the program etc.
+
+and, asked whether gnosh should drive his own Brave or a separate one:
+
+> separate brave but also the ability to run that brave with debug port enabled etc
+
+Set: gnosh on a far machine drives a browser of its own and Terminal windows
+on the person's own, through gnosh ssh, where they let it (`spec/DECISIONS.md`
+item 512). His: the browser, the terminal and its output, programs run there,
+the permissions; a separate Brave, with its debug port when asked. Claude's
+own: the link as a login of the person's key, as a picture's, so that a key
+that asks for Touch ID asks for each link; driveFrom, in the person's own file
+alone; the far machine's installed gnosh run by the login, never a program the
+terminal names; each link asked of the person in a dialog on their own
+machine, with a code gnosh shows too; the link taken by the asking process
+alone and sealed end to end; each script of the browser's pinned to the page
+it checked, of an origin of the web's; the DevTools port opened only on the
+person's Allow; only the person's own rules, and no hook, letting the tools
+run; the two
+tools and their actions; Apple's Terminal windows, reached only where a link
+opened them; the browser's profile per far machine, spoken to on its pipe,
+with no file addresses, clipboard keys or switches that run programs; what is
+kept from hosted models, unless the word "hosted"; the tests, and the runs by
+hand from his MacBook. Six reviews by other Claudes found the holes these
+close.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

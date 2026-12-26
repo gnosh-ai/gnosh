@@ -73,6 +73,12 @@ type Options struct {
 	// them that never need asking.
 	KnownTools []string
 	QuietTools []string
+	// OwnRuleTools names those of KnownTools that only the person's own
+	// rules may let run: an allow rule of a layer the project supplied
+	// (FromProject), trusted or not, does not count for them. They reach
+	// past the project, to the person's own computer (the Browser and
+	// Terminal tools).
+	OwnRuleTools []string
 	// LookupTools names those of the program's tools whose calls only look
 	// at what their feature keeps and change nothing (gnovm_list): the
 	// inbox hold lets them run (OnlyReads).
@@ -185,6 +191,7 @@ type Engine struct {
 	restrict  bool
 	only      map[string]bool
 	lookups   map[string]bool // Options.LookupTools
+	ownRules  map[string]bool // Options.OwnRuleTools
 	protected []string
 	workTrees []string // Options.WorkTrees as given and with its links followed, as guardPath keys them
 	resolve   func(string) (string, error)
@@ -276,6 +283,10 @@ func New(o Options) (*Engine, error) {
 	e.lookups = map[string]bool{}
 	for _, t := range o.LookupTools {
 		e.lookups[t] = true
+	}
+	e.ownRules = map[string]bool{}
+	for _, t := range o.OwnRuleTools {
+		e.ownRules[t] = true
 	}
 	for _, p := range o.Protected {
 		if !strings.HasPrefix(p, "/") {

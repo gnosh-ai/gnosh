@@ -348,6 +348,7 @@ func TestOptions(t *testing.T) {
     "deliverablesServer": "127.0.0.1:8123",
     "showPictures": false,
     "showText": false,
+    "driveFrom": ["ai2", "hosted"],
     "debug": true,
     "sidePanel": true,
     "autoSidePanel": false,
@@ -429,6 +430,7 @@ func TestOptions(t *testing.T) {
 	check("deliverablesServer", o.DeliverablesServer, Value[string]{V: "127.0.0.1:8123", Set: true, Origin: at("deliverablesServer")})
 	check("showPictures", o.ShowPictures.V, false)
 	check("showText", o.ShowText.V, false)
+	check("driveFrom", items(o.DriveFrom), []string{"ai2", "hosted"})
 	check("debug", o.Debug.V, true)
 	check("sidePanel", o.SidePanel.V, true)
 	check("autoSidePanel", o.AutoSidePanel.V, false)

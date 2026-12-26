@@ -52,6 +52,13 @@ func relay(path string, o Options) (int, syscall.Signal) {
 		sd = newSender(func(ctx context.Context, name string) { sendPicture(ctx, o, host, send, name) })
 		f.asked = sd.offer
 	}
+	// What asks to drive this machine is let in where the person's own
+	// settings say so, through a login of its own too (drive.go).
+	var dv *driver
+	if login && o.DriveAccess != nil && o.NewMac != nil {
+		dv = newDriver(o, path, host)
+		f.drive = dv.offer
+	}
 	// The pictures it sends are opened on this machine (show.go), and its
 	// files of text in TextEdit.
 	if host == "" {
@@ -96,6 +103,9 @@ func relay(path string, o Options) (int, syscall.Signal) {
 	}
 	if sd != nil && !sd.finish(copyWait) {
 		fmt.Fprintf(o.Err, "gnosh ssh: a picture the far side asked for was still on its way when ssh ended, and was stopped.\n")
+	}
+	if dv != nil {
+		dv.finish()
 	}
 	if sh != nil {
 		sh.finish(copyWait)

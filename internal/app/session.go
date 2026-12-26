@@ -45,6 +45,10 @@ type live struct {
 
 	// lspSrv are the session's language servers (lsp.go).
 	lspSrv *lspServers
+	// drive is the session's link to the person's own computer, which the
+	// Browser and Terminal tools share (drivetool.go); nil where they are
+	// not offered.
+	drive *driveLink
 	// sandboxProxy is the sandbox's way out to the hosts the settings
 	// allow, and sandboxNet what a sandboxed command is told of it
 	// (sandbox.go); nil and empty when there is none.
@@ -999,7 +1003,7 @@ func (l *live) importSession(ctx context.Context, path, cwd string) (*transcript
 	defer src.Close()
 	// (What it was shown of the person's other projects is left out; the
 	// model's replies, which may speak of it, are not: marksOf.)
-	hide := hider(src.Entries(), prompt.PrivateLeftOut)
+	hide := hider(src.Entries(), prompt.PrivateLeftOut, privateResult, true)
 	ts, err := l.store.Import(src, cwd, func(e transcript.Entry) (transcript.Entry, bool) {
 		e.Message.Blocks = slices.Clone(e.Message.Blocks)
 		hide(e.Message.Blocks)
@@ -1766,6 +1770,7 @@ func (l *live) close(reason string) {
 		waitGroup(&l.bg, 15*time.Second)
 		l.closeMCP()
 		l.lspSrv.close()
+		l.drive.close()
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		for _, c := range slices.Backward(l.contribs) {
 			if c.c.Close == nil {

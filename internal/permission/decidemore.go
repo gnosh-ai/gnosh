@@ -719,6 +719,27 @@ func (e *Engine) decideFetch(req *request) Decision {
 	return d
 }
 
+// OwnRuleTool reports whether tool is one only the person's own rules may
+// let run (Options.OwnRuleTools): no hook approves a call of it, neither
+// PreToolUse nor PermissionRequest, whatever the decision it comes to.
+func (e *Engine) OwnRuleTool(tool string) bool { return e.ownRules[CanonicalTool(tool)] }
+
+// ownMatch is the allow rule that lets req run: for one of the tools only
+// the person's own rules may let run (Options.OwnRuleTools), a rule of a
+// layer the project supplied does not count. (An allow rule names such a
+// tool whole: none takes its arguments, nor a pattern of names.)
+func (e *Engine) ownMatch(req *request) *crule {
+	if !e.ownRules[req.canon] {
+		return e.match(ListAllow, req)
+	}
+	for _, c := range e.rules(ListAllow) {
+		if c.kind == kindTool && c.canon == req.canon && (c.layer == nil || !c.layer.FromProject) {
+			return c
+		}
+	}
+	return nil
+}
+
 // decideOther judges every tool with no rule family of its own: it asks
 // unless an allow rule names the tool.
 func (e *Engine) decideOther(req *request) Decision {
@@ -742,11 +763,12 @@ func (e *Engine) decideOther(req *request) Decision {
 	// anything: searching the web.
 	holds := plan && req.canon != toolWebSearch
 	if !holds {
-		if c := e.match(ListAllow, req); c != nil {
+		if c := e.ownMatch(req); c != nil {
 			return allowedBy(c)
 		}
 	}
-	d := Decision{Behavior: Ask, Stage: StageMode, hookAllow: !holds, PersonOnly: holds, Reason: req.canon + " asks first unless an allow rule names it."}
+	// (No hook's allow approves a tool only the person's own rules let run.)
+	d := Decision{Behavior: Ask, Stage: StageMode, hookAllow: !holds && !e.ownRules[req.canon], PersonOnly: holds, Reason: req.canon + " asks first unless an allow rule names it."}
 	if holds {
 		d.Reason = "Plan mode: " + req.canon + " may change things, so a person decides."
 		return d

@@ -521,7 +521,7 @@ func paceOutcome(ev *agent.ToolEndEvent) string {
 	if ev.Name == shelltool.BashName {
 		_, text = shelltool.SplitStamp(text)
 	}
-	if ev.Result.Meta[core.MetaPrivate] == true {
+	if ev.Result.Meta[core.MetaPrivate] == true || ev.Result.Meta[core.MetaDriven] == true {
 		text = "" // (the model a look asks may be hosted by then)
 	}
 	first := oneLineText(firstLineOf(text))

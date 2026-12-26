@@ -251,6 +251,11 @@
 //	  showText                 the same for the files of text it delivered,
 //	                           which open in TextEdit on a Mac
 //	                           (true; not from a project's file)
+//	  driveFrom                the machines, as named to ssh, whose gnosh
+//	                           may drive a browser of its own and Terminal
+//	                           windows here through gnosh ssh; "hosted" lets
+//	                           what it sees go to a hosted model (none; not
+//	                           from a project's file)
 //	  debug                    write more to the log
 //	  sidePanel                start with the side panel on (/panel)
 //	  autoSidePanel            in tmux, open gnosh's bar by itself as the

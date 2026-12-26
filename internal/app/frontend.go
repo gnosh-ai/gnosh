@@ -589,6 +589,17 @@ type PushEvent struct {
 	Reply   chan<- string
 }
 
+// DriveAskEvent asks the front end to write Seq to the terminal: gnosh's
+// request, for gnosh ssh on the person's own machine, for a link by which
+// the Browser and Terminal tools drive that machine (drivetool.go,
+// spec/DECISIONS.md item 512). It answers on Reply, once: "" when it wrote
+// it, or why not. A front end that knows nothing of it never answers, and
+// the tool says so.
+type DriveAskEvent struct {
+	Seq   string
+	Reply chan<- string
+}
+
 // StatusEvent says that named facts for a status line have changed: see
 // SessionControls.Status for the names. A fact with an empty value is taken off.
 type StatusEvent struct {

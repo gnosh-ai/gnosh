@@ -84,9 +84,10 @@ func tellsInbox(te *transcript.Entry) bool {
 // The words for what is held (live.held); forTasks stands before them where
 // the person's yes was to the tasks of sub-agents alone (live.letGo).
 const (
-	heldInbox = "messages from your other machines (gnosh inbox)"
-	heldFound = "what gnosh found in your other projects' memory (the option memReads)"
-	forTasks  = "tasks: "
+	heldInbox  = "messages from your other machines (gnosh inbox)"
+	heldFound  = "what gnosh found in your other projects' memory (the option memReads)"
+	heldDriven = "what your own computer showed through Browser and Terminal (driveFrom on it)"
+	forTasks   = "tasks: "
 )
 
 // held is what the conversation was told that a hosted model is not sent
@@ -109,6 +110,9 @@ func (l *live) held(tasks bool) []string {
 	}
 	if !l.cfg.Options.ReadsHosted() && !gone(heldFound) && l.log.shownPrivate() {
 		held = append(held, heldFound)
+	}
+	if !gone(heldDriven) && l.log.shownDriven() {
+		held = append(held, heldDriven)
 	}
 	return held
 }
@@ -135,6 +139,9 @@ func inboxQuestion(who, no string, held []string) agent.Question {
 	}
 	if slices.Contains(held, heldFound) {
 		text += " gnosh holds back what it found there; what the model or a hook wrote about it, or was read again in a session file, goes along."
+	}
+	if slices.Contains(held, heldDriven) {
+		text += " gnosh holds back what your computer showed; what the model wrote about it goes along."
 	}
 	if len(held) > 1 {
 		of = "of them"
@@ -165,6 +172,9 @@ func letsGo(held []string) string {
 	}
 	if slices.Contains(held, heldFound) {
 		set = append(set, `set the option memReads to "hosted"`)
+	}
+	if slices.Contains(held, heldDriven) {
+		set = append(set, `add "hosted" to driveFrom on your computer, for what it shows from then on,`)
 	}
 	return strings.Join(set, " and ")
 }
@@ -265,7 +275,8 @@ func (l *live) hostedSecrets(d Dirs) []string {
 // rules write it, unless the person's options let it go: the long messages'
 // copies in the session's folder (Feature.HostedSecrets); and, once the
 // conversation was told messages or shown something of their other projects'
-// mem (private.go), all that gnosh writes of any (sessionFiles). It may be in
+// mem (private.go), or shown what their own computer showed (drivetool.go),
+// which no option lets go, all that gnosh writes of any (sessionFiles). It may be in
 // the session's own file, which a summary names, in a sub-agent's, which the
 // news of its end names, or in one the conversation was copied from, and a Read
 // of part of one holds nothing to know the words by. To a sub-agent, agentID,
@@ -279,7 +290,11 @@ func (l *live) closedToHosted(agentID string) []string {
 		files = ruleNames(l.hostedSecrets(l.facts.Dirs)...)
 	}
 	later := agentID != ""
-	if inbox && (later || l.log.toldInbox()) || reads && (later || l.log.shownPrivate()) {
+	// (What the person's own computer showed is kept so whatever the options
+	// say: a session that may be shown some, as one that offers Browser and
+	// Terminal may while a sub-agent works.)
+	driven := l.log.shownDriven() || later && l.drive != nil
+	if inbox && (later || l.log.toldInbox()) || reads && (later || l.log.shownPrivate()) || driven {
 		// (Its own by their names too: a command on a folder above them is
 		// held to these, and not to a pattern.)
 		files = append(files, ruleNames(l.ts.Path(), filepath.Join(l.subagentsDir(), "projects"))...)

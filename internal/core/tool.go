@@ -50,6 +50,13 @@ type ToolResult struct {
 // memReads; spec/DECISIONS.md item 496).
 const MetaPrivate = "gnosh.private"
 
+// MetaDriven is the key of ToolResult.Meta that says the result shows what
+// the person's own computer showed through the Browser and Terminal tools,
+// where its settings keep that from hosted models (driveFrom without the word
+// "hosted"; spec/DECISIONS.md item 512): no request to a hosted model holds
+// it, whatever the far machine's own options say.
+const MetaDriven = "gnosh.driven"
+
 // TextResult makes a result that shows the model s.
 func TextResult(s string) ToolResult {
 	return ToolResult{Content: []Block{Text(s)}}

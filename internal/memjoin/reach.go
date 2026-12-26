@@ -37,14 +37,19 @@ func (j *join) heldBack() bool {
 func (j *join) wide() bool { return !apart(j.s.Config) && !j.heldBack() }
 
 // events is the session's conversation laid out (layout) for the side
-// questions gnosh asks a model about it.
+// questions gnosh asks a model about it: what mem's search found elsewhere
+// held back as the options say (heldBack), and what the person's own
+// computer showed held back from a hosted model whatever they say, as the
+// session's own requests hold it back.
 func (j *join) events() []event {
 	events := layout(j.ts.Entries(), j.id)
-	if j.heldBack() {
-		for i := range events {
-			if e := &events[i]; e.private {
-				e.text, e.pictures = prompt.PrivateWithheld, 0
-			}
+	held, hosted := j.heldBack(), j.s.Hosted == nil || j.s.Hosted() != ""
+	for i := range events {
+		switch e := &events[i]; {
+		case e.private && held:
+			e.text, e.pictures = prompt.PrivateWithheld, 0
+		case e.driven && hosted:
+			e.text, e.pictures = prompt.DrivenWithheld, 0
 		}
 	}
 	return events

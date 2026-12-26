@@ -942,6 +942,11 @@ const HookWithheld = "[withheld from a hosted model: it may quote a result withh
 // from outside gnosh's folder.
 const PrivateLeftOut = "[left out of this copy: it is from another project of the user's]"
 
+// DrivenWithheld stands in a request to a hosted model for what the person's
+// own computer showed through the Browser and Terminal tools, where it keeps
+// that from hosted models.
+const DrivenWithheld = "[withheld from a hosted model: it is what the user's own computer showed]"
+
 // WithholdInbox returns text with the words of every block of a message
 // from another machine (InboxMessage) replaced by InboxWithheld, and ok
 // set when there was one: for a request to a model that is not on the

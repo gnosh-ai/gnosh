@@ -24,6 +24,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/buildinfo"
 	"github.com/gnosh-ai/gnosh/internal/cli"
+	"github.com/gnosh-ai/gnosh/internal/drive"
 	"github.com/gnosh-ai/gnosh/internal/gnovm"
 	"github.com/gnosh-ai/gnosh/internal/pushlook"
 	"github.com/gnosh-ai/gnosh/internal/relay"
@@ -71,6 +72,12 @@ func main() {
 		// thought's line opened (internal/ui, thought.go): nothing else is
 		// read.
 		os.Exit(ui.ThoughtMain(os.Args[1:]))
+	}
+	if len(os.Args) > 1 && os.Args[1] == drive.LinkWord {
+		// The same program again, as the far end of a link gnosh ssh on
+		// the person's own machine logged in for (internal/drive): nothing
+		// else is read.
+		os.Exit(drive.LinkMain(os.Args[2:]))
 	}
 	if len(os.Args) > 1 && os.Args[1] == pushlook.Word {
 		// The same program again, started by a git hook of a session's, to
