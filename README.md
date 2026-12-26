@@ -178,10 +178,9 @@ Built:
   with, as Claude Code's do (one shared with Claude Code for a kind
   defined in a `.claude` folder).
 - **`mem`** and frames, with the close check, `/goal`, the slide, peers'
-  turn locks, and `gnosh mem`. Its search reads your notes and your other
-  projects' mem as well once you name them (`"options": {"memReads":
-  ["projects", "~/notes"]}`), and shows them to models on your own machines
-  only (GNOMEM.md).
+  turn locks, and `gnosh mem`. Its search reads your other projects' mem as
+  well, and shows it to models on your own machines only; `"options":
+  {"memReads": "none"}` keeps a project apart (GNOMEM.md).
 - **Commands:** `gnosh doctor`, `gnosh trust`, `gnosh mcp` (add, add-json,
   get, list and remove, with Claude Code's local, project and user scopes),
   `gnosh ssh` (ssh that puts what the far side copies on this machine's
@@ -795,14 +794,15 @@ model (`/model`, a session resumed or forked with another model, a hosted
 fallback or small model, `-p --resume`) only on your yes: gnosh asks once a
 session, with No where the cursor starts, and refuses a run nobody can
 answer (`-p`), unless `inboxToHostedModels` says otherwise. What a yes lets
-go: each message's block goes with a line in place of the words, and the
-long messages' copies are closed to a hosted model and leave the session's
-folder; but what the conversation already holds of the messages otherwise
-goes as it is: the model's own replies, any part of a long message it read
-before, and a summary of the conversation. A sub-agent on a hosted model is
-given a task by such a conversation only on your yes too, once a session. "On
-your own machine or network" is the model's address: a server here that hands
-requests on to a hosted model counts as yours.
+go: each message's block goes with a line in place of the words, gnosh's session
+files, its logs and the long messages' copies are closed to a hosted model, and
+the copies leave the session's folder; but what the conversation already holds
+of the messages otherwise goes as it is: the model's own replies, any part of a
+long message or a session file it read before, and a summary of the
+conversation. A sub-agent on a hosted model is given a task by such a
+conversation only on your yes too, once a session. "On your own machine or
+network" is the model's address: a server here that hands requests on to a
+hosted model counts as yours.
 
 The model does not run what changes the inbox: `gnosh inbox take` (a message
 as another machine's), `allow … --write` and `pair` (another machine let in

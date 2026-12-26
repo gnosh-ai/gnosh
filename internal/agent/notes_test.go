@@ -48,44 +48,6 @@ func TestDuplicateKey(t *testing.T) {
 
 // A call whose arguments name a key twice is refused before any gate or
 // tool sees it: a guard and the tool must never read different values.
-// The result of a call the gate calls private is marked, for whoever is told of
-// it and in what is stored, beside what the tool itself says of it; no other
-// call's is.
-func TestTheResultOfAPrivateCallIsMarked(t *testing.T) {
-	r := newRig(t, func(o *Options) {
-		o.Tools = []core.Tool{tool("Read", func(_ context.Context, call core.ToolCall, _ *core.ToolEnv) (core.ToolResult, error) {
-			res := core.TextResult("read")
-			res.Meta = map[string]any{"lines": 1}
-			return res, nil
-		})}
-		o.Gate = GateFunc(func(_ context.Context, req GateRequest) (Decision, error) {
-			return Decision{Allow: true, Private: req.Call.ID == "note"}, nil
-		})
-	})
-	r.model.push(use(tc("note", "Read", `{}`), tc("plain", "Read", `{}`)), say("ok"))
-	if res := r.run("read them"); res.Reason != EndCompleted {
-		t.Fatalf("result = %+v", res)
-	}
-	ends := 0
-	for _, ev := range r.rec.all() {
-		if e, ok := ev.(*ToolEndEvent); ok {
-			ends++
-			if got := e.Result.Meta[core.MetaPrivate] == true; got != (e.CallID == "note") || e.Result.Meta["lines"] != 1 {
-				t.Errorf("the end of %s: %v", e.CallID, e.Result.Meta)
-			}
-		}
-	}
-	stored := r.log.of(EntryResult)
-	for _, e := range stored {
-		if got := e.Result.Meta[core.MetaPrivate] == true; got != (e.ToolUseID == "note") {
-			t.Errorf("%s is stored with %v", e.ToolUseID, e.Result.Meta)
-		}
-	}
-	if ends != 2 || len(stored) != 2 {
-		t.Errorf("%d ends and %d results, want 2 of each", ends, len(stored))
-	}
-}
-
 func TestDuplicateKeysAreRefusedBeforeTheGate(t *testing.T) {
 	var mu sync.Mutex
 	var gated, ran []string

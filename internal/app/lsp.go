@@ -323,11 +323,11 @@ func (s *lspServers) opened(path string) {
 	})
 }
 
-// changed tells the file's server of a file a call changed, waits for
-// what it says, and returns the new errors and warnings since the model
-// last knew (the base), in this file and others, for the model; the person
-// is told how many.
-func (s *lspServers) changed(ctx context.Context, path string) ([]agent.Part, string) {
+// changed tells the file's server of a file a call of an agent (agentID, ""
+// for the session's own) changed, waits for what it says, and returns the new
+// errors and warnings since the model last knew (the base), in this file and
+// others, for the model; the person is told how many.
+func (s *lspServers) changed(ctx context.Context, agentID, path string) ([]agent.Part, string) {
 	srv, lang := s.serverFor(path)
 	if srv == nil {
 		return nil, ""
@@ -385,7 +385,7 @@ func (s *lspServers) changed(ctx context.Context, path string) ([]agent.Part, st
 	// What a file the Read deny rules or the read block keep from the
 	// model holds is not told, its problems' words among it: they may
 	// quote it.
-	issues = slices.DeleteFunc(issues, func(is issue) bool { return s.l.engine != nil && s.l.engine.ReadDenied(is.path) })
+	issues = slices.DeleteFunc(issues, func(is issue) bool { return s.l.engine != nil && s.l.engine.ReadDenied(agentID, is.path) })
 	if len(issues) == 0 {
 		return nil, ""
 	}
@@ -396,7 +396,7 @@ func (s *lspServers) changed(ctx context.Context, path string) ([]agent.Part, st
 	// (The person's line goes under the call, as Claude Code puts it.)
 	note := fmt.Sprintf("Found %s in %s (%s).",
 		countWords(len(issues), "new diagnostic issue", "new diagnostic issues"), countWords(len(files), "file", "files"), srv.cfg.Name)
-	lead, list := s.issuesText(srv.cfg.Name, issues)
+	lead, list := s.issuesText(agentID, srv.cfg.Name, issues)
 	// (gnosh's line in its own words; the server's, which may quote the
 	// repository's text, outside them.)
 	return []agent.Part{{Source: "lsp", Text: prompt.Wrap(lead) + "\n" + prompt.Untrusted(list)}}, note
@@ -443,7 +443,7 @@ func newIssues(before, after map[string][]lsp.Diagnostic) []issue {
 // issuesText words the new issues for the model: a line of gnosh's own,
 // and the list, errors first, at most lspIssuesShown of them, each at its
 // 1-based line and character.
-func (s *lspServers) issuesText(server string, issues []issue) (lead, list string) {
+func (s *lspServers) issuesText(agentID, server string, issues []issue) (lead, list string) {
 	sort.SliceStable(issues, func(i, j int) bool {
 		return issues[i].d.Severity == lsp.SeverityError && issues[j].d.Severity != lsp.SeverityError
 	})
@@ -456,7 +456,7 @@ func (s *lspServers) issuesText(server string, issues []issue) (lead, list strin
 			break
 		}
 		if _, ok := lines[is.path]; !ok {
-			lines[is.path] = s.l.lspLines(is.path)
+			lines[is.path] = s.l.lspLines(agentID, is.path)
 		}
 		at := is.d.Range.Start
 		lineText := ""
@@ -479,10 +479,10 @@ func (s *lspServers) issuesText(server string, issues []issue) (lead, list strin
 
 // lspLines is the lines of a file a server named, to place what it says
 // at a line and character and show that line: none of a file the Read
-// deny rules or the read block keep from the model (a server may name any
+// deny rules or the read block keep from the agent (a server may name any
 // file), which is then placed by the protocol's own count.
-func (l *live) lspLines(path string) []string {
-	if l.engine != nil && l.engine.ReadDenied(path) {
+func (l *live) lspLines(agentID, path string) []string {
+	if l.engine != nil && l.engine.ReadDenied(agentID, path) {
 		return nil
 	}
 	text, _ := readFileFor(path)

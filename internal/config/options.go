@@ -31,11 +31,11 @@ type Options struct {
 	// MemEmbeddingsURL is the embedding server for mem. Unset, nothing is
 	// sent anywhere.
 	MemEmbeddingsURL Value[string]
-	// MemReads is what mem's search reads besides the project's mem: folders
-	// of the person's Markdown notes, and the words "projects" (their other
-	// projects' mem on this machine) and "hosted" (a hosted model may be
-	// shown what is found there; without it none is).
-	MemReads []ListItem
+	// MemReads is what mem's search reads besides the project's mem: "projects",
+	// the mem of the person's other projects on this machine, which no hosted
+	// model is shown; "hosted", the same, and one may be; or "none", and then
+	// the other projects' searches leave this one's mem out too.
+	MemReads Value[string]
 	// WebSearchURL is the SearXNG server the WebSearch tool asks. Unset,
 	// there is no WebSearch tool.
 	WebSearchURL Value[string]
@@ -258,6 +258,7 @@ func defaultOptions() Options {
 	o.IncludeGitInstructions.V = true
 	o.IncludeMachineNames.V = true
 	o.MemoryText.V = "lean"
+	o.MemReads.V = "projects"
 	o.DeliverablesServer.V = DefaultDeliverablesServer
 	o.ShowPictures.V = true
 	o.ShowText.V = true
@@ -300,9 +301,9 @@ type optionDef struct {
 	// and left out, so that a repository cannot change how the box takes
 	// the person's keys.
 	ownOnly bool
-	// words, for a list of paths, are entries that stand as they are: a
-	// folder of that name is written "./projects".
-	words []string
+	// projectMay is the one word of an ownOnly option's that is taken from a
+	// project's file: it only takes something away.
+	projectMay string
 	// each, for a list, says what is wrong with an entry, or "".
 	each func(string) string
 
@@ -478,10 +479,10 @@ var optionDefs = []optionDef{
 		what: "the embedding server for mem; unset sends nothing anywhere", from: fromPlain + ", with the APIs' word (embeddings)",
 		trust: KindAddress,
 		text:  func(o *Options) *Value[string] { return &o.MemEmbeddingsURL }},
-	{key: "memReads", kind: oPathList, words: []string{"projects", "hosted"}, def: "none",
-		what: "what mem's search reads besides this project's mem, and never changes: folders of your Markdown notes, and the word \"projects\" for the mem of your other projects on this machine; what it finds there is shown to models on your own machine or network alone, unless the list holds the word \"hosted\"; not from a project's file",
-		from: fromPlain, ownOnly: true,
-		list: func(o *Options) *[]ListItem { return &o.MemReads }},
+	{key: "memReads", kind: oEnum, def: "projects",
+		what: "what mem's search reads besides this project's mem, and never changes: \"projects\" (the mem of your other projects on this machine; what it finds there is shown to models on your own machine or network alone), \"hosted\" (the same, and hosted models are shown it too) or \"none\" (nothing, and your other projects' searches leave this one's mem out); a project's file may say \"none\" alone",
+		from: fromPlain, enum: []string{"projects", "hosted", "none"}, ownOnly: true, projectMay: "none",
+		text: func(o *Options) *Value[string] { return &o.MemReads }},
 
 	// The web.
 	{key: "webSearchUrl", kind: oURL, def: "unset (no WebSearch tool)",
@@ -813,6 +814,4 @@ func absPath(path, home, base string) string {
 
 // ReadsHosted reports whether MemReads lets a hosted model be shown what
 // mem's search finds outside the project.
-func (o *Options) ReadsHosted() bool {
-	return slices.ContainsFunc(o.MemReads, func(it ListItem) bool { return it.V == "hosted" })
-}
+func (o *Options) ReadsHosted() bool { return o.MemReads.V == "hosted" }

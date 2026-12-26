@@ -364,12 +364,13 @@ func (o Options) withDefaults() Options {
 // Sandbox is how commands run inside the operating system's sandbox.
 type Sandbox struct {
 	// Wrap returns the program and arguments that run argv, in dir, inside
-	// the sandbox, for a session whose folders are roots, reaching the
+	// the sandbox, for an agent (a sub-agent's session id, or "" for the
+	// session's own) of a session whose folders are roots, reaching the
 	// files of gnosh's own given (the one its shell writes its last
 	// directory to, the scripts it reads), and the variables to set beside
 	// the command's own (where its temporary files and caches go). An
 	// error is why the command cannot be sandboxed.
-	Wrap func(dir string, roots, argv []string, expose []sandbox.Exposed) (wrapped []string, env []string, err error)
+	Wrap func(agent, dir string, roots, argv []string, expose []sandbox.Exposed) (wrapped []string, env []string, err error)
 	// Outside reports whether a command runs outside the sandbox: one
 	// excludedCommands names, or, with asked, one the model asked to
 	// (dangerouslyDisableSandbox), when Unsandboxed lets it.

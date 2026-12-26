@@ -68,15 +68,14 @@ type hello struct {
 	Build    string `json:"build"`
 	Gno      string `json:"gno"`
 	// Set by the client only.
-	Dir             string   `json:"dir,omitempty"`
-	Client          string   `json:"client,omitempty"`
-	BudgetBytes     int64    `json:"budget_bytes,omitempty"`
-	DefaultMemoryMB int      `json:"default_memory_mb,omitempty"`
-	DefaultGas      int64    `json:"default_gas,omitempty"`
-	NsPerGas        float64  `json:"ns_per_gas,omitempty"`
-	Embeddings      string   `json:"embeddings,omitempty"`
-	Reads           []string `json:"reads,omitempty"`
-	EmbedReads      bool     `json:"embed_reads,omitempty"`
+	Dir             string  `json:"dir,omitempty"`
+	Client          string  `json:"client,omitempty"`
+	BudgetBytes     int64   `json:"budget_bytes,omitempty"`
+	DefaultMemoryMB int     `json:"default_memory_mb,omitempty"`
+	DefaultGas      int64   `json:"default_gas,omitempty"`
+	NsPerGas        float64 `json:"ns_per_gas,omitempty"`
+	Embeddings      string  `json:"embeddings,omitempty"`
+	EmbedReads      bool    `json:"embed_reads,omitempty"`
 }
 
 // frameTooLarge is writeFrame's error for a frame over maxFrame.

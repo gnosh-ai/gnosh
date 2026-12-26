@@ -83,11 +83,11 @@ type sessionLog struct {
 	// entry; begun says the file has been looked at for one.
 	startedWith string
 	begun       bool
-	// private is that the file holds something marked (private.go). onPrivate,
-	// when set, is told of each such thing as it is about to be stored: where
-	// the rest of it is (restOf).
-	private   atomic.Bool
-	onPrivate func(rest []string)
+	// private is that the file holds something marked (private.go), and told
+	// that it holds a message from the person's other machines (inboxgate.go).
+	// onHeld, when set, is called as the first of each is about to be stored.
+	private, told atomic.Bool
+	onHeld        func()
 	// runAs names the agent the session runs as, when the file does not
 	// say so yet: it is recorded with the first thing stored.
 	runAs string
@@ -175,15 +175,21 @@ type loopFields struct {
 func newSessionLog(ts *transcript.Session, texts *prompt.Set) *sessionLog {
 	l := &sessionLog{ts: ts, texts: texts, prompts: map[string]string{}}
 	for _, te := range ts.Entries() {
-		if isPrivate(&te) {
-			l.private.Store(true)
-		}
+		l.mark(&te)
 		if f, ok := loopOf(&te); ok && f.Kind == agent.EntryPrompt {
 			l.prompts[f.ID] = te.UUID
 			l.noteLast(te.UUID, agent.Entry{Kind: f.Kind, Hidden: f.Hidden, Source: f.Source})
 		}
 	}
 	return l
+}
+
+// mark notes that the file holds the entry, and reports whether it is the first
+// of its kind among those the person is asked about before they go to a hosted
+// model.
+func (l *sessionLog) mark(te *transcript.Entry) bool {
+	private, told := isPrivate(te) && !l.private.Swap(true), tellsInbox(te) && !l.told.Swap(true)
+	return private || told
 }
 
 // noteLast notes that the newest prompt is e, written as the entry uuid.
@@ -512,11 +518,8 @@ func (l *sessionLog) Append(ctx context.Context, entries ...agent.Entry) error {
 	}
 	// (Before it is in the file, and so in a view.)
 	for i := range out {
-		if isPrivate(&out[i]) {
-			l.private.Store(true)
-			if l.onPrivate != nil {
-				l.onPrivate(restOf(&out[i]))
-			}
+		if l.mark(&out[i]) && l.onHeld != nil {
+			l.onHeld()
 		}
 	}
 	written, err := l.ts.AppendAll(out...)

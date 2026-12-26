@@ -629,11 +629,12 @@ func (l *live) slashModel(ctx context.Context, c *SlashContext) error {
 	// asking for its own) does not wait on them. A switch made meanwhile
 	// stands, and this one is not made over it.
 	l.switchMu.Unlock()
-	// (A conversation that was told messages from the person's other
-	// machines goes to a hosted model only on their yes: inboxgate.go.)
-	err = l.inboxBeforeSwitch(ctx, c, from, mu.model)
+	err = l.beforeModelSwitch(ctx, c, from, ref.String(), name)
 	if err == nil {
-		err = l.beforeModelSwitch(ctx, c, from, ref.String(), name)
+		// (A conversation that was told messages from the person's other
+		// machines goes to a hosted model only on their yes: inboxgate.go.
+		// Asked last, for a turn at work may be told some meanwhile.)
+		err = l.inboxBeforeSwitch(ctx, c, from, mu.model)
 	}
 	l.switchMu.Lock()
 	if err != nil {
@@ -652,7 +653,7 @@ func (l *live) slashModel(ctx context.Context, c *SlashContext) error {
 	l.modelMu.Lock()
 	l.large = mu
 	l.modelMu.Unlock()
-	// (A hosted model reads no copy of a long message: inboxgate.go.)
+	// (What a hosted model may not read is closed to it: inboxgate.go.)
 	l.holdHostedSecrets()
 	l.modelSwitched(ctx, from, ref.String(), name)
 	l.saveState(c, func(st *config.State) error {

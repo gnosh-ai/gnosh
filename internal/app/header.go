@@ -133,10 +133,15 @@ func putHead(path string, data []byte) {
 
 // branchOf copies the conversation of a session into a new one, and the
 // header it keeps with it: the server has the copy's beginning as it has the
-// original's.
-func branchOf(store *transcript.Store, ts *transcript.Session) (*transcript.Session, error) {
+// original's. The copy has the marks in its own file (marksOf), for it is gone
+// on with after the original's is deleted too.
+func branchOf(ctx context.Context, store *transcript.Store, ts *transcript.Session) (*transcript.Session, error) {
 	copied, err := store.Branch(ts, "")
 	if err != nil {
+		return nil, err
+	}
+	if _, err := copied.AppendAll(marksOf(ctx, store, ts)...); err != nil {
+		_ = copied.Close()
 		return nil, err
 	}
 	if data, err := os.ReadFile(headFile(ts.Path())); err == nil {

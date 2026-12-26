@@ -29,6 +29,9 @@ func (l *live) promptHookAsk(ctx context.Context, model, text string) (string, e
 	if l.agent == nil {
 		return "", errors.New("the session has no model to ask yet")
 	}
+	if l.hosted() != "" {
+		text = hooks.ForHosted(ctx, text)
+	}
 	limit := 2 * time.Minute
 	if d, ok := hooks.AnswerLimit(ctx); ok {
 		limit = d

@@ -43,6 +43,8 @@ import (
 type memHost struct {
 	b   *base
 	dir string
+	// root is the folder of the project (memRoot); "" in some tests.
+	root string
 	// now is the time a call runs at.
 	now func() time.Time
 	// slice is how long one call may spend bringing the store up to the
@@ -281,9 +283,8 @@ func (h *memHost) call(ctx context.Context, q memRequest) (memResult, error) {
 		return memResult{}, err
 	}
 	var far *memReach
-	if q.Wide && h.far != nil && strings.Contains(q.Code, "Find") {
+	if q.Wide && strings.Contains(q.Code, "Find") {
 		far = h.far
-		far.ready(ctx) // while mem is not locked yet
 	}
 	release, err := h.lock(ctx)
 	if err != nil {
@@ -818,6 +819,7 @@ func (h *memHost) open() (r *memRealm, j *journal, notes []string, err error) {
 		if _, err = createMemJournal(path, h.now()); err != nil {
 			return nil, nil, nil, err
 		}
+		keepMemPlace(h.dir, h.root)
 		hdr, line, err = readJournalHeader(path)
 	}
 	if err != nil {
@@ -1226,17 +1228,19 @@ func (h *Host) runMem(ctx context.Context, req RunRequest) (*RunResult, error) {
 
 // mem is the project's mem, kept for the host's life.
 func (h *Host) mem(project string) *memHost {
-	dir := memDir(h.opts.Dir, project)
+	root := memRoot(h.opts.Dir, project)
+	dir := keyedMemDir(h.opts.Dir, root)
 	if h.mems == nil {
 		h.mems = map[string]*memHost{}
 	}
 	m := h.mems[dir]
 	if m == nil {
 		m = newMemHost(h.base, dir)
+		m.root = root
 		m.now = h.opts.Now
 		m.data = h.opts.Dir
 		m.embed = newMemEmbedder(h.opts.Embeddings)
-		m.far = newMemReach(h.opts, project)
+		m.far = newMemReach(h.opts, dir)
 		h.mems[dir] = m
 	}
 	m.b = h.base
@@ -1262,10 +1266,7 @@ func keyedMemDir(dir, root string) string {
 // main checkout's. Symlinks are resolved first, and nothing is cached, so
 // every process finds the same mem.
 func memRoot(data, project string) string {
-	dir, err := filepath.EvalSymlinks(project)
-	if err != nil {
-		dir = filepath.Clean(project)
-	}
+	dir := realDir(project)
 	for d := dir; ; d = filepath.Dir(d) {
 		git := filepath.Join(d, ".git")
 		if fi, err := os.Stat(git); err == nil {
@@ -1280,6 +1281,14 @@ func memRoot(data, project string) string {
 			return dir
 		}
 	}
+}
+
+// realDir is dir with its symlinks resolved, where they can be.
+func realDir(dir string) string {
+	if real, err := filepath.EvalSymlinks(dir); err == nil {
+		return real
+	}
+	return filepath.Clean(dir)
 }
 
 // keptRoot is memRoot in a repository whose git common dir is common.
@@ -1319,10 +1328,7 @@ func gitCommonDir(gitFile string) string {
 			common = filepath.Join(gitdir, common)
 		}
 	}
-	if resolved, err := filepath.EvalSymlinks(common); err == nil {
-		return resolved
-	}
-	return filepath.Clean(common)
+	return realDir(common)
 }
 
 // memInfo is mem as gnovm_list shows it; ok is false while the project has

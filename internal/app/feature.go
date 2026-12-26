@@ -168,13 +168,15 @@ type Feature struct {
 	// for the file tools and for the paths a command names.
 	Secrets func(d Dirs) []string
 
-	// HostedSecrets, when not nil, names files of the feature's own, in
-	// the directories d, that a model not on the person's own machine or
+	// HostedSecrets, when not nil, names folders of the feature's own, in the
+	// directories d, whose files a model not on the person's own machine or
 	// network may not read: while a model of the session is hosted (and
 	// the person's option inboxToHostedModels does not let it be told
 	// their machines' messages), deny rules on Read and Edit of them are in
 	// force, as Secrets' are always; they go when the session's models are
-	// the person's own again (inboxgate.go holdHostedSecrets).
+	// the person's own again (inboxgate.go holdHostedSecrets). They are in
+	// d.Session, and only named here: it may be a pattern, for the files of
+	// every session (sessionFiles).
 	HostedSecrets func(d Dirs) []string
 
 	// Shutdown, when not nil, is called once as the program ends, after

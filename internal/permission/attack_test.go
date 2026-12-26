@@ -1916,7 +1916,7 @@ func TestPathSpellings(t *testing.T) {
 			t.Errorf("Read %q: got %s, want %s", p, d.Behavior, want)
 		}
 	}
-	if !e.ReadDenied("/proj/sub/cafe\u0301.txt") || e.ReadDenied("/proj/sub/cafe.txt") {
+	if !e.ReadDenied("", "/proj/sub/cafe\u0301.txt") || e.ReadDenied("", "/proj/sub/cafe.txt") {
 		t.Errorf("ReadDenied disagrees with Decide about an accent written apart")
 	}
 

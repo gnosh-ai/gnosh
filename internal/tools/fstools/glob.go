@@ -325,7 +325,7 @@ func (t *globTool) Run(ctx context.Context, call core.ToolCall, env *core.ToolEn
 				return
 			}
 			shown := filepath.Join(p.base.abs, filepath.FromSlash(f.rel))
-			if o.denied(shown, f.path) {
+			if o.denied(env, shown, f.path) {
 				return
 			}
 			var info fs.FileInfo

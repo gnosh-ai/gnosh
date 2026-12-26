@@ -919,7 +919,7 @@ func (j *job) sandbox(argv []string) ([]string, error) {
 	if f := j.m.opt.EnvFile; f != "" {
 		expose = append(expose, sandbox.Exposed{Path: f})
 	}
-	wrapped, env, err := j.m.opt.Sandbox.Wrap(j.dir, j.roots, argv, expose)
+	wrapped, env, err := j.m.opt.Sandbox.Wrap(j.owner, j.dir, j.roots, argv, expose)
 	if err != nil {
 		return nil, refusal("The command was not run: it would run in the sandbox, and the sandbox cannot start (" + err.Error() + ").")
 	}

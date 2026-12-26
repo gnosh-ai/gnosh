@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
 	"github.com/gnosh-ai/gnosh/internal/pushlook"
 	"github.com/gnosh-ai/gnosh/internal/sandbox"
@@ -103,7 +104,11 @@ func TestWhatElsePushes(t *testing.T) {
 	refused := ""
 	o := testOptions(w, "-y", "--trust-folder", "-p", "hello")
 	o.Executable, _ = os.Executable()
-	o.Features = append(o.Features, probeFeature(pushlook.Var+"=off git push origin main", &refused))
+	o.Features = append(o.Features, Feature{Name: "probe", Session: func(_ context.Context, s *Session) (*Contribution, error) {
+		return &Contribution{Ready: func(*agent.Agent) {
+			_, _, refused, _ = s.RunProbe(context.Background(), pushlook.Var+"=off git push origin main")
+		}}, nil
+	}})
 	w.Model.Add(apptest.Reply{Text: "Hello."})
 	runWith(t, context.Background(), o).wantCode(t, 0)
 	has(t, "why the check was not run", refused, "goes past the look")

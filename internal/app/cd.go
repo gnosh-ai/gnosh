@@ -283,7 +283,7 @@ func cdMistakes(dir, cur string, problems []config.Problem) error {
 // run in the background. A session opened from a file outside gnosh's
 // store is left where it is, and is opened from it again.
 func (l *live) moveSession(dir string) error {
-	projects := filepath.Dir(l.store.ProjectDir("/"))
+	projects := l.projectsDir()
 	if path := l.ts.Path(); filepath.Dir(filepath.Dir(path)) != projects {
 		return nil
 	}

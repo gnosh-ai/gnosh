@@ -336,6 +336,9 @@ func TestCutPointsInSessions(t *testing.T) {
 			if err := os.Symlink(machines, filepath.Join(w.DataDir(), dataDirName)); err != nil {
 				t.Fatal(err)
 			}
+			// (Nor is one's mem another's to find: it would change what each
+			// session starts with.)
+			w.Settings(`{"options": {"memReads": "none"}}`)
 			w.script.onSide = asideSides()
 			w.Model.SetKeep(apptest.Keep{Window: 2048, Stock: 8, Marks: 16, Moves: true})
 			s.play(w)

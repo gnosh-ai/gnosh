@@ -68,6 +68,20 @@ func AnswerLimit(ctx context.Context) (time.Duration, bool) {
 	return d, ok
 }
 
+// hostedKey carries, to Options.Prompt and Options.Agent, the question as a
+// hosted model is asked it.
+type hostedKey struct{}
+
+// ForHosted returns the question that ctx carries for a hosted model, without
+// the results it may not read (Input.Withheld), or text, the whole one, where
+// it may read them all.
+func ForHosted(ctx context.Context, text string) string {
+	if less, ok := ctx.Value(hostedKey{}).(string); ok {
+		return less
+	}
+	return text
+}
+
 // judgement is a prompt hook's answer.
 type judgement struct {
 	OK         *bool  `json:"ok"`
@@ -75,10 +89,19 @@ type judgement struct {
 	Impossible bool   `json:"impossible"`
 }
 
+// question is a prompt hook's prompt with the event in it.
+func (h Hook) question(event []byte) string {
+	if strings.Contains(h.Prompt, "$ARGUMENTS") {
+		return strings.ReplaceAll(h.Prompt, "$ARGUMENTS", string(event))
+	}
+	return h.Prompt + "\n\n" + string(event)
+}
+
 // askModel runs a prompt hook: the prompt, with the event in it, goes to
 // the model through Options.Prompt, and its answer becomes what a command
-// hook would have printed.
-func (r *Runner) askModel(ctx context.Context, h Hook, event []byte, limit time.Duration) (p proc) {
+// hook would have printed. hosted is the event as a hosted model is given
+// it, nil when that is no less.
+func (r *Runner) askModel(ctx context.Context, h Hook, event, hosted []byte, limit time.Duration) (p proc) {
 	p.exit, p.limit = -1, limit
 	began := r.now()
 	defer func() { p.took = r.now().Sub(began) }()
@@ -89,12 +112,6 @@ func (r *Runner) askModel(ctx context.Context, h Hook, event []byte, limit time.
 	if ask == nil {
 		p.startErr = errors.New("this gnosh asks no model for a hook")
 		return p
-	}
-	text := h.Prompt
-	if strings.Contains(text, "$ARGUMENTS") {
-		text = strings.ReplaceAll(text, "$ARGUMENTS", string(event))
-	} else {
-		text += "\n\n" + string(event)
 	}
 	// A prompt hook's limit is the model's to answer in once it is asked
 	// (AnswerLimit): its wait for a model busy with another request (a
@@ -107,7 +124,10 @@ func (r *Runner) askModel(ctx context.Context, h Hook, event []byte, limit time.
 	}
 	cctx, cancel := context.WithTimeout(context.WithValue(ctx, answerLimitKey{}, limit), most)
 	defer cancel()
-	answer, err := ask(cctx, h.Model, text)
+	if hosted != nil {
+		cctx = context.WithValue(cctx, hostedKey{}, h.question(hosted))
+	}
+	answer, err := ask(cctx, h.Model, h.question(event))
 	switch {
 	case ctx.Err() != nil:
 		p.cancelled = true

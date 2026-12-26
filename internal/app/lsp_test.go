@@ -44,7 +44,9 @@ func TestMain(m *testing.M) {
 
 // fakeLSP is a made-up language server: it publishes an error for each
 // line that calls undefinedThing, says every symbol is defined at the
-// start of the file it is asked about, and answers hover with a type.
+// start of the file it is asked about, and answers hover with a type. With
+// another file named, symbols are defined at that one's start, it lists one
+// there, and a change has it publish an error there too.
 func fakeLSP(in io.Reader, out io.Writer) {
 	r := bufio.NewReader(in)
 	write := func(v any) {
@@ -100,6 +102,11 @@ func fakeLSP(in io.Reader, out io.Writer) {
 			text := m.Params.TextDocument.Text
 			if n := len(m.Params.ContentChanges); n > 0 {
 				text = m.Params.ContentChanges[n-1].Text
+				if target := os.Getenv("APPTEST_FAKE_LSP_TARGET"); target != "" {
+					at := map[string]int{"line": 0, "character": 0}
+					write(map[string]any{"jsonrpc": "2.0", "method": "textDocument/publishDiagnostics", "params": map[string]any{"uri": "file://" + target,
+						"diagnostics": []any{map[string]any{"severity": 1, "message": "undefined: targetThing", "range": map[string]any{"start": at, "end": at}}}}})
+				}
 			}
 			diags := []map[string]any{}
 			for i, line := range strings.Split(text, "\n") {
@@ -118,6 +125,9 @@ func fakeLSP(in io.Reader, out io.Writer) {
 			reply(map[string]any{"uri": uri, "range": map[string]any{"start": map[string]int{"line": 0, "character": 0}, "end": map[string]int{"line": 0, "character": 7}}})
 		case "textDocument/hover":
 			reply(map[string]any{"contents": map[string]string{"kind": "plaintext", "value": "func main()"}})
+		case "workspace/symbol":
+			at := map[string]int{"line": 0, "character": 0}
+			reply([]any{map[string]any{"name": "targetThing", "kind": 12, "location": map[string]any{"uri": "file://" + os.Getenv("APPTEST_FAKE_LSP_TARGET"), "range": map[string]any{"start": at, "end": at}}}})
 		default:
 			if len(m.ID) > 0 {
 				reply(nil)
@@ -222,6 +232,43 @@ func TestLanguageServerKeepsToReadRules(t *testing.T) {
 	if strings.Contains(hover, "func main()") {
 		t.Errorf("the hover of what a denied file defines was shown: %s", hover)
 	}
+}
+
+// So with a file that is closed to one agent alone, a hosted sub-agent: of its
+// line, its symbols and the problem an edit brings in it, that one is told
+// nothing.
+func TestLanguageServerKeepsToAnAgentsReadRules(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := farWorld(t)
+	w.Write("main.go", "package main\n\nfunc main() {}\n")
+	closed := w.Write(filepath.Join(w.DataDir(), "projects", "-other", "x.jsonl"), "OTHER-WORDS\n")
+	cfg, _ := json.Marshal(map[string]any{"lspServers": map[string]any{"fake": map[string]any{
+		"command": exe, "env": map[string]string{"APPTEST_FAKE_LSP": "1", "APPTEST_FAKE_LSP_TARGET": closed},
+		"extensionToLanguage": map[string]string{".go": "go"}}}})
+	w.Settings(string(cfg))
+	work := []apptest.Reply{
+		{Calls: []apptest.Call{{ID: "c1", Name: "Read", Args: `{"file_path":"main.go"}`}}},
+		{Calls: []apptest.Call{{ID: "c2", Name: "Edit", Args: `{"file_path":"main.go","old_string":"func main() {}","new_string":"func main() { undefinedThing() }"}`}}},
+		{Calls: []apptest.Call{{ID: "c3", Name: "LSP", Args: `{"operation":"goToDefinition","filePath":"main.go","line":3,"character":16}`}}},
+		{Calls: []apptest.Call{{ID: "c4", Name: "LSP", Args: `{"operation":"hover","filePath":"main.go","line":3,"character":6}`}}},
+		{Calls: []apptest.Call{{ID: "c5", Name: "LSP", Args: `{"operation":"workspaceSymbol","filePath":"main.go","query":"thing"}`}}},
+		{Text: "I fixed it."},
+	}
+	sent := ""
+	w.Model.Respond(func(_ int, r apptest.Request) *apptest.Reply {
+		if !strings.Contains(string(r.Body), "You are a sub-agent inside gnosh") {
+			return nil
+		}
+		sent = string(r.Body)
+		return &work[strings.Count(sent, `"role":"tool"`)]
+	})
+	w.Model.Add(apptest.Reply{Calls: []apptest.Call{{ID: "a1", Name: "Agent", Args: `{"description": "fix", "prompt": "Fix it.", "model": "cloud/test-model"}`}}}, apptest.Reply{Text: "Done."})
+	run(t, w, "--trust-folder", "-y", "-p", "have it fixed").wantCode(t, 0)
+	has(t, "the sub-agent's last request", sent, "main.go:3:15: error: undefined: undefinedThing (compiler)", "x.jsonl:1:1", "is not shown", "No symbol matches")
+	hasNot(t, "the sub-agent's last request", sent, "targetThing", "OTHER-WORDS", "func main()\"")
 }
 
 // In a folder that is not trusted no language server starts, the person's

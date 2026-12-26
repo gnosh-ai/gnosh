@@ -54,7 +54,7 @@ func newMemEmbedder(base string) *memEmbedder {
 		return nil
 	}
 	// (A server that sends the request on to another address is not followed:
-	// what it is sent may be the person's notes.)
+	// what it is sent is the person's.)
 	stay := func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	return &memEmbedder{base: strings.TrimSuffix(base, "/"), client: &http.Client{CheckRedirect: stay}}
 }
@@ -67,6 +67,11 @@ const (
 	// how long the request may take.
 	memEmbedBatch = 32
 	memFillWait   = time.Minute
+	// memRemadeWait is how long the vectors of a project stay with the model
+	// that made them last, before a session of another makes them again with
+	// its own server's: the project's own may have another model, and the two
+	// would take turns.
+	memRemadeWait = 24 * time.Hour
 	// memEmbedMax cuts what is embedded to about 500 tokens, and
 	// memQueryMax each part of a search: a prompt of pasted logs is
 	// searched by its start.
@@ -302,22 +307,15 @@ func memCut(s string, n int) string {
 	return s[:n]
 }
 
-// memRow is a row of mem's index: an item, fact or rule, with its text; or a
-// paragraph of a note (memnotes.go), named by its file, with the day that was
-// last written.
+// memRow is a row of mem's index: an item, fact or rule, with its text.
 type memRow struct {
 	kind, name, title, result, wait, notes, status string
-	day                                            string
 }
 
 // text is what a row is embedded as: its name and text, then its result
-// and notes. A note's name is its file's, without the folder.
+// and notes.
 func (r memRow) text() string {
-	name := r.name
-	if r.kind == "note" {
-		name = strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))
-	}
-	s := name + ": " + r.title
+	s := r.name + ": " + r.title
 	for _, more := range []string{r.result, r.notes} {
 		if more != "" {
 			s += "\n" + more
@@ -333,7 +331,8 @@ func (r memRow) hash() string {
 }
 
 // memVectors is vectors-<generation>.db: each vector under the hash of the
-// text it was made from, and the model that made them all.
+// text it was made from, the model that made them all, and when that model
+// took another's place.
 type memVectors struct {
 	db *sql.DB
 }
@@ -342,6 +341,7 @@ type memVectors struct {
 // transaction: what a reader keeps is stale when it has moved.
 const memVectorsSchema = `
 CREATE TABLE IF NOT EXISTS model(id INTEGER PRIMARY KEY CHECK (id = 1), name TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS remade(id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS vecs(hash BLOB PRIMARY KEY, vec BLOB NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS version(id INTEGER PRIMARY KEY CHECK (id = 1), n INTEGER NOT NULL);
 INSERT OR IGNORE INTO version(id, n) VALUES(1, 0);
@@ -416,6 +416,11 @@ func (v *memVectors) put(model string, hashes []string, vecs [][]int8) error {
 		if _, err := tx.Exec(`INSERT INTO model(id, name) VALUES(1, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name`, model); err != nil {
 			return err
 		}
+		if had != "" {
+			if _, err := tx.Exec(`INSERT INTO remade(id, at) VALUES(1, ?) ON CONFLICT(id) DO UPDATE SET at = excluded.at`, time.Now().Unix()); err != nil {
+				return err
+			}
+		}
 	}
 	for i, h := range hashes {
 		b := make([]byte, len(vecs[i]))
@@ -440,6 +445,22 @@ func (v *memVectors) model() (string, error) {
 		return "", nil
 	}
 	return model, err
+}
+
+// leftBy reports whether a session of another project, whose server has
+// model, leaves the vectors as they are: another model made them, and model
+// is not known yet, or they were made again in the last memRemadeWait.
+func (v *memVectors) leftBy(model string) (bool, error) {
+	had, err := v.model()
+	if err != nil || had == "" || had == model {
+		return false, err
+	}
+	var at int64
+	err = v.db.QueryRow(`SELECT at FROM remade WHERE id = 1`).Scan(&at)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = nil
+	}
+	return model == "" || time.Since(time.Unix(at, 0)) < memRemadeWait, err
 }
 
 // hashes is the hashes of the texts that have vectors.
@@ -729,8 +750,8 @@ func (s memSnapshot) each(qs [][]int8, model string, kinds []string, f func(r me
 // holding all the words, then those closest in meaning, and, when neither
 // finds any, the rows holding one of the words. how says how it looked
 // (see nearest), and elsewhere is what far, when not nil, finds outside this
-// mem, as it is shown; its rows are added to *shown. An index that cannot answer finds
-// nothing, and the error is logged.
+// mem, as it is shown; its rows are added to *shown. An index that cannot
+// answer finds nothing, and the error is logged.
 func (h *memHost) finder(ctx context.Context, x *memIndex, j *journal, far *memReach, shown *[]farRow) func(words string, max int) (names, kinds []string, how, elsewhere string) {
 	return func(words string, max int) (names, kinds []string, how, elsewhere string) {
 		all, any, err := x.find(words, max)
@@ -754,7 +775,7 @@ func (h *memHost) finder(ctx context.Context, x *memIndex, j *journal, far *memR
 		}
 		if far != nil {
 			rows := far.find(ctx, words, q)
-			elsewhere, *shown = farBlock(rows), append(*shown, rows...)
+			elsewhere, *shown = farBlock(rows, true), append(*shown, rows...)
 		}
 		if len(names) == 0 {
 			for _, r := range any {
@@ -889,19 +910,30 @@ func fillMemVectors(dir string, e *memEmbedder) {
 	}()
 }
 
-// fillMemVectorsNow makes the vectors mem in dir lacks, a batch at a time,
+// fillMemVectorsNow is fillMemVectorsOf for the project's own mem.
+func fillMemVectorsNow(ctx context.Context, dir string, e *memEmbedder) error {
+	return fillMemVectorsOf(ctx, dir, e, true)
+}
+
+// fillMemVectorsOf makes the vectors mem in dir lacks, a batch at a time,
 // until it lacks none the server will make, and then deletes those of texts
 // no row has any more. It holds mem's lock only to read and to write, and
 // checks the journal's generation just before each batch goes out and
 // again before it is kept: an erasure starts the vectors afresh, and what
-// it erased is not sent to the server after it.
-func fillMemVectorsNow(ctx context.Context, dir string, e *memEmbedder) error {
+// it erased is not sent to the server after it. Those of a mem that is not
+// the project's own it makes only while they are not to be left (leftBy).
+func fillMemVectorsOf(ctx context.Context, dir string, e *memEmbedder, own bool) error {
 	refused := map[string]bool{}
 	for {
 		var gen string
 		var todo []memRow
 		ok, err := atMem(ctx, dir, "", func(g string, x *memIndex, v *memVectors) error {
 			gen = g
+			if !own {
+				if left, err := v.leftBy(e.model()); left || err != nil {
+					return err
+				}
+			}
 			rows, err := x.rows()
 			if err != nil {
 				return err

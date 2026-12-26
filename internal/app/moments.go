@@ -81,6 +81,18 @@ func (h *hookRunner) run(ctx context.Context, in hooks.Input) (hooks.Outcome, er
 		l.deliver(&HookStatusEvent{Event: in.Event})
 	}
 	l.showHooks(in, out)
+	if out.Withheld && l.hostedTo(in.AgentID) != "" {
+		// Whom they speak to may not read what they were given (it may have
+		// become a hosted model while they ran), and they may quote it.
+		for _, said := range []*string{&out.Reason, &out.AdditionalContext, &out.StopReason} {
+			if strings.TrimSpace(*said) != "" {
+				*said = prompt.HookWithheld
+			}
+		}
+		if out.UpdatedOutput != nil && in.Withheld != prompt.PrivateWithheld { // (what was found keeps its mark)
+			out.UpdatedOutput, _ = json.Marshal(prompt.HookWithheld)
+		}
+	}
 	return out, err
 }
 
@@ -128,11 +140,15 @@ func (l *live) backgroundHook(b hooks.Background) {
 		l.notice(agent.LevelWarning, source, b.Warning)
 	}
 	lead := "A " + string(b.Event) + " hook the user set up, which ran in the background, "
+	adds, wake := strings.TrimSpace(strings.Join(b.Context, "\n")), b.Wake
+	if b.Withheld && l.hosted() != "" { // (as in run)
+		adds, wake = prompt.HookWithheld, prompt.HookWithheld
+	}
 	if len(b.Context) > 0 {
-		_ = a.Tell(agent.Note{Source: source, Text: prompt.Wrap(lead + "adds this:\n" + strings.TrimSpace(strings.Join(b.Context, "\n")))})
+		_ = a.Tell(agent.Note{Source: source, Text: prompt.Wrap(lead + "adds this:\n" + adds)})
 	}
 	if b.Wake != "" {
-		_ = a.Tell(agent.Note{Source: source, Wake: true, Text: prompt.Wrap(lead + "exited with 2 and says this:\n" + b.Wake),
+		_ = a.Tell(agent.Note{Source: source, Wake: true, Text: prompt.Wrap(lead + "exited with 2 and says this:\n" + wake),
 			Notice: fmt.Sprintf("The %s hook %s, in the background, exited with 2: %s", b.Event, hookWho(b.Record), oneLine(b.Wake, 200))})
 	}
 }
@@ -493,7 +509,7 @@ func (l *live) afterRound(ctx context.Context, done agent.RoundDone) (agent.Tool
 	}
 	in := hooks.Input{Event: hooks.PostToolBatch, Cwd: l.subStart(done.AgentID), AgentID: done.AgentID, AgentType: done.AgentType}
 	for _, c := range done.Calls {
-		in.ToolCalls = append(in.ToolCalls, hooks.BatchCall{ToolName: c.Call.Name, ToolUseID: c.Call.ID, ToolInput: c.Call.Input, ToolResponse: core.TextOf(c.Result.Content)})
+		in.ToolCalls = append(in.ToolCalls, hooks.BatchCall{ToolName: c.Call.Name, ToolUseID: c.Call.ID, ToolInput: c.Call.Input, ToolResponse: core.TextOf(c.Result.Content), Withheld: l.withheldText(c.Result)})
 	}
 	out, err := l.hooks.run(ctx, in)
 	if err != nil {
@@ -563,7 +579,7 @@ func (l *live) afterToolWith(ctx context.Context, done agent.ToolDone, instr *in
 		// The file's language server is told of it; a change gives the
 		// model the problems it brought (lsp.go).
 		if change {
-			parts, note := l.lspSrv.changed(ctx, path)
+			parts, note := l.lspSrv.changed(ctx, agentOf(env()), path)
 			v.Context = append(v.Context, parts...)
 			if note != "" {
 				v.Notes = append(v.Notes, note)
@@ -651,6 +667,11 @@ func (l *live) postToolHooks(ctx context.Context, done agent.ToolDone, env func(
 			}
 			return match(rule)
 		}
+	}
+	if in.Withheld = l.withheldText(done.Result); in.Withheld == prompt.PrivateWithheld {
+		// Before it is stored: a hook in the background may speak of it sooner,
+		// and an agent hook in its calls. /model asks from now on.
+		l.markShown()
 	}
 	text := core.TextOf(done.Result.Content)
 	if done.Result.IsError {

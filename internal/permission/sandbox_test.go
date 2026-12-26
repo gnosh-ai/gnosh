@@ -57,15 +57,16 @@ func TestSandboxAllows(t *testing.T) {
 
 // The Read and Edit rules' paths, for the sandbox's lists: those written
 // out in full or with a last /**, as written (a deny rule's are folded for
-// matching), and a Read deny rule's pattern as the pattern, for the
-// sandbox to find what it matches; no other pattern, no "!" rule.
+// matching) but for the escapes, and a Read deny rule's pattern as the
+// pattern, for the sandbox to find what it matches; no other pattern, no "!"
+// rule.
 func TestSandboxPaths(t *testing.T) {
 	e := engine(t, ModeDefault, rules{
-		deny:  []string{"Read(./.env)", "Read(~/.ssh/**)", "Read(*.pem)", "Edit(./Build/**)", "Bash(rm *)"},
+		deny:  []string{"Read(./.env)", "Read(~/.ssh/**)", "Read(*.pem)", "Read(/" + EscapePath(`/srv/wow!]\x`) + ")", "Edit(./Build/**)", "Bash(rm *)"},
 		allow: []string{"Edit(//srv/out/**)", "Read(./docs/**)"},
 	})
-	read, write, allow := e.SandboxPaths()
-	if strings.Join(read, " ") != "/proj/.env /home/u/.ssh /proj/**/*.pem" || strings.Join(write, " ") != "/proj/Build" || strings.Join(allow, " ") != "/srv/out" {
+	read, write, allow := e.SandboxPaths("")
+	if strings.Join(read, " ") != `/proj/.env /home/u/.ssh /proj/**/*.pem /srv/wow!]\x` || strings.Join(write, " ") != "/proj/Build" || strings.Join(allow, " ") != "/srv/out" {
 		t.Errorf("read %q, write %q, allow %q", read, write, allow)
 	}
 }

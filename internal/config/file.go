@@ -816,9 +816,17 @@ func (s *source) options(f jfield) {
 			continue
 		}
 		key, v, o := "options."+def.key, m.val, s.at(m.line)
-		if def.ownOnly && s.scope == "project" {
+		trust := def.trustKind()
+		switch {
+		case s.scope != "project" || !def.ownOnly:
+		case def.projectMay == "":
 			s.probs.warnf(s.file, m.line, "%q is not taken from a project's file, so that a repository cannot change how the box takes your keys. Set it in your own gnosh.json, with /config, or with --settings.", key)
 			continue
+		case v.kind != jString || v.str != def.projectMay:
+			s.probs.warnf(s.file, m.line, "%q is not taken from a project's file, unless it is %q: the rest is yours to say. Set it in your own gnosh.json, with /config, or with --settings.", key, def.projectMay)
+			continue
+		default:
+			trust = KindRestriction
 		}
 		if v.kind == jNull {
 			// Putting an option back is never a setting that only takes
@@ -849,6 +857,10 @@ func (s *source) options(f jfield) {
 			}
 			s.add(op{kind: def.trustKind(), text: key + ": " + strconv.Itoa(n), origin: o, apply: func(b *builder) { def.num(&b.opts).put(n, o) }})
 		case oEnum:
+			if items, isList := v.strings(); isList && def.key == "memReads" {
+				v = memReadsList(items)
+				s.probs.warnf(s.file, m.line, "%q is one word now, \"%s\", and no list: folders of notes are not read any more. It is taken as %q.", key, strings.Join(def.enum, "\", \""), v.str)
+			}
 			if v.kind != jString || !slices.Contains(def.enum, v.str) {
 				got := shown(v)
 				if v.kind == jString {
@@ -858,7 +870,7 @@ func (s *source) options(f jfield) {
 				continue
 			}
 			word := v.str
-			s.add(op{kind: def.trustKind(), text: key + ": " + word, origin: o, apply: func(b *builder) { def.text(&b.opts).put(word, o) }})
+			s.add(op{kind: trust, text: key + ": " + word, origin: o, apply: func(b *builder) { def.text(&b.opts).put(word, o) }})
 		case oURL:
 			if v.kind != jString {
 				s.errorf(m.line, "%q is an address as a string, such as \"http://127.0.0.1:8091/v1\", and here it is %s.", key, shown(v))
@@ -922,7 +934,7 @@ func (s *source) options(f jfield) {
 					}
 				}
 				value, at := it.str, s.at(it.line)
-				if def.kind == oPathList && !slices.Contains(def.words, value) {
+				if def.kind == oPathList {
 					base := s.baseDir
 					if def.fromCwd {
 						base = s.cwd
@@ -933,6 +945,21 @@ func (s *source) options(f jfield) {
 			}
 		}
 	}
+}
+
+// memReadsList is the word for what gnosh 1.27.0 took as memReads: a list of
+// folders of notes, "projects" and "hosted".
+func memReadsList(items []*jnode) *jnode {
+	has := func(word string) bool {
+		return slices.ContainsFunc(items, func(it *jnode) bool { return it.str == word })
+	}
+	switch {
+	case !has("projects"):
+		return &jnode{kind: jString, str: "none"}
+	case has("hosted"):
+		return &jnode{kind: jString, str: "hosted"}
+	}
+	return &jnode{kind: jString, str: "projects"}
 }
 
 // emptyString is shown for a string that was expected to hold a usable

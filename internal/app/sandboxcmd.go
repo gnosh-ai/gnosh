@@ -116,7 +116,7 @@ func (l *live) sandboxReport() string {
 		b.WriteString("\nCLAUDE_CODE_SUBPROCESS_ENV_SCRUB is set: filesystem.disabled is not taken.")
 	}
 	roots := l.roots
-	p := l.sandboxPolicy(roots, "", nil)
+	p := l.sandboxPolicy("", roots, "", nil)
 	if p.FilesystemOff {
 		fmt.Fprintf(&b, "\nFiles: left open (filesystem.disabled, %s): its commands read and write what you may, denyRead and credentials.files are not kept from them, and they ask as any command does, auto-allow or not.", sc.Loosened["filesystem.disabled"])
 		b.WriteString(l.sandboxLooseText(sc))
@@ -141,8 +141,9 @@ func (l *live) sandboxReport() string {
 	}
 	deny := listValues(sc.DenyRead)
 	if l.engine != nil {
-		read, _, _ := l.engine.SandboxPaths()
-		deny = append(deny, read...)
+		read, _, _ := l.engine.SandboxPaths("")
+		read, sessions := l.hideSessions(read)
+		deny = append(append(deny, read...), sessions...)
 	}
 	if len(deny) > 0 {
 		fmt.Fprintf(&b, "\nNot to be read: %s.", l.shownFound(deny))

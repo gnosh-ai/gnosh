@@ -49,7 +49,7 @@ func underBubblewrap(t *testing.T) map[string]func(*Options) {
 				t.Cleanup(func() { proxy.Close() })
 				policy.Proxy = proxy.Addr().String()
 			}
-			o.Sandbox = &Sandbox{Wrap: func(dir string, roots, argv []string, expose []sandbox.Exposed) ([]string, []string, error) {
+			o.Sandbox = &Sandbox{Wrap: func(_, dir string, roots, argv []string, expose []sandbox.Exposed) ([]string, []string, error) {
 				p := policy
 				p.Write, p.Expose = roots, expose
 				out, err := sandbox.Wrap(p, dir, argv)

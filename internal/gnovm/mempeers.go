@@ -280,7 +280,7 @@ func (l *Lazy) JoinPeers(project, session string) {
 }
 
 func joinPeers(memdir, session string) {
-	if _, err := os.Stat(memdir); err != nil {
+	if _, err := os.Stat(filepath.Join(memdir, "journal.jsonl")); err != nil {
 		return
 	}
 	p, ok := readPeerIn(memdir, session)

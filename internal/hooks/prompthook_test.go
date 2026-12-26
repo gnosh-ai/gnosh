@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -67,6 +69,47 @@ func TestPromptHook(t *testing.T) {
 	for _, h := range []Hook{stop, pre, prompt} {
 		if out := run(t, newRunner(t, opts, h), input(h.Event)); out.Blocked || out.PermissionDecision == Deny || out.EndTurn {
 			t.Errorf("%s with ok: true: %+v", h.Event, out)
+		}
+	}
+}
+
+// A result a hosted model may not read is told to a hook's own program and to
+// a model of the person's own; a hosted one is asked with the line given for it
+// in its place, and with all the rest.
+func TestWhatAHostedModelIsAsked(t *testing.T) {
+	const words, line = "SECRET-WORDS", "LINE-INSTEAD"
+	for _, event := range []Event{PostToolUse, PostToolUseFailure, PostToolBatch} {
+		for _, withheld := range []string{"", line} {
+			var whole, hosted string
+			opts := options(t)
+			opts.Prompt = func(ctx context.Context, model, text string) (string, error) {
+				whole, hosted = text, ForHosted(ctx, text)
+				return `{"ok": true}`, nil
+			}
+			in := input(event)
+			in.ToolResponse, in.Error, in.Withheld = json.RawMessage(`{"text":"`+words+`"}`), words, withheld
+			in.ToolCalls = []BatchCall{{ToolName: "Read", ToolResponse: "PLAIN-WORDS"}, {ToolName: "Find", ToolResponse: words, Withheld: withheld}}
+			got := newHeard()
+			opts.Background = got.take
+			file := filepath.Join(t.TempDir(), "given")
+			out := run(t, newRunner(t, opts, Hook{Event: event, Prompt: "It names no customer."}, Hook{Event: event, Command: "cat > " + shq(file)}, Hook{Event: event, Command: "true", Async: true}), in)
+			if late := got.next(t); out.Withheld != (withheld != "") || late.Withheld != out.Withheld {
+				t.Errorf("%s, withheld %q: the outcome says %v, and that of a hook in the background %v", event, withheld, out.Withheld, late.Withheld)
+			}
+			given, _ := os.ReadFile(file)
+			if !strings.Contains(string(given), words) || strings.Contains(string(given), line) || !strings.HasSuffix(whole, string(given)) {
+				t.Errorf("%s, withheld %q: the hook's program was given %s\nand the person's own model %s", event, withheld, given, whole)
+			}
+			want := whole
+			if withheld != "" {
+				want = strings.ReplaceAll(whole, words, line)
+			}
+			if hosted != want {
+				t.Errorf("%s, withheld %q: a hosted model is asked:\n%s\nwant:\n%s", event, withheld, hosted, want)
+			}
+			if in.ToolCalls[1].ToolResponse != words {
+				t.Errorf("%s, withheld %q: the caller's own batch was changed: %+v", event, withheld, in.ToolCalls)
+			}
 		}
 	}
 }

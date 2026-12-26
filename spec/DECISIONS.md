@@ -13755,3 +13755,156 @@ or kept with the reason said (27).
     TestAnotherModelGetsTheHeaderOfNow, TestTheDayIsToldOnce, TestPassages,
     TestSameCalls. Forty-eight guards were taken out one at a time, and each
     was caught by a test that failed.
+511. **mem's search reads the person's other projects by default, and no
+    folder of notes.** Jae, 25 December 2026, of what item 496 had made of
+    "unioned, in gnosh": "i didn't want a gnosh feature where it depends on
+    claude's persistent system", "i meant a functional union", and then
+    "other projects, yes". Item 496 read other projects only for a person who
+    named them in a list, and could read another agent's notes beside them.
+    The rulings:
+    - *The other projects' mem is searched unless the person says otherwise.*
+      What 496 holds of it stands: read and never written, the five lines
+      shared, what stands out or nothing, never to a hosted model or a hosted
+      embedding server.
+    - *gnosh leans on no other program's files.* Folders of notes are gone, and
+      with them what only they needed: the rule that opened them without a
+      question, the watch on calls that read the rest of a long output, and
+      the vectors kept for them.
+    - *`memReads` is one word:* `projects`, `hosted` (a hosted model may be
+      shown them too) or `none`. The list that 1.27.0 took is read as the word
+      it comes to, with a warning.
+    - *A project can be kept apart, both ways.* With `none` in its own
+      `gnosh.json`, the one word taken from a project's file since it only
+      takes something away, its search reads no other project and none reads
+      its mem. A file in the project says so for the folder a session starts
+      in, so beside the mem is kept which folders said it. While one does, the
+      whole project is apart, a session in a folder below it too, whose
+      settings are others; it is over when a session starts in that folder
+      without the word, or the folder is gone. It is kept before the first
+      session has kept anything. The flags of one run (`--settings`,
+      `--setting-sources`) take none of it back, that run's own search
+      included.
+    - *What a model writes into mem itself is its own words,* as its replies
+      are, and this project's from then on: a hosted model that works here may
+      read it. An input that copies what its own Find showed keeps nothing, as
+      under 496, so that no program moves a row over as it is. A guard on all
+      that a session had been shown was built, reviewed and taken out: it
+      refused a command this project had just run, since another's mem held the
+      same one, and lost the rest of that input; one changed comma let a copy
+      by; and gnosh's own check of a question kept the row by another door. A
+      project whose mem may not be shared has `none`.
+    - *Once a conversation was shown or told what a hosted model is not sent,
+      every session file is closed to one,* of any project, with the long
+      messages' copies of 461 and gnosh's logs, one of which is what a run in
+      the background printed; only the copies in the session's own folder were.
+      A summary names the session's file, and the news of a sub-agent's end
+      that one's; and which files hold some cannot be told: a sub-agent that
+      read one holds it too, and a copy begins in the file of another. Rules
+      that closed the files involved were built twice, and each review found one
+      more. A file is closed under each name it has, where the data folder is a
+      link or its name holds a pattern's characters, as the features' secret
+      files are.
+    - *Nothing slips by as the model changes.* `/model` asks last, after the
+      PreModelSwitch hooks, and again until nothing is left to ask about: a turn
+      at work may be shown some while a hook runs or the question stands. What a
+      search brings once a hosted model has the conversation is in no request,
+      not in one of a sub-agent on the person's own model either, whose report
+      the hosted one reads; and it closes the files, as does a `/subtask` that
+      ends there and was shown some. Of two closes in one call, the second is
+      reviewed on what its own model may read.
+    - *A hosted model that judges a hook is asked without them.* A prompt hook,
+      or an agent hook's sub-agent, was given a result word for word; a line
+      stands in its place, and in that of a message of the person's other
+      machines. A hook's own program is given all, for it may be there to hide
+      part. Nor is a hosted model told what a hook says of such a result, which
+      may quote it; the person is. And `/model` asks from when a hook is given
+      what was found: until the last one is done it is in no conversation, and
+      nobody was asked, though one in the background had spoken of it.
+    - *To a sub-agent that is hosted, or reports to one that is, they are closed
+      as soon as the session's models are all the person's own,* at its start or
+      at a `/model`, for the session may be shown some while it works; and to it
+      alone. A rule kept to one agent counted in every agent's searches and
+      sandbox, and the session's own model was told that nothing was there. What
+      it starts with, the instruction files and the skills its kind preloads, is
+      read after that.
+    - *The sandbox hides the folder of them whole:* a pattern's files are looked
+      for once a session, and a script read those made later. Open in it, unless
+      another rule closes it, is what the conversation points its model to: the
+      session's own folder, and the output of its commands from before it was
+      copied or moved. The folder of the long messages' copies is made as a
+      hosted sub-agent starts: a script of its at work saw the first one come.
+    - *The marks go where the words go.* The answer of a `/subtask` marks the
+      session it comes back to when its copy was shown something, as a
+      sub-agent's report does, and is not put before a hosted model. A copy of
+      a conversation has the marks in its own file, for the first one may be
+      deleted. A sub-agent's file opened as a session has those of the session
+      it worked for, and both where that one is gone. A session file from
+      outside gnosh's folder came in with no marks, and nobody was asked: what
+      it was shown is left out of the copy, which is marked itself.
+    - *Two embedding servers do not take turns.* A session makes the vectors
+      other projects lack; where another model had made them, every session of
+      either project made them all again. One elsewhere now does so at most once
+      a day.
+    - *Find shows enough of a row to use it,* 600 bytes of its text, where the
+      text named a shell command that prints another project's mem: the output
+      of that is an ordinary command's, and nothing would hold it back from a
+      hosted model.
+    - A project goes by its folder from its first session on; it went by its
+      key until its second.
+
+    Weighed against: folders of notes left in as an option (a feature for one
+    other program's files, 800 lines of code); a default of `none` with a line
+    that says there is more (who does not know of it has none of it); the
+    project's `gnosh.json` read as another project searches (its settings
+    judged from outside it, at every search); a mark for the project and not
+    for its folders (a session in a folder below took it back); showing
+    nothing in a session that may give a hosted sub-agent a task (whoever has
+    one would never see any); the guard on all that was shown, mended (a list
+    of what is the project's own after all, and changed words still pass);
+    another project's vectors never made again (one seldom opened is found by
+    words alone once the person changes the model).
+    What it costs: a conversation on the person's own model that was shown some
+    asks once before a hosted sub-agent is given a task, an agent hook's too,
+    and where nobody is there to ask the task is refused, as under 496; it is so
+    by default now.
+    `none` written into a project holds for the others from the next session
+    started there. What a stranger's repository talked a model into keeping as
+    a fact there can come up in another project, with the folder it is from. A
+    model is the person's own by its address: a server here that hands requests
+    on to a hosted one is shown what they are, as under 461. A file is closed
+    by its name: a command on a folder above it (`grep -r`, `find -exec`), a
+    script, or one handed the name by a pipe reads it where no sandbox holds the
+    command; and what a skill's own command prints is the task of the sub-agent
+    it forks, on a hosted model too. A hosted model in such a conversation is
+    refused every session file: the one a summary names, and those that hold
+    nothing private too. One whose conversation was shown and told nothing may
+    read them all, as it may any file the rules let it. What the person's own
+    model read again in a session file goes along on their yes, and the
+    question says so. After a change back to the embedding model of the same
+    day, other projects are found by words alone until the next. A search
+    scores 30 other projects in about 50 milliseconds, 300 in about 300. The
+    vectors 1.27.0 made of folders of notes stay in `gnovm/.notes` until that
+    folder is deleted.
+    Tests: TestOtherProjectsAreShownToOnesOwnModelsAlone,
+    TestAProjectsOwnFileKeepsItApart, TestAProjectKeptApart,
+    TestTheProjectLastWorkedInComesFirst, TestMemReadsIsYourOwn,
+    TestMemReadsTakesTheListItWas, TestAnotherServersVectorsAreLeft,
+    TestTheFilesOfWhatWasShownAreClosedToAHostedModel,
+    TestTheFilesOfAToldConversationAreClosedToAHostedModel,
+    TestASwitchAsksOfWhatIsShownMeanwhile, TestWhatIsFoundAsTheModelSwitches,
+    TestAYesLeavesASubAgentWhatItWasShown,
+    TestTheFirstOfEachKindHeldClosesTheFiles, TestAClosingAndASwitchAtOnce,
+    TestAReviewAfterTheSwitchHoldsNothingFound, TestWhatTheHooksAreGiven,
+    TestWhatAHostedModelIsAsked, TestWhatAHookSaysOfWhatWasFound,
+    TestAHookSpeaksBeforeTheResultIsStored, TestWhatAHookSaysToAHostedSubAgent,
+    TestHostedSecretsAreClosedToAHostedSubAgent,
+    TestAHostedSubAgentStartsWithNoSessionFile,
+    TestLanguageServerKeepsToAnAgentsReadRules,
+    TestWhatIsClosedToASubAgentIsOpenToTheSession, TestLayerKeptToOneAgent,
+    TestASwitchHoldsTheHostedSubAgentsAtWork, TestASubAgentReadsTheSessionsFile,
+    TestTheCopiesAreOpenWhereMessagesMayGo, TestADataFolderNamedLikeAPattern,
+    TestSecretFilesAreClosedByEveryName, TestSandboxHidesTheSessionFiles,
+    TestASubtasksMarkIsTheSessions, TestAFileFromElsewhereKeepsItsMarks,
+    TestTheMarksGoWithTheWords, and those of 496 with another project where
+    they had a note. A hundred and thirty-eight guards were taken out one at a
+    time, and each was caught by a test that failed.

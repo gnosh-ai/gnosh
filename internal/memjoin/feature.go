@@ -131,7 +131,7 @@ func (p *process) client(dir string, cfg *config.Config) *gnovm.Lazy {
 	defer p.mu.Unlock()
 	if p.vms == nil {
 		p.dir = dir
-		o := gnovm.Options{Dir: dir, Reads: reads(cfg), EmbedReads: embedReads(cfg)}
+		o := gnovm.Options{Dir: dir, EmbedReads: embedReads(cfg)}
 		if cfg != nil {
 			o.Embeddings = cfg.Options.MemEmbeddingsURL.V
 		}

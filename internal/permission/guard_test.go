@@ -174,7 +174,7 @@ func TestLayersComeAndGo(t *testing.T) {
 		t.Errorf("an untrusted project's skill granted something: %+v", d)
 	}
 
-	if !e.ReadDenied("/proj/a/key.pem") || e.ReadDenied("/proj/a/key.txt") {
+	if !e.ReadDenied("", "/proj/a/key.pem") || e.ReadDenied("", "/proj/a/key.txt") {
 		t.Errorf("ReadDenied disagrees with the Read deny rule")
 	}
 }

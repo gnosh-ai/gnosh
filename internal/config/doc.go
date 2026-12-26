@@ -236,8 +236,8 @@
 //	  memReviewCloses          review a todo when it is closed
 //	  memEmbeddingsUrl         the embedding server for mem
 //	  memReads                 what mem's search reads besides the project's
-//	                           mem: folders of notes, and the words
-//	                           "projects" and "hosted"
+//	                           mem: "projects" (the default), "hosted" or
+//	                           "none", the one word a project's file may say
 //	  webSearchUrl             the SearXNG server the WebSearch tool asks;
 //	                           unset, there is no WebSearch tool
 //	  deliverablesServer       where the files the agent delivers are

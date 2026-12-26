@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -346,13 +347,45 @@ func TestSettingsFlag(t *testing.T) {
 }
 
 // What mem's search reads besides the project's mem is the person's to say: a
-// repository could otherwise have their notes read out to its own model.
+// repository could otherwise have their other projects read out to its own
+// model. That it reads nothing, and is read by none, a project may say, in a
+// folder that is not trusted too.
 func TestMemReadsIsYourOwn(t *testing.T) {
-	cfg, problems := load(t, inputs(newFS().put(projJSON, `{"options": {"memReads": ["/home/me/notes", "hosted"]}}`)))
-	if cfg == nil || len(cfg.Options.MemReads) != 0 {
-		t.Fatalf("a project's memReads must not be in force: %+v", cfg)
+	for _, own := range []string{"", "projects", "none"} {
+		fsys := newFS().put(projJSON, `{"options": {"memReads": "hosted"}}`)
+		if own != "" {
+			fsys.put(userJSON, `{"options": {"memReads": "`+own+`"}}`)
+		}
+		cfg, problems := load(t, inputs(fsys))
+		if want := cmp.Or(own, "projects"); cfg == nil || cfg.Options.MemReads.V != want {
+			t.Fatalf("a project's memReads must not be in force over %q: %+v", own, cfg)
+		}
+		wantProblem(t, problems, Warning, projJSON, 1, "options.memReads", "not taken from a project's file")
 	}
-	wantProblem(t, problems, Warning, projJSON, 1, "options.memReads", "not taken from a project's file")
+	for _, trusted := range []bool{true, false} {
+		in := inputs(newFS().put(userJSON, `{"options": {"memReads": "hosted"}}`).put(projJSON, `{"options": {"memReads": "none"}}`))
+		in.Trusted = trusted
+		if cfg := mustLoad(t, in); cfg.Options.MemReads.V != "none" || cfg.Options.ReadsHosted() {
+			t.Errorf("trusted %v: memReads is %q, want the project's none", trusted, cfg.Options.MemReads.V)
+		}
+	}
+}
+
+// gnosh 1.27.0 took memReads as a list, which could name folders of notes:
+// such a file still starts gnosh, and is told what it means now.
+func TestMemReadsTakesTheListItWas(t *testing.T) {
+	for list, want := range map[string]string{
+		`["projects"]`: "projects", `["projects", "hosted"]`: "hosted", `["hosted", "~/notes", "projects"]`: "hosted",
+		`["projects", "~/notes"]`: "projects", `["~/notes", "hosted"]`: "none", `["~/notes"]`: "none", `[]`: "none",
+	} {
+		cfg, problems := load(t, withConfig(`{"options": {"memReads": `+list+`}}`))
+		if cfg == nil || cfg.Options.MemReads.V != want {
+			t.Fatalf("memReads %s: %+v, want %q", list, cfg, want)
+		}
+		wantProblem(t, problems, Warning, userJSON, 1, "options.memReads", "folders of notes are not read any more", `taken as "`+want+`"`)
+	}
+	_, problems := load(t, withConfig(`{"options": {"memReads": [1]}}`))
+	wantProblem(t, problems, Error, userJSON, 1, "options.memReads", "is one of")
 }
 
 // How the box takes keys is the person's: editorMode and

@@ -56,7 +56,8 @@ All in package `gnovm` unless said. These are gnosh's own interfaces.
 
 | Call | Use |
 |---|---|
-| `MemBlock(project, session, wide) string` | the digest for a session; also notes what it showed, so recall does not repeat it. `wide`, here and below: the session may be shown what `memReads` names (`mem.md` §11) |
+| `MemStart(project, from, apart, lasting)` | a main session starts in the folder `from`, a resumed one too; `apart`: `memReads` is `none` there; `lasting`: its settings say what it is, not this one run's flags (`mem.md` §11) |
+| `MemBlock(project, session, wide) string` | the digest for a session; also notes what it showed, so recall does not repeat it. `wide`, here and below: the session may be shown the other projects' mem (`mem.md` §11) |
 | `MemChanged(project, session, since, wide) string` | the digest again, only if mem changed after `since` |
 | `MemRecall(ctx, project, session, prompt, wide) (own, far string)` | the recall block for a typed prompt, or "", and the one of what was found elsewhere |
 | `MemSummarized(session)` | the session was summarized: recall may repeat |
@@ -173,7 +174,7 @@ For a call whose `name` is `"mem"`, also:
 | `Names` | names the small model made for the code's unnamed texts, by text (§5.5) | `mem.md` §4 | P1 |
 | `CheckCloses` | true when the close check is wired (§8) | `close-check.md` §2 | P1 |
 | `Checked` | the closes approved so far in this call | same | P1 |
-| `Wide` | true when the session may be shown what `memReads` names: its models, and those a sub-agent reports to, are the person's own, or the option says `hosted` | `mem.md` §11 | P2 |
+| `Wide` | true when the session may be shown the other projects' mem: `memReads` is not `none`, and its models, and those a sub-agent reports to, are the person's own, or the option says `hosted` | `mem.md` §11 | P2 |
 | `WaitPipe` | filled by the carried client; leave it | `peers.md` §5 | — |
 
 With `Fresh`, `Names` and `CheckCloses` left out the tool still works: mem
@@ -386,7 +387,7 @@ task list is only ever written from mem. There is no separate todo tool.
 | Option | Type, default | Meaning | P |
 |---|---|---|---|
 | `mem_embeddings_url` (rc: `mem-embeddings-url`) | string, unset | The embedding server; unset sends nothing anywhere. Passed to the client at start. | P2 |
-| `memReads` | list, unset; the user's own settings only | What mem's search reads besides the project's mem: folders of notes, and the words `projects` and `hosted` (`mem.md` §11). Passed to the client at start; each call and each recall says whether its session may be shown it. | P2 |
+| `memReads` | `projects`, `hosted` or `none`; `projects`; the user's own settings only, but for `none` | Whether mem's search reads the other projects' mem, and whether a hosted model may be shown it (`mem.md` §11). `MemStart` is told of `none`; each call and each recall says whether its session may be shown what is found. | P2 |
 | `mem_review_closes` (rc: `mem-review-closes`) | bool, true | The close review. | P1 |
 | machine defaults (`memory_budget_mb`, `default_memory_mb`, `default_gas`, `ns_per_gas`, `in_process`), from the user's global config only | designed, never wired | `machines.md` §11 | P2 |
 

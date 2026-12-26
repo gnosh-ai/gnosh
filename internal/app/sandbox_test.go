@@ -340,6 +340,76 @@ func TestSandboxHidesCredentials(t *testing.T) {
 	has(t, "/sandbox", r.out, "Credentials hidden, whatever else opens them:", "/proj/**/.env (1 path found when the session started")
 }
 
+// While the session files are closed to a hosted model, a script in the
+// sandbox reads none of them, one made after the session's first command
+// included, and still reads the output of the session's own commands; /sandbox
+// names their folder. Skipped where the sandbox cannot run.
+func TestSandboxHidesTheSessionFiles(t *testing.T) {
+	if st := sandbox.Check(); !st.OK {
+		t.Skip(st.Why)
+	}
+	w := apptest.NewWorld(t)
+	w.Settings(`{"sandbox": {"enabled": true}}`)
+	id := toldSession(t, w)
+	file := w.Sessions()[0]
+	own, projects := strings.TrimSuffix(file, ".jsonl"), filepath.Join(w.DataDir(), "projects")
+	late := []string{filepath.Join(own, "subagents", "projects", "-x", "late.jsonl"), filepath.Join(projects, "-other", "late.jsonl"), filepath.Join(projects, "-other", "x", "tool-results", "x.txt")}
+	w.Write(filepath.Join(own, "subagents", "work", "x.txt"), "SUB-WORK\n")
+	w.Write(filepath.Join(own, "tool-results", "x.txt"), "SPOOLED\n")
+	script := "cat '" + strings.Join(append(late, file, filepath.Join(own, "tool-results", "x.txt"), filepath.Join(own, "subagents", "work", "x.txt")), "' '") + "' 2> /dev/null; echo ran\n"
+	w.Write("s.sh", script)
+	s := sitWith(t, w, nil, "-y", "-r", id, "-m", "cloud/test-model")
+	s.see("2. Yes: send it")
+	s.answer("2")
+	s.see("Type a prompt and Enter.")
+	for i, said := range []string{"Once.", "Twice."} {
+		w.Model.Add(apptest.Reply{Calls: []apptest.Call{{ID: fmt.Sprint("s", i), Name: "Bash", Args: `{"command": "sh s.sh", "description": "run it"}`}}}, apptest.Reply{Text: said})
+		s.typeLine("run it")
+		s.see(said)
+		for _, f := range late {
+			w.Write(f, "LATE-SECRET\n")
+		}
+	}
+	if sent := lastSent(w); strings.Contains(sent, "-SECRET") || strings.Count(sent, "SPOOLED\nSUB-WORK\nran") != 2 {
+		t.Errorf("the hosted model was sent:\n%s", sent)
+	}
+	s.typeLine("/sandbox")
+	s.see("Read after all: " + strings.Replace(own, w.Home, "~", 1))
+	if out := s.out.String(); !strings.Contains(out, strings.Replace(projects, w.Home, "~", 1)+". Read after all") || strings.Contains(out, "*.jsonl") {
+		t.Errorf("/sandbox says:\n%s", out)
+	}
+	s.typeLine("/exit")
+	s.exit()
+
+	// In a copy of the conversation, and where it goes on in another folder,
+	// what the session kept is hidden too, but for its commands' output, which
+	// the words point to; and that too where a rule of the person's own closes
+	// it. An entry with a pattern for the id of its session opens no other's.
+	elsewhere := t.TempDir()
+	w.Write(filepath.Join(elsewhere, "s.sh"), script)
+	b, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, _, _ := strings.Cut(string(b), "\n")
+	w.Write(file, string(b)+strings.ReplaceAll(first, id, "*")+"\n")
+	for i, on := range [][]string{{"--fork-session"}, {"--cwd", elsewhere}, {"--settings", `{"permissions": {"deny": ["Read(/` + w.DataDir() + `/**)"]}}`}} {
+		said := fmt.Sprintf("In place %d.", i)
+		w.Model.Add(apptest.Reply{Calls: []apptest.Call{{ID: "c", Name: "Bash", Args: `{"command": "sh s.sh", "description": "run it"}`}}}, apptest.Reply{Text: said})
+		s := sitWith(t, w, nil, append(on, "-y", "-r", id, "-m", "cloud/test-model")...)
+		s.see("2. Yes: send it")
+		s.answer("2")
+		s.see("Type a prompt and Enter.")
+		s.typeLine("run it there")
+		s.see(said)
+		if sent := lastSent(w); strings.Contains(sent, "-SECRET") || !strings.HasSuffix(sent, "</cwd>\n"+[]string{"SPOOLED\n", "SPOOLED\n", ""}[i]+"ran") {
+			t.Errorf("with %v the hosted model was sent:\n%s", on, sent)
+		}
+		s.typeLine("/exit")
+		s.exit()
+	}
+}
+
 // With filesystem.disabled the sandbox leaves the files open: a command
 // writes outside the project, its network stays confined, and it asks as
 // any command does though autoAllowBashIfSandboxed is on (a command with

@@ -125,7 +125,7 @@ func (l *live) forkRun(ctx context.Context, c *SlashContext, subtask bool) error
 	case !slices.ContainsFunc(l.ts.Entries(), func(e transcript.Entry) bool { return e.Type == transcript.TypeUser }):
 		return errors.New("there is nothing to copy yet: the conversation has not begun")
 	}
-	id, path, err := l.copySession(what)
+	id, path, err := l.copySession(ctx, what)
 	if err != nil {
 		return fmt.Errorf("the conversation could not be copied: %v", err)
 	}
@@ -245,7 +245,7 @@ func (l *live) watchRun(ctx context.Context, id, logPath, path, task string) {
 		}
 		l.p.runs.Delete(id)
 		if task != "" {
-			l.subtaskEnded(end, r.output)
+			l.subtaskEnded(ctx, end, path, r.output)
 		}
 		return
 	}
@@ -267,10 +267,19 @@ func (l *live) watchRuns() {
 // subtaskEnded gives the model what a run /subtask started printed, once
 // it has ended, for it to tell the person: a note that starts a turn of
 // its own when the session is idle, as a background sub-agent's report
-// does.
-func (l *live) subtaskEnded(end prompt.SubtaskEnd, printed []string) {
+// does. An answer that may hold what the run, whose session file is at path,
+// was shown of the person's other projects (private.go) marks the session,
+// and is not for a hosted model.
+func (l *live) subtaskEnded(ctx context.Context, end prompt.SubtaskEnd, path string, printed []string) {
 	if l.agent == nil || l.closing.Load() {
 		return
+	}
+	if l.wasShown(ctx, path) {
+		l.markShown()
+		if who := l.hosted(); who != "" && !l.cfg.Options.ReadsHosted() {
+			l.notice(agent.LevelInfo, "subtask", fmt.Sprintf("What the subtask %s answered is not put in front of the model: it was shown %s, and %s is hosted.", RunShort(end.ID), heldFound, who))
+			return
+		}
 	}
 	report := strings.TrimSpace(strings.Join(printed, "\n"))
 	if report != "" && len(printed) >= runOutputKept {
@@ -294,8 +303,8 @@ const (
 
 // copySession copies the conversation into a new session, named after
 // this one with what the copy is for, and returns its id and its file.
-func (l *live) copySession(what string) (id, path string, err error) {
-	copied, err := branchOf(l.store, l.ts)
+func (l *live) copySession(ctx context.Context, what string) (id, path string, err error) {
+	copied, err := branchOf(ctx, l.store, l.ts)
 	if err != nil {
 		return "", "", err
 	}

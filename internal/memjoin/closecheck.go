@@ -89,10 +89,10 @@ type window struct {
 // find that the result holds. The first refusal is the call's error; an
 // empty answer approves them all.
 func (j *join) checkCloses(ctx context.Context, _ string, callID string, closes []gnovm.MemClose) string {
-	events := j.events()
 	stack := j.ts.Stack()
 	for _, cl := range closes {
-		if refusal := j.checkClose(ctx, events, stack, callID, cl); refusal != "" {
+		// (Laid out for each: by the next, the model may be a hosted one.)
+		if refusal := j.checkClose(ctx, j.events(), stack, callID, cl); refusal != "" {
 			return refusal
 		}
 	}

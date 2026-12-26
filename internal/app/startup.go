@@ -598,19 +598,34 @@ func settingsFiles(cfg *config.Config) []string {
 	return out
 }
 
-// secretLayer holds the features' secret files (Feature.Secrets) to deny
-// rules on Read and Edit of each absolute path ("//" and the path), which
-// no allow rule, no hook and no mode passes: the model reads none of them,
-// with a file tool or a command that names it.
-func secretLayer(paths []string) permission.Layer {
+// secretLayer holds the features' secret files (Feature.Secrets), as
+// ruleNames writes them, to deny rules on Read and Edit ("//" and the path),
+// which no allow rule, no hook and no mode passes: the model reads none of
+// them, with a file tool or a command that names it. (A deny rule on a
+// folder holds all that is in it.)
+func secretLayer(names []string) permission.Layer {
 	l := permission.Layer{Scope: permission.ScopeCLI, Name: "gnosh's own secret files"}
-	for _, p := range paths {
-		// (A deny rule on a folder holds all that is in it.)
-		if p = filepath.Clean(p); filepath.IsAbs(p) {
-			l.Deny = append(l.Deny, "Read(/"+p+")", "Edit(/"+p+")")
-		}
+	for _, p := range names {
+		l.Deny = append(l.Deny, "Read(/"+p+")", "Edit(/"+p+")")
 	}
 	return l
+}
+
+// ruleNames are the absolute ones of the paths as a rule writes them, no
+// character of theirs a pattern's: each by its own name, and in a data folder
+// that is a link by the real one too.
+func ruleNames(paths ...string) []string {
+	var names []string
+	for _, p := range paths {
+		if p = filepath.Clean(p); !filepath.IsAbs(p) {
+			continue
+		}
+		names = append(names, permission.EscapePath(p))
+		if real, err := resolvePath(p); err == nil && real != p {
+			names = append(names, permission.EscapePath(real))
+		}
+	}
+	return names
 }
 
 // selfFile is the file this gnosh runs from, with its links followed, or

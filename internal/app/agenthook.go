@@ -9,6 +9,7 @@ import (
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app/agentdef"
+	"github.com/gnosh-ai/gnosh/internal/hooks"
 )
 
 // This file runs agent hooks (Claude Code's "type": "agent",
@@ -67,6 +68,9 @@ func (l *live) agentHookRun(ctx context.Context, model, task string) (string, er
 	defer s.close()
 	l.hookAgents.ids.Store(s.id, true)
 	defer l.hookAgents.ids.Delete(s.id)
+	if s.hosted() != "" {
+		task = hooks.ForHosted(ctx, task)
+	}
 	res, err := s.agent.Run(ctx, agent.Prompt{Text: task})
 	switch {
 	case err != nil:

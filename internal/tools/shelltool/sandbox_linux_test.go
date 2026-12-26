@@ -36,7 +36,7 @@ func TestCommandsRunInTheSandbox(t *testing.T) {
 	}
 	var wrapped int
 	sb := &Sandbox{
-		Wrap: func(dir string, roots, argv []string, expose []sandbox.Exposed) ([]string, []string, error) {
+		Wrap: func(_, dir string, roots, argv []string, expose []sandbox.Exposed) ([]string, []string, error) {
 			wrapped++
 			p := sandbox.Policy{Write: roots, Temp: temp, Expose: expose}
 			out, err := sandbox.Wrap(p, dir, argv)

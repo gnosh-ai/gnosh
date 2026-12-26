@@ -2,6 +2,7 @@ package permission
 
 import (
 	"encoding/json"
+	"regexp"
 	"strings"
 )
 
@@ -48,6 +49,10 @@ func (e *Engine) sandboxAllows(req *request) (Decision, bool) {
 		Reason: "It runs in the sandbox, which lets it write only in the session's folders and reach no network (sandbox.autoAllowBashIfSandboxed)."}, true
 }
 
+// escapedChar is a character of a path pattern that stands for itself
+// (EscapePath).
+var escapedChar = regexp.MustCompile(`(?s)\\(.)`)
+
 // SandboxPaths are the paths the Read and Edit rules name, for the
 // sandbox's own lists, as Claude Code adds them: the Read deny rules'
 // paths to what a sandboxed command may not read, the Edit deny rules' to
@@ -56,10 +61,12 @@ func (e *Engine) sandboxAllows(req *request) (Decision, bool) {
 // folder with what is in it); a Read deny rule's pattern counts too, as
 // the pattern (the sandbox finds the paths it matches: the sandbox
 // review); any other pattern is left out, as the sandbox mounts paths. A
-// "!" rule that opens a path again is left out too.
-func (e *Engine) SandboxPaths() (denyRead, denyWrite, allowWrite []string) {
+// "!" rule that opens a path again is left out too. The rules are those that
+// hold for one agent (Layer.Agent; "" for the session's own).
+func (e *Engine) SandboxPaths(agent string) (denyRead, denyWrite, allowWrite []string) {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
+	e = e.forAgent(agent)
 	path := func(c *crule, patterns bool) (string, bool) {
 		if c.kind != kindPath || c.negate {
 			return "", false
@@ -72,7 +79,8 @@ func (e *Engine) SandboxPaths() (denyRead, denyWrite, allowWrite []string) {
 		for n < len(segs) && segs[n] != "**" && !hasPathMagic(segs[n]) {
 			n++
 		}
-		lit := "/" + strings.Join(segs[:n], "/")
+		// (An escaped character is itself: a rule on "wow!" is wow\!.)
+		lit := escapedChar.ReplaceAllString("/"+strings.Join(segs[:n], "/"), "$1")
 		switch {
 		case n == len(segs) || n == len(segs)-1 && segs[n] == "**":
 			return lit, true

@@ -37,8 +37,9 @@ type Layer struct {
 	// agent that started it nor for the others beside it. It is a
 	// sub-agent's id, or MainAgent for the session's own agent, whose
 	// sub-agents all work for it and have its grants too. Only DecideFor
-	// and the other Decide forms read it: the rest of the engine
-	// (ToolEnabled, ReadDenied, Explain) takes every layer.
+	// and the other Decide forms, ReadDenied and SandboxPaths read it: the
+	// rest of the engine (ToolEnabled, EditDenied, Explain) takes every
+	// layer.
 	Agent string
 }
 
@@ -735,10 +736,12 @@ func (e *Engine) RemoveLayer(scope Scope, name string) {
 
 // ReadDenied reports whether a Read deny rule covers the cleaned absolute
 // path, as written or as resolved, or the read block (Options.BlockReads)
-// refuses it. File discovery and search results leave such files out.
-func (e *Engine) ReadDenied(p string) bool {
+// refuses it, for one agent (Layer.Agent; "" for the session's own). File
+// discovery and search results leave such files out.
+func (e *Engine) ReadDenied(agent, p string) bool {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
+	e = e.forAgent(agent)
 	req := &request{}
 	ps := e.expand(req, []string{p})
 	if e.blockReads {

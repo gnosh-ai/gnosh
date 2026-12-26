@@ -931,8 +931,16 @@ func inboxBlock(m InboxNews, most int) string {
 const InboxWithheld = "[withheld from a hosted model; /inbox shows it]"
 
 // PrivateWithheld stands in a request to a hosted model for what mem's search
-// found in the person's notes or other projects, and for a note read there.
-const PrivateWithheld = "[withheld from a hosted model: it is from the user's notes or another project of theirs]"
+// found in the person's other projects.
+const PrivateWithheld = "[withheld from a hosted model: it is from another project of the user's]"
+
+// HookWithheld stands for what a hook said of a result a hosted model may not
+// read.
+const HookWithheld = "[withheld from a hosted model: it may quote a result withheld from it]"
+
+// PrivateLeftOut stands for the same in the copy of a session file that came
+// from outside gnosh's folder.
+const PrivateLeftOut = "[left out of this copy: it is from another project of the user's]"
 
 // WithholdInbox returns text with the words of every block of a message
 // from another machine (InboxMessage) replaced by InboxWithheld, and ok

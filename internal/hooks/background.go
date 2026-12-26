@@ -31,6 +31,8 @@ type Background struct {
 	// Warning says, for the person, why the hook could not be evaluated.
 	// Nothing of such a hook goes to the model.
 	Warning string
+	// Withheld is Outcome.Withheld.
+	Withheld bool
 }
 
 // background starts a hook in the background and returns its record for
@@ -42,6 +44,7 @@ func (r *Runner) background(in *Input, info eventInfo, h selected, stdin []byte,
 		limit = timeoutFor(h.Event, h.Timeout)
 	}
 	event := in.Event
+	_, withheld := in.forHosted()
 	life := *in
 	id := r.lifeStart(&life)
 	r.bg.Add(1)
@@ -53,7 +56,7 @@ func (r *Runner) background(in *Input, info eventInfo, h selected, stdin []byte,
 			return
 		}
 		v := r.judge(event, info, h, p)
-		b := Background{Event: event, Record: Record{
+		b := Background{Event: event, Withheld: withheld, Record: Record{
 			Event: h.Event, Matcher: h.Matcher, Command: h.CommandLine(), Name: h.Name, Source: h.Source,
 			Duration: p.took, ExitCode: p.exit, Result: ResultNone, Background: true,
 			SystemMessage: v.warning, AdditionalContext: v.context, Notes: v.notes,

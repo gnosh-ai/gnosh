@@ -563,7 +563,7 @@ func (b *builder) sweep(keep func(kind string) bool, projectFiles []string) (rem
 	def := defaultOptions()
 	for i := range optionDefs {
 		d := &optionDefs[i]
-		if ok(d.trustKind()) {
+		if ok(d.trustKind()) || d.projectMay != "" && d.text(&b.opts).V == d.projectMay && ok(KindRestriction) {
 			continue
 		}
 		var origin Origin

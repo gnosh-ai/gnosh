@@ -387,7 +387,8 @@ func TestParseOption(t *testing.T) {
 		{"deliverablesServer", "0.0.0.0:80", "", "this machine alone"},
 		{"projectDataDir", "'my data'", `"my data"`, ""},
 		{"hiddenSkills", "x", "", "a list is set in gnosh.json"},
-		{"memReads", "projects", "", "a list is set in gnosh.json"},
+		{"memReads", "none", `"none"`, ""},
+		{"memReads", "~/notes", "", `"projects", "hosted", "none"`},
 		{"fancy", "1", "", "not an option gnosh knows"},
 	} {
 		raw, err := ParseOption(tt.key, tt.text)

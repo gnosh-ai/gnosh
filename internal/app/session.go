@@ -153,14 +153,9 @@ type live struct {
 	// letGone holds what the person let go to a hosted model when asked, each
 	// once a session (inboxgate.go).
 	letGone sync.Map
-	// notesOpen is that a rule lets the folders of notes mem's search reads be
-	// read without a question (private.go); it is set as the session starts.
-	notesOpen bool
-	// subShown notes, once, that a sub-agent was shown something private.
-	subShown sync.Once
-	// hostedSecrets are the features' files a hosted model may not read
-	// (Feature.HostedSecrets), held while a model of the session is hosted.
-	hostedSecrets []string
+	// holdMu makes closing files to a hosted model one step
+	// (holdHostedSecrets).
+	holdMu sync.Mutex
 	// offerMu makes taking the list of tools and offering it one step, so
 	// that two servers that connect at once cannot have the older list
 	// offered last, in place of the newer (mcp.go offerMCPTools).
@@ -522,9 +517,6 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 		if f.Secrets != nil {
 			secrets = append(secrets, f.Secrets(l.facts.Dirs)...)
 		}
-		if f.HostedSecrets != nil {
-			l.hostedSecrets = append(l.hostedSecrets, f.HostedSecrets(l.facts.Dirs)...)
-		}
 	}
 	for _, f := range p.o.Features {
 		if f.Session == nil || l.inv.Bare {
@@ -544,7 +536,7 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 	if len(protected) > 0 || len(secrets) > 0 {
 		o := st.permissionOptions(l.cfg, protected)
 		if len(secrets) > 0 {
-			o.Layers = append(o.Layers, secretLayer(secrets))
+			o.Layers = append(o.Layers, secretLayer(ruleNames(secrets...)))
 			o.Secrets = secrets
 		}
 		if l.engine, err = permission.New(o); err != nil {
@@ -671,14 +663,14 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 		return l, err
 	}
 	l.log = newSessionLog(l.ts, l.texts)
+	l.log.onHeld = l.closeHeld
 	// A conversation that was told messages from the person's other
-	// machines, or shown the person's notes, starts on a hosted model only on
-	// their yes (inboxgate.go).
+	// machines, or shown their other projects' mem, starts on a hosted model
+	// only on their yes (inboxgate.go).
 	if err := l.inboxGateAtStart(front); err != nil {
 		return l, err
 	}
 	l.holdHostedSecrets()
-	l.letNotesBeRead()
 
 	// The log, and the agent.
 	l.log.cwd = l.cwd
@@ -962,13 +954,20 @@ func (l *live) openTranscript(ctx context.Context) error {
 		return fmt.Errorf("the session could not be opened: %w", err)
 	}
 	l.source = "resume"
-	if inv.ForkSession && !foreign {
-		copied, err := branchOf(l.store, ts)
+	switch {
+	case inv.ForkSession && !foreign:
+		copied, err := branchOf(ctx, l.store, ts)
 		ts.Close()
 		if err != nil {
 			return fmt.Errorf("the session could not be copied: %w", err)
 		}
 		ts, l.source = copied, "fork"
+	case path != "" && subOf(ts) != "":
+		// (A sub-agent's file, which goes on as a session of its own.)
+		if _, err := ts.AppendAll(marksOf(ctx, l.store, ts)...); err != nil {
+			ts.Close()
+			return fmt.Errorf("the session could not be opened: %w", err)
+		}
 	}
 	l.ts = ts
 	l.ownSession()
@@ -998,8 +997,19 @@ func (l *live) importSession(ctx context.Context, path, cwd string) (*transcript
 		return nil, err
 	}
 	defer src.Close()
-	ts, err := l.store.Import(src, cwd, importedEntry)
+	// (What it was shown of the person's other projects is left out; the
+	// model's replies, which may speak of it, are not: marksOf.)
+	hide := hider(src.Entries(), prompt.PrivateLeftOut)
+	ts, err := l.store.Import(src, cwd, func(e transcript.Entry) (transcript.Entry, bool) {
+		e.Message.Blocks = slices.Clone(e.Message.Blocks)
+		hide(e.Message.Blocks)
+		return importedEntry(e)
+	})
 	if err != nil {
+		return nil, err
+	}
+	if _, err := ts.AppendAll(marksOf(ctx, l.store, src)...); err != nil {
+		_ = ts.Close()
 		return nil, err
 	}
 	l.notice(agent.LevelInfo, "session", fmt.Sprintf("%s is not one of gnosh's own session files, so it goes on as a copy in gnosh's folder (%s): the file is not written to, what it holds besides the model's replies is read as data, and its scheduled tasks, goal and todos are not brought back.", path, shortID(ts.ID())))
@@ -1474,8 +1484,10 @@ func (l *live) envFile() string {
 // spoolDir is where the session's commands keep their output: a folder of
 // the session's own, beside its file.
 func (l *live) spoolDir() string {
-	return filepath.Join(l.st.dirs(l.ts.ID()).Session, "tool-results")
+	return filepath.Join(l.st.dirs(l.ts.ID()).Session, spoolName)
 }
+
+const spoolName = "tool-results"
 
 // allowSpool lets the model read the output files of its own commands
 // without a question: a command that moved to the background, or printed
@@ -1483,7 +1495,7 @@ func (l *live) spoolDir() string {
 // lies outside the project.
 func (l *live) allowSpool() {
 	dir := l.spoolDir()
-	rule := "Read(/" + filepath.ToSlash(dir) + "/**)"
+	rule := "Read(/" + permission.EscapePath(filepath.ToSlash(dir)) + "/**)"
 	err := l.engine.AddLayer(permission.Layer{
 		Scope: permission.ScopeSession,
 		Name:  "the output files of the session's own commands",

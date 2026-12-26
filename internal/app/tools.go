@@ -56,7 +56,8 @@ func (t looker) Describe(call core.ToolCall, env *core.ToolEnv) (core.Action, er
 // is not in the list at all.
 func (l *live) buildTools() error {
 	limits := l.cfg.Limits
-	fo := fstools.Options{HomeDir: l.cfg.Paths.Home, BeforeChange: l.keepFile, ReadDenied: l.engine.ReadDenied, ReadRoom: l.readRoom, ReadResultMost: l.readResultMost}
+	fo := fstools.Options{HomeDir: l.cfg.Paths.Home, BeforeChange: l.keepFile, ReadRoom: l.readRoom, ReadResultMost: l.readResultMost,
+		ReadDenied: func(env *core.ToolEnv, path string) bool { return l.engine.ReadDenied(agentOf(env), path) }}
 	if limits.FileReadMaxTokens.V > 0 {
 		// The limit is given in tokens, and the file tools count bytes: a
 		// token is about four of them.

@@ -1,6 +1,7 @@
 package permission
 
 import (
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -765,11 +766,12 @@ func TestDropKeptLeavesWhatTheFileHolds(t *testing.T) {
 // A layer kept to one sub-agent (a forked skill's grant) is in force for
 // that sub-agent's calls alone; one kept to the session's own agent is in
 // force for its sub-agents too, which work for it; and RemoveAgentLayers
-// ends one agent's without touching another's.
+// ends one agent's without touching another's. What it closes to Read is left
+// out of that sub-agent's searches and sandbox alone.
 func TestLayerKeptToOneAgent(t *testing.T) {
 	e := engine(t, ModeDefault, rules{})
 	for _, ly := range []Layer{
-		{Scope: ScopeSkill, Name: "the sub-agent's skill", Agent: "sub-1", Allow: []string{"Bash(touch sub.txt)"}},
+		{Scope: ScopeSkill, Name: "the sub-agent's skill", Agent: "sub-1", Allow: []string{"Bash(touch sub.txt)"}, Deny: []string{"Read(./sub.env)"}},
 		{Scope: ScopeSkill, Name: "the session's skill", Agent: MainAgent, Allow: []string{"Bash(touch main.txt)"}},
 		{Scope: ScopeSkill, Name: "everyone's", Allow: []string{"Bash(touch all.txt)"}},
 	} {
@@ -797,6 +799,11 @@ func TestLayerKeptToOneAgent(t *testing.T) {
 	if d := bash(e, "touch sub.txt"); d.Behavior != Ask {
 		t.Errorf("Decide, the session's own agent, under a sub-agent's grant: %s", d.Behavior)
 	}
+	for agent, closed := range map[string]bool{"sub-1": true, "sub-2": false, "": false} {
+		if read, _, _ := e.SandboxPaths(agent); e.ReadDenied(agent, "/proj/sub.env") != closed || slices.Contains(read, "/proj/sub.env") != closed {
+			t.Errorf("the file closed to sub-1, for agent %q: ReadDenied %v, the sandbox hides %q", agent, e.ReadDenied(agent, "/proj/sub.env"), read)
+		}
+	}
 	if d := e.DecideAt("/proj", "Bash", core.ToolCall{Name: "Bash", Input: input("command", "touch main.txt")},
 		core.Action{Kind: core.ActionExecute, Command: "touch main.txt"}); d.Behavior != Allow {
 		t.Errorf("DecideAt is the session's own agent's: %s", d.Behavior)
@@ -812,38 +819,4 @@ func TestLayerKeptToOneAgent(t *testing.T) {
 	e.RemoveAgentLayers("sub-1", ScopeSkill)
 	want("sub-1", "touch sub.txt", Ask)
 	want("sub-1", "touch all.txt", Allow)
-}
-
-// DecideWithout is the answer as it would be without the layers of a name:
-// what a call needs them for is told by the two together, and what allows it
-// besides counts.
-func TestDecideWithoutALayer(t *testing.T) {
-	e := engine(t, ModeDefault, rules{allow: []string{"Read(//own/**)"}})
-	for _, ly := range []Layer{
-		{Scope: ScopeSession, Name: "notes", Allow: []string{"Read(//notes/**)", "Read(//own/**)"}},
-		{Scope: ScopeSession, Name: "other", Allow: []string{"Read(//other/**)"}},
-	} {
-		if err := e.AddLayer(ly); err != nil {
-			t.Fatal(err)
-		}
-	}
-	read := func(without, path string) Behavior {
-		return e.DecideWithout(without, "", "", "Read", core.ToolCall{Name: "Read", Input: input("file_path", path)}, core.Action{Kind: core.ActionRead, Paths: []string{path}}).Behavior
-	}
-	for _, c := range []struct {
-		path        string
-		with, alone Behavior
-	}{
-		{"/notes/tea.md", Allow, Ask}, {"/own/tea.md", Allow, Allow}, {"/other/tea.md", Allow, Allow}, {"/none/tea.md", Ask, Ask},
-	} {
-		if got := read("", c.path); got != c.with {
-			t.Errorf("%s: %s, want %s", c.path, got, c.with)
-		}
-		if got := read("notes", c.path); got != c.alone {
-			t.Errorf("%s without the notes: %s, want %s", c.path, got, c.alone)
-		}
-	}
-	if got := read("", "/notes/tea.md"); got != Allow {
-		t.Errorf("the layer was lost by the asking: %s", got)
-	}
 }

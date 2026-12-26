@@ -131,11 +131,13 @@ type Options struct {
 
 	// Prompt asks the model a prompt hook's question (prompthook.go) and
 	// returns its answer; model is the hook's own "model", which the
-	// caller may not honor. Nil: such a hook could not run.
+	// caller may not honor. A hosted model is asked what ForHosted gives.
+	// Nil: such a hook could not run.
 	Prompt func(ctx context.Context, model, text string) (string, error)
 	// Agent runs an agent hook's task in a sub-agent that may look with
 	// its tools, and returns the sub-agent's last message (the app's
-	// agenthook.go). Without it an agent hook could not run.
+	// agenthook.go); one on a hosted model is given what ForHosted gives.
+	// Without it an agent hook could not run.
 	Agent func(ctx context.Context, model, task string) (string, error)
 
 	// HTTPURLs is Claude Code's allowedHttpHookUrls: when not nil, an
@@ -429,6 +431,12 @@ func (r *Runner) Run(ctx context.Context, in Input) (Outcome, error) {
 	if err != nil {
 		return r.refuse(in.Event, nil, fmt.Errorf("the %s hooks were not run: %w", in.Event, err))
 	}
+	var hosted []byte
+	if less, ok := in.forHosted(); ok {
+		if hosted, err = less.payload(info, in.Cwd); err != nil {
+			return r.refuse(in.Event, nil, fmt.Errorf("the %s hooks were not run: %w", in.Event, err))
+		}
+	}
 	env := in.environ(info, base, dir, r.projectDir, r.memStatus)
 	// A Bash hook that guards a Monitor command gets it as a Bash call, as
 	// in Claude Code: a hook written for Bash reads Bash's input.
@@ -494,7 +502,7 @@ func (r *Runner) Run(ctx context.Context, in Input) (Outcome, error) {
 				default:
 					limit = promptTimeoutDefault
 				}
-				procs[i] = r.askModel(ctx, h.Hook, stdin, limit)
+				procs[i] = r.askModel(ctx, h.Hook, stdin, hosted, limit)
 				return
 			}
 			procs[i] = r.exec(ctx, h.Hook, stdin, env, dir, timeoutFor(h.Event, h.Timeout))
@@ -505,6 +513,7 @@ func (r *Runner) Run(ctx context.Context, in Input) (Outcome, error) {
 	out := r.combine(&in, info, sel, procs)
 	r.dropOnce(in.Event, sel, out.Records)
 	out.Records = append(out.Records, started...)
+	out.Withheld = hosted != nil
 	if slices.ContainsFunc(procs, func(p proc) bool { return p.cancelled }) {
 		return r.refuse(in.Event, out.Records, stopped(ctx, in.Event))
 	}

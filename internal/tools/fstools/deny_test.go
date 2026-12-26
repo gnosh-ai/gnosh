@@ -14,7 +14,7 @@ import (
 // covers: its content is not searched and its name is not listed (the
 // security review of 2026-11-18 found both read it).
 func TestSearchLeavesOutWhatReadIsDenied(t *testing.T) {
-	f := newFixture(t, Options{ReadDenied: func(p string) bool { return strings.HasSuffix(p, string(filepath.Separator)+"c.go") }})
+	f := newFixture(t, Options{ReadDenied: func(_ *core.ToolEnv, p string) bool { return strings.HasSuffix(p, string(filepath.Separator)+"c.go") }})
 	grepTree(f)
 	a, c := f.path("a.txt"), f.path("sub/c.go")
 	if got := f.ok(f.grep, in{"pattern": "alpha"}); got != a+"\n" {

@@ -585,24 +585,34 @@ With the option set, mem's text and the prompts you type go to that server;
 unset, nothing is sent anywhere. `/mem` then ends with a line that says so, as
 `mem also finds by meaning, with qwen3-embedding-0.6b (all 32 entries read)`.
 
-### Your notes and your other projects, if you name them
+### What your other projects know
 
-mem is one project's. What it finds can come from further: name, in your own
-`gnosh.json`, folders of Markdown notes, and `projects` for the mem of your
-other projects on this machine:
+mem is one project's, but its search reads the mem of your other projects on
+this machine as well. `mem.Find` shows up to five of their lines after its
+own, and a prompt brings what stands out there, within the same five lines,
+each with the folder it is from. gnosh only reads them, and `/mem` says of how
+many projects.
+
+They are shown to models on your own machines, not to a hosted one; a server
+here that hands requests on to a hosted model counts as yours. When a
+conversation that was shown some goes to a hosted model, or gives a sub-agent
+on one its task, gnosh holds them back, and asks you first, since what the
+model or a hook wrote about them, or was read again in a session file, goes
+along.
+What a model notes here of what it learned there is this project's from then
+on: a hosted model that works here may read it.
+
+The option `memReads` changes that. `"none"` reads no other project, and has
+none of them read this one's mem; `"hosted"` lets hosted models be shown what
+is found. To keep one project out of the others, such as a client's, put a
+`gnosh.json` in its folder:
 
 ```json
-{ "options": { "memReads": ["projects", "~/notes"] } }
+{ "options": { "memReads": "none" } }
 ```
 
-`mem.Find` then shows up to five of those after its own, and a prompt brings
-what stands out there, within the same five lines, each with where it is
-from. gnosh only reads them. It shows them to models on your own machines,
-not to a hosted one, unless you add the word `hosted`. When a conversation
-that was shown some goes to a hosted model, gnosh holds them back, and asks
-you first, since what the model wrote about them goes along. `/mem` says how
-many it reads. A paragraph that looks like it holds a password or a key is
-left out, as well as gnosh can tell: keep those out of your notes.
+It holds for the whole project from the next session you start there, until
+one starts there without it. A flag for one run does not lift it.
 
 ### A reminder for next time
 

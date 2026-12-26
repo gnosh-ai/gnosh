@@ -121,6 +121,10 @@ type Outcome struct {
 	WatchPaths []string
 	WatchSet   bool
 
+	// Withheld says that the hooks were given what a hosted model may not
+	// read (Input.Withheld): what they said may quote it.
+	Withheld bool
+
 	// Warnings are sentences of gnosh's own for the user about hooks that
 	// had something to say where nothing can be blocked: a hook that
 	// objected or could not evaluate on an event that cannot block, and a

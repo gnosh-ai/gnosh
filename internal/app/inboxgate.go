@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -11,6 +13,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/config"
 	"github.com/gnosh-ai/gnosh/internal/permission"
+	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
 
 // A conversation that was told messages from the person's other machines
@@ -27,8 +30,7 @@ import (
 // sub-agent with a hosted model of its own is given no task. The person's
 // own option inboxToHostedModels lets all of it go (Jae's rule: his private
 // material never reaches hosted models; spec/DECISIONS.md item 461).
-// So it is with what mem's search found in their notes and other projects
-// (private.go).
+// So it is with what mem's search found in their other projects (private.go).
 
 // inboxSource is the source of the inbox's notes as the session's file
 // keeps them: the inbox feature's part source.
@@ -61,26 +63,29 @@ func HostedModel(cfg *config.Config, model *agent.Model) string {
 	return ""
 }
 
-// toldInbox reports whether the session's conversation was told messages
-// from the person's other machines: whether its file holds a note of the
-// inbox's.
-func (l *live) toldInbox() bool {
-	if l.ts == nil {
-		return false
+// toldInbox reports whether the conversation was told messages from the
+// person's other machines.
+func (l *sessionLog) toldInbox() bool { return l != nil && l.told.Load() }
+
+// metaTold is the key of the meta entry that says so of the session this one
+// was made from (marksOf).
+const metaTold = "toldInbox"
+
+// tellsInbox reports whether an entry of the file is a note of the inbox's, or
+// says that the session this one was made from had one.
+func tellsInbox(te *transcript.Entry) bool {
+	if te.Type == transcript.TypeMeta {
+		return te.Key == metaTold
 	}
-	for _, te := range l.ts.Entries() {
-		if f, ok := loopOf(&te); ok && f.Kind == agent.EntryNote && f.Source == inboxSource {
-			return true
-		}
-	}
-	return false
+	f, ok := loopOf(te)
+	return ok && f.Kind == agent.EntryNote && f.Source == inboxSource
 }
 
 // The words for what is held (live.held); forTasks stands before them where
 // the person's yes was to the tasks of sub-agents alone (live.letGo).
 const (
 	heldInbox = "messages from your other machines (gnosh inbox)"
-	heldNotes = "what gnosh found in your notes or your other projects' memory (the option memReads)"
+	heldFound = "what gnosh found in your other projects' memory (the option memReads)"
 	forTasks  = "tasks: "
 )
 
@@ -99,11 +104,11 @@ func (l *live) held(tasks bool) []string {
 		return all || tasks && some
 	}
 	var held []string
-	if !l.cfg.Options.InboxToHostedModels.V && !gone(heldInbox) && l.toldInbox() {
+	if !l.cfg.Options.InboxToHostedModels.V && !gone(heldInbox) && l.log.toldInbox() {
 		held = append(held, heldInbox)
 	}
-	if !l.cfg.Options.ReadsHosted() && !gone(heldNotes) && l.log.shownPrivate() {
-		held = append(held, heldNotes)
+	if !l.cfg.Options.ReadsHosted() && !gone(heldFound) && l.log.shownPrivate() {
+		held = append(held, heldFound)
 	}
 	return held
 }
@@ -126,10 +131,10 @@ func inboxQuestion(who, no string, held []string) agent.Question {
 	of := "of it"
 	if slices.Contains(held, heldInbox) {
 		of = "of the messages"
-		text += " gnosh holds back each message's block from what it sends there, and the model may not read the messages' copies; but what the conversation already holds of them otherwise goes along: the model's own replies, and any part of a long message it read."
+		text += " gnosh holds back each message's block from what it sends there, and the model may read neither the messages' copies nor a session file; but what the conversation already holds of them otherwise goes along: the model's own replies, and any part of one it read."
 	}
-	if slices.Contains(held, heldNotes) {
-		text += " gnosh holds back what it found in your notes and projects; what the model wrote about it goes along."
+	if slices.Contains(held, heldFound) {
+		text += " gnosh holds back what it found there; what the model or a hook wrote about it, or was read again in a session file, goes along."
 	}
 	if len(held) > 1 {
 		of = "of them"
@@ -158,8 +163,8 @@ func letsGo(held []string) string {
 	if slices.Contains(held, heldInbox) {
 		set = append(set, "set the option inboxToHostedModels")
 	}
-	if slices.Contains(held, heldNotes) {
-		set = append(set, `add "hosted" to the option memReads`)
+	if slices.Contains(held, heldFound) {
+		set = append(set, `set the option memReads to "hosted"`)
 	}
 	return strings.Join(set, " and ")
 }
@@ -201,24 +206,24 @@ func (l *live) inboxGateAtStart(front Frontend) error {
 }
 
 // inboxBeforeSwitch holds /model: a switch to a hosted model, of a
-// conversation that was told what is held, waits for the person's yes.
+// conversation that was told what is held, waits for the person's yes; and for
+// another, to what a turn at work was told while the question stood.
 func (l *live) inboxBeforeSwitch(ctx context.Context, c *SlashContext, from string, to agent.Model) error {
-	if to.Local {
-		return nil
+	for !to.Local {
+		held := l.held(false)
+		if len(held) == 0 {
+			break
+		}
+		who := HostedModel(l.cfg, &to)
+		ans, err := c.Agent.Ask(ctx, inboxQuestion(who, "No, keep "+from, held))
+		switch {
+		case errors.Is(err, agent.ErrNobodyToAsk):
+			return fmt.Errorf("the model was not changed: %w", inboxRefusal(who, held))
+		case err != nil || ans.Choice != "yes":
+			return fmt.Errorf("the model was not changed: it is still %s", from)
+		}
+		l.letGo(false, held)
 	}
-	held := l.held(false)
-	if len(held) == 0 {
-		return nil
-	}
-	who := HostedModel(l.cfg, &to)
-	ans, err := c.Agent.Ask(ctx, inboxQuestion(who, "No, keep "+from, held))
-	switch {
-	case errors.Is(err, agent.ErrNobodyToAsk):
-		return fmt.Errorf("the model was not changed: %w", inboxRefusal(who, held))
-	case err != nil || ans.Choice != "yes":
-		return fmt.Errorf("the model was not changed: it is still %s", from)
-	}
-	l.letGo(false, held)
 	return nil
 }
 
@@ -228,12 +233,13 @@ func (l *live) inboxBeforeSwitch(ctx context.Context, c *SlashContext, from stri
 // as it reads its commands' saved output (allowSpool): a deny rule, in
 // force while a model is hosted (holdHostedSecrets), comes before it.
 func (l *live) allowHostedSecrets() {
-	if len(l.hostedSecrets) == 0 || l.engine == nil {
+	files := l.hostedSecrets(l.facts.Dirs)
+	if len(files) == 0 || l.engine == nil {
 		return
 	}
 	var rules []string
-	for _, p := range l.hostedSecrets {
-		rules = append(rules, "Read(/"+filepath.ToSlash(p)+"/**)")
+	for _, p := range files {
+		rules = append(rules, "Read(/"+permission.EscapePath(filepath.ToSlash(p))+"/**)")
 	}
 	if err := l.engine.AddLayer(permission.Layer{Scope: permission.ScopeSession, Name: "the long messages' copies", Allow: rules}); err != nil {
 		l.flog.logf("permission", "the rules %v could not be added (%v); reading a long message's copy will ask", rules, err)
@@ -243,39 +249,125 @@ func (l *live) allowHostedSecrets() {
 // hostedSecretsLayer names the layer of deny rules holdHostedSecrets keeps.
 const hostedSecretsLayer = "gnosh's own secret files, while a model is hosted"
 
-// holdHostedSecrets puts in force the deny rules on the features' files a
-// hosted model may not read (Feature.HostedSecrets: the long messages'
-// copies) while a model of the session is hosted, and takes them away when
-// every one is the person's own again; the person's option
-// inboxToHostedModels lets them be read. It is called as the session
-// starts and as /model switches. (A Read of part of a copy holds none of
-// its block's tags, so its words could not be withheld: a hosted model
-// reads no copy at all.)
+// hostedSecrets is the features' files in the directories d that a hosted
+// model may not read (Feature.HostedSecrets: the long messages' copies).
+func (l *live) hostedSecrets(d Dirs) []string {
+	var files []string
+	for _, f := range l.p.o.Features {
+		if f.HostedSecrets != nil {
+			files = append(files, f.HostedSecrets(d)...)
+		}
+	}
+	return files
+}
+
+// closedToHosted is what of gnosh's own files a hosted model may not read, as
+// rules write it, unless the person's options let it go: the long messages'
+// copies in the session's folder (Feature.HostedSecrets); and, once the
+// conversation was told messages or shown something of their other projects'
+// mem (private.go), all that gnosh writes of any (sessionFiles). It may be in
+// the session's own file, which a summary names, in a sub-agent's, which the
+// news of its end names, or in one the conversation was copied from, and a Read
+// of part of one holds nothing to know the words by. To a sub-agent, agentID,
+// they are closed whatever the conversation was told so far: the session's
+// models are the person's own, and it may be told and shown some while the
+// sub-agent works.
+func (l *live) closedToHosted(agentID string) []string {
+	inbox, reads := !l.cfg.Options.InboxToHostedModels.V, !l.cfg.Options.ReadsHosted()
+	var files []string
+	if inbox {
+		files = ruleNames(l.hostedSecrets(l.facts.Dirs)...)
+	}
+	later := agentID != ""
+	if inbox && (later || l.log.toldInbox()) || reads && (later || l.log.shownPrivate()) {
+		// (Its own by their names too: a command on a folder above them is
+		// held to these, and not to a pattern.)
+		files = append(files, ruleNames(l.ts.Path(), filepath.Join(l.subagentsDir(), "projects"))...)
+		files = append(files, l.sessionFiles(inbox)...)
+	}
+	return files
+}
+
+// sessionFiles are, as patterns of rules, what gnosh writes of the
+// conversations of every project: their session files, their sub-agents'
+// among them, and its logs, which quote them and hold what their runs in the
+// background printed; with copies, also what the features keep beside them that
+// a hosted model may not read (Feature.HostedSecrets). Not what the model
+// itself is pointed to, such as its commands' output.
+func (l *live) sessionFiles(copies bool) []string {
+	within := []string{"*/*.jsonl", "*/*.log", "*/*/subagents/projects"}
+	if copies {
+		within = append(within, l.hostedSecrets(Dirs{Session: "*/*"})...)
+	}
+	var files []string
+	for _, dir := range ruleNames(l.projectsDir()) {
+		for _, f := range within {
+			files = append(files, dir+"/"+f)
+		}
+	}
+	return files
+}
+
+// holdHostedSecrets puts in force the deny rules on the files a hosted model
+// may not read (closedToHosted) while a model of the session is hosted, and
+// takes them away when every one is the person's own again. It is called as
+// the session starts, as /model switches, and by closeHeld. Back on the
+// person's own, it may be shown some again: a sub-agent still at work for a
+// hosted model is held to that from here on.
 func (l *live) holdHostedSecrets() {
-	if len(l.hostedSecrets) == 0 || l.engine == nil || l.cfg == nil {
+	if l.engine == nil || l.cfg == nil {
 		return
 	}
+	l.holdMu.Lock()
+	defer l.holdMu.Unlock()
 	l.engine.RemoveLayer(permission.ScopeCLI, hostedSecretsLayer)
-	if l.cfg.Options.InboxToHostedModels.V || l.hosted() == "" {
+	if l.hosted() != "" {
+		l.closeToHosted(hostedSecretsLayer, "")
 		return
 	}
-	ly := secretLayer(l.hostedSecrets)
-	ly.Name = hostedSecretsLayer
-	if err := l.engine.AddLayer(ly); err != nil {
-		l.notice(agent.LevelWarning, "inbox", "The long messages' copies could not be closed to the hosted model: "+err.Error())
+	l.subMu.Lock()
+	subs := slices.Collect(maps.Keys(l.subs))
+	l.subMu.Unlock()
+	for _, s := range subs {
+		l.holdSecretsFrom(s)
 	}
 }
 
-// holdSecretsFrom is holdHostedSecrets for a sub-agent that has a hosted
-// model of its own, for as long as it runs.
-func (l *live) holdSecretsFrom(id string) {
-	if len(l.hostedSecrets) == 0 || l.engine == nil || l.cfg.Options.InboxToHostedModels.V {
+// closeHeld is called as something held comes into the conversation. On a
+// hosted model it is told and shown none, but some may have been on its way as
+// /model went to one, or be in what a /subtask answers: the files it goes to are
+// closed before it is in them.
+func (l *live) closeHeld() {
+	if l.hosted() != "" {
+		l.holdHostedSecrets()
+	}
+}
+
+// holdSecretsFrom is holdHostedSecrets for a sub-agent of a session on the
+// person's own models, where its own is a hosted one or it reports to one, for
+// as long as it runs.
+func (l *live) holdSecretsFrom(s *subSession) {
+	if l.engine != nil && l.hosted() == "" && s.hosted() != "" {
+		// (The copies' folder is there from now on: a sandbox hides what is there
+		// as a command starts, and a script at work would see the first one come.)
+		for _, dir := range l.hostedSecrets(l.facts.Dirs) {
+			_ = os.MkdirAll(dir, 0o700)
+		}
+		l.closeToHosted(hostedSecretsLayer+" of a sub-agent's", s.id)
+	}
+}
+
+// closeToHosted puts the deny rules on closedToHosted in force as the layer
+// called name: for every agent of the session, or for the one agentID names.
+func (l *live) closeToHosted(name, agentID string) {
+	files := l.closedToHosted(agentID)
+	if len(files) == 0 {
 		return
 	}
-	ly := secretLayer(l.hostedSecrets)
-	ly.Name, ly.Agent = hostedSecretsLayer+" of a sub-agent's", id
+	ly := secretLayer(files)
+	ly.Name, ly.Agent = name, agentID
 	if err := l.engine.AddLayer(ly); err != nil {
-		l.notice(agent.LevelWarning, "inbox", "The long messages' copies could not be closed to the sub-agent's hosted model: "+err.Error())
+		l.notice(agent.LevelWarning, "inbox", "What a hosted model may not read could not be closed to it ("+strings.Join(files, ", ")+"): "+err.Error())
 	}
 }
 
@@ -295,7 +387,7 @@ func (l *live) inboxBeforeSub(ctx context.Context, parent *agent.Agent, name str
 	ans, err := parent.Ask(ctx, agent.Question{
 		Kind:  "inbox-hosted",
 		Title: "Give a sub-agent on a hosted model its task?",
-		Text:  "This conversation was told " + strings.Join(held, " and ") + ", and the sub-agent's model, " + name + ", is hosted: not on your own machine or network. Its task is in the model's own words, which may speak of that.",
+		Text:  "This conversation was told " + strings.Join(held, " and ") + ", and the sub-agent's model, " + name + ", is hosted: not on your own machine or network. Its task may speak of that, or quote it.",
 		Choices: []agent.Choice{
 			{Key: "no", Label: "No: do not start it"},
 			{Key: "yes", Label: "Yes: start it, and others like it in this session"},

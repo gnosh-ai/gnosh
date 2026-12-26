@@ -59,12 +59,7 @@ func (l *live) filesBack(ctx context.Context, recent []fstools.FileState, window
 		input, _ := json.Marshal(map[string]string{"file_path": f.Path})
 		call := core.ToolCall{ID: newCallID(), Name: name, Input: input}
 		act := core.Action{Kind: core.ActionRead, Paths: []string{f.Path}}
-		d := l.judgeWithout("", agentOf(env), env.Cwd, call, act)
-		if d.Behavior == permission.Deny {
-			continue
-		}
-		if l.judgeUnmarked(agentOf(env), env.Cwd, call, act).Behavior != d.Behavior {
-			named = append(named, f.Path) // (what Read shows of it is marked)
+		if d := l.engine.DecideFor(agentOf(env), env.Cwd, name, call, act); d.Behavior == permission.Deny {
 			continue
 		}
 		each := min(backFileTokens, budget)

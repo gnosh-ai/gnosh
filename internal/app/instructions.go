@@ -29,12 +29,12 @@ import (
 // that is not trusted has its files read too; what they import stays
 // inside the project either way.
 func (l *live) loadInstructions(ctx context.Context) error {
-	set, err := l.readInstructions(ctx)
+	set, err := l.readInstructions(ctx, "")
 	if err != nil {
 		return err
 	}
 	if l.askOutsideImports(set) {
-		if again, err := l.readInstructions(ctx); err == nil {
+		if again, err := l.readInstructions(ctx, ""); err == nil {
 			set = again
 		}
 	}
@@ -79,9 +79,10 @@ const largeInstructions = 40_000
 const warningsShown = 10
 
 // readInstructions reads the instruction files as the config says to. A
-// sub-agent has a reading of its own: which of the files that load along
-// the way it has been given is its own business, not its parent's.
-func (l *live) readInstructions(ctx context.Context) (*instructions.Set, error) {
+// sub-agent, agentID ("" for the session's own agent), has a reading of its
+// own: which of the files that load along the way it has been given is its own
+// business, not its parent's.
+func (l *live) readInstructions(ctx context.Context, agentID string) (*instructions.Set, error) {
 	c := l.cfg.Context
 	o := instructions.Options{
 		Cwd:          c.Cwd,
@@ -111,7 +112,7 @@ func (l *live) readInstructions(ctx context.Context) (*instructions.Set, error) 
 		// file tools read, as a file the model wrote could name any
 		// (the blocks review of 2026-11-20).
 		o.ApproveImport = func(from, target string) bool {
-			return l.engine == nil || !l.engine.ReadDenied(target)
+			return l.engine == nil || !l.engine.ReadDenied(agentID, target)
 		}
 	}
 	if c.Off {
@@ -349,7 +350,7 @@ func (l *live) gnoGuides() []string {
 			l.flog.logf("prompt", "the Gno guides could not be written to %s (%v), so the model is not asked to audit Gno code against them", dir, err)
 			return
 		}
-		rule := "Read(/" + filepath.ToSlash(dir) + "/**)"
+		rule := "Read(/" + permission.EscapePath(filepath.ToSlash(dir)) + "/**)"
 		if err := l.engine.AddLayer(permission.Layer{Scope: permission.ScopeSession, Name: "the Gno project's guides, which gnosh keeps", Allow: []string{rule}}); err != nil {
 			l.flog.logf("permission", "the rule %s could not be added (%v); reading the Gno guides will ask", rule, err)
 		}

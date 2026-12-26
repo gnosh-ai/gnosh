@@ -688,15 +688,6 @@ func TestLooksNamesAReader(t *testing.T) {
 			t.Errorf("%s: %+v, want a call between the session and the person, and no reader", tool, l)
 		}
 	}
-	// What a command that goes on after its call reads is known all the same.
-	for name, l := range map[string]Look{
-		"in the background": bash("cd /var && grep -r x log", "run_in_background", true),
-		"a Monitor":         look("Monitor", core.Action{Kind: core.ActionExecute, Command: "cd /var && grep -r x log"}, "command", "cd /var && grep -r x log"),
-	} {
-		if !slices.Contains(l.Reads, "/var/log") || !slices.Contains(l.Trees, "/var/log") {
-			t.Errorf("%s: %+v, want /var/log among what it reads, with all that is in it", name, l)
-		}
-	}
 	// What the hold finds is as it was: the second question changes none
 	// of the first one's answers.
 	if !e.OnlyReads("", "/proj", "Bash", core.ToolCall{Name: "Bash", Input: input("command", "ls -la")}, core.Action{Kind: core.ActionExecute, Command: "ls -la"}) ||

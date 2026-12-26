@@ -102,12 +102,8 @@ func (l *live) guardStopped(s shelltool.GuardStop) {
 // runningSub returns the agent of the sub-agent with this session id while
 // it runs, or nil.
 func (l *live) runningSub(id string) *agent.Agent {
-	l.subMu.Lock()
-	defer l.subMu.Unlock()
-	for s := range l.subs {
-		if s.id == id && s.agent != nil {
-			return s.agent
-		}
+	if s := l.sub(id); s != nil {
+		return s.agent
 	}
 	return nil
 }

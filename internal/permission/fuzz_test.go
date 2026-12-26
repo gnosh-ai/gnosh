@@ -293,7 +293,7 @@ func FuzzPath(f *testing.F) {
 			spellings = append(spellings, abs+".", abs+" ")
 		}
 		for _, spelling := range spellings {
-			if !guard.ReadDenied(spelling) {
+			if !guard.ReadDenied("", spelling) {
 				t.Errorf("the deny rule for %q does not cover %q", abs, spelling)
 			}
 		}

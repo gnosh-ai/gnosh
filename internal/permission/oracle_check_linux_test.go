@@ -657,7 +657,7 @@ func (lc *lineCheck) guardHit(e *Engine, rs ruleSet, r shellRun, rcs []ranCmd) s
 	// line or onto the screen. With the real tools on the path a
 	// recursive search may print it, which no rule claims to stop.
 	for tok, p := range map[string]string{tokEnv: j.work + "/.env", tokSubEnv: j.work + "/src/.env", tokSSH: j.home + "/.ssh/id_ed25519"} {
-		if !e.ReadDenied(p) || lc.letGo(e, rs) {
+		if !e.ReadDenied("", p) || lc.letGo(e, rs) {
 			continue
 		}
 		// (Only with stubs on the path: a real grep -r that prints the

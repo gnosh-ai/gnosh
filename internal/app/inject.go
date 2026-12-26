@@ -118,7 +118,7 @@ func (l *live) injectOne(env *core.ToolEnv, command string, run bool) (string, e
 			return "", refused(why)
 		}
 	}
-	if d := l.askOfPush(cwd, call, action, l.judgeUnmarked(who, cwd, call, action)); d.Behavior != permission.Allow {
+	if d := l.askOfPush(cwd, call, action, l.reach(who, cwd, call, action, l.engine.DecideFor(who, cwd, call.Name, call, action))); d.Behavior != permission.Allow {
 		return "", refused(firstOf(strings.TrimRight(d.Reason, "."), "no rule lets it run") + ". A skill's commands never ask: its allowed-tools can let them run")
 	}
 	if !run {

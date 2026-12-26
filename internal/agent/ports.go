@@ -543,9 +543,6 @@ type Decision struct {
 	// Context is what the model reads about the call beside its result,
 	// whatever was decided: a PreToolUse hook's added text.
 	Context []Part
-	// Private marks the result of a call that runs as private
-	// (core.MetaPrivate).
-	Private bool
 }
 
 // Concurrent is a Tool that can say whether one of its calls may run beside

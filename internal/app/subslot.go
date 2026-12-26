@@ -168,6 +168,11 @@ func (s *subSlots) ended(id string) {
 // sub-agent's own in place of one of the session's.
 func (l *live) subOutgoing(sub *subSession) func(context.Context, string, *core.Request) {
 	return func(ctx context.Context, provider string, req *core.Request) {
+		if sub.hosted() != "" && slices.Contains(l.held(false), heldFound) {
+			// (What a search brought once /model had gone to a hosted model,
+			// which asked nobody, is not for a report that one reads either.)
+			sub.log.withhold(req)
+		}
 		l.prepare(sub.log, provider, req)
 		l.nameSubSlot(ctx, sub, provider, req)
 	}

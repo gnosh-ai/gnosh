@@ -7,24 +7,23 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/prompt"
 )
 
-// The option memReads has mem's search read folders of the person's notes,
-// and their other projects' mem, besides this project's (gnovm's
-// memreach.go, decision 496). What is found there was not written for this
-// project, and may be private in a way the project is not: a session shows
-// it only to models of the person's own machine or network, unless the
-// option says "hosted". The harness holds it back from a hosted model the
-// conversation comes to later (app's private.go).
+// mem's search reads the mem of the person's other projects besides this
+// project's (gnovm's memreach.go, decisions 496 and 511), unless the option
+// memReads is "none". What is found there was not written for this project,
+// and may be private in a way the project is not: a session shows it only to
+// models of the person's own machine or network, unless the option is
+// "hosted". The harness holds it back from a hosted model the conversation
+// comes to later (app's private.go).
 
-// reads is what the option names, for mem.
-func reads(cfg *config.Config) []string {
-	if cfg == nil {
-		return nil
-	}
-	var out []string
-	for _, it := range cfg.Options.MemReads {
-		out = append(out, it.V)
-	}
-	return out
+// apart reports whether the option keeps the project's mem and those of the
+// others apart.
+func apart(cfg *config.Config) bool { return cfg != nil && cfg.Options.MemReads.V == "none" }
+
+// lasting reports whether what the option says is so for the next session in
+// this one's folder too: no settings file was left out (--setting-sources),
+// and the word is not of this run alone (--settings).
+func (j *join) lasting() bool {
+	return j.s.Invocation.SettingSources == nil && j.s.Config != nil && j.s.Config.Options.MemReads.Origin.Layer < config.LayerEnv
 }
 
 // heldBack reports whether the session's models may not be shown what is
@@ -35,9 +34,7 @@ func (j *join) heldBack() bool {
 }
 
 // wide reports whether mem's search is to look elsewhere for the session.
-func (j *join) wide() bool {
-	return len(reads(j.s.Config)) > 0 && !j.heldBack()
-}
+func (j *join) wide() bool { return !apart(j.s.Config) && !j.heldBack() }
 
 // events is the session's conversation laid out (layout) for the side
 // questions gnosh asks a model about it.
@@ -54,8 +51,8 @@ func (j *join) events() []event {
 }
 
 // embedReads reports whether the embedding server may be sent what is
-// elsewhere, whole paragraphs of it: it is on the person's own machine or
-// network and from their own settings, or the option says "hosted".
+// elsewhere, whole rows of it: it is on the person's own machine or network
+// and from their own settings, or the option is "hosted".
 func embedReads(cfg *config.Config) bool {
 	if cfg == nil {
 		return false

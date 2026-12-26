@@ -90,8 +90,6 @@ type Look struct {
 	// a command writes, and those it names in its arguments whatever it
 	// does with them. A command may touch more than it names.
 	Touches []string
-	// Trees are the folders it reads with all that is in them (grep -r).
-	Trees []string
 	// Secret is the first of them that looks like a place a credential is
 	// kept (looksSecret), or "". A call that reads one does not only look:
 	// what it reads would be in the conversation, beside the message.
@@ -130,9 +128,11 @@ func (e *Engine) Looks(agent, dir, tool string, call core.ToolCall, action core.
 	}
 	info, _ := v.names.info(canon)
 	session := sessionTools[canon]
-	goesOn := canon == toolMonitor || canon == toolBash && inBackground(call)
 	switch {
-	case canon == toolBash, goesOn:
+	case canon == toolBash:
+		if inBackground(call) {
+			return Look{}
+		}
 	case info.class == classFileRead, holdLookups[canon], v.lookups[canon]:
 	case info.class == classFetch, canon == toolWebSearch:
 		// It reads, off this machine: the hold asks about it, for what
@@ -147,22 +147,19 @@ func (e *Engine) Looks(agent, dir, tool string, call core.ToolCall, action core.
 	if req != nil {
 		look.Reads = req.reads
 		look.Touches = append(slices.Clone(req.writes), req.names...)
-		look.Trees = v.downTrees(canon, req)
 		for _, p := range req.reads {
 			if v.looksSecret(p) {
 				look.Secret, look.Only = p, false
 				break
 			}
 		}
-		for _, t := range look.Trees {
+		for _, t := range v.downTrees(canon, req) {
 			if look.Secret == "" && v.holdsSecret(t) {
 				look.Secret, look.Only = t, false
 			}
 		}
 	}
 	switch {
-	case goesOn:
-		look.Only = false // its news starts a turn of its own
 	case session:
 	case info.class == classFileRead:
 		look.Reader = true

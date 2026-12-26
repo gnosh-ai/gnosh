@@ -1110,55 +1110,78 @@ From your memory (mem), what may bear on what the user just wrote, found by mean
 - Nothing when no server is set, when it is down, or when it or mem's lock
   takes longer than the deadline.
 
-**What else the search reads.** `memReads`, a list in the user's own
-`gnosh.json` (never a project's; default none), names folders of Markdown
-notes and, with the word `projects`, the mem of every other project on this
-machine (`spec/DECISIONS.md` item 496). They are read, never written.
+**The other projects.** The search also reads the mem of every other project
+on this machine, and never writes it: its rules, facts, todos and thoughts,
+named with its folder (`spec/DECISIONS.md` items 496 and 511). The option
+`memReads` says otherwise.
 
-- *A folder:* its `.md` files and those of the folders below, but hidden
-  ones, and not `MEMORY.md`, an index of the others. A row is a paragraph, or
-  an entry of a list, with its heading before it, and a note's
-  `description`; a paragraph that is links alone, or holds a secret, is none.
-  The files are looked through again once that is ten seconds old. Only the
-  vectors are kept, under `<data>/gnosh/gnovm/.notes/`; until they are made,
-  in the background, a note is found by its words.
-- *Another project:* its rules, facts, todos and thoughts, named with its
-  folder, which is kept beside its mem in the file `project`. One whose
-  folder is gone is passed over.
+| `memReads` | |
+|---|---|
+| `projects` | the default |
+| `hosted` | a hosted model may be shown them too |
+| `none` | no other project is read, and none reads this one's; the one word a project's own `gnosh.json` may say |
+
 - *With a prompt,* what is found there shares recall's five lines and 1,000
-  bytes, each once a session and one paragraph of a note at a time. A row
-  must be 0.05 closer than recall asks of the project's own, and as much
-  closer than one of those to come before it; and once there are 200 rows,
-  0.32 above the average of them all, for one part of the prompt: a long
-  prompt is rather close to everything. It is a block of its own [K]:
+  bytes, each once a session. A row must be 0.05 closer than recall asks of
+  the project's own, and as much closer than one of those to come before it;
+  and once there are 200 rows, 0.32 above the average of them all, for one
+  part of the prompt: a long prompt is rather close to everything. It is a
+  block of its own [K]:
 
 ```
 <mem>
-From outside this project's mem, read-only: it may be old, or hold only where it was learned. Read a note's file for the whole of it. `gnosh mem --cwd DIR show NAME` shows another project's in full.
-- note /home/u/notes/sites.md (2026-10-02): Deploy: ship the site from the build machine
+From outside this project's mem, read-only: it may be old, or hold only where it was learned. `mem.Find("words")` shows more of each.
 - in /home/u/other: rule `ship/ask` = deploy to production only after a yes
 </mem>
 ```
 
-- *`mem.Find`* gives five of them after mem's own answer: those holding all
-  the words, then those close in meaning.
-- *Never to a hosted model,* unless the list says `hosted` too. They are
-  shown while every model that is sent what the session reads is on the
-  person's own machine or network: for a sub-agent, its own and those it
-  works for. Reads and read-only commands then open the folders without a
-  question. Whatever shows some is marked in the session's file, and is
-  withheld from every request to a hosted model the conversation comes to
-  later (`/model`, a resume, a fork, a sub-agent). What a model wrote of it
-  cannot be told apart, so the person is asked first, once a session: before
-  the conversation goes to a hosted model, and before a hosted sub-agent is
-  given a task by it. A run nobody attends is refused.
+- *`mem.Find`* gives five of them after mem's own answer, with about 600
+  bytes of the text of each, since `mem.Show` has none of them: those holding
+  all the words, the project last worked in first, then those close in
+  meaning.
+- *A project's folder* is kept beside its mem in the file `project`. One whose
+  folder is gone is passed over.
+- *Kept apart:* a main session that starts with `none` notes the folder it
+  starts in under `apart/` beside the project's mem, before there is any, and
+  one that starts there without it takes the note back, unless that is by the
+  flags of the one run (`--settings`, `--setting-sources`). While there is
+  one, the mem is out of the others' search and they out of its own, whatever
+  folder of the project a session starts in. `/mem` names the folders. One
+  that is gone counts no more.
+- *Never to a hosted model,* unless `memReads` is `hosted`. They are shown
+  while every model that is sent what the session reads is on the person's
+  own machine or network, by its address: for a sub-agent, its own and those
+  it works for. What a prompt or a Find shows of them is marked in the
+  session's file, and is withheld from every request to a hosted model the
+  conversation comes to later (`/model`, a resume, a fork, a sub-agent) or that
+  judges a hook in it, and from those of a sub-agent that reports to one, with
+  what a hook says of it while the model is hosted. Once it was shown some, or a
+  sub-agent or a `/subtask` that answers to it was, every session file is closed
+  to that model, of any project, with gnosh's logs; to a sub-agent that is
+  hosted, or reports to one that is, and to it alone, as soon as the session's
+  models are all the person's own. What a model or a hook wrote of it before, or
+  was read again in such a file, cannot be told apart, so the person is asked
+  first, once a session: before the conversation goes to a hosted model (at
+  `/model` after its hooks, and again for what a turn at work was shown
+  meanwhile), and before a hosted sub-agent is given a task by it. A run nobody
+  attends is refused, and the answer of such a `/subtask` is not put before a
+  hosted model. The marks are copied with a conversation, and a sub-agent's file
+  opened as a session has those of the session it worked for. A session file
+  from outside gnosh's folder (`-r` and its path) comes in without what it was
+  shown, and marked.
 - *The embedding server* is sent them only when it is on the person's own
-  machine or network and named in their own settings, or the list says
-  `hosted`.
-- *They stay where they are:* an agent's input that would copy what Find
-  showed of them into this mem as it stands keeps nothing.
+  machine or network and named in their own settings, or `memReads` is
+  `hosted`. Another project's vectors that another model made are made again
+  with the server's, but not while the server has yet to name its model, nor
+  within a day of the last time: that project's own server may be another, and
+  the two would take turns.
+- *They stay where they are:* an agent's input that would copy into this mem
+  what a Find in it showed of them keeps nothing: 40 bytes of one in one
+  piece, however the program cut it. What a model writes down itself is its
+  own words, as its replies are: this project's from then on, which a hosted
+  model that works here may read.
 - *It is said:* the block a session starts with names what else `mem.Find`
-  searches, and `/mem` how many notes and projects that is.
+  searches, and `/mem` how many projects that is.
 
 Not built: recall by words alone when there is no embedder.
 

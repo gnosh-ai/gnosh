@@ -108,11 +108,11 @@ type Options struct {
 	RefuseLinkWrites bool
 
 	// ReadDenied, when set, reports whether a Read deny rule covers a file,
-	// given its absolute path as written or as reached. Glob and Grep leave
-	// out what it covers in a folder they walk: its name is not listed and
-	// its content is not searched. (The folder itself is judged by the gate,
-	// before the walk.)
-	ReadDenied func(path string) bool
+	// given its absolute path as written or as reached, for the agent whose
+	// call has that environment. Glob and Grep leave out what it covers in a
+	// folder they walk: its name is not listed and its content is not
+	// searched. (The folder itself is judged by the gate, before the walk.)
+	ReadDenied func(env *core.ToolEnv, path string) bool
 
 	// GlobMaxResults is the most files Glob lists. Default 100.
 	GlobMaxResults int
@@ -273,12 +273,12 @@ func New(opts Options) []core.Tool {
 }
 
 // denied reports whether ReadDenied covers one of the paths of a file.
-func (o *Options) denied(paths ...string) bool {
+func (o *Options) denied(env *core.ToolEnv, paths ...string) bool {
 	if o.ReadDenied == nil {
 		return false
 	}
 	for _, p := range paths {
-		if p != "" && o.ReadDenied(p) {
+		if p != "" && o.ReadDenied(env, p) {
 			return true
 		}
 	}

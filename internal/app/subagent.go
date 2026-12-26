@@ -303,17 +303,22 @@ func (l *live) moreRoots() []string {
 // has a work tree of its own, or "": its hooks run there, not in the
 // session's folder.
 func (l *live) subStart(id string) string {
-	if id == "" {
-		return ""
+	if s := l.sub(id); s != nil {
+		return s.start
 	}
+	return ""
+}
+
+// sub is the sub-agent with this session id while it runs, or nil.
+func (l *live) sub(id string) *subSession {
 	l.subMu.Lock()
 	defer l.subMu.Unlock()
 	for s := range l.subs {
 		if s.id == id {
-			return s.start
+			return s
 		}
 	}
-	return ""
+	return nil
 }
 
 // defRoots are the added folders whose own sub-agents, skills and
@@ -618,7 +623,7 @@ func (l *live) newSub(ctx context.Context, parent *agent.Agent, owner *subSessio
 	l.keepHeld(&l.hold.agents, s.id, l.heldCallWhy(callID))
 	if resume == "" {
 		meta := []transcript.Entry{
-			transcript.MetaEntry("subagentOf", l.ts.ID()),
+			transcript.MetaEntry(metaSubOf, l.ts.ID()),
 			transcript.MetaEntry("startedBy", startedBy),
 			transcript.MetaEntry("parentCall", callID),
 			transcript.MetaEntry(metaAgentType, def.Name),
@@ -636,10 +641,7 @@ func (l *live) newSub(ctx context.Context, parent *agent.Agent, owner *subSessio
 		}
 	}
 	s.log = newSessionLog(s.ts, l.texts)
-	s.log.onPrivate = l.subWasShown
-	if s.instr, err = l.readInstructions(ctx); err != nil {
-		return s, err
-	}
+	s.log.onHeld = l.markShown
 	s.log.onCut = func() { forgetGone(s.log, s.instr) }
 	if s.dropHooks, err = l.agentHooks(def, s.id); err != nil {
 		return s, err
@@ -662,16 +664,6 @@ func (l *live) newSub(ctx context.Context, parent *agent.Agent, owner *subSessio
 		}
 		// (So that SendMessage knows it is not to be resumed without it.)
 		_, _ = s.ts.AppendAll(transcript.MetaEntry(metaWorkTree, s.wt.path))
-	}
-	// The skills its kind preloads, their commands run where it starts:
-	// in its work tree when it has one (they ran in the session's folder,
-	// before the tree was made).
-	pre := s.env()
-	if s.treeAt != nil {
-		pre.Cwd = s.start
-	}
-	if s.preloaded, err = l.preloadParts(def, pre); err != nil {
-		return s, err
 	}
 
 	// The features' part in it.
@@ -820,9 +812,6 @@ func (l *live) newSub(ctx context.Context, parent *agent.Agent, owner *subSessio
 		if err := l.inboxBeforeSub(ctx, parent, name, m); err != nil {
 			return s, err
 		}
-		if !m.Local {
-			l.holdSecretsFrom(s.id)
-		}
 		sub.Model = &m
 	}
 	if s.agent, err = parent.Spawn(sub); err != nil {
@@ -842,6 +831,23 @@ func (l *live) newSub(ctx context.Context, parent *agent.Agent, owner *subSessio
 	l.subs[s] = struct{}{}
 	l.agentCalls++
 	l.subMu.Unlock()
+	// (Its model may be that of the sub-agent that starts it. Held once it is
+	// among l.subs: a /model made meanwhile holds it, or is seen here.)
+	l.holdSecretsFrom(s)
+	// What it starts with is read once the files closed to it are.
+	if s.instr, err = l.readInstructions(ctx, s.id); err != nil {
+		return s, err
+	}
+	// The skills its kind preloads, their commands run where it starts:
+	// in its work tree when it has one (they ran in the session's folder,
+	// before the tree was made).
+	pre := s.env()
+	if s.treeAt != nil {
+		pre.Cwd = s.start
+	}
+	if s.preloaded, err = l.preloadParts(def, pre); err != nil {
+		return s, err
+	}
 	l.flog.logf("turn", "sub-agent %s (%s) started by the call %s, at depth %d, with the tools %s", shortID(s.id), def.Name, callID, s.depth, strings.Join(specNames(specs), ", "))
 	for _, c := range s.contribs {
 		if c.c.Ready != nil {

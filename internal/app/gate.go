@@ -224,8 +224,7 @@ func (g *gate) Check(ctx context.Context, req agent.GateRequest) (dec agent.Deci
 	// machine (left blank, or named "local") as the call for this machine
 	// that it is, and any other as a command on another machine, which
 	// always asks.
-	d, private := l.judge(req.AgentID, cwd, call, action)
-	defer func() { dec.Private = dec.Allow && private }()
+	d := l.reach(req.AgentID, cwd, call, action, l.engine.DecideFor(req.AgentID, cwd, call.Name, call, action))
 	d = l.resumeAsStart(ctx, req.AgentID, cwd, call, d).WithHook(verdict, hookReason)
 	if cannot == nil {
 		d = l.askOfPush(cwd, call, action, d)
@@ -455,8 +454,7 @@ func (l *live) holds() string {
 //     the tool's own answer stands.)
 //
 // Nothing here makes an answer milder than the engine's own.
-// (layer is DecideWithout's.)
-func (l *live) reach(layer, who, cwd string, call core.ToolCall, action core.Action, own permission.Decision) permission.Decision {
+func (l *live) reach(who, cwd string, call core.ToolCall, action core.Action, own permission.Decision) permission.Decision {
 	if own.Behavior == permission.Deny || !l.featureTool(call.Name) {
 		return own
 	}
@@ -487,7 +485,7 @@ func (l *live) reach(layer, who, cwd string, call core.ToolCall, action core.Act
 		}
 		input := json.RawMessage(`{"command":` + string(quoted) + `,"host":` + string(host) + `}`)
 		own = stricter(own, call.Name+" runs a command on another machine for this call, which is judged as that command is.",
-			l.engine.DecideWithout(layer, who, cwd, shelltool.BashName,
+			l.engine.DecideFor(who, cwd, shelltool.BashName,
 				core.ToolCall{ID: call.ID, Name: shelltool.BashName, Input: input},
 				core.Action{Kind: core.ActionExecute, Command: action.Command, Summary: action.Summary}))
 	case core.ActionRead:
@@ -500,7 +498,7 @@ func (l *live) reach(layer, who, cwd string, call core.ToolCall, action core.Act
 			if err != nil {
 				continue
 			}
-			d := l.engine.DecideWithout(layer, who, cwd, read,
+			d := l.engine.DecideFor(who, cwd, read,
 				core.ToolCall{ID: call.ID, Name: read, Input: json.RawMessage(`{"file_path":` + string(quoted) + `}`)},
 				core.Action{Kind: core.ActionRead, Paths: []string{path}, Summary: action.Summary})
 			if d.Stage == permission.StageTool {

@@ -2312,6 +2312,25 @@ that the note is told again once it has left the conversation. The reviews of
 two other Claudes narrowed the rule, found most of the faults mended beside it,
 and had the bookkeeping of the notes built anew.
 
+The same day, told what had been made of "unioned" two days before (the name
+of his other search left out):
+
+> wait, what? gnosh by default reads from claude notes where? i didn't want a gnosh feature where it depends on claude's persistent system. what did i ask for?
+
+> i don't get what you built in terms of […] combination/union. i meant a functional union. what did you build? in plain terms simple succinct language
+
+> other projects, yes, and past chats, think about whether this is really needed, how claude does it, how it works here […], and figure out whether it's needed and best solution
+
+Set: mem's search reads his other projects by default, and no folder of notes
+(`spec/DECISIONS.md` item 511). His: that gnosh lean on no other agent's files;
+that the other projects be searched. Claude's own: the folders of notes, a
+wrong reading of his "unioned", and their removal; one word in place of a list;
+that a project can be kept apart, both ways and whichever of its folders a
+session starts in; that a search shows enough of a line to do without a shell
+command. The reviews of another Claude found the ways by which a hosted model
+could still read what the search had shown, and had one rule on every session
+file take the place of a list of them.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

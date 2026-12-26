@@ -60,7 +60,7 @@ func TestReadBlockRefusesFileToolsOutside(t *testing.T) {
 		t.Errorf("after /add-dir /etc: %+v", d)
 	}
 	// Search results and file discovery leave a blocked file out.
-	if !e.ReadDenied("/var/log/syslog") || e.ReadDenied("/proj/a.go") || e.ReadDenied("/home/u/.config/gnosh/skills/x/y.md") {
+	if !e.ReadDenied("", "/var/log/syslog") || e.ReadDenied("", "/proj/a.go") || e.ReadDenied("", "/home/u/.config/gnosh/skills/x/y.md") {
 		t.Error("ReadDenied does not follow the read block")
 	}
 	// Without the block, nothing of the kind.

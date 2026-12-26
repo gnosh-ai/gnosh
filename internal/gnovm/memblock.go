@@ -175,8 +175,11 @@ func memBlock(st memStatus, now time.Time) string {
 }
 
 // memRef names an item as gnomem does: `release-v2` "release v2".
-func memRef(name, title string) string {
-	return "`" + name + "` " + strconv.Quote(memEscape(memLine(title, 80)))
+func memRef(name, title string) string { return memRefCut(name, title, 80) }
+
+// memRefCut is memRef with up to about n bytes of the title.
+func memRefCut(name, title string, n int) string {
+	return "`" + name + "` " + strconv.Quote(memEscape(memLine(title, n)))
 }
 
 // memEscape keeps text from closing or opening a tag in the block.

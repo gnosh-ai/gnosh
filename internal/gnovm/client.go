@@ -495,7 +495,7 @@ func spawnWorker(opts ClientOptions) (*workerConn, error) {
 	h := myHello()
 	h.Dir, h.Client = opts.Dir, opts.Client
 	h.BudgetBytes, h.DefaultMemoryMB, h.DefaultGas, h.NsPerGas = opts.BudgetBytes, opts.DefaultMemoryMB, opts.DefaultGas, opts.NsPerGas
-	h.Embeddings, h.Reads, h.EmbedReads = opts.Embeddings, opts.Reads, opts.EmbedReads
+	h.Embeddings, h.EmbedReads = opts.Embeddings, opts.EmbedReads
 	if err := writeFrame(reqW, &frame{Type: msgHello, Body: mustJSON(h)}); err != nil {
 		conn.kill("handshake: " + err.Error())
 		return nil, fmt.Errorf("gnovm: worker handshake: %w", err)

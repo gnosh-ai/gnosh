@@ -19,6 +19,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/permission"
 	"github.com/gnosh-ai/gnosh/internal/sandbox"
 	"github.com/gnosh-ai/gnosh/internal/tools/shelltool"
+	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
 
 // This file joins the sandbox settings (config.Sandbox) to the shell tool
@@ -205,8 +206,8 @@ func (l *live) shellSandbox() *shelltool.Sandbox {
 	return &shelltool.Sandbox{
 		Hosts:   hosts,
 		Network: l.sandboxNetworkText(network),
-		Wrap: func(dir string, roots, argv []string, expose []sandbox.Exposed) ([]string, []string, error) {
-			p := l.sandboxPolicy(roots, temp, expose)
+		Wrap: func(agentID, dir string, roots, argv []string, expose []sandbox.Exposed) ([]string, []string, error) {
+			p := l.sandboxPolicy(agentID, roots, temp, expose)
 			out, err := sandbox.Wrap(p, dir, argv)
 			return out, sandbox.Env(p), err
 		},
@@ -222,13 +223,13 @@ func (l *live) shellSandbox() *shelltool.Sandbox {
 	}
 }
 
-// sandboxPolicy is what a sandboxed command may do: write in the session's
-// folders and those the settings add, but not in what gnosh, Claude Code
-// or another program would later run or obey outside the sandbox
-// (sandboxGuarded, gnosh's own folders when they lie in one of the
-// session's), or what the settings keep read-only; read all but what the
-// settings deny.
-func (l *live) sandboxPolicy(roots []string, temp string, expose []sandbox.Exposed) sandbox.Policy {
+// sandboxPolicy is what a sandboxed command of an agent (agentID, "" for the
+// session's own) may do: write in the session's folders and those the settings
+// add, but not in what gnosh, Claude Code or another program would later run
+// or obey outside the sandbox (sandboxGuarded, gnosh's own folders when they
+// lie in one of the session's), or what the settings keep read-only; read all
+// but what the settings deny.
+func (l *live) sandboxPolicy(agentID string, roots []string, temp string, expose []sandbox.Exposed) sandbox.Policy {
 	sc := l.cfg.Sandbox
 	p := sandbox.Policy{Temp: temp, Expose: expose, Proxy: l.sandboxNet.proxy, Relay: l.sandboxNet.relay}
 	p.Write = append(append(p.Write, roots...), listValues(sc.AllowWrite)...)
@@ -258,8 +259,15 @@ func (l *live) sandboxPolicy(roots []string, temp string, expose []sandbox.Expos
 	if l.engine != nil {
 		// The Read and Edit rules' paths, as Claude Code adds them: a
 		// Read(./.env) deny rule keeps .env from a script's cat too.
-		read, write, allow := l.engine.SandboxPaths()
+		read, write, allow := l.engine.SandboxPaths(agentID)
+		read, sessions := l.hideSessions(read)
 		p.DenyRead = append(p.DenyRead, found(read)...)
+		if len(sessions) > 0 {
+			p.AllowRead = append(p.AllowRead, slices.DeleteFunc(l.stillOpen(), func(dir string) bool {
+				return slices.ContainsFunc(p.DenyRead, func(d string) bool { return within(dir, d) })
+			})...)
+			p.DenyRead = append(p.DenyRead, sessions...)
+		}
 		p.ReadOnly = append(p.ReadOnly, write...)
 		p.Write = append(p.Write, allow...)
 	}
@@ -277,6 +285,37 @@ func (l *live) sandboxPolicy(roots []string, temp string, expose []sandbox.Expos
 	// (DECISIONS 367; allowAllUnixSockets lifts it).
 	p.Filter, _ = sandboxFilter(sc)
 	return p
+}
+
+// hideSessions takes out of the Read deny rules' paths the patterns that
+// close every session file to a hosted model (sessionFiles), and gives in their
+// place, while they are in force, the folder the files are in, for the sandbox
+// to hide whole: there may be thousands, and more come while the session runs.
+// (What the model is pointed to is opened again: stillOpen.)
+func (l *live) hideSessions(read []string) (rest, hidden []string) {
+	files := l.sessionFiles(true)
+	rest = slices.DeleteFunc(read, func(p string) bool { return slices.Contains(files, p) })
+	if len(rest) < len(read) {
+		hidden = []string{l.projectsDir()}
+	}
+	return rest, hidden
+}
+
+// stillOpen are the folders a sandboxed command may read inside the hidden one
+// (hideSessions), unless another rule closes them, for the conversation points
+// the model to what is in them: the session's own, and those with the output of
+// the commands before, where the session was before it moved and in the sessions
+// it was copied from.
+func (l *live) stillOpen() []string {
+	dirs, seen := []string{l.st.dirs(l.ts.ID()).Session}, map[string]bool{}
+	for _, e := range l.ts.Entries() {
+		if id := e.SessionID; !seen[id] && transcript.ValidID(id) {
+			seen[id] = true
+			at, _ := filepath.Glob(filepath.Join(permission.EscapePath(l.projectsDir()), "*", id, spoolName))
+			dirs = append(dirs, at...)
+		}
+	}
+	return dirs
 }
 
 // sandboxGuarded are the paths in each of the session's folders that a

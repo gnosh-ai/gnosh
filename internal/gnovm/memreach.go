@@ -10,31 +10,29 @@
 package gnovm
 
 import (
+	"cmp"
 	"context"
+	"errors"
+	"io/fs"
+	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
 )
 
-// Mem's reach (the option memReads; spec/DECISIONS.md item 496): mem is a
-// project's own, and what was learned elsewhere stayed there. The person may
-// name what mem's search reads besides: folders of notes (memnotes.go), and
-// the mem of the other projects on this machine. The search only reads
-// them; what is found is shown apart from mem's own, with where it is.
+// Mem's reach (the option memReads; spec/DECISIONS.md items 496 and 511): mem
+// is a project's own, and what was learned in another stayed there. So its
+// search reads the mem of the other projects on this machine too, unless the
+// person keeps the project apart (Lazy.MemStart). It only reads them; what is
+// found is shown apart from mem's own, with where it is.
 
 const (
-	// ReadsProjects and ReadsHosted are the words that may stand among the
-	// folders in Options.Reads: search the other projects' mem too; and show
-	// what is found to a hosted model (the caller's to heed: RunRequest.Wide).
-	ReadsProjects = "projects"
-	ReadsHosted   = "hosted"
-
 	// FarHead begins what mem's search shows of what it found elsewhere, in
 	// a prompt's part and in mem.Find's answer: whoever has to know whether
 	// a conversation holds any looks for it.
@@ -48,31 +46,32 @@ const (
 	// row must be, for one part of a prompt, for the prompt to bring it: a
 	// long prompt is rather close to everything. memFarCrowd is how many rows
 	// make an average. (Set by reading what 60 prompts of a person's brought
-	// from 4,000 paragraphs of their notes, TestMemReachLive: 41 lines of 110
-	// bore on the prompt; with this, 35 of 58.)
+	// from 4,000 paragraphs that an agent had noted down over months: 41 lines
+	// of 110 bore on the prompt; with this, 35 of 58.)
 	memFarStands = 0.32
 	memFarCrowd  = 200
-	// memFarWait is how long a search waits for what is elsewhere, which is
-	// read in the background and takes longer now and then: what was read
-	// before is the answer then. memFarFinds is how many rows from elsewhere
-	// mem.Find shows.
+	// memFarWait is how long a search waits for what is elsewhere. mem.Find
+	// shows memFarFinds rows from there, and about memFarShown bytes of the
+	// text of one: mem.Show has none of them.
 	memFarWait  = 200 * time.Millisecond
 	memFarFinds = 5
+	memFarShown = 600
 	// memFarCopied is how much of a row, in one piece, mem keeps no copy of:
 	// shorter ones, a path or a name, may be in anyone's words.
 	memFarCopied = 40
 
 	// memPlaceFile, beside a mem's journal, holds the folder of the project
-	// it is of, for another project's search to name.
+	// it is of, for another project's search to name. While memApartDir, there
+	// too, holds a file, the mem is kept apart: its search reads no other's,
+	// and theirs leave it out. Each file names a folder whose sessions say so.
 	memPlaceFile = "project"
+	memApartDir  = "apart"
 )
 
 // memReach is what the search of one project's mem reads besides it.
 type memReach struct {
-	data     string // Options.Dir
-	own      string // the project's mem folder
-	notes    []*noteFolder
-	projects bool
+	data string // Options.Dir
+	own  string // the project's mem folder
 	// embed makes the vectors of what is elsewhere; nil makes none, and those
 	// made before are used all the same. kept is that there is a server, and
 	// it is kept from it (Options.EmbedReads).
@@ -80,59 +79,25 @@ type memReach struct {
 	kept  bool
 }
 
-// newMemReach is the reach o gives project's mem; nil for none.
-func newMemReach(o Options, project string) *memReach {
-	r := &memReach{data: o.Dir, own: memDir(o.Dir, project), kept: o.Embeddings != "" && !o.EmbedReads}
+// newMemReach is the reach o gives the mem in folder own.
+func newMemReach(o Options, own string) *memReach {
+	r := &memReach{data: o.Dir, own: own, kept: o.Embeddings != "" && !o.EmbedReads}
 	if o.EmbedReads {
 		r.embed = newMemEmbedder(o.Embeddings)
-	}
-	for _, s := range o.Reads {
-		switch s {
-		case ReadsHosted:
-		case ReadsProjects:
-			r.projects = true
-		default:
-			r.notes = append(r.notes, openNoteFolder(o.Dir, s))
-		}
-	}
-	if !r.projects && len(r.notes) == 0 {
-		return nil
 	}
 	return r
 }
 
-// what names what r reads, for the model and the person.
-func (r *memReach) what() string {
-	var what []string
-	if len(r.notes) > 0 {
-		what = append(what, "the user's notes")
-	}
-	if r.projects {
-		what = append(what, "the mem of other projects here")
-	}
-	return strings.Join(what, " and ")
-}
-
-// farPlace is one place elsewhere as it was read: a folder of notes, whose
-// rows are named by their files, or the mem of the project in folder at.
+// farPlace is the mem of the project in folder at, as it was read.
 type farPlace struct {
 	at   string
 	snap memSnapshot
 }
 
-// farRow is a row found elsewhere.
+// farRow is a row found elsewhere: in the mem of the project in folder at.
 type farRow struct {
 	memScored
-	at string // the project's folder; "" for a note
-}
-
-// ready waits for the notes to be read a first time, as long as
-// noteLookWait: thousands of them take seconds. mem.Find's call does it before
-// it locks mem.
-func (r *memReach) ready(ctx context.Context) {
-	for _, f := range r.notes {
-		f.read(ctx)
-	}
+	at string
 }
 
 // places reads what is elsewhere, all of it at once, and gives what could be
@@ -142,7 +107,7 @@ func (r *memReach) places(ctx context.Context) []farPlace {
 	ctx, cancel := context.WithTimeout(ctx, memFarWait)
 	defer cancel()
 	dirs := r.others()
-	out := make([]farPlace, len(dirs)+len(r.notes))
+	out := make([]farPlace, len(dirs))
 	var wg sync.WaitGroup
 	few := make(chan struct{}, 8)
 	for i, dir := range dirs {
@@ -158,29 +123,28 @@ func (r *memReach) places(ctx context.Context) []farPlace {
 			}
 		})
 	}
-	for i, f := range r.notes {
-		wg.Go(func() { out[len(dirs)+i] = farPlace{snap: f.read(ctx)} })
-	}
 	wg.Wait()
 	return slices.DeleteFunc(out, func(p farPlace) bool { return len(p.snap.rows) == 0 })
 }
 
-// others is the mem folders of the other projects, when r reads them.
-func (r *memReach) others() (dirs []string) {
-	if !r.projects {
+// others is the mem folders of the other projects, the one last worked in
+// first, without those kept apart; none for a project that is.
+func (r *memReach) others() []string {
+	if len(memApart(r.own)) > 0 {
 		return nil
 	}
+	at := map[string]time.Time{}
 	entries, _ := os.ReadDir(r.data)
 	for _, d := range entries {
 		dir := filepath.Join(r.data, d.Name(), "mem")
-		if !d.IsDir() || strings.HasPrefix(d.Name(), ".") || dir == r.own {
+		if !d.IsDir() || strings.HasPrefix(d.Name(), ".") || dir == r.own || len(memApart(dir)) > 0 {
 			continue
 		}
-		if _, err := os.Stat(filepath.Join(dir, "journal.jsonl")); err == nil {
-			dirs = append(dirs, dir)
+		if fi, err := os.Stat(filepath.Join(dir, "journal.jsonl")); err == nil {
+			at[dir] = fi.ModTime()
 		}
 	}
-	return dirs
+	return slices.SortedFunc(maps.Keys(at), func(a, b string) int { return cmp.Or(at[b].Compare(at[a]), strings.Compare(a, b)) })
 }
 
 // memWarms is the projects, by their mem's folder, whose reach this process is
@@ -211,20 +175,16 @@ func (r *memReach) warmSoon() {
 // warm asks for one batch of vectors at a time, whatever there is to do: the
 // server answers the searches of the project's own mem in between.
 func (r *memReach) warm() {
-	ctx := context.Background()
-	for _, f := range r.notes {
-		f.read(ctx)
-		f.fill(ctx, r.embed)
-	}
 	if r.embed == nil {
 		return
 	}
+	ctx := context.Background()
 	for _, dir := range r.others() {
 		s, ok, err := keptMemSnapshot(ctx, dir)
 		if err != nil || !ok || !s.lacksVectors(r.embed.model()) {
 			continue
 		}
-		if err := fillMemVectorsNow(ctx, dir, r.embed); err != nil {
+		if err := fillMemVectorsOf(ctx, dir, r.embed, false); err != nil {
 			return // the server is down: the next prompt tries again
 		}
 	}
@@ -232,14 +192,13 @@ func (r *memReach) warm() {
 
 // farKinds are the kinds of rows shown from elsewhere. A rule is one: what
 // the person ruled in another project often holds here.
-var farKinds = []string{"note", "rule", "fact", "item", "thought"}
+var farKinds = []string{"rule", "fact", "item", "thought"}
 
 // nearFar is the rows of places at least least close to q, closest first,
-// without those the session was shown (nil: none was): of a note its closest
-// paragraph, and a text that stands in several places once. With stands, a
-// row has to stand out from the rest as well (memFarStands), for one part of
-// q or another: a part that is close to everything does not hide what another
-// is close to.
+// without those the session was shown (nil: none was), and a text that stands
+// in several places once. With stands, a row has to stand out from the rest as
+// well (memFarStands), for one part of q or another: a part that is close to
+// everything does not hide what another is close to.
 func nearFar(places []farPlace, q memQueryVecs, least float64, stands bool, shown func(farRow) bool) []farRow {
 	var all, out []farRow
 	var near []float64 // how close each of all is to each part of q
@@ -273,9 +232,9 @@ func nearFar(places []farPlace, q memQueryVecs, least float64, stands bool, show
 	return eachOnce(out)
 }
 
-// holdFar is the rows of places that hold every word of words, in any case,
-// newest notes first. Words of one or two characters are not looked for:
-// they are parts of most others.
+// holdFar is the rows of places that hold every word of words, in any case.
+// Words of one or two characters are not looked for: they are parts of most
+// others.
 func holdFar(places []farPlace, words string) []farRow {
 	var terms []string
 	for _, w := range strings.Fields(strings.ToLower(words)) {
@@ -298,26 +257,16 @@ func holdFar(places []farPlace, words string) []farRow {
 			}
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].day > out[j].day })
 	return eachOnce(out)
 }
 
-// eachOnce is rows with one row of each note, the first, and each text once.
+// eachOnce is rows with each text once, where it stands first.
 func eachOnce(rows []farRow) []farRow {
 	seen := map[string]bool{}
 	return slices.DeleteFunc(rows, func(r farRow) bool {
-		file := ""
-		if r.kind == "note" {
-			file = "note " + r.name
-		}
-		if seen[file] || seen["text "+r.title] {
-			return true
-		}
-		seen["text "+r.title] = true
-		if file != "" {
-			seen[file] = true
-		}
-		return false
+		had := seen[r.title]
+		seen[r.title] = true
+		return had
 	})
 }
 
@@ -330,31 +279,25 @@ func (r *memReach) find(ctx context.Context, words string, q memQueryVecs) []far
 }
 
 // key is what a session is noted to have been shown of r (Lazy.show): its
-// text, which may stand in several places, and not its note, whose other
-// paragraphs may answer another prompt.
+// text, which may stand in several places.
 func (r farRow) key() string { return "\x00" + r.title }
 
-// shown is r as it is shown: where it is from, of a note its file and the day
-// that was last written; and its text, of another project's row as recall shows
-// one.
-func (r farRow) shown() (from, text string) {
-	if r.kind == "note" {
-		return "note " + memEscape(memLine(r.name, len(r.name)*2)) + " (" + r.day + ")", memEscape(memLine(r.title, 220))
-	}
-	return "in " + memEscape(memLine(r.at, 200)), strings.TrimSpace(strings.TrimPrefix(memRecallLine(r.memRow), "- "))
+// shown is r's text as recall shows a row of the project's own, or with long
+// as mem.Find shows one of these.
+func (r farRow) shown(long bool) string {
+	return strings.TrimSpace(strings.TrimPrefix(memRecallLine(r.memRow, long), "- "))
 }
 
-// line is r in the list of what was found.
-func (r farRow) line() string {
-	from, text := r.shown()
-	return "- " + from + ": " + text + "\n"
+// line is r in the list of what was found, with where it is from.
+func (r farRow) line(long bool) string {
+	return "- in " + memEscape(memLine(r.at, 200)) + ": " + r.shown(long) + "\n"
 }
 
 // copyOf reports whether text holds one of rows as Find showed it, or
 // memFarCopied bytes in a row of one, however a program cut it.
 func copyOf(rows []farRow, text string) bool {
 	for _, r := range rows {
-		for _, shown := r.shown(); shown != ""; shown = shown[1:] {
+		for shown := r.shown(true); shown != ""; shown = shown[1:] {
 			if strings.Contains(text, shown[:min(len(shown), memFarCopied)]) {
 				return true
 			}
@@ -366,22 +309,20 @@ func copyOf(rows []farRow, text string) bool {
 	return false
 }
 
-// farBlock is rows as they are shown, under FarHead; "" for none.
-func farBlock(rows []farRow) string {
+// farBlock is rows as a prompt brings them, or with long as mem.Find shows
+// them, under FarHead; "" for none.
+func farBlock(rows []farRow, long bool) string {
 	if len(rows) == 0 {
 		return ""
 	}
-	head := FarHead + ", read-only: it may be old, or hold only where it was learned."
-	if slices.ContainsFunc(rows, func(r farRow) bool { return r.kind == "note" }) {
-		head += " Read a note's file for the whole of it."
-	}
-	if slices.ContainsFunc(rows, func(r farRow) bool { return r.kind != "note" }) {
-		head += " `gnosh mem --cwd DIR show NAME` shows another project's in full."
-	}
 	var b strings.Builder
-	b.WriteString(head + "\n")
+	b.WriteString(FarHead + ", read-only: it may be old, or hold only where it was learned.")
+	if !long {
+		b.WriteString(" `mem.Find(\"words\")` shows more of each.")
+	}
+	b.WriteString("\n")
 	for _, r := range rows {
-		b.WriteString(r.line())
+		b.WriteString(r.line(long))
 	}
 	return b.String()
 }
@@ -447,12 +388,11 @@ func memThere(ctx context.Context, root string) bool {
 	}
 }
 
-// keepMemPlace notes, beside project's mem when it has one, which folder it
-// is of (memPlace). It is best effort: without it the project goes by its key.
-func keepMemPlace(data, project string) {
-	root := memRoot(data, project)
-	dir := keyedMemDir(data, root)
-	if _, err := os.Stat(filepath.Join(dir, "journal.jsonl")); err != nil {
+// keepMemPlace notes, beside the mem in dir when there is one, that it is of
+// the project in root (memPlace). It is best effort: without it the project
+// goes by its key.
+func keepMemPlace(dir, root string) {
+	if _, err := os.Stat(filepath.Join(dir, "journal.jsonl")); err != nil || root == "" {
 		return
 	}
 	path := filepath.Join(dir, memPlaceFile)
@@ -462,39 +402,57 @@ func keepMemPlace(data, project string) {
 	_ = os.WriteFile(path, []byte(root+"\n"), 0o600)
 }
 
+// memApart is the folders whose sessions keep the mem in dir apart, by the
+// file that says so; none for a mem that is not.
+func memApart(dir string) map[string]string {
+	from := map[string]string{}
+	marks, _ := os.ReadDir(filepath.Join(dir, memApartDir))
+	for _, m := range marks {
+		path := filepath.Join(dir, memApartDir, m.Name())
+		b, _ := os.ReadFile(path)
+		from[path] = string(b)
+	}
+	return from
+}
+
+// keepMemApart notes whether the sessions of folder from keep the mem in dir
+// apart, before there is one: what the first keeps is not for others either.
+// A project's settings are those of the folder a session starts in, so one
+// that starts in another folder of the project takes nothing back, nor does
+// one that says so for itself alone (not lasting); a folder that is gone says
+// nothing any more.
+func keepMemApart(dir, from string, apart, lasting bool) {
+	mark := filepath.Join(dir, memApartDir, projectKey(from))
+	var err error
+	if apart {
+		if err = os.MkdirAll(filepath.Dir(mark), 0o700); err == nil {
+			err = os.WriteFile(mark, []byte(from), 0o600)
+		}
+	}
+	for path, at := range memApart(dir) {
+		if _, gone := os.Stat(at); path == mark && !apart && lasting || errors.Is(gone, fs.ErrNotExist) {
+			err = cmp.Or(err, os.Remove(path))
+		}
+	}
+	if err != nil {
+		slog.Warn("whether this project's mem is kept apart from the others' could not be noted", "error", err)
+	}
+}
+
 // line is what /mem says of what mem's search reads besides mem; "" for
 // nothing.
 func (r *memReach) line(ctx context.Context) string {
 	if r == nil {
 		return ""
 	}
-	r.ready(ctx)
-	notes, read, all, projects := map[string]bool{}, 0, 0, 0
-	for _, p := range r.places(ctx) {
-		if p.at != "" {
-			projects++
-			continue
-		}
-		for i, row := range p.snap.rows {
-			notes[row.name] = true
-			all++
-			if p.snap.vecs[p.snap.hash(i)] != nil {
-				read++
-			}
-		}
+	if from := memApart(r.own); len(from) > 0 {
+		return "mem and your other projects' are kept apart: memReads is \"none\" for sessions in " + strings.Join(slices.Sorted(maps.Values(from)), ", ")
 	}
-	var what []string
-	if len(r.notes) > 0 {
-		s := memPlural(len(notes), "note")
-		if (r.embed != nil || read > 0) && all > 0 {
-			s += " (" + strconv.Itoa(100*read/all) + "% read for meaning)"
-		}
-		what = append(what, s)
+	n := len(r.places(ctx))
+	if n == 0 {
+		return ""
 	}
-	if r.projects {
-		what = append(what, "the mem of "+memPlural(projects, "other project"))
-	}
-	s := "mem's search also reads, and never changes, " + strings.Join(what, " and ") + " (memReads)"
+	s := "mem's search also reads, and never changes, the mem of " + memPlural(n, "other project") + " (memReads)"
 	if r.kept {
 		s += ", by their words alone: memEmbeddingsUrl is not on this machine, or not from your own settings"
 	}

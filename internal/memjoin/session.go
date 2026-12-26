@@ -223,6 +223,7 @@ func (j *join) ready(a *agent.Agent) {
 	j.agent = a
 	j.mu.Unlock()
 	if j.main {
+		j.vms.MemStart(j.project, j.s.Dirs.Cwd, apart(j.s.Config), j.lasting())
 		j.memNotice()
 		j.armGoalFlag()
 		j.show()

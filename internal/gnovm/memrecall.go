@@ -33,6 +33,18 @@ const (
 	memRecallMax = 1000
 )
 
+// MemStart is told that a session of project starts in folder from, a resumed
+// one too, and whether it keeps the project's mem and the others' apart. That
+// is noted beside the mem, for their searches and its own (memreach.go), and
+// taken back only by a session whose word is lasting: its settings', and not
+// its command line's.
+func (l *Lazy) MemStart(project, from string, apart, lasting bool) {
+	root := memRoot(l.opts.Dir, project)
+	dir := keyedMemDir(l.opts.Dir, root)
+	keepMemPlace(dir, root)
+	keepMemApart(dir, realDir(from), apart, lasting)
+}
+
 // MemBlock is what session is told of project's mem as it starts, and
 // again after each summary: the <mem> block (MemBlock), and, when wide, that
 // mem's search reads elsewhere too (memReach). What it names is not recalled
@@ -41,22 +53,25 @@ func (l *Lazy) MemBlock(project, session string, wide bool) string {
 	block := MemBlock(l.opts.Dir, project)
 	l.show(session, memNamesIn(block))
 	fillMemVectors(memDir(l.opts.Dir, project), newMemEmbedder(l.opts.Embeddings))
-	keepMemPlace(l.opts.Dir, project)
 	if far := l.reach(project, wide); far != nil {
 		far.warmSoon()
 		block = strings.TrimSuffix(cmp.Or(block, "<mem>\n</mem>"), "</mem>") +
-			"`mem.Find(\"words\")` also searches, and never changes, " + far.what() + ".\n</mem>"
+			"`mem.Find(\"words\")` also searches, and never changes, the mem of other projects here.\n</mem>"
 	}
 	return block
 }
 
 // reach is what the search of project's mem reads besides it, for a session
-// that may be shown that (wide); nil for nothing.
+// that may be shown that (wide); nil when that is nothing, or there is no
+// other project.
 func (l *Lazy) reach(project string, wide bool) *memReach {
 	if !wide {
 		return nil
 	}
-	return newMemReach(l.opts.Options, project)
+	if r := newMemReach(l.opts.Options, memDir(l.opts.Dir, project)); len(r.others()) > 0 {
+		return r
+	}
+	return nil
 }
 
 // MemChanged is the <mem> block for session, resumed, when mem changed
@@ -96,8 +111,8 @@ func (l *Lazy) MemRecall(ctx context.Context, project, session, prompt string, w
 	}
 	ctx, cancel := context.WithTimeout(ctx, memEmbedWait)
 	defer cancel()
-	// What is elsewhere is read while the server works on the prompt: a
-	// folder that is slow to answer takes nothing from the project's own.
+	// What is elsewhere is read while the server works on the prompt: a disk
+	// that is slow to answer takes nothing from the project's own.
 	reach := l.reach(project, wide)
 	var places []farPlace
 	var reading sync.WaitGroup
@@ -145,7 +160,7 @@ func (l *Lazy) MemRecall(ctx context.Context, project, session, prompt string, w
 	var rows []farRow
 	for size := 0; len(names) < memRecalls && len(near)+len(others) > 0; {
 		if len(others) == 0 || len(near) > 0 && near[0].score >= others[0].score-memFarMargin {
-			line := memRecallLine(near[0].memRow)
+			line := memRecallLine(near[0].memRow, false)
 			if size += len(line); size > memRecallMax {
 				break
 			}
@@ -157,7 +172,7 @@ func (l *Lazy) MemRecall(ctx context.Context, project, session, prompt string, w
 		}
 		// One that does not fit, behind a long path, leaves its room to the
 		// next.
-		if line := others[0].line(); size+len(line) <= memRecallMax {
+		if line := others[0].line(false); size+len(line) <= memRecallMax {
 			size += len(line)
 			rows, names = append(rows, others[0]), append(names, others[0].key())
 		}
@@ -168,17 +183,21 @@ func (l *Lazy) MemRecall(ctx context.Context, project, session, prompt string, w
 		own = "<mem>\nFrom your memory (mem), what may bear on what the user just wrote, found by meaning; `mem.Show(\"name\")` shows one in full:\n" + b.String() + "</mem>"
 	}
 	if len(rows) > 0 {
-		far = "<mem>\n" + farBlock(rows) + "</mem>"
+		far = "<mem>\n" + farBlock(rows, false) + "</mem>"
 	}
 	return own, far
 }
 
 // memRecallLine is how recall shows a row: a fact or a rule with its text;
 // an item marked as mem marks it, with its title and, once closed, its
-// result.
-func memRecallLine(r memRow) string {
+// result. With long, up to memFarShown bytes of each are shown.
+func memRecallLine(r memRow, long bool) string {
+	text, title, result := 200, 80, 160
+	if long {
+		text, title, result = memFarShown, memFarShown, memFarShown
+	}
 	if r.kind == "fact" || r.kind == "rule" {
-		return "- " + r.kind + " `" + r.name + "` = " + memEscape(memLine(r.title, 200)) + "\n"
+		return "- " + r.kind + " `" + r.name + "` = " + memEscape(memLine(r.title, text)) + "\n"
 	}
 	mark := "[-]"
 	switch r.status {
@@ -187,9 +206,9 @@ func memRecallLine(r memRow) string {
 	case "done":
 		mark = "[x]"
 	}
-	line := "- " + mark + " " + memRef(r.name, r.title)
+	line := "- " + mark + " " + memRefCut(r.name, r.title, title)
 	if r.result != "" {
-		line += " → " + memEscape(memLine(r.result, 160))
+		line += " → " + memEscape(memLine(r.result, result))
 	}
 	return line + "\n"
 }

@@ -169,7 +169,7 @@ func (t *lspTool) Run(ctx context.Context, call core.ToolCall, env *core.ToolEnv
 		}
 		pos = lsp.FromRunes(in.Line, in.Character, lines[in.Line-1])
 	}
-	f := lspFormat{l: t.s.l, files: map[string][]string{}}
+	f := lspFormat{l: t.s.l, agentID: agentOf(env), files: map[string][]string{}}
 	var out string
 	switch in.Operation {
 	case "goToDefinition", "findReferences", "goToImplementation":
@@ -189,7 +189,7 @@ func (t *lspTool) Run(ctx context.Context, call core.ToolCall, env *core.ToolEnv
 		out = strings.TrimSpace(h)
 		if out == "" {
 			out = "The server has nothing to say of that place: put line and character on a symbol's name."
-		} else if where := t.s.deniedDefinition(ctx, c, in.FilePath, pos); where != "" {
+		} else if where := t.s.deniedDefinition(ctx, c, f.agentID, in.FilePath, pos); where != "" {
 			// A hover describes what is defined elsewhere, a constant's
 			// value among it: one defined in a file the model may not
 			// read is not shown (the second review).
@@ -225,21 +225,22 @@ func (t *lspTool) Run(ctx context.Context, call core.ToolCall, env *core.ToolEnv
 	return core.TextResult(out), nil
 }
 
-// lspFormat words answers, each place as path:line:character (1-based)
-// with the text of its line: a line of a file the Read deny rules or the
-// read block keep from the model is left out, whatever file the server
-// names (lineFor).
+// lspFormat words answers for an agent (agentID, "" for the session's own),
+// each place as path:line:character (1-based) with the text of its line: a
+// line of a file the Read deny rules or the read block keep from the model is
+// left out, whatever file the server names (lineFor).
 type lspFormat struct {
-	l     *live
-	files map[string][]string
-	shown int
+	l       *live
+	agentID string
+	files   map[string][]string
+	shown   int
 }
 
 // denied reports whether the file at the URI is one the Read deny rules
 // or the read block keep from the model.
 func (f *lspFormat) denied(uri string) bool {
 	path := lsp.URIPath(uri)
-	return path != "" && f.l.engine != nil && f.l.engine.ReadDenied(path)
+	return path != "" && f.l.engine != nil && f.l.engine.ReadDenied(f.agentID, path)
 }
 
 // place is a location as the model is shown it.
@@ -250,7 +251,7 @@ func (f *lspFormat) place(loc lsp.Location) string {
 	}
 	lines, ok := f.files[path]
 	if !ok {
-		lines = f.l.lspLines(path)
+		lines = f.l.lspLines(f.agentID, path)
 		f.files[path] = lines
 	}
 	lineText := ""
@@ -350,10 +351,10 @@ func clipText(s string, n int) string {
 }
 
 // deniedDefinition is the path, as the model is shown it, of a file the
-// Read deny rules or the read block keep from the model in which what is
+// Read deny rules or the read block keep from the agent in which what is
 // at pos in path is defined, or "" when there is none (or the server
 // cannot say).
-func (s *lspServers) deniedDefinition(ctx context.Context, c *lsp.Client, path string, pos lsp.Position) string {
+func (s *lspServers) deniedDefinition(ctx context.Context, c *lsp.Client, agentID, path string, pos lsp.Position) string {
 	if s.l.engine == nil {
 		return ""
 	}
@@ -362,7 +363,7 @@ func (s *lspServers) deniedDefinition(ctx context.Context, c *lsp.Client, path s
 		return ""
 	}
 	for _, loc := range locs {
-		if p := lsp.URIPath(loc.URI); p != "" && s.l.engine.ReadDenied(p) {
+		if p := lsp.URIPath(loc.URI); p != "" && s.l.engine.ReadDenied(agentID, p) {
 			return s.l.shownPath(p)
 		}
 	}

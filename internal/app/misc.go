@@ -31,6 +31,9 @@ func (l *live) crashDir() string {
 	return l.store.ProjectDir(l.cfg.Paths.Cwd)
 }
 
+// projectsDir is the folder that holds every project's folder of sessions.
+func (l *live) projectsDir() string { return filepath.Dir(l.store.ProjectDir("/")) }
+
 // fileLog is the project's log: one line for each thing worth finding
 // later. With --debug it holds more, and with a filter only the kinds the
 // filter names. A nil fileLog writes nothing.

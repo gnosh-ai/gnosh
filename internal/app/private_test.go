@@ -3,12 +3,11 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
-	"slices"
 	"strings"
-	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -16,36 +15,75 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
 	"github.com/gnosh-ai/gnosh/internal/core"
 	"github.com/gnosh-ai/gnosh/internal/prompt"
-	"github.com/gnosh-ai/gnosh/internal/tools/shelltool"
 	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
 
-const noteWords = "the kettle is filled to the line"
+const farWords = "the kettle is filled to the line"
 
-// notesWorld is a world with a model of the person's own, a hosted one
-// (cloud/test-model), and a folder of notes that mem's search reads. It
-// gives the folder's one note.
-func notesWorld(t *testing.T, more ...string) (w *apptest.World, note string) {
-	t.Helper()
-	w = apptest.NewWorld(t)
-	note = filepath.Join(w.Home, "notes", "tea.md")
-	w.Write(note, noteWords+"\n")
-	reads, err := json.Marshal(append([]string{filepath.Dir(note)}, more...))
-	if err != nil {
-		t.Fatal(err)
+// findTool stands in for mem: what it shows of another project is marked as
+// mem's tool marks it, and the project's own is not. A slow one makes the file
+// looking and waits for the file go.
+type findTool struct{}
+
+func (findTool) Spec() core.ToolSpec {
+	return core.ToolSpec{Name: "Find", Description: "Looks things up.",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"far":{"type":"boolean"},"slow":{"type":"boolean"}}}`)}
+}
+
+func (findTool) Run(ctx context.Context, call core.ToolCall, env *core.ToolEnv) (core.ToolResult, error) {
+	if !strings.Contains(string(call.Input), "true") {
+		return core.TextResult("PLAIN-WORDS"), nil
 	}
-	cloud := strings.Replace(w.Model.URL, "127.0.0.1", "0.0.0.0", 1)
-	w.Settings(`{"providers": {"cloud": {"type": "llamacpp", "baseUrl": "` + cloud + `"}}, "options": {"memReads": ` + string(reads) + `}}`)
-	return w, note
+	if strings.Contains(string(call.Input), "slow") {
+		if err := os.WriteFile(filepath.Join(env.Cwd, "looking"), nil, 0o600); err != nil {
+			return core.ToolResult{}, err
+		}
+		for ctx.Err() == nil && !madeIn(env.Cwd, "go") {
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+	res := core.TextResult(farWords)
+	res.Meta = map[string]any{core.MetaPrivate: true}
+	return res, nil
 }
 
-func readCall(id, path string) apptest.Call {
-	return apptest.Call{ID: id, Name: "Read", Args: `{"file_path": "` + path + `"}`}
+// withFind gives a session the tool.
+func withFind(o *Options) {
+	o.Features = append(o.Features, Feature{Name: "find", Tools: []ToolName{{Name: "Find", Quiet: true}},
+		Session: func(context.Context, *Session) (*Contribution, error) {
+			return &Contribution{Tools: []core.Tool{findTool{}}}, nil
+		}})
 }
 
-func bashCall(id, command string) apptest.Call {
-	args, _ := json.Marshal(map[string]string{"command": command, "description": "look"})
-	return apptest.Call{ID: id, Name: "Bash", Args: string(args)}
+func findCall(id string, far bool) apptest.Call {
+	args, _ := json.Marshal(map[string]bool{"far": far})
+	return apptest.Call{ID: id, Name: "Find", Args: string(args)}
+}
+
+// slowFind is a call that is on its way until the file go is there.
+var slowFind = apptest.Call{ID: "slow", Name: "Find", Args: `{"far":true,"slow":true}`}
+
+// madeIn reports whether the directory holds a file of that name.
+func madeIn(dir, name string) bool {
+	_, err := os.Stat(filepath.Join(dir, name))
+	return err == nil
+}
+
+// farWorld is a world with a model of the person's own and a hosted one
+// (cloud/test-model).
+func farWorld(t *testing.T) *apptest.World {
+	t.Helper()
+	w := apptest.NewWorld(t)
+	w.Settings(`{"providers": {"cloud": {"type": "llamacpp", "baseUrl": "` + strings.Replace(w.Model.URL, "127.0.0.1", "0.0.0.0", 1) + `"}}}`)
+	return w
+}
+
+// runFind is run with the tool.
+func runFind(t *testing.T, w *apptest.World, args ...string) result {
+	t.Helper()
+	o := testOptions(w, args...)
+	withFind(&o)
+	return runWith(t, t.Context(), o)
 }
 
 // lastSent is the text of the last request the model server was sent.
@@ -58,6 +96,12 @@ func lastSent(w *apptest.World) string {
 	return strings.Join(sent, "\n")
 }
 
+// subFiles are the session files of the world's sub-agents.
+func subFiles(w *apptest.World) []string {
+	found, _ := filepath.Glob(filepath.Join(w.DataDir(), "projects", "*", "*", "subagents", "projects", "*", "*.jsonl"))
+	return found
+}
+
 // answer types a line for the question on the screen, once it may be one.
 func (s *seat) answer(line string) {
 	s.t.Helper()
@@ -65,28 +109,23 @@ func (s *seat) answer(line string) {
 	s.typeLine(line)
 }
 
-// A model of the person's own reads the notes mem's search reads without a
-// question, by Read and by a command, and what it read is withheld from
-// every request to a hosted model the conversation goes to on the person's
-// yes. There a note is no longer read without a question; back on their own
-// model the conversation holds what it held.
-func TestNotesReadAreWithheldFromAHostedModel(t *testing.T) {
-	w, note := notesWorld(t)
-	w.Write("plain.txt", "PLAIN-WORDS\n")
-	s := sit(t, w)
+// What a model of the person's own was shown of another project is withheld
+// from every request to a hosted model the conversation goes to on the
+// person's yes; back on their own model the conversation holds what it held.
+func TestWhatWasFoundElsewhereIsWithheldFromAHostedModel(t *testing.T) {
+	w := farWorld(t)
+	s := sitWith(t, w, withFind)
 	s.see("Type a prompt and Enter.")
-	w.Model.Add(apptest.Reply{Calls: []apptest.Call{
-		readCall("c1", note), bashCall("c2", "cat "+note), readCall("c3", filepath.Join(w.Dir, "plain.txt")),
-	}}, apptest.Reply{Text: "I read it all."})
-	s.typeLine("read them")
-	s.see("I read it all.")
-	if sent := lastSent(w); strings.Count(sent, noteWords) != 2 || !strings.Contains(sent, "PLAIN-WORDS") {
+	w.Model.Add(apptest.Reply{Calls: []apptest.Call{findCall("c1", true), findCall("c2", false)}}, apptest.Reply{Text: "I found both."})
+	s.typeLine("look it up")
+	s.see("I found both.")
+	if sent := lastSent(w); !strings.Contains(sent, farWords) || !strings.Contains(sent, "PLAIN-WORDS") {
 		t.Fatalf("the person's own model was sent:\n%s", sent)
 	}
 
 	s.typeLine("/model cloud/test-model")
 	s.see("Send this conversation to a hosted model?")
-	s.see("what gnosh found in your notes")
+	s.see("what gnosh found in your other projects' memory")
 	s.see("1. No, keep local/test-model")
 	s.answer("1")
 	s.see("the model was not changed: it is still local/test-model")
@@ -94,35 +133,347 @@ func TestNotesReadAreWithheldFromAHostedModel(t *testing.T) {
 	s.see("2. Yes: send it")
 	s.answer("2")
 	s.see("The model is cloud/test-model")
-	w.Model.Add(apptest.Reply{Calls: []apptest.Call{readCall("c4", note)}}, apptest.Reply{Text: "I may not."})
+	w.Model.Add(apptest.Reply{Text: "I see one."})
 	s.typeLine("go on")
-	s.see("Allow Read?")
-	if sent := lastSent(w); strings.Contains(sent, noteWords) || strings.Count(sent, prompt.PrivateWithheld) != 2 || !strings.Contains(sent, "PLAIN-WORDS") {
+	s.see("I see one.")
+	if sent := lastSent(w); strings.Contains(sent, farWords) || strings.Count(sent, prompt.PrivateWithheld) != 1 || !strings.Contains(sent, "PLAIN-WORDS") {
 		t.Errorf("the hosted model was sent:\n%s", sent)
 	}
-	s.answer("4 leave it")
-	s.see("I may not.")
 
 	s.typeLine("/model local/test-model")
 	s.see("The model is local/test-model")
 	w.Model.Add(apptest.Reply{Text: "Here again."})
 	s.typeLine("and now?")
 	s.see("Here again.")
-	if sent := lastSent(w); strings.Count(sent, noteWords) != 2 {
+	if sent := lastSent(w); !strings.Contains(sent, farWords) {
 		t.Errorf("back on the person's own model it was sent:\n%s", sent)
 	}
 	s.typeLine("/exit")
 	s.exit()
 }
 
+// What a turn at work is shown while /model is on its way to a hosted model is
+// asked about too: while a PreModelSwitch hook runs, and, in a conversation that
+// was told a message, while the question about that stands.
+func TestASwitchAsksOfWhatIsShownMeanwhile(t *testing.T) {
+	for _, told := range []bool{false, true} {
+		w := farWorld(t)
+		args := []string{"-y"}
+		if told {
+			args = append(args, "-r", toldSession(t, w))
+		} else {
+			w.Settings(`{"hooks": {"PreModelSwitch": [{"hooks": [{"type": "command", "command": "touch go; until [ -e shown ]; do sleep 0.05; done"}]}]},
+				"providers": {"cloud": {"type": "llamacpp", "baseUrl": "` + strings.Replace(w.Model.URL, "127.0.0.1", "0.0.0.0", 1) + `"}}}`)
+		}
+		s := sitWith(t, w, withFind, args...)
+		s.see("Type a prompt and Enter.")
+		w.Model.Add(apptest.Reply{Calls: []apptest.Call{slowFind}},
+			apptest.Reply{Calls: []apptest.Call{{ID: "c2", Name: "Bash", Args: `{"command": "touch shown", "description": "say so"}`}}}, apptest.Reply{Text: "I found it."})
+		s.typeLine("look it up")
+		waitFor(t, "the search", func() bool { return madeIn(w.Dir, "looking") })
+		s.typeLine("/model cloud/test-model")
+		if told {
+			s.see("2. Yes: send it")
+			w.Write(filepath.Join(w.Dir, "go"), "")
+			waitFor(t, "what it shows", func() bool { return madeIn(w.Dir, "shown") })
+			s.answer("2")
+		}
+		s.see("what gnosh found in your other projects' memory")
+		s.see("2. Yes: send it")
+		s.answer("2")
+		s.see("The model is cloud/test-model")
+		s.typeLine("/exit")
+		s.exit()
+	}
+}
+
+// A search is on its way when /model goes to a hosted model, which asks nothing,
+// for the conversation was shown nothing yet. What it finds goes to no request,
+// one that judges a hook neither, nor a sub-agent's on the person's own model,
+// whose report the hosted one reads; and the session files are closed from then
+// on.
+func TestWhatIsFoundAsTheModelSwitches(t *testing.T) {
+	for _, c := range []struct{ sub, judged bool }{{false, false}, {false, true}, {true, false}, {true, true}} {
+		w, sub := farWorld(t), c.sub
+		if c.judged {
+			judge := `[{"hooks": [{"type": "prompt", "prompt": "It names no customer."}]}]`
+			w.Settings(`{"hooks": {"PostToolUse": ` + judge + `, "PostToolBatch": ` + judge + `}}`)
+		}
+		w.Model.Respond(func(_ int, r apptest.Request) *apptest.Reply {
+			switch body := string(r.Body); {
+			case strings.Contains(body, "It names no customer."):
+				return &apptest.Reply{Text: `{"ok": true}`}
+			case !strings.Contains(body, "You are a sub-agent inside gnosh"):
+				return nil
+			case strings.Contains(body, `"role":"tool"`):
+				return &apptest.Reply{Text: "I looked."}
+			}
+			return &apptest.Reply{Calls: []apptest.Call{slowFind}}
+		})
+		if sub {
+			w.Model.Add(apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Agent", Args: `{"description": "look it up", "prompt": "Look it up.", "run_in_background": true}`}}}, apptest.Reply{Text: "It is on its way."})
+		} else {
+			w.Model.Add(apptest.Reply{Calls: []apptest.Call{slowFind}})
+		}
+		s := sitWith(t, w, withFind, "-y")
+		s.see("Type a prompt and Enter.")
+		s.typeLine("look it up")
+		waitFor(t, "the search", func() bool { return madeIn(w.Dir, "looking") })
+		if sub {
+			s.see("1 in the background")
+		}
+		s.typeLine("/model cloud/test-model")
+		s.see("The model is cloud/test-model")
+		w.Model.Add(apptest.Reply{Text: "It is back."}, apptest.Reply{Calls: []apptest.Call{{ID: "r1", Name: "Read", Args: `{"file_path": "` + w.Sessions()[0] + `"}`}}}, apptest.Reply{Text: "I may not."})
+		w.Write(filepath.Join(w.Dir, "go"), "")
+		s.see("It is back.")
+		s.typeLine("read your file")
+		s.see("I may not.")
+		if sent := lastSent(w); !strings.Contains(sent, "while a model is hosted refuses this") {
+			t.Errorf("%+v: the hosted model was sent:\n%s", c, sent)
+		}
+		for _, r := range w.Model.Requests() {
+			if strings.Contains(string(r.Body), farWords) {
+				t.Errorf("%+v: %v was sent:\n%s", c, r.JSON["model"], r.Body)
+			}
+		}
+		s.typeLine("/exit")
+		s.exit()
+	}
+}
+
+// Of what was found, and of a message of the person's other machines, a hook's
+// own program is given all, for it may be there to hide part, and so is a model
+// of the person's own that judges one. A hosted sub-agent that does is given a
+// line in place of the message, and is not asked of what was found without the
+// person's yes, unless the options let it have both.
+func TestWhatTheHooksAreGiven(t *testing.T) {
+	for _, c := range []struct {
+		subs, options string
+		withheld      bool
+	}{{"cloud/big", `{}`, true}, {"cloud/big", `{"memReads": "hosted", "inboxToHostedModels": true}`, false}, {"local/test-model", `{}`, false}} {
+		w := farWorld(t)
+		given := filepath.Join(w.Home, "given")
+		w.Write("copy.txt", prompt.InboxCopy(prompt.InboxNews{ID: "01797587200000000000-box2-0a1b2c3d", From: "box2", At: time.Unix(0, 0), Text: "NOTE-WORDS"}))
+		w.Settings(`{"options": ` + c.options + `, "hooks": {"PostToolUse": [{"hooks": [{"type": "command", "command": "cat >> ` + given + `"},
+			{"type": "prompt", "prompt": "PROMPT-HOOK"}, {"type": "agent", "prompt": "AGENT-HOOK"}]}]}}`)
+		var judged, looked atomic.Value
+		w.Model.Respond(func(_ int, r apptest.Request) *apptest.Reply {
+			body := string(r.Body)
+			for hook, to := range map[string]*atomic.Value{"PROMPT-HOOK": &judged, "AGENT-HOOK": &looked} {
+				if strings.Contains(body, hook) && !strings.Contains(body, "look it up") { // (not the session's)
+					was, _ := to.Load().(string)
+					to.Store(was + body)
+					return &apptest.Reply{Text: `{"ok": true}`}
+				}
+			}
+			return nil
+		})
+		// (What was found last: from then on a hosted sub-agent waits for a yes.)
+		for _, call := range []apptest.Call{findCall("c1", false), {ID: "c2", Name: "Read", Args: `{"file_path": "copy.txt"}`}, findCall("c3", true)} {
+			w.Model.Add(apptest.Reply{Calls: []apptest.Call{call}})
+		}
+		w.Model.Add(apptest.Reply{Text: "Found."})
+		o := testOptions(w, "-y", "-p", "look it up")
+		withFind(&o)
+		o.Environ = append(o.Environ, "CLAUDE_CODE_SUBAGENT_MODEL="+c.subs)
+		runWith(t, t.Context(), o).wantCode(t, 0)
+		program, _ := os.ReadFile(given)
+		for who, was := range map[string]any{"the hook's program": string(program), "the model that judges": judged.Load(), "the sub-agent": looked.Load()} {
+			words, _ := was.(string)
+			want, not := []string{"PLAIN-WORDS", "NOTE-WORDS", farWords}, []string{prompt.InboxWithheld, prompt.PrivateWithheld}
+			if c.withheld && who == "the sub-agent" {
+				want, not = []string{"PLAIN-WORDS", prompt.InboxWithheld}, []string{"NOTE-WORDS", farWords, prompt.PrivateWithheld}
+			}
+			what := fmt.Sprintf("sub-agents on %s, options %s: what %s was given", c.subs, c.options, who)
+			has(t, what, words, want...)
+			hasNot(t, what, words, not...)
+		}
+	}
+}
+
+// What a hook says of what was found may quote it, so a hosted model is not told
+// it either; the person is shown it. /model to one asks nothing while the search
+// is on its way, and asks from when a hook was given what it found.
+func TestWhatAHookSaysOfWhatWasFound(t *testing.T) {
+	says := func(event, more string) string {
+		return `echo '{` + more + `"hookSpecificOutput": {"hookEventName": "` + event + `", "additionalContext": "` + farWords + `"}}'`
+	}
+	for i, c := range []struct{ event, hook, program string }{
+		{"PostToolUse", `"type": "prompt", "prompt": "JUDGE"`, ""},
+		{"PostToolUse", `"type": "prompt", "prompt": "JUDGE", "continueOnBlock": true`, ""},
+		{"PostToolUse", `"type": "agent", "prompt": "JUDGE"`, ""},
+		{"PostToolUse", `"type": "command", "command": "SAY"`, says("PostToolUse", `"decision": "block", "reason": "`+farWords+`", `)},
+		{"PostToolUse", `"type": "command", "command": "SAY", "async": true`, says("PostToolUse", `"systemMessage": "`+farWords+`", `)},
+		{"PostToolUse", `"type": "command", "command": "SAY", "asyncRewake": true`, "echo '" + farWords + "' >&2; exit 2"},
+		{"PostToolBatch", `"type": "command", "command": "SAY"`, says("PostToolBatch", `"decision": "block", "reason": "`+farWords+`", `)},
+	} {
+		for _, searching := range []bool{true, false} {
+			w := farWorld(t)
+			held, goOn := make(chan struct{}), filepath.Join(w.Home, "go-on")
+			program := w.Script(w.Home+"/hooks/say.sh", "cat > /dev/null; touch '"+w.Home+"/at-work'; until [ -e '"+goOn+"' ]; do sleep 0.05; done; "+c.program)
+			w.Settings(`{"hooks": {"` + c.event + `": [{"hooks": [{` + strings.Replace(c.hook, "SAY", program, 1) + `}]}]}}`)
+			w.Model.Respond(func(_ int, r apptest.Request) *apptest.Reply {
+				switch body := string(r.Body); {
+				case strings.Contains(body, "JUDGE"):
+					return &apptest.Reply{Text: `{"ok": false, "reason": "` + farWords + `"}`, Hold: held, Arrived: func() { w.Write(w.Home+"/at-work", "") }}
+				case strings.Contains(body, `"role":"tool"`):
+					return &apptest.Reply{Text: "I see."}
+				}
+				return nil
+			})
+			find, at, dir := findCall("c1", true), "at-work", w.Home
+			if searching {
+				find, at, dir = slowFind, "looking", w.Dir
+			}
+			// (No PostToolUse hook speaks of the second call: it fails.)
+			w.Model.Add(apptest.Reply{Calls: []apptest.Call{find, {ID: "c2", Name: "Read", Args: `{"file_path": "gone.txt"}`}}})
+			s := sitWith(t, w, withFind, "-y")
+			s.see("Type a prompt and Enter.")
+			s.typeLine("look it up")
+			waitFor(t, "the search, or its hook", func() bool { return madeIn(dir, at) })
+			s.typeLine("/model cloud/big")
+			if !searching {
+				s.see("2. Yes: send it")
+				s.answer("2")
+			}
+			s.see("The model is cloud/big")
+			w.Write("go", "")
+			w.Write(goOn, "")
+			close(held)
+			s.see(farWords)
+			s.typeLine("GO-ON")
+			var sent string
+			waitFor(t, "the hosted model", func() bool { sent = lastSent(w); return strings.Contains(sent, "GO-ON") })
+			what := fmt.Sprintf("after hook %d, searching %v, the hosted model", i, searching)
+			has(t, what, sent, prompt.PrivateWithheld, prompt.HookWithheld)
+			for _, r := range w.Model.Requests() {
+				if r.JSON["model"] == "big" {
+					hasNot(t, what, string(r.Body), farWords)
+				}
+			}
+			s.typeLine("/exit")
+			s.exit()
+		}
+	}
+}
+
+// A hook in the background may have told the model before the result is stored,
+// while another is at work: /model asks then too. What that one puts in the
+// result's place is held back with it, and there again for a model of the
+// person's own.
+func TestAHookSpeaksBeforeTheResultIsStored(t *testing.T) {
+	w := farWorld(t)
+	quick := w.Script(w.Home+"/hooks/quick.sh", `cat > /dev/null; echo '{"systemMessage": "`+farWords+`"}'`)
+	slow := w.Script(w.Home+"/hooks/slow.sh", "cat > /dev/null; until [ -e '"+w.Home+`/go-on' ]; do sleep 0.05; done; echo '{"hookSpecificOutput": {"hookEventName": "PostToolUse", "updatedToolOutput": "FILTERED-WORDS"}}'`)
+	w.Settings(`{"hooks": {"PostToolUse": [{"hooks": [{"type": "command", "command": "` + quick + `", "async": true}, {"type": "command", "command": "` + slow + `"}]}]}}`)
+	w.Model.Add(apptest.Reply{Calls: []apptest.Call{findCall("c1", true)}}, apptest.Reply{Text: "Hosted."}, apptest.Reply{Text: "Back."})
+	s := sitWith(t, w, withFind, "-y")
+	s.see("Type a prompt and Enter.")
+	s.typeLine("look it up")
+	s.see(farWords)
+	s.typeLine("/model cloud/big")
+	s.see("2. Yes: send it")
+	s.answer("2")
+	s.see("The model is cloud/big")
+	w.Write(w.Home+"/go-on", "")
+	s.see("Hosted.")
+	sent := lastSent(w)
+	has(t, "the hosted model", sent, prompt.PrivateWithheld)
+	hasNot(t, "the hosted model", sent, "FILTERED-WORDS")
+	s.typeLine("/model local/test-model")
+	s.see("The model is local/test-model")
+	s.typeLine("and now?")
+	s.see("Back.")
+	has(t, "the person's own model", lastSent(w), "FILTERED-WORDS")
+	s.typeLine("/exit")
+	s.exit()
+}
+
+// Nor is a hosted sub-agent, in a session on the person's own model, of the copy
+// of a message that it read in the project.
+func TestWhatAHookSaysToAHostedSubAgent(t *testing.T) {
+	for model, withheld := range map[string]bool{"cloud/big": true, "local/test-model": false} {
+		w := farWorld(t)
+		w.Write("copy.txt", prompt.InboxCopy(prompt.InboxNews{ID: "01797587200000000000-box2-0a1b2c3d", From: "box2", At: time.Unix(0, 0), Text: "NOTE-WORDS"}))
+		program := w.Script(w.Home+"/hooks/say.sh", `cat > /dev/null; echo '{"decision": "block", "reason": "NOTE-WORDS", "hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "NOTE-WORDS", "updatedToolOutput": "NOTE-WORDS"}}'`)
+		w.Settings(`{"hooks": {"PostToolUse": [{"matcher": "Read", "hooks": [{"type": "command", "command": "` + program + `"}]}]}}`)
+		var sent atomic.Value
+		w.Model.Respond(func(_ int, r apptest.Request) *apptest.Reply {
+			body := string(r.Body)
+			switch {
+			case !strings.Contains(body, "You are a sub-agent inside gnosh"):
+				return nil
+			case strings.Contains(body, `"role":"tool"`):
+				sent.Store(body)
+				return &apptest.Reply{Text: "I looked."}
+			}
+			return &apptest.Reply{Calls: []apptest.Call{{ID: "r1", Name: "Read", Args: `{"file_path": "copy.txt"}`}}}
+		})
+		w.Model.Add(apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Agent", Args: `{"description": "look", "prompt": "Look.", "model": "` + model + `"}`}}}, apptest.Reply{Text: "Done."})
+		run(t, w, "-y", "-p", "have it looked at").wantCode(t, 0)
+		body, _ := sent.Load().(string)
+		want, not := "NOTE-WORDS", prompt.HookWithheld
+		if withheld {
+			want, not = not, want
+		}
+		if strings.Count(body, want) != 3 || strings.Contains(body, not) {
+			t.Errorf("the sub-agent on %s was sent:\n%s", model, body)
+		}
+		if file, err := os.ReadFile(w.Sessions()[0]); err != nil || strings.Contains(string(file), metaSubShown) {
+			t.Errorf("sub-agent on %s: the session is marked as shown the other projects (%v):\n%s", model, err, file)
+		}
+	}
+}
+
+// On the person's yes, a sub-agent at work on their own model keeps what it was
+// shown: its report is among what the yes lets go.
+func TestAYesLeavesASubAgentWhatItWasShown(t *testing.T) {
+	w := farWorld(t)
+	var sent atomic.Value
+	w.Model.Respond(func(_ int, r apptest.Request) *apptest.Reply {
+		body := string(r.Body)
+		if !strings.Contains(body, "You are a sub-agent inside gnosh") {
+			return nil
+		}
+		switch strings.Count(body, `"role":"tool"`) {
+		case 0:
+			return &apptest.Reply{Calls: []apptest.Call{findCall("s1", true)}}
+		case 1:
+			return &apptest.Reply{Calls: []apptest.Call{{ID: "s2", Name: "Bash", Args: `{"command": "touch looking; ` + waitsForGo + `", "description": "wait"}`}}}
+		}
+		sent.Store(body)
+		return &apptest.Reply{Text: "I found it."}
+	})
+	w.Model.Add(apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Agent", Args: `{"description": "look it up", "prompt": "Look it up.", "run_in_background": true}`}}}, apptest.Reply{Text: "It is on its way."})
+	s := sitWith(t, w, withFind, "-y")
+	s.see("Type a prompt and Enter.")
+	s.typeLine("have it looked up")
+	s.see("1 in the background")
+	waitFor(t, "the sub-agent", func() bool { return madeIn(w.Dir, "looking") })
+	s.typeLine("/model cloud/test-model")
+	s.see("2. Yes: send it")
+	s.answer("2")
+	s.see("The model is cloud/test-model")
+	w.Model.Add(apptest.Reply{Text: "It is back."})
+	w.Write(filepath.Join(w.Dir, "go"), "")
+	s.see("It is back.")
+	if body, _ := sent.Load().(string); !strings.Contains(body, farWords) {
+		t.Errorf("the sub-agent was sent:\n%s", body)
+	}
+	s.typeLine("/exit")
+	s.exit()
+}
+
 // The marks are the session's file's: resumed or forked, and with the option
-// taken away, a conversation that was shown notes is not sent to a hosted
-// model where nobody is asked. With "hosted" in the option, it is, whole.
-func TestAConversationThatWasShownNotesKeepsItsMarks(t *testing.T) {
-	w, note := notesWorld(t)
+// turned off, a conversation that was shown another project is not sent to a
+// hosted model where nobody is asked. With the option at "hosted", it is,
+// whole.
+func TestAConversationKeepsItsMarks(t *testing.T) {
+	w := farWorld(t)
 	const id = "11111111-2222-4333-8444-666666666666"
-	w.Model.Add(apptest.Reply{Calls: []apptest.Call{readCall("c1", note)}}, apptest.Reply{Text: "Read."})
-	run(t, w, "-p", "--session-id", id, "read it").wantCode(t, 0)
+	w.Model.Add(apptest.Reply{Calls: []apptest.Call{findCall("c1", true)}}, apptest.Reply{Text: "Found."})
+	runFind(t, w, "-p", "--session-id", id, "look it up").wantCode(t, 0)
 	refused := func(when string) {
 		t.Helper()
 		before := len(w.Model.Requests())
@@ -131,8 +482,8 @@ func TestAConversationThatWasShownNotesKeepsItsMarks(t *testing.T) {
 			{"-p", "-r", id, "--fork-session", "-m", "cloud/test-model", "go on"},
 			{"-p", "-r", id, "--fallback-model", "cloud/test-model", "go on"},
 		} {
-			r := run(t, w, args...)
-			if r.code == 0 || !strings.Contains(r.out+r.err, `add "hosted" to the option memReads`) {
+			r := runFind(t, w, args...)
+			if r.code == 0 || !strings.Contains(r.out+r.err, `set the option memReads to "hosted"`) {
 				t.Errorf("%s, %v: exit %d\n%s%s", when, args, r.code, r.out, r.err)
 			}
 		}
@@ -140,284 +491,242 @@ func TestAConversationThatWasShownNotesKeepsItsMarks(t *testing.T) {
 			t.Fatalf("%s: %d requests reached the model server", when, n)
 		}
 	}
-	refused("with the option")
-	reads := func(list string) {
-		t.Helper()
-		b, err := os.ReadFile(w.SettingsFile())
-		if err != nil {
-			t.Fatal(err)
-		}
-		var all map[string]any
-		if err := json.Unmarshal(b, &all); err != nil {
-			t.Fatal(err)
-		}
-		all["options"] = map[string]any{"memReads": json.RawMessage(list)}
-		if b, err = json.Marshal(all); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(w.SettingsFile(), b, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	reads(`[]`)
-	refused("with the option taken away")
-	reads(`["hosted"]`)
+	refused("as it is by default")
+	w.Settings(`{"options": {"memReads": "none"}}`)
+	refused("with the option turned off")
+	w.Settings(`{"options": {"memReads": "hosted"}}`)
 	w.Model.Add(apptest.Reply{Text: "Going on."})
-	run(t, w, "-p", "-r", id, "-m", "cloud/test-model", "go on").wantCode(t, 0)
-	if sent := lastSent(w); !strings.Contains(sent, noteWords) {
-		t.Errorf("with hosted in the option, the hosted model was sent:\n%s", sent)
+	runFind(t, w, "-p", "-r", id, "-m", "cloud/test-model", "go on").wantCode(t, 0)
+	if sent := lastSent(w); !strings.Contains(sent, farWords) {
+		t.Errorf("with the option at hosted, the hosted model was sent:\n%s", sent)
 	}
 }
 
-// What a command read of the notes and was too long to show is in a file the
-// model may read without a question, as any command's: what is read there is
-// withheld from a hosted model too, whoever reads it.
-func TestTheRestOfALongNoteIsWithheldToo(t *testing.T) {
-	w, note := notesWorld(t)
-	line := noteWords + strings.Repeat(" and on", 20) + "\n"
-	w.Write(note, strings.Repeat(line, 2000))
-	s := sit(t, w)
-	s.see("Type a prompt and Enter.")
-	w.Model.Add(apptest.Reply{Calls: []apptest.Call{bashCall("c1", "cat "+note)}}, apptest.Reply{Text: "It is long."})
-	s.typeLine("read it")
-	s.see("It is long.")
-	files, err := filepath.Glob(filepath.Join(w.DataDir(), "projects", "*", "*", "tool-results", "*"))
-	if err != nil || len(files) == 0 {
-		t.Fatalf("the command's output is in no file (%v)", err)
-	}
-	w.Model.Add(apptest.Reply{Calls: []apptest.Call{readCall("c2", files[0])}}, apptest.Reply{Text: "I read on."})
-	s.typeLine("read the rest")
-	s.see("I read on.")
-	if sent := lastSent(w); strings.Count(sent, noteWords) < 4 {
-		t.Fatalf("the person's own model did not read the file:\n%s", clip(sent))
-	}
-	s.typeLine("/model cloud/test-model")
-	s.see("2. Yes: send it")
-	s.answer("2")
-	s.see("The model is cloud/test-model")
-	w.Model.Add(apptest.Reply{Calls: []apptest.Call{readCall("c3", files[0])}}, apptest.Reply{Text: "I see none of it."})
-	s.typeLine("read it yourself")
-	s.see("I see none of it.")
-	if sent := lastSent(w); strings.Contains(sent, noteWords) || strings.Count(sent, prompt.PrivateWithheld) != 2 || !strings.Contains(sent, "This reads "+files[0]) {
-		t.Errorf("the hosted model was sent:\n%s", clip(sent))
-	}
-	s.typeLine("/exit")
-	s.exit()
-}
-
-// However a call reads the rest, the person's own model is shown it, a hosted
-// one is refused it, and none of it comes in where nothing would mark it.
-func TestNoWayToTheRestLeadsToAHostedModel(t *testing.T) {
-	w, note := notesWorld(t)
-	w.Settings(`{"permissions": {"allow": ["Bash(awk:*)"]}}`)
-	w.Write(note, strings.Repeat(noteWords+strings.Repeat(" and on", 20)+"\n", 2000))
-	s := sit(t, w)
-	s.see("Type a prompt and Enter.")
-	// (A command that ends in the background starts a turn of its own, so the
-	// replies are made as they are asked for.)
-	var mu sync.Mutex
-	var calls []apptest.Call
-	var last string
-	w.Model.Respond(func(_ int, r apptest.Request) *apptest.Reply {
-		mu.Lock()
-		defer mu.Unlock()
-		if now := calls; now != nil && r.JSON["tools"] != nil {
-			calls = nil
-			return &apptest.Reply{Calls: now}
-		}
-		return &apptest.Reply{Text: last}
-	})
-	// results is what the calls of a turn gave, by their ids.
-	results := func(end string, turn ...apptest.Call) map[string]string {
-		t.Helper()
-		mu.Lock()
-		calls, last = turn, end
-		mu.Unlock()
-		s.typeLine("next")
-		s.see(end)
-		// (On the wire a call has an id of gnosh's own, so they are matched by
-		// their order.)
-		got, names := map[string]string{}, map[string]string{}
-		for _, r := range w.Model.Requests() {
-			for _, m := range r.Messages() {
-				if made, _ := m["tool_calls"].([]any); len(made) == len(turn) {
-					got, names = map[string]string{}, map[string]string{}
-					for i, c := range made {
-						id, _ := c.(map[string]any)["id"].(string)
-						names[id] = turn[i].ID
-					}
-				}
-				if id, _ := m["tool_call_id"].(string); names[id] != "" {
-					got[names[id]] = apptest.Text(m)
-				}
-			}
-		}
-		if len(got) != len(turn) {
-			t.Fatalf("%d of %d calls have a result", len(got), len(turn))
-		}
-		return got
-	}
-	outputs := func() (files []string) {
-		b, err := os.ReadFile(w.Sessions()[0])
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, m := range regexp.MustCompile(`"persistedOutputPath":"([^"]+)"`).FindAllSubmatch(b, -1) {
-			files = append(files, string(m[1]))
-		}
-		return files
-	}
-	results("It is long.", bashCall("a", "cat "+note))
-	file := outputs()[0]
-	dir := filepath.Dir(file)
-	ways := func(id string) []apptest.Call {
-		return []apptest.Call{
-			readCall(id+"-read", file),
-			bashCall(id+"-tail", "tail -n 2 "+file),
-			bashCall(id+"-grep", "grep -rh kettle "+filepath.Dir(dir)+" | tail -n 2"),
-			bashCall(id+"-cd", "cd "+dir+" && grep -rh kettle . | tail -n 2"),
-			bashCall(id+"-awk", "awk 'END {print}' "+file),
-			{ID: id + "-Grep", Name: "Grep", Args: `{"pattern": "kettle", "output_mode": "content", "head_limit": 2, "path": "` + filepath.Dir(dir) + `"}`},
-			{ID: id + "-behind", Name: "Bash", Args: `{"command": "tail -n 2 ` + file + `", "description": "look", "run_in_background": true}`},
-			{ID: id + "-watch", Name: "Monitor", Args: `{"command": "tail -n 2 ` + file + `", "description": "look"}`},
-		}
-	}
-	const closed = "the rest of a result that is held back from hosted models"
-	got := results("I read it all.", ways("own")...)
-	for id, text := range got {
-		if id == "own-behind" {
-			continue
-		}
-		if want := id != "own-watch"; strings.Contains(text, noteWords) != want || strings.Contains(text, closed) == want {
-			t.Errorf("%s gave the person's own model:\n%s", id, clip(text))
-		}
-	}
-	behind := outputs()
-	if got = results("I read what it printed.", readCall("own-printed", behind[len(behind)-1])); !strings.Contains(got["own-printed"], noteWords) {
-		t.Errorf("the command in the background printed:\n%s", clip(got["own-printed"]))
-	}
-
-	s.typeLine("/model cloud/test-model")
-	s.see("2. Yes: send it")
-	s.answer("2")
-	s.see("The model is cloud/test-model")
-	before := len(w.Model.Requests())
-	got = results("I see none of it.", append(ways("hosted"), readCall("hosted-printed", behind[len(behind)-1]))...)
-	for id, text := range got {
-		if !strings.Contains(text, closed) {
-			t.Errorf("%s gave the hosted model:\n%s", id, clip(text))
-		}
-	}
-	for _, r := range w.Model.Requests()[before:] {
-		if strings.Contains(string(r.Body), noteWords) {
-			t.Fatalf("the hosted model was sent the note:\n%s", clip(string(r.Body)))
-		}
-	}
-	s.typeLine("/exit")
-	s.exit()
-}
-
-// What gnosh gives back after a summary of the files the model worked on
-// stands in the conversation with no mark: a note is named there, to be read
-// again.
-func TestASummaryGivesNoNoteBack(t *testing.T) {
-	for _, hostedFirst := range []bool{false, true} {
-		w, note := notesWorld(t)
-		plain := w.Write("plain.txt", "PLAIN-WORDS\n")
-		s := sit(t, w)
-		s.see("Type a prompt and Enter.")
-		w.Model.Add(apptest.Reply{Calls: []apptest.Call{readCall("c1", note), readCall("c2", plain)}}, apptest.Reply{Text: "I read them."})
-		s.typeLine("read them")
-		s.see("I read them.")
-		steps := []func(){func() {
-			w.Model.Add(apptest.Reply{Text: "SUMMARY: two files were read."})
-			s.typeLine("/compact")
-			s.see("The conversation was summarized")
-		}, func() {
-			s.typeLine("/model cloud/test-model")
-			s.see("2. Yes: send it")
-			s.answer("2")
-			s.see("The model is cloud/test-model")
-		}}
-		if hostedFirst {
-			slices.Reverse(steps)
-		}
-		for _, step := range steps {
-			step()
-		}
-		w.Model.Add(apptest.Reply{Text: "Going on."})
-		s.typeLine("go on")
-		s.see("Going on.")
-		if sent := lastSent(w); strings.Contains(sent, noteWords) || !strings.Contains(sent, note) || !strings.Contains(sent, "PLAIN-WORDS") {
-			t.Errorf("hosted first %v: the hosted model was sent:\n%s", hostedFirst, sent)
-		}
-		s.typeLine("/exit")
-		s.exit()
-	}
-}
-
-// restOf and readsRest: a command that went on in the background is asked for
-// by its id, and a sub-agent's output file is known to the session by the
-// meta entry kept for it.
-func TestWhatReadsTheRestOfAMarkedResult(t *testing.T) {
+// What its sub-agents were shown marks the session they report to, once, and
+// the file says so when it is opened again.
+func TestASubAgentsMarkIsTheSessions(t *testing.T) {
 	ts, err := transcript.New(t.TempDir()).Create(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { ts.Close() })
 	l := &live{ts: ts, log: newSessionLog(ts, nil)}
-	store := func(id string, meta map[string]any) {
+	sub, another := newSessionLog(ts, nil), newSessionLog(ts, nil)
+	sub.onHeld, another.onHeld = l.markShown, l.markShown
+	store := func(sub *sessionLog, id string, meta map[string]any) {
 		t.Helper()
-		err := l.log.Append(t.Context(), agent.Entry{Kind: agent.EntryResult, ToolUseID: id, ToolName: "Bash", Result: core.ToolResult{Content: []core.Block{core.Text("x")}, Meta: meta}})
+		err := sub.Append(t.Context(), agent.Entry{Kind: agent.EntryResult, ToolUseID: id, ToolName: "Find", Result: core.ToolResult{Content: []core.Block{core.Text("x")}, Meta: meta}})
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	asks := func(id string) bool {
-		return l.readsRest("", "/", core.ToolCall{Name: shelltool.OutputName, Input: json.RawMessage(`{"task_id":"` + id + `"}`)}, core.Action{}) == id
+	store(sub, "c1", nil)
+	if l.log.shownPrivate() {
+		t.Fatal("an ordinary result was taken for a marked one")
 	}
-	store("c1", map[string]any{"backgroundTaskId": "b1"})
-	if l.log.shownPrivate() || asks("b1") {
-		t.Fatal("an ordinary command was taken for a private one")
-	}
-	store("c2", map[string]any{"backgroundTaskId": "b2", "persistedOutputPath": "/out/b2.txt", core.MetaPrivate: true})
-	if !l.log.shownPrivate() || asks("b1") || !asks("b2") {
-		t.Errorf("shown %v, b1 %v, b2 %v; want true, false, true", l.log.shownPrivate(), asks("b1"), asks("b2"))
-	}
-	l.subWasShown([]string{"/out/b3.txt", "b3"})
-	l.subWasShown(nil)
-	if !asks("b3") {
-		t.Error("a sub-agent's command is not known")
+	store(sub, "c2", map[string]any{core.MetaPrivate: true})
+	store(sub, "c3", map[string]any{core.MetaPrivate: true})
+	store(another, "c4", map[string]any{core.MetaPrivate: true})
+	if !l.log.shownPrivate() || !newSessionLog(ts, nil).shownPrivate() {
+		t.Error("the session is not marked, or its file does not say so")
 	}
 	if n := len(ts.Entries()); n != 5 {
-		t.Errorf("%d entries, want 5: two results and what is kept of the sub-agent, once", n)
-	}
-	// Opened again, the file says the same.
-	if again := newSessionLog(ts, nil); !again.shownPrivate() {
-		t.Error("the marks are not read from the file")
+		t.Errorf("%d entries, want 5: four results and the mark, once", n)
 	}
 }
 
+// As the first of each kind held comes into a conversation its files are closed
+// (onHeld): what was found, and a message of the person's other machines, which
+// may have been in line as the model changed.
+func TestTheFirstOfEachKindHeldClosesTheFiles(t *testing.T) {
+	ts, err := transcript.New(t.TempDir()).Create(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ts.Close() })
+	log, closed := newSessionLog(ts, nil), 0
+	log.onHeld = func() { closed++ }
+	found := agent.Entry{Kind: agent.EntryResult, ToolUseID: "c1", ToolName: "Find", Result: core.ToolResult{Content: []core.Block{core.Text("x")}, Meta: map[string]any{core.MetaPrivate: true}}}
+	told := agent.Entry{Kind: agent.EntryNote, Source: inboxSource, Blocks: []core.Block{core.Text("x")}}
+	for i, e := range []agent.Entry{{Kind: agent.EntryNote, Source: "find", Blocks: told.Blocks}, told, told, found, found} {
+		if err := log.Append(t.Context(), e); err != nil {
+			t.Fatal(err)
+		}
+		if want := []int{0, 1, 1, 2, 2}[i]; closed != want {
+			t.Errorf("after entry %d they were closed %d times, want %d", i, closed, want)
+		}
+	}
+}
+
+// A session file that holds what was shown of another project, the
+// conversation's own, which a summary names, or a sub-agent's, which the news
+// of its end names, is closed to a hosted model the conversation goes to, and
+// to one that a copy of the conversation goes to.
+func TestTheFilesOfWhatWasShownAreClosedToAHostedModel(t *testing.T) {
+	w := farWorld(t)
+	w.Model.Respond(func(_ int, r apptest.Request) *apptest.Reply {
+		body := string(r.Body)
+		switch sub := strings.Contains(body, "You are a sub-agent inside gnosh"); {
+		case sub && strings.Contains(body, `"role":"tool"`):
+			return &apptest.Reply{Text: "Found it."}
+		case sub:
+			return &apptest.Reply{Calls: []apptest.Call{findCall("s1", true)}}
+		case strings.Contains(body, "has finished: look it up") && !strings.Contains(body, "now read it"):
+			return &apptest.Reply{Text: "It is back."}
+		}
+		return nil
+	})
+	w.Model.Add(apptest.Reply{Calls: []apptest.Call{findCall("c0", true), {ID: "c1", Name: "Agent", Args: `{"description":"look it up","prompt":"Look it up.","run_in_background":true}`}}},
+		apptest.Reply{Text: "It is on its way."})
+	s := sitWith(t, w, withFind, "-y")
+	s.see("Type a prompt and Enter.")
+	s.typeLine("look it up")
+	s.see("It is back.")
+	files := append(w.Sessions(), subFiles(w)...)
+	if len(files) != 2 || !strings.Contains(lastSent(w), "Its session file is "+filepath.Join(w.DataDir(), "projects")) { // (long, it is cut)
+		t.Fatalf("the session files are %q; the news:\n%s", files, lastSent(w))
+	}
+	var reads []apptest.Call
+	for i, file := range files {
+		if b, err := os.ReadFile(file); err != nil || !strings.Contains(string(b), farWords) {
+			t.Fatalf("%s does not hold what was shown (%v)", file, err)
+		}
+		reads = append(reads, apptest.Call{ID: fmt.Sprint("r", i), Name: "Read", Args: `{"file_path": "` + file + `"}`},
+			apptest.Call{ID: fmt.Sprint("b", i), Name: "Bash", Args: `{"command": "cat ` + file + `", "description": "print it"}`})
+	}
+	refused := func() int { return strings.Count(lastSent(w), "while a model is hosted refuses this") }
+	for i, where := range []string{"the conversation", "a copy of it"} {
+		if i > 0 {
+			s.typeLine("/model local/test-model")
+			s.see("The model is local/test-model")
+			s.typeLine("/branch")
+			s.see("You are in a copy of the conversation")
+		}
+		s.typeLine("/model cloud/test-model")
+		s.see("2. Yes: send it")
+		s.answer("2")
+		s.see("The model is cloud/test-model")
+		done := "I may not, in " + where + "."
+		w.Model.Add(apptest.Reply{Calls: reads}, apptest.Reply{Text: done})
+		s.typeLine("now read it, in " + where)
+		s.see(done)
+		if sent := lastSent(w); strings.Contains(sent, farWords) || refused() != len(reads)*(i+1) {
+			t.Errorf("the hosted model of %s was sent:\n%s", where, sent)
+		}
+	}
+	s.typeLine("/exit")
+	s.exit()
+	w.Settings(`{"options": {"memReads": "hosted"}}`)
+	w.Model.Add(apptest.Reply{Calls: reads}, apptest.Reply{Text: "I may."})
+	runFind(t, w, "-y", "-p", "-c", "-m", "cloud/test-model", "now read it again").wantCode(t, 0)
+	if sent := lastSent(w); strings.Count(sent, core.MetaPrivate) != len(reads) { // (each file holds one)
+		t.Errorf("with the option at hosted, the hosted model was sent:\n%s", sent)
+	}
+}
+
+// The answer of a /subtask may quote what its copy of the conversation was
+// shown of another project: it marks the session as a sub-agent's report does,
+// the copy's file is closed to a hosted model, and a session on one is not
+// given the answer.
+func TestASubtasksMarkIsTheSessions(t *testing.T) {
+	w := farWorld(t)
+	var copies []string
+	shown := func(o *Options) {
+		withFind(o)
+		o.Detach = func(args, _ []string, log string) (int, error) {
+			for _, a := range args {
+				if id, ok := strings.CutPrefix(a, "--resume="); ok {
+					ts, err := transcript.New(w.DataDir()).Open(t.Context(), id)
+					if err != nil {
+						return 0, err
+					}
+					defer ts.Close()
+					if _, err := ts.Append(transcript.UserEntry(core.UserText(ElsewhereHead+"\n"+farWords), transcript.SourceNotice)); err != nil {
+						return 0, err
+					}
+					copies = append(copies, ts.Path())
+				}
+			}
+			f, err := os.OpenFile(log, os.O_WRONLY|os.O_APPEND, 0)
+			if err != nil {
+				return 0, err
+			}
+			defer f.Close()
+			_, err = fmt.Fprintf(f, "ANSWER-%d\ngnosh: %s%s\n", len(copies), time.Now().UTC().Format(time.RFC3339), runDone)
+			return 4747, err
+		}
+	}
+	s := sitWith(t, w, shown)
+	s.see("Type a prompt and Enter.")
+	w.Model.Add(apptest.Reply{Text: "Hi."}, apptest.Reply{Text: "The subtask is back."})
+	s.typeLine("say hi")
+	s.see("-- done in ")
+	s.typeLine("/subtask look it up")
+	s.see("The subtask is back.")
+	if sent := lastSent(w); !strings.Contains(sent, "ANSWER-1") {
+		t.Fatalf("the person's own model was sent:\n%s", sent)
+	}
+
+	s.typeLine("/model cloud/test-model")
+	s.see("what gnosh found in your other projects' memory")
+	s.see("2. Yes: send it")
+	s.answer("2")
+	s.see("The model is cloud/test-model")
+	w.Model.Add(apptest.Reply{Calls: []apptest.Call{{ID: "r1", Name: "Read", Args: `{"file_path": "` + copies[0] + `"}`}}}, apptest.Reply{Text: "I may not."})
+	s.typeLine("read what it did")
+	s.see("I may not.")
+	if sent := lastSent(w); strings.Contains(sent, farWords) || !strings.Contains(sent, "while a model is hosted refuses this") {
+		t.Errorf("of the copy's file, the hosted model was sent:\n%s", sent)
+	}
+	kept := func(n, refused int) {
+		t.Helper()
+		s.see("answered is not put in front of the model")
+		log, answer := strings.TrimSuffix(copies[n-1], ".jsonl")+".background.log", fmt.Sprint("ANSWER-", n)
+		if b, err := os.ReadFile(log); err != nil || !strings.Contains(string(b), answer) {
+			t.Fatalf("%s does not hold %s (%v)", log, answer, err)
+		}
+		w.Model.Add(apptest.Reply{Calls: []apptest.Call{{ID: "r2", Name: "Read", Args: `{"file_path": "` + log + `"}`}}}, apptest.Reply{Text: "I know of none."})
+		s.typeLine("what did it answer?")
+		s.see("I know of none.")
+		if sent := lastSent(w); strings.Contains(sent, answer) || strings.Count(sent, "while a model is hosted refuses this") != refused {
+			t.Errorf("of %s, the hosted model was sent:\n%s", answer, sent)
+		}
+		s.typeLine("/exit")
+		s.exit()
+	}
+	s.typeLine("/subtask look again")
+	kept(2, 2)
+
+	// Nor is that of a session that was itself shown nothing before.
+	s = sitWith(t, w, shown, "-m", "cloud/test-model")
+	s.see("Type a prompt and Enter.")
+	w.Model.Add(apptest.Reply{Text: "Hi."})
+	s.typeLine("say hi")
+	s.see("-- done in ")
+	s.typeLine("/subtask look there")
+	kept(3, 1)
+}
+
 // A sub-agent on a hosted model is given a task by a conversation that was
-// shown notes only on the person's yes: refused where nobody is asked, once a
-// session where they are, and that yes is not one for the conversation.
+// shown another project only on the person's yes: refused where nobody is
+// asked, once a session where they are, and that yes is not one for the
+// conversation.
 func TestAHostedSubAgentIsGivenATaskOnlyOnTheYes(t *testing.T) {
-	w, note := notesWorld(t)
+	w := farWorld(t)
 	task := func(id string) apptest.Reply {
 		return apptest.Reply{Calls: []apptest.Call{{ID: id, Name: "Agent", Args: `{"description": "count", "prompt": "Count the cups.", "model": "cloud/test-model"}`}}}
 	}
-	read := apptest.Reply{Calls: []apptest.Call{readCall("c1", note)}}
-	w.Model.Add(read, task("c2"), apptest.Reply{Text: "Not without you."})
-	r := run(t, w, "-p", "read it, then count")
-	r.wantCode(t, 0)
+	look := apptest.Reply{Calls: []apptest.Call{findCall("c1", true)}}
+	w.Model.Add(look, task("c2"), apptest.Reply{Text: "Not without you."})
+	runFind(t, w, "-p", "look it up, then count").wantCode(t, 0)
 	if sent := lastSent(w); !strings.Contains(sent, "it is given a task only with their yes: nobody is here to ask") || strings.Contains(sent, "Count the cups.\n") {
 		t.Errorf("the model was told:\n%s", sent)
 	}
 
-	s := sit(t, w)
+	s := sitWith(t, w, withFind)
 	s.see("Type a prompt and Enter.")
-	w.Model.Add(read, task("c2"), apptest.Reply{Text: "You said no."})
-	s.typeLine("read it, then count")
+	w.Model.Add(look, task("c2"), apptest.Reply{Text: "You said no."})
+	s.typeLine("look it up, then count")
 	s.see("Give a sub-agent on a hosted model its task?")
 	s.see("2. Yes: start it, and others like it in this session")
 	s.answer("1")
@@ -434,8 +743,8 @@ func TestAHostedSubAgentIsGivenATaskOnlyOnTheYes(t *testing.T) {
 		t.Errorf("asked %d times, want 2", n)
 	}
 	for _, q := range w.Model.Requests() {
-		if b := string(q.Body); strings.Contains(b, "Count the cups.") && !strings.Contains(b, "read it, then count") && strings.Contains(b, noteWords) {
-			t.Errorf("a hosted sub-agent was sent the note:\n%s", b)
+		if b := string(q.Body); strings.Contains(b, "Count the cups.") && !strings.Contains(b, "look it up, then count") && strings.Contains(b, farWords) {
+			t.Errorf("a hosted sub-agent was sent what was found:\n%s", b)
 		}
 	}
 	s.typeLine("/model cloud/test-model")
@@ -447,10 +756,10 @@ func TestAHostedSubAgentIsGivenATaskOnlyOnTheYes(t *testing.T) {
 	s.exit()
 }
 
-// A yes to sending the messages of the person's machines is none for the
-// notes that come into the conversation after it.
+// A yes to sending the messages of the person's machines is none for what is
+// found in their other projects after it.
 func TestAYesIsForWhatItNamed(t *testing.T) {
-	w, note := notesWorld(t)
+	w := farWorld(t)
 	options, err := os.ReadFile(w.SettingsFile())
 	if err != nil {
 		t.Fatal(err)
@@ -459,24 +768,24 @@ func TestAYesIsForWhatItNamed(t *testing.T) {
 	if err := os.WriteFile(w.SettingsFile(), options, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	s := sit(t, w, "-r", id)
+	s := sitWith(t, w, withFind, "-r", id)
 	s.see("Type a prompt and Enter.")
 	s.typeLine("/model cloud/test-model")
 	s.see("Send this conversation to a hosted model?")
 	s.see("2. Yes: send it")
-	if strings.Contains(s.out.String(), "found in your notes") {
-		t.Errorf("the first question names notes:\n%s", s.out.String())
+	if strings.Contains(s.out.String(), "found in your other projects") {
+		t.Errorf("the first question names other projects:\n%s", s.out.String())
 	}
 	s.answer("2")
 	s.see("The model is cloud/test-model")
 	s.typeLine("/model local/test-model")
 	s.see("The model is local/test-model")
-	w.Model.Add(apptest.Reply{Calls: []apptest.Call{readCall("c1", note)}}, apptest.Reply{Text: "Read."})
-	s.typeLine("read it")
-	s.see("Read.")
+	w.Model.Add(apptest.Reply{Calls: []apptest.Call{findCall("c1", true)}}, apptest.Reply{Text: "Found."})
+	s.typeLine("look it up")
+	s.see("Found.")
 	s.typeLine("/model cloud/test-model")
 	s.see("Send this conversation to a hosted model?")
-	s.see("what gnosh found in your notes")
+	s.see("what gnosh found in your other projects' memory")
 	s.see("2. Yes: send it")
 	s.answer("2")
 	s.see("The model is cloud/test-model")
@@ -484,100 +793,15 @@ func TestAYesIsForWhatItNamed(t *testing.T) {
 	s.exit()
 }
 
-// Only a call whose result comes back marked is let read the notes without a
-// question: not a skill's command, whose output is part of a prompt, and not
-// a command that changes something or runs in the background.
-func TestNotesAreReadWithoutAQuestionByMarkedCallsAlone(t *testing.T) {
-	w, note := notesWorld(t)
-	w.Write(filepath.Join(w.ConfigDir(), "skills", "tea", "SKILL.md"), "---\ndescription: Tea.\n---\nThe note: !`cat "+note+"`\n")
-	n := len(w.Model.Requests())
-	if r := run(t, w, "-p", "/tea"); r.code == 0 || len(w.Model.Requests()) != n || !strings.Contains(r.out+r.err, "A skill's commands never ask") {
-		t.Errorf("a skill's command read a note: exit %d, %d requests\n%s%s", r.code, len(w.Model.Requests())-n, r.out, r.err)
-	}
-	background, _ := json.Marshal(map[string]any{"command": "cat " + note, "description": "look", "run_in_background": true})
-	for _, c := range []apptest.Call{
-		{ID: "c1", Name: "Bash", Args: string(background)},
-		bashCall("c1", "cp "+note+" copy.md"),
-	} {
-		w.Model.Add(apptest.Reply{Calls: []apptest.Call{c}}, apptest.Reply{Text: "Done."})
-		run(t, w, "-p", "go").wantCode(t, 0)
-		if sent := lastSent(w); !strings.Contains(sent, "it needs a person's approval") {
-			t.Errorf("%s ran without a question:\n%s", c.Args, sent)
-		}
-	}
-}
-
 // The look a model takes at how the work goes is shown the first words of
 // each result, but none of a marked one.
 func TestThePaceCheckQuotesNoMarkedResult(t *testing.T) {
-	ev := &agent.ToolEndEvent{Name: "Read", Result: core.ToolResult{Content: []core.Block{core.Text(noteWords)}}}
-	if got := paceOutcome(ev); got != "ok: "+noteWords {
+	ev := &agent.ToolEndEvent{Name: "Find", Result: core.ToolResult{Content: []core.Block{core.Text(farWords)}}}
+	if got := paceOutcome(ev); got != "ok: "+farWords {
 		t.Errorf("an ordinary result: %q", got)
 	}
 	ev.Result.Meta = map[string]any{core.MetaPrivate: true}
 	if got := paceOutcome(ev); got != "ok" {
 		t.Errorf("a marked one: %q", got)
-	}
-}
-
-// A folder of notes is read where its links lead too.
-func TestRealPaths(t *testing.T) {
-	dir, err := filepath.EvalSymlinks(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	real, link := filepath.Join(dir, "real"), filepath.Join(dir, "link")
-	if err := os.Mkdir(real, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(real, link); err != nil {
-		t.Fatal(err)
-	}
-	if got := realPaths([]string{real, link, filepath.Join(dir, "gone")}); len(got) != 1 || got[0] != real {
-		t.Errorf("realPaths = %q, want %q alone", got, real)
-	}
-}
-
-// probeFeature runs a todo's check, cmd, as the session's agent is ready, and
-// keeps why it was refused.
-func probeFeature(cmd string, refused *string) Feature {
-	return Feature{Name: "probe", Session: func(_ context.Context, s *Session) (*Contribution, error) {
-		return &Contribution{Ready: func(*agent.Agent) { _, _, *refused, _ = s.RunProbe(context.Background(), cmd) }}, nil
-	}}
-}
-
-// Nor is a todo's check, which gnosh runs by itself.
-func TestATodosCheckReadsNoNote(t *testing.T) {
-	w, note := notesWorld(t)
-	w.Write("where.txt", w.Home+"/src\n")
-	for _, c := range []struct{ cmd, want string }{
-		{"cat " + w.Path("where.txt"), ""},
-		{"cat " + note, "would ask before it runs"},
-	} {
-		refused := "it was not run"
-		o := testOptions(w, "--trust-folder", "-p", "hello")
-		o.Features = append(o.Features, probeFeature(c.cmd, &refused))
-		w.Model.Add(apptest.Reply{Text: "Hello."})
-		runWith(t, context.Background(), o).wantCode(t, 0)
-		if (c.want == "") != (refused == "") || !strings.Contains(refused, c.want) {
-			t.Errorf("%s: refused with %q, want %q", c.cmd, refused, c.want)
-		}
-	}
-}
-
-// Notes behind a link are read by the link's path without a question.
-func TestNotesBehindALinkAreRead(t *testing.T) {
-	w, note := notesWorld(t)
-	disk := filepath.Join(w.Root, "disk")
-	if err := os.Rename(filepath.Dir(note), disk); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(disk, filepath.Dir(note)); err != nil {
-		t.Fatal(err)
-	}
-	w.Model.Add(apptest.Reply{Calls: []apptest.Call{readCall("c1", note)}}, apptest.Reply{Text: "Read."})
-	run(t, w, "-p", "read it").wantCode(t, 0)
-	if sent := lastSent(w); !strings.Contains(sent, noteWords) {
-		t.Errorf("the note was not read:\n%s", sent)
 	}
 }

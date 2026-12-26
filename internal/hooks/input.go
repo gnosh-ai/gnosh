@@ -69,6 +69,10 @@ type Input struct {
 	// ("tool_response"): any JSON value, in Claude Code's shape for the
 	// tool where it has one, and always holding the text the model reads.
 	ToolResponse json.RawMessage
+	// Withheld, when it is set, is what a hosted model that judges the hook is
+	// told in place of ToolResponse or, for PostToolUseFailure, Error, which it
+	// may not read (ForHosted).
+	Withheld string
 	// Duration is how long the call took, for PostToolUse and
 	// PostToolUseFailure ("duration_ms"). Zero leaves the field out.
 	Duration time.Duration
@@ -207,12 +211,14 @@ type Input struct {
 
 // BatchCall is one tool call of a batch, for PostToolBatch: the call, and
 // what the model reads of its result, as text ("tool_response"; Claude
-// Code's is the tool_result content the model is sent).
+// Code's is the tool_result content the model is sent). Withheld is as the
+// Input's.
 type BatchCall struct {
 	ToolName     string
 	ToolUseID    string
 	ToolInput    json.RawMessage
 	ToolResponse string
+	Withheld     string
 }
 
 // permissionModes are the values permission_mode can have.
@@ -292,6 +298,23 @@ func (in *Input) check(info eventInfo) error {
 		return fmt.Errorf("the tool response of %s is not JSON", in.ToolName)
 	}
 	return nil
+}
+
+// forHosted is the Input as a hosted model that judges a hook is given it, and
+// whether that is less than the Input.
+func (in Input) forHosted() (Input, bool) {
+	less := in.Withheld != ""
+	if less {
+		in.ToolResponse, _ = json.Marshal(map[string]string{"text": in.Withheld})
+		in.Error = in.Withheld
+	}
+	in.ToolCalls = slices.Clone(in.ToolCalls)
+	for i, c := range in.ToolCalls {
+		if c.Withheld != "" {
+			in.ToolCalls[i].ToolResponse, less = c.Withheld, true
+		}
+	}
+	return in, less
 }
 
 // payload builds the JSON object the event's hooks read on stdin. cwd is
