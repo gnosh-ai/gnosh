@@ -255,3 +255,37 @@ word-for-word ordering invariant. Update `budgetMemory`/
    and reviewed; no other prompt behavior changes.
 5. Full repository gofmt/vet/test run on the droplet is green.
 
+## 7. Implementation status (2026-12-25, branch `studio/two-tree-search`)
+
+Implemented as chosen (B + C):
+
+- `internal/app/ownskills.go`: third built-in skill `two-tree` with the
+  six-step leader/streamer procedure over real mem frames (`mem.Todo`,
+  `.Push()`, `mem.Pop`, `mem.Leave`, `mem.Drop`, `mem.Think`).
+- `internal/prompt/texts/memory.md` and `memory-full.md`: one discovery
+  sentence in the memory part (38 tokens each): load `two-tree` for a
+  difficult or open-ended problem whose approach is unclear.
+- `internal/prompt/texts/about-skills.md`, `README.md`: three own skills,
+  `simplify`, `verify`, `two-tree`.
+- `internal/prompt/texts_test.go`: `budgetMemory` 1649 → 1687,
+  `budgetMemoryFull` 1906 → 1944, `budgetSystem` 2700 → 2738, with the
+  reason recorded beside them.
+- Goldens updated (`system.golden`, `memory-full.golden`, `about.golden`)
+  and the skill-list expectations in `internal/app` tests (`ownskills_test`,
+  `skilldoctor_test`, `skills_test`, `skillswatch_test`, `run_test`) updated
+  for three own skills.
+
+Verification run on the devbox (`tools/dev/remote-ci.sh`, never on the
+Studio): commit `940bc40e` (the implementation plus test updates) passed
+`gofmt`, `go vet`, `go build ./...` and the full `go test` suite
+(`go test -count=1 -timeout 30m` on all packages except internal/gnovm's
+own suite), including `internal/app` (230.6 s) and `internal/prompt`
+(1.7 s), `remote-ci-exit=0`. The earlier run on `f836c43e` failed only
+`TestSkillOverridesBySlashSkills`; the fix in `940bc40e` turns `two-tree`
+off in that test too. `93d2a2e6` is a one-word wording change in the skill
+body; its full CI run is recorded in the commit's todo result.
+
+Not done / left for the MacBook session: merging the branch into `main`,
+and the Claude audit before push (the workbench Claude OAuth session is
+expired; the push follows the repo's studio-branch rule).
+
