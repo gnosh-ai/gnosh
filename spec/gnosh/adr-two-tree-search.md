@@ -19,6 +19,10 @@ return stroke discharges along the whole path. Neither side alone defines
 the path: the discharge happens at the connection of two growing searches
 from opposite directions.
 
+(Surveyed 2026-12-25 from the National Weather Service/weather.gov lightning
+science pages and Wikipedia's *Lightning* article; the user pointed to
+https://www.youtube.com/watch?v=RLWIBrweSU8 on stepped leaders and streamers.)
+
 The user asks gnosh to mirror this for the hardest prompts:
 
 - a **top-down "leader" tree** over the domain space of *best approaches*:
