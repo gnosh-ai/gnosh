@@ -528,6 +528,7 @@ func TestSkillOverridesBySlashSkills(t *testing.T) {
 	sk("notes user-invocable-only")
 	sk("simplify user-invocable-only")
 	sk("verify off")
+	sk("two-tree off")
 	body = told()
 	hasNot(t, "with every skill kept from the model", body, "`notes`", "`deploy`", `"name":"Skill"`)
 	sk("deploy on")

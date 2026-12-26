@@ -59,11 +59,14 @@ func TestOwnSkillLoadedByTheModel(t *testing.T) {
 	w.Write("a.go", "package a\n\nfunc F() {}\n")
 
 	told, got := load("simplify", "", "--trust-folder", "--permission-mode", "plan")
-	has(t, "what the model is told", told, "These are your skills", "- `simplify`: ", "- `verify`: ")
+	has(t, "what the model is told", told, "These are your skills", "- `simplify`: ", "- `verify`: ", "- `two-tree`: ")
 	has(t, "simplify", got, "The skill simplify is loaded. What follows is its text: gnosh's own instructions",
 		"On the changes from where this branch left main ("+base+")", "`git diff "+base+"` shows them; where the output is cut, go file by file.\n\nMake it simpler, but keep", "- reuse: ", "- words: ")
 	_, got = load("verify", "the login page", "--trust-folder")
 	has(t, "verify", got, "On the login page. (If this branch changed it, `git diff "+base+"` shows how.)\n\nSee whether it does what it should")
+	_, got = load("two-tree", "", "--trust-folder", "--permission-mode", "plan")
+	has(t, "two-tree", got, "The skill two-tree is loaded. What follows is its text: gnosh's own instructions",
+		"On the changes from where this branch left main ("+base+")", "Solve the problem in two trees at once", "stepped leader", "streamer", "mem.Todo", "breadth-first", "mem.Drop", "mem.Pop")
 	w.Write(w.ConfigDir()+"/skills/verify/SKILL.md", "The person's own.\n")
 	_, got = load("verify", "", "--trust-folder")
 	has(t, "the person's own verify", got, "needs a person's approval")
@@ -91,7 +94,10 @@ func TestOwnSkillTypedByThePerson(t *testing.T) {
 		t.Error("the model was asked with nothing to work on")
 	}
 	has(t, "/help", run(t, w, "-p", "/help").wantCode(t, 0).out, "Skills, typed the same way (/skills says more of each): /simplify, /two-tree, /verify")
-	has(t, "/skills", run(t, w, "-p", "/skills").wantCode(t, 0).out, "/simplify [what to simplify]", "gnosh's own (you type /simplify, and the model may load it)", "There are no skills but gnosh's own.")
+	has(t, "/skills", run(t, w, "-p", "/skills").wantCode(t, 0).out, "/simplify [what to simplify]", "gnosh's own (you type /simplify, and the model may load it)", "/two-tree [the problem]", "There are no skills but gnosh's own.")
+	r = run(t, w, "-p", "/two-tree the parser is stuck")
+	has(t, "two-tree typed", r.out+r.err, "The skill two-tree is in front of the model (gnosh's own). On the parser is stuck, as it stands.")
+	has(t, "/two-tree", asked(), `The user ran the skill "two-tree" by typing: /two-tree the parser is stuck`, "Solve the problem in two trees at once")
 
 	w.Write(w.ConfigDir()+"/skills/simplify/SKILL.md", "---\ndescription: OWN-DESC.\n---\nOWN-TEXT of $ARGUMENTS.\n")
 	run(t, w, "-p", "/simplify the parser").wantCode(t, 0)
@@ -109,7 +115,7 @@ func TestOwnSkillTypedByThePerson(t *testing.T) {
 	w.Settings(`{"skillOverrides": {"simplify": "off", "verify": "off", "two-tree": "off"}}`)
 	run(t, w, "-p", "hi").wantCode(t, 0)
 	reqs = w.Model.Requests()
-	hasNot(t, "switched off", string(reqs[len(reqs)-1].Body), "`simplify`", "`verify`", `"name":"Skill"`)
+	hasNot(t, "switched off", string(reqs[len(reqs)-1].Body), "`simplify`", "`verify`", "`two-tree`", `"name":"Skill"`)
 }
 
 // In front of a person two go together in a line, and each begins with what it
