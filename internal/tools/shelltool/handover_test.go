@@ -717,3 +717,24 @@ func TestOutputCrossesAHandoverAsItWas(t *testing.T) {
 		}
 	}
 }
+
+// A handover keeps the session's mark: the manager that takes it over
+// gives its commands the mark the one that handed over gave, which the
+// processes they left running carry, and to which the inbox binds a send's
+// receipt (spec/DECISIONS.md item 514).
+func TestHandoverKeepsTheMark(t *testing.T) {
+	if !canHandOver {
+		t.Skip("no handover on this system")
+	}
+	a, b := newManager(t, Options{}), newManager(t, Options{})
+	if a.Mark() == "" || a.Mark() == b.Mark() {
+		t.Fatalf("two managers' marks: %q and %q", a.Mark(), b.Mark())
+	}
+	was := a.Mark()
+	if lost := handOver(t, a, b, "s1"); len(lost) > 0 {
+		t.Fatalf("the handover lost %q", lost)
+	}
+	if b.Mark() != was {
+		t.Errorf("the manager that took the handover over has the mark %q, want %q", b.Mark(), was)
+	}
+}

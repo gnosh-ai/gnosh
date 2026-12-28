@@ -2376,6 +2376,23 @@ have it read again, which he had complained of; the tests. Two reviews by
 another Claude found where the work still began over an answer of his, went on
 after his Esc, or rested for hours.
 
+On 27 December 2026, to what was left for him to decide after item 502, among
+it whether a chat should skip the inbox messages it sent itself (his question
+of 24 December, of a chat held by its own message: "bypasspermissions and yet
+it keeps asking me?"):
+
+> use best judgement
+
+Set: a session is not told a message it sent itself (`spec/DECISIONS.md` item
+514). His: the question, and the decision left to Claude. Claude's own: that it
+be built; that only the sender skips it, every other session told and held as
+before; the send's receipt, with a proof made with the inbox's key for the
+session's shell mark, read only from the result of the session's own send, and
+again after a restart that keeps the mark; that taking a message for one's own
+never ends or skips a hold; what comes while a send runs waiting for its
+result, two minutes at most, and found when it is shown; the tests; and the
+mending of what two reviews by other Claudes found in the first two versions.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

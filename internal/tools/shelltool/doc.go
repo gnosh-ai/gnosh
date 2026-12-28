@@ -177,7 +177,7 @@
 // Last of all comes GNOSH_SHELL_ID (MarkVar), set to 32 hex digits made at
 // random for the session, which nothing else may set: the processes a
 // command starts inherit it, and by it gnosh knows them as its own when
-// the session ends.
+// the session ends. The inbox binds a send's receipt to it (Manager.Mark).
 //
 // # What carries over
 //

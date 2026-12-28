@@ -14267,3 +14267,81 @@ or kept with the reason said (27).
     restart in his task, in the session's own work, and with a move out of a
     work tree; and a next prompt suggested again after his turn, but not after
     the order's.
+
+514. **A session is not told a message it sent itself.**
+    Jae, 24 December 2026, of a chat on a machine at home that skipped
+    permissions and asked him all the same: "bypasspermissions and yet it
+    keeps asking me?" It was held by the inbox hold (item 471), and the
+    message that held it was its own: it had left a message in its own
+    machine's inbox to steer another session there, and every session on
+    that machine is told every message, the one that sent it too. He was
+    told so, and that whether a session should skip its own messages was
+    left to him; on 27 December, to what was left for him: "use best
+    judgement". That this is built is Claude's judgement. The rulings:
+    - *The session that sent a message is not told it, and its person is
+      shown no line of it; so it is not held by it.* The words are its own
+      model's. Every other session is told the message and held by it, as
+      before, which is what the sender meant it for; trusting the sender's
+      name (item 508) still lets them act on it.
+    - *A message is the session's own by the receipt gnosh inbox send prints
+      in the result of the session's own call that sent it,* and in no other
+      result. A call sends when its command names `inbox send`. The receipt
+      bears a proof: a digest of the message's name and of the session's
+      shell mark (the random GNOSH_SHELL_ID its commands are given), keyed
+      with the machine's inbox key, a secret of the inbox's. The names are
+      no secret, since the model's `gnosh inbox` lists them: without the
+      proof a command that printed a receipt of its own making, or one that
+      read back another session's real receipt, would keep a message from
+      its session, as only the person may (`gnosh inbox drop`).
+    - *Taking a message for one's own only keeps it from being told; it never
+      ends or skips a hold.* A send's answer is the far side's word: a far
+      machine may answer with the name of a message it left here before, and
+      a program put in ssh's place may answer with any. A message so named
+      is kept from the session if it was not yet in line to be told, which
+      keeps no more from it than its sender could; one already in line is
+      told, and holds the session, as any.
+    - *From when the reply that makes such a call is stored until its result
+      is, what comes to the inbox waits,* so that the person is not shown a
+      line of a message the model will not be told; for two minutes at most,
+      longer than a send runs, since the call may first wait on the person's
+      yes, and they are not kept from the rest. A turn that ends before the
+      result lets go of what waited. A message that waited counts as found
+      when the person is shown it, so that a prompt they put in line before
+      that does not end the hold it begins.
+    - *A restart that carries the session's background commands over, and
+      with them its shell and mark, reads the receipts again from its file.*
+
+    Weighed against: not holding any session for a message its own machine
+    sent (the session it was sent to is the one it is meant to move, and its
+    hold is what Jae chose for it); a name for each session in every
+    message (a change of what machines send each other, and a name another
+    machine could write); telling the sender but not holding it (it would
+    read its own words back as another machine's); any receipt in any
+    result, or a proof of the machine alone (the first and second versions:
+    independent reviews found that an echo, and then a session's receipt
+    read back by another, kept messages from a session; the second also
+    found that a message already in line, once named, was told without its
+    hold). What it costs: the receipt's line is longer by its proof. Of what
+    the model reads, nothing changes: its text on the tools, that a session
+    is told each message, is left as it is (the sender knows what it sent).
+    Gaps: told back to the session that made it, and holding it as before,
+    is a message sent in the background, whose result comes later; from a
+    script whose command does not name `inbox send`; by a person's own `!`
+    line; by a sub-agent; by a send stopped before its result; by a send
+    whose command runs on two minutes after its message is kept; and one
+    still untold when the session's restart makes its shell afresh, with a
+    new mark (a restart that carries no background command does). The hold
+    of a chat an older gnosh told its own message ends as any does, when the
+    person types. A command that can read the inbox's key, or put a program
+    in ssh's place, can make a receipt, as it can do whatever the person's
+    account can. Tests: the sender and another session of the same machine,
+    with a message from elsewhere that came while the send ran; a receipt in
+    a call that is no send, a made-up proof, another session's receipt read
+    back, and another machine's key; a message in line that a receipt then
+    names; a send that waits longer than two minutes; a prompt put in line
+    while a message waited; a turn that ends before the result; a program
+    that stops while a message waits aside; a session that starts again
+    with its shell's mark, and one with a new mark; that a handover keeps
+    the mark (shelltool); what is a command that sends, and what is a
+    receipt. Three independent reviews found what the second and third
+    versions mend, before this was pushed.

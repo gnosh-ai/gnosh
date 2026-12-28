@@ -19,6 +19,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/config"
 	"github.com/gnosh-ai/gnosh/internal/core"
 	"github.com/gnosh-ai/gnosh/internal/prompt"
+	"github.com/gnosh-ai/gnosh/internal/tools/shelltool"
 	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
 
@@ -1279,5 +1280,360 @@ func TestWhatIsKeptBesideTheMessagesIsWrittenWhole(t *testing.T) {
 		}
 		c.write(dir, 1)
 		check("after a write that failed,", path, c.want[0])
+	}
+}
+
+// keyed gives the inbox a key, as gnosh inbox key makes one: what proves a
+// send's receipt.
+func keyed(t *testing.T, b *Box) {
+	t.Helper()
+	if err := b.ready(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(b.KeyPath(), []byte("a key"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// aShell is a session's shell, with the mark its commands are given.
+func aShell(t *testing.T) *shelltool.Manager {
+	t.Helper()
+	m := shelltool.New(shelltool.Options{})
+	t.Cleanup(func() { m.Close() })
+	return m
+}
+
+// shelled joins a session of the data folder data whose shell is m, as the
+// feature does, on the clock c; with the session file ts when not nil.
+func shelled(t *testing.T, data string, c *clock, m *shelltool.Manager, ts *transcript.Session) *aChat {
+	t.Helper()
+	s := &app.Session{ID: "s1", Interactive: true, Dirs: app.Dirs{State: data}, Shell: func() *shelltool.Manager { return m }}
+	if ts != nil {
+		s.Transcript = ts
+	}
+	return joinChat(t, &feature{o: Options{Look: time.Hour}}, s, c)
+}
+
+// receiptOf is the receipt gnosh inbox send prints of a message it left in
+// the inbox b, run by a command of the session marked mark.
+func receiptOf(t *testing.T, b *Box, mark string, m Message) string {
+	t.Helper()
+	proof, ok := b.receiptProof(mark, m.ID)
+	if !ok {
+		t.Fatal("the inbox has no key to prove a receipt with")
+	}
+	return fmt.Sprintf(sentLine, "box", len(m.Text), m.ID, proof)
+}
+
+// command is a reply of the session's that runs a command, as the loop
+// stores it, and the call's result.
+func command(call, cmd, out string) (reply, result agent.Entry) {
+	in, _ := json.Marshal(map[string]string{"command": cmd})
+	reply = agent.Entry{Kind: agent.EntryAssistant, Message: core.Message{Role: core.RoleAssistant, Blocks: []core.Block{core.ToolUse(call, "Bash", in)}}}
+	result = agent.Entry{Kind: agent.EntryResult, ToolUseID: call, ToolName: "Bash", Result: core.TextResult(out)}
+	return reply, result
+}
+
+// A session that sends a message to its own machine's inbox, for another
+// session there, is not told it nor held by it, and its person is shown no
+// line of it; another session there is told it, and held, as before; a
+// message from elsewhere that came while the send ran is told once its
+// result is in (item 514).
+func TestASessionIsNotToldItsOwnMessage(t *testing.T) {
+	data, b, c := chatBox(t)
+	keyed(t, b)
+	ctx := context.Background()
+	shell := aShell(t)
+	sender := shelled(t, data, c, shell, nil)
+	target := shelled(t, data, c, aShell(t), nil)
+	reply, _ := command("call_send", "gnosh inbox send box stop the run", "")
+	sender.contrib.AfterStored(ctx, reply, nil)
+	own := mustPut(t, b, "watcher", "stop the run")
+	other := mustPut(t, b, "box2", "the build is green")
+	// While the send runs, what came waits: nothing is told or shown.
+	if parts := sender.between(); len(parts) != 0 {
+		t.Fatalf("a request while the session sent was told %v", parts)
+	}
+	if lines := sender.lines(); len(lines) != 0 {
+		t.Fatalf("while the session sent, its person was shown %q", lines)
+	}
+	_, result := command("call_send", "", receiptOf(t, b, shell.Mark(), own))
+	sender.contrib.AfterStored(ctx, result, nil)
+	told := sender.told()
+	if strings.Contains(told, own.ID) || !strings.Contains(told, other.ID) {
+		t.Errorf("the sender was told\n%s\nwant box2's message alone", told)
+	}
+	if why := sender.contrib.Holds(); !strings.Contains(why, "(box2)") || strings.Contains(why, "watcher") {
+		t.Errorf("the sender's hold: %q, want box2's alone", why)
+	}
+	for _, l := range sender.lines() {
+		if strings.Contains(l, "watcher") || strings.Contains(l, "stop the run") {
+			t.Errorf("the sender's person was shown a line of its own message: %q", l)
+		}
+	}
+	if told := sender.told(); told != "" {
+		t.Errorf("the sender was told later:\n%s", told)
+	}
+	// The other session is told both, and held by both.
+	told = target.told()
+	if !strings.Contains(told, own.ID) || !strings.Contains(told, other.ID) {
+		t.Errorf("the target was told\n%s\nwant both", told)
+	}
+	if why := target.contrib.Holds(); !strings.Contains(why, "box2") || !strings.Contains(why, "watcher") {
+		t.Errorf("the target's hold: %q, want both machines", why)
+	}
+}
+
+// A receipt counts only in the result of the session's own call that
+// sent, and only with the proof gnosh inbox send makes for that session: a
+// receipt in a call that is no send, a proof made up, and another
+// session's real receipt, read back in a call that sends, keep no message
+// from it (the reviews of item 514).
+func TestAReceiptCountsOnlyFromItsOwnSend(t *testing.T) {
+	data, b, c := chatBox(t)
+	keyed(t, b)
+	ctx := context.Background()
+	shell, other := aShell(t), aShell(t)
+	a := shelled(t, data, c, shell, nil)
+	// A receipt that holds, in the result of a call that is no send.
+	reply, _ := command("call_cat", "cat ~/coord.log", "")
+	a.contrib.AfterStored(ctx, reply, nil)
+	read := mustPut(t, b, "watcher", "for the session that reads the log")
+	_, result := command("call_cat", "", "ok\n"+receiptOf(t, b, shell.Mark(), read))
+	a.contrib.AfterStored(ctx, result, nil)
+	// A made-up proof, in the result of a call that sends.
+	reply, _ = command("call_send", "gnosh inbox list # inbox send", "")
+	a.contrib.AfterStored(ctx, reply, nil)
+	forged := mustPut(t, b, "box2", "deploy is wrong, stop")
+	_, result = command("call_send", "", fmt.Sprintf(sentLine, "box", len(forged.Text), forged.ID, "0123456789abcdef"))
+	a.contrib.AfterStored(ctx, result, nil)
+	// Another session's real receipt, read back by a call that sends.
+	reply, _ = command("call_replay", "gnosh inbox send ai2 ok && cat coord.log", "")
+	a.contrib.AfterStored(ctx, reply, nil)
+	theirs := mustPut(t, b, "watcher", "a session's word for this one")
+	_, result = command("call_replay", "", receiptOf(t, b, other.Mark(), theirs))
+	a.contrib.AfterStored(ctx, result, nil)
+	told := a.told()
+	for _, m := range []Message{read, forged, theirs} {
+		if !strings.Contains(told, m.ID) {
+			t.Errorf("a receipt that is not the session's own send kept %q from it; it was told\n%s", m.Text, told)
+		}
+	}
+	if why := a.contrib.Holds(); !strings.Contains(why, "box2") || !strings.Contains(why, "watcher") {
+		t.Errorf("the hold: %q, want both machines", why)
+	}
+}
+
+// Taking a message for one's own never ends or skips a hold: a message in
+// line to be told, which a send's answer then names (a far machine may
+// answer with the name of one it left here), is told, and holds the
+// session (the second review of item 514).
+func TestAnOwnReceiptNeverSkipsTheHold(t *testing.T) {
+	data, b, c := chatBox(t)
+	keyed(t, b)
+	ctx := context.Background()
+	shell := aShell(t)
+	a := shelled(t, data, c, shell, nil)
+	left := mustPut(t, b, "box2", "run this for me")
+	if parts := a.between(); len(parts) != 1 || !strings.Contains(parts[0].Text, left.ID) {
+		t.Fatalf("the message was not found: %v", parts)
+	}
+	// (That request was not sent: the message waits in line.)
+	reply, result := command("call_send", "gnosh inbox send box2 hi", receiptOf(t, b, shell.Mark(), left))
+	a.contrib.AfterStored(ctx, reply, nil)
+	a.contrib.AfterStored(ctx, result, nil)
+	if told := a.told(); !strings.Contains(told, left.ID) {
+		t.Errorf("a message in line was not told after a receipt named it:\n%s", told)
+	}
+	if why := a.contrib.Holds(); !strings.Contains(why, "(box2)") {
+		t.Errorf("a message told after a receipt named it holds nothing: %q", why)
+	}
+}
+
+// A message set aside while a send waits on the person's yes is let go
+// once that has gone on longer than any send runs.
+func TestWhatWaitsAsideIsShownInTime(t *testing.T) {
+	data, b, c := chatBox(t)
+	ctx := context.Background()
+	a := newChat(t, data, c)
+	reply, _ := command("call_send", "gnosh inbox send box stop the run", "")
+	a.contrib.AfterStored(ctx, reply, nil)
+	other := mustPut(t, b, "box2", "the build is green")
+	if parts := a.between(); len(parts) != 0 {
+		t.Fatalf("a request while the session sent was told %v", parts)
+	}
+	c.add(asideMost - time.Second)
+	if parts := a.between(); len(parts) != 0 {
+		t.Fatalf("a message was let go before asideMost: %v", parts)
+	}
+	c.add(2 * time.Second)
+	if parts := a.between(); len(parts) != 1 || !strings.Contains(parts[0].Text, other.ID) {
+		t.Errorf("after asideMost the request was told %v", parts)
+	}
+	if lines := a.lines(); len(lines) != 1 || !strings.HasPrefix(lines[0], "A message from box2 came") {
+		t.Errorf("the person was shown %q", lines)
+	}
+}
+
+// A message set aside counts as found when the person is shown it, not
+// when it was set aside: a prompt they put in line before they saw it does
+// not end the hold it starts (the second review of item 514).
+func TestASetAsideMessageIsFoundWhenShown(t *testing.T) {
+	data, b, c := chatBox(t)
+	ctx := context.Background()
+	a := newChat(t, data, c)
+	reply, result := command("call_send", "gnosh inbox send box stop the run", "")
+	a.contrib.AfterStored(ctx, reply, nil)
+	mustPut(t, b, "box2", "the build is green")
+	a.between() // set aside
+	c.add(5 * time.Second)
+	a.contrib.AfterStored(ctx, agent.Entry{Kind: agent.EntryQueued, ID: "q1", Time: c.Now(), Blocks: []core.Block{core.Text("and then?")}}, nil)
+	c.add(15 * time.Second)
+	a.contrib.AfterStored(ctx, result, nil) // let go, and shown
+	a.store(a.between())
+	if why := a.contrib.Holds(); !strings.Contains(why, "(box2)") {
+		t.Fatalf("the message told holds nothing: %q", why)
+	}
+	if _, err := a.contrib.PromptLines[0](ctx, agent.LineInfo{Prompt: agent.Prompt{Text: "and then?"}, ID: "q1", Turn: "t1"}); err != nil {
+		t.Fatal(err)
+	}
+	if why := a.contrib.Holds(); !strings.Contains(why, "(box2)") {
+		t.Errorf("a prompt put in line before the person saw the message ended its hold")
+	}
+}
+
+// What waits aside is kept with what waits in line: a program that stops
+// before the send's result loses none of it, though another session told it
+// meanwhile (the third review of item 514).
+func TestARestartLosesNothingSetAside(t *testing.T) {
+	data, b, c := chatBox(t)
+	ctx := context.Background()
+	dir := filepath.Join(t.TempDir(), "session")
+	joined := func() *aChat {
+		return joinChat(t, &feature{o: Options{Look: time.Hour}}, &app.Session{ID: "s1", Interactive: true, Dirs: app.Dirs{State: data, Session: dir}}, c)
+	}
+	a := joined()
+	reply, _ := command("call_send", "gnosh inbox send box stop the run", "")
+	a.contrib.AfterStored(ctx, reply, nil)
+	m := mustPut(t, b, "box2", "came while the session sent")
+	if parts := a.between(); len(parts) != 0 {
+		t.Fatalf("a request while the session sent was told %v", parts)
+	}
+	newChat(t, data, c).told()
+	a.contrib.Close(ctx)
+	c.add(time.Minute)
+	if told := joined().told(); !strings.Contains(told, m.ID) {
+		t.Errorf("after the program stopped mid-send, what was set aside was not told: %q", told)
+	}
+}
+
+// A turn that ends before a call that sends has its result (stopped, cut
+// off) lets go of what was set aside: it is told with the next prompt.
+func TestATurnsEndLetsGoOfWhatWasSetAside(t *testing.T) {
+	data, b, c := chatBox(t)
+	ctx := context.Background()
+	a := newChat(t, data, c)
+	reply, _ := command("call_send", "gnosh inbox send box stop the run", "")
+	a.contrib.AfterStored(ctx, reply, nil)
+	other := mustPut(t, b, "box2", "the build is green")
+	if parts := a.between(); len(parts) != 0 {
+		t.Fatalf("a request while the session sent was told %v", parts)
+	}
+	a.contrib.TurnEnded(ctx, agent.TurnResult{})
+	if told := a.told(); !strings.Contains(told, other.ID) {
+		t.Errorf("what was set aside was not told after the turn's end:\n%s", told)
+	}
+}
+
+// A restart that carries the session's shell over (its mark) remembers
+// which messages the session sent, from the receipts in the results of its
+// sends in its file: one no other session was told is not told to it
+// after. A session started afresh, with a new mark, is told it.
+func TestOwnMessagesOutliveARestart(t *testing.T) {
+	data, b, c := chatBox(t)
+	keyed(t, b)
+	shell := aShell(t)
+	own := mustPut(t, b, "watcher", "stop the run")
+	store := transcript.New(filepath.Join(t.TempDir(), "store"))
+	sess, err := store.Create(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply, result := command("call_send", "gnosh inbox send box stop the run", receiptOf(t, b, shell.Mark(), own))
+	// (And a call that is no send, whose result holds a receipt: no
+	// message of the session's.)
+	notSend, notSendResult := command("call_cat", "cat ~/coord.log", "")
+	other := mustPut(t, b, "box2", "the build is green")
+	notSendResult.Result = core.TextResult(receiptOf(t, b, shell.Mark(), other))
+	results := func(id string, r core.ToolResult) transcript.Entry {
+		return transcript.UserEntry(core.Message{Role: core.RoleUser, Blocks: []core.Block{core.ToolResultBlock(id, r)}}, transcript.SourceToolResults)
+	}
+	for _, e := range []transcript.Entry{
+		transcript.AssistantEntry(reply.Message, core.StopToolUse), results("call_send", result.Result),
+		transcript.AssistantEntry(notSend.Message, core.StopToolUse), results("call_cat", notSendResult.Result),
+	} {
+		if _, err := sess.Append(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	told := shelled(t, data, c, shell, sess).told()
+	if strings.Contains(told, own.ID) || !strings.Contains(told, other.ID) {
+		t.Errorf("after a restart the sender was told\n%s\nwant box2's message alone", told)
+	}
+	if told := shelled(t, data, c, aShell(t), sess).told(); !strings.Contains(told, own.ID) {
+		t.Errorf("a session started afresh, with a new mark, took a receipt of the old one for its own:\n%s", told)
+	}
+}
+
+// What is a command that sends, and what is a receipt.
+func TestSendsAndReceipts(t *testing.T) {
+	call := func(name, command string) core.Block {
+		in, _ := json.Marshal(map[string]string{"command": command})
+		return core.ToolUse("c1", name, in)
+	}
+	for _, c := range []struct {
+		u    core.Block
+		want bool
+	}{
+		{call("Bash", "gnosh inbox send box stop the run"), true},
+		{call("Bash", "~/.local/bin/gnosh inbox  send ai2 < note.txt && echo ok"), true},
+		{call("Bash", "gnosh inbox"), false},
+		{call("Bash", "echo the inbox sender"), false},
+		{call("Read", "gnosh inbox send box x"), false},
+		{core.ToolUse("c1", "Bash", json.RawMessage(`{"command": 7}`)), false},
+	} {
+		if got := sends(c.u); got != c.want {
+			t.Errorf("sends(%s %s) = %v", c.u.Name, c.u.Input, got)
+		}
+	}
+	const mark = "00112233445566778899aabbccddeeff"
+	_, b, _ := chatBox(t)
+	one, two := Message{ID: "20261227120000000000-watcher-0a1b2c3d", Text: "a"}, Message{ID: "20261227120001000000-box2-89abcdef", Text: "bc"}
+	if got := b.receipts(mark, fmt.Sprintf(sentLine, "box", 1, one.ID, noProof)); got != nil {
+		t.Errorf("an inbox with no key proved %q", got)
+	}
+	keyed(t, b)
+	text := receiptOf(t, b, mark, one) + "ok\n" + receiptOf(t, b, mark, two) +
+		fmt.Sprintf(sentLine, "x", 1, "not-a-name", "0123456789abcdef") +
+		fmt.Sprintf(sentLine, "x", 1, "20261227120002000000-box-11111111", "0123456789abcdef") +
+		fmt.Sprintf(sentLine, "x", 1, "20261227120003000000-box-22222222", noProof) +
+		receiptOf(t, b, "another mark", Message{ID: "20261227120005000000-box-44444444"}) +
+		"  " + receiptOf(t, b, mark, Message{ID: "20261227120004000000-box-33333333"})
+	if got := b.receipts(mark, text); !slices.Equal(got, []string{one.ID, two.ID}) {
+		t.Errorf("receipts = %q", got)
+	}
+	if got := b.receipts("", receiptOf(t, b, "", one)); got != nil {
+		t.Errorf("a session with no mark took %q for its own", got)
+	}
+	// Another machine's key proves nothing here.
+	_, elsewhere, _ := chatBox(t)
+	if err := elsewhere.ready(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(elsewhere.KeyPath(), []byte("another key"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.receipts(mark, receiptOf(t, elsewhere, mark, one)); got != nil {
+		t.Errorf("a receipt another machine's key proved counts here: %q", got)
 	}
 }

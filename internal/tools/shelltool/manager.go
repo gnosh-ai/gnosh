@@ -124,6 +124,16 @@ func newMark() string {
 // markEntry is the manager's mark as an entry of an environment.
 func (m *Manager) markEntry() string { return MarkVar + "=" + m.mark }
 
+// Mark is the manager's mark: what its commands find in MarkVar. The inbox
+// binds a send's receipt to it, so that only the session whose command sent
+// a message takes it for its own (spec/DECISIONS.md item 514). (Adopt
+// changes it, under mu.)
+func (m *Manager) Mark() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.mark
+}
+
 // marked keeps the processes of ps whose environment holds the manager's
 // mark: what a command of this session started, and what that started in
 // turn, unless one began its program with an environment of its own.

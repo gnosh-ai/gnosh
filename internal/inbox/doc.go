@@ -157,13 +157,22 @@
 // /restart: the file inbox-waiting in its folder), but none its own
 // conversation holds, so every session that runs when a message comes is
 // told it once, and one that comes while none runs is told by the next to
-// start. One request takes 16 KiB of messages as they are sent, escapes
-// and all, and eight at most, and no more than the conversation has room
-// for; the rest go with the requests after it, and the last one told says
-// how many wait. A message whose block would pass 4 KiB is given by its
-// start and, in a session with a folder of its own, a copy of its whole
-// text there (inbox/<id>.txt, as its block), which Read shows: the
-// inbox's own folder is closed to the model.
+// start. The session that sent it is not (item 514): one that leaves a
+// message in its own machine's inbox, for another session there, knows it
+// by the receipt gnosh inbox send prints in the result of its call that
+// sent it, with a proof the inbox's key makes for that session's shell
+// mark (receipt.go), and is not told it, so not held by it, also after a
+// restart that carries its background commands, and so its shell, over;
+// what comes from when that call is made until its result waits, two
+// minutes at most. Taking a message for one's own never ends or skips a
+// hold: one already in line is told, and holds, as any. One request takes
+// 16 KiB of messages as they are sent, escapes and all, and eight at most,
+// and no more than the conversation has room for; the rest go with the
+// requests after it, and the last one told says how many wait. A message
+// whose block would pass 4 KiB is given by its start and, in a session
+// with a folder of its own, a copy of its whole text there
+// (inbox/<id>.txt, as its block), which Read shows: the inbox's own folder
+// is closed to the model.
 //
 // The safety is in what a message can make the session do, not in holding
 // it back: the inbox hold (chat.holds, app.Contribution.Holds). From the

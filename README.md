@@ -842,7 +842,9 @@ line as it comes, and tells the model at once, as a message from that
 machine: information, and not your instruction. A turn at work is told it
 before its next request, whatever started the turn (you, the session's own
 work while you are away, a scheduled task, `/loop`); an idle session is
-woken by it, a turn of its own that says nobody typed it.
+woken by it, a turn of its own that says nobody typed it. A session that
+sends a message to its own machine, for another session there, is not told
+it back; what comes while it sends one is shown once the send is done.
 
 What keeps that safe is what a message can make the session do, not
 holding it back: **the inbox hold**. From the moment the model is told a

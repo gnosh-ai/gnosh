@@ -17,6 +17,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/config"
+	"github.com/gnosh-ai/gnosh/internal/core"
 	"github.com/gnosh-ai/gnosh/internal/prompt"
 	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
@@ -63,7 +64,7 @@ func (f *feature) session(_ context.Context, s *app.Session) (*app.Contribution,
 	if s.SubAgent || !s.Interactive || s.Dirs.State == "" {
 		return &app.Contribution{}, nil
 	}
-	c := &chat{f: f, s: s, box: f.box(s.Dirs.State), stop: make(chan struct{}), seen: map[string]bool{}, told: map[string]bool{}, toldFrom: map[string]time.Time{}, found: map[string]time.Time{}, queued: map[string]time.Time{}, wakes: map[string][]time.Time{}, spent: map[string]bool{}}
+	c := &chat{f: f, s: s, box: f.box(s.Dirs.State), stop: make(chan struct{}), seen: map[string]bool{}, told: map[string]bool{}, toldFrom: map[string]time.Time{}, found: map[string]time.Time{}, queued: map[string]time.Time{}, wakes: map[string][]time.Time{}, spent: map[string]bool{}, sending: map[string]bool{}, own: map[string]bool{}}
 	c.box.Now = s.Now
 	c.since = c.now()
 	c.remember()
@@ -135,6 +136,40 @@ type chat struct {
 	wokeFor, lastWake time.Time
 	wakes             map[string][]time.Time
 	spent             map[string]bool
+	// own are the messages this session sent, by the receipts in the
+	// results of its calls that sent: it is not told one (sent). It holds
+	// nothing either way: a message that is told holds the session as any
+	// does. sending are its shell calls that send to an inbox, by their
+	// ids, from when the reply that made them is stored until their
+	// results are; aside the messages found meanwhile, which wait for
+	// those results. sendResults are the results of the sends its file
+	// holds, read for receipts once its shell's mark, shellMark, is known
+	// (ready).
+	own, sending map[string]bool
+	aside        []setAside
+	sendResults  []string
+	shellMark    string
+}
+
+// shellMarkOf is the mark of the session's shell (shelltool.MarkVar),
+// which the receipts of its commands' sends are bound to; "" when it has
+// none. The shell is made, and a restart's handed over, before the
+// session is ready.
+func (c *chat) shellMarkOf() string {
+	if c.s.Shell == nil {
+		return ""
+	}
+	if m := c.s.Shell(); m != nil {
+		return m.Mark()
+	}
+	return ""
+}
+
+// setAside is a message found while the session sent one, and when it was
+// found.
+type setAside struct {
+	m  Message
+	at time.Time
 }
 
 func (c *chat) now() time.Time {
@@ -155,6 +190,7 @@ func (c *chat) remember() {
 		// a prompt they typed after it. A restart (which a model may ask
 		// for) does not lift it.
 		typedAt := map[string]time.Time{}
+		sendCalls := map[string]bool{}
 		for _, e := range c.s.Transcript.Entries() {
 			f := loopOf(e)
 			switch {
@@ -166,6 +202,23 @@ func (c *chat) remember() {
 					at = e.Timestamp
 				}
 				c.typedPrompt(at)
+			}
+			// The messages it sent itself, by the receipts in the results
+			// of its calls that sent (sent).
+			switch {
+			case e.Type == transcript.TypeAssistant:
+				for _, u := range e.Message.ToolUses() {
+					if sends(u) {
+						sendCalls[u.ID] = true
+					}
+				}
+			case e.Type == transcript.TypeUser && e.Source == transcript.SourceToolResults:
+				for _, b := range e.Message.Blocks {
+					if b.Type != core.BlockToolResult || !sendCalls[b.ToolUseID] {
+						continue
+					}
+					c.sendResults = append(c.sendResults, core.TextOf(b.Content))
+				}
 			}
 			// Only the inbox's own notes: a reply of the model's, or any
 			// other entry, that quotes a block's start tells nothing.
@@ -241,22 +294,41 @@ func (c *chat) keepWaiting() {
 	if path == "" {
 		return
 	}
-	if len(c.waiting) == 0 {
+	ids := c.waiting
+	for _, a := range c.aside {
+		ids = append(ids[:len(ids):len(ids)], a.m.ID)
+	}
+	if len(ids) == 0 {
 		os.Remove(path)
 		return
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return
 	}
-	_ = config.WriteFileAtomic(path, []byte(strings.Join(c.waiting, "\n")+"\n"), 0o600)
+	_ = config.WriteFileAtomic(path, []byte(strings.Join(ids, "\n")+"\n"), 0o600)
 }
 
-// ready begins the look at the inbox.
+// ready begins the look at the inbox, once the messages the session sent
+// before it started are known by their receipts. A restart that carries
+// the session's background commands over keeps its shell's mark; one
+// that starts the shell afresh makes a new one, which no earlier receipt
+// bears.
 func (c *chat) ready(*agent.Agent) {
 	every := c.f.o.Look
 	if every <= 0 {
 		every = lookEvery
 	}
+	mark := c.shellMarkOf() // (not under mu: it asks the shell)
+	c.mu.Lock()
+	c.shellMark = mark
+	for _, text := range c.sendResults {
+		for _, id := range c.box.receipts(c.shellMark, text) {
+			c.own[id] = true
+			c.seen[id] = true
+		}
+	}
+	c.sendResults = nil
+	c.mu.Unlock()
 	c.look()
 	c.wake()
 	go func() {
@@ -297,7 +369,22 @@ func (c *chat) look() {
 		return
 	}
 	c.broken = ""
+	// What waited aside past the end of any send is let go: a send may
+	// wait on the person's yes, and they are not kept from the rest
+	// meanwhile.
 	found := false
+	now := c.now()
+	kept := c.aside[:0]
+	for _, a := range c.aside {
+		if now.Sub(a.at) <= asideMost {
+			kept = append(kept, a)
+		} else if !c.own[a.m.ID] {
+			c.queue(a.m, now)
+		}
+	}
+	// (What is set aside is kept with what waits, in the waitingFile.)
+	aside := len(kept) < len(c.aside)
+	c.aside = kept
 	for _, e := range all {
 		if e.id == "" || c.seen[e.id] || e.told && e.at.Before(c.since) {
 			continue
@@ -307,22 +394,129 @@ func (c *chat) look() {
 			continue // looked at again next time
 		}
 		c.seen[e.id] = true
-		if err != nil {
-			continue // no message: it is looked at no more
+		if err != nil || c.own[e.id] {
+			continue // no message, or one the session sent: it is looked at no more
 		}
-		if len(c.waiting) >= maxWaiting {
-			c.more++
+		if len(c.sending) > 0 {
+			// A command of the session's sends: this may be its own
+			// message, which the command's result names (sent).
+			if len(c.aside) >= maxWaiting {
+				c.more++
+				continue
+			}
+			c.aside = append(c.aside, setAside{m, c.now()})
+			aside = true
 			continue
 		}
-		c.waiting = append(c.waiting, e.id)
-		c.found[e.id] = c.now()
-		found = true
-		c.notice(agent.LevelInfo, fmt.Sprintf("A message from %s came to this machine's inbox: “%s” The model is told it now, as a message from %s and not your words. /inbox lists them.",
-			m.From, oneLine(m.Text, 160), m.From))
+		found = c.queue(m, c.now()) || found
 	}
-	if found {
+	if found || aside {
 		c.keepWaiting()
 	}
+}
+
+// queue puts a message the session found at at in line to be told, and
+// shows the person its line, unless too many wait. It reports whether it
+// did. The caller holds c.mu, and writes the waitingFile after.
+func (c *chat) queue(m Message, at time.Time) bool {
+	if len(c.waiting) >= maxWaiting {
+		c.more++
+		return false
+	}
+	c.waiting = append(c.waiting, m.ID)
+	c.found[m.ID] = at
+	c.notice(agent.LevelInfo, fmt.Sprintf("A message from %s came to this machine's inbox: “%s” The model is told it now, as a message from %s and not your words. /inbox lists them.",
+		m.From, oneLine(m.Text, 160), m.From))
+	return true
+}
+
+// A session that leaves a message in its own machine's inbox, for another
+// session there, is neither told it nor held by it (spec/DECISIONS.md item
+// 514): the words are its own model's, and the inbox hold is for words
+// from elsewhere. Every other session is told it, and held by it, as
+// before. Which message is its own the receipt says that gnosh inbox send
+// prints (receipt.go), in the result of a call of the session's that sends,
+// and in no other. From when the reply that makes such a call is stored
+// until its result is, what comes to the inbox waits aside, so that the
+// person is not shown a line of a message the model will not be told; for
+// asideMost at most, since the call may first wait on the person's yes.
+
+// asideMost is how long a message waits aside at most: longer than any
+// send runs.
+const asideMost = sendDeadline + 30*time.Second
+
+// sendsRule is a command that sends to an inbox, as the session's shell
+// runs it.
+var sendsRule = regexp.MustCompile(`\binbox\s+send\b`)
+
+// sends reports whether a tool call of the session's is a command that
+// sends to an inbox.
+func sends(u core.Block) bool {
+	if u.Name != shellTool {
+		return false
+	}
+	var in struct {
+		Command string `json:"command"`
+	}
+	return json.Unmarshal(u.Input, &in) == nil && sendsRule.MatchString(in.Command)
+}
+
+// shellTool is the session's shell tool, by its name (shelltool.BashName).
+const shellTool = "Bash"
+
+// sendingIn takes in a reply of the session's as it is stored: each of its
+// calls that sends is sending until its result is stored.
+func (c *chat) sendingIn(m core.Message) {
+	var ids []string
+	for _, u := range m.ToolUses() {
+		if sends(u) {
+			ids = append(ids, u.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, id := range ids {
+		c.sending[id] = true
+	}
+}
+
+// sent takes in the result of a call of the session's as it is stored. The
+// messages the receipts in a sending call's result name, with their proofs,
+// are the session's own; another call's result names none. What was set
+// aside while calls sent is let go once none does.
+func (c *chat) sent(call, result string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.sending[call] {
+		return
+	}
+	delete(c.sending, call)
+	for _, id := range c.box.receipts(c.shellMark, result) {
+		c.own[id] = true
+		c.seen[id] = true
+	}
+	if c.letAsideGo() {
+		c.keepWaiting()
+	}
+}
+
+// letAsideGo puts what was set aside in line once no call of the session's
+// sends, but for the session's own messages, and reports whether it let any
+// go, for the waitingFile. The caller holds c.mu.
+func (c *chat) letAsideGo() bool {
+	if len(c.sending) > 0 || len(c.aside) == 0 {
+		return false
+	}
+	for _, a := range c.aside {
+		if !c.own[a.m.ID] {
+			c.queue(a.m, c.now())
+		}
+	}
+	c.aside = nil
+	return true
 }
 
 // notice puts a line in front of the person.
@@ -628,6 +822,14 @@ func (c *chat) tell(n agent.Note) error {
 // message that came while the turn ran and was not told before it ended,
 // rather than at the next look.
 func (c *chat) turnEnded(context.Context, agent.TurnResult) {
+	// A call whose result never came sends no more, and what was set
+	// aside is let go.
+	c.mu.Lock()
+	clear(c.sending)
+	if c.letAsideGo() {
+		c.keepWaiting()
+	}
+	c.mu.Unlock()
 	go func() {
 		c.look()
 		c.wake()
@@ -927,6 +1129,14 @@ var toldRule = regexp.MustCompile(`<inbox-message-[0-9a-f]{8} id="([0-9]{20}-[a-
 // only what was found before (promptLines). A note of the inbox's is in
 // the file now: the messages it tells are told, and move from new to read.
 func (c *chat) afterStored(_ context.Context, e agent.Entry, _ []transcript.Entry) {
+	switch e.Kind {
+	case agent.EntryAssistant:
+		c.sendingIn(e.Message)
+		return
+	case agent.EntryResult:
+		c.sent(e.ToolUseID, core.TextOf(e.Result.Content))
+		return
+	}
 	if e.Kind == agent.EntryQueued && !e.Hidden && e.Source == "" && e.ID != "" {
 		at := e.Time
 		if at.IsZero() {

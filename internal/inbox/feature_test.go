@@ -20,6 +20,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
 	"github.com/gnosh-ai/gnosh/internal/cli"
 	"github.com/gnosh-ai/gnosh/internal/shellquote"
+	"github.com/gnosh-ai/gnosh/internal/tools/shelltool"
 )
 
 // safeBuffer is a buffer several goroutines may write to and read.
@@ -537,8 +538,12 @@ func TestSendGoesOverSSHWithTheInboxKey(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r = w.gnosh("first line\r\nsecond line\r\n", "inbox", "send", "me@box2")
-	if r.code != 0 || !strings.Contains(r.out, "Sent to me@box2's inbox (23 bytes), kept there as 01797588000000000000-mac-0badc0de.") {
+	// (Run by a session's command: its receipt is bound to the session's
+	// shell mark, item 514.)
+	const mark = "00112233445566778899aabbccddeeff"
+	r = w.runWith(w.options(strings.NewReader("first line\r\nsecond line\r\n"), []string{shelltool.MarkVar + "=" + mark}, "inbox", "send", "me@box2"))
+	proof, _ := w.box().receiptProof(mark, "01797588000000000000-mac-0badc0de")
+	if r.code != 0 || !strings.Contains(r.out, "Sent to me@box2's inbox (23 bytes), kept there as 01797588000000000000-mac-0badc0de (receipt "+proof+").") || len(proof) != 16 {
 		t.Fatalf("send: %d\n%s\n%s", r.code, r.out, r.err)
 	}
 	// ssh -G says how the person's config reaches the host; the login reads

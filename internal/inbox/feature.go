@@ -18,6 +18,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/cli"
+	"github.com/gnosh-ai/gnosh/internal/tools/shelltool"
 )
 
 // takeWait is how long gnosh inbox take waits for a whole message on its
@@ -438,7 +439,17 @@ func (f *feature) send(ctx context.Context, c *app.CommandContext) int {
 		if !ok {
 			return fail(c, "send", fmt.Errorf("%s ended well but did not say that it kept the message (no receipt came back from gnosh inbox take), so it may not have: gnosh inbox there lists what came%s", host, theirs))
 		}
-		fmt.Fprintf(c.Stdout, "Sent to %s's inbox (%d bytes), kept there as %s.\n", host, len(text), id)
+		// (Bound to the mark of the session whose command this is: a person's
+		// own terminal has none, and no session takes its receipt.)
+		getenv := c.Getenv
+		if getenv == nil {
+			getenv = os.Getenv
+		}
+		proof, ok := b.receiptProof(getenv(shelltool.MarkVar), id)
+		if !ok {
+			proof = noProof
+		}
+		fmt.Fprintf(c.Stdout, sentLine, host, len(text), id, proof)
 		return cli.ExitOK
 	case code == notInbox:
 		fmt.Fprintf(c.Stderr, "gnosh inbox send: not delivered: %s let this machine in as an ordinary login, not through an inbox line for its key, and nothing ran there. gnosh inbox pair %s sets the line up.\n", host, host)
