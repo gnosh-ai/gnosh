@@ -50,9 +50,10 @@ type Options struct {
 	LoopMaxTurns Value[int]
 	// AwayAfter is how many seconds an interactive session waits, idle
 	// and with no key pressed, before it works on its own while the person
-	// is away; five minutes at the least after a turn the person's prompt
-	// started, and five times as long after a turn of its own that found
-	// nothing worth doing. Zero, the default, is off.
+	// is away; five minutes at the least after a turn of the person's
+	// (three once they told it to keep working), and five times as long
+	// after a turn of its own that found nothing worth doing. Zero, the
+	// default, is off.
 	AwayAfter Value[int]
 	// AutoUpdates says an interactive session looks for a newer release
 	// of gnosh and asks the person whether to install it. Nothing is
@@ -340,7 +341,7 @@ var optionDefs = []optionDef{
 		what: "an optional cap on /loop; zero or less means none", from: fromPlain + ", with the words of Claude Code's --max-turns",
 		num: func(o *Options) *Value[int] { return &o.LoopMaxTurns }},
 	{key: "awayAfter", kind: oInt, def: "0 (off)",
-		what: "seconds an interactive session waits, idle and with no key pressed, before it works on its own while you are away: a turn at a time on the next step of the recent work or the most pressing todo in mem, in the same conversation, until your next prompt stops it; after a turn your own prompt started it waits five minutes at the least, since you are there and the next word is yours; while you stay away it goes from one turn of its own to the next, and a turn that finds nothing worth doing rests it for five times the option's time, and for longer each time in a row; told to keep working and not stop, it waits for none of this until you tell it to stop: each turn starts as the last one ends, and only one that moved nothing rests it, for 1, 3, 5 … minutes and never more than 15; 0 is off (each such turn is requests to the model); /away turns it on and off, and the first interactive start asks; not from a project's file",
+		what: "seconds an interactive session waits, idle and with no key pressed, before it works on its own while you are away: a turn at a time on the next step of the recent work or the most pressing todo in mem, in the same conversation, until your next prompt stops it; after a turn of yours, and after you open the session, it waits five minutes at the least (three once you told it to keep working), since you are there and the next word is yours; while you stay away it goes from one turn of its own to the next, and a turn that finds nothing worth doing rests it for five times the option's time, and for longer each time in a row; told to keep working and not stop, it waits for nothing else until you tell it to stop: each turn of its own starts as the last one ends, and only one that moved nothing rests it, for 1, 3, 5 … minutes and never more than 15; 0 is off (each such turn is requests to the model); /away turns it on and off, and the first interactive start asks; not from a project's file",
 		from: fromPlain, ownOnly: true,
 		bounded: true, min: 0, max: 86400,
 		num: func(o *Options) *Value[int] { return &o.AwayAfter }},

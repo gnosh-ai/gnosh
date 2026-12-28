@@ -200,13 +200,14 @@ Built:
   `CronDelete` ("remind me at 3pm", "check the build every 20 minutes").
   `/loop <prompt>` with no interval lets the model choose when to come
   back (`ScheduleWakeup`); tasks come back with `-c` and `-r`.
-- **Work while you're away**: after a minute idle, gnosh goes on with
-  your work by itself, a turn at a time, until your next prompt. Tell it
-  to keep working and not stop, and it waits for nothing: each turn starts
-  as the last one ends, until you tell it to stop. Ask it something
-  meanwhile and it answers, then goes on; a command it was running runs on.
-  `/away` turns it on and off; the first run asks. On hardware you own it's
-  time not lost; on a server you pay per use for, it costs.
+- **Work while you're away**: five minutes after your last turn, gnosh goes
+  on with your work by itself, a turn at a time, until your next prompt.
+  Tell it to keep working and not stop, and each turn starts as the last one
+  ends, until you tell it to stop. Ask it something meanwhile and it
+  answers, leaves you three minutes for the next word, then goes on; a
+  command it was running runs on. `/away` turns it on and off; the first run
+  asks. On hardware you own it's time not lost; on a server you pay per use
+  for, it costs.
 - **Channels**, as Claude Code's: `--channels server:<name>` lets an MCP
   server of yours push events into the running session (a CI webhook, a
   chat bridge), which the model reads and acts on as they come; one that

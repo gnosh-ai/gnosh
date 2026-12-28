@@ -1209,31 +1209,6 @@ func TestSideQuestionStaysWhileThePersonsMessageIsLetIn(t *testing.T) {
 	hasNot(t, "what the person was told", strings.Join(f.noticed(0), "\n"), asideLeftLine)
 }
 
-// Which prompts are gnosh's own, the work going on: those cut an open
-// aside with nothing asked. A hidden prompt the person caused does not.
-func TestWhichPromptsAreGnoshsOwn(t *testing.T) {
-	for _, c := range []struct {
-		p    agent.Prompt
-		want bool
-	}{
-		{agent.Prompt{Hidden: true, Own: true, Source: app.SourceAway}, true},
-		{agent.Prompt{Hidden: true, Source: app.SourceTaskNotification, Trigger: "bg37"}, true},
-		{agent.Prompt{Hidden: true, Source: "monitor", Trigger: "bg4"}, true},
-		{agent.Prompt{Source: "cron"}, true},
-		{agent.Prompt{Hidden: true, Own: true, Source: "loop"}, true},
-		// (The first run of a /loop is the person's own command.)
-		{agent.Prompt{Source: "loop"}, false},
-		{agent.Prompt{Hidden: true, Source: "shell"}, false},
-		{agent.Prompt{Hidden: true, Source: "skill"}, false},
-		{agent.Prompt{Hidden: true, Source: "mcp-prompt"}, false},
-		{agent.Prompt{Text: "typed"}, false},
-	} {
-		if got := asideOwn(c.p); got != c.want {
-			t.Errorf("asideOwn(%+v) = %v, want %v", c.p, got, c.want)
-		}
-	}
-}
-
 // A side question the agent answers after looking something up is a side
 // question still: a file read and a look into mem change nothing, so the
 // work knows as much after them as before. The check is shown what was

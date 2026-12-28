@@ -11969,7 +11969,8 @@ or kept with the reason said (27).
     between the session's own turns, and five times that after one that
     found nothing. The order changed what a turn did, not when the next one
     came. The rulings:
-    - *The next turn starts as the last one ends*, his or its own. The
+    - *The next turn starts as the last one ends*, his or its own (since item
+      513, of his only the one whose last typed word is the order). The
       interface waits three seconds from his last key, so that a thought
       typed at once goes first, and `awayAfter` while words stand in the
       prompt box. Item 469 had weighed this against, for what he said on 6
@@ -14188,3 +14189,67 @@ or kept with the reason said (27).
     above and smaller ones; each is mended, with a test. With the DevTools
     port open, the browser is no fence for the person's files: that is said
     in the dialog that opens it.
+
+513. **Under a standing order too, the next word is the person's.** Jae, 27
+    December 2026: "gnosh /away always on working kicks in too early". Item
+    484 took every wait away under an order to keep working, the one after a
+    turn of his too: work began three seconds after his last key, over the
+    answer he was reading. What he had called inefficient was a session that
+    idled between turns of its own. Of his turns he had said that it "should
+    wait at least 3 minutes ... before doing anything" (6 December), and that
+    "instead of waiting for me to prompt again it started doing work. it
+    shouldn't do that as much" (8 December). The rulings:
+    - *After a turn of his the next word is his, order or none:* for three
+      minutes under an order, the least he has called enough, and for five
+      without one, as before; or for `awayAfter`, when that is longer. Then
+      the work goes on, and turn follows turn as item 484 has it.
+    - *The turn that gives the order goes on at once,* and so does one in
+      which he types it again, if it is the last he typed there: he has said
+      what comes next. A question he asks while that turn runs joins it, and
+      its answer is his to read.
+    - *Whoever opens a session is there:* one that is new, opened again or
+      cleared leaves him the same minutes. Work began `awayAfter` after the
+      start, and under an order after three seconds. Where gnosh started
+      again in it (an update, /restart, /cd), a session that was at its own
+      work goes on with it, unless that was stopped or cut short: he gave no
+      word to the model.
+    - *A turn is his if a prompt of his went out in it,* typed or sent by a
+      command: a skill, /review, /goal, the first run of a /loop, what a
+      !command printed. After a long /review work began as it ended, since
+      his last key lay before it. So is the turn that goes on with his task
+      once the model started gnosh again (Restart, a work tree): the report
+      he had asked for came, and work began over it. gnosh's own prompts are
+      told by their source, as for a side question (`app.OwnWork`), and news
+      that names none (an inbox's, a channel's, a hook's) by the loop's word
+      that he did not cause it, which the log keeps too (`own`).
+    - *News in those minutes takes none of them.* Once they are over, the
+      work follows a turn of news at once, as item 484 has it.
+    - *A turn he stopped, or that was cut short* (a call he refused, a hook
+      that ended it, in a sub-agent of its too), *leaves him the next word,
+      whatever turn it was:* for five minutes, and one of the session's own
+      for five times `awayAfter`, if that is longer. That is all that then
+      rests the work, not an hour from before because nothing was worth doing;
+      and news takes nothing of it, stopped or not, where a build that ended
+      seconds after Esc had set the work going again. A turn of news that mem
+      ends since it reached for other work (item 436) was not cut short: nobody
+      stopped that work.
+    - *The minutes go by the option as it stands,* so that `/away 60` ends
+      the hour that `/away 3600` had left him.
+    Weighed against: five minutes under an order as well (he wants no idling
+    there); counting from his last key alone (whoever reads presses none).
+    Gaps: a word of his that only sends the agent on ("continue") leaves the
+    minutes too, if it is not the order again; and so does the order's own
+    turn, once, when the model starts gnosh again in it. Tests: the minutes
+    after a question, with news in them and past them, with `awayAfter`
+    longer and made shorter; the order as the first and as the last word of a
+    turn, a very long one too, and typed again; a new session, one opened
+    again, one started again after his turn, after its own (nudged, with news
+    in it and after it), after one of its own that he stopped or a hook cut
+    short, and one he rewound; commands, a /loop's first run, a !command, a
+    channel's event; news, its sub-agent and the session's own work stopped
+    and cut short, after a longer rest, and with news in the new one, stopped
+    too, and another `awayAfter`; news that reached for other work; a prompt a
+    hook refused, also one that stopped the session's own work; the model's
+    restart in his task, in the session's own work, and with a move out of a
+    work tree; and a next prompt suggested again after his turn, but not after
+    the order's.

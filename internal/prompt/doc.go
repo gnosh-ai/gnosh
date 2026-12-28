@@ -319,7 +319,7 @@
 //     only what stays on the
 //     machine and can be undone; and the word that says nothing is worth
 //     doing, which rests the work a while. With a standing order of the
-//     person's (keep working, do not stop) it is sent as each turn ends,
+//     person's (keep working, do not stop) it is sent turn after turn,
 //     and the word says instead that everything left waits: told that
 //     nothing worth doing was no answer, and then how to give it, a model
 //     gave it (item 484).

@@ -37,6 +37,12 @@ func (p *program) restartArgs() []string {
 	return p.restart
 }
 
+// startedAgain reports whether this is the session gnosh started again in, and
+// not one that /clear, /resume or a rewind opened in that gnosh since.
+func (l *live) startedAgain() bool {
+	return l.p.restarted && l.reopen == "" && l.source != "clear"
+}
+
 // RelaunchesHere reports whether gnosh, as it ends, starts again in this
 // process and terminal (/restart, /cd, /update, a move of the session's
 // folder), not in the background (/background).

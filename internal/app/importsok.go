@@ -109,7 +109,7 @@ func (l *live) writeImports(a importsAnswer) error {
 // it, as in prepare.)
 func (l *live) askOutsideImports(set *instructions.Set) bool {
 	out := set.Unapproved()
-	if len(out) == 0 || !l.interactive || l.p.restarted && l.reopen == "" && l.source != "clear" {
+	if len(out) == 0 || !l.interactive || l.startedAgain() {
 		return false
 	}
 	if _, answered := l.outsideImports(); answered {

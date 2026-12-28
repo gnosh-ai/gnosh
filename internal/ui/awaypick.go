@@ -40,7 +40,7 @@ func (s *session) askAway() {
 		model = "Your model"
 	}
 	body := []string{
-		th.Quiet.Render("After a minute idle, gnosh goes on with your work by itself, a turn at a time."),
+		th.Quiet.Render("A few minutes after your last turn, gnosh goes on with your work by itself, a turn at a time."),
 		th.Quiet.Render("Each turn is requests to " + model + " (" + where + ")."),
 		th.Quiet.Render("· A third party's server you pay for: that costs while you're away."),
 		th.Quiet.Render("· Hardware you own: leave it on, so no time is lost."),

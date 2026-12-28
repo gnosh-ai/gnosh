@@ -1112,11 +1112,12 @@ func (s *session) awayRest() (rest app.AwayRest, ok bool) {
 // followed no sooner than the option's time after it began, which is one
 // turn of its own a wait at the most.
 //
-// Under a standing order of the person's none of these waits: the word comes
-// as the last turn ends (spec/DECISIONS.md item 484). Only a person who is at
-// the keys is let finish: for awayKeys after the last one, and for the
-// option's time while words of theirs stand in the prompt box, since the
-// prompt they send stops the turn.
+// A session that a standing order of the person's has at its own work waits
+// for none of these (AwayRest.AtOnce): the word comes as the last turn ends
+// (spec/DECISIONS.md item 484). Only a person who is at the keys is let
+// finish: for awayKeys after the last one, and for the option's time while
+// words of theirs stand in the prompt box, since the prompt they send stops
+// the turn.
 func (s *session) awayNext() time.Time {
 	rest, _ := s.awayRest()
 	if !rest.AtOnce {

@@ -124,8 +124,10 @@ type TurnResult struct {
 	// model stopped.
 	Driver string
 	// Planned is, for EndHalted, that the tool that ended the turn meant
-	// to (MetaPlanned): the turn is done, nothing went wrong.
-	Planned bool
+	// to (MetaPlanned): the turn is done, nothing went wrong. Later is that
+	// it left what it was called for to a later turn (MetaLater): nobody
+	// stopped the work.
+	Planned, Later bool
 	// Err is the failure of an EndFailed turn, in plain words.
 	Err error
 	// ErrorKind sorts that failure: "rate_limit", "overloaded",

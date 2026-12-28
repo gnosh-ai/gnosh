@@ -62,6 +62,7 @@ type outcome struct {
 	detail    string
 	driver    string
 	planned   bool
+	later     bool
 	objection string
 	err       error
 	kind      string
@@ -242,7 +243,7 @@ func (a *Agent) body(ctx context.Context, t *turn) *outcome {
 			case ro.stopped:
 				return stoppedOutcome()
 			case ro.halt != "":
-				return &outcome{reason: EndHalted, detail: ro.halt, driver: ro.haltBy, planned: ro.planned}
+				return &outcome{reason: EndHalted, detail: ro.halt, driver: ro.haltBy, planned: ro.planned, later: ro.later}
 			}
 			if ctx.Err() != nil {
 				// Stopped as the round's tools ended: the turn ends as
@@ -573,7 +574,7 @@ func (a *Agent) preparePrompts(ctx context.Context, t *turn, subs []*submission,
 		a.mu.Unlock()
 		parts = append(slices.Clone(parts), s.added...)
 
-		info := LineInfo{Prompt: s.prompt, ID: s.id, First: first, Folded: folded, Turn: t.id, Together: len(subs)}
+		info := LineInfo{Prompt: s.prompt, ID: s.id, First: first, Folded: folded, Turn: t.id, Own: s.own(), Together: len(subs)}
 		for _, f := range a.opts.Moments.PromptLines {
 			if ctx.Err() != nil {
 				break
@@ -650,7 +651,7 @@ func (a *Agent) appendPrompts(t *turn, ready []readyPrompt, folded bool) error {
 		}
 		entries = append(entries, Entry{
 			Kind: EntryPrompt, ID: s.id, Turn: t.id, Blocks: s.prompt.blocks(),
-			Hidden: s.prompt.Hidden, Source: s.prompt.Source,
+			Hidden: s.prompt.Hidden, Own: s.own(), Source: s.prompt.Source,
 		})
 		for _, p := range parts {
 			if !p.Before {
@@ -739,7 +740,7 @@ func (a *Agent) waitAdmitting(ctx context.Context) {
 func (a *Agent) ownPrompt(t *turn, source, text string) error {
 	id := a.newID()
 	err := a.appendLog(Entry{
-		Kind: EntryPrompt, ID: id, Turn: t.id, Hidden: true, Source: source,
+		Kind: EntryPrompt, ID: id, Turn: t.id, Hidden: true, Own: true, Source: source,
 		Blocks: []core.Block{core.Text(text)},
 	})
 	if err != nil {
@@ -878,6 +879,7 @@ func (a *Agent) finishTurn(t *turn, out *outcome) TurnResult {
 		Detail:      out.detail,
 		Driver:      out.driver,
 		Planned:     out.planned,
+		Later:       out.later,
 		Objection:   out.objection,
 		Err:         out.err,
 		ErrorKind:   out.kind,

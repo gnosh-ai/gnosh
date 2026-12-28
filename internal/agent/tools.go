@@ -60,6 +60,7 @@ type roundOutcome struct {
 	halt    string // why the turn must end, or empty
 	haltBy  string
 	planned bool  // the end is what the call that asked for it was for
+	later   bool  // what that call was for is left to a later turn
 	err     error // the log could not be written
 }
 
@@ -89,6 +90,7 @@ type round struct {
 	halt    string
 	haltBy  string
 	planned bool
+	later   bool
 	err     error
 	timer   *time.Timer
 	grace   <-chan time.Time
@@ -189,7 +191,7 @@ func (a *Agent) runTools(ctx context.Context, t *turn, rep *reply) roundOutcome 
 	if f := a.opts.Moments.AfterRound; f != nil && r.err == nil && r.halt == "" && !r.stopped && ctx.Err() == nil {
 		r.afterRound(f)
 	}
-	return roundOutcome{calls: r.calls, stopped: r.stopped || ctx.Err() != nil, halt: r.halt, haltBy: r.haltBy, planned: r.planned, err: r.err}
+	return roundOutcome{calls: r.calls, stopped: r.stopped || ctx.Err() != nil, halt: r.halt, haltBy: r.haltBy, planned: r.planned, later: r.later, err: r.err}
 }
 
 // afterRound tells the AfterRound moment how the round's calls went, once
@@ -615,16 +617,16 @@ func (r *round) refuse(c *callState, dec Decision) {
 		Reason: reason, Unattended: dec.Unattended,
 	})
 	if dec.Halt {
-		r.haltNow("the person refused permission for "+c.call.Name, "permission", false)
+		r.haltNow("the person refused permission for "+c.call.Name, "permission", false, false)
 	}
 	r.record(c)
 }
 
 // haltNow ends the turn once this round's results are stored. Calls that
 // are running are told to stop, and calls that have not started do not.
-func (r *round) haltNow(why, by string, planned bool) {
+func (r *round) haltNow(why, by string, planned, later bool) {
 	if r.halt == "" {
-		r.halt, r.haltBy, r.planned = why, by, planned
+		r.halt, r.haltBy, r.planned, r.later = why, by, planned, later
 	}
 	r.cancel()
 	r.startGrace()
@@ -880,7 +882,7 @@ func (r *round) finish(d execDone) {
 	}
 	c.parts = append(c.parts, d.verdict.Context...)
 	if d.verdict.Halt {
-		r.haltNow(firstNonEmpty(d.verdict.Reason, "a hook ended the turn after "+c.call.Name), "after-tool", false)
+		r.haltNow(firstNonEmpty(d.verdict.Reason, "a hook ended the turn after "+c.call.Name), "after-tool", false, false)
 	}
 	r.record(c)
 }
@@ -954,7 +956,8 @@ func (r *round) record(c *callState) {
 	if c.ran {
 		if why, ok := c.res.Meta[MetaHalt].(string); ok && strings.TrimSpace(why) != "" {
 			planned, _ := c.res.Meta[MetaPlanned].(bool)
-			r.haltNow(why, c.call.Name, planned)
+			later, _ := c.res.Meta[MetaLater].(bool)
+			r.haltNow(why, c.call.Name, planned, later)
 		}
 	}
 	a.mu.Lock()

@@ -395,6 +395,8 @@ type Entry struct {
 	// itself. It is not shown as something the person typed and is not
 	// offered by Up-arrow history.
 	Hidden bool
+	// Own says the person did not cause an EntryPrompt (PromptEvent.Own).
+	Own bool
 	// Source says who wrote an EntryNote, an EntryNotice, or an
 	// EntryPrompt the person did not type: "nudge:empty",
 	// "driver:stop-hook", "mem-line", "cron" (Prompt.Source). Up offers
@@ -570,6 +572,13 @@ const MetaHalt = "gnosh.halt"
 // and the front ends show the turn as done. Only the harness's own tools
 // set it.
 const MetaPlanned = "gnosh.planned"
+
+// MetaLater is the key of core.ToolResult.Meta by which a tool that ends the
+// turn (MetaHalt) says that it left what it was called for to a later turn,
+// as mem's fence does: nobody stopped the work, so the session may go on with
+// it. Its value is true, and the turn's result says so (TurnResult.Later).
+// Only the harness's own tools set it.
+const MetaLater = "gnosh.later"
 
 // StopWork is the error a moment returns to stop the work it stands before,
 // as a hook's "continue": false does: the session's start refuses the
@@ -762,6 +771,8 @@ type LineInfo struct {
 	Folded bool
 	// Turn is the id of the turn it starts or joins.
 	Turn string
+	// Own says the person did not cause it (PromptEvent.Own).
+	Own bool
 	// Together is how many prompts go out together with this one, itself
 	// counted: those that waited as the turn began, or that it took in at
 	// once.

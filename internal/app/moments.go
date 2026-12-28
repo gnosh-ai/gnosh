@@ -206,7 +206,7 @@ func (l *live) moments() agent.Moments {
 	}
 	// (The paths a prompt mentions come before what the features add, so
 	// that mem's line stays the last a prompt carries.)
-	m.PromptLines = append(m.PromptLines, l.firstPromptLines, l.stoppedLines, l.mentionLines, l.pastedLines, l.holdTurnLines)
+	m.PromptLines = append(m.PromptLines, l.firstPromptLines, l.stoppedLines, l.mentionLines, l.pastedLines, l.holdTurnLines, l.awayLines)
 	m.BeforeRequest = append(m.BeforeRequest, l.turnCap, l.settingsChanged, l.instructionsChanged, l.skillsChanged, l.headLines)
 	m.MoreRounds = l.moreRounds
 	var busy []func(context.Context) func()
@@ -1024,9 +1024,8 @@ func (l *live) turnEnded(ctx context.Context, res agent.TurnResult) {
 	l.offerRestart()
 	// (A /loop's next run made as a marked turn ends carries the mark.)
 	l.loopTurnEnded(l.markFor(""))
-	person := l.personSpoke()
 	l.awayTurnEnded(res)
-	l.updateTurnEnded(person)
+	l.updateTurnEnded(l.personSpoke(res.Turn))
 	l.rereadTurnEnded()
 	l.suggestNext(res)
 	l.holdTurnEnded()

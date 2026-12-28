@@ -61,7 +61,7 @@ import (
 // the session to it, and each turn of its own work that found nothing worth
 // doing rested it longer. The check now finds such a message standing. It
 // stays open and pressed, so that the session's own work goes on as each
-// turn ends, theirs too, with no wait (internal/app/away.go; item 484); it
+// turn of it ends, with no wait (internal/app/away.go; item 484); it
 // sends nobody back within a turn of the person's; the prompt of the
 // session's own work names it, and says that nothing worth doing is no
 // answer while it stands; and a turn of that work that would end with
@@ -375,7 +375,10 @@ func (j *join) awayAsks() []prompt.Ask {
 	var out []prompt.Ask
 	for _, r := range j.asks.open {
 		if r.pressed() {
-			out = append(out, r.line())
+			a := r.line()
+			// (The turn's record stands until a prompt starts the next.)
+			a.LastWord = clipText(j.turn.last, maxAskKept) == r.Words
+			out = append(out, a)
 		}
 	}
 	return out
@@ -677,8 +680,9 @@ func (j *join) asksJudged(ctx context.Context, te agent.TurnEnd) (agent.Verdict,
 // its work: to the next thing, once a turn (spec/DECISIONS.md item 469). A
 // turn that called a tool and ends without saying that nothing is worth
 // doing did something, and ends: the next one starts as it does (item 484).
-// So does the next after a turn that something in the background woke, which
-// is kept to its own work and not sent to other.
+// So does the next, unless the next word is still left to the person, after a
+// turn that something in the background woke, which is kept to its own work
+// and not sent to other.
 func (j *join) standingNudge(te agent.TurnEnd) agent.Verdict {
 	end := agent.Verdict{Action: agent.End}
 	j.mu.Lock()
@@ -1201,7 +1205,7 @@ func (j *join) applyVerdicts(ctx context.Context, client *gnovm.Client, a *agent
 			r.Standing, r.Due, r.Closed, r.Waits, r.On, r.Word, r.Tries, r.Found = true, false, false, false, "", "", 0, "standing: "+v.reason
 			delete(back, r.Name)
 			changed = append(changed, r)
-			goes := "The session goes on by itself as each turn ends, until you tell it to stop"
+			goes := "The session goes on by itself, turn after turn, until you tell it to stop"
 			if j.s.WorksOn != nil && !j.s.WorksOn() {
 				goes = "But work on its own is off here, so it stops as each turn ends: /away on turns it on"
 			}

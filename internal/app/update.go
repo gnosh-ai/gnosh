@@ -393,9 +393,9 @@ func (l *live) updateQuestion(r *update.Release) agent.Question {
 	}
 }
 
-// updateTurnEnded is told as a turn ends whether a prompt of the person's
-// own started it. Then they are at this session, and a release it knows
-// to be newer is put to them, once in the session for each release.
+// updateTurnEnded is told as a turn ends whether it held a prompt of the
+// person's. Then they are at this session, and a release it knows to be
+// newer is put to them, once in the session for each release.
 func (l *live) updateTurnEnded(person bool) {
 	if !person || !l.updatesOn() || l.p.newBuild() {
 		// (A gnosh installed since this one started is gone over to first:
@@ -421,12 +421,12 @@ func (l *live) updateTurnEnded(person bool) {
 	})
 }
 
-// personSpoke reports whether the turn that ends held a prompt the person
-// sent themselves (away.go keeps the word of it, until the turn's end).
-func (l *live) personSpoke() bool {
+// personSpoke reports whether the turn that ends held a prompt of the
+// person's (away.go keeps the word of it).
+func (l *live) personSpoke(turn string) bool {
 	l.away.mu.Lock()
 	defer l.away.mu.Unlock()
-	return l.away.spoke
+	return l.away.spoke == turn
 }
 
 // updateIdle says no question about a release is open and none is being

@@ -143,7 +143,7 @@ func TestWokenTurnIsKeptToTheWorkThatSetIt(t *testing.T) {
 	// The older plan's next todo: refused, nothing kept, and the turn ended.
 	refused := w.resultIn(path, "mem.Next()")
 	has(t, "the call for the older plan", refused, "not this turn's work: this turn was woken by background command bg", "` is outside it. Nothing of this call was kept, and the turn ends here")
-	has(t, "what the person was told", strings.Join(f.noticed(0), "\n"), "reached for other work in mem; that work waits for your next message")
+	has(t, "what the person was told", strings.Join(f.noticed(0), "\n"), "reached for other work in mem; that work waits for a turn of its own")
 	// The person's word: the same Next goes through.
 	has(t, "the person's turn", w.resultIn(path, "on the person's word"), "in `read-player-code` ")
 	hasNot(t, "the person's turn", w.resultIn(path, "on the person's word"), "not this turn's work")

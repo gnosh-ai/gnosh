@@ -223,6 +223,7 @@ func TestGuideNamesWhatThereIs(t *testing.T) {
 	for _, c := range []struct{ page, says string }{
 		{"about-speed", fmt.Sprintf("%d,%03d tokens on a llama.cpp server", defaultThinkingBudget/1000, defaultThinkingBudget%1000)},
 		{"about-own-work", "never sooner than " + minutes(awayHere) + " minutes after a turn of the user's"},
+		{"about-own-work", minutes(orderHere) + " minutes after one of the user's"},
 		{"about-own-work", fmt.Sprintf("%d times the option's wait, then %d, then %d", awayRest, 3*awayRest, 5*awayRest)},
 		{"about-own-work", "over " + minutes(planAfter) + " minutes is planned for time"},
 	} {

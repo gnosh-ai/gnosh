@@ -149,6 +149,7 @@ type loopFields struct {
 	ID          string            `json:"id,omitempty"`
 	Turn        string            `json:"turn,omitempty"`
 	Hidden      bool              `json:"hidden,omitempty"`
+	Own         bool              `json:"own,omitempty"`
 	Source      string            `json:"src,omitempty"`
 	Prompt      string            `json:"prompt,omitempty"`
 	Blocks      []core.Block      `json:"blocks,omitempty"`
@@ -252,7 +253,7 @@ func (l *sessionLog) encode(e agent.Entry) []transcript.Entry {
 			src = transcript.SourceNotice
 		}
 		te = transcript.UserEntry(core.Message{Blocks: e.Blocks}, src)
-		f.Hidden, f.Source = e.Hidden, e.Source
+		f.Hidden, f.Own, f.Source = e.Hidden, e.Own, e.Source
 	case agent.EntryNote:
 		src := transcript.SourceNotice
 		if strings.HasPrefix(e.Source, "hook") {
@@ -403,7 +404,7 @@ func decode(te *transcript.Entry) []agent.Entry {
 	e := agent.Entry{Kind: f.Kind, ID: f.ID, Turn: f.Turn, Time: te.Timestamp}
 	switch f.Kind {
 	case agent.EntryPrompt:
-		e.Blocks, e.Hidden, e.Source = te.Message.Blocks, f.Hidden, f.Source
+		e.Blocks, e.Hidden, e.Own, e.Source = te.Message.Blocks, f.Hidden, f.Own, f.Source
 	case agent.EntryNote:
 		e.Blocks, e.Source, e.Prompt = te.Message.Blocks, f.Source, f.Prompt
 	case agent.EntryAssistant:

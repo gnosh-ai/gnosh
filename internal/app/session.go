@@ -817,6 +817,8 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 		l.restoreCrons()
 		go l.runCron(l.ctx)
 	}
+	// (Before anything is sent to go on with after a restart.)
+	l.awayOpened()
 	l.startInitialPrompt()
 	// A session /restart opened in a newer build says what changed, and
 	// one /cd moved is told where it is now.

@@ -573,7 +573,8 @@ type Contribution struct {
 	// names them, and while one is listed a turn of that work that found
 	// nothing worth doing rests it no longer than the base wait, where it
 	// would rest longer each time. One that is a standing order (Standing)
-	// takes the waits away: that work goes on as each turn ends (item 484).
+	// takes the waits away: that work goes on as each turn of it ends, and as
+	// the one does whose last typed word the order is (items 484 and 513).
 	AwayAsks func() []prompt.Ask
 	// AwayHeld, when not nil, lists the person's open messages that wait on
 	// them: on hold at their word, or for an answer of theirs. That work's

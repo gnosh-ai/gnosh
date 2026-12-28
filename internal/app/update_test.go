@@ -285,10 +285,11 @@ func TestUpdateQuestionClosesAndSkips(t *testing.T) {
 // person's writing (QuestionData.ByItself; the interface's side is in
 // internal/ui, giveway_test.go). One that a front end did not put, for
 // words of the person's in its prompt box (NotPut), is put as their next
-// turn ends; one they typed over (GaveWay) is "not now": nothing is
-// fetched, and it is not put again in the session. gnosh.log says which.
+// turn ends, and not as one of news does; one they typed over (GaveWay) is
+// "not now": nothing is fetched, and it is not put again in the session.
+// gnosh.log says which.
 func TestUpdateQuestionGivesWay(t *testing.T) {
-	w := apptest.NewWorld(t, apptest.Reply{Text: "One."}, apptest.Reply{Text: "Two."}, apptest.Reply{Text: "Three."})
+	w := apptest.NewWorld(t, apptest.Reply{Text: "One."}, apptest.Reply{Text: "The build passed."}, apptest.Reply{Text: "Two."}, apptest.Reply{Text: "Three."})
 	exe := programFile(t)
 	place := newReleasePlace(t)
 	place.publish("1.1.0", "gnosh two", "A change")
@@ -303,13 +304,13 @@ func TestUpdateQuestionGivesWay(t *testing.T) {
 		t.Errorf("the question about the release was put %d times, never a time %d", len(updateAsks(f)), n)
 		return nil
 	}
-	turn := func(f *scripted, c SessionControls, words string) {
-		id, err := c.Submit(agent.Prompt{Text: words})
+	turn := func(f *scripted, c SessionControls, p agent.Prompt) {
+		id, err := c.Submit(p)
 		if err != nil {
 			t.Errorf("Submit: %v", err)
 			return
 		}
-		find(f, "the end of the turn of "+words, func(e *agent.TurnEndEvent) bool { return slices.Contains(e.Result.Prompts, id) })
+		find(f, "the end of the turn of "+p.Text, func(e *agent.TurnEndEvent) bool { return slices.Contains(e.Result.Prompts, id) })
 	}
 	answer := func(f *scripted, c SessionControls, q *agent.QuestionEvent, choice string) {
 		if err := c.Answer(q.Question.ID, agent.Answer{Choice: choice}); err != nil {
@@ -321,7 +322,7 @@ func TestUpdateQuestionGivesWay(t *testing.T) {
 	_, r := attach(t, w, updating(exe, place), func(ctx context.Context, c SessionControls, f *scripted) int {
 		defer c.Quit("prompt_input_exit")
 		find(f, "the line that the release is out", func(e *agent.NoticeEvent) bool { return strings.Contains(e.Text, "gnosh 1.1.0 is out") })
-		turn(f, c, "one")
+		turn(f, c, agent.Prompt{Text: "one"})
 		q := asked(f, 1)
 		if q == nil {
 			return 1
@@ -330,12 +331,17 @@ func TestUpdateQuestionGivesWay(t *testing.T) {
 			t.Errorf("the question about the release carries %#v; want it to give way to the person's writing", q.Question.Data)
 		}
 		answer(f, c, q, NotPut)
-		turn(f, c, "two")
+		turn(f, c, agent.Prompt{Text: "A background command has ended.", Hidden: true, Own: true, Source: "background"})
+		time.Sleep(100 * time.Millisecond)
+		if n := len(updateAsks(f)); n != 1 {
+			t.Errorf("the question was put %d times, the last as a turn of news ended", n)
+		}
+		turn(f, c, agent.Prompt{Text: "two"})
 		if q = asked(f, 2); q == nil {
 			return 1
 		}
 		answer(f, c, q, GaveWay)
-		turn(f, c, "three")
+		turn(f, c, agent.Prompt{Text: "three"})
 		time.Sleep(200 * time.Millisecond)
 		if n := len(updateAsks(f)); n != 2 {
 			t.Errorf("the question was put %d times; want twice, and not again once the person typed over it", n)

@@ -220,6 +220,8 @@ type Ask struct {
 	// a thing to finish (keep working, do not stop), which holds until the
 	// person's word ends it (spec/DECISIONS.md item 469).
 	Standing bool
+	// LastWord says it is the last they typed in the turn that ran last.
+	LastWord bool
 }
 
 // maxAsksListed is the most of the person's open messages a line names;
@@ -532,9 +534,9 @@ func (s *Set) LoopCheckIn(turns int) string {
 // on hold at their word, or for an answer of theirs. The prompt names them
 // as what the session's own work leaves alone. A standing order among asks
 // is no work to take first: the prompt opens with it, in place of the
-// person's being away, since the work then goes on as their own turn ends,
-// and offers no way out but that everything left waits (spec/DECISIONS.md
-// items 469 and 484).
+// person's being away, since the work then goes on turn after turn, and
+// offers no way out but that everything left waits (spec/DECISIONS.md items
+// 469 and 484).
 func (s *Set) AwayWith(asks, held []Ask) string {
 	vals := values{"marker": AwayIdle}
 	var orders, rest []Ask

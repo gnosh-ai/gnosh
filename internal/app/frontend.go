@@ -217,9 +217,11 @@ type AwayRest struct {
 	Until time.Time
 	// Why says in a few words what holds it until then, "" when nothing does.
 	Why string
-	// AtOnce says that a standing order of the person's holds (keep working,
-	// do not stop): the work goes on as soon as Until has come, and does not
-	// wait for SessionInfo.AwayAfter to go by with no key pressed.
+	// AtOnce says that a standing order of the person's (keep working, do not
+	// stop) has the session at its own work: that goes on as soon as Until
+	// has come, and does not wait for SessionInfo.AwayAfter to go by with no
+	// key pressed. It is false from when the next word is left to the person
+	// until the work has begun again.
 	AtOnce bool
 }
 

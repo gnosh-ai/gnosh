@@ -46,12 +46,17 @@ import (
 // alone (awayHeld; Jae, 19 December 2026, of work he had paused: "it's
 // still spamming the prompt"; spec/DECISIONS.md item 467).
 //
-// A standing order (keep working, do not stop) takes the waits away: while
-// it stands the next turn starts as the last one ends, one of the person's
-// too (Jae, 21 December 2026: "i told [it] to not idle and yet it keeps
+// A standing order (keep working, do not stop) takes the waits between the
+// session's own turns away: while it stands the next one starts as the last
+// one ends, and as the turn that gave the order does, if they typed nothing
+// after it (Jae, 21 December 2026: "i told [it] to not idle and yet it keeps
 // idling, waiting for 'idle · goes on by itself at 19:23'... this is
-// inefficient"; spec/DECISIONS.md item 484). What still rests it is a
-// turn of its own that moved nothing, on a clock of minutes, and Esc.
+// inefficient"; spec/DECISIONS.md item 484). What still rests it is a turn of
+// its own that moved nothing, on a clock of minutes, Esc, and the person: any
+// other turn of theirs, typed or by a command, leaves them the next word, for
+// less time than without the order. Until 27 December 2026 it left them none,
+// and the work went on over the answer they were reading (Jae: "/away always
+// on working kicks in too early"; item 513).
 
 // How the session's own work rests.
 const (
@@ -71,13 +76,15 @@ const (
 	// one that waits for a long command is asked again while it waits.
 	awayRest     = 5
 	awayRestMost = 160
-	// awayHere is the least time that passes after a turn the person's own
-	// prompt started before the session works on its own, whatever the
-	// option's time: the person is there, and the next word is theirs (Jae,
-	// 6 December 2026: "you responded and within a minute i think,
-	// mem.Show()... should wait at least 3 minutes ... before doing
-	// anything").
-	awayHere = 5 * time.Minute
+	// awayHere is the least time that passes after a turn of the person's,
+	// and after they open the session, before the session works on its own,
+	// whatever the option's time: the person is there, and the next word is
+	// theirs (Jae, 6 December 2026: "you responded and within a minute i
+	// think, mem.Show()... should wait at least 3 minutes ... before doing
+	// anything"). orderHere is that time while a standing order of theirs
+	// holds: the least he called enough, since he wants no idling then.
+	awayHere  = 5 * time.Minute
+	orderHere = 3 * time.Minute
 	// orderRest is how long the work rests under a standing order of the
 	// person's after a turn of its own that moved nothing: 1, 3, 5 …
 	// minutes, each time in a row, and never more than orderRestMost.
@@ -114,17 +121,25 @@ type awayState struct {
 	// yielded says the person's prompt stopped that turn.
 	id      string
 	yielded bool
-	// until is when the session may work on its own again after a turn
-	// that rested it, why what rested it, and idle how many turns of its
-	// own in a row found nothing worth doing.
+	// until is when the session may work on its own again after a turn of
+	// its own that rested it, why what rested it, and idle how many of them
+	// in a row found nothing worth doing.
 	until time.Time
 	why   string
 	idle  int
-	// spoke says the person sent a prompt whose turn has not ended, here is
-	// until when the session leaves the next word to them after such a
-	// turn, and hereWhy why.
-	spoke   bool
+	// spoke is the turn a prompt of theirs last went out in, and typed says
+	// they typed that prompt, where a command of theirs may have sent it.
+	spoke string
+	typed bool
+	// here is since when the session leaves the next word to them, for waits
+	// of the option's or for least when that is longer (awayLeft), and hereWhy
+	// why: from the end of such a turn or of any that they stopped or that was
+	// cut short, and from when they open the session or send a prompt. It is
+	// zero after a turn in which a standing order was the last they had to
+	// say, and once a turn that was not theirs has ended after that time.
 	here    time.Time
+	waits   int
+	least   time.Duration
 	hereWhy string
 	// did is the calls the turn under way has made, each with whether it
 	// went well, and before those of the session's own turn before it
@@ -245,7 +260,7 @@ func (l *live) slashAway(ctx context.Context, c *SlashContext) error {
 		c.Say("Away work is off: gnosh waits for you. /away turns it on.")
 		return nil
 	}
-	c.Say("Away work is on: after %d s idle, gnosh goes on with your work by itself. Each turn is requests to your model. /away turns it off.", n)
+	c.Say("Away work is on: after %d s idle, and no sooner than %g minutes after your last turn (%g if you told it to keep working), gnosh goes on with your work by itself. Each turn is requests to your model. /away turns it off.", n, awayHere.Minutes(), orderHere.Minutes())
 	return nil
 }
 
@@ -268,9 +283,9 @@ func (c *controls) AwayRest() (rest AwayRest, ok bool) {
 	order := standing(l.awayAsks())
 	l.away.mu.Lock()
 	defer l.away.mu.Unlock()
-	rest = AwayRest{Until: l.away.until, Why: l.away.why, AtOnce: order}
-	if l.away.here.After(rest.Until) {
-		rest.Until, rest.Why = l.away.here, l.away.hereWhy
+	rest = AwayRest{Until: l.away.until, Why: l.away.why, AtOnce: order && l.away.here.IsZero()}
+	if left := l.awayLeft(); left.After(rest.Until) {
+		rest.Until, rest.Why = left, l.away.hereWhy
 	}
 	return rest, true
 }
@@ -290,7 +305,95 @@ func (l *live) goesOn() bool {
 	now := l.p.now()
 	l.away.mu.Lock()
 	defer l.away.mu.Unlock()
-	return !now.Before(l.away.until) && !now.Before(l.away.here)
+	return !now.Before(l.away.until) && l.away.here.IsZero()
+}
+
+// awayOpened leaves the next word to the person as the session opens, as a
+// turn of theirs does: whoever has just opened it, or cleared it, is there,
+// and has something to say. A session that was at work by itself as gnosh
+// started again in it (for an update, /restart, /cd) goes on with that work.
+func (l *live) awayOpened() {
+	if l.startedAgain() && l.wasAtWork() {
+		return
+	}
+	asks := l.awayAsks()
+	l.away.mu.Lock()
+	defer l.away.mu.Unlock()
+	l.awayLeave(1, awayLeast(asks), whyTheirs)
+}
+
+// wasAtWork reports whether the session was at its own work last, and that
+// was neither stopped nor cut short. News, and going on after a restart, are
+// part of what was under way before them.
+func (l *live) wasAtWork() bool {
+	cut := false
+	for e, err := range l.log.Recent(l.ctx) {
+		switch {
+		case err != nil, e.Kind == agent.EntryTurn && e.Reason == agent.EndStopped:
+			return false
+		case e.Kind == agent.EntryTurn:
+			cut = e.Reason == agent.EndHalted
+		case e.Kind == agent.EntryResult && (e.Result.Meta[agent.MetaPlanned] == true || e.Result.Meta[agent.MetaLater] == true):
+			// (A tool ended the turn as it meant to: a restart, mem's fence.)
+			cut = false
+		case e.Kind != agent.EntryPrompt, e.Nudge():
+		case cut:
+			return false
+		case e.Source == SourceAway:
+			return true
+		case !resumes(e.Source) && !OwnWork(agent.Prompt{Own: e.Own, Source: e.Source}):
+			return false
+		}
+	}
+	return false
+}
+
+// resumes reports whether source is that of the prompt with which the model
+// goes on where it left off, in a gnosh started at its own call
+// (restarttool.go, worktreetool.go).
+func resumes(source string) bool { return source == "restart" || source == "worktree" }
+
+// OwnWork reports whether gnosh wrote a prompt itself, as the work going
+// on: the session's own work while the person is away, a scheduled task's
+// prompt and each later run of a /loop, the news of something the session
+// started earlier, the "go on" after the session moved. A hidden prompt the
+// person caused is not one, and neither is the first run of a /loop, which
+// is their own command.
+func OwnWork(p agent.Prompt) bool {
+	if p.Own || p.Trigger != "" {
+		return true
+	}
+	switch p.Source {
+	case SourceAway, SourceTaskNotification, "cron", "monitor":
+		return true
+	}
+	return false
+}
+
+// awayLeast is how long the next word is left to the person at the least,
+// with asks the messages of theirs that are pressed.
+func awayLeast(asks []prompt.Ask) time.Duration {
+	if standing(asks) {
+		return orderHere
+	}
+	return awayHere
+}
+
+// awayLeave leaves the next word to the person from now on, for waits of the
+// option's or for least when that is longer (awayLeft). The caller holds
+// away.mu.
+func (l *live) awayLeave(waits int, least time.Duration, why string) {
+	l.away.here, l.away.waits, l.away.least, l.away.hereWhy = l.p.now(), waits, least, why
+}
+
+// awayLeft is until when the next word is the person's, by the option as it
+// is set now. It is zero when it is not left to them. The caller holds
+// away.mu.
+func (l *live) awayLeft() time.Time {
+	if l.away.here.IsZero() {
+		return time.Time{}
+	}
+	return l.away.here.Add(max(time.Duration(l.away.waits)*l.awayAfter(), l.away.least))
 }
 
 // awayOn reports whether the session works on its own at all while the
@@ -320,7 +423,7 @@ func (l *live) awayStart() {
 	}
 	l.away.mu.Lock()
 	now := l.p.now()
-	rest := now.Before(l.away.until) || now.Before(l.away.here)
+	rest := now.Before(l.away.until) || now.Before(l.awayLeft())
 	lost, on := l.away.id != "", l.away.on
 	l.away.mu.Unlock()
 	if rest {
@@ -354,17 +457,18 @@ func (l *live) awayStart() {
 }
 
 // awayYield is told, before a prompt the person sent goes in, that they
-// are back: the work rests no more, and it reports whether a turn the
-// session started on its own is under way, which is to stop so that the
-// prompt goes out at once. (With the session idle, a prompt recorded as
-// sent is one whose end was never told, as one withdrawn before it ran;
-// it is forgotten, so that the person's own turn is never the one
-// stopped.)
+// are back: the work rests no more and leaves them the next word, should a
+// hook refuse the prompt. It reports whether a turn the session started on
+// its own is under way, which is to stop so that the prompt goes out at once.
+// (With the session idle, a prompt recorded as sent is one whose end was
+// never told, as one withdrawn before it ran; it is forgotten, so that the
+// person's own turn is never the one stopped.)
 func (l *live) awayYield(a *agent.Agent) bool {
+	asks := l.awayAsks()
 	l.away.mu.Lock()
 	defer l.away.mu.Unlock()
 	l.away.until, l.away.idle = time.Time{}, 0
-	l.away.spoke = true
+	l.awayLeave(1, awayLeast(asks), whyTheirs)
 	if l.away.id == "" {
 		return false
 	}
@@ -374,6 +478,25 @@ func (l *live) awayYield(a *agent.Agent) bool {
 	}
 	l.away.yielded = true
 	return true
+}
+
+// awayLines is a PromptLines provider that gives none: it notes, as a prompt
+// of the person's goes out, that the turn is theirs (awayTurnEnded). They
+// typed it, or a command of theirs sent it (a skill, /review, /loop, what a
+// !command printed). A model that goes on after it started gnosh again is at
+// their task still, if it was before.
+func (l *live) awayLines(_ context.Context, info agent.LineInfo) ([]agent.Part, error) {
+	theirs := !info.Own && !OwnWork(info.Prompt)
+	if resumes(info.Prompt.Source) {
+		theirs = !l.wasAtWork()
+	}
+	if theirs {
+		l.away.mu.Lock()
+		defer l.away.mu.Unlock()
+		l.away.until, l.away.idle = time.Time{}, 0
+		l.away.spoke, l.away.typed = info.Turn, info.Prompt.Typed()
+	}
+	return nil, nil
 }
 
 // awayKeepRunning sends what a turn of the session's own runs in the
@@ -396,63 +519,77 @@ func (l *live) awayStopped() {
 	l.away.mu.Lock()
 	defer l.away.mu.Unlock()
 	if l.away.id != "" && !l.away.yielded {
-		l.away.until, l.away.why = l.p.now().Add(awayRest*l.awayAfter()), whyStopped
+		l.awayLeave(awayRest, awayHere, whyStopped)
 	}
 }
 
-// awayTurnEnded follows every turn as it ends. One the session started on
-// its own that found nothing worth doing, called no tool, or failed, rests
-// the work, for longer each time in a row; one that did something ends the
-// row. While a message of the person's is pressed (AwayAsks: open, not
-// waiting on something, and not set aside), such a turn rests the work for
+// awayTurnEnded follows every turn as it ends. One that held a prompt of the
+// person's (awayLines), that they stopped, or that was cut short (a call they
+// refused with no word, a hook that ended it) leaves the next word to them,
+// counted from its end (awayLeave): for awayRest of the option's waits, if
+// that is longer, when it was the session's own. News takes nothing of that,
+// stopped or not. Of the others, one the session started on its own
+// that found nothing worth doing, called no tool, or failed, rests the work,
+// for longer each time in a row, and one that did something ends the row.
+// While a message of theirs is pressed (AwayAsks: open, not waiting on
+// something, and not set aside), a turn that found nothing rests the work for
 // the base wait and no longer: their order is not left for hours while the
 // session tells itself that nothing is worth doing (spec/DECISIONS.md item
-// 435). One that waits on them holds nothing, so a night of waiting for
-// their reply rests as it did before. A turn
-// the person's prompt started leaves the next word to them: for the
-// option's time, and for awayHere at the least, counted from the end of
-// the last turn that held a prompt of theirs. Any other turn, such as the
-// one gnosh starts with the news that a command in the background has
-// ended, ends the rest: there is something new to go on.
+// 435). One that waits on them holds nothing, so a night of waiting for their
+// reply rests as it did before. Any other turn, such as the one gnosh starts
+// with the news that a command in the background has ended, ends such a rest,
+// and takes nothing of what is left to the person: there is something new to
+// go on.
 //
-// Under a standing order of theirs none of that waits (spec/DECISIONS.md
-// item 484): the work goes on as their turn ends, and as each of its own
-// does. One of its own that moved nothing rests it on a clock of minutes
-// (pause), so that a session that can only wait does not fill its
-// conversation with asking: one that found nothing to do though asked
-// twice, that failed, or whose calls all failed or were those of the one
-// before it again. A turn they stopped, and one that was cut short (a call
-// they refused with no word, a hook that ended it), rest it as Esc does.
+// Under a standing order of theirs the work goes on as each of its own turns
+// ends, and as one does in which the order was the last they had to say
+// (spec/DECISIONS.md items 484 and 513). One of its own that moved nothing
+// rests it on a clock of minutes (pause), so that a session that can only
+// wait does not fill its conversation with asking: one that found nothing to
+// do though asked twice, that failed, or whose calls all failed or were those
+// of the one before it again.
 func (l *live) awayTurnEnded(res agent.TurnResult) {
-	queued := 0
-	if a := l.agentReady.Load(); a != nil {
-		queued = a.State().Queued
-	}
 	asks := l.awayAsks()
 	order := standing(asks)
 	l.away.mu.Lock()
 	defer l.away.mu.Unlock()
 	now := l.p.now()
+	spoke := l.away.spoke == res.Turn
 	own := l.away.id != "" && slices.Contains(res.Prompts, l.away.id)
+	// (Their prompt stops a turn of its own too, and has the next word left
+	// to them already: awayYield.)
+	stopped := res.Reason == agent.EndStopped && !(own && l.away.yielded)
+	cut := res.Reason == agent.EndHalted && !res.Planned && !res.Later
 	did, before := l.away.did, l.away.before
 	l.away.did, l.away.before, l.away.on = nil, nil, false
 	if own {
 		l.away.id, l.away.yielded = "", false
 		l.away.before = did
 	}
-	cut := res.Reason == agent.EndHalted && !res.Planned
-	if l.away.spoke {
-		l.away.here, l.away.hereWhy = now.Add(max(l.awayAfter(), awayHere)), whyTheirs
-		switch {
-		case res.Reason == agent.EndStopped:
-			l.away.hereWhy = whyStopped
-		case cut:
-			l.away.hereWhy = whyCut
-		case order:
-			l.away.here = time.Time{}
+	if spoke || stopped || cut {
+		l.away.until, l.away.idle = time.Time{}, 0
+		waits := 1
+		if own {
+			waits = awayRest
 		}
-		l.away.spoke = queued > 0
+		switch {
+		case !spoke && !own && l.awayLeft().After(now.Add(max(l.awayAfter(), awayHere))):
+			// (News, in the longer rest of a turn of its own that they stopped.)
+		case stopped:
+			l.awayLeave(waits, awayHere, whyStopped)
+		case cut:
+			l.awayLeave(waits, awayHere, whyCut)
+		case l.away.typed && slices.ContainsFunc(asks, func(a prompt.Ask) bool { return a.Standing && a.LastWord }):
+			// They have just told the session to keep working.
+			l.away.here = time.Time{}
+		default:
+			l.awayLeave(1, awayLeast(asks), whyTheirs)
+		}
 		return
+	}
+	if !now.Before(l.awayLeft()) {
+		// (The person had their minutes, and this turn was not theirs.)
+		l.away.here = time.Time{}
 	}
 	failed := res.Reason == agent.EndFailed
 	// (A turn of one reply called no tool: it did nothing, whatever it
@@ -461,10 +598,6 @@ func (l *live) awayTurnEnded(res agent.TurnResult) {
 	switch {
 	case !own:
 		l.away.until, l.away.idle = time.Time{}, 0
-	case order && l.away.until.After(now):
-		// They stopped it (awayStopped).
-	case order && cut:
-		l.away.until, l.away.why = now.Add(awayRest*l.awayAfter()), whyCut
 	case order && failed:
 		l.away.pause(now, whyFailed)
 	case order && (nothing || len(did) == 0):

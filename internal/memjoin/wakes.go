@@ -393,7 +393,8 @@ func (j *join) haltFenced(res core.ToolResult) core.ToolResult {
 	j.mu.Unlock()
 	why = firstOf(why, "something the session ran beside its work")
 	if _, ok := res.Meta[gnovmtools.MetaFenced].(string); ok {
-		res.Meta[agent.MetaHalt] = "this turn, woken by " + why + ", reached for other work in mem; that work waits for your next message"
+		res.Meta[agent.MetaHalt] = "this turn, woken by " + why + ", reached for other work in mem; that work waits for a turn of its own"
+		res.Meta[agent.MetaLater] = true
 		return res
 	}
 	if _, ok := res.Meta[gnovmtools.MetaFenceDone].(string); ok {

@@ -2359,6 +2359,20 @@ kept from hosted models, unless the word "hosted"; the tests, and the runs by
 hand from his MacBook. Seven reviews by other Claudes found the holes these
 close.
 
+On 27 December 2026, saying yes to the release of the two before this:
+
+> do it. but also, gnosh /away always on working kicks in too early
+
+Set: under a standing order too, a turn of his leaves him the next word
+(`spec/DECISIONS.md` item 513). His: the report, and the three minutes, from
+what he had said on the 6th. Claude's own: that a turn whose last typed word is
+the order goes on at once; the same minutes for whoever opens a session, but
+not where gnosh started again in the middle of its own work; that a turn a
+command of his began is his as one he typed is, and one that goes on with his
+task after a restart; that news he stopped rests the work; the tests. A
+review by another Claude found four ways the work still began over an answer
+of his.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

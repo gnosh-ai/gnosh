@@ -256,11 +256,12 @@ func TestStandingOrderGoesOnAsTheTurnEnds(t *testing.T) {
 	g.wait(time.Second)
 	settled(1, "3 s after the start")
 
-	// A turn that ran longer than that is followed at once, the person's too.
-	g.keys(`"is the domain live yet?" <Enter>`).start()
+	// A turn that ran longer than that is followed at once, the one in which
+	// they gave the order too.
+	g.keys(`"keep working and don't stop" <Enter>`).start()
 	g.wait(time.Minute)
 	settled(1, "a minute into a turn")
-	g.ev(said("Not yet.\n"), turnEnd(agent.EndCompleted), idle())
+	g.ev(said("On it.\n"), turnEnd(agent.EndCompleted), idle())
 	settled(2, "as the turn ended")
 
 	// The person types as it ends: what stands in the box holds it, for the
@@ -292,6 +293,21 @@ func TestStandingOrderGoesOnAsTheTurnEnds(t *testing.T) {
 	g.liveHas("idle · found nothing to do · " + words + "at ")
 	g.wait(time.Minute)
 	settled(5, "as the rest is over")
+
+	// Any other turn of theirs leaves them the next word: the line says so,
+	// and a key in those minutes makes them longer (Jae, 27 December 2026:
+	// "/away always on working kicks in too early").
+	g.keys(`"is the domain live yet?" <Enter>`).start()
+	g.wait(time.Minute)
+	rests(app.AwayRest{Until: g.now.Add(3 * time.Minute), Why: "your turn"})
+	g.ev(said("Not yet.\n"), turnEnd(agent.EndCompleted), idle())
+	g.liveHas("idle · your turn · " + words + "at ")
+	g.wait(2 * time.Minute)
+	g.keys(`"x" <Backspace>`)
+	g.wait(3*time.Minute - time.Second)
+	settled(5, "just under three minutes after a key")
+	g.wait(time.Second)
+	settled(6, "three minutes after a key")
 }
 
 // An update that waits to start the session again goes before its next turn:

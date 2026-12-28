@@ -11,6 +11,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
+	"github.com/gnosh-ai/gnosh/internal/core"
 )
 
 // The tests of a standing order (asks.go and internal/app/away.go;
@@ -22,7 +23,8 @@ import (
 // "keeps idling, waiting for 'idle · goes on by itself at 19:23'... this is
 // inefficient". The session still rested five minutes after each turn of
 // his, the awayAfter option's time between two of its own, and five times
-// that after one that found nothing to do.
+// that after one that found nothing to do. After that it rested after none of
+// his turns, and on the 27th: "/away always on working kicks in too early".
 
 // What the tests type, and what gnosh says of it.
 const (
@@ -59,7 +61,7 @@ func (s standSteps) fatal(format string, args ...any) {
 // until waits for ok to come true.
 func (s standSteps) until(what string, ok func() bool) {
 	s.t.Helper()
-	for deadline := time.Now().Add(10 * time.Second); !ok(); time.Sleep(10 * time.Millisecond) {
+	for deadline := time.Now().Add(time.Minute); !ok(); time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			s.fatal("it never came about that %s", what)
 		}
@@ -95,8 +97,8 @@ func (s standSteps) goOn(want int, when string) {
 }
 
 // rests checks what holds the session's own work back: for how long from
-// now, why, and whether a standing order holds.
-func (s standSteps) rests(want time.Duration, why string, order bool, when string) {
+// now, why, and whether it then goes on at once.
+func (s standSteps) rests(want time.Duration, why string, atOnce bool, when string) {
 	s.t.Helper()
 	r, ok := s.c.AwayRest()
 	left := max(r.Until.Sub(s.clk.Now()), 0)
@@ -104,8 +106,8 @@ func (s standSteps) rests(want time.Duration, why string, order bool, when strin
 		// Over: nobody is shown what it was for.
 		r.Why = ""
 	}
-	if !ok || left != want || r.Why != why || r.AtOnce != order {
-		s.t.Errorf("%s: the session's own work rests %v more for %q (at once %v, any to come %v), want %v for %q (at once %v)", when, left, r.Why, r.AtOnce, ok, want, why, order)
+	if !ok || left != want || r.Why != why || r.AtOnce != atOnce {
+		s.t.Errorf("%s: the session's own work rests %v more for %q (at once %v, any to come %v), want %v for %q (at once %v)", when, left, r.Why, r.AtOnce, ok, want, why, atOnce)
 	}
 }
 
@@ -128,6 +130,15 @@ func standWorld(t *testing.T, replies ...apptest.Reply) *world {
 // steps.
 func (w *world) stand(steps func(s standSteps, f *front), args ...string) *front {
 	w.t.Helper()
+	return w.attend(func(s standSteps, f *front) {
+		f.say(s.ctx, s.c, standOrder)
+		steps(s, f)
+	}, args...)
+}
+
+// attend runs a session of w with steps.
+func (w *world) attend(steps func(s standSteps, f *front), args ...string) *front {
+	w.t.Helper()
 	clk := &askClock{now: time.Date(2026, 12, 21, 19, 0, 0, 0, time.Local)}
 	f, res := w.attachAt(clk.Now, func(ctx context.Context, c app.SessionControls, f *front) int {
 		defer func() {
@@ -136,7 +147,6 @@ func (w *world) stand(steps func(s standSteps, f *front), args ...string) *front
 			}
 			c.Quit("prompt_input_exit")
 		}()
-		f.say(ctx, c, standOrder)
 		steps(standSteps{w.t, w, clk, ctx, c}, f)
 		return 0
 	}, args...)
@@ -201,7 +211,7 @@ func TestStandingOrderHoldsTheSessionToItsWork(t *testing.T) {
 	if n := strings.Count(told, standHeld); n != 1 {
 		t.Errorf("the person was told %d times that the order stands, want once:\n%s", n, told)
 	}
-	has(t, "what the person was told", told, "goes on by itself as each turn ends, until you tell it to stop")
+	has(t, "what the person was told", told, "goes on by itself, turn after turn, until you tell it to stop")
 
 	reqs := w.script.requests()
 	away := lastUser(t, reqs[1])
@@ -216,11 +226,32 @@ func TestStandingOrderHoldsTheSessionToItsWork(t *testing.T) {
 	}
 }
 
-// While the order stands the session does not idle: its work goes on as a
-// turn of the person's ends, and as each of its own that did something does,
-// with the clock not moved at all.
+// questionWorld is a world whose check finds the order standing in every turn,
+// and every other message answered, and whose session works on its own after
+// awayAfter seconds.
+func questionWorld(t *testing.T, awayAfter int, replies ...apptest.Reply) *world {
+	t.Helper()
+	w := newWorld(t, replies...)
+	w.Settings(fmt.Sprintf(`{"options": {"awayAfter": %d}}`, awayAfter))
+	w.script.onSide = func(kind string, r apptest.Request) *apptest.Reply {
+		if kind != sideAsks {
+			return nil
+		}
+		return holdVerdicts(r, func(_ int, name string) (string, string, string) {
+			if strings.Contains(name, "keep-working") {
+				return "standing", "", standWhy
+			}
+			return "answered", "", "the agent said how far it is"
+		})
+	}
+	return w
+}
+
+// While the order stands the session does not idle: its work goes on as the
+// turn that gave the order ends, and as each of its own that did something
+// does, with the clock not moved at all.
 func TestStandingOrderLeavesNoWaitBetweenTurns(t *testing.T) {
-	w := newWorld(t,
+	w := questionWorld(t, 180,
 		says("On it."),
 		reply(memCall("c1", "mem.Show()")),
 		says("The first item is done."),
@@ -229,25 +260,8 @@ func TestStandingOrderLeavesNoWaitBetweenTurns(t *testing.T) {
 		says("Two are done, and I go on with the third."),
 		reply(memCall("c3", `mem.Fact("third-done", "the third item is done")`)),
 		says("The third item is done."),
+		says("I was going on already."),
 	)
-	w.Settings(`{"options": {"awayAfter": 180}}`)
-	checks := 0
-	w.script.onSide = func(kind string, r apptest.Request) *apptest.Reply {
-		if kind != sideAsks {
-			return nil
-		}
-		checks++
-		if checks == 1 {
-			return verdicts(r, "standing", standWhy)
-		}
-		// The turn of the question: it is answered, and the order stands.
-		return holdVerdicts(r, func(i int, name string) (string, string, string) {
-			if i == 0 {
-				return "answered", "", "the agent said how far it is"
-			}
-			return "standing", "", standWhy
-		})
-	}
 	// The person is told as a stretch of it begins, and not turn after turn.
 	begun := func(f *front, want int, when string) {
 		t.Helper()
@@ -262,10 +276,132 @@ func TestStandingOrderLeavesNoWaitBetweenTurns(t *testing.T) {
 		s.goOn(5, "as the first turn of its own ends")
 		begun(f, 1, "two turns of its own in a row")
 		f.say(s.ctx, s.c, "how far are you?")
-		s.rests(0, "", true, "after a question of the person's")
-		s.goOn(8, "as the question's turn ends")
+		s.clk.add(3 * time.Minute)
+		s.goOn(8, "three minutes after a question of the person's")
 		begun(f, 2, "after a question of the person's")
+		s.rests(0, "", true, "after the next turn of its own")
+		f.say(s.ctx, s.c, standOrder)
+		s.rests(0, "", true, "after the order said again")
 	})
+}
+
+// Any other turn of the person's leaves the next word to them, order or none:
+// for three minutes, or for the awayAfter option's time when that is longer,
+// so that the work does not go on over the answer they are reading (Jae, 27
+// December 2026: "/away always on working kicks in too early"). News in those
+// minutes takes none of them, and after them the session does not idle again.
+func TestStandingOrderLeavesTheNextWordToThePerson(t *testing.T) {
+	w := questionWorld(t, 60,
+		says("On it."),
+		says("Two are done, and I go on with the third."),
+		says("The build passed."),
+		reply(memCall("c1", `mem.Fact("third-done", "the third item is done")`)),
+		says("The third item is done."),
+		says("The fourth."),
+		says("The deploy is up."),
+		says("Six are left."),
+	)
+	news := func(s standSteps, text string) {
+		t.Helper()
+		if _, err := s.c.Submit(agent.Prompt{Text: text, Hidden: true, Own: true, Source: "background"}); err != nil {
+			s.fatal("the news could not be sent: %v", err)
+		}
+		s.settle("the turn of the news")
+	}
+	w.stand(func(s standSteps, f *front) {
+		f.say(s.ctx, s.c, "how far are you?")
+		s.rests(3*time.Minute, "your turn", false, "after a question of the person's")
+		s.clk.add(2 * time.Minute)
+		news(s, "A background command has ended: make build.")
+		s.rests(time.Minute, "your turn", false, "after news in those minutes")
+		s.clk.add(time.Minute - time.Second)
+		s.goOn(3, "a second before they are over")
+		s.clk.add(time.Second)
+		s.goOn(5, "as they are over")
+		s.rests(0, "", true, "after the turn of its own that followed")
+
+		f.say(s.ctx, s.c, "which one is next?")
+		s.clk.add(4 * time.Minute)
+		s.rests(0, "", false, "a minute after they were over, with the person at the keys")
+		news(s, "A background command has ended: make deploy.")
+		s.rests(0, "", true, "after news that came once they were over")
+
+		if _, err := s.c.Command(s.ctx, "/away 300"); err != nil {
+			s.fatal("/away 300: %v", err)
+		}
+		f.say(s.ctx, s.c, "how many are left?")
+		s.rests(5*time.Minute, "your turn", false, "after a question, with a longer time set")
+		if _, err := s.c.Command(s.ctx, "/away 60"); err != nil {
+			s.fatal("/away 60: %v", err)
+		}
+		s.rests(3*time.Minute, "your turn", false, "with a shorter one set in those minutes")
+	})
+}
+
+// What the person types while a turn of theirs runs joins it, and its end is
+// their answer. The work follows it at once only when the order was the last
+// they typed: the answer to a question asked after the order is theirs to
+// read.
+func TestStandingOrderGoesByTheLastWordOfATurn(t *testing.T) {
+	const question = "how far are you?"
+	for _, c := range []struct {
+		first, last string
+		want        time.Duration
+		why         string
+		atOnce      bool
+	}{
+		{standOrder, question, 3 * time.Minute, "your turn", false},
+		{question, standOrder, 0, "", true},
+		{question, standOrder + ":\n" + strings.Repeat("- one more thing to do\n", 200), 0, "", true}, // (kept in part: maxAskKept)
+	} {
+		hold, arrived := make(chan struct{}), make(chan struct{}, 1)
+		first := reply(memCall("c1", "mem.Show()"))
+		first.Hold, first.Arrived = hold, func() { arrived <- struct{}{} }
+		w := questionWorld(t, 60, first, says("Two are done, and four are left."))
+		w.attend(func(s standSteps, f *front) {
+			s.send(c.first)
+			s.until("the turn began", func() bool { return len(arrived) > 0 })
+			s.send(c.last)
+			s.until("the second message waits", func() bool { q := s.c.Queued(); return len(q) == 1 && !q[0].Checking })
+			close(hold)
+			s.settle("the turn of both")
+			if n := len(w.script.requests()); n != 2 {
+				s.fatal("the turn of both took %d requests, want 2", n)
+			}
+			s.rests(c.want, c.why, c.atOnce, fmt.Sprintf("after a turn that ended with %.60q", c.last))
+		})
+	}
+}
+
+// The last word of a turn is the last the person typed, whatever gnosh sent or
+// showed after it.
+func TestTheLastWordOfATurnIsTyped(t *testing.T) {
+	var turn turnState
+	for _, e := range []agent.Entry{
+		{Blocks: []core.Block{core.Text(standOrder)}},
+		{Blocks: []core.Block{core.Text("look at the deploy")}, Source: "cron"},
+		{Blocks: []core.Block{core.Text("A background command has ended.")}, Source: app.SourceTaskNotification, Hidden: true, Own: true},
+	} {
+		e.Kind, e.Turn = agent.EntryPrompt, "t1"
+		turn.prompt(e)
+	}
+	if turn.last != standOrder {
+		t.Errorf("the last word of the turn is %q, want the order", turn.last)
+	}
+}
+
+// A session under the order that is opened again leaves the next word to
+// whoever opened it.
+func TestStandingOrderWaitsForWhoeverOpensTheSession(t *testing.T) {
+	w := questionWorld(t, 60, says("On it."))
+	w.stand(func(standSteps, *front) {})
+	clk := &askClock{now: time.Date(2026, 12, 22, 9, 0, 0, 0, time.Local)}
+	_, res := w.attachAt(clk.Now, func(ctx context.Context, c app.SessionControls, _ *front) int {
+		standSteps{t, w, clk, ctx, c}.rests(3*time.Minute, "your turn", false, "opened again")
+		c.Quit("prompt_input_exit")
+		return 0
+	}, "--continue")
+	res.wantCode(t, 0)
 }
 
 // What still rests the work under an order is a turn of its own that moved
@@ -355,11 +491,11 @@ func TestStandingOrderRestsAfterARefusedCall(t *testing.T) {
 		from := f.mark()
 		s.c.Away()
 		s.refuse(f, from)
-		s.rests(15*time.Minute, "the last turn was cut short", true, "after a refused call in a turn of its own")
+		s.rests(15*time.Minute, "the last turn was cut short", false, "after a refused call in a turn of its own")
 		from = f.mark()
 		s.send("write the other one")
 		s.refuse(f, from)
-		s.rests(5*time.Minute, "the last turn was cut short", true, "after a refused call in a turn of the person's")
+		s.rests(5*time.Minute, "the last turn was cut short", false, "after a refused call in a turn of the person's")
 	})
 }
 
@@ -382,8 +518,51 @@ func TestStandingOrderRestsAfterAStopAndAFailure(t *testing.T) {
 		s.until("the person's prompt reached the model", func() bool { return len(arrived) > 0 })
 		s.c.Interrupt()
 		s.settle("after Esc")
-		s.rests(5*time.Minute, "you stopped it", true, "after the person stopped their own turn")
+		s.rests(5*time.Minute, "you stopped it", false, "after the person stopped their own turn")
 	})
+}
+
+// Mem ends the turn of news that reaches for other work than it was woken for
+// (wakes.go). Nobody stopped that work, so it rests no longer than it did.
+func TestStandingOrderGoesOnAfterNewsThatReachedForOtherWork(t *testing.T) {
+	for _, order := range []bool{true, false} {
+		w := questionWorld(t, 60,
+			says("On it."),
+			reply(memCall("c1", `mem.Todo("fix the video player", "read the player code").Push()`)),
+			says("I stand in the plan."),
+			reply(memCall("c2", `mem.Todo("audit the inbox").Push()`)),
+			reply(call("c3", "Bash", map[string]any{"command": untilGo, "description": "watch the inbox", "run_in_background": true})),
+			says("The watcher runs."),
+			reply(memCall("c4", `mem.Pop("the inbox is audited")`)),
+			reply(memCall("c5", `mem.Next()`)),
+		)
+		w.script.onSide = func(kind string, r apptest.Request) *apptest.Reply {
+			if kind != sideAsks {
+				return nil
+			}
+			return holdVerdicts(r, func(_ int, name string) (string, string, string) {
+				if strings.Contains(name, "keep-working") {
+					return "standing", "", standWhy
+				}
+				return "in progress", askWaitsOn(r, "in progress"), "it waits on the watcher"
+			})
+		}
+		first := standOrder
+		if !order {
+			first = "how far are you?"
+		}
+		w.attend(func(s standSteps, f *front) {
+			f.say(s.ctx, s.c, first)
+			f.say(s.ctx, s.c, "fix the video player")
+			f.say(s.ctx, s.c, "audit the inbox, and watch it")
+			s.clk.add(10 * time.Minute)
+			w.Write("go", "")
+			s.until("the watcher's end woke the session", func() bool { return len(w.script.requests()) == 8 })
+			s.settle("the turn of the watcher's end")
+			has(t, "what the person was told", strings.Join(f.noticed(0), "\n"), "reached for other work in mem")
+			s.rests(0, "", order, "after news that reached for other work")
+		}, "-y")
+	}
 }
 
 // A scheduled prompt goes in only while the session is idle, and a session
@@ -423,7 +602,7 @@ func TestStandingOrderSaysWhenOwnWorkIsOff(t *testing.T) {
 	})
 	told := strings.Join(f.noticed(0), "\n")
 	has(t, "what the person was told", told, standHeld, "work on its own is off here", "/away on")
-	hasNot(t, "what the person was told", told, "goes on by itself as each turn ends")
+	hasNot(t, "what the person was told", told, "goes on by itself, turn after turn")
 }
 
 // A standing order sends the model back at most once in a turn of gnosh's

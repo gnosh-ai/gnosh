@@ -22,10 +22,11 @@ type turnState struct {
 	id    string
 	start time.Time
 	// asked is what the person typed in the turn, prompt by prompt, what a
-	// scheduled task sent among it; and typed says a prompt of their own is
-	// in the turn.
+	// scheduled task sent among it; typed says a prompt of their own is in the
+	// turn, and last is the words of the last one.
 	asked []string
 	typed bool
+	last  string
 	// away says the turn is of the session's own work (app.SourceAway).
 	away bool
 	// opened says a prompt the person typed began the turn: it is theirs
@@ -62,8 +63,11 @@ func (t *turnState) prompt(e agent.Entry) {
 		t.away = t.away || e.Source == app.SourceAway
 		return
 	}
-	t.typed = t.typed || e.Typed()
-	if text := strings.TrimSpace(core.TextOf(e.Blocks)); text != "" {
+	text := strings.TrimSpace(core.TextOf(e.Blocks))
+	if e.Typed() {
+		t.typed, t.last = true, text
+	}
+	if text != "" {
 		t.asked = append(t.asked, text)
 	}
 }

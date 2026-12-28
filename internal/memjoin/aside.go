@@ -467,7 +467,7 @@ func (j *join) asideStored(e agent.Entry, written []transcript.Entry) {
 	switch e.Kind {
 	case agent.EntryPrompt:
 		a.plain = a.plain && e.Typed()
-		if !e.Typed() && asideOwn(agent.Prompt{Hidden: e.Hidden, Source: e.Source}) {
+		if !e.Typed() && app.OwnWork(agent.Prompt{Hidden: e.Hidden, Source: e.Source}) {
 			// News of gnosh's own came into the turn (a command in the
 			// background ended, a Monitor's lines): what the turn did
 			// for it is the work's, and the turn no exchange.
@@ -1192,7 +1192,7 @@ func (j *join) asideAtPrompt(ctx context.Context, info agent.LineInfo) string {
 		// and may go on with the exchange. (Two prompts sent together are
 		// let in one after the other, so the first can start a turn
 		// alone.)
-	case asideOwn(p):
+	case app.OwnWork(p):
 		cut = true
 	case p.Typed():
 		cut = j.asideLeft(ctx, a, open, p.Text)
@@ -1208,7 +1208,7 @@ func (j *join) asideAtPrompt(ctx context.Context, info agent.LineInfo) string {
 		j.mu.Unlock()
 		return ""
 	}
-	j.asideCut(open, asideOwn(info.Prompt))
+	j.asideCut(open, app.OwnWork(info.Prompt))
 	return ""
 }
 
@@ -1256,23 +1256,6 @@ func (j *join) asideBack(ctx context.Context, info agent.LineInfo) string {
 	}
 	j.tell(agent.LevelInfo, "mem", fmt.Sprintf("%s %q had left the model's context when the work went on. Your message seems to go on with it, so the model is given that exchange's words again.", asideNoun(*gone), asideLabel(*gone)))
 	return j.texts.AsideBack(gone.shown())
-}
-
-// asideOwn reports whether gnosh wrote a prompt itself, as the work going
-// on: the session's own work while the person is away, a scheduled task's
-// prompt and each later run of a /loop, the news of something the session
-// started earlier, the "go on" after the session moved. A hidden prompt the
-// person caused is not one, and neither is the first run of a /loop, which
-// is their own command.
-func asideOwn(p agent.Prompt) bool {
-	if p.Own || p.Trigger != "" {
-		return true
-	}
-	switch p.Source {
-	case app.SourceAway, app.SourceTaskNotification, "cron", "monitor":
-		return true
-	}
-	return false
 }
 
 // asideCut pops an open exchange: it records the cut in the session's
