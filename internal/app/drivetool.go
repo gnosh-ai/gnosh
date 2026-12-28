@@ -247,6 +247,7 @@ func (t *browserTool) Spec() core.ToolSpec {
 			`"tab":{"type":"string"},"close":{"type":"boolean"},"down":{"type":"number"},` +
 			`"port":{"type":"integer","minimum":1024,"maximum":65535},"flags":{"type":"array","items":{"type":"string"}}},` +
 			`"required":["action"],"additionalProperties":false}`),
+		CanWait: true,
 	}
 }
 
@@ -480,6 +481,7 @@ func (t *terminalTool) Spec() core.ToolSpec {
 			`"key":{"type":"string","enum":["ctrl-c","ctrl-z","ctrl-\\"]},` +
 			`"lines":{"type":"integer","minimum":1,"maximum":2000},"wait":{"type":"number","minimum":0,"maximum":120}},` +
 			`"required":["action"],"additionalProperties":false}`),
+		CanWait: true,
 	}
 }
 

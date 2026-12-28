@@ -1560,3 +1560,22 @@ func TestSameCalls(t *testing.T) {
 		t.Errorf("a comparison changed a schema: %s", began[0].InputSchema)
 	}
 }
+
+// A new tool that can wait is left out of a prompt that began without it, and
+// any other tool is not.
+func TestArrived(t *testing.T) {
+	read, look, wait := core.ToolSpec{Name: "Read"}, core.ToolSpec{Name: "Look"}, core.ToolSpec{Name: "Wait", CanWait: true}
+	now := []core.ToolSpec{read, wait, look}
+	for _, c := range []struct{ shown, want []core.ToolSpec }{
+		{[]core.ToolSpec{read}, []core.ToolSpec{read, look}},
+		{[]core.ToolSpec{read, {Name: "Wait"}}, now}, // (as a kept header has it)
+		{nil, []core.ToolSpec{read, look}},
+	} {
+		if got := Arrived(c.shown, now); !SameTools(got, c.want) {
+			t.Errorf("of a prompt that began with %v: %v, want %v", c.shown, got, c.want)
+		}
+	}
+	if !SameTools(now, []core.ToolSpec{read, wait, look}) {
+		t.Errorf("the list itself was changed: %v", now)
+	}
+}

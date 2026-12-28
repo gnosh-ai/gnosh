@@ -961,8 +961,9 @@ func (a *Agent) Specs() []core.ToolSpec {
 // prompt began with them keeps that prompt, and its server's cache, when a
 // newer gnosh has others (spec/DECISIONS.md items 482 and 510). A server
 // that takes calls only of the tools it shows (not Model.ShowsTools) is sent
-// them while they are the same to call (SameCalls). show false lets the
-// prompt show the session's own tools again.
+// them while they are the same to call (SameCalls), but for new ones that can
+// wait (Arrived). show false lets the prompt show the session's own tools
+// again.
 func (a *Agent) ShowTools(specs []core.ToolSpec, show bool) {
 	a.mu.Lock()
 	a.shown, a.showing = slices.Clone(specs), show
@@ -999,6 +1000,7 @@ func (a *Agent) SetAutoCompact(on bool) {
 // setup is what a request is built from, as it stands at one moment.
 type setup struct {
 	model     Model
+	waits     bool // the session's own model goes without the tools that wait (Waits)
 	small     *Model
 	tools     []core.Tool
 	index     map[string]core.Tool
@@ -1019,6 +1021,7 @@ func (a *Agent) setup() setup {
 	}
 	return setup{
 		model:     model,
+		waits:     !a.model.ShowsTools,
 		small:     a.small,
 		tools:     a.tools,
 		index:     a.index,

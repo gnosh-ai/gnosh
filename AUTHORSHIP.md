@@ -2369,9 +2369,12 @@ what he had said on the 6th. Claude's own: that a turn whose last typed word is
 the order goes on at once; the same minutes for whoever opens a session, but
 not where gnosh started again in the middle of its own work; that a turn a
 command of his began is his as one he typed is, and one that goes on with his
-task after a restart; that news he stopped rests the work; the tests. A
-review by another Claude found four ways the work still began over an answer
-of his.
+task after a restart; that a turn he stopped, or that was cut short, leaves him
+the next word too, and news takes nothing of it; that Browser and Terminal
+wait for /compact in a conversation under way, so that the update does not
+have it read again, which he had complained of; the tests. Two reviews by
+another Claude found where the work still began over an answer of his, went on
+after his Esc, or rested for hours.
 
 ## Standing rules of his that shaped the build
 

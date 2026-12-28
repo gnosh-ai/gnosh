@@ -14,6 +14,11 @@ type ToolSpec struct {
 	Name        string          `json:"name"`
 	Description string          `json:"description"`
 	InputSchema json.RawMessage `json:"input_schema"`
+
+	// CanWait says that a conversation whose prompt began without the tool
+	// can go on without it until its prompt is made anew, where a tool more
+	// would have the model's server read all of it again (Agent.ShowTools).
+	CanWait bool `json:"-"`
 }
 
 // Thinking says how much a model should reason before it answers. The zero

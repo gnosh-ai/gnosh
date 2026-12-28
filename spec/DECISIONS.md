@@ -13728,9 +13728,10 @@ or kept with the reason said (27).
     tool the server refuses could not be got rid of, and that what a server
     taken out says of its tools stayed in every request); putting a new tool
     off until the conversation is read whole for another reason (a chat that
-    slides may never be); one tool that calls the others by name (Jae had said
-    no to it, in 482); leaving it to the server's patch (still the only cure
-    for a new tool, but a stock llama.cpp is what most have).
+    slides may never be; two tools of gnosh's own wait so since item 512, and
+    the model is told what brings them); one tool that calls the others by name
+    (Jae had said no to it, in 482); leaving it to the server's patch (still the
+    only cure for a new tool, but a stock llama.cpp is what most have).
     As before: in the process a chat began in, its header follows its tools;
     and a prompt typed before the MCP servers have connected goes without
     theirs, for which a stock server gets a new header, and another once they
@@ -14189,6 +14190,19 @@ or kept with the reason said (27).
     above and smaller ones; each is mended, with a test. With the DevTools
     port open, the browser is no fence for the person's files: that is said
     in the dialog that opens it.
+    A conversation under way when gnosh got the two tools goes on without
+    them where its server takes calls only of the tools the prompt shows
+    (item 510): two more would have it read again whole, as "updating made it
+    slow to respond to prompt again" had it on the 25th. It has them once its
+    header is made new: by /compact, another model or another output style. A
+    new session has them at once (`ToolSpec.CanWait`). gnosh makes no summary
+    by itself (item 497), so the model is told once which tools wait, what each
+    is for and that /compact brings them, for a user who asks; `/context all`
+    says it too. A model that stands in for the session's can call them when
+    that one can, as the conversation was told. A tool that something in the
+    session asked for, an MCP server's or ExitWorktree, does not wait. Weighed
+    against: bringing them with the next slide, which has the server read what
+    follows its cut and no more, where another header has it read everything.
 
 513. **Under a standing order too, the next word is the person's.** Jae, 27
     December 2026: "gnosh /away always on working kicks in too early". Item

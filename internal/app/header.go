@@ -31,11 +31,12 @@ import (
 // one list of tools and takes calls from another (Model.ShowsTools) keeps the
 // tools whatever becomes of them. With any other they are kept while they are
 // the same to call, however they are described now; a tool more, or less,
-// makes the header new. So does a summary, another model or another output
-// style: the conversation is read again then whatever is kept. The file also
-// keeps the thinking levels learned of the model, so that a session opened
-// again does not ask its server again, nor fall back to on and off for its
-// whole life when the server is slow to say (steeredLevels).
+// makes the header new, but for one more that can wait until something else
+// does (core.ToolSpec.CanWait). So does a summary, another model or another
+// output style: the conversation is read again then whatever is kept. The
+// file also keeps the thinking levels learned of the model, so that a session
+// opened again does not ask its server again, nor fall back to on and off for
+// its whole life when the server is slow to say (steeredLevels).
 
 // keptHeader is the file: header.json in the session's own folder.
 type keptHeader struct {
@@ -204,7 +205,7 @@ func (l *live) settleHead(m agent.Model) (k *keptHeader, anew bool) {
 	k = l.head.kept
 	if k != nil && sameModel(k, m) {
 		tools := l.agent.Specs()
-		if l.head.frozen && (m.ShowsTools || agent.SameCalls(k.Tools, tools)) || k.is(l.systemNow(), tools) {
+		if l.head.frozen && (m.ShowsTools || agent.SameCalls(k.Tools, agent.Arrived(k.Tools, tools))) || k.is(l.systemNow(), tools) {
 			return k, false
 		}
 	}
@@ -281,6 +282,17 @@ func (l *live) headAfresh() {
 	l.writeHead(l.freshHead(m, l.head.kept))
 }
 
+// waitingTools lists the session's tools that its conversation goes without
+// until its header is made new (core.ToolSpec.CanWait): with its server, a tool
+// is there to call only if the prompt shows it. Called with l.head.mu held.
+func (l *live) waitingTools() []core.ToolSpec {
+	k := l.head.kept
+	if k == nil || !l.head.frozen || l.agent.Model().ShowsTools {
+		return nil
+	}
+	return slices.DeleteFunc(l.agent.Specs(), func(t core.ToolSpec) bool { return !agent.Waits(k.Tools, t) })
+}
+
 // headLines is a BeforeRequest moment. It tells the model what holds now
 // where it reads something else (news), and a model whose date is pinned what
 // day it is once the day has turned, each again when the conversation no
@@ -303,8 +315,13 @@ func (l *live) headLines(ctx context.Context, info agent.RequestInfo) ([]agent.P
 		return texts
 	})
 	var parts []agent.Part
-	if system, tools := l.systemNow(), l.agent.Specs(); len(k.Notes) > 0 || !k.is(system, tools) {
-		if note := k.news(l.texts, headTextOf(l.texts, system, tools), talk()); note != "" {
+	system, tools := l.systemNow(), l.agent.Specs()
+	if len(k.Notes) > 0 || !k.is(system, tools) {
+		now := headTextOf(l.texts, system, tools)
+		for _, t := range l.waitingTools() {
+			now.tools[t.Name] = waitText(t)
+		}
+		if note := k.news(l.texts, now, talk()); note != "" {
 			parts = append(parts, agent.Part{Source: "header", Text: note})
 			changed = true
 		}
@@ -329,7 +346,7 @@ func (l *live) headLines(ctx context.Context, info agent.RequestInfo) ([]agent.P
 
 // headText is a system prompt and tools as a model reads them: the passages of
 // the one that can be told by themselves (prompt.Passages), and the others as
-// JSON, by name.
+// JSON, by name, but for those that wait (waitText).
 type headText struct {
 	passages []string
 	tools    map[string]string
@@ -388,15 +405,17 @@ func (t headText) change(now headText) (prompt.HeaderChange, headNote) {
 	}
 	c := prompt.HeaderChange{Instructions: n.New, Gone: n.Gone}
 	for _, name := range slices.Sorted(maps.Keys(now.tools)) {
-		tool := now.tools[name]
-		was, had := t.tools[name]
+		tool, was := now.tools[name], t.tools[name]
 		switch {
-		case !had:
-			c.Tools = append(c.Tools, tool)
-		case was != tool:
-			c.Changed = append(c.Changed, tool)
-		default:
+		case was == tool:
 			continue
+		case !strings.HasPrefix(tool, "{"):
+			c.Waiting = append(c.Waiting, tool)
+		case !strings.HasPrefix(was, "{"):
+			// (New, or it waited until now.)
+			c.Tools = append(c.Tools, tool)
+		default:
+			c.Changed = append(c.Changed, tool)
 		}
 		n.Tools[name] = tool
 	}
@@ -458,6 +477,13 @@ func leadWords(s string, n int) string {
 		return strings.Join(words, " ")
 	}
 	return strings.Join(words[:n], " ") + "…"
+}
+
+// waitText is what a model is told of a tool that waits: its name, and the
+// first sentence of its description.
+func waitText(t core.ToolSpec) string {
+	what, _, _ := strings.Cut(t.Description, ". ")
+	return t.Name + ": " + what
 }
 
 // toolJSON writes a tool as a model reads tools: its name, description and

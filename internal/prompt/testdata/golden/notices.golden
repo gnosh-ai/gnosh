@@ -73,11 +73,16 @@ New tools, which you can call:
 {"name":"Lookup","description":"Finds a word in the project.","parameters":{"type":"object","properties":{"word":{"type":"string"}},"required":["word"]}}
 Tools changed, as they are now:
 {"name":"Read","description":"Reads a file, or part of one.","parameters":{"type":"object","properties":{"path":{"type":"string"},"lines":{"type":"string"}},"required":["path"]}}
-Tools taken away, which can no longer be called: NotebookEdit.</gnosh>
+Tools taken away, which you cannot call: NotebookEdit.</gnosh>
 
 === only a tool taken away ===
 <gnosh>gnosh changed since this conversation began. Its beginning is kept as it was, so that the conversation need not be read again; where they differ, this holds now.
-Tools taken away, which can no longer be called: NotebookEdit.</gnosh>
+Tools taken away, which you cannot call: NotebookEdit.</gnosh>
+
+=== only a tool that waits ===
+<gnosh>gnosh changed since this conversation began. Its beginning is kept as it was, so that the conversation need not be read again; where they differ, this holds now.
+New tools, which you cannot call yet: they come once the user runs /compact, and with a new conversation. If the user asks for what one of them does, tell them so.
+Lookup: Finds a word in the project</gnosh>
 
 === a new day, to a model told the day its session began ===
 <gnosh>Today is 2026-12-22.</gnosh>

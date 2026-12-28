@@ -318,11 +318,15 @@ func (a *Agent) assemble(su setup, msgs []core.Message) *core.Request {
 		// session's own where the server lets the model call those, and else
 		// in their place, if they are the same to call. (Asked of the model
 		// the request goes to, which may stand in for another.)
-		shown := append([]core.ToolSpec{}, su.shown...)
+		shown, now := append([]core.ToolSpec{}, su.shown...), req.Tools
+		if su.waits {
+			// (So the conversation was told, whichever model reads it.)
+			now = Arrived(shown, now)
+		}
 		switch {
 		case m.ShowsTools:
-			req.PromptTools = shown
-		case SameCalls(shown, su.specs):
+			req.PromptTools, req.Tools = shown, now
+		case SameCalls(shown, now):
 			req.Tools = shown
 		}
 	}
@@ -389,6 +393,17 @@ func SameCalls(x, y []core.ToolSpec) bool {
 			return s.Name == t.Name && sameArguments(s.InputSchema, t.InputSchema)
 		})
 	})
+}
+
+// Waits reports whether a conversation whose prompt began with the tools shown
+// goes on without t until its prompt is made anew (core.ToolSpec.CanWait).
+func Waits(shown []core.ToolSpec, t core.ToolSpec) bool {
+	return t.CanWait && !slices.ContainsFunc(shown, func(s core.ToolSpec) bool { return s.Name == t.Name })
+}
+
+// Arrived is now, less the tools that wait.
+func Arrived(shown, now []core.ToolSpec) []core.ToolSpec {
+	return slices.DeleteFunc(slices.Clone(now), func(t core.ToolSpec) bool { return Waits(shown, t) })
 }
 
 // sameArguments reports whether two JSON schemas ask for the same arguments,

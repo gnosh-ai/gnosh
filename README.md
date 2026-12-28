@@ -802,10 +802,13 @@ machine not listed gets nothing: you are told once that it asked, and its
 call says, after a minute, that no link came. The link lasts as long as that
 session, ends with your ssh, and after half an hour without a request; the
 browser closes with your ssh, and the Terminal windows stay, yours to
-close. Terminal reaches only the windows it opened, each known by Terminal's
-own id of it, so a window of yours that later gets the same device is never
-touched; closing one ends what runs in it, and closes the window unless you
-put a tab of yours in it.
+close. A conversation begun without the two tools, before gnosh had them or
+not over ssh, goes without them where they would have the model's server
+read it all again, until you type `/compact`; a new one has them at once.
+Terminal reaches only the windows it opened, each known by Terminal's own id
+of it, so a window of yours that later gets the same device is never touched;
+closing one ends what runs in it, and closes the window unless you put a tab
+of yours in it.
 
 The calls are judged as any of gnosh's own tools are: asked about unless a
 rule of yours or the mode lets them (`"allow": ["Browser", "Terminal"]` in

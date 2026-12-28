@@ -175,7 +175,7 @@ func TestHeaderKeepsTheTools(t *testing.T) {
 		tells       string               // what the model is told of the tools
 		anew        bool                 // a server that shows what may be called needs a new header
 	}{
-		{name: "tools taken away", then: []string{"--tools", "Read,Bash"}, tells: "Tools taken away, which can no longer be called: ", anew: true},
+		{name: "tools taken away", then: []string{"--tools", "Read,Bash"}, tells: "Tools taken away, which you cannot call: ", anew: true},
 		{name: "a tool described anew", older: func(s *core.ToolSpec) { s.Description = "Reads." }, tells: "Tools changed, as they are now:\n{\"name\":\"Read\""},
 		{name: "an argument described anew", older: schema(`"description":"`, `"description":"Older words. `), tells: "Tools changed, as they are now:\n{\"name\":\"Read\""},
 		{name: "an argument changed", older: schema(`"properties":{`, `"properties":{"older":{"type":"string"},`), tells: "Tools changed, as they are now:\n{\"name\":\"Read\"", anew: true},
@@ -293,6 +293,78 @@ func TestHeaderAndAnMCPServerAddedSince(t *testing.T) {
 	}
 }
 
+// The two tools that drive the person's own computer came with an update. A
+// conversation under way goes on without them where they would have its server
+// read it all again (Jae, 25 December 2026: "updating made it slow to respond
+// to prompt again. why is that?"), and has them once its header is made new.
+// The model is told so once, for a user who asks for what they do, and
+// /context counts what is sent.
+func TestDriveToolsWaitInAConversationUnderWay(t *testing.T) {
+	overSSH := func(o *Options) {
+		o.Environ = append(o.Environ, "SSH_CONNECTION=203.0.113.7 50000 203.0.113.8 22")
+	}
+	drives := func(names []string) bool {
+		return slices.Contains(names, browserToolName) && slices.Contains(names, terminalToolName)
+	}
+	for _, shows := range []bool{true, false} {
+		w := apptest.NewWorld(t, apptest.Reply{Text: "One."}, apptest.Reply{Text: "Two."}, apptest.Reply{Text: "Three."}, apptest.Reply{Text: "The summary."}, apptest.Reply{Text: "Four."})
+		w.Model.SetPromptTools(shows)
+		s := sit(t, w)
+		s.typeLine("one")
+		s.see("One.")
+		s.see("-- done in ")
+		s.typeLine("/exit")
+		s.exit()
+		s = sitWith(t, w, overSSH, "-c")
+		for i, answer := range []string{"Two.", "Three.", "Four."} {
+			if i == 2 {
+				s.typeLine("/context all")
+				s.see("The tools:")
+				s.typeLine("/compact")
+			}
+			s.typeLine("go on")
+			s.see(answer)
+			s.see("-- done in ")
+		}
+		s.typeLine("/exit")
+		s.exit()
+		reqs := mainRequests(w.Model)
+		if len(reqs) < 4 {
+			t.Fatalf("shows %v: the session made %d requests of its own", shows, len(reqs))
+		}
+		began, _ := sentTools(t, reqs[0])
+		note := "New tools, which you can call:\n{\"name\":\"Browser\""
+		if !shows {
+			note = "New tools, which you cannot call yet: they come once the user runs /compact, and with a new conversation. If the user asks for what one of them does, tell them so.\n" +
+				"Browser: Drives a browser on the user's own computer, "
+		}
+		for i, r := range reqs[1:3] {
+			if shown, _ := sentTools(t, r); !agent.SameTools(shown, began) || systemOf(r) != systemOf(reqs[0]) {
+				t.Errorf("shows %v: two tools more changed the header of request %d", shows, i+2)
+			}
+			if can := drives(toolNamesOf(r)); can != shows {
+				t.Errorf("shows %v: under the kept header they can be called: %v", shows, can)
+			}
+			if n := strings.Count(afterSystem(r), note); n != 1 || strings.Count(afterSystem(r), "New tools, ") != 1 {
+				t.Errorf("shows %v: request %d tells of them %d times, want once:\n%s", shows, i+2, n, afterSystem(r))
+			}
+		}
+		told, late := fmt.Sprintf("what the model is told of its %d tools", len(toolNamesOf(reqs[2]))), "Browser            after /compact, or in a new conversation"
+		has(t, "/context all", s.out.String(), told)
+		if waits := strings.Contains(s.out.String(), late); waits == shows {
+			t.Errorf("shows %v: /context all says that they wait: %v", shows, waits)
+		}
+		last, _ := sentTools(t, reqs[len(reqs)-1])
+		var names []string
+		for _, tool := range last {
+			names = append(names, tool.Name)
+		}
+		if !drives(names) {
+			t.Errorf("shows %v: after a summary the prompt shows %q", shows, names)
+		}
+	}
+}
+
 // filedMCPServer is a small MCP server in sh whose tools are those that
 // $HOME/tools lists.
 const filedMCPServer = `while IFS= read -r line; do
@@ -357,33 +429,61 @@ func TestTheLastNoteHoldsNow(t *testing.T) {
 			hasNot(t, "the second note", notes[1], "mcp__filed__wave")
 			continue
 		}
-		has(t, "the second note", notes[1], "Tools taken away, which can no longer be called: mcp__filed__wave.")
+		has(t, "the second note", notes[1], "Tools taken away, which you cannot call: mcp__filed__wave.")
 		has(t, "the last note", notes[2], "New tools, which you can call:\n{\"name\":\"mcp__filed__wave\"")
 		hasNot(t, "the last note", notes[2], "mcp__filed__open")
 	}
 }
 
 // A model that stands in for the session's is sent the tools as its own
-// server takes them.
+// server takes them. One that waits it can call when the session's own model
+// can, for so it reads.
 func TestHeaderWithAFallbackModel(t *testing.T) {
-	w := apptest.NewWorld(t, apptest.Reply{Text: "From the other."})
-	first := apptest.NewModel(t)
-	first.SetPromptTools(true)
-	first.Respond(func(n int, r apptest.Request) *apptest.Reply {
-		if n == 0 {
-			return &apptest.Reply{Text: "First."}
+	for _, c := range []struct {
+		shows, other bool // the session's own server, and the other, show some tools and let more be called
+		began        []string
+		since        string
+		reads        string
+	}{
+		{true, false, []string{"--tools", "Read,Bash"}, "Write", `{"name":"Write"`},
+		{true, false, nil, browserToolName, `{"name":"Browser"`},
+		{false, false, nil, browserToolName, "\nBrowser: Drives a browser"},
+		{false, true, nil, browserToolName, "\nBrowser: Drives a browser"},
+	} {
+		w := apptest.NewWorld(t, apptest.Reply{Text: "From the other."})
+		w.Model.SetPromptTools(c.other)
+		first := apptest.NewModel(t)
+		first.SetPromptTools(c.shows)
+		first.Respond(func(n int, r apptest.Request) *apptest.Reply {
+			if n == 0 {
+				return &apptest.Reply{Text: "First."}
+			}
+			return &apptest.Reply{Status: 503, Body: `{"error":{"code":503,"message":"Loading model","type":"unavailable_error"}}`}
+		})
+		w.Settings(`{"providers": {"first": {"type": "llamacpp", "baseUrl": "` + first.URL + `"}}, "model": "first/test-model", "fallbackModel": "local/test-model"}`)
+		for i, answer := range []string{"First.", "From the other."} {
+			s := sitWith(t, w, func(o *Options) {
+				if i > 0 {
+					o.Args = append(o.Args, "-c")
+					o.Environ = append(o.Environ, "SSH_CONNECTION=203.0.113.7 50000 203.0.113.8 22")
+				} else {
+					o.Args = append(o.Args, c.began...)
+				}
+			})
+			s.typeLine("go on")
+			s.see(answer)
+			s.see("-- done in ")
+			s.typeLine("/exit")
+			s.exit()
 		}
-		return &apptest.Reply{Status: 503, Body: `{"error":{"code":503,"message":"Loading model","type":"unavailable_error"}}`}
-	})
-	w.Settings(`{"providers": {"first": {"type": "llamacpp", "baseUrl": "` + first.URL + `"}}, "model": "first/test-model", "fallbackModel": "local/test-model"}`)
-	run(t, w, "--tools", "Read,Bash", "-p", "hello").wantCode(t, 0)
-	run(t, w, "-c", "-p", "again").wantCode(t, 0)
-	reqs := mainRequests(w.Model)
-	if len(reqs) != 1 {
-		t.Fatalf("the fallback model was asked %d times, want once", len(reqs))
-	}
-	if !slices.Contains(toolNamesOf(reqs[0]), "Write") {
-		t.Errorf("the new tools cannot be called: %q", toolNamesOf(reqs[0]))
+		reqs := mainRequests(w.Model)
+		if len(reqs) != 1 {
+			t.Fatalf("the fallback model was asked %d times, want once", len(reqs))
+		}
+		has(t, "what the other model reads", afterSystem(reqs[0]), c.reads)
+		if can := slices.Contains(toolNamesOf(reqs[0]), c.since); can != c.shows {
+			t.Errorf("the session's own server shows tools apart: %v (the other's: %v), and the other model can call %s: %v", c.shows, c.other, c.since, can)
+		}
 	}
 }
 
@@ -484,11 +584,11 @@ func TestWhatIsToldGoesByWhatTheModelReads(t *testing.T) {
 		{"both notes lost", func() { talk = nil }, []string{you, verse}, k.Tools, []string{"as they are now:\n" + verse}},
 		{"as it began, but for the note", nil, []string{you}, k.Tools, []string{"No longer in effect, by their first words:\n" + verse}},
 		{"as it began, and no note", func() { talk = nil }, []string{you}, k.Tools, nil},
-		{"a tool taken away", nil, []string{you}, k.Tools[:1], []string{"can no longer be called: Write."}},
+		{"a tool taken away", nil, []string{you}, k.Tools[:1], []string{"which you cannot call: Write."}},
 		{"the tool back", nil, []string{you}, k.Tools, []string{"New tools, which you can call:\n{\"name\":\"Write\""}},
 		{"the tool back, and that note lost", func() { talk = talk[:1] }, []string{you}, k.Tools, []string{"New tools, which you can call:\n{\"name\":\"Write\""}},
-		{"taken away again", nil, []string{you}, k.Tools[:1], []string{"can no longer be called: Write."}},
-		{"taken away again, and the note lost, which was as the first", func() { talk = talk[:2] }, []string{you}, k.Tools[:1], []string{"can no longer be called: Write."}},
+		{"taken away again", nil, []string{you}, k.Tools[:1], []string{"which you cannot call: Write."}},
+		{"taken away again, and the note lost, which was as the first", func() { talk = talk[:2] }, []string{you}, k.Tools[:1], []string{"which you cannot call: Write."}},
 		{"still taken away", nil, []string{you}, k.Tools[:1], nil},
 		{"back once more after the notes are lost, and one is back with a rewind", func() { talk = talk[:1] }, []string{you}, k.Tools, []string{"New tools, which you can call:\n{\"name\":\"Write\""}},
 		{"nothing changed since", nil, []string{you}, k.Tools, nil},
@@ -784,7 +884,20 @@ func TestHeaderChange(t *testing.T) {
 	if len(c.Removed) != 1 || c.Removed[0] != "NotebookEdit" {
 		t.Errorf("removed %q", c.Removed)
 	}
-	if c, _ := began.after(n).change(now); len(c.Instructions)+len(c.Gone)+len(c.Tools)+len(c.Changed)+len(c.Removed) != 0 {
+	if c, _ := began.after(n).change(now); len(c.Instructions)+len(c.Gone)+len(c.Tools)+len(c.Changed)+len(c.Waiting)+len(c.Removed) != 0 {
 		t.Errorf("after the note there is still something to tell: %+v", c)
+	}
+
+	// One that waits is named with what it is for, and is new once it is there
+	// to call.
+	read := began.after(n)
+	now.tools["Browser"] = waitText(tool("Browser", "Drives a browser. Actions: open."))
+	c, n = read.change(now)
+	if !slices.Equal(c.Waiting, []string{"Browser: Drives a browser"}) || len(c.Tools)+len(c.Changed) != 0 {
+		t.Errorf("of a tool that waits: %+v", c)
+	}
+	now.tools["Browser"] = toolJSON(tool("Browser", "Drives a browser. Actions: open."))
+	if c, _ = read.after(n).change(now); len(c.Tools) != 1 || len(c.Changed)+len(c.Waiting) != 0 {
+		t.Errorf("of one that waited: %+v", c)
 	}
 }

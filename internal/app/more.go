@@ -45,9 +45,15 @@ func (l *live) slashContext(ctx context.Context, c *SlashContext) error {
 	for _, part := range l.systemNow() {
 		system += est(part)
 	}
+	l.head.mu.Lock()
+	waiting := l.waitingTools()
+	l.head.mu.Unlock()
 	tools := 0
 	var toolRows []string
 	for _, t := range l.toolSpecs() {
+		if slices.ContainsFunc(waiting, func(w core.ToolSpec) bool { return w.Name == t.Name }) {
+			continue
+		}
 		n := est(t.Name) + est(t.Description) + est(string(t.InputSchema))
 		tools += n
 		toolRows = append(toolRows, fmt.Sprintf("      %-18s %s", t.Name, thousands(n)))
@@ -85,6 +91,9 @@ func (l *live) slashContext(ctx context.Context, c *SlashContext) error {
 	c.Say("The tools:")
 	for _, row := range toolRows {
 		c.Say("%s", row)
+	}
+	for _, t := range waiting {
+		c.Say("      %-18s after /compact, or in a new conversation", t.Name)
 	}
 	if l.instr != nil {
 		// Those given as the model went to work where they apply are

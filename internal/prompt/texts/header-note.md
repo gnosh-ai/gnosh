@@ -7,4 +7,6 @@ New tools, which you can call:
 {{tools}}]][[
 Tools changed, as they are now:
 {{changed}}]][[
-Tools taken away, which can no longer be called: {{removed}}.]]
+New tools, which you cannot call yet: they come once the user runs /compact, and with a new conversation. If the user asks for what one of them does, tell them so.
+{{waiting}}]][[
+Tools taken away, which you cannot call: {{removed}}.]]

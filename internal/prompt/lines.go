@@ -1219,16 +1219,17 @@ type HeaderChange struct {
 	// that no longer hold.
 	Instructions, Gone []string
 	// Tools are the new tools and Changed the changed ones, each as JSON
-	// with its name, description and parameters; Removed names the tools
-	// taken away.
-	Tools, Changed, Removed []string
+	// with its name, description and parameters; Waiting names those the
+	// conversation goes without for now (core.ToolSpec.CanWait), each with
+	// what it is for, and Removed the tools taken away.
+	Tools, Changed, Waiting, Removed []string
 }
 
 // HeaderNote returns the line that tells a model what holds now of gnosh's
 // system prompt and tools, where they differ from those its conversation
 // began with and keeps (spec/DECISIONS.md item 482). Empty with no change.
 func (s *Set) HeaderNote(c HeaderChange) string {
-	if len(c.Instructions)+len(c.Gone)+len(c.Tools)+len(c.Changed)+len(c.Removed) == 0 {
+	if len(c.Instructions)+len(c.Gone)+len(c.Tools)+len(c.Changed)+len(c.Waiting)+len(c.Removed) == 0 {
 		return ""
 	}
 	vals := values{}
@@ -1241,6 +1242,7 @@ func (s *Set) HeaderNote(c HeaderChange) string {
 	put("gone", c.Gone, "\n")
 	put("tools", c.Tools, "\n")
 	put("changed", c.Changed, "\n")
+	put("waiting", c.Waiting, "\n")
 	put("removed", c.Removed, ", ")
 	return s.fill(textHeaderNote, vals)
 }
