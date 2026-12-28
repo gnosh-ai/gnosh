@@ -530,7 +530,7 @@ func TestTooLongIsNotTheEnd(t *testing.T) {
 	if err := writeMessage(io.Discard, far, strings.Repeat("x", maxLine)); !errors.Is(err, errOverLink) {
 		t.Errorf("writing a message too long: %v", err)
 	}
-	if Code(name) == Code("0"+name[1:]) || len(Code(name)) != 6 {
-		t.Errorf("Code(%q) = %q", name, Code(name))
+	if a, b := Code("0"+name[1:]), Code("1"+name[1:]); a == b || len(a) != 6 {
+		t.Errorf("two names that differ in one digit have the codes %q and %q", a, b)
 	}
 }
