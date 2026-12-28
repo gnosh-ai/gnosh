@@ -20,7 +20,10 @@
 // where <slug> is the working directory the session was started in, with
 // its separators turned into dashes (Slug has the exact rule), and the
 // session id is a UUIDv7, so ids sort by the time they were made. There
-// is no database and no index: the files are all there is.
+// is no database and no index: the files are all there is. Beside the
+// projects' folders, <data>/projects/erased lists the ids of the entries
+// that tell of something erased from mem, which a search of past chats
+// passes over (Store.PassOver).
 //
 // One writer has a session at a time. Opening it for writing takes an
 // advisory lock on the file; a second writer gets a *LockedError and can

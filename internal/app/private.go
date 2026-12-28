@@ -12,11 +12,11 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
 
-// What mem's search finds in the person's other projects (the option
-// memReads; spec/DECISIONS.md items 496 and 511) is shown to models of their
-// own machine or network, and to a hosted one only when the option says so.
-// A conversation that was shown some may still come to a hosted model: by
-// /model, a session resumed with another model, a fallback, a sub-agent with
+// What mem's search finds in the person's other projects and in past chats (the
+// option memReads; spec/DECISIONS.md items 496, 511 and 515) is shown to models
+// of their own machine or network, and to a hosted one only when the option
+// says so. A conversation that was shown some may still come to a hosted model:
+// by /model, a session resumed with another model, a fallback, a sub-agent with
 // a model of its own. So each thing shown is marked where it comes in: the
 // part a prompt brought, by how it begins, and the result of a call to mem
 // (core.MetaPrivate). No request to a hosted model holds a marked thing
@@ -171,17 +171,43 @@ func hider(entries []transcript.Entry, line string, marked func(*transcript.Entr
 // something marked, and reports to it; with driven, what the person's own
 // computer showed.
 func (l *live) markShown(driven bool) {
-	shown, key, what := &l.log.private, metaSubShown, "the person's other projects"
+	key := metaSubShown
 	if driven {
-		shown, key, what = &l.log.driven, metaSubDriven, "what the person's own computer showed"
+		key = metaSubDriven
 	}
-	if shown.Swap(true) {
+	l.keepMark(transcript.MetaEntry(key, "yes"))
+}
+
+// keepMark puts one of the marks marksOf gives on the session's own
+// conversation, unless it has it.
+func (l *live) keepMark(m transcript.Entry) {
+	if shown, driven := l.log.mark(&m); !shown && !driven {
 		return
 	}
 	l.closeHeld()
-	if _, err := l.ts.Append(transcript.MetaEntry(key, "yes")); err != nil {
-		l.flog.logf("private", "that a sub-agent, a subtask or a hook was shown %s could not be kept in the session's file: %v", what, err)
+	if _, err := l.ts.Append(m); err != nil {
+		l.flog.logf("private", "that the conversation holds what a hosted model is not sent (%s) could not be kept in the session's file: %v", m.Key, err)
 	}
+}
+
+// takesFrom is Session.TakesFrom: the conversation goes on with some of the
+// words of another, so it has that one's marks from now on.
+func (l *live) takesFrom(entries []transcript.Entry) bool {
+	var of sessionLog
+	for i := range entries {
+		of.mark(&entries[i])
+	}
+	marks := marksFor(of.toldInbox(), of.shownPrivate(), of.shownDriven())
+	if l.hosted() != "" && slices.ContainsFunc(marks, func(m transcript.Entry) bool {
+		return m.Key == metaSubDriven || m.Key == metaTold && !l.cfg.Options.InboxToHostedModels.V ||
+			m.Key == metaSubShown && !l.cfg.Options.ReadsHosted()
+	}) {
+		return false
+	}
+	for _, m := range marks {
+		l.keepMark(m)
+	}
+	return true
 }
 
 // marksOf are the meta entries of a session that goes on with the words of ts:
@@ -201,6 +227,12 @@ func marksOf(ctx context.Context, store *transcript.Store, ts *transcript.Sessio
 			of.Close()
 		}
 	}
+	return marksFor(told, shown, driven)
+}
+
+// marksFor are the meta entries that say what a conversation was told and
+// shown of what a hosted model is not sent.
+func marksFor(told, shown, driven bool) []transcript.Entry {
 	var marks []transcript.Entry
 	if told {
 		marks = append(marks, transcript.MetaEntry(metaTold, "yes"))
@@ -225,16 +257,16 @@ func subOf(ts *transcript.Session) string {
 }
 
 // wasShown reports whether the conversation in the session file at path was
-// shown anything marked, and what the person's own computer showed: one that
-// cannot be read may have been shown both.
-func (l *live) wasShown(ctx context.Context, path string) (shown, driven bool) {
+// told messages of the inbox's, shown anything marked, and shown what the
+// person's own computer showed: one that cannot be read may have been all three.
+func (l *live) wasShown(ctx context.Context, path string) (told, shown, driven bool) {
 	ts, err := l.store.OpenPath(ctx, path, true)
 	if err != nil {
-		return true, true
+		return true, true, true
 	}
 	defer ts.Close()
 	log := newSessionLog(ts, nil)
-	return log.shownPrivate(), log.shownDriven()
+	return log.toldInbox(), log.shownPrivate(), log.shownDriven()
 }
 
 // hostedTo is live.hosted for what the agent with the id reads: a sub-agent, or

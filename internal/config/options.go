@@ -32,9 +32,10 @@ type Options struct {
 	// sent anywhere.
 	MemEmbeddingsURL Value[string]
 	// MemReads is what mem's search reads besides the project's mem: "projects",
-	// the mem of the person's other projects on this machine, which no hosted
-	// model is shown; "hosted", the same, and one may be; or "none", and then
-	// the other projects' searches leave this one's mem out too.
+	// the mem of the person's other projects on this machine and what was said
+	// in past chats, which no hosted model is shown; "hosted", the same, and one
+	// may be; or "none", and then the other projects' searches leave this one's
+	// mem and chats out too.
 	MemReads Value[string]
 	// WebSearchURL is the SearXNG server the WebSearch tool asks. Unset,
 	// there is no WebSearch tool.
@@ -487,7 +488,7 @@ var optionDefs = []optionDef{
 		trust: KindAddress,
 		text:  func(o *Options) *Value[string] { return &o.MemEmbeddingsURL }},
 	{key: "memReads", kind: oEnum, def: "projects",
-		what: "what mem's search reads besides this project's mem, and never changes: \"projects\" (the mem of your other projects on this machine; what it finds there is shown to models on your own machine or network alone), \"hosted\" (the same, and hosted models are shown it too) or \"none\" (nothing, and your other projects' searches leave this one's mem out); a project's file may say \"none\" alone",
+		what: "what mem's search reads besides this project's mem, and never changes: \"projects\" (the mem of your other projects on this machine, and past chats, word for word; what it finds there is shown to models on your own machine or network alone), \"hosted\" (the same, and hosted models are shown it too) or \"none\" (nothing, and your other projects' searches leave this one's mem and chats out); a project's file may say \"none\" alone",
 		from: fromPlain, enum: []string{"projects", "hosted", "none"}, ownOnly: true, projectMay: "none",
 		text: func(o *Options) *Value[string] { return &o.MemReads }},
 

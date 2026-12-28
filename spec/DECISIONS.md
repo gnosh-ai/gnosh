@@ -14345,3 +14345,116 @@ or kept with the reason said (27).
     the mark (shelltool); what is a command that sends, and what is a
     receipt. Three independent reviews found what the second and third
     versions mend, before this was pushed.
+
+515. **mem.Find looks through past chats too.** Jae, 25 December 2026: "past
+    chats, think about whether this is really needed, how claude does it, how
+    it works here [...], and figure out whether it's needed and best
+    solution", and on the 27th, of a small search by exact words, used only
+    when gnosh goes looking: "yes". mem keeps what was asked and what came of
+    it, so most of what one looks back for is there. An answer as it was
+    given, or the command that did the work, is in the session files alone,
+    and gnosh's instructions tell the model to keep out of those. The rulings:
+    - *Nothing comes up by itself.* Of the past chat lines that another
+      search of Jae's had put beside his prompts, about one in six helped;
+      of eighty times that an agent of his went back to old chats, about
+      twenty were for what mem does not keep. So it is part of the search
+      that is made on purpose, and no prompt brings any.
+    - *No new call, option or index.* `mem.Find` shows it after all else, as
+      `memReads` lets it look outside the project's mem. The session files are
+      gone through as they are, the one written to last first, for two
+      seconds at most, and the model is told how far back that got. A chat
+      that is deleted is found no more.
+    - *By the words as they stand,* but those of a letter or two: all of them
+      in one reply or command, or in a question with the answer its exchange
+      ended with. What a tool gave back is not looked at: it is most of a
+      file, and holds whatever a page or a program said. Nor is a sub-agent's
+      session, a `!` line, what a rewind took back, or what a session file
+      from outside gnosh's folder held before it was gone on with here, its
+      name too: that a model of the person's said it is a stranger's word.
+    - *It is told as it was.* A model that is shown "your command" may well
+      run it again, so the list says of one that it was refused, was stopped
+      or never ran, or ran on another machine; a question that gnosh sent by
+      itself is not called the user's; and a reply to what a command of theirs
+      had the model told has no question, least of all the one before it.
+    - *What was erased from mem does not come back this way.* The chats stay as
+      they are, since what the person saw is theirs (item 461, mem.md section
+      16, open-questions Q8). What in them tells of it is listed by its ids in
+      one file beside the projects' folders, and the search passes over the
+      exchange that is in, and names the chat by its id alone: after a forget
+      in the project's own chats, after a redaction in every project's. What
+      tells of it again in a chat that was open is listed too, until the
+      person says it again themselves; up to their next prompt was too short,
+      for one typed ahead ended it in the turn that erased. A mark in the
+      chats was built first and taken out in review: it wrote each of them
+      again, which took up to three times as long, gave them all a new time,
+      and could not be done to one open in another gnosh.
+    - *What tells of it* is a redacted text wherever it stands; a forgotten one
+      by its words, whatever stands between them, where they come to 18
+      letters, the blanks between words counted, or to eight signs of Chinese,
+      Japanese or Korean, or are all that was said. A forget erases a todo
+      whole, with its "postgres" and its "not needed", and by those every
+      other chat was hidden.
+    - *An erasure is followed in the person's chats whoever makes it.* One that
+      a sub-agent made had been followed in the files of sub-agents alone, and
+      one of a run that keeps no session in none. A gnosh follows one at a
+      time, or the second would find files locked. A chat that is written
+      again for one keeps its time but for a second, by which a backup sees
+      that it changed. What an open chat holds in memory loses the text there.
+      It was read from the file again, which let go of what the file had not
+      got yet: a message the model closed before it forgot something was never
+      checked.
+    - *What seems to hold a secret nobody erased* is not shown either.
+    - *The marks go where the words go,* as under 511: the result is marked
+      as one of another project's is, and withheld from a hosted model the
+      conversation goes on with. A chat that was told messages of the inbox,
+      or shown what the person's own computer showed, gives its mark to the
+      session that is shown it, and none of it to a hosted model, whatever
+      `memReads` says, unless `inboxToHostedModels` lets the first go there. A
+      `/subtask` did not give back the inbox's mark; it does.
+    - *A chat is of every project it was in,* for what keeps a project apart
+      and for what a forget reaches: the one it was started in, those it was
+      moved to, and any it was gone on with in or branched in, which it notes
+      from now on; a branch is of its first part's too. One whose folder is
+      gone is passed over: whether it was apart is no longer known. A work
+      tree gnosh made is its repository's, so what was done in one is found
+      once it is gone.
+    - *The main agent's search alone.* A sub-agent is given a task, not the
+      person's past.
+
+    Weighed against: lines of old chats beside a prompt, as mem's own are
+    (above); a call of its own (one thing more for a model to know of, for the
+    question it asks mem already); an index or vectors of the chats (a second
+    copy of all that was ever said, to erase from and to keep from hosted
+    models, where the files answer in a moment); what the tools gave back
+    looked at as well (a page's words would come up as if they had been said);
+    an erased text cut out of the chats themselves (above).
+    What it costs: 3,000 chats of 570 MB in all are gone through in about a
+    second on a busy build machine when no reply has the words, and two
+    seconds reach some 700 of them when every one has to be read. A chat is
+    read for a second at most, which is some 600 MB. An erasure takes about
+    what it did. The block a session starts with is a line longer once there
+    is a past chat.
+    Tried on a small hosted model, with invented chats, three to five runs of
+    each question. Asked for a command, a reason, a wording or a port of an
+    earlier chat, it looked before it answered 24 times of 24, and as often
+    without the line in the block; but without it, it first told the user that
+    it could not know what was said, so the line stays, in its short form. A
+    command that was refused was told as refused, and an old answer checked
+    and not repeated, 8 times of 8 each; after a search that found nothing it
+    tried other words. Like 504, a trial on a model of the size gnosh mostly
+    runs is owed.
+    Gaps: words that were said in another form are not found, so neither is
+    something forgotten passed over where it was said in others, in part, or
+    in a few words among others; nor what is said of it later in a chat that
+    was open in another gnosh, or is opened again; "no longer needed", said
+    politely in Japanese or Korean, is as long as a todo, and once forgotten
+    hides what else says it; what an earlier gnosh erased was not listed, and
+    a chat it went on with in another project is of its first alone; a forget
+    does not reach another project's chats, where the same words may be
+    theirs; what the conversation itself held before a summary, a slide or a
+    pop is not found; what the model said to news that came by itself is told
+    with the prompt before it; `/mem find`, typed, looks in mem alone.
+    Tests: each ruling, and what three reviews found, mostly on whole
+    sessions; what a line may be written as, for every letter that has a case;
+    and every check in the search and in the erasure taken out once, to see a
+    test fail.

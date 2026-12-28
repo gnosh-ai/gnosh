@@ -64,6 +64,11 @@ func (s *Session) SetCwd(dir string) {
 // folder the session was moved to.
 const MovedKey = "moved"
 
+// StartedKey is the key of the meta entry that says which gnosh began the
+// session, or went on with it in another folder than it was last in: the one the
+// entry is stamped with.
+const StartedKey = "startedWith"
+
 // Move puts the session in another working directory, as /cd does: its
 // file goes under the project directory of cwd, an absolute path, and a
 // meta entry (MovedKey) records the folder. From then on the session is

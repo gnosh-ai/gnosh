@@ -241,6 +241,12 @@ type Options struct {
 	// outside the project's mem (RunRequest.Wide). It is called once before
 	// every call whose name is "mem". Nil means it may not.
 	MemWide func(ctx context.Context, sessionID string) bool
+
+	// MemChats returns what past sessions hold of each of finds, the words
+	// mem.Find was given in a call that may look outside mem (MemWide). It
+	// stands after what the call returned, in a result that is marked private
+	// (core.MetaPrivate) when it shows any of what they hold.
+	MemChats func(ctx context.Context, sessionID string, finds []string) (text string, shows bool)
 }
 
 // Set is the four tools, as New makes them.

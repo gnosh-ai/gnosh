@@ -82,6 +82,9 @@ type process struct {
 	// /mem runs: a label is made from their words, and one made from words
 	// they had taken out meanwhile would bring those back (label.go).
 	labels sync.Mutex
+	// erasing is held while an erasure is followed in the sessions' files
+	// (erase.go).
+	erasing sync.Mutex
 }
 
 // New returns the feature that makes mem and frames work in the program.

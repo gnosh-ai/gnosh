@@ -603,10 +603,10 @@ along.
 What a model notes here of what it learned there is this project's from then
 on: a hosted model that works here may read it.
 
-The option `memReads` changes that. `"none"` reads no other project, and has
-none of them read this one's mem; `"hosted"` lets hosted models be shown what
-is found. To keep one project out of the others, such as a client's, put a
-`gnosh.json` in its folder:
+The option `memReads` changes that. `"none"` reads no other project and no
+past chat, and has no other project read this one's; `"hosted"` lets hosted
+models be shown what is found. To keep one project out of the others, such as
+a client's, put a `gnosh.json` in its folder:
 
 ```json
 { "options": { "memReads": "none" } }
@@ -614,6 +614,36 @@ is found. To keep one project out of the others, such as a client's, put a
 
 It holds for the whole project from the next session you start there, until
 one starts there without it. A flag for one run does not lift it.
+
+### What was said in past chats
+
+mem keeps what you asked and what came of it. An answer in full, or the command
+that did it, stands only in the chat it was said in. So `mem.Find` looks there
+too, in the chats of this project and the others, for its words just as they
+were said:
+
+```
+From outside this project's mem, in past chats, word for word: it may be old, or hold only where it was said.
+- 2026-12-14, "Pouring" (chat 01a2b8c4-5d6e, in /home/you/tea)
+  the user: how do I pour from the pot?
+  your command: pour --slow 4
+```
+
+One reply or command has to hold all the words, or a question together with
+its answer. The newest four are shown, with the start of the chat's id, which
+`gnosh --resume` takes.
+
+Past chats are looked through only when the model searches: none is brought up
+by itself, and no copy or index is made of them. Who is shown what is found,
+and how a project is kept out, is as for your other projects' mem.
+
+A chat you delete and a turn you took back are not found, nor what stood in a
+session file from elsewhere before you went on with it here. Nor is what you
+have mem erase: the chats stay as they are, and a search passes over what in
+them says it, in this project's for `mem.Forget`, in every project's for
+`mem.Redact`. That goes by the words. What was said of it in other words is
+still found, and so is a forgotten text of a few words where it stands among
+others, or one that an earlier Gnosh erased.
 
 ### A reminder for next time
 
@@ -1068,7 +1098,8 @@ func (m *Mem) Help(call ...string) string                 // the calls to know, 
   mem's text go too: the block a session started with, a `/goal`'s binding,
   the task list and a session's summary. What you typed and saw in a session
   stays, prompts, replies and tool results, and Gnosh names the sessions
-  that still show a redacted secret.
+  that still show a redacted secret. A search of past chats passes over what
+  says it.
 - **Short by construction.** Show's outline stays under about 3000 bytes:
   the rules, what is due, the open todos (a long run of finished todos
   folded into one line), the todos closed lately, and the newest facts,

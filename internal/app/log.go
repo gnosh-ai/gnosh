@@ -80,7 +80,8 @@ type sessionLog struct {
 	cwd func() string
 
 	// startedWith names the gnosh that begins the file, for its first
-	// entry; begun says the file has been looked at for one.
+	// entry, or goes on with it in another folder; begun says the file has
+	// been looked at for one.
 	startedWith string
 	begun       bool
 	// private is that the file holds something marked (private.go), told
@@ -492,11 +493,12 @@ func (l *sessionLog) Append(ctx context.Context, entries ...agent.Entry) error {
 	// which gnosh began it. It is written with the first thing the loop
 	// stores, not before, so that a session nothing was ever said in
 	// leaves no file; and it is what a rewind to before the first prompt
-	// goes back to.
+	// goes back to. A session gone on with in another folder than it was
+	// last in has one more, which says where.
 	if l.startedWith != "" && !l.begun {
 		l.begun = true
-		if len(l.ts.Entries()) == 0 {
-			if _, err := l.ts.Append(transcript.MetaEntry("startedWith", l.startedWith)); err != nil {
+		if in := transcript.FoldersIn(l.ts.Entries()); len(in) == 0 || in[len(in)-1] != l.ts.Cwd() {
+			if _, err := l.ts.Append(transcript.MetaEntry(transcript.StartedKey, l.startedWith)); err != nil {
 				return err
 			}
 		}

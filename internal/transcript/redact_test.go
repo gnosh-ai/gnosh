@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/core"
 )
@@ -51,7 +52,7 @@ func scrub(e *Entry) bool {
 
 // A redaction takes the text out of the session's file wherever the edit
 // says, keeps every entry in its place, and leaves the session one that
-// can be written to, opened again and viewed.
+// can be written to, opened again and viewed, and as old as it was.
 func TestRedact(t *testing.T) {
 	st, _ := newStore(t)
 	s, err := st.Create(cwd)
@@ -72,6 +73,10 @@ func TestRedact(t *testing.T) {
 		MetaEntry("model", "qwen"),
 	)
 	before := fileLines(t, s.Path())
+	old := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+	if err := os.Chtimes(s.Path(), old, old); err != nil {
+		t.Fatal(err)
+	}
 
 	changed, err := s.Redact(scrub)
 	if err != nil {
@@ -79,6 +84,11 @@ func TestRedact(t *testing.T) {
 	}
 	if changed != 4 {
 		t.Errorf("Redact changed %d entries, want 4: the hidden part, the summary, the binding and the frame", changed)
+	}
+	if at, err := os.Stat(s.Path()); err != nil {
+		t.Error(err)
+	} else if want := old.Add(time.Second); !at.ModTime().Equal(want) {
+		t.Errorf("the session was last written to at %v, want %v", at.ModTime(), want)
 	}
 
 	// The file: the same number of lines, the same ids in the same

@@ -56,6 +56,9 @@ type join struct {
 	agent *agent.Agent
 	// noticeDay is the day the person was last told what is due in mem.
 	noticeDay string
+	// erased looks for what was erased from mem since the session was opened
+	// in what is said from then on (saidErased).
+	erased []*scrubber
 
 	goal   goalState
 	remind reminderState
@@ -177,6 +180,7 @@ func (j *join) tools() []core.Tool {
 		OnMemErased: j.onMemErased,
 		OnMemRules:  j.onMemRules,
 		MemWide:     func(context.Context, string) bool { return j.wide() },
+		MemChats:    j.chats,
 	})
 	tools, run := j.given(set)
 	j.run = run

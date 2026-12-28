@@ -62,6 +62,24 @@ type AskState struct {
 // message "fix the typo" was refused, and its plan's names moved over.
 const askPrefix = "asked: "
 
+// askInFull begins the thought that keeps a message's words in full, and
+// askWere the one that keeps them once their todo has a label (Mem.Label).
+const (
+	askInFull = "the user's words in full: "
+	askWere   = "the user's words: "
+)
+
+// askWords is what the user said in a text that mem keeps a message of theirs
+// in; any other is given back as it is.
+func askWords(text string) string {
+	for _, lead := range []string{askPrefix, askInFull, askWere} {
+		if words, ok := strings.CutPrefix(text, lead); ok {
+			return words
+		}
+	}
+	return text
+}
+
 // askTitle is the title of the todo that files words, a message the user
 // typed at the time at, and the thought that keeps the words in full when
 // the title had to cut them ("" when it did not). The title is askPrefix
@@ -91,7 +109,7 @@ func askTitle(words string, at time.Time) (title, note string, secret bool) {
 			}
 		}
 		title = strings.TrimSpace(title[:cut]) + " …"
-		note = "the user's words in full: " + memLine(flat, maxAskNote)
+		note = askInFull + memLine(flat, maxAskNote)
 	}
 	return title, note, false
 }

@@ -652,6 +652,9 @@ func TestASubtasksMarkIsTheSessions(t *testing.T) {
 			res := mark(core.TextResult(pageWords), drive.Hello{Version: drive.Version})
 			return newSessionLog(ts, nil).Append(context.Background(), agent.Entry{Kind: agent.EntryResult, ToolUseID: "p1", ToolName: browserToolName, Result: res})
 		}},
+		{"told", "INBOX-WORDS", "messages from your other machines", func(ts *transcript.Session) error {
+			return newSessionLog(ts, nil).Append(context.Background(), agent.Entry{Kind: agent.EntryNote, Source: inboxSource, Blocks: core.UserText("INBOX-WORDS").Blocks})
+		}},
 	} {
 		t.Run(k.name, func(t *testing.T) {
 			w := farWorld(t)
@@ -730,6 +733,20 @@ func TestASubtasksMarkIsTheSessions(t *testing.T) {
 			s.see("-- done in ")
 			s.typeLine("/subtask look there")
 			kept(3, 1)
+			if k.name != "told" {
+				return
+			}
+			w.Settings(`{"options": {"inboxToHostedModels": true}}`)
+			s = sitWith(t, w, shown, "-m", "cloud/test-model")
+			s.see("Type a prompt and Enter.")
+			w.Model.Add(apptest.Reply{Text: "Hi."}, apptest.Reply{Text: "The subtask may tell."})
+			s.typeLine("say hi")
+			s.see("-- done in ")
+			s.typeLine("/subtask look once more")
+			s.see("The subtask may tell.")
+			if sent := lastSent(w); !strings.Contains(sent, "ANSWER-4") {
+				t.Errorf("with inboxToHostedModels, the hosted model was sent:\n%s", sent)
+			}
 		})
 	}
 }

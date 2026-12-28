@@ -2393,6 +2393,20 @@ never ends or skips a hold; what comes while a send runs waiting for its
 result, two minutes at most, and found when it is shown; the tests; and the
 mending of what two reviews by other Claudes found in the first two versions.
 
+On 27 December 2026, told that past chats need not come up by themselves, and
+asked whether a small search of them by exact words, used only when gnosh goes
+looking, should be built:
+
+> yes
+
+Set: `mem.Find` looks through past chats too (`spec/DECISIONS.md` item 515).
+His: the question whether it was needed at all, two days before, and the yes.
+Claude's own: the answer, from what a month of another agent's sessions had
+looked up; no new call, option or index; what is shown of a chat, and that
+what was erased from mem is not, whoever erased it; that such a chat's marks go
+to the session it is shown to; the tests. Three reviews by other Claudes found
+where something erased, or a stranger's words, still came up.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

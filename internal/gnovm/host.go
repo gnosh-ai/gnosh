@@ -728,10 +728,10 @@ type RunRequest struct {
 	// (FenceError). nil for a turn the person's own prompt started, and
 	// for every call but the agent's own.
 	Fence *Fence `json:",omitempty"`
-	// Wide has mem.Find search the mem of the other projects too. It is not
-	// set for a session with a hosted model, unless the person lets one be
-	// shown that: their other projects are not this one, which they chose the
-	// model for.
+	// Wide has mem.Find search the mem of the other projects too, and its words
+	// given back for past chats (RunResult.Finds). It is not set for a session
+	// with a hosted model, unless the person lets one be shown that: their other
+	// projects are not this one, which they chose the model for.
 	Wide bool `json:",omitempty"`
 }
 
@@ -807,6 +807,10 @@ type RunResult struct {
 	// Elsewhere says that mem.Find showed rows from outside this mem
 	// (memreach.go): gnovm_run marks its result private (core.MetaPrivate).
 	Elsewhere bool `json:",omitempty"`
+	// Finds is the words mem.Find was given, call by call, where it was to
+	// look outside this mem (RunRequest.Wide): what was said in past sessions
+	// is for whoever keeps those to look through (gnovm_run's MemChats).
+	Finds []string `json:",omitempty"`
 	// Err is the run's failure; nothing from the call was kept. (The wire
 	// carries it apart, keeping its kind; see wireRun.)
 	Err error `json:"-"`

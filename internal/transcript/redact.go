@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/core"
 )
@@ -206,6 +207,11 @@ func (s *Session) rewrite(own []Entry) error {
 	}
 	if err := f.Sync(); err != nil {
 		return fail(err)
+	}
+	// (Nothing was said in the session since: it stays as old as it was, but for
+	// a second, by which a backup sees that it is another file.)
+	if info, err := s.f.Stat(); err == nil {
+		_ = os.Chtimes(tmp, time.Time{}, info.ModTime().Add(time.Second))
 	}
 	if err := os.Rename(tmp, s.path); err != nil {
 		return fail(err)

@@ -45,6 +45,14 @@ func (l *Lazy) MemStart(project, from string, apart, lasting bool) {
 	keepMemApart(dir, realDir(from), apart, lasting)
 }
 
+// MemApart reports whether the mem of the project in folder dir is kept apart
+// (MemStart), and with it what was said there. One whose folder is gone, or
+// does not answer while ctx lasts, counts as kept apart: its mem is shown to
+// no other project either (memPlace).
+func (l *Lazy) MemApart(ctx context.Context, dir string) bool {
+	return !memThere(ctx, dir) || len(memApart(memDir(l.opts.Dir, dir))) > 0
+}
+
 // MemBlock is what session is told of project's mem as it starts, and
 // again after each summary: the <mem> block (MemBlock), and, when wide, that
 // mem's search reads elsewhere too (memReach). What it names is not recalled

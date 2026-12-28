@@ -86,8 +86,16 @@ func TestWorkerServesRequests(t *testing.T) {
 	require.NoError(t, json.Unmarshal(f.Body, &wr))
 	require.Equal(t, "40", wr.Value)
 
+	// What mem.Find looked for is told, for the past chats to be looked
+	// through on the other side.
+	send(&frame{ID: 3, Type: msgRun, Body: mustJSON(RunRequest{Project: "/p", Session: "s", Name: MemVM, Code: `mem.Find("green tea")`, Wide: true})})
+	f, _ = recvResult(t, recv)
+	wr = wireRun{}
+	require.NoError(t, json.Unmarshal(f.Body, &wr))
+	require.Equal(t, []string{"green tea"}, wr.Finds)
+
 	// A refusal keeps its kind across the wire.
-	send(&frame{ID: 3, Type: msgRun, Body: mustJSON(RunRequest{Project: "/p", Name: "nosuchvm", Code: `1`})})
+	send(&frame{ID: 4, Type: msgRun, Body: mustJSON(RunRequest{Project: "/p", Name: "nosuchvm", Code: `1`})})
 	f, _ = recvResult(t, recv)
 	var ref *refusal
 	require.ErrorAs(t, fromWire(f.Err), &ref)

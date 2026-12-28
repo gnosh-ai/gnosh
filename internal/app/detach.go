@@ -268,22 +268,25 @@ func (l *live) watchRuns() {
 // it has ended, for it to tell the person: a note that starts a turn of
 // its own when the session is idle, as a background sub-agent's report
 // does. An answer that may hold what the run, whose session file is at path,
-// was shown of the person's other projects (private.go), or of their own
-// computer (drivetool.go), marks the session, and is not for a hosted model.
+// was told by the inbox (inboxgate.go) or shown, of the person's other projects
+// and past chats (private.go) or of their own computer (drivetool.go), marks the
+// session, and is not for a hosted model.
 func (l *live) subtaskEnded(ctx context.Context, end prompt.SubtaskEnd, path string, printed []string) {
 	if l.agent == nil || l.closing.Load() {
 		return
 	}
-	shown, driven := l.wasShown(ctx, path)
+	told, shown, driven := l.wasShown(ctx, path)
+	for _, m := range marksFor(told, shown, driven) {
+		l.keepMark(m)
+	}
 	var held []string
-	if shown {
-		l.markShown(false)
-		if !l.cfg.Options.ReadsHosted() {
-			held = append(held, heldFound)
-		}
+	if told && !l.cfg.Options.InboxToHostedModels.V {
+		held = append(held, heldInbox)
+	}
+	if shown && !l.cfg.Options.ReadsHosted() {
+		held = append(held, heldFound)
 	}
 	if driven {
-		l.markShown(true)
 		held = append(held, heldDriven)
 	}
 	if who := l.hosted(); who != "" && len(held) > 0 {

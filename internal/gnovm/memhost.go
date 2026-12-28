@@ -163,8 +163,10 @@ type memResult struct {
 	FenceDone bool
 	// Probes are the probes the input kept (RunResult.Probes).
 	Probes []MemProbe
-	// Elsewhere says a Find showed rows from elsewhere (RunResult.Elsewhere).
+	// Elsewhere says a Find showed rows from elsewhere (RunResult.Elsewhere),
+	// and Finds is the words of each that looked there (RunResult.Finds).
 	Elsewhere bool
+	Finds     []string
 }
 
 // MemGoal is a goal a mem call changed, as a session's task list shows it:
@@ -313,13 +315,13 @@ func (h *memHost) call(ctx context.Context, q memRequest) (memResult, error) {
 	// back what changed, so that the session's own record follows.
 	followed := h.follow(r, caller, &q)
 	mayWait := q.MayWait || q.Pipe != "" && !q.SubAgent && who == "agent" && endsWithBareNext(q.Code) && h.pendingPipe(q.Pipe)
-	var elsewhere []farRow
+	var elsewhere farFound
 	mc := memContext{
 		caller: caller, bound: q.Goal, stack: q.Frames, fresh: q.Fresh, names: q.Names, find: h.finder(ctx, x, j, far, &elsewhere), holding: h.holding(j), limit: memLimit{ctx: ctx},
 		working: h.workingFor(), mayWait: mayWait, subAgent: q.SubAgent, checkCloses: q.CheckCloses && who == "agent", checked: q.Checked,
 	}
 	call, err := r.call(q.Code, mc)
-	res := memResult{Output: call.Output, Ops: call.Ops, Frames: call.Frames, Notes: notes, Instance: j.instance, Elsewhere: len(elsewhere) > 0}
+	res := memResult{Output: call.Output, Ops: call.Ops, Frames: call.Frames, Notes: notes, Instance: j.instance, Elsewhere: len(elsewhere.rows) > 0, Finds: elsewhere.words}
 	if err != nil {
 		return res, err
 	}
@@ -334,7 +336,7 @@ func (h *memHost) call(ctx context.Context, q memRequest) (memResult, error) {
 		}
 		// Nor what Find showed from elsewhere, as it stands: a hosted model
 		// may read this mem, and is shown none of that.
-		if slices.ContainsFunc(call.Ops, func(op memOp) bool { return copyOf(elsewhere, op.New) }) {
+		if slices.ContainsFunc(call.Ops, func(op memOp) bool { return copyOf(elsewhere.rows, op.New) }) {
 			return memResult{Notes: notes, Instance: j.instance}, &refusal{msg: "this input would copy what Find showed from outside this project's mem into it. Keep what you learned of it, in your own words"}
 		}
 		// A woken turn changes only the work it was woken for: an input
@@ -349,7 +351,7 @@ func (h *memHost) call(ctx context.Context, q memRequest) (memResult, error) {
 		// is kept, nobody is woken, and the session's peers record stays,
 		// as for an input that failed. gnosh runs it again once it
 		// approves them all.
-		return memResult{Output: call.Output, Closes: call.Closes, Notes: notes, Instance: j.instance, Elsewhere: len(elsewhere) > 0}, errClosesToCheck
+		return memResult{Output: call.Output, Closes: call.Closes, Notes: notes, Instance: j.instance, Elsewhere: len(elsewhere.rows) > 0}, errClosesToCheck
 	}
 	if call.batch == nil {
 		h.tellPeers(q, who, &res)
@@ -1199,7 +1201,7 @@ func memRules(ops []memOp) []MemRule {
 func (h *Host) runMem(ctx context.Context, req RunRequest) (*RunResult, error) {
 	start := time.Now()
 	res, err := h.mem(req.Project).call(ctx, memRequest{Code: req.Code, Session: req.Session, Req: req.Req, Goal: req.Goal, Frames: req.Frames, Fresh: req.Fresh, Names: req.Names, Pipe: req.WaitPipe, SubAgent: req.SubAgent, CheckCloses: req.CheckCloses, Checked: req.Checked, Fence: req.Fence, Wide: req.Wide, Run: true})
-	out := &RunResult{VM: MemVM, Output: res.Output, Journaled: res.Seq > 0, Seq: res.Seq, Notes: res.Notes, Wall: time.Since(start), MemGoals: res.Goals, MemList: res.List, Erased: res.Erased, Frames: res.Frames, Waits: res.Waits, Closes: res.Closes, FenceDone: res.FenceDone, Probes: res.Probes, Elsewhere: res.Elsewhere}
+	out := &RunResult{VM: MemVM, Output: res.Output, Journaled: res.Seq > 0, Seq: res.Seq, Notes: res.Notes, Wall: time.Since(start), MemGoals: res.Goals, MemList: res.List, Erased: res.Erased, Frames: res.Frames, Waits: res.Waits, Closes: res.Closes, FenceDone: res.FenceDone, Probes: res.Probes, Elsewhere: res.Elsewhere, Finds: res.Finds}
 	if res.Seq > 0 {
 		out.Rules = memRules(res.Ops)
 	}
@@ -1283,12 +1285,17 @@ func memRoot(data, project string) string {
 	}
 }
 
-// realDir is dir with its symlinks resolved, where they can be.
+// realDir is dir with its symlinks resolved, where they can be: of a folder that
+// is gone, those on the way to it.
 func realDir(dir string) string {
 	if real, err := filepath.EvalSymlinks(dir); err == nil {
 		return real
 	}
-	return filepath.Clean(dir)
+	dir = filepath.Clean(dir)
+	if up := filepath.Dir(dir); up != dir {
+		return filepath.Join(realDir(up), filepath.Base(dir))
+	}
+	return dir
 }
 
 // keptRoot is memRoot in a repository whose git common dir is common.

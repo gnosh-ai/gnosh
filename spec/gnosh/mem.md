@@ -1119,7 +1119,7 @@ named with its folder (`spec/DECISIONS.md` items 496 and 511). The option
 |---|---|
 | `projects` | the default |
 | `hosted` | a hosted model may be shown them too |
-| `none` | no other project is read, and none reads this one's; the one word a project's own `gnosh.json` may say |
+| `none` | no other project and no past chat is read, and no other project reads this one's; the one word a project's own `gnosh.json` may say |
 
 - *With a prompt,* what is found there shares recall's five lines and 1,000
   bytes, each once a session. A row must be 0.05 closer than recall asks of
@@ -1182,6 +1182,49 @@ From outside this project's mem, read-only: it may be old, or hold only where it
   model that works here may read.
 - *It is said:* the block a session starts with names what else `mem.Find`
   searches, and `/mem` how many projects that is.
+
+**Past chats.** mem keeps what was asked and what came of it. An answer as it
+was given, or the command that did the work, stands in the session files
+alone. So `mem.Find` looks through those too (`spec/DECISIONS.md` item 515),
+as `memReads` lets it, and shows what it finds after all else [K]:
+
+```
+From outside this project's mem, in past chats, word for word: it may be old, or hold only where it was said.
+- 2026-12-14, "Pouring" (chat 01a2b8c4-5d6e, in /home/u/tea)
+  the user: how do I pour from the pot?
+  your command: pour --slow 4
+```
+
+- *By the words as they stand,* but those of a letter or two, in any case:
+  all in one reply or one command, or in a question and the answer its
+  exchange ended with. What a tool gave back, a `!` line, a sub-agent's
+  session, what a rewind took back, what a branch took over, what a session
+  file from outside gnosh's folder held and the session itself are not looked
+  at.
+- *Four exchanges for a Find, two of one chat,* from the file written to last
+  on: about 160 bytes of the question, and 400 of each of up to two
+  passages, those around the words. A question that gnosh sent by itself is
+  not called the user's, and a reply to what a command had the model told has
+  none. A command says when it ran on another machine, and when it was refused,
+  or was stopped or never ran.
+- *Only when the main agent looks.* No prompt brings any, and nothing is kept
+  for it: the files are gone through as bytes, and one that may hold the
+  words is read without what its tools gave back. A call takes two seconds at
+  most, one of them for a chat, and shows about 12,000 bytes; it says how far
+  back it got, how many chats were too long, and what it did not look for.
+- *What was erased from mem is passed over* (§16), with the exchange it is in,
+  and its chat has its id for a name, as has one that began with a file from
+  outside gnosh's folder. What seems to hold a secret, as mem tells one, is not
+  shown.
+- *Kept apart* with the project's mem, by each folder a chat was started or
+  gone on with in (its `startedWith` entries), branched in or moved to, those of
+  what a branch took over among them; a work tree that gnosh made is its
+  repository's. One whose folder is gone is passed over, and so is a branch of a
+  chat that is.
+- *Never to a hosted model,* unless `memReads` is `hosted`, and then not from
+  a chat that was told or shown what such a model is not sent: messages of the
+  inbox, or what the person's own computer showed. A session that is shown
+  words of such a chat is marked as that one is.
 
 Not built: recall by words alone when there is no embedder.
 
@@ -1670,6 +1713,23 @@ the sessions that still show a redacted secret are named: "what you saw of
 it is still in N session(s), "title", …, and reaches the model again in
 them: start a new session, or delete those". Whether an erasure should also
 scrub those visible messages is open (`open-questions.md` Q8).
+
+A search of past chats (§11) passes over them. A prompt, a reply, a command or a
+title that tells of what was erased is listed by its entry's id in the file
+`projects/erased` of the data folder, and the session files stay as they are:
+after a forget those of the project's own sessions, after a redaction those of
+every project's. It tells of a redacted text that it holds, as typed, quoted or
+as a name made of it; and of a forgotten one by its words, in any case and
+whatever stands between them: among others where they come to 18 letters, the
+blanks between words counted, or 8 signs of Chinese, Japanese or Korean, and
+alone where they come to 6 bytes. "postgres" or "not needed" would hide what has
+nothing to do with it. What tells of it again in a session that was open is
+listed too, until the user says it again themselves: from then on it is new. If
+the list cannot be written, the user is told; if it cannot be read, no past chat
+is shown.
+
+All this is done in the user's sessions whoever erased it: the agent, a
+sub-agent, or a run that keeps no session.
 
 ---
 

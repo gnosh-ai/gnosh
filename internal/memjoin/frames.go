@@ -330,6 +330,7 @@ func (j *join) onStored(e agent.Entry) []transcript.Entry {
 // the log, and neither does anything else done here.
 func (j *join) afterStored(_ context.Context, e agent.Entry, written []transcript.Entry) {
 	j.asideStored(e, written)
+	j.saidErased(e, written)
 	j.noteTrigger(e)
 	if e.Kind != agent.EntryResult || e.ToolName != gnovmtools.RunToolName {
 		return

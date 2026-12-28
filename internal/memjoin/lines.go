@@ -124,7 +124,7 @@ func (j *join) promptLines(ctx context.Context, info agent.LineInfo) ([]agent.Pa
 	block := ""
 	switch {
 	case info.First:
-		block = j.vms.MemBlock(j.project, j.id, j.wide())
+		block = j.withChats(ctx, j.vms.MemBlock(j.project, j.id, j.wide()))
 	case typed:
 		if since, ok := j.newestMessage(); ok {
 			// What the check of the asks closed after the session last
@@ -134,7 +134,9 @@ func (j *join) promptLines(ctx context.Context, info agent.LineInfo) ([]agent.Pa
 				since = j.asks.wrote
 			}
 			j.mu.Unlock()
-			block = j.vms.MemChanged(j.project, j.id, since, j.wide())
+			if block = j.vms.MemChanged(j.project, j.id, since, j.wide()); block != "" {
+				block = j.withChats(ctx, block)
+			}
 		}
 	}
 	if block != "" {
@@ -400,9 +402,9 @@ func remindLines(list []gnovmtools.TaskLine, stack []transcript.Frame) []gnovmto
 // the conversation. mem is told, so that what it showed the session
 // before may be recalled to it again, and the digest is given back with
 // what the session is handed after the summary.
-func (j *join) afterSummary(context.Context, agent.SummaryInfo) ([]agent.Part, error) {
+func (j *join) afterSummary(ctx context.Context, _ agent.SummaryInfo) ([]agent.Part, error) {
 	j.vms.MemSummarized(j.id)
-	if block := j.vms.MemBlock(j.project, j.id, j.wide()); block != "" {
+	if block := j.withChats(ctx, j.vms.MemBlock(j.project, j.id, j.wide())); block != "" {
 		return []agent.Part{{Source: srcDigest, Text: block}}, nil
 	}
 	return nil, nil

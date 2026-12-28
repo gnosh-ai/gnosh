@@ -425,6 +425,13 @@ type Session struct {
 	// that every one is the person's own.
 	Hosted func() string
 
+	// TakesFrom readies the conversation to be shown words of a past session,
+	// whose entries these are: what that one was told and shown of what a
+	// hosted model is not sent, this one counts as told and shown from then
+	// on. False is that it may not be shown them: one of its models is hosted,
+	// and that session was told or shown such a thing. Nil for a sub-agent.
+	TakesFrom func(entries []transcript.Entry) bool
+
 	// ShowsPictures reports whether a picture delivered in a turn the person
 	// began is sent to their own machine as the turn ends, to be opened
 	// there (spec/DECISIONS.md item 448): they came over ssh, and the

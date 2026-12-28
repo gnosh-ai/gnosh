@@ -117,8 +117,14 @@ func (p *twoProjects) keeps(name, words string) {
 // that the model was sent in it, and what mem.Find showed.
 func (p *twoProjects) ask(dir string, args ...string) (sent, found string) {
 	p.t.Helper()
+	return p.look(dir, `print(mem.Find("kettle line"))`, args...)
+}
+
+// look is ask with code of its own.
+func (p *twoProjects) look(dir, code string, args ...string) (sent, found string) {
+	p.t.Helper()
 	from := len(p.script.requests())
-	p.script.add(reply(memCall("c1", `print(mem.Find("kettle line"))`)), says("Done."))
+	p.script.add(reply(memCall("c1", code)), says("Done."))
 	p.in(dir, append(args, "-p", "what about the tea?")...).wantCode(p.t, 0)
 	reqs := p.script.requests()[from:]
 	if len(reqs) != 2 {

@@ -465,6 +465,8 @@ func TestAProjectKeptApart(t *testing.T) {
 		session := "s" + strconv.Itoa(turn)
 		_, far := w.wide(session, "boil the kettle for tea")
 		require.Equal(t, want, far == "", "%s: a prompt brought %q", when, far)
+		require.Equal(t, want, w.l.MemApart(context.Background(), client), when)
+		require.False(t, w.l.MemApart(context.Background(), w.here), when)
 		for _, c := range []struct{ project, code, held string }{
 			{w.here, `print(mem.Find("kettle tea"))`, "- in " + client + ": fact `tea/kettle`"},
 			{client, `print(mem.Find("go test"))`, "- in " + w.here + ": fact `cmd/test`"},
@@ -475,6 +477,7 @@ func TestAProjectKeptApart(t *testing.T) {
 		}
 	}
 	isApart(true, "once a session said so")
+	require.True(t, w.l.MemApart(context.Background(), filepath.Join(client, "never")), "a folder that is not there")
 	require.Contains(t, mem(client), `kept apart: memReads is "none" for sessions in `+client+"\n")
 	require.NotContains(t, mem(w.here), "memReads")
 	start(sub, false)
@@ -540,10 +543,15 @@ func TestWhatFindShowsFromElsewhereStaysThere(t *testing.T) {
 	require.NoError(t, res.Err)
 	require.Contains(t, res.Output, FarHead)
 	require.True(t, res.Elsewhere)
-	res = run(`mem.Fact("tea/pot", "warm the pot first"); print(mem.Find("zebra"))`)
+	require.Equal(t, []string{"kettle twice"}, res.Finds)
+	res = run(`mem.Fact("tea/pot", "warm the pot first"); print(mem.Find("zebra")); print(mem.Find("Pot, first"))`)
 	require.NoError(t, res.Err)
 	require.NotContains(t, res.Output, FarHead)
 	require.False(t, res.Elsewhere, "marked, and nothing shown")
+	require.Equal(t, []string{"zebra", "Pot, first"}, res.Finds)
+	own, err := w.h.Run(context.Background(), RunRequest{Project: w.here, Session: "s0", Name: MemVM, Code: `print(mem.Find("zebra"))`})
+	require.NoError(t, err)
+	require.Empty(t, own.Finds, "of a call that may not look elsewhere")
 
 	// Find shows more of a row than a prompt brings, and a copy from there is
 	// one too.
@@ -578,7 +586,7 @@ func TestWhatFindShowsFromElsewhereStaysThere(t *testing.T) {
 	for _, f := range run(`mem.Todo("tea", "boil it", "pour it"); mem.Next()`).Frames {
 		stack = append(stack, f.Id)
 	}
-	res, err := w.h.Run(context.Background(), RunRequest{Project: w.here, Session: "s0", Name: MemVM, Code: `print(mem.Find("kettle twice")); mem.Pop("boiled")`, Wide: true, Frames: stack, CheckCloses: true})
+	res, err = w.h.Run(context.Background(), RunRequest{Project: w.here, Session: "s0", Name: MemVM, Code: `print(mem.Find("kettle twice")); mem.Pop("boiled")`, Wide: true, Frames: stack, CheckCloses: true})
 	require.NoError(t, err)
 	require.Len(t, res.Closes, 1)
 	require.True(t, res.Elsewhere)

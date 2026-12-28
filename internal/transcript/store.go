@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"iter"
 	"os"
 	"path/filepath"
 	"slices"
@@ -116,11 +117,12 @@ func (st *Store) Holds(path string) bool {
 // never written, and nothing beside it is used. clean is given each entry,
 // inherited ones first, with the fields this version does not know taken
 // out, and returns the entry to copy, or false to leave it out. The copy
-// holds every entry itself: it does not point back at src.
+// holds every entry itself: it does not point back at src, or name the
+// folders src was in.
 func (st *Store) Import(src *Session, cwd string, clean func(Entry) (Entry, bool)) (*Session, error) {
 	var out []Entry
 	for _, e := range src.Entries() {
-		e.Extra, e.kept = nil, nil
+		e.Extra, e.kept, e.Cwd = nil, nil, ""
 		if e, ok := clean(e); ok {
 			out = append(out, e)
 		}
@@ -329,7 +331,7 @@ func (st *Store) open(ctx context.Context, path, id string, write bool) (*Sessio
 		s.last = own[len(own)-1].UUID
 		if first := &own[0]; first.Type == TypeBranch && first.FromSession != "" {
 			seen := map[string]bool{id: true}
-			prefix, warns, err := st.inherit(ctx, filepath.Dir(path), first.FromSession, first.FromUUID, seen)
+			prefix, warns, err := st.inherit(ctx, filepath.Dir(path), first.FromSession, first.FromUUID, seen, ReadFile)
 			if err != nil {
 				f.Close()
 				return nil, err
@@ -354,9 +356,10 @@ func (st *Store) open(ctx context.Context, path, id string, write bool) (*Sessio
 // inherit returns the entries a branch starts with: those of session id up
 // to and including the entry uuid, and before them whatever that session
 // itself inherited. dir is where the branch's own file is, which is where
-// its parent is looked for first. When the parent cannot be read the
-// result is empty and a warning says why.
-func (st *Store) inherit(ctx context.Context, dir, id, uuid string, seen map[string]bool) ([]Entry, []Warning, error) {
+// its parent is looked for first. A file is read with read (ReadFile, or as it
+// does). When the parent cannot be read the result is empty and a warning
+// says why.
+func (st *Store) inherit(ctx context.Context, dir, id, uuid string, seen map[string]bool, read func(context.Context, string, func(Warning)) iter.Seq2[Entry, error]) ([]Entry, []Warning, error) {
 	fail := func(detail string) ([]Entry, []Warning, error) {
 		return nil, []Warning{{Kind: WarnBranch, Detail: "this session was branched from session " + id + ", " + detail + "; it holds only what was written after the branch"}}, nil
 	}
@@ -378,7 +381,7 @@ func (st *Store) inherit(ctx context.Context, dir, id, uuid string, seen map[str
 	var got []Entry
 	var warns []Warning
 	found := false
-	for e, err := range ReadFile(ctx, path, func(w Warning) { warns = append(warns, w) }) {
+	for e, err := range read(ctx, path, func(w Warning) { warns = append(warns, w) }) {
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, nil, err
@@ -395,7 +398,7 @@ func (st *Store) inherit(ctx context.Context, dir, id, uuid string, seen map[str
 		return fail("at an entry that session does not hold")
 	}
 	if first := &got[0]; first.Type == TypeBranch && first.FromSession != "" {
-		prefix, more, err := st.inherit(ctx, filepath.Dir(path), first.FromSession, first.FromUUID, seen)
+		prefix, more, err := st.inherit(ctx, filepath.Dir(path), first.FromSession, first.FromUUID, seen, read)
 		if err != nil {
 			return nil, nil, err
 		}

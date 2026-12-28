@@ -30,7 +30,8 @@ import (
 // sub-agent with a hosted model of its own is given no task. The person's
 // own option inboxToHostedModels lets all of it go (Jae's rule: his private
 // material never reaches hosted models; spec/DECISIONS.md item 461).
-// So it is with what mem's search found in their other projects (private.go).
+// So it is with what mem's search found in their other projects and in past
+// chats (private.go).
 
 // inboxSource is the source of the inbox's notes as the session's file
 // keeps them: the inbox feature's part source.
@@ -85,7 +86,7 @@ func tellsInbox(te *transcript.Entry) bool {
 // the person's yes was to the tasks of sub-agents alone (live.letGo).
 const (
 	heldInbox  = "messages from your other machines (gnosh inbox)"
-	heldFound  = "what gnosh found in your other projects' memory (the option memReads)"
+	heldFound  = "what gnosh found in your other projects' memory or in past chats (the option memReads)"
 	heldDriven = "what your own computer showed through Browser and Terminal (driveFrom on it)"
 	forTasks   = "tasks: "
 )
@@ -275,14 +276,14 @@ func (l *live) hostedSecrets(d Dirs) []string {
 // rules write it, unless the person's options let it go: the long messages'
 // copies in the session's folder (Feature.HostedSecrets); and, once the
 // conversation was told messages or shown something of their other projects'
-// mem (private.go), or shown what their own computer showed (drivetool.go),
-// which no option lets go, all that gnosh writes of any (sessionFiles). It may be in
-// the session's own file, which a summary names, in a sub-agent's, which the
-// news of its end names, or in one the conversation was copied from, and a Read
-// of part of one holds nothing to know the words by. To a sub-agent, agentID,
-// they are closed whatever the conversation was told so far: the session's
-// models are the person's own, and it may be told and shown some while the
-// sub-agent works.
+// mem or of past chats (private.go), or shown what their own computer showed
+// (drivetool.go), which no option lets go, all that gnosh writes of any
+// (sessionFiles). It may be in the session's own file, which a summary names,
+// in a sub-agent's, which the news of its end names, or in one the conversation
+// was copied from, and a Read of part of one holds nothing to know the words by.
+// To a sub-agent, agentID, they are closed whatever the conversation was told so
+// far: the session's models are the person's own, and it may be told and shown
+// some while the sub-agent works.
 func (l *live) closedToHosted(agentID string) []string {
 	inbox, reads := !l.cfg.Options.InboxToHostedModels.V, !l.cfg.Options.ReadsHosted()
 	var files []string

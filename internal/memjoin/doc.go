@@ -304,8 +304,10 @@
 // own titles and results. Appending cannot take text away, so this is the
 // one use of transcript.Redact, which writes a session's file again in
 // one step. What the person saw is left as it was, and the sessions whose
-// visible messages still hold a redacted secret are named. The erasure
-// itself is never logged and never stored.
+// visible messages still hold a redacted secret are named. What of it tells
+// of what was erased is listed by its ids, for a search of past chats
+// (chats.go) to pass over. The erasure itself is never logged and never
+// stored.
 //
 // # `gnosh mem`
 //

@@ -102,6 +102,13 @@ type farRow struct {
 	at string
 }
 
+// farFound is what the finds of one input came to elsewhere: the rows they
+// showed, and the words they were given.
+type farFound struct {
+	rows  []farRow
+	words []string
+}
+
 // places reads what is elsewhere, all of it at once, and gives what could be
 // read in memFarWait: a search may read it with this project's mem locked,
 // and a gnosh in another project may be doing the same.

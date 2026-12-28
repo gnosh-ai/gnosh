@@ -669,8 +669,8 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 	l.log = newSessionLog(l.ts, l.texts)
 	l.log.onHeld = func(bool) { l.closeHeld() }
 	// A conversation that was told messages from the person's other
-	// machines, or shown their other projects' mem or what their own computer
-	// showed, starts on a hosted model only on their yes (inboxgate.go).
+	// machines, or shown their other projects' mem, past chats or what their own
+	// computer showed, starts on a hosted model only on their yes (inboxgate.go).
 	if err := l.inboxGateAtStart(front); err != nil {
 		return l, err
 	}
@@ -1003,9 +1003,9 @@ func (l *live) importSession(ctx context.Context, path, cwd string) (*transcript
 		return nil, err
 	}
 	defer src.Close()
-	// (What it was shown of the person's other projects, or of their own
-	// computer, is left out, for the copy keeps no mark of it; the model's
-	// replies, which may speak of it, are not: marksOf.)
+	// (What it was shown of the person's other projects and past chats, or of
+	// their own computer, is left out, for the copy keeps no mark of it; the
+	// model's replies, which may speak of it, are not: marksOf.)
 	hide := hider(src.Entries(), prompt.PrivateLeftOut, privateResult, true)
 	hideDriven := hider(src.Entries(), prompt.DrivenLeftOut, drivenResult, false)
 	ts, err := l.store.Import(src, cwd, func(e transcript.Entry) (transcript.Entry, bool) {
@@ -1205,6 +1205,7 @@ func (l *live) sessionFacts() *Session {
 		Mode:        func() string { return string(l.engine.Mode()) },
 		Held:        func() string { return l.holdFor("") },
 		Hosted:      l.hosted,
+		TakesFrom:   l.takesFrom,
 		HoldAccount: l.holdAccount,
 		Getenv:      l.p.getenv,
 		Now:         l.p.now,

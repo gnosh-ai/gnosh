@@ -214,6 +214,13 @@ func randomRefusal(tok, where, word string) string {
 		"If it is not (a model's name, a public key or address, a hash, an id), %s: `// not a secret: <the whole text>`.", madeAtRandom, cut(tok), where, how)
 }
 
+// HoldsSecret reports whether text seems to hold a secret, as an input that
+// would keep it in mem is refused for.
+func HoldsSecret(text string) bool {
+	what, _ := looksSecret(text)
+	return what != ""
+}
+
 // looksSecret says what kind of secret text holds, if it seems to hold
 // one, and the start of it, cut short; "" when it does not.
 func looksSecret(text string) (what, shown string) {

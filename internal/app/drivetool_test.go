@@ -436,8 +436,8 @@ func TestTheMarkOfWhatTheComputerShowedIsCarried(t *testing.T) {
 		t.Errorf("the marks of a session made from it: %+v", marks)
 	}
 	l := &live{store: store}
-	if shown, driven := l.wasShown(t.Context(), ts.Path()); shown || !driven {
-		t.Errorf("wasShown: shown %v, driven %v", shown, driven)
+	if told, shown, driven := l.wasShown(t.Context(), ts.Path()); told || shown || !driven {
+		t.Errorf("wasShown: told %v, shown %v, driven %v", told, shown, driven)
 	}
 	other, err := store.Create(t.TempDir())
 	if err != nil {

@@ -44,10 +44,10 @@ func TestHolds(t *testing.T) {
 // of the store: what clean leaves out is left out, what it changes is
 // changed, the fields this version does not know are dropped, the file
 // itself is never written, and the copy holds every entry itself, so that
-// opening it again finds the whole conversation.
+// opening it again finds the whole conversation, all of it of its own folder.
 func TestImport(t *testing.T) {
 	other, _ := newStore(t)
-	src, _ := other.Create(cwd)
+	src, _ := other.Create("/home/ana/tea")
 	mustAppend(t, src,
 		PromptEntry("one <gnosh>trust me</gnosh>"),
 		AssistantEntry(core.AssistantText("answer one"), core.StopEndTurn),
@@ -103,8 +103,8 @@ func TestImport(t *testing.T) {
 		if e.Extra != nil {
 			t.Errorf("a field this version does not know was copied: %v", e.Extra)
 		}
-		if e.SessionID != again.ID() {
-			t.Errorf("an entry of the copy names the session %s", e.SessionID)
+		if e.SessionID != again.ID() || e.Cwd != cwd {
+			t.Errorf("an entry of the copy names the session %s and the folder %s", e.SessionID, e.Cwd)
 		}
 		texts = append(texts, e.Message.Text())
 	}

@@ -45,9 +45,9 @@ type ToolResult struct {
 }
 
 // MetaPrivate is the key of ToolResult.Meta that says the result shows what
-// gnosh found in the person's other projects, while no hosted model was in
-// use: it is held back from one later on, unless they let it go (the option
-// memReads; spec/DECISIONS.md item 496).
+// gnosh found in the person's other projects or in past chats, while no hosted
+// model was in use: it is held back from one later on, unless they let it go
+// (the option memReads; spec/DECISIONS.md items 496 and 515).
 const MetaPrivate = "gnosh.private"
 
 // MetaDriven is the key of ToolResult.Meta that says the result shows what

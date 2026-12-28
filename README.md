@@ -178,9 +178,9 @@ Built:
   with, as Claude Code's do (one shared with Claude Code for a kind
   defined in a `.claude` folder).
 - **`mem`** and frames, with the close check, `/goal`, the slide, peers'
-  turn locks, and `gnosh mem`. Its search reads your other projects' mem as
-  well, and shows it to models on your own machines only; `"options":
-  {"memReads": "none"}` keeps a project apart (GNOMEM.md).
+  turn locks, and `gnosh mem`. Its search reads your other projects' mem and
+  your past chats as well, and shows them to models on your own machines only;
+  `"options": {"memReads": "none"}` keeps a project apart (GNOMEM.md).
 - **Commands:** `gnosh doctor`, `gnosh trust`, `gnosh mcp` (add, add-json,
   get, list and remove, with Claude Code's local, project and user scopes),
   `gnosh ssh` (ssh that puts what the far side copies on this machine's

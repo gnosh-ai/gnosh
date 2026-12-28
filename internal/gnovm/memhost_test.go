@@ -747,7 +747,7 @@ func TestMemShowGroupsHiddenFacts(t *testing.T) {
 }
 
 // A repository's worktrees and subdirectories share one mem: it is keyed
-// by the git common dir.
+// by the git common dir. So do those that are gone, reached by a link or not.
 func TestMemRootIsTheRepository(t *testing.T) {
 	t.Parallel()
 	repo := t.TempDir()
@@ -757,17 +757,20 @@ func TestMemRootIsTheRepository(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(wt, "sub"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(wt, ".git"), []byte("gitdir: "+filepath.Join(repo, ".git", "worktrees", "wt")+"\n"), 0o644))
 	require.NoError(t, os.MkdirAll(filepath.Join(repo, "pkg", "deep"), 0o755))
+	link := filepath.Join(t.TempDir(), "link")
+	require.NoError(t, os.Symlink(repo, link))
 
 	want, err := filepath.EvalSymlinks(filepath.Join(repo, ".git"))
 	require.NoError(t, err)
 	data := t.TempDir()
-	for _, p := range []string{repo, filepath.Join(repo, "pkg", "deep"), wt, filepath.Join(wt, "sub")} {
+	for _, p := range []string{repo, filepath.Join(repo, "pkg", "deep"), wt, filepath.Join(wt, "sub"), link, filepath.Join(link, "gone", "deep")} {
 		require.Equal(t, want, memRoot(data, p), p)
 	}
 	outside := t.TempDir()
 	got, err := filepath.EvalSymlinks(outside)
 	require.NoError(t, err)
 	require.Equal(t, got, memRoot(data, outside), "outside git, the directory itself")
+	require.Equal(t, filepath.Dir(filepath.Dir(want)), memRoot(data, link+"/.."), "above a link, the folder above what it leads to")
 }
 
 // A scaffold that runs git init in the middle of a session (create-next-app

@@ -10,8 +10,12 @@
 package gnovm
 
 import (
+	"path"
+	"slices"
 	"sort"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // MemErasure is what a Redact or a Forget took out of mem, for gnosh to
@@ -94,4 +98,87 @@ func (e MemErasure) Secrets() []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// SecretForms are the secrets e redacted as a text may hold them: as typed,
+// Go-quoted, or in a name that was made of one.
+func (e MemErasure) SecretForms() []string {
+	var out []string
+	for _, s := range e.Secrets() {
+		out = append(out, s, quotedInner(s))
+		if name := memNameForm(s); len(name) >= memMinErased {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// SecretIn reports whether text holds a secret e redacted, in any form.
+func (e MemErasure) SecretIn(text string) bool {
+	return slices.ContainsFunc(e.SecretForms(), func(s string) bool { return strings.Contains(text, s) })
+}
+
+// memMinTold is the fewest letters, with the blanks between its words, and
+// memMinSigns the fewest signs of Chinese, Japanese or Korean, in which something
+// forgotten is told among other words: "buy a ring for Ana" is, and "no longer
+// needed" is said of anything. (Said politely in Japanese or Korean it has as many
+// signs as the ring: better that something else is passed over than that what was
+// forgotten is found.)
+const (
+	memMinTold  = 18
+	memMinSigns = 8
+)
+
+// Teller returns what reports whether a text, said in a chat, tells of
+// something e erased: by its words alone, whatever their case and what stands
+// between them, it holds a text or a name of it that is long enough to be about
+// nothing else, or it says that and no more.
+func (e MemErasure) Teller() func(text string) bool {
+	sign := func(r rune) bool {
+		return r == 'ー' || unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul)
+	}
+	// (A blank between words is one, and beside a sign it says nothing. A mark
+	// that follows no letter is an emoji's.)
+	flat := func(s string) string {
+		var out []rune
+		word := false
+		for _, r := range strings.ToLower(s) {
+			if !unicode.IsLetter(r) && !unicode.IsDigit(r) && !(word && unicode.IsMark(r)) {
+				word = false
+				continue
+			}
+			if n := len(out); !word && n > 0 && !sign(r) && !sign(out[n-1]) {
+				out = append(out, ' ')
+			}
+			out, word = append(out, r), true
+		}
+		return string(out)
+	}
+	var alone, among []string
+	add := func(s string) {
+		s = flat(s)
+		if len(s) >= memMinErased {
+			alone = append(alone, s)
+		}
+		signs := 0
+		for _, r := range s {
+			if sign(r) {
+				signs++
+			}
+		}
+		if signs >= memMinSigns || utf8.RuneCountInString(s) >= memMinTold {
+			among = append(among, s)
+		}
+	}
+	for t := range e.Texts {
+		add(askWords(t))
+	}
+	for _, name := range e.Names {
+		add(name)
+		add(path.Base(name))
+	}
+	return func(text string) bool {
+		text = flat(text)
+		return slices.Contains(alone, text) || slices.ContainsFunc(among, func(s string) bool { return strings.Contains(text, s) })
+	}
 }

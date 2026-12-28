@@ -1,13 +1,10 @@
 package memjoin
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -30,11 +27,14 @@ import (
 // What the person saw stays as it was: what they typed, the model's
 // replies, tool calls and their results. Those still reach the model in
 // their session, so the sessions that still show a redacted secret are
-// named.
+// named. A search of past chats (chats.go) passes over the messages that
+// tell of what was erased, which are listed for it by their ids
+// (transcript.Store.PassOver).
 //
 // The erasure holds the very text erased. It is handed from function to
-// function here and to transcript.Redact, and to nothing else: it is
-// never logged, never put in an error, and never written anywhere.
+// function here and to transcript.Redact, kept in memory while the session
+// is open (saidErased), and given to nothing else: it is never logged, never
+// put in an error, and never written anywhere.
 
 // scrubbed is what following an erasure came to.
 type scrubbed struct {
@@ -43,15 +43,43 @@ type scrubbed struct {
 	// shown names the sessions whose visible messages still hold a
 	// redacted secret.
 	shown []string
-	// left names the sessions that are open in another gnosh, whose
-	// copies could not be touched.
+	// left names the sessions that are open in another gnosh, or cannot be
+	// written, whose copies could not be touched.
 	left []string
+	// unlisted is why the messages that tell of it could not be listed for
+	// a search of past chats to pass over.
+	unlisted error
 }
 
 // onMemErased is the tools' OnMemErased slot: a kept call of the agent
 // erased something.
 func (j *join) onMemErased(ctx context.Context, _ string, e gnovm.MemErasure) {
 	j.tell(agent.LevelWarning, "mem", j.scrub(ctx, e).told())
+}
+
+// saidErased is told each entry the loop has stored. What tells again of
+// something erased since the session was opened ("I have forgotten that …"), by a
+// call of its own, a sub-agent's or the person's /mem, is listed with what was
+// said of it before, until they say a forgotten thing again themselves: from then
+// on it is new.
+func (j *join) saidErased(e agent.Entry, written []transcript.Entry) {
+	var ids []string
+	j.mu.Lock()
+	j.erased = slices.DeleteFunc(j.erased, func(sc *scrubber) bool {
+		sc.shown, sc.tells = false, nil
+		for i := range written {
+			sc.visible(&written[i])
+		}
+		if e.Typed() && !sc.shown && len(sc.tells) > 0 {
+			return true
+		}
+		ids = append(ids, sc.tells...)
+		return false
+	})
+	j.mu.Unlock()
+	if len(ids) > 0 {
+		j.tell(agent.LevelWarning, "mem", scrubbed{unlisted: j.theirChats().PassOver(ids)}.told())
+	}
 }
 
 // told is what the person is told after an erasure, or "" when there is
@@ -66,7 +94,10 @@ func (s scrubbed) told() string {
 		// own call, and neither can be typed again: mem no longer knows
 		// the name. /mem redact with the text reaches those copies after
 		// any of them.
-		parts = append(parts, fmt.Sprintf("%d session(s) are open in another gnosh, %s, so gnosh's own copies in them were left as they are: to take a text out of them too, close them and run /mem redact with that text", n, quoted(s.left)))
+		parts = append(parts, fmt.Sprintf("%d session(s) are open in another gnosh or cannot be written, %s, so gnosh's own copies in them were left as they are: to take a text out of them too, close them and run /mem redact with that text", n, quoted(s.left)))
+	}
+	if s.unlisted != nil {
+		parts = append(parts, fmt.Sprintf("a search of past chats may still find what was said of it, for that could not be noted (%v)", s.unlisted))
 	}
 	return strings.Join(parts, "; ")
 }
@@ -82,143 +113,89 @@ func quoted(names []string) string {
 
 // scrub takes what e erased out of gnosh's own copies of mem's text in
 // every session of the project, and in those of other projects that were
-// shown some.
+// shown some, and lists the messages that tell of it: in other projects'
+// sessions, those that hold a redacted secret.
 func (j *join) scrub(ctx context.Context, e gnovm.MemErasure) scrubbed {
 	var out scrubbed
 	if len(e.Texts) == 0 && len(e.Names) == 0 && len(e.Renamed) == 0 {
 		return out
 	}
-	store := j.s.Sessions
-	if store == nil {
+	if j.s.Sessions == nil {
 		return out
 	}
+	// (Of two that rewrite one file at once, one would find it locked.)
+	j.p.erasing.Lock()
+	defer j.p.erasing.Unlock()
+	store := j.theirChats()
 	files, _ := filepath.Glob(filepath.Join(store.Dir, "projects", "*", "*.jsonl"))
+	if own := j.s.Sessions.Dir; own != store.Dir {
+		its, _ := filepath.Glob(filepath.Join(own, "projects", "*", "*.jsonl"))
+		files = append(files, its...)
+	}
 	sort.Strings(files)
 	mine := j.vms.MemStatusPath(j.project)
-	same := map[string]bool{}
-	buf := make([]byte, 1<<20)
+	same := map[string]bool{"": false}
+	elsewhere := append(e.SecretForms(), gnovm.FarHead)
+	var tells []string
 	for _, path := range files {
 		id := strings.TrimSuffix(filepath.Base(path), ".jsonl")
-		cwd := startCwd(path)
-		if cwd == "" {
-			continue
-		}
-		// A session is this project's when its folder's mem is this mem:
-		// the sessions of a repository's subfolders and worktrees share
-		// one.
-		belongs, known := same[cwd]
-		if !known {
-			belongs = j.vms.MemStatusPath(cwd) == mine
-			same[cwd] = belongs
-		}
-		// Of another project's session only what mem's search showed it of
-		// other projects is gone through (reach.go).
-		if !belongs && !shownElsewhere(path, buf) {
+		// A session is this project's when the mem of a folder it was in is
+		// this mem: the sessions of a repository's subfolders and worktrees
+		// share one.
+		belongs := slices.ContainsFunc(store.Folders(ctx, path), func(dir string) bool {
+			if _, known := same[dir]; !known {
+				same[dir] = j.vms.MemStatusPath(dir) == mine
+			}
+			return same[dir]
+		})
+		// Another project's session is gone through when mem's search showed
+		// it some of other projects (reach.go), or it may hold a secret.
+		if !belongs && !transcript.HoldsAny(path, elsewhere) {
 			continue
 		}
 		sc := &scrubber{e: e, far: !belongs}
 		var changed int
 		var err error
-		switch open := j.p.open(id); {
-		case id == j.id:
-			changed, err = j.ts.Redact(sc.edit)
-			j.reload()
-		case open != nil:
-			changed, err = open.ts.Redact(sc.edit)
-			open.reload()
-		default:
+		if open := j.p.open(id); open == nil {
 			changed, err = store.Redact(ctx, path, sc.edit)
+		} else {
+			if belongs {
+				open.takeOut(e)
+			}
+			changed, err = open.ts.Redact(sc.edit)
+			open.show()
 		}
-		var locked *transcript.LockedError
 		switch {
-		case errors.As(err, &locked):
-			// Its writer is another gnosh. The file is read, to say
-			// whether anything of what was erased is in it.
+		case err != nil:
+			// Its writer is another gnosh, as a rule. The file is read, to
+			// say whether anything of what was erased is in it.
 			if held := sc.look(ctx, store, path); held {
 				out.left = append(out.left, sc.name(id))
 			}
-		case err == nil && changed > 0:
+		case changed > 0:
 			out.files++
 		}
 		if sc.shown {
 			out.shown = append(out.shown, sc.name(id))
 		}
+		tells = append(tells, sc.tells...)
 	}
+	out.unlisted = store.PassOver(tells)
 	return out
 }
 
-// shownElsewhere reports whether the session file at path holds anything
-// mem's search found outside its project. buf is where it is read to.
-func shownElsewhere(path string, buf []byte) bool {
-	f, err := os.Open(path)
-	if err != nil {
-		return false
-	}
-	defer f.Close()
-	mark := []byte(gnovm.FarHead)
-	for n := 0; ; {
-		m, err := f.Read(buf[n:])
-		n += m
-		if bytes.Contains(buf[:n], mark) {
-			return true
-		}
-		if err != nil {
-			return false
-		}
-		kept := min(n, len(mark)-1)
-		copy(buf, buf[n-kept:n])
-		n = kept
-	}
-}
-
-// startCwd reads the working directory a session was started in from the
-// first line of its file, without reading the rest.
-func startCwd(path string) string {
-	f, err := os.Open(path)
-	if err != nil {
-		return ""
-	}
-	defer f.Close()
-	r := bufio.NewReaderSize(f, 64<<10)
-	var line []byte
-	for {
-		part, more, err := r.ReadLine()
-		line = append(line, part...)
-		if err != nil || !more {
-			break
-		}
-	}
-	var first struct {
-		Cwd string `json:"cwd"`
-	}
-	if json.Unmarshal(line, &first) != nil {
-		return ""
-	}
-	return first.Cwd
-}
-
-// reload reads the goal's binding, the task list and the person's asks
-// from the session's log again, after a redaction changed them there, and
-// hands the front end what they now are.
-func (j *join) reload() {
-	entries := transcript.Conversation(j.ts.Entries())
+// takeOut takes what e erased out of the goal's binding, the task list and the
+// person's asks as the open session holds them, which its file may have only
+// later, and has saidErased look for it from now on.
+func (j *join) takeOut(e gnovm.MemErasure) {
+	sc := &scrubber{e: e}
 	j.mu.Lock()
-	j.goal.raw = ""
-	j.goal.load(j.id, entries)
-	j.tasks.list = nil
-	j.tasks.load(entries)
-	gen, look := j.asks.gen, j.asks.look
-	j.asks.open, j.asks.kept, j.asks.booked = nil, "", false
-	j.asks.load(entries)
-	if !j.asks.booked {
-		j.asks.gen, j.asks.look = gen, look
-	}
-	j.wakes.book, j.wakes.kept = wakeBook{}, ""
-	j.wakes.load(entries)
-	j.probes.list, j.probes.kept = nil, ""
-	j.probes.load(entries)
+	sc.binding(&j.goal.raw)
+	j.tasks.list, _ = scrubTasks(j.tasks.list, e)
+	j.asks.open, _ = sc.records(j.asks.open)
+	j.asks.look, _ = sc.records(j.asks.look)
+	j.erased = append(j.erased, sc)
 	j.mu.Unlock()
-	j.show()
 }
 
 // scrubber is the edit a redaction is given: it takes what was erased out
@@ -226,13 +203,17 @@ func (j *join) reload() {
 // what it sees of the session on the way.
 type scrubber struct {
 	e gnovm.MemErasure
+	// tellsOf is e's Teller, once it was asked for.
+	tellsOf func(text string) bool
 	// far is that the session is another project's: its own mem's text is not
 	// what was erased.
 	far bool
 	// shown says a visible message holds a redacted secret, and held that
-	// one of gnosh's own copies holds something that was erased.
+	// one of gnosh's own copies holds something that was erased. tells are
+	// the ids of what the person saw that tells of what was erased.
 	shown bool
 	held  bool
+	tells []string
 	// title is the session's name and prompt the first thing the person
 	// typed in it.
 	title  string
@@ -281,25 +262,30 @@ func (sc *scrubber) text(s *string) bool {
 	return true
 }
 
-// secret reports whether text holds a secret that was redacted.
-func (sc *scrubber) secret(text string) bool {
-	for _, s := range sc.e.Secrets() {
-		if strings.Contains(text, s) {
-			return true
-		}
-	}
-	return false
+// secret reports whether blocks hold a secret that was redacted.
+func (sc *scrubber) secret(blocks []core.Block) bool {
+	return slices.ContainsFunc(blocks, func(b core.Block) bool {
+		var input any
+		_ = json.Unmarshal(b.Input, &input)
+		return sc.e.SecretIn(b.Text) || sc.e.SecretIn(fmt.Sprint(input)) || sc.secret(b.Content)
+	})
 }
 
-// visible looks at a message the person saw: it is left as it is, and a
-// redacted secret in it is noted.
-func (sc *scrubber) visible(blocks []core.Block) {
-	for i := range blocks {
-		b := &blocks[i]
-		if sc.secret(b.Text) || sc.secret(string(b.Input)) {
-			sc.shown = true
-		}
-		sc.visible(b.Content)
+// visible looks at what the person saw, a message or the session's title: it is
+// left as it is, a redacted secret in it is noted, and so is what of it a
+// search of past chats would show and tells of what was erased. In another
+// project's session a secret alone does.
+func (sc *scrubber) visible(en *transcript.Entry) {
+	if len(sc.e.Secrets()) > 0 && (sc.e.SecretIn(en.Title) || sc.secret(en.Message.Blocks)) {
+		sc.shown = true
+	}
+	if sc.tellsOf == nil {
+		sc.tellsOf = sc.e.Teller()
+	}
+	if slices.ContainsFunc(passagesOf(en), func(p passage) bool {
+		return sc.e.SecretIn(p.text) || !sc.far && sc.tellsOf(p.text)
+	}) {
+		sc.tells = append(sc.tells, en.UUID)
 	}
 }
 
@@ -314,16 +300,17 @@ func (sc *scrubber) edit(en *transcript.Entry) bool {
 		if en.Title != "" && (en.Source == transcript.SourceUser || !sc.user) {
 			sc.title, sc.user = en.Title, en.Source == transcript.SourceUser
 		}
+		sc.visible(en)
 		return false
 	case transcript.TypeAssistant:
-		sc.visible(en.Message.Blocks)
+		sc.visible(en)
 		return false
 	case transcript.TypeUser:
 		if en.Source == transcript.SourcePrompt || en.Source == transcript.SourceToolResults {
 			if en.Source == transcript.SourcePrompt && sc.prompt == "" {
 				sc.prompt = en.Message.Text()
 			}
-			sc.visible(en.Message.Blocks)
+			sc.visible(en)
 			return false
 		}
 		// A hidden part: the digest, what was recalled, a line, a
@@ -486,12 +473,9 @@ func (sc *scrubber) binding(value *string) bool {
 	return changed
 }
 
-// asks takes what was erased out of the person's asks as they are kept: an
-// ask whose todo was forgotten goes whole, since its words are what was
-// forgotten, even where a message of several lines does not hold its title
-// as such; the others lose the erased text from their words and from what
-// the check found. A book kept in a shape this build does not read loses
-// the erased text string by string.
+// asks takes what was erased out of the person's asks as they are kept. A
+// book kept in a shape this build does not read loses the erased text string
+// by string.
 func (sc *scrubber) asks(value *string) bool {
 	var b askBook
 	if *value == "" || json.Unmarshal([]byte(*value), &b) != nil {
@@ -501,9 +485,29 @@ func (sc *scrubber) asks(value *string) bool {
 		}
 		return changed
 	}
+	open, was := sc.records(b.Open)
+	look, had := sc.records(b.Look)
+	if !was && !had {
+		return false
+	}
+	b.Open, b.Look = open, look
+	raw, err := json.Marshal(b)
+	if err != nil {
+		return false
+	}
+	*value = string(raw)
+	return true
+}
+
+// records takes what was erased out of asks, and reports whether that changed
+// any: one whose todo was forgotten goes whole, since its words are what was
+// forgotten, even where a message of several lines does not hold its title as
+// such; the others lose the erased text from their words and from what the
+// check found.
+func (sc *scrubber) records(asks []askRecord) ([]askRecord, bool) {
 	changed := false
-	open := b.Open[:0:0]
-	for _, r := range b.Open {
+	out := asks[:0:0]
+	for _, r := range asks {
 		name := renamed(sc.e, r.Name)
 		if slices.Contains(sc.e.Names, r.Name) || strings.HasPrefix(name, "forgotten-") {
 			changed = true
@@ -517,18 +521,9 @@ func (sc *scrubber) asks(value *string) bool {
 				changed = true
 			}
 		}
-		open = append(open, r)
+		out = append(out, r)
 	}
-	if !changed {
-		return false
-	}
-	b.Open = open
-	raw, err := json.Marshal(b)
-	if err != nil {
-		return false
-	}
-	*value = string(raw)
-	return true
+	return out, changed
 }
 
 // tasks takes what was erased out of a task list as it is kept. A list

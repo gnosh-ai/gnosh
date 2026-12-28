@@ -8,12 +8,12 @@ import (
 )
 
 // mem's search reads the mem of the person's other projects besides this
-// project's (gnovm's memreach.go, decisions 496 and 511), unless the option
-// memReads is "none". What is found there was not written for this project,
-// and may be private in a way the project is not: a session shows it only to
-// models of the person's own machine or network, unless the option is
-// "hosted". The harness holds it back from a hosted model the conversation
-// comes to later (app's private.go).
+// project's (gnovm's memreach.go, decisions 496 and 511), and what was said in
+// past chats (chats.go, decision 515), unless the option memReads is "none".
+// What is found there was not written for this project, and may be private in a
+// way the project is not: a session shows it only to models of the person's own
+// machine or network, unless the option is "hosted". The harness holds it back
+// from a hosted model the conversation comes to later (app's private.go).
 
 // apart reports whether the option keeps the project's mem and those of the
 // others apart.

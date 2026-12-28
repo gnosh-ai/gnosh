@@ -393,7 +393,7 @@ func (t runTool) run(ctx context.Context, p RunParams, call core.ToolCall, env *
 		return out, nil
 	}
 	if res.Err != nil {
-		return private(core.ErrorResult(renderRun(res, "")), res), nil
+		return private(core.ErrorResult(renderRun(res, "")), res.Elsewhere), nil
 	}
 	// (A memory-only VM started over lost what it held, though nothing
 	// of the call was kept.)
@@ -413,7 +413,6 @@ func (t runTool) run(ctx context.Context, p RunParams, call core.ToolCall, env *
 			frames = strings.TrimLeft(frames+"\n"+said, "\n")
 		}
 	}
-	text := renderRun(res, strings.Trim(before+"\n"+frames, "\n"))
 	// So is what else mem kept: the todos shown, an erasure's
 	// copies, the rules.
 	kept := context.WithoutCancel(ctx)
@@ -429,7 +428,12 @@ func (t runTool) run(ctx context.Context, p RunParams, call core.ToolCall, env *
 	if o.OnMemRules != nil && len(res.Rules) > 0 {
 		o.OnMemRules(kept, session, res.Rules)
 	}
-	out := core.TextResult(text)
+	// (After the erasures: what past chats tell of what those took is not shown.)
+	chats, said := "", false
+	if o.MemChats != nil && len(res.Finds) > 0 {
+		chats, said = o.MemChats(ctx, session, res.Finds)
+	}
+	out := core.TextResult(renderRun(res, strings.Trim(before+"\n"+frames+"\n"+chats, "\n")))
 	if len(res.Frames) > 0 {
 		out = withFrames(out, res.Frames)
 	}
@@ -439,13 +443,13 @@ func (t runTool) run(ctx context.Context, p RunParams, call core.ToolCall, env *
 		}
 		out.Meta[MetaFenceDone] = "the work this turn was woken for (" + req.Fence.Why + ") is closed"
 	}
-	return private(out, res), nil
+	return private(out, res.Elsewhere || said), nil
 }
 
 // private marks a result that shows what mem's search found outside the
-// project (core.MetaPrivate).
-func private(out core.ToolResult, res *gnovm.RunResult) core.ToolResult {
-	if res.Elsewhere {
+// project's mem (core.MetaPrivate).
+func private(out core.ToolResult, shows bool) core.ToolResult {
+	if shows {
 		if out.Meta == nil {
 			out.Meta = map[string]any{}
 		}

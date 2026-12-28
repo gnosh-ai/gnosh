@@ -752,9 +752,9 @@ func (s memSnapshot) each(qs [][]int8, model string, kinds []string, f func(r me
 // holding all the words, then those closest in meaning, and, when neither
 // finds any, the rows holding one of the words. how says how it looked
 // (see nearest), and elsewhere is what far, when not nil, finds outside this
-// mem, as it is shown; its rows are added to *shown. An index that cannot
-// answer finds nothing, and the error is logged.
-func (h *memHost) finder(ctx context.Context, x *memIndex, j *journal, far *memReach, shown *[]farRow) func(words string, max int) (names, kinds []string, how, elsewhere string) {
+// mem, as it is shown, which found notes. An index that cannot answer finds
+// nothing, and the error is logged.
+func (h *memHost) finder(ctx context.Context, x *memIndex, j *journal, far *memReach, found *farFound) func(words string, max int) (names, kinds []string, how, elsewhere string) {
 	return func(words string, max int) (names, kinds []string, how, elsewhere string) {
 		all, any, err := x.find(words, max)
 		if err != nil {
@@ -777,7 +777,8 @@ func (h *memHost) finder(ctx context.Context, x *memIndex, j *journal, far *memR
 		}
 		if far != nil {
 			rows := far.find(ctx, words, q)
-			elsewhere, *shown = farBlock(rows, true), append(*shown, rows...)
+			elsewhere = farBlock(rows, true)
+			found.rows, found.words = append(found.rows, rows...), append(found.words, words)
 		}
 		if len(names) == 0 {
 			for _, r := range any {
