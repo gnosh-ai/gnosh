@@ -9541,7 +9541,8 @@ or kept with the reason said (27).
       model reads: the core's claim, deliver's claim first, Bash's & to
       keep a process alive, and the summaries' "found or planned is not
       done". None in a judge, whose reasons the person reads, nor where the
-      model writes words for the person (AskUserQuestion).
+      model writes words for the person (AskUserQuestion). Item 516 put a
+      word in capitals in their place.
     - *The rule itself* is in doc.go's "Writing a text", for whoever
       changes a text, gnosh improve included: one rule to a line, said
       once, an example only where a model gets the form wrong without one,
@@ -14458,3 +14459,21 @@ or kept with the reason said (27).
     sessions; what a line may be written as, for every letter that has a case;
     and every check in the search and in the erasure taken out once, to see a
     test fail.
+
+516. **A word of emphasis in what a model reads is in capitals, not an
+    expletive.** Jae, 28 December 2026, told where item 459's five
+    expletives stand, and that Claude had chosen them under his "explitives
+    when reasonable": "i never typed those so why are they tehre?", then "how
+    about using allcaps instead of fucking? would that help?", and to the five
+    lines it changes, "yes". A word in capitals is the usual way to stress a
+    rule, and gives a model no swearing to pick up and say to the person.
+    Neither was measured: item 459's trial set the shorter texts against the
+    longer, not one word against the other. The five stay on the rules models
+    break: the core's "output you did NOT see", deliver's "claim it with the
+    `label` alone, FIRST", Bash's "NEVER end a command with &", and the
+    summaries' "found or planned is NOT done". doc.go's "Writing a text" says
+    capitals where it said an expletive, still in words only a model reads.
+    Weighed against: the expletives, his word of ten days before, which this
+    replaces; no emphasis at all, on rules models break. Tests: the golden
+    texts, which hold each line as it is sent; every budget, eight bytes under
+    in each.

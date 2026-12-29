@@ -2407,6 +2407,27 @@ what was erased from mem is not, whoever erased it; that such a chat's marks go
 to the session it is shown to; the tests. Three reviews by other Claudes found
 where something erased, or a stranger's words, still came up.
 
+On 28 December 2026, of the five expletives in gnosh's prompts:
+
+> why are "fucking" in there? one liner
+
+> show me where "fucking" is in gnosh
+
+> i never typed those so why are they tehre? one liner
+
+> how about using allcaps instead of fucking? would that help?
+
+and, told that it likely would, that neither had been measured, and which five
+lines it changes:
+
+> yes
+
+Set: a word in capitals where each expletive stood, and in the rule for writing
+a text (`spec/DECISIONS.md` item 516). His: the capitals, and the yes. Claude's
+own: the five expletives in the first place, under his "explitives when
+reasonable" of 18 December; the word in capitals in each line; that such a word
+stays in what only a model reads.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

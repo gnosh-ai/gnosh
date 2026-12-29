@@ -621,10 +621,11 @@
 // also as a rule." So: one rule to a line, said once, in the text or the
 // tool description the model reads when it matters; an example only where
 // a model gets the form wrong without one; a reason only where it makes
-// the rule stick; and an expletive where one word of emphasis does the
-// work of a sentence, in words only a model reads. A change is read by one
-// reviewer who argues it is still too long and another who argues it lost
-// a behavior, and is tried on a model, old words against new, before it
+// the rule stick; and a word in capitals where one word of emphasis does
+// the work of a sentence, in words only a model reads (in the place of the
+// expletives first asked for: item 516). A change is read by one reviewer
+// who argues it is still too long and another who argues it lost a
+// behavior, and is tried on a model, old words against new, before it
 // lands (spec/DECISIONS.md item 459). The budgets in texts_test.go hold
 // what came of it.
 //

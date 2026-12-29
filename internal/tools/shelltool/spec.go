@@ -34,7 +34,7 @@ func (m *Manager) bashSpec() core.ToolSpec {
 	if o.NoBackground {
 		fmt.Fprintf(&b, "- Background commands are off in this session: every command must end within its %s; never end one with & to keep a process alive.", argTimeout)
 	} else {
-		fmt.Fprintf(&b, "- For a server, a watcher or anything long, set %s. Never fucking end a command with & to keep a process alive.", argBackground)
+		fmt.Fprintf(&b, "- For a server, a watcher or anything long, set %s. NEVER end a command with & to keep a process alive.", argBackground)
 	}
 
 	if sb := o.Sandbox; sb != nil {
