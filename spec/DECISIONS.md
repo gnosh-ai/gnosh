@@ -14515,3 +14515,40 @@ or kept with the reason said (27).
     the last fail without the change. Two independent reviews found the
     write, a name that read as the person's own, and the question left on a
     hosted model; all are mended.
+
+518. **What came back from a Gno call stands under its code, marked; what
+    mem says of a change stands there however short.** Jae, 29 December
+    2026, of two pops on the Mac Studio, the first's receipt under its call
+    and the second's after it on the call's line: "it's there but inline, so
+    inconsistent"; asked whether a todo's result should always stand under
+    its call: "yes, and i think the first pop result had different color, in
+    any case it should be visually distinguishable from the pop body". A
+    result of one line and 60 cells or fewer stood after the call's line
+    (item 502), a longer one under it, set in by two cells like the rows the
+    call's code wraps onto and told from them by colour alone. The rulings:
+    - *mem's receipt of anything but a read stands under its call,* whatever
+      its length: a todo closed in a few words and one closed in a line of
+      the screen are read in one place. A read keeps its one row (item 502),
+      and a program's few words still stand after its call's line.
+    - *What came back from a Gno call is led by `⎿` under its code,* and set
+      in by four cells, as the transcript view draws a result: a call that
+      went well, one that failed, why one did not run, a read's count under
+      code of several lines, and with detail on, where the mark goes to the
+      first line with words. The mark is the theme's ResultMark, which the
+      transcript view takes now too.
+    What it costs: a change of mem takes its heading, its receipt's row and
+    the blank row after a block, where it took one row, as a pop's long
+    receipt always did; and a result copied from the screen starts with the
+    mark, as a call's heading does with its own (UI-1 keeps code whole: the
+    code above copies as before). Weighed against: every tool's result under
+    its call (a Read's count and a command's few words are no record to
+    find in one place, and item 502's rows would come back); colour alone
+    (it is what failed to tell them apart, and a copied screen has none); a
+    mark of gnosh's own (`⎿` already means a result in its transcript view,
+    and in Claude Code's). Tests: two pops whose code wraps, one with a few
+    words and one with a line of the screen, a pop that failed and a call
+    of several lines that was refused; changes of mem in a few words; a
+    read's count under code of several lines; a program's lines, and its few
+    words under code of several lines. An independent review found the
+    count, the refusal, two comments and a doc that still said otherwise;
+    all are mended.

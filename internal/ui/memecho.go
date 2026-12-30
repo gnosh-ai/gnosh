@@ -60,8 +60,8 @@ func withoutEchoes(receipt, code string) string {
 
 // gnoResult is what a Gno call that went well came to, as the person is
 // shown it: after the call's line when it is a few words (summary), else
-// under it. With detail on it is the result whole, but for what its code
-// says. With detail off (item 502):
+// under it, led by the result mark (clipResult). With detail on it is the
+// result whole, but for what its code says. With detail off (item 502):
 //
 //   - The status line is left out: how long the call ran, what it cost and
 //     under which number it was kept is said to the model.
@@ -73,7 +73,11 @@ func withoutEchoes(receipt, code string) string {
 //     default folded up").
 //   - What mem says of anything else is shown, brief (briefReceipt): a
 //     change, and a call that changed nothing where it was meant to ("was
-//     already done", "no next todo").
+//     already done", "no next todo"). It stands under the call whatever its
+//     length (item 518): a todo closed in a few words and one closed in a
+//     line of the screen are read in one place (Jae, 29 December 2026, of
+//     two pops, one shown on its call's line and one under it: "it's there
+//     but inline, so inconsistent").
 //
 // below says the call's code has lines under its first: what would stand
 // after that line then stands under the code, where it is read after it.
@@ -81,13 +85,15 @@ func (s *session) gnoResult(text string, input json.RawMessage, below bool) (sum
 	code := str(argsOf(input), "code")
 	text = withoutEchoes(text, code)
 	if s.detail {
-		return "", s.clipHead(safeLines(text), detailLines)
+		return "", s.clipResult(safeLines(text), detailLines)
 	}
 	said, status := splitStatus(briefReceipt(withoutNote(text), code))
 	lines := nonBlank(safeLines(said))
 	// A read whose answer was cut at the tool's limit has lost its status
 	// line with its end.
 	read := onlyReads(code) && (readOfMem.MatchString(status) || status == "" && len(lines) > 0 && cutShort.MatchString(lines[len(lines)-1]))
+	// What mem says of a change never stands on the call's line.
+	receipt := !read && onMem.MatchString(status)
 	// A search that could not look by meaning says so on its line too: what
 	// it found, or did not, is by the words alone.
 	caveat := ""
@@ -99,19 +105,19 @@ func (s *session) gnoResult(text string, input json.RawMessage, below bool) (sum
 		return "", nil
 	case read && len(lines) == 1 && nothingFound.MatchString(lines[0]):
 		summary = "nothing found" + caveat
-	case len(lines) == 1 && s.m.Width(lines[0]) <= 60:
+	case !receipt && len(lines) == 1 && s.m.Width(lines[0]) <= 60:
 		if below {
-			// (Mem's own words, as its longer answers are drawn.)
-			return "", s.body(lines)
+			// (As its longer answers are drawn.)
+			return "", s.clipResult(lines, s.limit(receiptLines))
 		}
 		summary = lines[0]
 	case read:
 		summary = count(len(lines), "line", "lines") + caveat + s.detailTip()
 	default:
-		return "", s.clipHead(lines, s.limit(receiptLines))
+		return "", s.clipResult(lines, s.limit(receiptLines))
 	}
 	if below {
-		return "", []string{s.note(summary)}
+		return "", []string{s.resultNote(summary)}
 	}
 	return summary, nil
 }

@@ -43,7 +43,9 @@ import (
 // told (a status line, what to do after a refusal, what it read of its own
 // memory) is left to the transcript view (item 502). Output, code and
 // diffs carry no border, gutter or background of gnosh's own, only an
-// indentation, so that what is selected in the terminal is the text.
+// indentation, so that what is selected in the terminal is the text; what
+// came back from a Gno call has the result mark before its first line, to
+// tell it from the code above it (item 518).
 // Everything in it that came from the model or from a tool is made visible
 // first (safe.go).
 
@@ -809,7 +811,7 @@ func (s *session) endBlock(c *call, ev *agent.ToolEndEvent) (rows []string, comp
 			// about it (item 502).
 			text = app.RefusalWhy(withoutNote(text))
 		}
-		under = s.clipHead(safeLines(text), s.limit(errorLines))
+		under = s.clipOf(ev.Name)(safeLines(text), s.limit(errorLines))
 	case ev.Interrupted && !ev.Ran:
 		summary = "stopped before it ran"
 	case ev.Interrupted:
@@ -880,7 +882,7 @@ func (s *session) endBlock(c *call, ev *agent.ToolEndEvent) (rows []string, comp
 		if ev.Name == "gnovm_run" && !s.detail {
 			text = withoutStatus(briefReceipt(text, str(argsOf(input), "code")))
 		}
-		under = s.clipHead(safeLines(text), s.limit(errorLines))
+		under = s.clipOf(ev.Name)(safeLines(text), s.limit(errorLines))
 	case res.Display != nil && res.Display.Kind == "diff":
 		// An edit is shown as its diff. The diff's own first line names
 		// the file and counts the lines, so it is the block's heading.
@@ -1271,12 +1273,51 @@ func (s *session) clipTail(lines []string, n int) []string {
 // a line after them that says how many were left out. A line that does not
 // fit in the rows left is cut there.
 func (s *session) clipHead(lines []string, n int) []string {
+	return s.clip(lines, n, func(_ int, l string) []string { return s.rowsOf(l) })
+}
+
+// clipOf is how what came back from a call is drawn under it: clipResult
+// under a Gno call's code, clipHead under anything else.
+func (s *session) clipOf(name string) func(lines []string, n int) []string {
+	if name == "gnovm_run" {
+		return s.clipResult
+	}
+	return s.clipHead
+}
+
+// clipResult is clipHead for what came back from a Gno call: its first
+// line with words is led by the result mark and the rest are set in under
+// it, as the transcript view draws a result, so that none is taken for the
+// code above it (item 518).
+func (s *session) clipResult(lines []string, n int) []string {
+	lead := max(slices.IndexFunc(lines, func(l string) bool { return strings.TrimSpace(l) != "" }), 0)
+	return s.clip(lines, n, func(i int, l string) []string {
+		first := "    "
+		if i == lead {
+			first = "  " + s.th.ResultMark + " "
+		}
+		return wrap(s.m, s.th.Output.Render(l), s.cols, first, "    ")
+	})
+}
+
+// resultNote is a quiet line of gnosh's own that stands for what came back
+// from a Gno call, under the call's code: led by the result mark, as the
+// lines it stands for would be.
+func (s *session) resultNote(words string) string {
+	return fit(s.m, "  "+s.th.ResultMark+" "+s.th.Quiet.Render(words), s.cols)
+}
+
+// clip is clipHead with the rows of line i drawn by rowsOf.
+func (s *session) clip(lines []string, n int, rowsOf func(i int, line string) []string) []string {
 	if s.detail {
 		left := len(lines) - n
 		if left > 0 {
 			lines = lines[:n]
 		}
-		rows := s.body(lines)
+		var rows []string
+		for i, l := range lines {
+			rows = append(rows, rowsOf(i, l)...)
+		}
 		if left > 0 {
 			rows = append(rows, s.note(count(left, "more line", "more lines")+" not shown"+s.detailTip()))
 		}
@@ -1284,8 +1325,8 @@ func (s *session) clipHead(lines []string, n int) []string {
 	}
 	var rows []string
 	shown, cut := 0, false
-	for _, l := range lines {
-		r := s.rowsOf(l)
+	for i, l := range lines {
+		r := rowsOf(i, l)
 		if room := n - len(rows); len(r) > room {
 			if room > 0 || shown == 0 {
 				rows, cut = append(rows, s.cutRows(r, room)...), true

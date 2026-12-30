@@ -297,13 +297,13 @@ func (y *laying) call(b core.Block) {
 		return
 	}
 	y.shown[b.ID] = true
-	style, first := asIs, "  ⎿ "
+	style, first := asIs, "  "+th.ResultMark+" "
 	if r.IsError {
 		style, first = th.Fail.Render, "  "+th.Fail.Render(th.FailMark)+" "
 	}
 	rows, runs = y.words(resultText(r), style, first, "    ", false)
 	if len(rows) == 0 {
-		y.add("  ⎿ " + th.Quiet.Render("(nothing)"))
+		y.add("  " + th.ResultMark + " " + th.Quiet.Render("(nothing)"))
 		y.piece++
 		return
 	}
@@ -353,7 +353,7 @@ func (y *laying) entry(e *app.TranscriptEntry) {
 		for _, b := range e.Message.Blocks {
 			switch {
 			case b.Type == core.BlockToolResult && !y.shown[b.ToolUseID]:
-				rows, runs := y.words(resultText(b), asIs, quiet("  ⎿ "+oneLine(b.ToolUseID)+": "), "    ", false)
+				rows, runs := y.words(resultText(b), asIs, quiet("  "+th.ResultMark+" "+oneLine(b.ToolUseID)+": "), "    ", false)
 				y.part(passTool, rows, runs)
 			case b.Type == core.BlockText:
 				rows, runs := y.words(unwrapped(b.Text), quiet, "  + ", "    ", false)

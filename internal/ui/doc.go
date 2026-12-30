@@ -53,7 +53,8 @@
 // receipt of a Gno call; the reason for a call that was refused or failed.
 // The hooks that ran on the call stand under it. Output, code and diffs
 // carry nothing of gnosh's own but an indentation, so what is selected in
-// the terminal is the text.
+// the terminal is the text; what came back from a Gno call has the result
+// mark before its first line, to tell it from the code above it (item 518).
 //
 // A call of the Deliver tool that went well is not shown as a call: its
 // block is the deliverable itself (deliver.go), so that the thing the

@@ -61,9 +61,9 @@ func TestGnoReadFolds(t *testing.T) {
 	g.once(`▸ mem.Show() · mem is empty`)
 
 	// Code of several lines keeps its lines, and the count stands under
-	// them.
+	// them, led by the result mark (item 518).
 	g.gno("c5", "mem.Show(\"redo-the-page\")\nmem.Find(\"numbers\")", found(4))
-	g.once("▸ mem.Show(\"redo-the-page\")\n  mem.Find(\"numbers\")\n  4 lines")
+	g.once("▸ mem.Show(\"redo-the-page\")\n  mem.Find(\"numbers\")\n  ⎿ 4 lines")
 	g.show("reads of mem")
 }
 
@@ -77,15 +77,16 @@ func TestGnoReadWholeWithDetail(t *testing.T) {
 }
 
 // What mem says of a change is shown, without the line that says how long
-// the call ran and under which number it was kept.
+// the call ran and under which number it was kept: under the call, led by
+// the result mark, however few its words (item 518).
 func TestGnoChangeShown(t *testing.T) {
 	g := newRig(t, 100, 40, text.NoColor)
 	g.keys(`"plan it" <Enter>`).start()
 	g.gno("c1", `mem.Todo("write the tests")`, "added `write-the-tests` \"write the tests\"\nok · mem · ran 3ms · kept as entry 12\n")
-	g.once("▸ mem.Todo(\"write the tests\") · added `write-the-tests`")
+	g.once("▸ mem.Todo(\"write the tests\")\n  ⎿ added `write-the-tests`")
 	g.gno("c2", `mem.Done("ship", "tagged v2")`,
 		"done `ship` \"ship the release\" → tagged v2\nnext: `add-the-page`: mem.Next(), if what you were asked goes on to it\nok · mem · ran 13ms · kept as entry 13\n")
-	g.once("▸ mem.Done(\"ship\", \"tagged v2\") · done \"ship the release\" → tagged v2; next: `add-the-page`")
+	g.once("▸ mem.Done(\"ship\", \"tagged v2\")\n  ⎿ done \"ship the release\" → tagged v2; next: `add-the-page`")
 	// A change with a read after it: mem's words of both, on no more rows
 	// than a receipt has.
 	g.gno("c3", "mem.Think(\"the page is stale\")\nmem.Find(\"publish page\")", "noted on `redo-the-page` as thought `page-is-stale`\n"+strings.Replace(found(9), "nothing to keep", "kept as entry 14", 1))
@@ -98,6 +99,39 @@ func TestGnoChangeShown(t *testing.T) {
 	g.show("changes of mem")
 }
 
+// Two pops, one whose receipt is a few words and one whose receipt is a
+// line of the screen, read alike: each under its call, led by the result
+// mark, and neither taken for the code above it, which wraps onto rows set
+// in two cells, as a result's were. A pop that failed and a call that was
+// refused read the same way. Jae, 29 December 2026, of the first
+// shown under its call and the second after it: "it's there but inline, so
+// inconsistent", and "it should be visually distinguishable from the pop
+// body" (item 518).
+func TestGnoPopsReadAlike(t *testing.T) {
+	g := newRig(t, 100, 40, text.NoColor)
+	g.keys(`"draft and publish" <Enter>`).start()
+	result := strings.Repeat("the page is drafted, published and checked; ", 4)
+	g.gno("c1", `print(mem.Pop("`+result+`"))`,
+		"done `documents-draft-publish`, its result cut to 1000 bytes; next: pop `patent-portfolio-review` with the evidence that it holds\nok · mem · ran 22ms · kept as entry 40\n")
+	g.once("  \"))\n  ⎿ done `documents-draft-publish`, its result cut to 1000 bytes; next: pop `patent-portfolio-\n    review` with the evidence that it holds")
+	g.gno("c2", `print(mem.Pop("`+result+`"))`,
+		"done `patent-portfolio-review`\nThat closes `patent-portfolio-review`, the whole plan: its work is done and stays done, though it is out of your context now. Tell the user what came of it.\nok · mem · ran 9ms · kept as entry 41\n")
+	g.once("  \"))\n  ⎿ done `patent-portfolio-review`")
+	// A pop that failed reads the same way, under its mark of failure.
+	args := map[string]any{"name": "mem", "code": `mem.Pop("filed")`}
+	g.ev(toolCall("c3", "gnovm_run"), replyEnd(core.StopToolUse), toolStart("c3", "gnovm_run", args),
+		toolEnd("c3", "gnovm_run", args, core.ToolResult{IsError: true, Content: []core.Block{core.Text("ERROR — nothing from this call was kept: `file-it` has an open todo, `pay-the-fee`: do or drop it first\nfailed · mem · ran 3ms\n")}}, 0))
+	g.once("✗ mem.Pop(\"filed\") · failed\n  ⎿ nothing kept: `file-it` has an open todo, `pay-the-fee`: do or drop it first")
+	// So does why a call of several lines did not run.
+	args = map[string]any{"name": "mem", "code": "mem.Todo(\"one\")\nmem.Todo(\"two\")"}
+	no := toolEnd("c4", "gnovm_run", args, core.ErrorResult("This call did not run: the user refused it"), 0)
+	no.Denied, no.Ran = true, false
+	g.ev(toolStart("c4", "gnovm_run", args), no)
+	g.once("✗ mem.Todo(\"one\") · not run\n  mem.Todo(\"two\")\n  ⎿ the user refused it")
+	g.committedLacks("· done", "That closes")
+	g.show("two pops")
+}
+
 // A machine of a name heads its call, and the session's own machine is
 // headed by its code, without the status line.
 func TestGnoOtherMachines(t *testing.T) {
@@ -108,15 +142,17 @@ func TestGnoOtherMachines(t *testing.T) {
 	g.ev(toolCall("c1", "gnovm_run"), replyEnd(core.StopToolUse), toolStart("c1", "gnovm_run", args),
 		toolEnd("c1", "gnovm_run", args, core.ToolResult{Content: []core.Block{core.Text("42\n" + status)}}, 0))
 	g.once("▸ println(6 * 7) · 42")
-	// What a program printed is its own: several lines of it are shown.
+	// What a program printed is its own: several lines of it are shown,
+	// under the code and led by the result mark, so that none is taken for
+	// the code.
 	args = map[string]any{"code": "for i := 0; i < 3; i++ {\n\tprintln(i)\n}"}
 	g.ev(toolCall("c2", "gnovm_run"), replyEnd(core.StopToolUse), toolStart("c2", "gnovm_run", args),
 		toolEnd("c2", "gnovm_run", args, core.ToolResult{Content: []core.Block{core.Text("0\n1\n2\n" + status)}}, 0))
-	g.once("▸ for i := 0; i < 3; i++ {\n      println(i)\n  }\n  0\n  1\n  2")
+	g.once("▸ for i := 0; i < 3; i++ {\n      println(i)\n  }\n  ⎿ 0\n    1\n    2")
 	args = map[string]any{"name": "calc", "code": "println(total)"}
 	g.ev(toolCall("c3", "gnovm_run"), replyEnd(core.StopToolUse), toolStart("c3", "gnovm_run", args),
 		toolEnd("c3", "gnovm_run", args, core.ToolResult{Content: []core.Block{core.Text("1200\nok · VM calc · 1k of 1G gas (≈1µs at 1 ns/gas; ran 9µs) · memory 0.1 MB of 16.0 MB · kept as entry 4\n")}}, 0))
-	g.once("▸ gnovm_run calc\n  println(total)\n  1200")
+	g.once("▸ gnovm_run calc\n  println(total)\n  ⎿ 1200")
 	g.committedLacks("of 1G gas", "nothing to keep", "kept as entry")
 	g.show("other machines")
 }

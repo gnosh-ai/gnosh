@@ -145,6 +145,10 @@ type Theme struct {
 	// ToolMark stands before a tool call, FailMark before one that
 	// failed or was refused, and SubMark before what a sub-agent did.
 	ToolMark, FailMark, SubMark string
+	// ResultMark stands before what came back from a call, under it, where
+	// it could be taken for the call's own text: in the transcript view,
+	// and under a Gno call's code.
+	ResultMark string
 	// BusyMark stands before the line that says what gnosh is doing, where
 	// nothing moves: with no colour, and while a question waits.
 	BusyMark string
@@ -263,6 +267,7 @@ func NewTheme(p text.Profile, pal Palette) Theme {
 		ToolMark:   "▸",
 		FailMark:   "✗",
 		SubMark:    "↳",
+		ResultMark: "⎿",
 		BusyMark:   "*",
 		ThinkMark:  "~",
 		AskMark:    "?",
