@@ -112,8 +112,8 @@ func (l *llamaCpp) Models(ctx context.Context) ([]core.ModelInfo, error) {
 
 // Load asks the server how busy it is: its /slots, each with whether a
 // request is in it, how long that request's prompt is, how much of it has
-// been read (from the cache, or worked through), and whether its reply has
-// begun (next_token's n_decoded). A server that holds
+// been read (from the cache, or worked through), and how much of its reply
+// it has written (next_token's n_decoded). A server that holds
 // several models answers for the one named; one that runs a single model
 // takes no notice of the name. A server that keeps its slots to itself
 // (--no-slots) answers with an error.
@@ -139,7 +139,7 @@ func (l *llamaCpp) Load(ctx context.Context, model string) (core.ServerLoad, err
 	var load core.ServerLoad
 	for _, s := range slots {
 		prompt := countOf(s.Prompt)
-		load.Slots = append(load.Slots, core.SlotLoad{Busy: s.Busy, Prompt: prompt, Read: min(countOf(s.Processed)+countOf(s.Cached), prompt), Replying: decoded(s.Next) > 0})
+		load.Slots = append(load.Slots, core.SlotLoad{Busy: s.Busy, Prompt: prompt, Read: min(countOf(s.Processed)+countOf(s.Cached), prompt), Written: decoded(s.Next)})
 	}
 	return load, nil
 }

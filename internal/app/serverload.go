@@ -180,6 +180,10 @@ const readWatched = 5 * time.Second
 // ai seems stuck"). One look cannot tell that moment from a short prompt
 // of somebody else's read in full, so the first look that falls into it
 // still says so.
+//
+// A slot writing a reply is this request's when the prompt it read is
+// about this one's length (promptOf): the reply has not come, and the line
+// says how much of it is written.
 func loadTextSeen(load core.ServerLoad, estimate int, seen *loadSeen) string {
 	busy, mine, reader, readers := 0, -1, -1, 0
 	for i, s := range load.Slots {
@@ -187,10 +191,10 @@ func loadTextSeen(load core.ServerLoad, estimate int, seen *loadSeen) string {
 			continue
 		}
 		busy++
-		if mine < 0 && estimate > 0 && s.Prompt > 0 && near(s.Prompt, estimate) {
+		if mine < 0 && estimate > 0 && s.Prompt > 0 && near(promptOf(s), estimate) {
 			mine = i
 		}
-		if estimate > 0 && !s.Replying && s.Read < s.Prompt && s.Prompt <= estimate+slack(estimate) {
+		if estimate > 0 && s.Written == 0 && s.Read < s.Prompt && s.Prompt <= estimate+slack(estimate) {
 			reader, readers = i, readers+1
 		}
 	}
@@ -198,7 +202,7 @@ func loadTextSeen(load core.ServerLoad, estimate int, seen *loadSeen) string {
 		mine = reader
 	}
 	if mine < 0 && seen.slot >= 0 && seen.slot < len(load.Slots) {
-		if s := load.Slots[seen.slot]; s.Busy && !s.Replying && s.Read >= seen.read && s.Prompt <= estimate+slack(estimate) {
+		if s := load.Slots[seen.slot]; s.Busy && s.Written == 0 && s.Read >= seen.read && s.Prompt <= estimate+slack(estimate) {
 			mine = seen.slot
 		}
 	}
@@ -213,7 +217,24 @@ func loadTextSeen(load core.ServerLoad, estimate int, seen *loadSeen) string {
 			seen.since, seen.from = seen.now, seen.read
 		}
 	}
+	beside := ""
+	if others := busy - 1; others > 0 {
+		beside = ", beside " + countWords(others, "other request", "other requests")
+	}
 	switch {
+	case mine >= 0 && load.Slots[mine].Written > 0:
+		// The prompt is read and the reply is being written, and nothing
+		// of it has come: the Mac Studio's DeepSeek, 29 December 2026,
+		// wrote for minutes under "reading the prompt: 143.9k of 144.9k
+		// tokens", the tokens it wrote counted in with the prompt's (Jae:
+		// "why is this one hung on 'reading the prompt: 143.9k of 144.9k
+		// token' for minutes?"). What gnosh knows is that none has come,
+		// not why.
+		written := kTokens(load.Slots[mine].Written) + " tokens"
+		if load.Slots[mine].Written == 1 {
+			written = "1 token"
+		}
+		return "writing its reply: " + written + " so far, none received yet" + beside
 	case mine >= 0:
 		s := load.Slots[mine]
 		// The server's count of the prompt, unless it has not counted as
@@ -247,10 +268,7 @@ func loadTextSeen(load core.ServerLoad, estimate int, seen *loadSeen) string {
 				text += ", about " + left + " left"
 			}
 		}
-		if others := busy - 1; others > 0 {
-			text += ", beside " + countWords(others, "other request", "other requests")
-		}
-		return text
+		return text + beside
 	case busy == 0:
 		return ""
 	case busy == len(load.Slots) && busy == 1:
@@ -259,6 +277,17 @@ func loadTextSeen(load core.ServerLoad, estimate int, seen *loadSeen) string {
 		return fmt.Sprintf("the server's %d slots are all busy with other requests; yours waits", busy)
 	}
 	return "the server is also answering " + countWords(busy, "other request", "other requests")
+}
+
+// promptOf is how long the prompt of a slot's request is. Once its reply
+// is begun the server has read all of it, and a server that counts the
+// reply's tokens in with the prompt's (llama.cpp's builds of late 2026)
+// says so in Read alone.
+func promptOf(s core.SlotLoad) int {
+	if s.Written > 0 {
+		return s.Read
+	}
+	return s.Prompt
 }
 
 // readsAnew reports whether a slot that reads a prompt of about estimate

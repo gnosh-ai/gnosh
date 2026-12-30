@@ -15,8 +15,8 @@ func TestLoadText(t *testing.T) {
 	}
 	// A slot writing its reply, on a server that counts the reply's
 	// tokens in with the prompt's.
-	replying := func(prompt, read int) core.SlotLoad {
-		return core.SlotLoad{Busy: true, Prompt: prompt, Read: read, Replying: true}
+	writing := func(read, written int) core.SlotLoad {
+		return core.SlotLoad{Busy: true, Prompt: read + written, Read: read, Written: written}
 	}
 	idle := slot(false, 0, 0)
 	// What one look alone says, a watcher's first.
@@ -39,7 +39,7 @@ func TestLoadText(t *testing.T) {
 		// one slot reading a prompt not yet past this one's length, with a
 		// slot idle so that this request waits for none, is this one's.
 		{[]core.SlotLoad{slot(true, 6100, 4052), idle, idle}, "reading the prompt: 4.1k of about 12k tokens"},
-		{[]core.SlotLoad{slot(true, 6100, 4052), replying(1124, 900), idle}, "reading the prompt: 4.1k of about 12k tokens, beside 1 other request"},
+		{[]core.SlotLoad{slot(true, 6100, 4052), writing(900, 224), idle}, "reading the prompt: 4.1k of about 12k tokens, beside 1 other request"},
 		// Two such slots: which is this one's cannot be told.
 		{[]core.SlotLoad{slot(true, 6100, 4052), slot(true, 5000, 2952), idle}, "the server is also answering 2 other requests"},
 		// No slot idle: this request may be waiting, and the reading slot
@@ -56,6 +56,23 @@ func TestLoadText(t *testing.T) {
 	studio := []core.SlotLoad{idle, idle, slot(true, 77932, 75884), idle}
 	if got, want := oneLook(studio, 215000), "reading the conversation, which the model server did not have in memory: 75.9k of about 215k tokens"; got != want {
 		t.Errorf("one look at %+v = %q, want %q", studio, got, want)
+	}
+	// The Mac Studio's slots, 29 December 2026: this request's prompt read
+	// and a thousand tokens of its reply written, none of them sent, beside
+	// another session's reply. They were shown as "reading the prompt: 143.9k
+	// of 144.9k tokens" for minutes.
+	writes := []core.SlotLoad{writing(143900, 1000), idle, idle, idle, writing(61000, 600), idle}
+	if got, want := oneLook(writes, 144000), "writing its reply: 1k tokens so far, none received yet, beside 1 other request"; got != want {
+		t.Errorf("one look at %+v = %q, want %q", writes, got, want)
+	}
+	// A short prompt and a long reply: the slot is told by the prompt it
+	// read, not by its count with the reply in.
+	long := []core.SlotLoad{writing(12000, 5000), idle}
+	if got, want := oneLook(long, 12000), "writing its reply: 5k tokens so far, none received yet"; got != want {
+		t.Errorf("one look at %+v = %q, want %q", long, got, want)
+	}
+	if got, want := oneLook([]core.SlotLoad{writing(12000, 1), idle}, 12000), "writing its reply: 1 token so far, none received yet"; got != want {
+		t.Errorf("one token written: %q, want %q", got, want)
 	}
 	// A server that reads a prompt chunk by chunk shows a slot that has
 	// read all it counts for the moment between two chunks. A watcher that
@@ -85,7 +102,7 @@ func TestLoadText(t *testing.T) {
 		{[]core.SlotLoad{idle, slot(true, 6000, 6000), idle}, "the server is also answering 1 other request"},
 		// A slot that begins its reply is no reader.
 		{[]core.SlotLoad{idle, slot(true, 82751, 80703), idle}, anew + ": 80.7k of about 162.8k tokens"},
-		{[]core.SlotLoad{idle, replying(88895, 88895), idle}, "the server is also answering 1 other request"},
+		{[]core.SlotLoad{idle, writing(88895, 50), idle}, "the server is also answering 1 other request"},
 	} {
 		if got := loadTextSeen(core.ServerLoad{Slots: c.slots}, 162800, &seen); got != c.want {
 			t.Errorf("loadTextSeen(%+v) after the looks before = %q, want %q", c.slots, got, c.want)

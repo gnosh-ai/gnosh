@@ -222,10 +222,9 @@ type SlotLoad struct {
 	// they read (llama.cpp's builds of late 2026: Prompt is then Read and
 	// the batch in hand), and the reply's tokens with it after.
 	Prompt, Read int
-	// Replying says the request has begun its reply: the server is done
-	// reading its prompt and writes. A server that does not say leaves it
-	// false.
-	Replying bool
+	// Written is how many tokens of its reply the server has written: none
+	// while it reads the prompt. A server that does not say leaves it 0.
+	Written int
 }
 
 // Holding returns the slot that holds a conversation of about n tokens:

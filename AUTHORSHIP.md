@@ -2442,6 +2442,30 @@ that a write by number still asks; the mark on gnosh's own layers, the one
 for a hosted model's included; the tests; the mending of what two
 independent reviews by another Claude found.
 
+On 29 December 2026, of a screen of the Mac Studio's session that waited for
+its model's reply:
+
+> even though there's another session, why is this one hung on " reading the prompt: 143.9k of 144.9k token" for minutes?
+
+> also how come there's no correspnding "done `documents-draft-publish" line for the second pop? oh, it's there but inline, so inconsistent.
+
+and, asked whether a todo's result should always stand under its call:
+
+> yes, and i think the first pop result had different color, in any case it should be visually distinguishable from the pop body
+
+Set: what came back from a Gno call stands under its code, led by `⎿`, and
+what mem says of a change always stands there (`spec/DECISIONS.md` item
+518); while a model server writes a reply none of which has come, the
+waiting line says so (item 519). His: the two questions, the inconsistency,
+the yes and that it be told from the code. Claude's own: the question put
+to him; `⎿` as the mark, from the transcript view, and where it goes; that a
+read's count and a program's few words stay on the call's line; that the
+waiting line was gnosh's to mend, under his rule that a tool's own faults
+come first; the reading of the server's counts and the line's words; the
+tests; the mending of what an independent review by another Claude found.
+Claude's first answer to the first question, that the server had stalled,
+was wrong; his look at the server showed it writing.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

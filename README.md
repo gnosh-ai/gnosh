@@ -440,7 +440,9 @@ Built:
   the model reads you with its next request. And while a model server
   reads a long prompt, the line under the working mark says how long that
   has left ("reading the prompt: 84k of about 210k tokens, about 5 min
-  left").
+  left"), and while it writes a reply none of which has come yet, how much
+  of it is written ("writing its reply: 1k tokens so far, none received
+  yet").
 
 In a session, Claude Code's commands work as there: `/help`, `/clear`,
 `/update` (look for a newer release, show what it changes and, after your

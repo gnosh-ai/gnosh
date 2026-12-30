@@ -484,9 +484,9 @@ func TestLlamaCppCountTokens(t *testing.T) {
 
 // Load reads the server's /slots for the model named: whether each slot is
 // busy, how long its prompt is, how much of it is read, the cache's part
-// with what was worked through, and whether its reply has begun (next_token
-// a list of one, or one object as older builds give it). A server that
-// keeps its slots to itself answers with an error.
+// with what was worked through, and how much of its reply is written
+// (next_token a list of one, or one object as older builds give it). A
+// server that keeps its slots to itself answers with an error.
 func TestLlamaCppLoad(t *testing.T) {
 	f := newFake(t, func(f *fake, w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -504,7 +504,7 @@ func TestLlamaCppLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := core.ServerLoad{Slots: []core.SlotLoad{{Busy: true, Prompt: 12400, Read: 8100}, {}, {Busy: true, Prompt: 36897, Read: 36673, Replying: true}, {Busy: true, Prompt: 900, Read: 900, Replying: true}}}
+	want := core.ServerLoad{Slots: []core.SlotLoad{{Busy: true, Prompt: 12400, Read: 8100}, {}, {Busy: true, Prompt: 36897, Read: 36673, Written: 224}, {Busy: true, Prompt: 900, Read: 900, Written: 31}}}
 	if !slices.Equal(got.Slots, want.Slots) {
 		t.Errorf("Load = %+v, want %+v", got, want)
 	}

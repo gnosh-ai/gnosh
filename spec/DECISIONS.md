@@ -14552,3 +14552,31 @@ or kept with the reason said (27).
     words under code of several lines. An independent review found the
     count, the refusal, two comments and a doc that still said otherwise;
     all are mended.
+
+519. **While a model server writes a reply that has not come, the waiting
+    line says so.** Jae, 29 December 2026, of a session on the Mac Studio
+    that waited minutes under "waiting for deepseek-v4.1-flash-1214 to start
+    its reply · reading the prompt: 143.9k of 144.9k tokens, beside 1 other
+    request": "why is this one hung on 'reading the prompt: 143.9k of
+    144.9k token' for minutes?" Nothing hung: the server had read the prompt
+    and wrote the reply, about 15 tokens a second beside another session's,
+    and had sent none of it, so gnosh still waited. Its llama.cpp build
+    (b13298) counts the tokens it writes in with the prompt's, so the line
+    read them as a prompt nearly read. The rulings:
+    - *A slot's load says how much of its reply is written* (next_token's
+      n_decoded, core.SlotLoad.Written), in place of whether it is.
+    - *A slot that writes is the request's own when the prompt it read is
+      about the request's length,* the prompt it read and not its count with
+      the reply in; a short prompt's long reply was taken for another
+      request.
+    - *The line says "writing its reply: 1k tokens so far, none received
+      yet",* without a time left, which is a reading's: what gnosh knows is
+      that none has come, not why.
+    Why the server sent nothing is not known here; its log would say.
+    Weighed against: leaving the line as it was (it said a reading was all
+    but done, for minutes); taking any slot that writes for the request's
+    (another's reply is often beside it). Tests: the Studio's slots of that
+    screen and a short prompt with a long reply, which the line got wrong
+    before, one token written, and the slots' load read from a server's
+    /slots. An independent review found no slot taken wrongly, on servers
+    that do not say what they wrote or that count the prompt whole.
