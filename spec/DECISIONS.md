@@ -14477,3 +14477,41 @@ or kept with the reason said (27).
     replaces; no emphasis at all, on rules models break. Tests: the golden
     texts, which hold each line as it is sent; every budget, eight bytes under
     in each.
+
+517. **Skipping permissions, a read of a file named by a number asks for a
+    person's rule alone.** Jae, 29 December 2026, of a session that skipped
+    permissions and asked before a look over ssh at what a process had open
+    (`ls -l /proc/3110/fd`): "it's still asking permission despite bypass
+    permissions". A path under /proc/<pid> (root, cwd, fd and the like) or
+    macOS's /.vol names a file by a number. Skipping permissions, such a path
+    asked only when a rule about files was in force. Since item 460 every
+    session has such rules, gnosh's own on its secret files, so it asked
+    every time. The rulings:
+    - *A read by number asks for a person's rule alone.* gnosh's layers on
+      its own files are marked as its own (permission.Layer.ByGnosh): the
+      secret files', and the one that closes the long messages' copies to a
+      hosted model (item 461), which a name built when the line runs gets
+      past already, so asking there would hold nothing back and ask at every
+      look on Claude. A person's Read or Edit rule makes such a read ask as
+      before, and every other mode asks.
+    - *A write by number still asks.* What holds in every mode for a change
+      (who may log in over ssh, the records) is held against names alone:
+      `echo KEY >> /.vol/<disk>/<number of ~/.ssh>/authorized_keys` would
+      get past it.
+    - *The secret files stay closed to every name gnosh can follow*, a link
+      it follows out of /proc among them. A read by number gets past them,
+      skipping permissions, as a name built when the line runs already did
+      (item 460); the README, the inbox's doc and the engine's say so.
+    Weighed against: letting such a path go whatever the rules or the kind
+    of call (the engine's attack rows hold that a person's rule asks, and a
+    write would pass the ssh door); a mark found by matching rules to
+    Options.Secrets (it reads the rules' text); judging what ssh runs as the
+    far machine's alone (ssh may reach this one); leaving it, so a session
+    that skips permissions asks at every look at what a process has open.
+    Tests: the engine's, mode by mode, reads and writes, a person's rule or
+    none, the secret refused in each; a link out of /proc to a secret,
+    refused; a session run with -y beside the inbox, on the person's own
+    model and on a hosted one, where the look runs unasked. The first and
+    the last fail without the change. Two independent reviews found the
+    write, a name that read as the person's own, and the question left on a
+    hosted model; all are mended.

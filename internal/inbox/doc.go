@@ -263,8 +263,9 @@
 // of it (find -maxdepth or -prune, ls -R without -a) runs. In a session
 // that skips permissions, the model has what the person's account has: a
 // command that hides what it runs (a script it wrote, a copy of gnosh
-// under another name, a name built when it runs) gets past these, as past
-// every other check. They slow a model down, and are no wall.
+// under another name, a name built when it runs, a file it reads by its
+// number) gets past these, as past every other check. They slow a model
+// down, and are no wall.
 //
 // # The run inbox
 //

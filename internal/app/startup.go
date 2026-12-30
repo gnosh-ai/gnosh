@@ -605,7 +605,7 @@ func settingsFiles(cfg *config.Config) []string {
 // them, with a file tool or a command that names it. (A deny rule on a
 // folder holds all that is in it.)
 func secretLayer(names []string) permission.Layer {
-	l := permission.Layer{Scope: permission.ScopeCLI, Name: "gnosh's own secret files"}
+	l := permission.Layer{Scope: permission.ScopeCLI, Name: "gnosh's own secret files", ByGnosh: true}
 	for _, p := range names {
 		l.Deny = append(l.Deny, "Read(/"+p+")", "Edit(/"+p+")")
 	}

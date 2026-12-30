@@ -266,6 +266,41 @@ func TestTheModelNeverReadsTheInboxKey(t *testing.T) {
 	}
 }
 
+// Skipping permissions, a look at what a process has open runs unasked
+// beside gnosh's own secret files, on the person's own model and on a
+// hosted one (Jae, 29 December 2026, of a -y session that asked about
+// ls -l /proc/3110/fd: "it's still asking permission despite bypass
+// permissions"): they are rules gnosh sets itself, not a person's
+// (permission.Layer.ByGnosh).
+func TestALookAtWhatAProcessHasOpenRunsWithPermissionsSkipped(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		hosted bool
+	}{{"own model", false}, {"hosted model", true}} {
+		t.Run(c.name, func(t *testing.T) {
+			w := newWorld(t)
+			if err := w.box().ready(); err != nil {
+				t.Fatal(err)
+			}
+			args := []string{"-p", "-y"}
+			if c.hosted {
+				w.Settings(`{"providers": {"cloud": {"type": "llamacpp", "baseUrl": "` + strings.Replace(w.Model.URL, "127.0.0.1", "0.0.0.0", 1) + `"}}}`)
+				args = append(args, "-m", "cloud/test-model")
+			}
+			cmd := fmt.Sprintf("ls -l /proc/%d/fd >/dev/null 2>&1; echo RAN-$((6*7))", os.Getpid())
+			w.Model.Add(apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Bash", Args: `{"command": ` + strconv.Quote(cmd) + `}`}}}, apptest.Reply{Text: "done"})
+			r := w.gnosh("", append(args, "list what this process has open")...)
+			reqs := w.Model.Requests()
+			if len(reqs) < 2 {
+				t.Fatalf("the run made %d requests: %d\n%s\n%s", len(reqs), r.code, r.out, r.err)
+			}
+			if after := requestText(reqs[1]); !strings.Contains(after, "RAN-42") || strings.Contains(after, "by a number") {
+				t.Errorf("the look did not run unasked:\n%s", after)
+			}
+		})
+	}
+}
+
 // While a model of the session is hosted, the long messages' copies in the
 // session's folder are closed to it, Read and the shell alike: a Read of
 // part of a copy holds none of its block's tags, so its words could not be

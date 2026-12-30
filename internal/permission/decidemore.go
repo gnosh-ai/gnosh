@@ -4,15 +4,20 @@ import (
 	"encoding/json"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 )
 
 // hasGuards reports whether any deny or ask rule of the given kind is in
 // force.
-func (e *Engine) hasGuards(kind ruleKind) bool {
+func (e *Engine) hasGuards(kind ruleKind) bool { return e.guarded(kind, false) }
+
+// guarded is hasGuards, leaving out with persons the rules gnosh sets
+// itself (Layer.ByGnosh).
+func (e *Engine) guarded(kind ruleKind, persons bool) bool {
 	for _, list := range []List{ListDeny, ListAsk} {
 		for _, c := range e.rules(list) {
-			if c.kind == kind {
+			if c.kind == kind && !(persons && c.layer.ByGnosh) {
 				return true
 			}
 		}
@@ -169,7 +174,11 @@ func (e *Engine) safety(req *request) (Decision, bool) {
 				Reason: "The command runs on the host " + req.remote + ". Allow rules and the read-only list are about this machine, so a person decides."}, true
 		}
 	}
-	if req.byNumber != "" && (!bypass || e.hasGuards(kindPath)) {
+	// With permissions skipped, a read of a file named by a number asks
+	// only for a person's rule about files, not gnosh's own (Layer.ByGnosh).
+	// A write still asks: what holds in every mode for a change (sshDoor,
+	// the records) is held against names alone.
+	if req.byNumber != "" && (!bypass || e.guarded(kindPath, true) || slices.ContainsFunc(req.writes, byNumber)) {
 		return ask("This names a file by a number (" + req.byNumber + ") and not by where it is, so the rules about files and the protected paths could not be checked against it.")
 	}
 	if req.info.class == classFetch && req.host == "" && e.hasGuards(kindDomain) {

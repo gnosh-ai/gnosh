@@ -2428,6 +2428,20 @@ own: the five expletives in the first place, under his "explitives when
 reasonable" of 18 December; the word in capitals in each line; that such a word
 stays in what only a model reads.
 
+On 29 December 2026, of a session that skipped permissions and asked him
+whether to run a look at what a process on another machine had open
+(`ls -l /proc/3110/fd`, over ssh):
+
+> it's still asking permission despite bypass permissions
+
+Set: skipping permissions, a read of a file named by a number asks for a
+person's rule alone (`spec/DECISIONS.md` item 517). His: the report. Claude's
+own: the cause, the secret files' rules of item 460 in every session; that a
+person's Read or Edit rule still makes such a read ask, and every other mode;
+that a write by number still asks; the mark on gnosh's own layers, the one
+for a hosted model's included; the tests; the mending of what two
+independent reviews by another Claude found.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

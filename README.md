@@ -928,8 +928,9 @@ copied into the session's own folder, as its block, which the model may
 read, and nowhere when its model is hosted. All this holds the usual ways
 of doing such things. Skipping permissions gives the
 model what your account may do: a command that hides what it runs (a script
-it wrote, a copy of gnosh under another name, a path built at run time) gets
-past these checks, as it gets past every other. They slow it down; they are
+it wrote, a copy of gnosh under another name, a path built at run time, a
+file it reads by its number) gets past these checks, as it gets past every
+other. They slow it down; they are
 not a wall.
 
 To set two of your machines (call them `desk` and `box2`) up to send each

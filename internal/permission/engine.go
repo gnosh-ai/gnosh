@@ -24,6 +24,11 @@ type Layer struct {
 	// FromProject marks a layer the project folder supplied. A
 	// ScopeProject layer always counts as one; any other must set it.
 	FromProject bool
+	// ByGnosh marks rules gnosh sets itself on its own files (app's
+	// secretLayer), which no person wrote: with permissions skipped they
+	// make no read of a file named by a number ask (safety). Every session
+	// has some, and a name built when the line runs gets past them there.
+	ByGnosh bool
 	// Allow, Ask and Deny are the rules, as written.
 	Allow, Ask, Deny []string
 	// Dirs are additional working directories (--add-dir, or the

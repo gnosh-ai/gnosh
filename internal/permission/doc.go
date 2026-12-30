@@ -117,8 +117,10 @@
 // the dangerous removals take those ways in off a path before they look
 // at it. A path under /.vol (or, on Linux, under /proc/<pid>/root, cwd
 // or fd) names a file by a number: nothing can be held against that, so
-// a call that names one asks, and with permissions skipped it asks when
-// there is a rule about files to keep.
+// a call that names one asks. With permissions skipped, a write to one
+// still asks, and a read asks when a person has a rule about files to
+// keep (gnosh's own on its files, Layer.ByGnosh, do not count: every
+// session has some).
 //
 // A WebFetch rule is matched against the host a request would go to:
 // lower case, without a trailing dot, an address in one form however the
@@ -576,7 +578,8 @@
 // whatever it does with it ("ssh -i <key>": namedSecret). These hold the
 // usual ways of writing such a command; with permissions skipped, a
 // command that hides what it runs (a script it wrote, a copy of gnosh
-// under another name) gets past them as past every other check.
+// under another name, a file it reads by its number) gets past them as
+// past every other check.
 //
 // Two more ask in every mode in the same way (spec/DECISIONS.md item 496).
 // A command that erases a record of what was done on the machine, a

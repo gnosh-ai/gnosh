@@ -20,7 +20,7 @@ func TestASecretFileIsNeverRead(t *testing.T) {
 	const key = "/home/u/.local/share/gnosh/inbox/key"
 	for _, mode := range []Mode{ModeDefault, ModeAcceptEdits, ModeBypass} {
 		o := testOptions(mode, rules{allow: []string{"Read", "Bash"}})
-		o.Layers = append(o.Layers, Layer{Scope: ScopeCLI, Name: "gnosh's own secret files", Deny: []string{"Read(/" + key + ")", "Edit(/" + key + ")"}})
+		o.Layers = append(o.Layers, gnoshSecrets(key))
 		// The program expands a pattern as the shell would (globPaths).
 		o.Glob = func(pattern string) ([]string, error) {
 			if ok, _ := path.Match(pattern, key); ok {
@@ -42,6 +42,82 @@ func TestASecretFileIsNeverRead(t *testing.T) {
 		}
 		if d := file(e, "Read", key+".pub"); d.Behavior == Deny {
 			t.Errorf("%s: the public half was denied: %s", mode, d.Reason)
+		}
+	}
+}
+
+// gnoshSecrets is the layer of gnosh's own secret files as every session
+// has it (app's secretLayer).
+func gnoshSecrets(paths ...string) Layer {
+	l := Layer{Scope: ScopeCLI, Name: "gnosh's own secret files", ByGnosh: true}
+	for _, p := range paths {
+		l.Deny = append(l.Deny, "Read(/"+p+")", "Edit(/"+p+")")
+	}
+	return l
+}
+
+// With permissions skipped, a read of a file named by a number asks only
+// for a rule about files a person wrote: gnosh's own on its secret files
+// are in every session (Layer.ByGnosh), and made every look at what a
+// process has open ask (Jae, 29 December 2026, of such a look over ssh:
+// "it's still asking permission despite bypass permissions"). A write by
+// number still asks, as every other mode asks of both, and the secret is
+// refused by its name in every mode.
+func TestAReadByNumberAsksForAPersonsRuleAlone(t *testing.T) {
+	const inbox = "/home/u/.local/share/gnosh/inbox"
+	reads := []string{
+		"ls -l /proc/3110/fd",
+		"cat /proc/4242/fd/7",
+		"ls /proc/1/root/etc",
+		"cat /.vol/16777229/30341227",
+		`ssh -o ConnectTimeout=8 host 'cat /etc/x.conf | head -40; ls -l /proc/3110/fd | grep -E "a|b"'`,
+	}
+	writes := []string{
+		"echo KEY >> /.vol/16777229/2/authorized_keys",
+		"echo x > /proc/4242/cwd/m.json",
+	}
+	for _, c := range []struct {
+		mode   Mode
+		person []string
+		read   Behavior
+	}{
+		{ModeBypass, nil, Allow},
+		{ModeBypass, []string{"Read(./.env)"}, Ask},
+		{ModeDefault, nil, Ask},
+		{ModeAcceptEdits, nil, Ask},
+	} {
+		o := testOptions(c.mode, rules{allow: []string{"Bash"}, deny: c.person})
+		o.Layers = append(o.Layers, gnoshSecrets(inbox))
+		o.Secrets = []string{inbox}
+		e := mustEngine(t, o)
+		for _, line := range append(reads, writes...) {
+			want := c.read
+			if slices.Contains(writes, line) {
+				want = Ask
+			}
+			d := bash(e, line)
+			if d.Behavior != want || want == Ask && !strings.Contains(d.Reason, "by a number") {
+				t.Errorf("%s, a person's rules %q: %q was %s, want %s: %s", c.mode, c.person, line, d.Behavior, want, d.Reason)
+			}
+		}
+		if d := bash(e, "cat "+inbox+"/key"); d.Behavior != Deny {
+			t.Errorf("%s, a person's rules %q: cat of the secret key was %s: %s", c.mode, c.person, d.Behavior, d.Reason)
+		}
+	}
+}
+
+// A link out of /proc that gnosh follows to a secret is the secret's name,
+// refused with permissions skipped too.
+func TestASecretIsRefusedThroughALinkOutOfProc(t *testing.T) {
+	const inbox = "/home/u/.local/share/gnosh/inbox"
+	o := testOptions(ModeBypass, rules{allow: []string{"Bash"}})
+	o.Layers = append(o.Layers, gnoshSecrets(inbox))
+	o.Secrets = []string{inbox}
+	o.Resolve = fakeFS{links: map[string]string{"/proc/4242/fd/7": inbox + "/key", "/proc/4242/cwd": inbox}}.resolve
+	e := mustEngine(t, o)
+	for _, cmd := range []string{"cat /proc/4242/fd/7", "ssh -i /proc/4242/fd/7 h true", "echo x > /proc/4242/cwd/new/m.json"} {
+		if d := bash(e, cmd); d.Behavior != Deny {
+			t.Errorf("%q was %s: %s", cmd, d.Behavior, d.Reason)
 		}
 	}
 }
@@ -369,7 +445,7 @@ func TestARecursiveReadFollowsLinks(t *testing.T) {
 	engineAt := func(mode Mode, cwd string, allow ...string) *Engine {
 		o := testOptions(mode, rules{allow: allow})
 		o.Cwd = cwd
-		o.Layers = append(o.Layers, Layer{Scope: ScopeCLI, Name: "gnosh's own secret files", Deny: []string{"Read(/" + inbox + ")", "Edit(/" + inbox + ")"}})
+		o.Layers = append(o.Layers, gnoshSecrets(inbox))
 		o.Secrets = []string{inbox}
 		o.Glob = fs.glob
 		o.Resolve = func(p string) (string, error) {
