@@ -761,8 +761,9 @@ func (s *session) hintLines(width int, now time.Time) []string {
 	return rows
 }
 
-// minActivity is the fewest cells of the tool calls' words that the
-// activity line cuts them to, to leave room for how long they have run.
+// minActivity is the fewest cells of words that the activity line cuts
+// them to: the tool calls' words, to leave room for how long they have
+// run, and a model server's word for a wait (fewer).
 const minActivity = 12
 
 // activityLine is the one line that says what gnosh is doing or waiting
@@ -777,8 +778,11 @@ const minActivity = 12
 func (s *session) activityLine(width int, now time.Time) string {
 	th := &s.th
 	// what says it in full and brief in fewer words, for a terminal too
-	// narrow for the first.
+	// narrow for the first. wait says that extra is what a wait is about:
+	// the model's reply, or the person's answer (below); and server that it
+	// is the model server's own word, which says less where it is too long.
 	what, brief, extra := "", "", ""
+	wait, server := false, false
 	// cuttable says what is the tool calls' own words, a command line
 	// say, which may be as long as anything: they are cut to leave the
 	// time room (below). gnosh's own words, made to fit, are not.
@@ -790,7 +794,7 @@ func (s *session) activityLine(width int, now time.Time) string {
 		what = "stopping the turn"
 	case s.q != nil:
 		// The question itself stands right under this line.
-		what = "waiting for your answer"
+		what, wait = "waiting for your answer", true
 		since = s.q.opened
 		switch d := s.q.deadline; {
 		case !d.IsZero():
@@ -813,14 +817,15 @@ func (s *session) activityLine(width int, now time.Time) string {
 		case phStarting:
 			what = firstNonEmpty(s.said(), "starting")
 		case phRequest:
-			what, brief = "waiting for "+model+" to start its reply", "waiting for the model"
+			what, brief, wait = "waiting for "+model+" to start its reply", "waiting for the model", true
 			if s.attempt > 1 {
-				what += fmt.Sprintf(" (try %d)", s.attempt)
+				try := fmt.Sprintf(" (try %d)", s.attempt)
+				what, brief = what+try, brief+try
 			}
 			switch {
 			case s.load != "":
 				// The server's own word for the wait (app.ServerLoadEvent).
-				extra = s.load
+				extra, server = s.load, true
 			case s.estimate > 0:
 				extra = "about " + tokenCount(s.estimate) + " to read"
 			}
@@ -876,6 +881,28 @@ func (s *session) activityLine(width int, now time.Time) string {
 	if d := now.Sub(since); !since.IsZero() && d >= time.Second {
 		took = span(d)
 	}
+	sep := s.m.Width(th.Sep)
+	// What a wait is about comes next after the time, before the words
+	// that the session works on its own. The brief words make room for it,
+	// since what the model server does says more than the model's name, and
+	// where the server's word is still too long it says less (fewer). gnosh's
+	// own words for a wait are short, and cut would lose their point: they
+	// stand whole or not at all, and the brief words make room for them only
+	// where they then fit. Jae, 30 December 2026, of a wait of four minutes
+	// whose line had no room left for what the server did: "what is this
+	// about?"
+	if wait && extra != "" {
+		lead := 0
+		if took != "" {
+			lead = sep + s.m.Width(took)
+		}
+		if brief != "" && s.m.Width(what)+lead+sep+s.m.Width(extra) > room && (server || s.m.Width(brief)+lead+sep+s.m.Width(extra) <= room) {
+			what = brief
+		}
+		if server {
+			extra = fewer(s.m, extra, room-s.m.Width(what)-lead-sep)
+		}
+	}
 	// How long the tool calls have run shows however long their words
 	// are: a line whose time cannot be seen looks stuck (Jae, 26 November
 	// 2026, "is it stuck now?", of a command line that took the whole
@@ -884,34 +911,53 @@ func (s *session) activityLine(width int, now time.Time) string {
 	if keep := s.m.Width(th.Sep) + s.m.Width(took); cuttable && took != "" && s.m.Width(what)+keep > room && room-keep >= minActivity {
 		what = s.m.Truncate(what, room-keep, "…")
 	}
-	parts := []string{what}
-	if took != "" {
-		parts = append(parts, took)
-	}
-	if s.awayTurn != "" {
-		parts = append(parts, s.awayTurn)
-	}
-	if extra != "" {
-		parts = append(parts, extra)
+	parts := []string{what, took}
+	if wait {
+		parts = append(parts, extra, s.awayTurn)
+	} else {
+		parts = append(parts, s.awayTurn, extra)
 	}
 	if k := s.keyHint("chat:cancel", "Esc"); k != "" && !s.stopping && s.q == nil {
 		parts = append(parts, k+" stops")
 	}
-	// As many of the parts as fit; what gnosh is doing is always there.
+	// As many of the parts as fit, in that order: what gnosh is doing is
+	// always there, then how long; what a wait is about before the words
+	// that the session works on its own, and what a reply has written so
+	// far after them; then the key. A part too long for the room left is
+	// left out, and the shorter ones after it still take theirs.
 	rest := ""
 	used := s.m.Width(parts[0])
 	for _, p := range parts[1:] {
-		if used+s.m.Width(th.Sep)+s.m.Width(p) > room {
-			break
+		if p == "" || used+sep+s.m.Width(p) > room {
+			continue
 		}
 		rest += th.Sep + p
-		used += s.m.Width(th.Sep) + s.m.Width(p)
+		used += sep + s.m.Width(p)
 	}
 	if !moving {
 		return fit(s.m, th.Busy.Render(th.BusyMark)+" "+th.Activity.Render(parts[0])+th.Quiet.Render(rest), width)
 	}
 	s.fall.step(now, depthOf(s.thinkingFor(now)), used)
 	return fit(s.m, s.fall.mark(&th.Fall)+" "+s.fall.wash(&th.Fall, s.m, parts[0], rest), width)
+}
+
+// fewer is words in at most width cells: without as many of its last
+// clauses (what follows ", ") as that takes, and its first cut with "…"
+// where that alone is too long, or nothing where fewer than minActivity
+// cells would be left of it. What a model server says of a wait ends in
+// what matters least ("…, about 3 min left, beside 1 other request").
+func fewer(m text.Metrics, words string, width int) string {
+	for m.Width(words) > width {
+		i := strings.LastIndex(words, ", ")
+		if i < 0 {
+			if width < minActivity {
+				return ""
+			}
+			return m.Truncate(words, width, "…")
+		}
+		words = words[:i]
+	}
+	return words
 }
 
 // thinkingFor is how long the thought that is arriving now has lasted, or

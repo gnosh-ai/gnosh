@@ -134,7 +134,13 @@
 // has to read), the model is thinking, is writing, is writing a call;
 // running a command, by its own words, or several tools, by their names;
 // waiting for the person; waiting so many seconds to try a failed request
-// again; writing a summary; stopping. With colour the line moves while
+// again; writing a summary; stopping. After them come what a wait is
+// about (the model server's own word for it, where it says one, or a
+// question's count down), that the session works on its own, what a reply
+// has written so far, and the key that stops it, in that order, each where
+// it fits. The words before what a wait is about are brief where it needs
+// the room, and a model server's word still too long gives up
+// its last clauses (item 522). With colour the line moves while
 // gnosh works (Jae, 14 November 2026: "i don't like that there's no
 // spinner now"), in two parts (fall.go). Before the words stands one mark,
 // a spark that swells and dwindles in its one cell. The words themselves

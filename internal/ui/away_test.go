@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -130,6 +131,73 @@ func TestAwayTurnSaysSoOnItsWorkingLine(t *testing.T) {
 	g.liveLacks(words)
 	g.keys(`"what did you find?" <Enter>`).start()
 	g.liveLacks(words)
+}
+
+// On a line too narrow for all of it, what a wait is about goes before the
+// words that the session works on its own: the brief words make room for
+// it, it says less where it is still too long, and a part too long for the
+// line costs the parts after it nothing. A wait of four minutes said only
+// that the session went on by itself, the model server's word crowded out
+// (Jae, 30 December 2026: "what is this about?"). What a reply has written
+// so far stays after those words.
+func TestWorkingLineSaysWhatTheWaitIsFirst(t *testing.T) {
+	const (
+		load  = "reading the prompt: 8.1k of 14k tokens"
+		left  = "reading the prompt: 95.2k of about 162.8k tokens, about 3 min left"
+		anew  = "reading the conversation, which the model server did not have in memory: 120.3k of about 180.5k tokens, about 2 min left"
+		own   = "on its own, as you told it to"
+		order = "<gnosh>The user told you to keep working and not stop (`keep-on` \"keep on\" (12-21 19:05)): go on in long stretches.</gnosh>"
+	)
+	away := func(cols int) *rig {
+		g := newRig(t, cols, 24, text.NoColor, func(c *controls) { c.info.AwayAfter = time.Minute })
+		g.ev(busy(), turnStart(), &agent.PromptEvent{ID: "a1", Prompt: agent.Prompt{ID: "a1", Text: order, Hidden: true, Own: true, Source: app.SourceAway}})
+		return g
+	}
+	for _, w := range []struct {
+		cols, try  int
+		load, want string
+	}{
+		{140, 1, load, "* waiting for qwen3.8-27b to start its reply · 1m 15s · " + load + " · " + own + " · Esc stops"},
+		{100, 1, load, "* waiting for qwen3.8-27b to start its reply · 1m 15s · " + load},
+		{80, 1, load, "* waiting for the model · 1m 15s · " + load},
+		{100, 1, left, "* waiting for the model · 1m 15s · reading the prompt: 95.2k of about 162.8k tokens · Esc stops"},
+		{100, 1, anew, "* waiting for the model · 1m 15s · reading the conversation · " + own},
+		{80, 2, "", "* waiting for the model (try 2) · 1m 15s · about 14k tokens to read · Esc stops"},
+		{56, 1, "", "* waiting for qwen3.8-27b to start its reply · 1m 15s"},
+	} {
+		g := away(w.cols)
+		g.ev(&agent.RequestEvent{Purpose: "main", Round: 1, Attempt: w.try, Provider: "local", Model: "qwen3.8-27b", Messages: 3, Estimate: 14200})
+		g.wait(75 * time.Second)
+		g.ev(&app.ServerLoadEvent{Text: w.load})
+		if got := g.s.activityLine(w.cols, g.now); got != w.want {
+			t.Errorf("at %d columns, try %d, the server saying %q, the working line is\n%q, want\n%q", w.cols, w.try, w.load, got, w.want)
+		}
+	}
+
+	// The wait for the person's answer: its count down goes first too, and
+	// stands whole or not at all, since its time comes last.
+	for cols, want := range map[int]string{
+		80: "* waiting for your answer · 30s · answered as no in 1m 30s",
+		52: "* waiting for your answer · 30s",
+	} {
+		g := away(cols)
+		g.ev(request(1))
+		q := permission("q1")
+		q.Data = deadline(g.now.Add(2 * time.Minute))
+		g.ev(&agent.QuestionEvent{Question: q})
+		g.wait(30 * time.Second)
+		if got := g.s.activityLine(cols, g.now); got != want {
+			t.Errorf("at %d columns the line of a question is\n%q, want\n%q", cols, got, want)
+		}
+	}
+
+	// A reply on its way shows itself: the words that the session works on
+	// its own keep their place before what it has written so far.
+	g := away(80)
+	g.ev(request(1), said(strings.Repeat("word ", 400)))
+	if got := g.s.activityLine(80, g.now); !strings.Contains(got, own) || strings.Contains(got, "so far") {
+		t.Errorf("at 80 columns the line of a reply on its way is\n%q, want the words %q, and no room left for what it has written", got, own)
+	}
 }
 
 // While the session sits idle and is to go on by itself, the place of the

@@ -14735,3 +14735,59 @@ or kept with the reason said (27).
     record stood before its message, the sending again of news (taken out,
     above), and smaller faults and stale docs; all are mended, each fault
     with its test.
+
+522. **What a wait is about goes before the words that the session works
+    on its own, in fewer words where the line is short.** Jae, 30 December
+    2026, of a session that had waited four minutes under "waiting for
+    deepseek-v4.1-flash-1214 to start its reply · 4m 01s · on its own, as
+    you told it to": "what is this about?" The working line showed its
+    parts in order and stopped at the first that did not fit: the words,
+    the time, that the session works on its own (items 399 and 484), what
+    the wait was about (the model server's word, or about how much there
+    is to read), the key that stops it. On a terminal not wide enough for
+    all of it the third took the room, and the one part that said what the
+    server did (reading the conversation again, or writing a reply it had
+    not sent: items 424 and 519) never showed. The rulings:
+    - *What a wait is about comes next after the time,* before the words
+      that the session works on its own: the model server's word while the
+      reply is waited for, and the count down while a question waits for
+      the person's answer. What a reply has written so far stays after
+      them: a reply on its way shows itself.
+    - *While the reply is waited for, the brief words make room for it:*
+      "waiting for the model" (with its try, where there is one) stands in
+      for "waiting for <model> to start its reply" where the full words
+      would crowd it out. What the server does says more than the model's
+      name.
+    - *Where the server's word is still too long, it says less:* its last
+      clauses go first (", beside 1 other request", ", about 3 min left"),
+      down to the first, which is cut with "…" where it alone is too long,
+      and left out where fewer than twelve cells would be left of it. A
+      re-read of the conversation says "reading the conversation" on a line
+      of 100 columns, its numbers wanting some 150; a reply written and not
+      sent, "writing its reply: 1k tokens so far" after "waiting for the
+      model", which says that none has come. gnosh's own words for a wait
+      (a question's count down, the estimate of what there is to read) are
+      short, and cut would lose their point: they stand whole or not at
+      all, and the brief words make room for them only where they then
+      fit.
+    - *A part too long for the room left is left out, and the shorter ones
+      after it still take theirs,* where the line stopped at it.
+    Weighed against: keeping the order and cutting the label to "on its
+    own" (a narrower line still loses the server's word); cutting the
+    server's word at the room left (it read "about 3 min lef…"); shorter
+    words for the server's longest sayings, a change of the words of items
+    424 and 519 that wants a ruling of its own. Tests: the line of a turn of
+    the session's own under a standing order at 140, 100 and 80 columns,
+    which before showed the label and not the server's word at 100, and
+    neither at 80; a reading with its time left and a re-read at 100
+    columns; a second try; an estimate the brief words cannot make room
+    for; a question's count down; a reply on its way; and a wait of ten
+    minutes at 80 columns, whose line had kept the model's name and lost
+    the estimate. An independent review by another Claude found a server's
+    word too long for the line taking the label with it, the server's
+    longer words still left out whole at about 100 columns after the first
+    minute, the count of a reply on its way put before the label, the try
+    lost with the brief words, and a claim that the status line always
+    names the model; a second round, a question's count down cut before its
+    time; a third, the model's name given up for an estimate that still did
+    not fit. All are mended, each fault of the line with its test.

@@ -2501,6 +2501,25 @@ filed for the prompts it cuts, a fault of Esc Esc's too, which the test in
 tmux found; what happens when the conversation cannot be taken back; the
 tests; and the mending of what an independent review by another Claude found.
 
+On 30 December 2026, in a Claude Code session on the MacBook, of a line of a
+gnosh session:
+
+> "✦ waiting for deepseek-v4.1-flash-1214 to start its reply · 4m 01s · on its own, as you told it to" .... in gnosh. what is this about?
+
+On 31 December, to the fix offered:
+
+> make a patch release after reviewing it
+
+Set: what a wait is about goes before the words that the session works on
+its own, in fewer words where the line is short (`spec/DECISIONS.md` item
+522). His: the question, and the patch release after a review. Claude's own:
+that the line's own order had crowded out the model server's word, read from
+the code; the order, a question's count down included; that the brief words
+make room for the wait only; that the server's word gives up its last
+clauses first; that a part too long for the line leaves the parts after it
+their places; the tests; the mending of what an independent review by
+another Claude found.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

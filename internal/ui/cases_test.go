@@ -1657,7 +1657,7 @@ func TestNothingSpinsWithNothingInFlight(t *testing.T) {
 	g := newRig(t, 80, 24, text.NoColor)
 	g.keys(`"go" <Enter>`).start()
 	g.c.state = agent.State{Busy: true, Phase: agent.PhaseRequest, Waiting: "waiting for local/qwen3.8-27b to start its reply"}
-	g.wait(10 * time.Minute).liveHas("* waiting for qwen3.8-27b to start its reply · 10m 00s")
+	g.wait(10 * time.Minute).liveHas("* waiting for the model · 10m 00s · about 14k tokens to read")
 	g.c.state = agent.State{Phase: agent.PhaseIdle}
 	g.ev(said("A late word. "))
 	g.wait(2 * time.Second).liveHas("* qwen3.8-27b is writing")
