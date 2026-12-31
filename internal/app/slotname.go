@@ -46,6 +46,20 @@ import (
 // conversation taken back to before it, and the session opened again
 // carries the note (carryStop), so that the changed prompt goes on in the
 // slot from what was read, up to where it differs.
+//
+// Nor does a slide (stopCut): the prompt after a stop can take the
+// conversation over the point where room is made, and the request it
+// sends then holds fewer messages than the stopped one did. That holds
+// whether the cut comes before the note or after it: the note is kept
+// from the session's events, which go their own way. On a server that
+// moves what a slide keeps, the look before the slide takes the slot that
+// would be named for the conversation's, whatever the look finds there
+// (stoppedSlot, agent.Options.Stopped), and the request after the slide
+// names it and asks the server to move (Jae, 31 December 2026, of a chat
+// whose short prompt waited more than an hour: the look came two seconds
+// before the server let go of the turn he had stopped, found the
+// conversation's slot at work, and the server read the whole conversation
+// again from the cut).
 
 // stoppedFor is how long after a request of the session's was stopped the
 // next one names its slot: a server that has let the slot go by then gives
@@ -64,11 +78,37 @@ type stopNote struct {
 	// at is when a request was stopped, slot the slot it was in (-1 when
 	// the session did not know), in names the server it was on, and held
 	// how many messages it held: a request of the same conversation holds
-	// as many or more.
+	// as many or more, unless part of the conversation left the view
+	// since the request before it (cut).
 	at   time.Time
 	slot int
 	in   string
 	held int
+	cut  bool
+}
+
+// take gives the slot of the stopped request for a request of msgs
+// messages to server, or -1, and lets go of the note when the request is
+// of the same conversation: it is the one request after the stop. A cut
+// is news to the one request after it. It is called with the lock held.
+func (n *stopNote) take(server string, msgs int, now time.Time) int {
+	slot := -1
+	if n.slot >= 0 && n.in == server && (n.cut || msgs >= n.held) {
+		if now.Sub(n.at) <= stoppedFor {
+			slot = n.slot
+		}
+		n.slot = -1
+	}
+	n.cut = false
+	return slot
+}
+
+// spend is told that the request after a slide went out, which names its
+// own slot and asks the server to move: it is the one request after the
+// stop and after the cut, whichever slot it names. It is called with the
+// lock held.
+func (n *stopNote) spend() {
+	n.slot, n.cut = -1, false
 }
 
 // serverOf names a model's server and the model on it, as the place a
@@ -137,6 +177,48 @@ func (l *live) carryStop(old *live) {
 	l.stopped.mu.Unlock()
 }
 
+// stopCut is told that part of the conversation left the view (a slide,
+// or a pop a feature recorded): the request after it holds fewer messages
+// than a stopped one did, and is of the same conversation, so any count
+// will do, as after a rewind. It is told as the cut is made; the note of
+// a stop, kept from the session's events, may come after it.
+func (l *live) stopCut() {
+	l.stopped.mu.Lock()
+	l.stopped.cut = true
+	l.stopped.mu.Unlock()
+}
+
+// readingSlot is the slot the session's reading of the conversation to
+// server is in while it runs (reread.go), or -1: a request of the
+// conversation stops it.
+func (l *live) readingSlot(server string) int {
+	r := &l.reread
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.running && r.at >= 0 && r.place.server == server {
+		return r.at
+	}
+	return -1
+}
+
+// stoppedSlot gives the slot of m's server that nameSlot would name for
+// the request after a slide, or -1, for the look before the slide
+// (agent.Options.Stopped): the session's reading of the conversation, or
+// else the request the person stopped within stoppedFor. It lets go of
+// nothing: the request after the slide does.
+func (l *live) stoppedSlot(m agent.Model) int {
+	server := serverOf(m)
+	if slot := l.readingSlot(server); slot >= 0 {
+		return slot
+	}
+	l.stopped.mu.Lock()
+	defer l.stopped.mu.Unlock()
+	if n := &l.stopped; n.slot >= 0 && n.in == server && l.p.now().Sub(n.at) <= stoppedFor {
+		return n.slot
+	}
+	return -1
+}
+
 // nameSlot has a request that carries the session's conversation name the
 // slot of the request the session stopped before it, or is about to stop
 // with it (a reading of the conversation that is under way gives way to
@@ -148,6 +230,11 @@ func (l *live) nameSlot(provider string, req *core.Request) {
 		return
 	}
 	if _, named := req.Extra["id_slot"]; named {
+		if _, moves := req.Extra["n_cache_reuse"]; moves {
+			l.stopped.mu.Lock()
+			l.stopped.spend()
+			l.stopped.mu.Unlock()
+		}
 		return
 	}
 	a := l.agentReady.Load()
@@ -161,20 +248,15 @@ func (l *live) nameSlot(provider string, req *core.Request) {
 	if _, ok := m.Provider.(core.LoadReporter); !ok {
 		return
 	}
-	server, slot, why := serverOf(m), -1, ""
-	r := &l.reread
-	r.mu.Lock()
-	if r.running && r.at >= 0 && r.place.server == server {
-		slot, why = r.at, "the session's reading of the conversation, which gives way to this request, is in it"
+	server, why := serverOf(m), ""
+	slot := l.readingSlot(server)
+	if slot >= 0 {
+		why = "the session's reading of the conversation, which gives way to this request, is in it"
 	}
-	r.mu.Unlock()
 	l.stopped.mu.Lock()
-	if n := &l.stopped; n.slot >= 0 && n.in == server && len(req.Messages) >= n.held {
-		if slot < 0 && l.p.now().Sub(n.at) <= stoppedFor {
-			slot, why = n.slot, "the request that was stopped before this one was in it"
-		}
-		// (The one request after the stop, whichever slot it names.)
-		n.slot = -1
+	// (The one request after the stop, whichever slot it names.)
+	if stopped := l.stopped.take(server, len(req.Messages), l.p.now()); slot < 0 && stopped >= 0 {
+		slot, why = stopped, "the request that was stopped before this one was in it"
 	}
 	l.stopped.mu.Unlock()
 	if slot < 0 {

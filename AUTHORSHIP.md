@@ -2530,6 +2530,34 @@ clauses first; that a part too long for the line leaves the parts after it
 their places; the tests; the mending of what an independent review by
 another Claude found.
 
+On 31 December 2026, in a Claude Code session on the MacBook:
+
+> why is ssh ai2 stuck for 45+ minutes after a simple prompt
+
+Told that a slide right after a turn he stopped had the server read the
+conversation again, and asked whether to mend that race:
+
+> yes
+
+> it's working now just fix the race
+
+On 31 December, asked whether to push it to gnosh's public repository:
+
+> yes
+
+Set: a slide right after a stop keeps the stopped request's slot
+(`spec/DECISIONS.md` item 523). His: the report, that the race be mended,
+and that it be public. Claude's own: the finding, from the box's server
+record and gnosh's log, that the slide's look came two seconds before the
+server let go of the stopped request, and that the message count kept the
+request after the stop from naming its slot; that the look takes the slot
+of the stopped request, or of the session's reading, whatever it finds
+there, rather than waiting for it, checking its count or taking any slot at
+work; that a cut lets go of the count, as a rewind does, whether it comes
+before the note of the stop or after it; that the request after the slide
+is the one request after the stop; the tests; the mending of what an
+independent review by another Claude found.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

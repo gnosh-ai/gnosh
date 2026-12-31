@@ -748,11 +748,16 @@ own requests only, never a sub-agent's), slides are **plain**:
   first after it would be of one role, which the view joins into one
   message, the cut starts a round later.
 - **The request after a slide, and only it,** carries `"n_cache_reuse":
-  64` and `"id_slot"`: the one slot at rest that one look at the server's
-  slots, before the slide is recorded, found holding about what the last
-  request and its reply came to (the provider's own slot, when its
-  `extraBody` names one). None, or two: neither field, and the request is
-  read from the cut as before.
+  64` and `"id_slot"` (DECISIONS 481, 523): the slot the session's own
+  work gives way in (a request the person stopped a moment ago, or the
+  session's reading of the conversation), whatever one look at the
+  server's slots before the slide is recorded finds there, since the
+  server may still be at work in it or too busy to answer, and holds the
+  request until it is free; else the one slot at rest the look found
+  holding about what the last request and its reply came to; either among
+  the provider's own slots, when its `extraBody` names one. None, or two:
+  neither field from the slide, and the request is read from the cut as
+  before.
 - **The date**: every request tells the chat template the day the session
   began (`chat_template_kwargs.current_date`), so that a template that
   writes the date at the top of the prompt does not change its start at

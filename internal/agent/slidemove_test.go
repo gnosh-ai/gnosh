@@ -13,21 +13,26 @@ import (
 
 // A server that moves what a slide keeps (Model.CacheReuse,
 // spec/DECISIONS.md item 481): the request after a slide, and only it,
-// names the slot the conversation is in and asks the server to move; one
-// slide goes before each request while it fits; every request of the
-// session tells the chat template the day the session began; and a
-// sub-agent asks none of it.
+// names the slot the conversation is in and asks the server to move, the
+// slot of a request the person stopped a moment ago though it is still at
+// work (item 523); one slide goes before each request while it fits; every
+// request of the session tells the chat template the day the session
+// began; and a sub-agent asks none of it.
 
 // slotModel is a fake model whose server says what its slots hold, as
-// llama.cpp's /slots does.
+// llama.cpp's /slots does, or fails to say it (fail).
 type slotModel struct {
 	*fakeModel
 	slots func() []core.SlotLoad
+	fail  error
 	looks atomic.Int64
 }
 
 func (s *slotModel) Load(context.Context, string) (core.ServerLoad, error) {
 	s.looks.Add(1)
+	if s.fail != nil {
+		return core.ServerLoad{}, s.fail
+	}
 	return core.ServerLoad{Slots: s.slots()}, nil
 }
 
@@ -56,14 +61,27 @@ func sizedFiles(small, n int) *lookTool {
 func TestRequestAfterASlideAsksTheServerToMove(t *testing.T) {
 	const day = "2026-12-20"
 	for _, c := range []struct {
-		name  string
-		slots func(held int) []core.SlotLoad
-		slot  int // what the request after each slide names, or -1
+		name    string
+		slots   func(held int) []core.SlotLoad
+		fails   bool  // the server does not answer the look
+		only    []int // the provider's own slots (Model.Slots)
+		stopped int   // the slot the session's own work gives way in (Options.Stopped), or -1 for none
+		slot    int   // what the request after each slide names, or -1
 	}{
-		{"one slot holds the conversation", func(n int) []core.SlotLoad { return []core.SlotLoad{{Prompt: 30}, {Prompt: n}, {}} }, 1},
-		{"no slot does", func(int) []core.SlotLoad { return []core.SlotLoad{{Prompt: 30}, {}} }, -1},
-		{"two might", func(n int) []core.SlotLoad { return []core.SlotLoad{{Prompt: n}, {Prompt: n + 100}} }, -1},
-		{"the one that does is at work", func(n int) []core.SlotLoad { return []core.SlotLoad{{Busy: true, Prompt: n}, {}} }, -1},
+		{name: "one slot holds the conversation", slots: func(n int) []core.SlotLoad { return []core.SlotLoad{{Prompt: 30}, {Prompt: n}, {}} }, stopped: -1, slot: 1},
+		{name: "no slot does", slots: func(int) []core.SlotLoad { return []core.SlotLoad{{Prompt: 30}, {}} }, stopped: -1, slot: -1},
+		{name: "two might", slots: func(n int) []core.SlotLoad { return []core.SlotLoad{{Prompt: n}, {Prompt: n + 100}} }, stopped: -1, slot: -1},
+		{name: "the one that does is at work", slots: func(n int) []core.SlotLoad { return []core.SlotLoad{{Busy: true, Prompt: n}, {}} }, stopped: -1, slot: -1},
+		{name: "the server does not answer", fails: true, stopped: -1, slot: -1},
+		// The slot of a request the person stopped is the conversation's,
+		// whatever the look finds there: at work still, counting what that
+		// request read and wrote, or no answer at all.
+		{name: "the one that does is at work on the request the person stopped", slots: func(n int) []core.SlotLoad { return []core.SlotLoad{{Busy: true, Prompt: n}, {}} }, stopped: 0, slot: 0},
+		{name: "two might, one of them the stopped request's", slots: func(n int) []core.SlotLoad { return []core.SlotLoad{{Prompt: n}, {Prompt: n + 100}} }, stopped: 1, slot: 1},
+		{name: "the stopped request's slot counts what it wrote", slots: func(n int) []core.SlotLoad { return []core.SlotLoad{{Busy: true, Prompt: 2 * n, Written: n}, {}} }, stopped: 0, slot: 0},
+		{name: "the server does not answer for the stopped request", fails: true, stopped: 1, slot: 1},
+		{name: "the stopped request's slot is not the server's", slots: func(n int) []core.SlotLoad { return []core.SlotLoad{{Prompt: n}} }, stopped: 3, slot: 0},
+		{name: "the stopped request's slot is not the provider's", slots: func(n int) []core.SlotLoad { return []core.SlotLoad{{Busy: true, Prompt: n}, {Prompt: n}} }, only: []int{1}, stopped: 0, slot: 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			log := &slideLog{memLog: newMemLog()}
@@ -76,11 +94,19 @@ func TestRequestAfterASlideAsksTheServerToMove(t *testing.T) {
 				o.Model.CacheReuse = true
 				o.Model.Extra = map[string]any{templateArgs: own}
 				o.Day = func() string { return day }
+				o.Model.Slots = c.only
+				if c.stopped >= 0 {
+					o.Stopped = func(Model) int { return c.stopped }
+				}
 				o.Tools = []core.Tool{fileTool(1200)}
 				sm = &slotModel{fakeModel: o.Model.Provider.(*fakeModel)}
 				o.Model.Provider = sm
 			})
-			sm.slots = func() []core.SlotLoad { return c.slots(lastHeld(r.model)) }
+			if c.fails {
+				sm.fail = context.DeadlineExceeded
+			} else {
+				sm.slots = func() []core.SlotLoad { return c.slots(lastHeld(r.model)) }
+			}
 			r.model.honest = true
 			r.model.answer(j.respond)
 
@@ -103,7 +129,9 @@ func TestRequestAfterASlideAsksTheServerToMove(t *testing.T) {
 						t.Errorf("a second slide came before the request after the first")
 					}
 					after = true
-					if !e.Looked || e.Slot != c.slot || (e.Slot < 0) != (e.Why != "") {
+					// (Why says why none, and how the stopped request's
+					// slot was taken unchecked.)
+					if !e.Looked || e.Slot != c.slot || (e.Why != "") != (c.slot < 0 || c.slot == c.stopped) {
 						t.Errorf("the slide's look: looked %v, slot %d (%q); want slot %d", e.Looked, e.Slot, e.Why, c.slot)
 					}
 				case *RequestEvent:

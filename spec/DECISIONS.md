@@ -11783,7 +11783,9 @@ or kept with the reason said (27).
       the server's own count (a quarter, and 500 tokens at least: the slack
       the idle re-read goes by, now core.Near), and the provider's
       `extraBody` slot when it names one. None, or two: neither field, and
-      the request is read as before. Every other request names no slot
+      the request is read as before. (Since item 523 the slot a request
+      the person stopped a moment ago was in, or the session's reading,
+      is taken whatever the look finds.) Every other request names no slot
       for it, so nothing computed in another conversation is moved into
       this one. A slide whose request never went out (a stopped turn) is
       dropped when the next turn starts, and so by a summary.
@@ -14796,3 +14798,79 @@ or kept with the reason said (27).
     names the model; a second round, a question's count down cut before its
     time; a third, the model's name given up for an estimate that still did
     not fit. All are mended, each fault of the line with its test.
+
+523. **A slide right after a stop keeps the stopped request's slot.** Jae,
+    31 December 2026, of his AI box: "why is ssh ai2 stuck for 45+ minutes
+    after a simple prompt", and, told why: "it's working now just fix the
+    race". He had stopped a turn and typed a short prompt, which took the
+    conversation of 239K tokens over the point where room is made. The
+    slide's look at the server (item 481) came two seconds before the
+    server let go of the stopped request, found the conversation's slot at
+    work, and took no slot; and the request that follows a stop (item 428)
+    named none either, since it held fewer messages than the stopped one.
+    So the request asked the server to move nothing, and the server read
+    the conversation again from the cut: 173K tokens, at about 40 a second
+    on that box, more than an hour. The rulings:
+    - *The look takes the slot the session's own work gives way in,*
+      whatever it finds there: the slot of the request the person stopped
+      within two minutes (item 428's note), or of the session's reading of
+      the conversation, which the request stops (item 424). The server may
+      still be at work there, count what was read and written, or not
+      answer the look until the slot is free, since it answers between
+      chunks: a check of the count would turn the slot down after a long
+      thought or a large result. It is the trust item 428 puts in the
+      note, with the move added. The slot must be among the provider's own
+      when its `extraBody` names any, and among the server's when the look
+      answers; else the one slot at rest that holds about the
+      conversation, as before. The request after the slide names it and
+      asks the server to move, and the server holds that request until the
+      slot is free. The note is asked for after the look: it is kept from
+      the session's events, which go their own way, and the look gives it
+      time to come. gnosh.log says when the slot was so taken, and what
+      the look found.
+    - *A cut keeps the stop's note* (a slide, or a pop a feature recorded):
+      the request after it is of the same conversation though it holds
+      fewer messages, so any count will do, as after a rewind (item 521),
+      whether the cut comes before the note or after it. The cut is news
+      to the one request after it alone. On a server that does not move,
+      the request after the slide is so held for the stopped request's
+      slot and read there from the cut, not given another slot and read
+      from its first token.
+    - *The request after the slide is the one request after the stop,*
+      whichever slot it names: the note goes with it.
+    Weighed against: waiting in the session for the slot to come to rest
+    (item 428 took that wait out: a session that asks a server how it is
+    getting on keeps it from seeing that an asker has gone); a check of the
+    count on the stopped request's slot (what that request read and wrote
+    is in it); taking any slot at work that holds about the conversation
+    (another session's conversation of that size would be put out of its
+    slot). Trusting a wrong note costs more with the move than item 428's
+    naming did: the server moves into this conversation whatever runs of
+    tokens it shares with the one in that slot (a file both read), where
+    a cache was all item 428 could lose. A note is wrong only when the
+    place was guessed before the session's looks saw the stopped request
+    and another long conversation shares the server, or another session's
+    request of the same size was taken for it: rare, and item 481's rule
+    carries a milder form of it. Not done: a request after a slide that is
+    itself stopped before the server takes it loses its move, as item 481
+    lets go of a slide whose request never went out; a note of the stop
+    that comes later than the look is missed by it, and the request is
+    then read from the cut in the stopped request's slot; a note that
+    comes after the request after the stop has gone out, the session's
+    events running that far behind, is not let go: for two minutes a
+    request of as many messages is named its slot (as item 428's note
+    always did), and a slide's look takes it; a session whose server has
+    counted no request of its own yet looks for no slot, as before.
+    Tests: the look with the slot of the request the person stopped at
+    work, counting what it wrote, unanswered, outside the server's slots
+    and outside the provider's, and with two slots that might; the note
+    taken after a cut that came before it or after it, by the one request,
+    and spent by a request after a slide; the slot given to the look, the
+    reading's first; and a session that stops a turn and sends a prompt
+    that slides, on a server that moves and on one that does not, with
+    what gnosh.log says of it. Each part's test fails without it. An
+    independent review by another Claude, in two rounds, found the check
+    of the count, a look that times out, a cut that comes before the note,
+    the reading, a log line that called a slot it had not checked the
+    conversation's, and a clear with no test; all are mended, each with
+    its test, and a note that comes after the request is under Not done.

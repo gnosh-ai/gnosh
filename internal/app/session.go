@@ -696,7 +696,10 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 			l.log.cutFrom = append(l.log.cutFrom, c.c.CutFrom)
 		}
 	}
-	l.log.onCut = func() { forgetGone(l.log, l.instr) }
+	l.log.onCut = func() {
+		forgetGone(l.log, l.instr)
+		l.stopCut()
+	}
 	l.log.onPrompt = l.promptGoesOut
 	// The session's slides are plain cuts while its model's server moves
 	// what a slide keeps (cacheReuse, spec/DECISIONS.md item 481).
@@ -743,6 +746,7 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 		Store:         l.toolStore,
 		CallID:        newCallID,
 		Day:           l.sessionDay,
+		Stopped:       l.stoppedSlot,
 	}
 	if l.small != nil {
 		small := l.small.model

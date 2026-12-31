@@ -883,10 +883,12 @@ type slideMove struct {
 const slotLook = 10 * time.Second
 
 // slotOf looks at m's server once and returns the slot that holds the
-// conversation: the one slot at rest whose count is near what the last
-// request and its reply came to by the server's own count, among the
-// slots the provider gives the model, when it gives it any
-// (core.ServerLoad.Holding). With no such slot it returns -1 and why.
+// conversation: the slot the session's own work gives way in
+// (Options.Stopped), whatever the look says; else the one slot at rest
+// whose count is near what the last request and its reply came to by the
+// server's own count (core.ServerLoad.Holding); either among the slots the
+// provider gives the model, when it gives it any. With no such slot it
+// returns -1 and why; with the first, how it was found.
 func (a *Agent) slotOf(ctx context.Context, m Model) (int, string) {
 	lr, ok := m.Provider.(core.LoadReporter)
 	if !ok {
@@ -898,6 +900,23 @@ func (a *Agent) slotOf(ctx context.Context, m Model) (int, string) {
 	lctx, cancel := context.WithTimeout(ctx, slotLook)
 	defer cancel()
 	load, err := lr.Load(lctx, m.Info.ID)
+	// The slot the session's own work gives way in may be at work still,
+	// count what was read and written there, or keep the server from
+	// answering until it is free: it is the conversation's all the same.
+	// (Asked after the look, which gives the stop's note, kept from the
+	// session's events, time to come.)
+	if f := a.opts.Stopped; f != nil {
+		if s := f(m); s >= 0 && (err != nil || s < len(load.Slots)) && (len(m.Slots) == 0 || slices.Contains(m.Slots, s)) {
+			why := "the slot the session's own work gives way in"
+			switch {
+			case err != nil:
+				why += fmt.Sprintf(", though its slots could not be read (%v)", err)
+			case load.Slots[s].Busy:
+				why += ", at work still"
+			}
+			return s, why
+		}
+	}
 	if err != nil {
 		return -1, fmt.Sprintf("its slots could not be read (%v)", err)
 	}

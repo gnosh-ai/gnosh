@@ -644,7 +644,9 @@ type RoomEvent struct {
 	// Looked says the model's server moves what a slide keeps
 	// (Model.CacheReuse), so its slots were looked at before the slide.
 	// Slot is the one found holding the conversation, which the request
-	// after the slide names; -1 when none was sure, and Why says why.
+	// after the slide names; -1 when none was sure, and Why says why. Why
+	// also says how a slot was found that the look did not check: the
+	// slot the session's own work gives way in (Options.Stopped).
 	Looked bool
 	Slot   int
 	Why    string

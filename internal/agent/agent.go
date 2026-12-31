@@ -188,6 +188,19 @@ type Options struct {
 	// sub-agent has none.
 	Day func() string
 
+	// Stopped, when not nil, gives the slot of m's server that the
+	// session's own work gives way in, or -1 (the wiring keeps it): the
+	// request the person stopped a moment ago, or the session's reading of
+	// the conversation, which the next request stops. A server works on for
+	// a moment at a request whose asker has gone, so the look before a
+	// slide on a server that moves what a slide keeps (Model.CacheReuse)
+	// can find the conversation's slot at work, counting what was read and
+	// written there, or get no answer until it is free. The look takes this
+	// slot for the conversation's whatever it finds, and the request after
+	// the slide names it: the server holds that request until the slot is
+	// free. A sub-agent has none.
+	Stopped func(m Model) int
+
 	// OnPanic, when not nil, is told when a tool, a port or the loop
 	// itself panicked, with the stack. The loop carries on either way.
 	OnPanic func(what string, v any, stack []byte)

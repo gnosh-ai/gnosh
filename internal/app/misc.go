@@ -244,7 +244,11 @@ func (g *fileLog) event(ev any) {
 		g.logf("context", "about %d tokens slid out of the view: %s", ev.Freed, ev.Notice)
 		switch {
 		case ev.Looked && ev.Slot >= 0:
-			g.logf("context", "the server's slot %d holds the conversation: the request after the slide names it and asks the server to move what it kept", ev.Slot)
+			how := ""
+			if ev.Why != "" {
+				how = " (" + ev.Why + ")"
+			}
+			g.logf("context", "the server's slot %d holds the conversation%s: the request after the slide names it and asks the server to move what it kept", ev.Slot, how)
 		case ev.Looked:
 			g.logf("context", "no slot of the server is surely the conversation's (%s): the request after the slide asks nothing of it", ev.Why)
 		}

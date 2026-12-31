@@ -2,13 +2,16 @@ package app
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
 	"github.com/gnosh-ai/gnosh/internal/core"
 )
@@ -632,6 +635,240 @@ func TestRequestAfterARewindNamesTheStoppedSlot(t *testing.T) {
 	reqs := w.Model.Requests()
 	has(t, "the changed prompt's request", string(reqs[3].Body), "about a dog")
 	hasNot(t, "the changed prompt's request", string(reqs[3].Body), "about a cat", "a cat sat")
+}
+
+// A slide between the stop and the next request keeps the slot named: the
+// prompt after the stop takes the conversation over the point where room
+// is made, and the request it sends holds fewer messages than the stopped
+// one. Where the server moves what a slide keeps (cacheReuse), the look
+// before the slide finds the server still at work in that slot, on the
+// request the person stopped, and takes it all the same: the request
+// names it and asks the server to move (spec/DECISIONS.md item 523: on
+// Jae's AI box the look came two seconds before the server let go of the
+// stopped turn, and a short prompt waited more than an hour for the
+// conversation to be read again from the cut).
+func TestSlideAfterAStopNamesTheStoppedSlot(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		moves bool // the provider's cacheReuse
+	}{
+		{"a server that reads after the cut", false},
+		{"a server that moves", true},
+	} {
+		moves := c.moves
+		t.Run(c.name, func(t *testing.T) {
+			// (The window is TestNoticeFromTheLogCallbacksDoesNotHang's: the
+			// reads outgrow it, and the session slides.)
+			const window, files = 17500, 14
+			w := apptest.NewWorld(t)
+			w.Model.SetWindow(window)
+			if moves {
+				w.Settings(`{"providers": {"local": {"cacheReuse": true}}}`)
+			}
+			var b strings.Builder
+			for i := 0; b.Len() < 4000; i++ {
+				fmt.Fprintf(&b, "line %04d of the file holds plain words and nothing else at all\n", i)
+			}
+			for i := range files {
+				w.Write(fmt.Sprintf("part%d.txt", i), b.String())
+			}
+			hold := make(chan struct{})
+			t.Cleanup(func() { close(hold) })
+			var mu sync.Mutex
+			var bodies []map[string]any
+			looks, stopped := 0, -1
+			// The conversation is in slot 1, and the server is at work there
+			// from the request the person stops on.
+			var atWork atomic.Bool
+			w.Model.SetSlots(func() []apptest.Slot {
+				mu.Lock()
+				looks++
+				mu.Unlock()
+				return []apptest.Slot{{Prompt: 53}, {Busy: atWork.Load(), Prompt: lastCount(w.Model)}, {}}
+			})
+			came := make(chan struct{}, 1)
+			w.Model.Respond(func(n int, r apptest.Request) *apptest.Reply {
+				if isReading(r) {
+					return &apptest.Reply{Text: "ok"}
+				}
+				mu.Lock()
+				defer mu.Unlock()
+				bodies = append(bodies, r.JSON)
+				switch i := len(bodies); {
+				case i <= files:
+					return &apptest.Reply{Calls: []apptest.Call{{ID: fmt.Sprintf("c%d", i), Name: "Read", Args: fmt.Sprintf(`{"file_path":"part%d.txt"}`, i-1)}}}
+				case i == files+1:
+					return &apptest.Reply{Text: "All read."}
+				case i == files+2:
+					stopped = i - 1
+					atWork.Store(true)
+					return &apptest.Reply{Text: "This answer never ends.", Hold: hold, Arrived: func() { came <- struct{}{} }}
+				}
+				return &apptest.Reply{Text: "Sure."}
+			})
+			s := sitWith(t, w, rereading)
+			s.typeLine("read all the files")
+			s.see("All read.")
+			s.see("-- done in ")
+			// The session learns where its conversation is at its first look
+			// after the turn.
+			mu.Lock()
+			from := looks
+			mu.Unlock()
+			deadline := time.Now().Add(patience)
+			for {
+				mu.Lock()
+				n := looks
+				mu.Unlock()
+				if n >= from+2 {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("the session never looked at its server after the turn")
+				}
+				time.Sleep(5 * time.Millisecond)
+			}
+			time.Sleep(50 * time.Millisecond)
+
+			s.typeLine("tell me a long story")
+			select {
+			case <-came:
+			case <-time.After(patience):
+				t.Fatal("the request the person stops never came")
+			}
+			s.signals <- os.Interrupt
+			s.see("-- stopped in ")
+			// About 2,000 tokens: over the point, whatever the reads left.
+			s.typeLine("now this " + strings.Repeat("a plain word ", 620))
+			s.see("Sure.")
+			s.see("-- done in ")
+			// The next names no slot by the stop: that was the one request
+			// after it. (The fake server stays at work in slot 1, so no look
+			// finds it at rest.)
+			s.typeLine("and another")
+			s.see("Sure.")
+			s.see("-- done in ")
+
+			mu.Lock()
+			defer mu.Unlock()
+			if stopped < 0 || len(bodies) != stopped+3 {
+				t.Fatalf("the server was sent %d requests, and the stopped one was %d; want two after it", len(bodies), stopped)
+			}
+			if got := bodies[stopped+2]["id_slot"]; got != nil {
+				t.Errorf("the request after the one after the stop names slot %v, want none", got)
+			}
+			after := bodies[stopped+1]
+			msgs := func(body map[string]any) int { m, _ := body["messages"].([]any); return len(m) }
+			if msgs(after) >= msgs(bodies[stopped]) {
+				t.Fatalf("the request after the stop holds %d messages, the stopped one %d: the test wants a slide between them", msgs(after), msgs(bodies[stopped]))
+			}
+			if got := after["id_slot"]; got != float64(1) {
+				t.Errorf("the request after the stop and the slide names slot %v, want 1, the stopped one's", got)
+			}
+			if reuse, asks := after["n_cache_reuse"]; asks != moves || moves && reuse != float64(64) {
+				t.Errorf("the request after the stop and the slide asks the server to move: %v (%v), want %v", asks, reuse, moves)
+			}
+			if moves {
+				logText, err := os.ReadFile(filepath.Join(filepath.Dir(w.Sessions()[0]), "gnosh.log"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				has(t, "gnosh.log", string(logText), "the server's slot 1 holds the conversation (the slot the session's own work gives way in, at work still)")
+			}
+		})
+	}
+}
+
+// The note of a stopped request names its slot to the one request after
+// the stop that carries the conversation: one that holds as many messages
+// or more, or one that comes after a cut, whether the cut came before the
+// note or after it (the note is kept from the session's events, which go
+// their own way). A cut is news to the one request after it alone
+// (spec/DECISIONS.md item 523).
+func TestStopNoteTake(t *testing.T) {
+	now := time.Date(2026, 12, 31, 12, 18, 49, 0, time.UTC)
+	for _, c := range []struct {
+		name   string
+		steps  string // in order: n for the note of the stop, c for a cut, s for a request after a slide that names its slot and asks the server to move
+		msgs   int    // what the request after them holds; the stopped one held 10
+		server string
+		later  time.Duration // how long after the stop the request comes
+		want   int
+		spent  bool // the note is let go
+	}{
+		{"as many messages", "n", 12, "box m", 0, 1, true},
+		{"fewer messages", "n", 8, "box m", 0, -1, false},
+		{"fewer messages after a cut", "nc", 8, "box m", 0, 1, true},
+		{"fewer messages after a cut that came before the note", "cn", 8, "box m", 0, 1, true},
+		{"another server", "nc", 12, "other m", 0, -1, false},
+		{"after the window", "n", 12, "box m", stoppedFor + time.Second, -1, true},
+		{"no note", "c", 8, "box m", 0, -1, true},
+		{"a request after a slide went out", "ncs", 12, "box m", 0, -1, true},
+		{"a note that came after the request after the slide", "csn", 8, "box m", 0, -1, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			n := stopNote{slot: -1}
+			for _, step := range c.steps {
+				switch step {
+				case 'n':
+					n.at, n.slot, n.in, n.held = now, 1, "box m", 10
+				case 'c':
+					n.cut = true
+				case 's':
+					n.spend()
+				}
+			}
+			if got := n.take(c.server, c.msgs, now.Add(c.later)); got != c.want {
+				t.Errorf("the request after names slot %d, want %d", got, c.want)
+			}
+			if spent := n.slot < 0; spent != c.spent {
+				t.Errorf("the note is let go: %v, want %v", spent, c.spent)
+			}
+			if n.cut {
+				t.Errorf("the cut is news to the request after the next one too")
+			}
+		})
+	}
+}
+
+// The look before a slide is given the slot the request after the slide
+// would be named: the session's reading of the conversation, which that
+// request stops, or else the request the person stopped within
+// stoppedFor, on the model's own server. It lets go of nothing.
+func TestStoppedSlot(t *testing.T) {
+	now := time.Date(2026, 12, 31, 12, 18, 49, 0, time.UTC)
+	m := agent.Model{Server: "box", Info: core.ModelInfo{ID: "m"}}
+	for _, c := range []struct {
+		name    string
+		reading string // the server the reading in slot 2 is to, if one runs
+		stop    string // the server the request stopped in slot 1 was on, if one was
+		ago     time.Duration
+		want    int
+	}{
+		{"nothing gives way", "", "", 0, -1},
+		{"a reading", "box m", "", 0, 2},
+		{"a reading, and a stopped request", "box m", "box m", 0, 2},
+		{"a stopped request", "", "box m", 5 * time.Second, 1},
+		{"a stopped request, long ago", "", "box m", stoppedFor + time.Second, -1},
+		{"another server's", "other m", "other m", 0, -1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			l := &live{p: &program{now: func() time.Time { return now }}}
+			l.stopped.slot = -1
+			if c.stop != "" {
+				l.stopped.at, l.stopped.slot, l.stopped.in, l.stopped.held = now.Add(-c.ago), 1, c.stop, 10
+			}
+			if c.reading != "" {
+				l.reread.running, l.reread.at, l.reread.place.server = true, 2, c.reading
+			}
+			if got := l.stoppedSlot(m); got != c.want {
+				t.Errorf("the look is given slot %d, want %d", got, c.want)
+			}
+			if c.stop != "" && l.stopped.slot != 1 {
+				t.Errorf("the note was let go")
+			}
+		})
+	}
 }
 
 // A slot's count that the session did not take for the conversation's is
