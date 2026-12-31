@@ -92,7 +92,7 @@ func (s *session) gnoResult(text string, input json.RawMessage, below bool) (sum
 	// A read whose answer was cut at the tool's limit has lost its status
 	// line with its end.
 	read := onlyReads(code) && (readOfMem.MatchString(status) || status == "" && len(lines) > 0 && cutShort.MatchString(lines[len(lines)-1]))
-	// What mem says of a change never stands on the call's line.
+	// What mem says of any call but a read never stands on the call's line.
 	receipt := !read && onMem.MatchString(status)
 	// A search that could not look by meaning says so on its line too: what
 	// it found, or did not, is by the words alone.
@@ -100,20 +100,18 @@ func (s *session) gnoResult(text string, input json.RawMessage, below bool) (sum
 	if read && slices.ContainsFunc(lines, func(l string) bool { return strings.Contains(l, wordsOnly) }) {
 		caveat = " (" + wordsOnly + ")"
 	}
+	short := !receipt && len(lines) == 1 && s.m.Width(lines[0]) <= 60
 	switch {
 	case len(lines) == 0:
 		return "", nil
 	case read && len(lines) == 1 && nothingFound.MatchString(lines[0]):
 		summary = "nothing found" + caveat
-	case !receipt && len(lines) == 1 && s.m.Width(lines[0]) <= 60:
-		if below {
-			// (As its longer answers are drawn.)
-			return "", s.clipResult(lines, s.limit(receiptLines))
-		}
+	case short && !below:
 		summary = lines[0]
-	case read:
+	case read && !short:
 		summary = count(len(lines), "line", "lines") + caveat + s.detailTip()
 	default:
+		// (A few words under code are drawn as longer answers are.)
 		return "", s.clipResult(lines, s.limit(receiptLines))
 	}
 	if below {

@@ -45,6 +45,12 @@ func TestLoadText(t *testing.T) {
 		// No slot idle: this request may be waiting, and the reading slot
 		// someone else's.
 		{[]core.SlotLoad{slot(true, 6100, 4052)}, "the server is busy with another request; yours waits"},
+		// A short prompt and a long reply: the slot is told by the prompt it
+		// read, not by its count with the reply in.
+		{[]core.SlotLoad{writing(12000, 5000), idle}, "writing its reply: 5k tokens so far, none received yet"},
+		{[]core.SlotLoad{writing(12000, 1), idle}, "writing its reply: 1 token so far, none received yet"},
+		// A server that counts the prompt whole, the reply left out.
+		{[]core.SlotLoad{{Busy: true, Prompt: 12000, Read: 12000, Written: 300}, idle}, "writing its reply: 300 tokens so far, none received yet"},
 	} {
 		if got := oneLook(c.slots, 12000); got != c.want {
 			t.Errorf("one look at %+v = %q, want %q", c.slots, got, c.want)
@@ -64,15 +70,6 @@ func TestLoadText(t *testing.T) {
 	writes := []core.SlotLoad{writing(143900, 1000), idle, idle, idle, writing(61000, 600), idle}
 	if got, want := oneLook(writes, 144000), "writing its reply: 1k tokens so far, none received yet, beside 1 other request"; got != want {
 		t.Errorf("one look at %+v = %q, want %q", writes, got, want)
-	}
-	// A short prompt and a long reply: the slot is told by the prompt it
-	// read, not by its count with the reply in.
-	long := []core.SlotLoad{writing(12000, 5000), idle}
-	if got, want := oneLook(long, 12000), "writing its reply: 5k tokens so far, none received yet"; got != want {
-		t.Errorf("one look at %+v = %q, want %q", long, got, want)
-	}
-	if got, want := oneLook([]core.SlotLoad{writing(12000, 1), idle}, 12000), "writing its reply: 1 token so far, none received yet"; got != want {
-		t.Errorf("one token written: %q, want %q", got, want)
 	}
 	// A server that reads a prompt chunk by chunk shows a slot that has
 	// read all it counts for the moment between two chunks. A watcher that

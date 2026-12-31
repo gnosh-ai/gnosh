@@ -15,10 +15,11 @@ import (
 // While the session waits for its model to start a reply, gnosh asks a
 // model server that can say (core.LoadReporter: llama.cpp's /slots) what
 // it is doing, every few seconds, and the person is shown it: the prompt
-// being read, so many tokens of so many, or the other requests the server
-// is busy with. A model server of one's own is often shared, and a long
-// wait is then the server's, not the model's (box 1, 16 November: turns
-// stopped after 11 to 13 minutes of waiting, with nothing said of why).
+// being read, so many tokens of so many, the reply being written, none of
+// which has come, or the other requests the server is busy with. A model
+// server of one's own is often shared, and a long wait is then the
+// server's, not the model's (box 1, 16 November: turns stopped after 11 to
+// 13 minutes of waiting, with nothing said of why).
 
 // ModeEvent tells the front end the permission mode changed from the
 // session's side (a plan approved, EnterPlanMode, a "switch to
@@ -230,8 +231,9 @@ func loadTextSeen(load core.ServerLoad, estimate int, seen *loadSeen) string {
 		// "why is this one hung on 'reading the prompt: 143.9k of 144.9k
 		// token' for minutes?"). What gnosh knows is that none has come,
 		// not why.
-		written := kTokens(load.Slots[mine].Written) + " tokens"
-		if load.Slots[mine].Written == 1 {
+		n := load.Slots[mine].Written
+		written := kTokens(n) + " tokens"
+		if n == 1 {
 			written = "1 token"
 		}
 		return "writing its reply: " + written + " so far, none received yet" + beside

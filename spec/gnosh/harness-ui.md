@@ -186,9 +186,10 @@ on the screen while the session works on, and Esc goes back to the chat
   which shows as a count, as a Read's does. The transcript view has all of it
   (DECISIONS 502).
 - What came back from a Gno call, where it stands under the call's code, is
-  led by `⎿`, as a result is in the transcript view; what mem says of a
-  change always stands there, however short, while a read's count and a
-  program's few words stay on the call's line (DECISIONS 518).
+  led by `⎿`, as a result is in the transcript view. What mem says of any
+  call but a read always stands there, however short; a read's few words
+  or count, and a program's few words on another machine, stand on the
+  call's line where its code is one line (DECISIONS 518).
 
 ### UI-24 Warnings (P0)
 

@@ -14551,7 +14551,10 @@ or kept with the reason said (27).
     read's count under code of several lines; a program's lines, and its few
     words under code of several lines. An independent review found the
     count, the refusal, two comments and a doc that still said otherwise;
-    all are mended.
+    all are mended. A second, after the code was made simpler, found no
+    fault in it, but tests blind to a row's indentation and to where the
+    mark goes with detail on, and three docs narrower than the code; all are
+    mended.
 
 519. **While a model server writes a reply that has not come, the waiting
     line says so.** Jae, 29 December 2026, of a session on the Mac Studio
@@ -14579,7 +14582,9 @@ or kept with the reason said (27).
     screen and a short prompt with a long reply, which the line got wrong
     before, one token written, and the slots' load read from a server's
     /slots. An independent review found no slot taken wrongly, on servers
-    that do not say what they wrote or that count the prompt whole.
+    that do not say what they wrote or that count the prompt whole. A second
+    found no test of a server that counts the prompt whole; there is one
+    now.
 
 520. **A task list that leaves tasks out says so, and Ctrl+T unfolds
     it.** Jae, 30 December 2026: "there's no way for me to see the whole

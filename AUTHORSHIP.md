@@ -2466,6 +2466,16 @@ tests; the mending of what an independent review by another Claude found.
 Claude's first answer to the first question, that the server had stalled,
 was wrong; his look at the server showed it writing.
 
+On 31 December 2026, after the release:
+
+> did you review/simplify/dry? one liner
+
+Claude's own: the answer, that one review had run and no pass to simplify
+or to see the reviews converge; the pass (a failed call's result drawn by
+one call, a Gno result under its code by one return, the waiting line's
+tests in their table); the mending of what a second independent review by
+another Claude found; keeping the waiting line's words, which it questioned.
+
 On 30 December 2026, in a Claude Code session on the MacBook:
 
 > there's no way for me to see the whole TODO list in gnosh, like expand it, when there's more than 7 things. 7 limit is fine but i should be able to expand it. claude has ctrl-o or something, should that be used, or should that be reserved for claude-like things?

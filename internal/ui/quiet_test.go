@@ -67,13 +67,20 @@ func TestGnoReadFolds(t *testing.T) {
 	g.show("reads of mem")
 }
 
-// With detail on a read is shown whole, its status line too.
+// With detail on a read is shown whole, its status line too, and the
+// result mark leads the first line of a result that has words (item 518).
 func TestGnoReadWholeWithDetail(t *testing.T) {
 	g := newRig(t, 127, 60, text.NoColor)
 	g.keys(`"what do we know" <Enter>`).start()
 	g.s.detail = true
 	g.gno("c1", `mem.Find("publish page verify live")`, found(3))
 	g.committedHas(`mem.Find("publish page verify live")`, "publish-and-verify-a", "publish-and-verify-c", "Synced the local copy", "ok · mem · ran 47ms · nothing to keep")
+	args := map[string]any{"code": "println()\nprintln(42)"}
+	g.ev(toolCall("c2", "gnovm_run"), replyEnd(core.StopToolUse), toolStart("c2", "gnovm_run", args),
+		toolEnd("c2", "gnovm_run", args, core.ToolResult{Content: []core.Block{core.Text("\n42\nok · VM scratch-1a2b3c4d · 5.69k of 1G gas (≈6µs at 1 ns/gas; ran 12µs) · memory 0.0 MB of 16.0 MB · nothing to keep\n")}}, 0))
+	if !strings.Contains(g.scroll(), "\n  ⎿ 42\n    ok · VM scratch-1a2b3c4d") {
+		t.Errorf("the mark does not lead the first line with words, four cells in:\n%s", g.dump())
+	}
 }
 
 // What mem says of a change is shown, without the line that says how long
@@ -114,6 +121,9 @@ func TestGnoPopsReadAlike(t *testing.T) {
 	g.gno("c1", `print(mem.Pop("`+result+`"))`,
 		"done `documents-draft-publish`, its result cut to 1000 bytes; next: pop `patent-portfolio-review` with the evidence that it holds\nok · mem · ran 22ms · kept as entry 40\n")
 	g.once("  \"))\n  ⎿ done `documents-draft-publish`, its result cut to 1000 bytes; next: pop `patent-portfolio-\n    review` with the evidence that it holds")
+	if !strings.Contains(g.scroll(), "\n    review` with the evidence that it holds") {
+		t.Errorf("the receipt's second row does not stand four cells in:\n%s", g.dump())
+	}
 	g.gno("c2", `print(mem.Pop("`+result+`"))`,
 		"done `patent-portfolio-review`\nThat closes `patent-portfolio-review`, the whole plan: its work is done and stays done, though it is out of your context now. Tell the user what came of it.\nok · mem · ran 9ms · kept as entry 41\n")
 	g.once("  \"))\n  ⎿ done `patent-portfolio-review`")
@@ -149,6 +159,10 @@ func TestGnoOtherMachines(t *testing.T) {
 	g.ev(toolCall("c2", "gnovm_run"), replyEnd(core.StopToolUse), toolStart("c2", "gnovm_run", args),
 		toolEnd("c2", "gnovm_run", args, core.ToolResult{Content: []core.Block{core.Text("0\n1\n2\n" + status)}}, 0))
 	g.once("▸ for i := 0; i < 3; i++ {\n      println(i)\n  }\n  ⎿ 0\n    1\n    2")
+	// (once flattens the spaces: the rows are looked for as they stand.)
+	if !strings.Contains(g.scroll(), "\n  }\n  ⎿ 0\n    1\n    2") {
+		t.Errorf("a program's lines do not stand four cells in under the code's two:\n%s", g.dump())
+	}
 	args = map[string]any{"name": "calc", "code": "println(total)"}
 	g.ev(toolCall("c3", "gnovm_run"), replyEnd(core.StopToolUse), toolStart("c3", "gnovm_run", args),
 		toolEnd("c3", "gnovm_run", args, core.ToolResult{Content: []core.Block{core.Text("1200\nok · VM calc · 1k of 1G gas (≈1µs at 1 ns/gas; ran 9µs) · memory 0.1 MB of 16.0 MB · kept as entry 4\n")}}, 0))
