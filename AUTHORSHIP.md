@@ -2466,6 +2466,21 @@ tests; the mending of what an independent review by another Claude found.
 Claude's first answer to the first question, that the server had stalled,
 was wrong; his look at the server showed it writing.
 
+On 30 December 2026, in a Claude Code session on the MacBook:
+
+> there's no way for me to see the whole TODO list in gnosh, like expand it, when there's more than 7 things. 7 limit is fine but i should be able to expand it. claude has ctrl-o or something, should that be used, or should that be reserved for claude-like things?
+
+Set: a task list that leaves tasks out says on the row that counts them
+that Ctrl+T shows all, or more, and Ctrl+T unfolds it before it puts it out
+of sight (`spec/DECISIONS.md` item 520). His: the ask, the seven rows kept
+as they are, and the question of Ctrl+O. Claude's own: Ctrl+T over Ctrl+O,
+from Claude Code's expanded task list; the order of the presses; that the
+list unfolded lists the turns of a loop, and gives the rows left to the done
+tasks nearest the one in hand, the turns last; that the queue keeps its
+rows; that an empty list or another session folds it; the words of the row;
+the tests; the try in tmux; the mending of what an independent review by
+another Claude found.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

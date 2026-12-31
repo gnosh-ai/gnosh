@@ -163,10 +163,15 @@ func (s *session) compose() (lines []string, row, col, joined int) {
 	}
 	room -= len(mid)
 
-	// The task list and the queue, as far as there is room.
+	// The task list and the queue, as far as there is room. The list
+	// unfolded (Ctrl+T) takes all the rows the queue leaves, and never
+	// fewer than its own.
 	var tasks, notes []string
+	s.unfold = false
 	if room > 0 {
-		tasks = s.taskLines(w, min(room, maxTaskRows))
+		fold := min(room, maxTaskRows)
+		open := max(room-len(s.queueLines(w, min(room, maxQueueRows))), fold)
+		tasks, s.unfold = s.taskLines(w, fold, open)
 		room -= len(tasks)
 	}
 	if room > 0 {
@@ -475,58 +480,36 @@ func (s *session) queueLines(width, most int) []string {
 	return rows
 }
 
+// setTasks takes in the session's task list as it stands. A list unfolded
+// stays so until it is done with: an empty one folds it, so that the next
+// list, of another job, comes in its own rows.
+func (s *session) setTasks(tasks []app.Task) {
+	s.tasks = tasks
+	s.allTasks = s.allTasks && len(tasks) > 0
+}
+
 // taskLines draws the session's task list above the prompt box: a box for
 // each task, ticked when it is done and pointed at when it is in hand,
 // which reads the way it does while it is being done. A task under another
 // stands two columns to the right of it (app.Task.Depth), so the tasks the
 // session is in read down the list as a stack: each one under the one it
-// was entered from, and the innermost the one being worked.
-//
-// What is done gives its rows up first. A list that fits its rows is
-// listed whole, but for the done tasks that read as another task of it
-// does (doneAgain): the turns of something done over and over. A list
-// longer than its rows lists only what is not done, and from the task in
-// hand on when that is longer than the rows too, with the tasks the one in
-// hand stands under kept above it: without them it would stand under
-// nothing. One row counts what is not listed.
-func (s *session) taskLines(width, most int) []string {
+// was entered from, and the innermost the one being worked. The tasks on
+// its fold rows are listedTasks's, or on its open rows when Ctrl+T has
+// unfolded it. One row counts what is not listed. Folded, that row names
+// the key that unfolds the list when the open rows list more, and says
+// whether they list all of it; unfold says they do.
+func (s *session) taskLines(width, fold, open int) (rows []string, unfold bool) {
 	n := len(s.tasks)
-	if s.hideTasks || most < 1 || n == 0 {
-		return nil
+	if s.hideTasks || fold < 1 || n == 0 {
+		return nil, false
 	}
-	listed := make([]int, 0, n)
-	if n > most {
-		for i, t := range s.tasks {
-			if t.Status != app.TaskCompleted {
-				listed = append(listed, i)
-			}
-		}
-		if keep := most - 1; len(listed) > keep {
-			// The task in hand is one of them: it is not done. Nor are
-			// the tasks it stands under, the nearest of which are kept.
-			hand := s.taskInHand()
-			above := s.tasksAbove(hand)
-			above = slices.DeleteFunc(above, func(i int) bool { return s.tasks[i].Status == app.TaskCompleted })
-			if room := max(keep-1, 0); len(above) > room {
-				above = above[len(above)-room:]
-			}
-			rest := slices.DeleteFunc(slices.Clone(listed), func(i int) bool { return slices.Contains(above, i) })
-			room := keep - len(above)
-			at, _ := slices.BinarySearch(rest, hand)
-			from := max(min(at, len(rest)-room), 0)
-			listed = append(above, rest[from:min(from+room, len(rest))]...)
-			slices.Sort(listed)
-		}
-	} else {
-		again := s.doneAgain()
-		for i := range s.tasks {
-			if !again[i] {
-				listed = append(listed, i)
-			}
-		}
+	most := fold
+	if s.allTasks {
+		most = open
 	}
+	listed := s.listedTasks(most, s.allTasks)
 	th := &s.th
-	rows := make([]string, 0, most)
+	rows = make([]string, 0, most)
 	for _, i := range listed {
 		t, row := s.tasks[i], ""
 		switch t.Status {
@@ -555,16 +538,95 @@ func (s *session) taskLines(width, most int) []string {
 				words = "and " + words
 			}
 		}
+		if !s.allTasks {
+			opened := len(s.listedTasks(open, true))
+			unfold = opened > len(listed)
+			if k := s.keyHint("app:toggleTodos", "Ctrl+T"); unfold && k != "" {
+				what := "more"
+				if opened == n {
+					what = "all"
+				}
+				words += th.Sep + k + " shows " + what
+			}
+		}
 		rows = append(rows, fit(s.m, th.Quiet.Render("  "+words), width))
 	}
-	return rows
+	return rows, unfold
+}
+
+// listedTasks is the places of the tasks a list of most rows lists, in
+// order; all says it is unfolded (Ctrl+T).
+//
+// What is done gives its rows up first. A list that fits its rows is
+// listed whole, but for the done tasks that read as another task of it
+// does (doneAgain): the turns of something done over and over, which the
+// list unfolded lists too. A list longer than its rows lists only what is
+// not done, and from the task in hand on when that is longer than the
+// rows too, with the tasks the one in hand stands under kept above it:
+// without them it would stand under nothing. Unfolded, it gives the rows
+// that what is not done leaves to the done tasks nearest the one in hand,
+// the turns of a loop last. One row is kept to count what is not listed.
+func (s *session) listedTasks(most int, all bool) []int {
+	n := len(s.tasks)
+	listed := make([]int, 0, n)
+	if n <= most {
+		again := s.doneAgain()
+		for i := range s.tasks {
+			if all || !again[i] {
+				listed = append(listed, i)
+			}
+		}
+		return listed
+	}
+	for i, t := range s.tasks {
+		if t.Status != app.TaskCompleted {
+			listed = append(listed, i)
+		}
+	}
+	keep, hand := most-1, s.taskInHand()
+	switch {
+	case len(listed) > keep:
+		// The task in hand is one of them: it is not done. Nor are
+		// the tasks it stands under, the nearest of which are kept.
+		above := s.tasksAbove(hand)
+		above = slices.DeleteFunc(above, func(i int) bool { return s.tasks[i].Status == app.TaskCompleted })
+		if room := max(keep-1, 0); len(above) > room {
+			above = above[len(above)-room:]
+		}
+		rest := slices.DeleteFunc(slices.Clone(listed), func(i int) bool { return slices.Contains(above, i) })
+		room := keep - len(above)
+		at, _ := slices.BinarySearch(rest, hand)
+		from := max(min(at, len(rest)-room), 0)
+		listed = append(above, rest[from:min(from+room, len(rest))]...)
+		slices.Sort(listed)
+	case all:
+		// The nearest first, and of two as near the one before it: what
+		// was just done. The turns of a loop come after every other.
+		done := make([]int, 0, n-len(listed))
+		for i, t := range s.tasks {
+			if t.Status == app.TaskCompleted {
+				done = append(done, i)
+			}
+		}
+		again := s.doneAgain()
+		far := func(i int) int {
+			if again[i] {
+				return n + max(i-hand, hand-i)
+			}
+			return max(i-hand, hand-i)
+		}
+		slices.SortStableFunc(done, func(a, b int) int { return far(a) - far(b) })
+		listed = append(listed, done[:keep-len(listed)]...)
+		slices.Sort(listed)
+	}
+	return listed
 }
 
 // doneAgain marks the done tasks that read as another task of the list
 // does, their numbers aside: "tick 231: the monitors" beside "tick 232:
-// the monitors", the turns of a loop. None of them is listed: the turn in
-// hand, when there is one, says what each of them did, and the row that
-// counts says how many there were.
+// the monitors", the turns of a loop. None of them is listed until the
+// list is unfolded: the turn in hand, when there is one, says what each of
+// them did, and the row that counts says how many there were.
 func (s *session) doneAgain() []bool {
 	words := make([]string, len(s.tasks))
 	times := make(map[string]int, len(s.tasks))

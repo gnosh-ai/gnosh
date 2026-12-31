@@ -35,12 +35,16 @@ var askLineRe = regexp.MustCompile("(?m)^`[^`\n]+`(?:, typed [^\n]*)?:$")
 // answered too, so that they take no reply of the script's: nothing is
 // beside the work, and a message goes on with what came before it. So is
 // the request for the label of a message a turn left open (item 493), as
-// one the person stopped does.
+// one the person stopped does; and so are a todo's namer, with nothing a
+// name can be made of, so that mem names the todo from its words, and the
+// review of a todo's close, which holds, as memjoin's tests answer them.
 func asksAnswered(w *apptest.World) {
 	system := prompt.Builtin().AskCheck(prompt.AskCheckInput{}).System
 	aside := prompt.Builtin().AsideCheck(prompt.AsideInput{}).System
 	next := prompt.Builtin().AsideNext(prompt.AsideInput{}).System
 	label := prompt.Builtin().AskLabel(prompt.AskLabelInput{Words: "words"}).System
+	namer := prompt.Builtin().Namer([]string{"x"}).System
+	review := prompt.Builtin().CloseReview(prompt.CloseReviewInput{}).System
 	w.Model.Respond(func(_ int, r apptest.Request) *apptest.Reply {
 		msgs := r.Messages()
 		if len(msgs) < 2 {
@@ -54,6 +58,10 @@ func asksAnswered(w *apptest.World) {
 			return &apptest.Reply{Text: `{"goes_on": true}`}
 		case label:
 			return &apptest.Reply{Text: "Do what was asked"}
+		case namer:
+			return &apptest.Reply{Text: "!!!"}
+		case review:
+			return &apptest.Reply{Text: `{"ok": true, "reason": "what happened in the todo shows it"}`}
 		default:
 			return nil
 		}

@@ -195,7 +195,7 @@ and Ctrl+R reaches the folder's other sessions after them
 | **Ctrl+B** | Move the running foreground work — a shell command or a sub-agent — to the background. (Under tmux, press twice.) |
 | **Ctrl+R** | History search (2.4). |
 | **Ctrl+L** | Redraw the screen. |
-| **Ctrl+T** | Show or hide the model's task checklist. (gnosh: show or hide the current `mem` plan.) |
+| **Ctrl+T** | Show or hide the model's task checklist. (gnosh: show or hide the current `mem` plan; one that leaves tasks out is unfolded first: `spec/DECISIONS.md` 520.) |
 | **Ctrl+Z** | Suspend to the shell; `fg` resumes. |
 | Ctrl+X Ctrl+K | Stop all running background sub-agents; press twice within 3 seconds. |
 | Alt+P | Switch model without clearing the input. (P2) |

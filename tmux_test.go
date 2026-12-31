@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -511,6 +512,52 @@ func TestBinaryInTmuxQueueAndSessions(t *testing.T) {
 	requests = ownRequests(w)
 	if last := string(requests[len(requests)-1].Body); !strings.Contains(last, "The first session's answer.") || strings.Contains(last, "The queued prompt is answered.") {
 		t.Errorf("after /resume the model was sent:\n%s", last)
+	}
+	p.send("", "C-d", "C-d")
+	p.see("gnosh ended with 0")
+	w.Model.Done()
+}
+
+// A plan longer than the task list's eight rows, in a real terminal, made
+// by the model through mem (item 520): the row that counts what the eight
+// rows leave out names Ctrl+T, which unfolds the list; the next press puts
+// it out of sight, and the next folds it again.
+func TestBinaryInTmuxTaskList(t *testing.T) {
+	steps := `"read the release notes", "bump the version", "update the changelog", "build the linux binaries", ` +
+		`"build the darwin binaries", "sign the binaries", "write the checksums", "draft the announcement", ` +
+		`"run the clean-copy CI", "tag the release", "push the tag", "watch the release build", "check the downloads", ` +
+		`"update the website", "post the notes", "answer the first questions", "update the docs", "close the milestone", ` +
+		`"archive the branch", "write it up"`
+	args, err := json.Marshal(map[string]string{"name": "mem", "code": `mem.Todo("ship the release", ` + steps + `).Push()
+for i := 0; i < 8; i++ { mem.Frame().NextTodo().Done("checked and done") }
+mem.Next()`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := apptest.NewWorld(t,
+		apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "gnovm_run", Args: string(args)}}},
+		apptest.Reply{Text: "Working through the plan."},
+	)
+	asksAnswered(w)
+	p := openPane(t, w)
+	p.see("GNOSH", "idle")
+	p.send("ship the release", "Enter")
+	p.see("Working through the plan.", "[>] run the clean-copy CI", "and 14 more tasks (8 of 21 done) · Ctrl+T shows all")
+	gone := func(what string) {
+		t.Helper()
+		p.until(fmt.Sprintf("tmux no longer shows %q", what), func() bool { return !strings.Contains(p.screen(), what) })
+	}
+	p.send("", "C-t")
+	p.see("[x] read the release notes", "[x] draft the announcement", "[ ] write it up")
+	gone("Ctrl+T shows all")
+	p.send("", "C-t")
+	p.see("The task list is out of sight", "tasks 8/21: run the clean-copy CI")
+	gone("[ ] write it up")
+	gone("[>] run the clean-copy CI")
+	p.send("", "C-t")
+	p.see("[>] run the clean-copy CI", "Ctrl+T shows all")
+	if strings.Contains(p.screen(), "[x] read the release notes") {
+		t.Errorf("folded again, the list still shows a done step:\n%s", p.screen())
 	}
 	p.send("", "C-d", "C-d")
 	p.see("gnosh ended with 0")

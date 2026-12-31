@@ -14580,3 +14580,56 @@ or kept with the reason said (27).
     before, one token written, and the slots' load read from a server's
     /slots. An independent review found no slot taken wrongly, on servers
     that do not say what they wrote or that count the prompt whole.
+
+520. **A task list that leaves tasks out says so, and Ctrl+T unfolds
+    it.** Jae, 30 December 2026: "there's no way for me to see the whole
+    TODO list in gnosh, like expand it, when there's more than 7 things. 7
+    limit is fine but i should be able to expand it. claude has ctrl-o or
+    something, should that be used, or should that be reserved for
+    claude-like things?" The list above the prompt box has eight rows,
+    seven tasks and the row that counts the rest, and its one key, Ctrl+T,
+    hid it or showed it. /status writes every task, among everything else,
+    and nothing on the screen said so. The rulings:
+    - *Ctrl+T, not Ctrl+O.* Ctrl+O stays Claude Code's transcript view.
+      Claude Code's own key for its task list is Ctrl+T, which shows that
+      list expanded or collapsed (its changelog for 2.1.235: "the expanded
+      task list (`ctrl+t`)"), and the tasks it shows follow the terminal's
+      height (2.1.20).
+    - *The first press unfolds the list when unfolded it lists more,* onto
+      all the rows the queue leaves in the live region, never fewer than
+      its own; the next puts it out of sight, and the next shows it in its
+      eight rows again. A list its rows hold whole, or a screen too short
+      to show more of it, has it go out of sight at the first press, as
+      before. The list as last drawn says which (the session's unfold), so
+      that the key does what the screen offered.
+    - *Unfolded, every task is listed,* the done turns of a loop too (item
+      404 keeps them out of the eight rows). On fewer rows than it has
+      tasks, what is not done comes first, as in the eight rows, and the
+      rows left go to the done tasks nearest the one in hand, of two as
+      near the one before it, what was just done; the turns of a loop come
+      after every other. A row counts the rest.
+    - *An unfolded list stays so until it is done with:* an empty list, or
+      another session behind the controls, folds it again, so that the next
+      job's list does not come in taking the screen.
+    - *The row that counts what is left out names the key:* "and 13 more
+      tasks (8 of 20 done) · Ctrl+T shows all", or "shows more" when the
+      rows unfolded cannot hold it all; the person's own key when their
+      keybindings give the list another, and none when they take Ctrl+T
+      away and bind nothing in its place.
+    Weighed against: Ctrl+O, which he asked about (the transcript view is
+    Claude Code's, and opens on the whole screen, not on the list); two
+    states, eight rows and all (a list could then not be hidden without a
+    key of its own); a command that writes the list into the scrollback,
+    Claude Code's /todos of 1.0.94 (gnosh's /status writes it already); a
+    list that scrolls (none has needed one). Tests: twenty steps unfolded,
+    changed while unfolded, hidden and shown again; a list its rows hold
+    whole, and a screen too short to show more; the turns of a loop
+    unfolded; forty turns unfolded on 24 rows beside a queued prompt, after
+    other done steps; an emptied list folded; the person's own key, and
+    Ctrl+T taken away; and the real program in tmux through the three
+    presses, on a plan of twenty todos the model makes through mem, eight
+    of them closed. Tried by hand in tmux too, unfolded in a window of 24
+    rows. An independent review found the row offering more than the key
+    gave on a short screen, and "shows all" said where not all could be
+    shown, an unfolded list that outlived its job, and the turns of a loop
+    taking rows before other done steps: all mended.

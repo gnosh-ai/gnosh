@@ -468,7 +468,7 @@ func (s *session) openKeybindings(line string) bool {
 // keys (help).
 var keyActionWords = map[string]string{
 	"app:redraw":               "draw the bottom of the screen again",
-	"app:toggleTodos":          "hide or show the task list",
+	"app:toggleTodos":          "hide or show the task list; one that leaves tasks out unfolds first",
 	"app:toggleTranscript":     "the whole transcript: every thought, call and result",
 	"app:toggleAnswers":        "the answer to your last prompt, and nothing else in the way",
 	"app:find":                 "find words anywhere in the conversation",

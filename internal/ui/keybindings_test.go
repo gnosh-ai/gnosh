@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/term"
 	"github.com/gnosh-ai/gnosh/internal/text"
 )
@@ -374,4 +376,31 @@ func TestStopHintFollowsTheKeybindings(t *testing.T) {
 	if got := g.s.keyHint("chat:cycleMode", "Shift+Tab"); got != "Shift+Tab" {
 		t.Errorf("the mode key is named %q, want Shift+Tab", got)
 	}
+}
+
+// The row that counts what a task list leaves out names the key the
+// person bound to the task list, which unfolds it; with Ctrl+T taken away
+// and none bound in its place, it names none.
+func TestTaskListHintFollowsTheKeybindings(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "keybindings.json")
+	write := func(text string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(`{"bindings": [{"context": "Chat", "bindings": {"ctrl+t": null}}]}`)
+	g := newRig(t, 100, 30, text.NoColor, func(c *controls) { c.info.Keybindings = path })
+	steps := make([]app.Task, 12)
+	for i := range steps {
+		steps[i] = app.Task{Content: fmt.Sprintf("Step %d", i+1), Status: app.TaskPending}
+	}
+	g.ev(&app.TasksEvent{Tasks: steps})
+	g.liveHas("and 5 more tasks (0 of 12 done)").liveLacks("shows all", "Step 12")
+	g.keys(`<Ctrl+T>`).liveHas("[ ] Step 1", "and 5 more tasks").liveLacks("Step 12")
+	write(`{"bindings": [{"context": "Chat", "bindings": {"ctrl+t": null, "alt+y": "app:toggleTodos"}}]}`)
+	g.wait(2 * time.Second)
+	g.ev(&app.TasksEvent{Tasks: steps})
+	g.liveHas("and 5 more tasks (0 of 12 done) · Alt+Y shows all")
+	g.keys(`<Alt+Y>`).liveHas("[ ] Step 12").liveLacks("shows all")
 }

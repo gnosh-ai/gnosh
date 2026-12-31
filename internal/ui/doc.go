@@ -193,13 +193,20 @@
 // while it is being done, "[ ]" for one still to do. A task under another
 // stands two columns to the right of it, so the frames the session is in
 // read down the list as a stack, the innermost the one being worked. It takes eight
-// rows at most, and what is done gives its rows up first: a longer list
+// rows at most until Ctrl+T unfolds it, and what is done gives its rows up first: a longer list
 // shows what is not done, from the one in hand on when that is too long
 // as well, with the tasks that one stands under kept above it, and a
 // list that fits leaves out the done tasks that read as
 // another of its tasks does, their numbers aside (the turns of a loop:
-// "tick 231: ...", "tick 232: ..."). A last row counts what is left out:
-// "and 17 tasks done". It is never written into the scrollback.
+// "tick 231: ...", "tick 232: ..."). A last row counts what is left out,
+// and names the key that unfolds the list when that lists more: "and 17
+// tasks done · Ctrl+T shows all", or "shows more" when even that leaves
+// some out. Unfolded, the list takes all the rows the queue leaves, never
+// fewer than its own: every task, the turns of a loop too; on fewer rows
+// than it has tasks, what is not done, then the done tasks nearest the
+// one in hand, the turns of a loop last. An empty list, or another session
+// behind the controls, folds it again. It is never written into the
+// scrollback.
 //
 // The region is bounded: it takes at most one row less than the terminal
 // has (and never more than sixty), the question and the prompt box scroll
@@ -300,7 +307,9 @@
 //	                       copies. Esc or Ctrl+C go back to where the bar was opened; Ctrl+O
 //	                       leaves the transcript open at what was found, and Ctrl+Q the
 //	                       answers to that prompt
-//	Ctrl+T                 hide or show the session's task list (cc 3)
+//	Ctrl+T                 hide or show the session's task list (cc 3); one that leaves tasks out
+//	                       is unfolded first, onto all the rows the screen has for it (own,
+//	                       item 520)
 //	Alt+T                  thinking on or off from now on, kept for later sessions: on and off of
 //	                       a model with that switch, the next level of one with a dial (cc 3)
 //	Alt+P                  the model picker, what is typed left in the box (cc 3)

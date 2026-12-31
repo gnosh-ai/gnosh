@@ -391,13 +391,17 @@ func (s *session) global(k term.Key) bool {
 		// The model picker, with what is typed left in the box.
 		s.chooseModel("")
 	case k.Is('t', term.ModCtrl):
+		// The list in its own rows; unfolded, when that lists more;
+		// out of sight; and in its own rows again.
 		switch {
 		case len(s.tasks) == 0:
 			s.flash("There is no task list to show: the session has none.")
 		case s.hideTasks:
 			s.hideTasks = false
+		case !s.allTasks && s.unfold:
+			s.allTasks = true
 		default:
-			s.hideTasks = true
+			s.hideTasks, s.allTasks = true, false
 			if k := s.keyHint("app:toggleTodos", "Ctrl+T"); k != "" {
 				s.flash("The task list is out of sight. " + k + " shows it again.")
 			} else {
@@ -981,7 +985,7 @@ func (s *session) ran(line string, res app.CommandResult, err error) {
 			s.reply, s.calls, s.queue, s.sending = reply{}, nil, nil, nil
 			s.fold = fold{}
 			s.q, s.qwait = nil, nil
-			s.loop = false
+			s.loop, s.allTasks = false, false
 			s.closeView()
 			s.facts = map[string]string{}
 			s.changed = nil
@@ -993,7 +997,7 @@ func (s *session) ran(line string, res app.CommandResult, err error) {
 		// A command may have put another session behind the controls,
 		// with a task list of its own or none, and deliverables of its
 		// own or none.
-		s.tasks = s.c.Tasks()
+		s.setTasks(s.c.Tasks())
 		s.readDeliverables()
 		s.sideNews()
 		if res.Draft != "" {
@@ -1436,7 +1440,7 @@ func (s *session) help() {
 		{"Alt+P", "switch the model, keeping what is typed"},
 		{"Ctrl+B, Ctrl+X b", "move the running command to the background"},
 		{"Ctrl+X Ctrl+K", "twice within 3 seconds: stop the background sub-agents"},
-		{"Ctrl+T", "hide or show the task list"},
+		{"Ctrl+T", "hide or show the task list; one that leaves tasks out unfolds first"},
 		{"Ctrl+G", "edit the prompt in your editor (also Ctrl+X Ctrl+E)"},
 		{"Ctrl+S", "put the prompt aside, and bring it back"},
 		{"Ctrl+V", "paste the picture on the clipboard (or drag a picture's file in)"},

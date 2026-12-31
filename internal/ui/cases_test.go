@@ -1194,19 +1194,6 @@ func TestTaskListCountsWhatIsDone(t *testing.T) {
 	tick := func(n int, status string) app.Task {
 		return app.Task{Content: fmt.Sprintf("tick %d: monitors; light pass — hourly check", n), Status: status}
 	}
-	// The rows the list takes: a row a task listed, and the one that
-	// counts the rest.
-	rows := func() int {
-		n := 0
-		for _, l := range g.live {
-			l = strings.TrimSpace(l)
-			box := strings.HasPrefix(l, "[x] ") || strings.HasPrefix(l, "[>] ") || strings.HasPrefix(l, "[ ] ")
-			if box || strings.HasPrefix(l, "and ") || strings.HasSuffix(l, "tasks done") {
-				n++
-			}
-		}
-		return n
-	}
 
 	// The Studio's list as it stood: four todos not begun, one done, the
 	// first tick with a note of its own, fifteen ticks more, and the tick
@@ -1231,14 +1218,14 @@ func TestTaskListCountsWhatIsDone(t *testing.T) {
 	g.liveHas("[ ] open the signup page", "[ ] complete signup", "[ ] unmask the number", "[ ] report the number",
 		"[>] in `sign-up/tick-236-monitors-light`", "and 17 tasks done", "tasks 17/22")
 	g.liveLacks("[x]", "tick 235", "tick 220", "retry with", "more task")
-	if n := rows(); n != 6 {
+	if n := taskRows(g); n != 6 {
 		t.Fatalf("the list takes %d rows, and should take 6:\n%s", n, strings.Join(g.live, "\n"))
 	}
 	// Between two ticks none is in hand, and the list is what is left.
 	list[len(list)-1] = tick(236, app.TaskCompleted)
 	g.ev(&app.TasksEvent{Tasks: list})
 	g.liveHas("[ ] open the signup page", "[ ] report the number", "and 18 tasks done", "tasks 18/22").liveLacks("[x]", "[>]", "tick 23")
-	if n := rows(); n != 5 {
+	if n := taskRows(g); n != 5 {
 		t.Fatalf("the list takes %d rows, and should take 5:\n%s", n, strings.Join(g.live, "\n"))
 	}
 
@@ -1252,7 +1239,7 @@ func TestTaskListCountsWhatIsDone(t *testing.T) {
 	}})
 	g.liveHas("[x] Read the spec", "[>] tick 11: monitors", "[ ] Write it up", "and 3 tasks done", "tasks 4/6")
 	g.liveLacks("tick 8", "tick 9", "tick 10", "more task")
-	if n := rows(); n != 4 {
+	if n := taskRows(g); n != 4 {
 		t.Fatalf("the list takes %d rows, and should take 4:\n%s", n, strings.Join(g.live, "\n"))
 	}
 	// One turn alone reads as no other task does, and is listed.
@@ -1262,7 +1249,7 @@ func TestTaskListCountsWhatIsDone(t *testing.T) {
 	// With nothing left to list, the row that counts is the list.
 	g.ev(&app.TasksEvent{Tasks: []app.Task{tick(1, app.TaskCompleted), tick(2, app.TaskCompleted), tick(3, app.TaskCompleted)}})
 	g.liveHas("3 tasks done", "tasks 3/3").liveLacks("[x]", "and 3")
-	if n := rows(); n != 1 {
+	if n := taskRows(g); n != 1 {
 		t.Fatalf("the list takes %d rows, and should take 1:\n%s", n, strings.Join(g.live, "\n"))
 	}
 	all := make([]app.Task, 12)
@@ -1285,12 +1272,150 @@ func TestTaskListCountsWhatIsDone(t *testing.T) {
 	long[len(long)-1].Status = app.TaskInProgress
 	g.ev(&app.TasksEvent{Tasks: long})
 	g.liveHas("[ ] Open e", "[ ] Open j", "[>] Open k", "and 7 more tasks (3 of 14 done)").liveLacks("[x]", "Open d")
-	if n := rows(); n != 8 {
+	if n := taskRows(g); n != 8 {
 		t.Fatalf("the list takes %d rows, and should take 8:\n%s", n, strings.Join(g.live, "\n"))
 	}
 	// And a list with nothing done in it is cut as it always was.
 	g.ev(&app.TasksEvent{Tasks: long[3:]})
 	g.liveHas("[ ] Open e", "[>] Open k", "and 4 more tasks (0 of 11 done)").liveLacks("Open d")
+}
+
+// A list that leaves tasks out says on the row that counts them that
+// Ctrl+T shows all, and Ctrl+T unfolds it onto all the rows the screen has
+// for it before it puts it out of sight (Jae, 30 December 2026: "there's
+// no way for me to see the whole TODO list in gnosh, like expand it, when
+// there's more than 7 things. 7 limit is fine but i should be able to
+// expand it"). It stays unfolded while the list changes, until the list is
+// empty. Unfolded, it lists the turns of a loop too; on fewer rows than it
+// has tasks, what is not done, then the done tasks nearest the one in
+// hand, the turns of a loop last, and the row said Ctrl+T shows more; the
+// queue keeps its rows. A screen too short to show more has nothing to
+// unfold.
+func TestTaskListUnfolds(t *testing.T) {
+	g := newRig(t, 120, 40, text.NoColor)
+	steps := make([]app.Task, 20)
+	for i := range steps {
+		steps[i] = app.Task{Content: fmt.Sprintf("Step %d", i+1), Status: app.TaskPending}
+		if i < 8 {
+			steps[i].Status = app.TaskCompleted
+		}
+	}
+	steps[8].Status = app.TaskInProgress
+	g.ev(&app.TasksEvent{Tasks: steps})
+	g.liveHas("[>] Step 9", "[ ] Step 15", "and 13 more tasks (8 of 20 done) · Ctrl+T shows all").liveLacks("[x]", "Step 16")
+	g.keys(`<Ctrl+T>`).liveHas("[x] Step 1", "[x] Step 8", "[>] Step 9", "[ ] Step 20").liveLacks("more tasks", "shows all", "out of sight")
+	if n := taskRows(g); n != 20 {
+		t.Fatalf("the list unfolded takes %d rows, and should take 20:\n%s", n, strings.Join(g.live, "\n"))
+	}
+	steps[8].Status, steps[9].Status = app.TaskCompleted, app.TaskInProgress
+	g.ev(&app.TasksEvent{Tasks: steps})
+	g.liveHas("[x] Step 9", "[>] Step 10", "[ ] Step 20").liveLacks("more tasks")
+	// Then out of sight, and back in its own rows.
+	folded := "and 13 more tasks (9 of 20 done) · Ctrl+T shows all"
+	g.keys(`<Ctrl+T>`).liveHas("The task list is out of sight", "tasks 9/20: Step 10").liveLacks("[x] Step 1", "[ ] Step 20")
+	g.wait(5*time.Second).keys(`<Ctrl+T>`).liveHas("[>] Step 10", folded).liveLacks("[x]", "Step 17")
+	// Emptied, it folds: the next list comes in its own rows.
+	g.keys(`<Ctrl+T>`).liveHas("[x] Step 1")
+	g.ev(&app.TasksEvent{})
+	g.liveLacks("Step")
+	g.ev(&app.TasksEvent{Tasks: steps})
+	g.liveHas("[>] Step 10", folded).liveLacks("[x] Step 1")
+
+	// A screen too short to show more of it has nothing to unfold: Ctrl+T
+	// puts the list out of sight at once.
+	g.resize(120, 10)
+	g.liveHas("[>] Step 10", "more tasks").liveLacks("Ctrl+T shows")
+	g.keys(`<Ctrl+T>`).liveHas("The task list is out of sight").liveLacks("[>] Step 10")
+	g.wait(5 * time.Second).keys(`<Ctrl+T>`).liveHas("[>] Step 10")
+	g.resize(120, 40)
+
+	// A list its own rows hold whole has nothing to unfold: Ctrl+T puts it
+	// out of sight at once, as it always did.
+	g.ev(&app.TasksEvent{Tasks: []app.Task{
+		{Content: "Read the spec", Status: app.TaskCompleted},
+		{Content: "Wire the gate", Status: app.TaskInProgress},
+		{Content: "Test it", Status: app.TaskPending},
+	}})
+	g.liveHas("[x] Read the spec", "[ ] Test it").liveLacks("shows all")
+	g.keys(`<Ctrl+T>`).liveHas("The task list is out of sight").liveLacks("[x] Read the spec")
+	g.wait(5 * time.Second).keys(`<Ctrl+T>`).liveHas("[x] Read the spec")
+
+	// The turns of a loop, which its own rows leave out, are listed
+	// unfolded.
+	tick := func(n int, status string) app.Task {
+		return app.Task{Content: fmt.Sprintf("tick %d: monitors", n), Status: status}
+	}
+	g.ev(&app.TasksEvent{Tasks: []app.Task{
+		{Content: "Read the spec", Status: app.TaskCompleted},
+		tick(8, app.TaskCompleted), tick(9, app.TaskCompleted), tick(10, app.TaskCompleted),
+		tick(11, app.TaskInProgress),
+		{Content: "Write it up", Status: app.TaskPending},
+	}})
+	g.liveHas("[x] Read the spec", "[>] tick 11", "and 3 tasks done · Ctrl+T shows all").liveLacks("tick 8")
+	g.keys(`<Ctrl+T>`).liveHas("[x] tick 8", "[x] tick 9", "[x] tick 10", "[>] tick 11", "[ ] Write it up").liveLacks("tasks done")
+	g.keys(`<Ctrl+T>`).wait(5 * time.Second).keys(`<Ctrl+T>`)
+
+	// On fewer rows than it has tasks: what is not done, then the done
+	// steps, then the newest turns, nearest the one in hand, and a row that
+	// counts the rest; folded, that row said Ctrl+T shows more. The queue
+	// keeps its rows.
+	g.resize(120, 24)
+	long := []app.Task{
+		{Content: "open the signup page", Status: app.TaskPending},
+		{Content: "report the number", Status: app.TaskPending},
+		{Content: "retry with the work address", Status: app.TaskCompleted},
+		{Content: "fetch the code", Status: app.TaskCompleted},
+	}
+	for n := 1; n <= 40; n++ {
+		long = append(long, tick(n, app.TaskCompleted))
+	}
+	long = append(long, tick(41, app.TaskInProgress))
+	g.ev(&app.TasksEvent{Tasks: long})
+	g.liveHas("[ ] open the signup page", "[ ] report the number", "[>] tick 41", "and 42 tasks done · Ctrl+T shows more").liveLacks("[x]")
+	g.keys(`"go" <Enter>`).start().ev(said("Working on it. "))
+	g.keys(`"next thing" <Enter>`).liveHas("queued: next thing")
+	g.keys(`<Ctrl+T>`).liveHas("[ ] open the signup page", "[ ] report the number", "[x] retry with the work address", "[x] fetch the code",
+		"[>] tick 41", "[x] tick 40:", "queued: next thing", "manual mode")
+	g.liveLacks("shows more", "shows all")
+	oldest := 40
+	for _, l := range g.live {
+		var n int
+		if _, err := fmt.Sscanf(strings.TrimSpace(l), "[x] tick %d:", &n); err == nil {
+			oldest = min(oldest, n)
+		}
+	}
+	if oldest <= 1 || oldest >= 40 {
+		t.Fatalf("the list unfolded on 24 rows lists the turns from tick %d on:\n%s", oldest, strings.Join(g.live, "\n"))
+	}
+	for n := oldest; n <= 40; n++ {
+		g.liveHas(fmt.Sprintf("[x] tick %d:", n))
+	}
+	g.liveLacks(fmt.Sprintf("tick %d:", oldest-1)).liveHas(fmt.Sprintf("and %d tasks done", oldest-1))
+	// On a screen too short for both, it keeps its own rows before the
+	// queue's.
+	g.resize(120, 13)
+	if n := taskRows(g); n != maxTaskRows {
+		t.Fatalf("the list unfolded on 13 rows takes %d rows, and should keep its own %d:\n%s", n, maxTaskRows, strings.Join(g.live, "\n"))
+	}
+	g.liveHas("queued: next thing")
+	g.resize(120, 24)
+	g.keys(`<Ctrl+T>`).wait(5 * time.Second).keys(`<Ctrl+T>`)
+	g.liveHas("and 42 tasks done · Ctrl+T shows more", "queued: next thing").liveLacks("tick 40:")
+	g.committedLacks("Step 1", "tick 40")
+}
+
+// taskRows is how many rows of the live region the task list takes: a row
+// a task listed, and the one that counts the rest.
+func taskRows(g *rig) int {
+	n := 0
+	for _, l := range g.live {
+		l = strings.TrimSpace(l)
+		box := strings.HasPrefix(l, "[x] ") || strings.HasPrefix(l, "[>] ") || strings.HasPrefix(l, "[ ] ")
+		if box || strings.HasPrefix(l, "and ") || strings.Contains(l, "tasks done") {
+			n++
+		}
+	}
+	return n
 }
 
 // facts is an event of the session's that puts facts on the status line.

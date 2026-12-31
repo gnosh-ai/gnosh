@@ -232,7 +232,7 @@ func (s *session) handle(ev any) {
 	case *app.HookStatusEvent:
 		s.hookStatus = oneLine(ev.Status)
 	case *app.TasksEvent:
-		s.tasks = ev.Tasks
+		s.setTasks(ev.Tasks)
 		s.dirty = true
 	case *app.PushEvent:
 		ev.Reply <- s.push(ev.Message)
