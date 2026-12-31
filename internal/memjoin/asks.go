@@ -106,6 +106,10 @@ type askRecord struct {
 	Name  string    `json:"name"`
 	Words string    `json:"words"`
 	At    time.Time `json:"at"`
+	// Prompt is the id of the message it was filed for: a conversation
+	// taken back to before that message takes the ask back too
+	// (takenBack). An older gnosh filed none.
+	Prompt string `json:"prompt,omitempty"`
 	// Label is what it asks for in a few words (label.go), once one was
 	// made.
 	Label string `json:"label,omitempty"`
@@ -212,6 +216,9 @@ type askState struct {
 	// checks run, which label what it leaves open: meanwhile the person's
 	// list has none of them by its words.
 	fresh []string
+	// taken are the asks a rewind took back (takenBack) that mem has still
+	// to give up (dropTaken).
+	taken []askRecord
 }
 
 // load reads the session's asks from its log: the newest book, the one a
@@ -226,6 +233,174 @@ func (a *askState) load(entries []transcript.Entry) {
 			return
 		}
 	}
+}
+
+// takenBack lets go of the asks whose message a rewind took out of the
+// conversation (Esc Esc, or the prompt changed in place): one in all, the
+// session's file, that alive, the conversation, no longer holds. Of those
+// session typed, mem is to give up the todos (dropTaken): the newest
+// record of each, from every book since the reply before the first of
+// them, since another rewind may have gone back past the book a session
+// opened again read. The book that holds such an ask was written as its
+// message went out, before the message itself, so a rewind keeps it, ask
+// and all. A message a branch took over from the session it came from is
+// that session's, and so is its todo; and a todo an open ask holds is that
+// ask's (the same words again found it open). A file with no rewind takes
+// nothing back.
+func (a *askState) takenBack(all, alive []transcript.Entry, session string) {
+	if !slices.ContainsFunc(all, func(e transcript.Entry) bool { return e.Type == transcript.TypeRewind }) {
+		return
+	}
+	in, still := promptsIn(all), promptsIn(alive)
+	gone := func(r askRecord) bool { return r.Prompt != "" && in.has(r.Prompt) && !still.has(r.Prompt) }
+	mine := func(id string) bool { e := &all[in[id]]; return e.SessionID == "" || e.SessionID == session }
+	first := len(all)
+	for id, i := range in {
+		if !still.has(id) && mine(id) {
+			first = min(first, i)
+		}
+	}
+	// (A message's book is written as it goes out, before the message and
+	// before the prompts that go out with it: the books read begin after
+	// the reply before the first.)
+	from := len(all)
+	if first < len(all) {
+		from = 0
+		for i := first - 1; i >= 0; i-- {
+			if all[i].Type == transcript.TypeAssistant {
+				from = i + 1
+				break
+			}
+		}
+	}
+	at := map[string]int{}
+	for i := from; i < len(all); i++ {
+		e := &all[i]
+		var b askBook
+		if e.Type != transcript.TypeMeta || e.Key != metaAsks || (e.SessionID != "" && e.SessionID != session) || json.Unmarshal([]byte(e.Value), &b) != nil {
+			continue
+		}
+		for _, r := range b.Open {
+			if !gone(r) || !mine(r.Prompt) {
+				continue
+			}
+			// (A later record of the message names its todo as mem calls
+			// it since a label.)
+			if k, ok := at[r.Prompt]; ok {
+				a.taken[k] = r
+				continue
+			}
+			at[r.Prompt] = len(a.taken)
+			a.taken = append(a.taken, r)
+		}
+	}
+	a.open = slices.DeleteFunc(a.open, gone)
+	a.taken = slices.DeleteFunc(a.taken, func(r askRecord) bool { return a.holds(r.Name) })
+}
+
+// holds reports whether one of the open asks is the todo name.
+func (a *askState) holds(name string) bool {
+	return slices.ContainsFunc(a.open, func(r askRecord) bool { return r.Name == name })
+}
+
+// prompts names the prompts of a list of entries, by the ids the loop gave
+// them, each with the place of its entry.
+type prompts map[string]int
+
+// has reports whether the prompt with that id is among them.
+func (p prompts) has(id string) bool {
+	_, ok := p[id]
+	return ok
+}
+
+// promptsIn names the prompts that entries hold.
+func promptsIn(entries []transcript.Entry) prompts {
+	ids := prompts{}
+	for i := range entries {
+		var loop struct {
+			Kind agent.EntryKind `json:"kind"`
+			ID   string          `json:"id"`
+		}
+		if e := &entries[i]; e.Type == transcript.TypeUser && e.Extra[loopKey] != nil && json.Unmarshal(e.Extra[loopKey], &loop) == nil && loop.Kind == agent.EntryPrompt && loop.ID != "" {
+			ids[loop.ID] = i
+		}
+	}
+	return ids
+}
+
+// dropTaken gives up in mem the asks a rewind took back, as the next prompt
+// goes out, before anything of mem goes with it: their messages are no
+// more. It is the session's own input, which may give up a todo the cut
+// turn had entered; one that mem holds closed already is only let go. One
+// that mem will not give up (another session holds it) stays open there,
+// and the person is told. In plan mode and under the hold mem is left
+// alone, and they wait, as they do for a later prompt when mem could not
+// be asked.
+func (j *join) dropTaken(ctx context.Context) {
+	if !j.run || j.frozen() {
+		return
+	}
+	j.mu.Lock()
+	taken := j.asks.taken
+	j.asks.taken = nil
+	// (A todo an open ask has come to hold, as the same words again found it
+	// open while mem was not to be changed, is that ask's.)
+	taken = slices.DeleteFunc(taken, func(r askRecord) bool { return j.asks.holds(r.Name) })
+	j.mu.Unlock()
+	if len(taken) == 0 {
+		return
+	}
+	later := func(rs []askRecord) {
+		j.mu.Lock()
+		j.asks.taken = append(slices.Clone(rs), j.asks.taken...)
+		j.mu.Unlock()
+	}
+	names := make([]string, len(taken))
+	for i, r := range taken {
+		names[i] = r.Name
+	}
+	client, err := j.vms.Get()
+	var states []gnovm.AskState
+	if err == nil {
+		states, err = client.AskStates(ctx, j.project, j.id, names, false)
+	}
+	if err != nil {
+		later(taken)
+		return
+	}
+	// News of mem's from before the giving up is still told; the giving up
+	// itself is the session's own change, no news.
+	since, spoke := j.newsSince()
+	news := spoke && j.vms.MemNewer(j.project, since)
+	dropped := false
+	for i, r := range taken {
+		if states[i].Status != "" {
+			continue
+		}
+		name := cmp.Or(states[i].Name, r.Name)
+		j.mu.Lock()
+		held := j.asks.holds(name)
+		j.mu.Unlock()
+		if held {
+			// (Labelled since an open ask came to hold it: that ask's.)
+			continue
+		}
+		if err := client.AskDrop(ctx, j.project, j.id, name, "its message was taken back: the conversation went back to before it"); err != nil {
+			if ctx.Err() != nil {
+				later(taken[i:])
+				return
+			}
+			j.tell(agent.LevelWarning, "mem", fmt.Sprintf("Your message %q was taken back, but mem would not give up its todo `%s` (%v): it stays open there.", oneLineClip(r.Words, 80), name, err))
+			continue
+		}
+		dropped = true
+	}
+	if dropped && !news {
+		j.mu.Lock()
+		j.asks.wrote = time.Now()
+		j.mu.Unlock()
+	}
+	j.keepAsks()
 }
 
 // keepAsks writes the session's asks to its log when they changed, so
@@ -251,7 +426,8 @@ func (j *join) keepAsks() {
 // message's own todo, which the frame line names as the work to do first
 // (spec/DECISIONS.md item 474). A message that cannot be filed leaves the
 // turn to run without it, and the person is told once; its todo is then "".
-func (j *join) fileAsk(ctx context.Context, text string) ([]prompt.Ask, string) {
+// id is the message's own (agent.LineInfo.ID).
+func (j *join) fileAsk(ctx context.Context, text, id string) ([]prompt.Ask, string) {
 	words := strings.TrimSpace(text)
 	j.mu.Lock()
 	others := slices.Clone(j.asks.open)
@@ -307,7 +483,7 @@ func (j *join) fileAsk(ctx context.Context, text string) ([]prompt.Ask, string) 
 		// The same words again, while the first are open: one ask.
 		open[k].Due = true
 	} else {
-		open = append(open, askRecord{Name: filed.Name, Words: clipText(words, maxAskKept), At: at, Due: true})
+		open = append(open, askRecord{Name: filed.Name, Words: clipText(words, maxAskKept), At: at, Prompt: id, Due: true})
 	}
 	// What was taken up while mem was asked (a guard that opened a todo
 	// again, the look at what an older gnosh closed) stays.

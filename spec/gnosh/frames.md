@@ -1036,7 +1036,9 @@ model-facing list.
   flags.
 - **Rewind** itself is unchanged: its points are the user's prompts; one
   inside a popped range is still a point; after a rewind the stack is
-  derived again from what remains. It leaves mem alone.
+  derived again from what remains. It leaves mem alone, but for the todos
+  gnosh filed for the prompts it took back (the user's asks): mem gives
+  them up as the next prompt goes out (DECISIONS 521).
 
 ### 12.6 A frame mem already holds closed
 

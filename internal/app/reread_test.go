@@ -547,6 +547,93 @@ func TestRequestAfterAStoppedOneNamesItsSlot(t *testing.T) {
 	}
 }
 
+// A rewind between the stop and the next request keeps the slot named: the
+// person changed the prompt whose turn ran (Up, then Enter in the
+// interface), the conversation went back to before it, and the changed one
+// goes on in the stopped one's slot from what was read, though it holds
+// fewer messages than the stopped request, which came after a tool call.
+func TestRequestAfterARewindNamesTheStoppedSlot(t *testing.T) {
+	w := apptest.NewWorld(t, apptest.Reply{Text: "Hi."})
+	w.Write("notes.txt", "a cat sat\n")
+	hold := make(chan struct{})
+	t.Cleanup(func() { close(hold) })
+	var mu sync.Mutex
+	var bodies []map[string]any
+	looks := 0
+	// The conversation is in slot 1.
+	w.Model.SetSlots(func() []apptest.Slot {
+		mu.Lock()
+		looks++
+		mu.Unlock()
+		return []apptest.Slot{{Prompt: 53}, {Prompt: lastCount(w.Model)}, {}}
+	})
+	came := make(chan struct{}, 4)
+	w.Model.Respond(func(n int, r apptest.Request) *apptest.Reply {
+		mu.Lock()
+		bodies = append(bodies, r.JSON)
+		mu.Unlock()
+		switch n {
+		case 0:
+			return nil
+		case 1:
+			return &apptest.Reply{Calls: []apptest.Call{{ID: "c1", Name: "Read", Args: `{"file_path":"notes.txt"}`}}}
+		case 2:
+			// The turn of the prompt the person changes, after its call.
+			return &apptest.Reply{Text: "This answer never ends.", Hold: hold, Arrived: func() { came <- struct{}{} }}
+		}
+		return &apptest.Reply{Text: "Sure."}
+	})
+	s := sitWith(t, w, rereading)
+	s.typeLine("say hi")
+	s.see("Hi.")
+	s.see("-- done in ")
+	deadline := time.Now().Add(patience)
+	for {
+		mu.Lock()
+		n := looks
+		mu.Unlock()
+		if n >= 2 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the session never looked at its server after the turn")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	time.Sleep(50 * time.Millisecond)
+
+	s.typeLine("tell me a long story about a cat")
+	select {
+	case <-came:
+	case <-time.After(patience):
+		t.Fatal("the request of the prompt to change never came")
+	}
+	s.signals <- os.Interrupt
+	s.see("-- stopped in ")
+	s.typeLine("/rewind 2")
+	s.see("The conversation is back to before this prompt of yours")
+	s.typeLine("tell me a long story about a dog")
+	s.see("Sure.")
+	s.see("-- done in ")
+
+	mu.Lock()
+	sent := append([]map[string]any(nil), bodies...)
+	mu.Unlock()
+	if len(sent) != 4 {
+		t.Fatalf("the server was sent %d requests, want four", len(sent))
+	}
+	if got := sent[3]["id_slot"]; got != float64(1) {
+		t.Errorf("the changed prompt's request names slot %v, want 1, the stopped one's", got)
+	}
+	msgs := func(i int) int { m, _ := sent[i]["messages"].([]any); return len(m) }
+	if msgs(3) >= msgs(2) {
+		t.Errorf("the changed prompt's request holds %d messages, the stopped one %d: the test wants fewer", msgs(3), msgs(2))
+	}
+	reqs := w.Model.Requests()
+	has(t, "the changed prompt's request", string(reqs[3].Body), "about a dog")
+	hasNot(t, "the changed prompt's request", string(reqs[3].Body), "about a cat", "a cat sat")
+}
+
 // A slot's count that the session did not take for the conversation's is
 // no lost conversation when the server says, in its answer to the reading,
 // that it read next to nothing anew: nothing is said then, and a server

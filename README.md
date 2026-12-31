@@ -477,7 +477,10 @@ gnosh's log what went wrong) and `/doctor`, with gnosh's own `/mem`, `/goal`,
 `/loop`, `/deliverables` and `/show` beside them; a `/` partway through a prompt
 offers the commands and skills whose names begin with what follows it, as
 Claude Code's does (`run the tests, then /rev`). Shift+Tab goes through the permission
-modes, Esc stops a turn and Esc twice goes back to an earlier prompt, Ctrl+O
+modes, Esc stops a turn and Esc twice goes back to an earlier prompt, Up
+while a turn works on your prompt takes it back to change it in place (Enter
+puts the change in its place, and a model server on your own machine goes on
+from what it had read, not from the start), Ctrl+O
 shows the whole transcript (every thought, call and result) on the whole
 screen, in tmux a click on a folded thought opens it in a popup over the
 chat, Ctrl+Q shows the answer to your last prompt with nothing else in the

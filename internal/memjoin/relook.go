@@ -127,7 +127,8 @@ func (j *join) relookSoon() {
 // that session's: its messages are for it to take up. A message that was a
 // standing order when it left the book is left out: the check that held it
 // so closes it at the person's word alone, and whatever else closed it was
-// not an older gnosh's check.
+// not an older gnosh's check. So is one a rewind took back (takenBack): no
+// check closed it.
 func closedAsks(entries []transcript.Entry, session string) []askRecord {
 	// (A message is told by its words and when it was typed: its todo's name
 	// changes once it is labelled.)
@@ -148,9 +149,10 @@ func closedAsks(entries []transcript.Entry, session string) []askRecord {
 		}
 		last = b
 	}
+	alive := promptsIn(entries)
 	var out []askRecord
 	for id, r := range seen {
-		if !r.Standing && !slices.ContainsFunc(last.Open, func(o askRecord) bool { return key(o) == id }) {
+		if !r.Standing && (r.Prompt == "" || alive.has(r.Prompt)) && !slices.ContainsFunc(last.Open, func(o askRecord) bool { return key(o) == id }) {
 			out = append(out, r)
 		}
 	}

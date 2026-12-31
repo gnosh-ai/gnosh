@@ -439,6 +439,12 @@ func (s *session) personQueue() []string {
 			out = append(out, p.draft.Collapsed())
 		}
 	}
+	if r := s.replacing; r != nil {
+		// Held to go out after a prompt changed in place (send).
+		for _, p := range r.after {
+			out = append(out, p.draft.Collapsed())
+		}
+	}
 	return out
 }
 
@@ -740,6 +746,9 @@ func (s *session) hintLines(width int, now time.Time) []string {
 			if n, err := strconv.Atoi(oneLine(s.facts["background"])); err == nil && n > 0 {
 				words += ": " + count(n, "command running in the background stops", "commands running in the background stop") + " with it"
 			}
+		}
+		if words == "" && s.inPlace != nil && !s.ed.Browsing() {
+			words = "Enter puts this in place of your prompt, and the model starts over from it; an empty box leaves your prompt as it is"
 		}
 	}
 	if words == "" {

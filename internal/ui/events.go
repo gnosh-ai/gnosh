@@ -3,7 +3,6 @@ package ui
 import (
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app"
@@ -80,9 +79,12 @@ func (s *session) handle(ev any) {
 	}
 	switch ev := ev.(type) {
 	case *agent.BusyEvent:
-		s.busy, s.stopping = true, false
-		s.idleSince = time.Time{}
-		s.setPhase(phStarting)
+		s.goBusy()
+		if r := s.replacing; r != nil && r.going {
+			// A turn on its way may hold up the going back of a prompt
+			// changed in place before it begins (replaceNow).
+			r.retry = true
+		}
 	case *agent.IdleEvent:
 		s.endReply()
 		s.goIdle()
@@ -92,12 +94,24 @@ func (s *session) handle(ev any) {
 		// Buried until a prompt the person typed shows it is theirs.
 		s.buried = s.asked
 		s.setPhase(phStarting)
-		if s.clearWaits() {
+		if s.clearWaits() || s.replacing != nil {
 			// A turn that started after the one /clear stopped, such as
 			// one a prompt of gnosh's own began, is stopped too: /clear
-			// does not wait for it either (clearNow).
+			// does not wait for it either (clearNow), nor does a prompt
+			// changed in place (replace), whose going back it may have
+			// held up.
 			s.stopping = true
 			s.c.Interrupt()
+			if r := s.replacing; r != nil && r.going {
+				r.retry = true
+			}
+		}
+		if s.inPlace != nil && s.working == nil {
+			// The prompt in the box ended its turn, and another has begun
+			// after it, which putting the box's text in its place would
+			// take back as well (inplace.go).
+			s.inPlace = nil
+			s.flash("Another turn has begun since your prompt's, so Enter sends this as a new prompt.")
 		}
 	case *agent.PromptEvent:
 		// A turn the session starts on its own says so on its working line
@@ -220,7 +234,7 @@ func (s *session) handle(ev any) {
 		s.showTurn(ev.Result)
 	case *agent.QueueEvent:
 		s.queue = ev.Queued
-		s.queued()
+		s.tellTakeBack()
 	case *agent.PromptReturnedEvent:
 		s.returned(ev)
 	case *agent.LostEvent:
@@ -376,8 +390,9 @@ func (s *session) prompt(ev *agent.PromptEvent) {
 	// prompt, but Up does not bring it back (agent.Prompt.Typed).
 	if ev.Prompt.Typed() {
 		s.ed.AddHistory(d)
+		s.working = &gonePrompt{id: ev.ID, draft: d, attach: ev.Prompt.Attachments}
 	}
-	s.queued()
+	s.tellTakeBack()
 }
 
 // mentionsSaid says what the paths a prompt mentioned with @ brought, from
@@ -795,6 +810,8 @@ func (s *session) turnEnd(res agent.TurnResult) {
 	s.stopping = false
 	s.retries, s.retryKind = 0, ""
 	s.failHint = ""
+	s.working = nil
+	s.tellTakeBack()
 
 	th := &s.th
 	var stats []string
@@ -864,7 +881,7 @@ func (s *session) returned(ev *agent.PromptReturnedEvent) {
 			break
 		}
 	}
-	s.queued()
+	s.tellTakeBack()
 	if ev.Prompt.Hidden {
 		return
 	}
@@ -891,11 +908,21 @@ func (s *session) restore(d editor.Draft) {
 	s.ed.SetDraft(d)
 }
 
-// queued tells the prompt box whether prompts wait that Up could take
-// back.
-func (s *session) queued() {
-	s.ed.SetQueued(len(s.personQueue())+len(s.cmdq) > 0)
+// tellTakeBack tells the prompt box whether Up in an empty box has
+// something to take back: prompts that wait, or the person's prompt that
+// the turn works on, to change it in place (editInPlace).
+func (s *session) tellTakeBack() {
+	s.ed.SetTakeBack(len(s.personQueue())+len(s.cmdq) > 0 || s.changeable())
 	s.dirty = true
+}
+
+// changeable reports whether the person's prompt that the turn works on can
+// be changed in place: there is one, with words (the take-back finds a
+// prompt by them), no change of one waits already, and the session can
+// take the conversation back to before it.
+func (s *session) changeable() bool {
+	_, ok := s.c.(rewinder)
+	return s.working != nil && strings.TrimSpace(s.working.draft.Text) != "" && s.replacing == nil && ok
 }
 
 // retitle sets the terminal's title from the session's name, once it has

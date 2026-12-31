@@ -2481,6 +2481,26 @@ rows; that an empty list or another session folds it; the words of the row;
 the tests; the try in tmux; the mending of what an independent review by
 another Claude found.
 
+On 30 December 2026, in a Claude Code session on the MacBook:
+
+> when i type up to modify the last prompt being worked on, it doesn't edit the prompt in place, a new prompt gets queued. also shouldn't it like do some optimization where if it hadn't yet read my whole prompt, and i only edit the last bit of my prompt, it doesn't need to lose any time?
+
+On 31 December, asked whether to push it to gnosh's public repository:
+
+> yes.
+
+Set: Up changes the prompt at work in place (`spec/DECISIONS.md` item 521).
+His: the report (his second: on 11 December Claude had told him Up only
+copies a prompt, and asked whether it should edit in place), that the change
+be made in place, that no reading be lost to it, and that it be public.
+Claude's own: that the turn goes on while he edits; that Enter takes the
+conversation back as the rewind does, and that an unchanged prompt or an
+emptied box changes nothing; that a turn that ended meanwhile is taken back
+too; the slot carried through the rewind; that a rewind takes back the asks
+filed for the prompts it cuts, a fault of Esc Esc's too, which the test in
+tmux found; what happens when the conversation cannot be taken back; the
+tests; and the mending of what an independent review by another Claude found.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

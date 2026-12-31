@@ -115,6 +115,11 @@ func (e *Editor) SetSearchHistory(prompts []Draft) {
 	}
 }
 
+// Browsing reports whether the box shows an entry of the history, walked
+// to with Up and Down or found by a search, rather than the draft being
+// typed.
+func (e *Editor) Browsing() bool { return e.walk >= 0 || e.srch != nil }
+
 // older shows the entry before the one in the box (Up on the first row).
 // Entries that would show the same text again are passed over.
 func (e *Editor) older() {

@@ -225,7 +225,10 @@
 // Enter during a turn hands the prompt to the session, which queues it and
 // gives it to the model between two rounds; it is listed above the box
 // until it goes out. Up in an empty box takes everything that waits back
-// into the box for editing, and Enter sends it again as one prompt. A
+// into the box for editing, and Enter sends it again as one prompt. With
+// nothing waiting, Up takes back the prompt the turn works on, to be changed
+// in place: Enter puts the change in its place (inplace.go), and until it
+// has gone out the interface holds what Enter sends, to send it after. A
 // slash command typed during a turn waits for the session to go idle,
 // unless it is one of the few that act at once (/status, /model,
 // /permissions, /think and the like). Commands run one at a time: one of
@@ -332,6 +335,11 @@
 //	Ctrl+C                 busy: stop the turn. Idle: clear the box, and again to leave (cc 3)
 //	Ctrl+D                 empty box, twice: leave (cc 3)
 //	Up                     empty box, prompts queued: take the queue back for editing (ui UI-31)
+//	Up                     empty box, nothing queued, a turn at work on a prompt you typed: take it
+//	                       back to change it in place, the turn going on meanwhile. Enter with it
+//	                       changed stops the turn, takes the conversation back to before it (as Esc
+//	                       Esc does, the files as they are) and sends the change; unchanged, or with
+//	                       the box emptied, it goes on as it was (own; DECISIONS 521)
 //	Alt+Up, Ctrl+X Up      take back the one prompt queued last, and leave the rest queued. Up
 //	                       takes all; this key is beside it, and Alt+Up is a key terminals and
 //	                       tmux leave alone. The chord is for a terminal that does not send Alt+Up
@@ -461,10 +469,12 @@
 //     OtherHistory() []string (oldest first), which Ctrl+R searches after
 //     the session's own prompts. Up never walks them.
 //   - Alt+Up: a method Withdraw(id string) (agent.Prompt, bool).
-//   - Esc Esc in an empty box and /rewind: a method RewindPoints()
-//     []app.RewindPoint for the list; going back is the command
-//     /rewind N, whose result says the session's state is to be forgotten
-//     (CommandResult.Reset) and gives the prompt back for the box (Draft).
+//   - Esc Esc in an empty box and /rewind, and Up's change of the prompt
+//     at work in place: the methods RewindPoints() []app.RewindPoint, for
+//     the list, and Rewind(ctx, point) (string, error). The list's going
+//     back is the command /rewind N, whose result says the session's state
+//     is to be forgotten (CommandResult.Reset) and gives the prompt back
+//     for the box (Draft); a prompt changed in place goes back with Rewind.
 //   - /config with nothing after it, the picker: a method ConfigChoices()
 //     []app.ConfigChoice; changing one is the command /config key=value.
 //   - /export with nothing after it asks where to: the command

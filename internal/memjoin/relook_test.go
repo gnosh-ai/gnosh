@@ -9,6 +9,7 @@ import (
 
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
+	"github.com/gnosh-ai/gnosh/internal/core"
 	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
 
@@ -308,6 +309,21 @@ func TestClosedAsksOfASessionsLog(t *testing.T) {
 	// session's: their messages are that session's to take up.
 	if got := closedAsks(b.ts.Entries(), "another-session"); len(got) != 0 {
 		t.Errorf("a session with no book of its own has closed asks: %q", names(got))
+	}
+	// A message a rewind took back (takenBack) left the book with no check
+	// closing it: its prompt is not in the conversation the look is given.
+	// One whose prompt is there was closed.
+	if _, err := b.ts.Append(transcript.Entry{Type: transcript.TypeUser, Message: core.UserText("v"),
+		Extra: map[string]json.RawMessage{loopKey: json.RawMessage(`{"kind":"prompt","id":"p-v"}`)}}); err != nil {
+		t.Fatal(err)
+	}
+	b.j.mu.Lock()
+	b.j.asks.open = []askRecord{{Name: "asked-v", Words: "v", At: at.Add(time.Hour), Prompt: "p-v"}, {Name: "asked-w", Words: "w", At: at.Add(time.Hour), Prompt: "p-w"}}
+	b.j.mu.Unlock()
+	b.j.keepAsks()
+	write()
+	if got := names(closedAsks(b.ts.Entries(), b.ts.ID())); !strings.Contains(got, "asked-v") || strings.Contains(got, "asked-w") {
+		t.Errorf("closed asks = %q, want v, whose prompt is in the conversation, and not w, whose is not", got)
 	}
 }
 

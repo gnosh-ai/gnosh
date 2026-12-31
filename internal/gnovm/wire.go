@@ -243,7 +243,7 @@ type (
 	}
 	// goalReq is one of the goal calls: Op is "bind", "turn", "reopen",
 	// "closed" or "clear"; or one of the user's asks' (memasks.go):
-	// "ask-file", "ask-label", "ask-states" or "ask-close".
+	// "ask-file", "ask-label", "ask-states", "ask-close" or "ask-drop".
 	goalReq struct {
 		Op        string       `json:"op"`
 		Project   string       `json:"project"`

@@ -40,6 +40,12 @@ import (
 // own is placed by the server, as before. (A sub-agent's requests name a
 // slot of the sub-agent's own: subslot.go.) A session whose requests name
 // a slot of their own (extraBody) is left as it is.
+//
+// A rewind in between does not lose it: a person who changes the prompt
+// that was being read (Up, then Enter) has the turn stopped and the
+// conversation taken back to before it, and the session opened again
+// carries the note (carryStop), so that the changed prompt goes on in the
+// slot from what was read, up to where it differs.
 
 // stoppedFor is how long after a request of the session's was stopped the
 // next one names its slot: a server that has let the slot go by then gives
@@ -117,6 +123,18 @@ func (l *live) stopMoment(ev any) {
 		l.stopped.at, l.stopped.slot, l.stopped.in, l.stopped.held = l.p.now(), slot, server, l.stopped.msgs
 		l.stopped.mu.Unlock()
 	}
+}
+
+// carryStop gives a session that a rewind opened again the note old kept
+// of its last stopped request. The conversation taken back holds fewer
+// messages than that request did, so any count will do.
+func (l *live) carryStop(old *live) {
+	old.stopped.mu.Lock()
+	at, slot, in := old.stopped.at, old.stopped.slot, old.stopped.in
+	old.stopped.mu.Unlock()
+	l.stopped.mu.Lock()
+	l.stopped.at, l.stopped.slot, l.stopped.in, l.stopped.held = at, slot, in, 0
+	l.stopped.mu.Unlock()
 }
 
 // nameSlot has a request that carries the session's conversation name the

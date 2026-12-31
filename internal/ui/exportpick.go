@@ -43,7 +43,7 @@ func (s *session) chooseExport(line string) bool {
 		if s.busy {
 			// As the command typed now would: it waits for the turn's end.
 			s.cmdq = append(s.cmdq, line)
-			s.queued()
+			s.tellTakeBack()
 			return
 		}
 		s.run(line)

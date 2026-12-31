@@ -455,6 +455,44 @@ func TestBinaryInTmuxRewind(t *testing.T) {
 	w.Model.Done()
 }
 
+// A prompt changed in place, in the full interface: Up while its turn runs
+// takes it back into the box with the turn still running, and Enter with
+// it changed stops the turn and sends the change, which the model reads in
+// place of the prompt it replaced.
+func TestBinaryInTmuxChangeInPlace(t *testing.T) {
+	hold := make(chan struct{})
+	defer close(hold)
+	w := apptest.NewWorld(t,
+		apptest.Reply{Text: "First answer."},
+		apptest.Reply{Text: "A reply that is held back.", Hold: hold},
+		apptest.Reply{Text: "The changed prompt is answered."},
+	)
+	asksAnswered(w)
+	p := openPane(t, w)
+	p.see("GNOSH", "idle")
+	p.send("the first prompt", "Enter")
+	p.see("First answer.", "done in")
+	p.send("tell me about the cat", "Enter")
+	p.see("A reply")
+	p.send("", "Up")
+	p.see("Enter puts this in place of your prompt")
+	if os.Getenv("GNOSH_UI_SHOW") != "" {
+		t.Logf("with the prompt taken back, tmux shows:\n%s", p.screen())
+	}
+	p.send("", "BSpace", "BSpace", "BSpace")
+	p.send("dog", "Enter")
+	p.see("Your prompt is changed in place", "> tell me about the dog", "The changed prompt is answered.")
+	requests := ownRequests(w)
+	last := string(requests[len(requests)-1].Body)
+	if !strings.Contains(last, "First answer.") || !strings.Contains(last, "tell me about the dog") || strings.Contains(last, "about the cat") || strings.Contains(last, "held back") {
+		t.Errorf("after the prompt was changed in place the model was sent:\n%s", last)
+	}
+	p.send("", "C-d", "C-d")
+	p.see("gnosh ended with 0")
+	checkSession(t, w)
+	w.Model.Done()
+}
+
 // The queue's keys and the commands that look at and change sessions, in
 // the full interface: one queued prompt is taken back, the rest is sent
 // at once, /context and /rename answer, and /resume opens an earlier

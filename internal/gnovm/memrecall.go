@@ -89,11 +89,18 @@ func (l *Lazy) reach(project string, wide bool) *memReach {
 // ended is not seen. "" when mem has not changed since, or holds nothing
 // to tell.
 func (l *Lazy) MemChanged(project, session string, since time.Time, wide bool) string {
-	st, ok := readMemStatus(memDir(l.opts.Dir, project))
-	if !ok || st.At <= since.Unix() {
+	if !l.MemNewer(project, since) {
 		return ""
 	}
 	return l.MemBlock(project, session, wide)
+}
+
+// MemNewer reports whether project's mem changed after since, in whole
+// seconds, as MemChanged takes it, without making the block (which marks
+// what it shows as shown).
+func (l *Lazy) MemNewer(project string, since time.Time) bool {
+	st, ok := readMemStatus(memDir(l.opts.Dir, project))
+	return ok && st.At > since.Unix()
 }
 
 // MemSummarized is told that session was summarized: what it was shown

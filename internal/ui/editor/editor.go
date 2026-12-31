@@ -59,9 +59,10 @@ const (
 	// (Ctrl+G). The application reads Text or Draft, runs the editor and
 	// puts the result back with SetText.
 	ActionEditor
-	// ActionQueue asks for the prompts that are waiting to be put back
-	// in the box (Up on an empty box, after SetQueued(true)).
-	ActionQueue
+	// ActionTakeBack asks for what the application has to give back to the
+	// box: the prompts that are waiting, or the prompt being worked on (Up
+	// on an empty box, after SetTakeBack(true)).
+	ActionTakeBack
 )
 
 // String names the action.
@@ -79,8 +80,8 @@ func (a Action) String() string {
 		return "help"
 	case ActionEditor:
 		return "editor"
-	case ActionQueue:
-		return "queue"
+	case ActionTakeBack:
+		return "take back"
 	}
 	return "none"
 }
@@ -329,8 +330,8 @@ type Editor struct {
 	dismissed    pos         // the word whose list Esc closed
 	hasDismissed bool
 
-	locked, busy, queued bool
-	armed                press // the key waiting for its second press
+	locked, busy, takeBack bool
+	armed                  press // the key waiting for its second press
 
 	vim vimState // vim's keys (vim.go)
 
@@ -580,10 +581,11 @@ func (e *Editor) Locked() bool { return e.locked }
 // leave the text alone.
 func (e *Editor) SetBusy(busy bool) { e.busy = busy }
 
-// SetQueued tells the editor whether prompts are waiting in the
-// application's queue. While they are, Up on an empty box asks for them
-// back (ActionQueue) instead of walking the history.
-func (e *Editor) SetQueued(queued bool) { e.queued = queued }
+// SetTakeBack tells the editor whether the application has something to
+// give back to the box: prompts waiting in its queue, or the prompt being
+// worked on. While it has, Up on an empty box asks for it (ActionTakeBack)
+// instead of walking the history.
+func (e *Editor) SetTakeBack(on bool) { e.takeBack = on }
 
 // SetPlaceholder changes what is shown while the box is empty.
 func (e *Editor) SetPlaceholder(s string) { e.placeholder = s }

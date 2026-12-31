@@ -44,6 +44,10 @@ import (
 type RewindPoint struct {
 	// ID names the point for Rewind.
 	ID string
+	// Prompt is the prompt's id, as its events name it
+	// (agent.PromptEvent.ID): how a front end finds the point of a prompt
+	// it saw go out.
+	Prompt string
 	// Text is the prompt, and Time when it was sent.
 	Text string
 	Time time.Time
@@ -103,7 +107,7 @@ func (l *live) rewindGroup() (points []RewindPoint, before, queued map[string]st
 			if text == "" {
 				continue
 			}
-			points = append(points, RewindPoint{ID: entries[i].UUID, Text: text, Time: e.Time})
+			points = append(points, RewindPoint{ID: entries[i].UUID, Prompt: e.ID, Text: text, Time: e.Time})
 			if at, ok := first[e.ID]; ok && at > 0 {
 				// A side question this prompt took out of the model's view
 				// comes back with it: the cut stands before the prompt's
@@ -285,6 +289,7 @@ func (c *controls) rewindWith(ctx context.Context, point string, files bool, kep
 	if err != nil {
 		return "", filesSaid, fmt.Errorf("the conversation was taken back, but the session could not be opened again: %w", err)
 	}
+	next.carryStop(old)
 	c.mu.Lock()
 	c.l = next
 	c.mu.Unlock()

@@ -574,6 +574,10 @@ type controls struct {
 	skips     int  // how often SkipPermissions was called
 	commands  []string
 	command   func(ctx context.Context, line string) (app.CommandResult, error)
+	// rewound are the points a rewindControls went back to, and rewindErr
+	// what its Rewind fails with, when a test set it.
+	rewound   []string
+	rewindErr error
 	state     agent.State
 	ctxs      agent.ContextStatus
 	info      app.SessionInfo

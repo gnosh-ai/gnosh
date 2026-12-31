@@ -101,6 +101,9 @@ type reminderState struct {
 func (j *join) promptLines(ctx context.Context, info agent.LineInfo) ([]agent.Part, error) {
 	var parts []agent.Part
 	typed := info.Prompt.Typed()
+	// What a rewind took back is given up first: nothing read of mem below
+	// may show it as open.
+	j.dropTaken(ctx)
 	// A side question that is still in the model's view leaves it when the
 	// work goes on (aside.go): now, before anything of this prompt is
 	// stored, so that the cut takes the end of the conversation.
@@ -126,14 +129,7 @@ func (j *join) promptLines(ctx context.Context, info agent.LineInfo) ([]agent.Pa
 	case info.First:
 		block = j.withChats(ctx, j.vms.MemBlock(j.project, j.id, j.wide()))
 	case typed:
-		if since, ok := j.newestMessage(); ok {
-			// What the check of the asks closed after the session last
-			// spoke is a change of the session's own, not news of mem's.
-			j.mu.Lock()
-			if j.asks.wrote.After(since) {
-				since = j.asks.wrote
-			}
-			j.mu.Unlock()
+		if since, ok := j.newsSince(); ok {
 			if block = j.vms.MemChanged(j.project, j.id, since, j.wide()); block != "" {
 				block = j.withChats(ctx, block)
 			}
@@ -170,7 +166,7 @@ func (j *join) promptLines(ctx context.Context, info agent.LineInfo) ([]agent.Pa
 		// is recalled still go with the prompt, the lines do not.
 		return parts, nil
 	}
-	others, filed := j.fileAsk(ctx, info.Prompt.Text)
+	others, filed := j.fileAsk(ctx, info.Prompt.Text, info.ID)
 	// (Its frame may begin at the message: asklead.go.)
 	j.fileLead(info, filed)
 	parts = append(parts, agent.Part{Source: srcMemLine, Text: j.texts.MemLine(others...)})
@@ -197,6 +193,24 @@ func (j *join) newDay(day string) bool {
 func (j *join) memNotice() {
 	j.newDay(j.now().Format(time.DateOnly))
 	j.tell(agent.LevelWarning, "mem", j.vms.MemNotice(j.project))
+}
+
+// newsSince is when a change of mem became news to the session: its newest
+// message, or the last change it made of mem for the person's asks, when
+// that came later (what the check of the asks closed after the session
+// last spoke is a change of the session's own, not news of mem's). ok is
+// false while the session has no message.
+func (j *join) newsSince() (time.Time, bool) {
+	since, ok := j.newestMessage()
+	if !ok {
+		return since, false
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.asks.wrote.After(since) {
+		since = j.asks.wrote
+	}
+	return since, true
 }
 
 // newestMessage is the time of the session's newest message: the moment
@@ -492,13 +506,14 @@ func (j *join) marks(e agent.Entry) []transcript.Entry {
 // load reads from the session's log what the join keeps in memory while
 // the session runs: the count of replies since mem was last used, the
 // todos the large-step line was said of, the goal the session is bound
-// to, its task list, and the person's asks that are open. A new session
-// has none of it.
+// to, its task list, and the person's asks that are open, but for those a
+// rewind took back. A new session has none of it.
 func (j *join) load() {
 	if j.ts == nil {
 		return
 	}
-	entries := transcript.Conversation(j.ts.Entries())
+	all := j.ts.Entries()
+	entries := transcript.Conversation(all)
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	counting := true
@@ -530,6 +545,7 @@ func (j *join) load() {
 	j.goal.load(j.id, entries)
 	j.tasks.load(entries)
 	j.asks.load(entries)
+	j.asks.takenBack(all, entries, j.id)
 	if !j.asks.booked {
 		// No message of this session has been judged yet: the check
 		// that judges them from the first is this gnosh's (relook.go).

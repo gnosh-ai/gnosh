@@ -873,3 +873,10 @@ func (c *Client) AskClose(ctx context.Context, project, name, result string) err
 	_, err := c.goal(ctx, goalReq{Op: "ask-close", Project: project, Binding: GoalBinding{Name: name}, Reason: result})
 	return err
 }
+
+// AskDrop gives up an ask of session's whose message was taken back; see
+// Host.AskDrop.
+func (c *Client) AskDrop(ctx context.Context, project, session, name, why string) error {
+	_, err := c.goal(ctx, goalReq{Op: "ask-drop", Project: project, Session: session, Binding: GoalBinding{Name: name}, Reason: why})
+	return err
+}

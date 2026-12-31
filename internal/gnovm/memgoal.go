@@ -487,6 +487,8 @@ func (h *Host) goal(ctx context.Context, req goalReq) (goalResp, error) {
 		resp.Asks, err = h.AskStates(ctx, req.Project, req.Session, req.Names, req.Show)
 	case "ask-close":
 		err = h.AskClose(ctx, req.Project, req.Binding.Name, req.Reason)
+	case "ask-drop":
+		err = h.AskDrop(ctx, req.Project, req.Session, req.Binding.Name, req.Reason)
 	default:
 		err = fmt.Errorf("unknown goal call %q", req.Op)
 	}

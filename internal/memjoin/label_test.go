@@ -2,6 +2,7 @@ package memjoin
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -11,8 +12,10 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/app/apptest"
+	"github.com/gnosh-ai/gnosh/internal/core"
 	"github.com/gnosh-ai/gnosh/internal/gnovm"
 	gnovmtools "github.com/gnosh-ai/gnosh/internal/gnovm/tools"
+	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
 
 // labelling is the side model of these tests: it labels as label says, by
@@ -387,7 +390,7 @@ func TestLabelOfAMessageThatChanged(t *testing.T) {
 	b := newBench(t, Options{}, nil)
 	j, ctx := b.join(), context.Background()
 	const words = "paint the wall by the door and write blue harbour seven on it"
-	j.fileAsk(ctx, words)
+	j.fileAsk(ctx, words, "")
 	was := askOf(t, j, words)
 	if err := j.memSlash(ctx, &app.SlashContext{Args: "redact blue harbour seven", Session: b.s, Say: func(string, ...any) {}}); err != nil {
 		t.Fatal(err)
@@ -419,7 +422,7 @@ func TestMessageLabelledByAnotherSession(t *testing.T) {
 	b := newBench(t, Options{}, nil)
 	j, ctx := b.join(), context.Background()
 	const words = "fix the lamp in the hall"
-	j.fileAsk(ctx, words)
+	j.fileAsk(ctx, words, "")
 	old := askOf(t, j, words).Name
 	client, err := j.vms.Get()
 	if err != nil {
@@ -428,7 +431,7 @@ func TestMessageLabelledByAnotherSession(t *testing.T) {
 	if _, err := client.LabelAsk(ctx, j.project, "another-session", old, "Repair hall lamp"); err != nil {
 		t.Fatal(err)
 	}
-	j.fileAsk(ctx, "and then the door")
+	j.fileAsk(ctx, "and then the door", "")
 	if r := askOf(t, j, words); r.Name != "repair-hall-lamp" || r.Label != "Repair hall lamp" {
 		t.Errorf("the session keeps of the message: %+v", r)
 	}
@@ -446,7 +449,7 @@ func TestSameWordsAreOneMessage(t *testing.T) {
 	j, ctx := b.join(), context.Background()
 	const taken, first, second = "send the parcel once the box is here", "tidy the desk", "tidy the shelf"
 	for _, words := range []string{taken, first, second} {
-		j.fileAsk(ctx, words)
+		j.fileAsk(ctx, words, "")
 	}
 	b.mem(`mem.Wait("` + askOf(t, j, taken).Name + `", "the box")`)
 	for words, label := range map[string]string{taken: "Send parcel", first: "Tidy up", second: "Tidy up"} {
@@ -457,7 +460,7 @@ func TestSameWordsAreOneMessage(t *testing.T) {
 		if was.Label == "" {
 			t.Errorf("%q has no label: %+v", words, was)
 		}
-		if _, name := j.fileAsk(ctx, words); name != was.Name {
+		if _, name := j.fileAsk(ctx, words, ""); name != was.Name {
 			t.Errorf("%q typed again is `%s`, and was `%s`", words, name, was.Name)
 		}
 		askOf(t, j, words)
@@ -469,12 +472,17 @@ func TestSameWordsAreOneMessage(t *testing.T) {
 
 // What the session keeps of a labelled message on disk goes by the new name
 // too: its probes, and the message itself, which a probe that fails later
-// opens again with the words the person typed.
+// opens again with the words the person typed, and its prompt (for a
+// rewind that takes it back: takenBack).
 func TestLabelledMessageOpenedAgain(t *testing.T) {
 	b := newBench(t, Options{}, nil)
 	j, ctx := b.join(), context.Background()
 	const words = "the banner is crooked, put it right"
-	j.fileAsk(ctx, words)
+	if _, err := b.ts.Append(transcript.Entry{Type: transcript.TypeUser, Message: core.UserText(words),
+		Extra: map[string]json.RawMessage{loopKey: json.RawMessage(`{"kind":"prompt","id":"p-banner"}`)}}); err != nil {
+		t.Fatal(err)
+	}
+	j.fileAsk(ctx, words, "p-banner")
 	was := askOf(t, j, words)
 	j.mu.Lock()
 	j.probes.list = []probeRecord{{Todo: was.Name, Name: "straight", Command: "true", Guards: true}}
@@ -499,7 +507,7 @@ func TestLabelledMessageOpenedAgain(t *testing.T) {
 	}
 	j.askAgain(name, "asked: Fix banner")
 	r := askOf(t, j, words)
-	if r.Name != name || r.Label != "Fix banner" || !r.At.Equal(was.At) || r.Found == "" {
+	if r.Name != name || r.Label != "Fix banner" || !r.At.Equal(was.At) || r.Prompt != "p-banner" || r.Found == "" {
 		t.Errorf("the message opened again: %+v", r)
 	}
 	j.keepAsks()

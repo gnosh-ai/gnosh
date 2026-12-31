@@ -193,7 +193,7 @@ func sessionWith(t *testing.T, data []byte, width int, vim bool) {
 			continue
 		case b >= 245:
 			e.SetBusy(b%2 == 0)
-			e.SetQueued(b%3 == 0)
+			e.SetTakeBack(b%3 == 0)
 			continue
 		}
 		ev := events[int(b)%len(events)]

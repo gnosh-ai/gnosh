@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -10,7 +11,8 @@ import (
 )
 
 // rewindControls are a test's controls that list prompts to go back to,
-// and count how often the list was read.
+// count how often the list was read, and go back as a prompt changed in
+// place does (the menu goes back with the command /rewind N).
 type rewindControls struct {
 	*controls
 	points []app.RewindPoint
@@ -20,6 +22,16 @@ type rewindControls struct {
 func (c rewindControls) RewindPoints() []app.RewindPoint {
 	*c.reads++
 	return c.points
+}
+
+func (c rewindControls) Rewind(_ context.Context, point string) (string, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.rewindErr != nil {
+		return "", c.rewindErr
+	}
+	c.rewound = append(c.rewound, point)
+	return "", nil
 }
 
 // The list Esc Esc opens is read away from the loop, so that a long

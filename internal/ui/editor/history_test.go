@@ -159,16 +159,17 @@ func TestClearedDrafts(t *testing.T) {
 	g.do(`<Up>`).text("loaded")
 }
 
-// Up on an empty box asks for the queued prompts when there are any.
-func TestQueued(t *testing.T) {
+// Up on an empty box asks for what the application has to give back (the
+// queued prompts, or the prompt being worked on) when it has any.
+func TestTakeBack(t *testing.T) {
 	g := newRig(t, 20, Options{})
 	g.e.SetHistory(drafts("old"))
-	g.e.SetQueued(true)
-	g.do(`<Up>`).action(ActionQueue).text("")
+	g.e.SetTakeBack(true)
+	g.do(`<Up>`).action(ActionTakeBack).text("")
 	// With text in the box Up is ordinary history.
 	g.do(`"x" <Up>`).action(ActionNone).text("old")
 	g.do(`<Down> <Backspace>`).text("")
-	g.e.SetQueued(false)
+	g.e.SetTakeBack(false)
 	g.do(`<Up>`).action(ActionNone).text("old")
 }
 

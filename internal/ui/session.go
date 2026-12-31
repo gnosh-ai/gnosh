@@ -146,6 +146,33 @@ type sent struct {
 	draft editor.Draft
 }
 
+// gonePrompt is a prompt the person typed that went out: its id, what was
+// typed, and what went with it.
+type gonePrompt struct {
+	id     string
+	draft  editor.Draft
+	attach []core.Block
+}
+
+// draftOut is a prompt the interface holds until it can send it: what the
+// box held, and what goes with it.
+type draftOut struct {
+	draft  editor.Draft
+	attach []core.Block
+}
+
+// replacement is what goes in the place of the person's prompt of that id
+// (of), once its turn has stopped and the conversation is back to before
+// it; after are the prompts they sent meanwhile, which go out after it.
+// going says the conversation is being taken back, and retry that a turn
+// began meanwhile: a refusal then is tried again once the session is idle.
+type replacement struct {
+	of string
+	draftOut
+	after        []draftOut
+	going, retry bool
+}
+
 // reply is the reply the model is writing.
 type reply struct {
 	// md renders the answer; it is nil until the answer's first piece.
@@ -286,6 +313,13 @@ type session struct {
 	attach []core.Block
 	// sending are the prompts sent and not yet seen going out.
 	sending []sent
+	// working is the person's prompt that the turn which runs works on:
+	// the newest of theirs that went out in it. inPlace is that prompt
+	// while the box holds it to be changed in place (editInPlace), and
+	// replacing what goes in its place once the turn has stopped
+	// (replace).
+	working, inPlace *gonePrompt
+	replacing        *replacement
 	// lastInput is when a key was last pressed.
 	lastInput time.Time
 	// restartWanted says gnosh itself wants the session to start again
@@ -1220,6 +1254,13 @@ func later(a, b time.Time) time.Time {
 		return b
 	}
 	return a
+}
+
+// goBusy notes that the session has work in hand: a turn is on its way.
+func (s *session) goBusy() {
+	s.busy, s.stopping = true, false
+	s.idleSince = time.Time{}
+	s.setPhase(phStarting)
 }
 
 // goIdle notes that the session has nothing in hand.

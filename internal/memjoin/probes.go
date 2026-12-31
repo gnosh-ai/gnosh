@@ -405,7 +405,7 @@ func (j *join) askAgain(todo, title string) {
 		was = askRecord{Words: words, At: j.now()}
 	}
 	j.asks.open = append(j.asks.open, askRecord{
-		Name: todo, Words: was.Words, Label: was.Label, At: was.At,
+		Name: todo, Words: was.Words, Label: was.Label, At: was.At, Prompt: was.Prompt,
 		Found: "not done: its probe fails again",
 	})
 }

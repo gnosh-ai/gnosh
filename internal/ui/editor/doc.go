@@ -116,7 +116,8 @@
 //	History
 //	Up on the first row            the entry before; the draft being typed is kept (cc 2.4)
 //	Down on the last row           the entry after, and after the newest, the draft (cc 2.4)
-//	Up on an empty box             the queued prompts, when SetQueued(true): ActionQueue (ui UI-31)
+//	Up on an empty box             what the application gives back (the queued prompts, or the prompt
+//	                               being worked on), when SetTakeBack(true): ActionTakeBack (ui UI-31)
 //	Ctrl+R                         search the history as letters are typed (cc 2.4)
 //	  Ctrl+R, Up                   the next older match (cc 2.4; Up own)
 //	  Ctrl+S, Down                 the next newer match (own)

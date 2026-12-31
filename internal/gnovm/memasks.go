@@ -212,6 +212,16 @@ func (h *memHost) askClose(ctx context.Context, name, result string) error {
 	return err
 }
 
+// askDrop gives ask name up, with why, as an input of session's: the message
+// it files was taken back, the conversation gone back to before it. Being the
+// session's, it may give up a todo the session entered in the turn that was
+// taken back, which a stack derived again no longer holds. mem refuses
+// while another session holds it, and the ask then stays open.
+func (h *memHost) askDrop(ctx context.Context, session, name, why string) error {
+	_, err := h.call(ctx, memRequest{Code: "mem.Drop(" + strconv.Quote(name) + ", " + strconv.Quote(memLine(why, 300)) + ")", Session: session})
+	return err
+}
+
 // lastGoalsJSON reads the n goals that mem.JSON(names...), printed last,
 // gives.
 func lastGoalsJSON(out string, n int) ([]memGoalJSON, error) {
@@ -273,4 +283,13 @@ func (h *Host) AskClose(ctx context.Context, project, name, result string) error
 	defer h.mu.Unlock()
 	h.ensureBase()
 	return h.mem(project).askClose(ctx, name, result)
+}
+
+// AskDrop gives up an ask of session's whose message was taken back; see
+// askDrop.
+func (h *Host) AskDrop(ctx context.Context, project, session, name, why string) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.ensureBase()
+	return h.mem(project).askDrop(ctx, session, name, why)
 }

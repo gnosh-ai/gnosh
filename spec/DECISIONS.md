@@ -14633,3 +14633,105 @@ or kept with the reason said (27).
     gave on a short screen, and "shows all" said where not all could be
     shown, an unfolded list that outlived its job, and the turns of a loop
     taking rows before other done steps: all mended.
+
+521. **Up changes the prompt at work in place.** Jae, 30 December 2026:
+    "when i type up to modify the last prompt being worked on, it doesn't
+    edit the prompt in place, a new prompt gets queued. also shouldn't it
+    like do some optimization where if it hadn't yet read my whole prompt,
+    and i only edit the last bit of my prompt, it doesn't need to lose any
+    time?" (and on 11 December: "WHen i type 'up' to edit my last message it
+    doesn't edit in place."). Up in an empty box brought the prompt back from
+    the history as a new draft, as Claude Code's does, and Enter queued it
+    behind the turn that still worked on the old one. The rulings:
+    - *Up in an empty box, with nothing of the person's waiting, takes back
+      the prompt the turn works on,* the newest they typed that went out in
+      it, to be changed in place. The turn goes on meanwhile, so a prompt
+      left as it was, or a box emptied, loses nothing; a line under the box
+      says what Enter does. Prompts that wait still come back first; with no
+      turn at work on a prompt of theirs that has words, Up walks the
+      history; and an entry of the history sent from the box is a prompt of
+      its own, as before.
+    - *Enter with it changed puts the change in its place:* the turn stops,
+      the conversation goes back to before the prompt as the rewind takes
+      it (the conversation only: the files stay as they are), and the change
+      goes out, under a line that says so. A turn that ended meanwhile is
+      taken back the same way, answer and all; once another turn has begun
+      after it, the box's text is a new prompt, and a line says so.
+    - *Until the change has gone out it is a turn.* What the person sends
+      meanwhile is held by the interface and goes out after it (the session
+      would else take it first, and the going back cut it); a command that
+      waits for a turn waits for the change's; /clear, or another session
+      behind the controls, puts the change back into the box with what was
+      held. A turn that begins meanwhile is stopped, and a going back it
+      held up is tried again. Whatever came into the conversation after the
+      old prompt goes back with it, as Esc Esc takes it: gnosh's own news
+      among it (a command in the background that ended, a message from
+      another machine) is not told again. Sending such news again after the
+      change was tried and taken out: among it are gnosh's nudges and the
+      checks' objections about the prompt replaced, and the news of work
+      the turn taken back began, which the conversation no longer shows.
+    - *Nothing a model server on the person's machine had read is lost.*
+      The request after a stopped one names the slot it was in (item 428),
+      and a rewind in between now carries that, with no count of messages
+      to match, since the conversation taken back holds fewer. The server
+      goes on from what it had read, and reads anew only from where the
+      change begins: on a model whose layers look back over a window, from
+      the save point at the prompt's start, which llama.cpp makes as it
+      reads past the last message of the person's.
+    - *A rewind takes back the asks gnosh filed for the prompts it cuts*
+      (item 435). Their record was written as each message went out, before
+      the message, so a rewind kept it, and the model went on being told
+      that the taken-back message was open (Esc Esc did so too). An ask now
+      keeps the id of its message. A session opened again lets go of those
+      whose message a rewind cut, and of those it typed itself mem gives up
+      the todos as the next prompt goes out, before anything of mem goes
+      with it. They are read from every record of the session's since the
+      reply before the first of those (a message's record is written as it
+      goes out, before it and the prompts that go out with it), since a
+      second rewind may go back past the record the first one left. The todo
+      of a message a branch took over from its source is the source's, and a
+      todo an open ask has come to hold is that ask's. mem gives them up by
+      the session's own input, which may give up a todo the turn taken back
+      had entered (the frame line of item 474 tells the model to enter it
+      first), and only where it holds them open still. That is the
+      session's own change of mem, told as no news unless mem had news
+      before it; in plan mode or under the hold it waits, as other changes
+      of mem do. Nor does the look of item 472 take such a message for one
+      an older gnosh closed.
+    - *When the conversation cannot be taken back* (a command runs in the
+      background, which opening the session again would stop), the change
+      still goes out, after the old prompt, and a line says why the old one
+      stays.
+    Weighed against: stopping the turn at Up, as Claude Code restores a
+    prompt that has no answer yet (the server would sit idle while he edits,
+    the very loss he asked about); sending the change at once beside the old
+    prompt, as Ctrl+Enter does (the model would read both, and the old one's
+    ask would stay open); a take-back that does not open the session again
+    (each feature that works things out from the conversation would need an
+    undo of its own, which the rewind's reopening spares). Tests: the
+    interface's Up, Enter, an unchanged prompt, an emptied box, a queue, a
+    scheduled task's turn, a prompt of an attachment alone, a turn that
+    ended meanwhile, Esc meanwhile, a turn begun or on its way meanwhile
+    before and while the conversation goes back, what is sent while the
+    change waits, Alt+Up and Ctrl+Enter then, /clear and a waiting command
+    then, a change that cannot be sent, an entry of the history, another
+    turn begun after the prompt's, and a conversation that cannot be taken
+    back; the request after a stopped turn and a rewind names the stopped
+    slot, though it holds fewer messages; which asks a rewind takes back
+    (from every record since, the source's left alone in a branch, a todo
+    an open ask holds again left alone); an ask taken back leaves the
+    record and mem, also after two rewinds with no message between, one
+    the check had closed is let go with no word, one the turn had entered
+    is given up all the same, the giving up brings no <mem> block and hides
+    none that was news, and the look passes over it; and the real program
+    in tmux, which found the ask still open. An independent review by
+    another Claude, in six rounds, found a prompt typed while the change
+    waited cut by the going back, a false warning for an ask the check had
+    closed, an ask the turn had entered that mem would not give up, an ask
+    two rewinds left open for good, /clear run under the change's turn, a
+    <mem> block for the session's own change and one hidden that was news,
+    Up and the history reaching past what was meant, asks taken back across
+    a branch or from a todo an open ask held again, an ask missed whose only
+    record stood before its message, the sending again of news (taken out,
+    above), and smaller faults and stale docs; all are mended, each fault
+    with its test.

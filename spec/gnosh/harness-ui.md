@@ -248,6 +248,7 @@ behaviour are in `spec/cc/`; gnosh's differences are in the file named.
 | Esc twice within about 0.8 s, input empty | Opens the rewind list (as CC). |
 | Esc twice, input has text | Clears it, and keeps it in history so Up brings it back. The first press says that a second Esc will clear (as CC). |
 | Up, input empty, prompts queued | Brings the queued prompts back for editing (LOOP-7). |
+| Up, input empty, nothing queued, a turn at work on the user's prompt | Brings that prompt back to be changed in place; the turn goes on meanwhile. Enter with it changed stops the turn, takes the conversation back to before it, as the rewind does, and sends the change, and the model server goes on from what it had read (DECISIONS 521). Jae, 2026-12-30: "when i type up to modify the last prompt being worked on, it doesn't edit the prompt in place, a new prompt gets queued." |
 | Up, otherwise | History: the user's own prompts only. |
 | Enter with only an attachment | Sends the attachment. (It used to be dropped.) |
 | A long paste (over ten lines) | Becomes an attachment, and hooks see its text (HOOK-15). |

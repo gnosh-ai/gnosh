@@ -466,9 +466,9 @@ func TestEveryKeyInEveryState(t *testing.T) {
 			g.e.SetBusy(true)
 			return g
 		}},
-		{"prompts queued", false, false, func() *rig {
+		{"something to take back", false, false, func() *rig {
 			g := newRig(t, 30, Options{})
-			g.e.SetQueued(true)
+			g.e.SetTakeBack(true)
 			return g
 		}},
 		{"waiting for a second press", false, false, func() *rig { return newRig(t, 30, Options{}).do(`"hello" <Esc>`) }},
@@ -521,7 +521,7 @@ func TestNames(t *testing.T) {
 		"prompt": ModePrompt.String(), "command": ModeCommand.String(), "shell": ModeShell.String(),
 		"none": ActionNone.String(), "submit": ActionSubmit.String(), "interrupt": ActionInterrupt.String(),
 		"exit": ActionExit.String(), "rewind": ActionRewind.String(), "help": ActionHelp.String(),
-		"editor": ActionEditor.String(), "queue": ActionQueue.String(),
+		"editor": ActionEditor.String(), "take back": ActionTakeBack.String(),
 		"": HintNone.String(),
 	} {
 		if got != want {

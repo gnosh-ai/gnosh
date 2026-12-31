@@ -572,6 +572,176 @@ func TestReopenedSessionKeepsItsAsks(t *testing.T) {
 	has(t, "mem's view of the order", w.memShows(name), "[ ] `"+name+"` \"asked: "+order+"\"")
 }
 
+// A message taken back by a rewind (Esc Esc, or the prompt changed in place:
+// Up, then Enter) takes its ask with it. The record of the asks was written
+// as the message went out, before it, so the rewind keeps it: the session
+// opened again lets the ask go, mem gives it up as the next message goes
+// out, and the model is not told it is open.
+func TestAskTakenBackByARewind(t *testing.T) {
+	const first, second = "make the logo blue", "make the logo green"
+	w := newWorld(t, says("Which blue?"), says("Green it is."))
+	w.script.onSide = func(kind string, r apptest.Request) *apptest.Reply {
+		if kind != sideAsks {
+			return nil
+		}
+		return verdicts(r, "in progress", "it waits on the user's pick of a shade")
+	}
+	_, res := w.attach(func(ctx context.Context, c app.SessionControls, f *front) int {
+		f.say(ctx, c, first)
+		points := c.RewindPoints()
+		if len(points) != 1 {
+			t.Errorf("the points to go back to: %+v", points)
+			return 1
+		}
+		if _, err := c.Rewind(ctx, points[0].ID); err != nil {
+			t.Errorf("the rewind: %v", err)
+			return 1
+		}
+		f.say(ctx, c, second)
+		c.Quit("prompt_input_exit")
+		return 0
+	}, "-y")
+	res.wantCode(t, 0)
+	w.script.done()
+	asked := w.asksChecked()
+	if len(asked) != 2 || len(asked[0]) != 1 || len(asked[1]) != 1 || asked[0][0] == asked[1][0] {
+		t.Fatalf("the checks were shown %q, want the first message, then the second alone", asked)
+	}
+	reqs := w.script.requests()
+	hasNot(t, "the second message's prompt", lastUser(t, reqs[len(reqs)-1]), first, askListed)
+	if open := w.askBookOf(w.Sessions()[0]); len(open) != 1 || open[0]["name"] != asked[1][0] {
+		t.Errorf("the record of open asks: %v, want the second message's alone", open)
+	}
+	if shown := w.memShows(asked[0][0]); !strings.Contains(shown, "its message was taken back") {
+		t.Errorf("mem shows the first message's ask so:\n%s", shown)
+	}
+}
+
+// Two rewinds with no message between, the second further back than the
+// first: the asks of both messages are given up, though the record the
+// session was opened again from the second time predates the second ask.
+func TestAskTakenBackByTwoRewinds(t *testing.T) {
+	const first, second, third = "make the logo blue", "and the banner red", "make the logo green"
+	w := newWorld(t, says("Which blue?"), says("Which red?"), says("Green it is."))
+	w.script.onSide = func(kind string, r apptest.Request) *apptest.Reply {
+		if kind != sideAsks {
+			return nil
+		}
+		each := make([][2]string, len(checked(r)))
+		for i := range each {
+			each[i] = [2]string{"in progress", "it waits on the user's pick"}
+		}
+		return verdictsInTurn(r, each...)
+	}
+	_, res := w.attach(func(ctx context.Context, c app.SessionControls, f *front) int {
+		f.say(ctx, c, first)
+		f.say(ctx, c, second)
+		for _, n := range []int{1, 0} {
+			if _, err := c.Rewind(ctx, c.RewindPoints()[n].ID); err != nil {
+				t.Errorf("the rewind to before prompt %d: %v", n+1, err)
+				return 1
+			}
+		}
+		f.say(ctx, c, third)
+		c.Quit("prompt_input_exit")
+		return 0
+	}, "-y")
+	res.wantCode(t, 0)
+	w.script.done()
+	asked := w.asksChecked()
+	if len(asked) < 2 || len(asked[1]) != 2 {
+		t.Fatalf("the checks were shown %q, want the second shown both messages", asked)
+	}
+	for _, name := range asked[1] {
+		if shown := w.memShows(name); !strings.Contains(shown, "its message was taken back") {
+			t.Errorf("mem shows %s so:\n%s", name, shown)
+		}
+	}
+}
+
+// Giving up what a rewind took back is the session's own change of mem, no
+// news of mem's: the next message, not the session's first, carries no
+// <mem> block for it, though mem's times are whole seconds and it came more
+// than a second after the record of the asks was last written.
+func TestAskTakenBackIsNoNewsOfMems(t *testing.T) {
+	const first, second, third = "the logo is in logo.svg", "make the logo blue", "make the logo green"
+	w := newWorld(t, says("Noted."), says("Which blue?"), says("Green it is."))
+	w.script.onSide = func(kind string, r apptest.Request) *apptest.Reply {
+		if kind != sideAsks {
+			return nil
+		}
+		each := make([][2]string, len(checked(r)))
+		for i := range each {
+			each[i] = [2]string{"in progress", "it waits on the user's pick"}
+		}
+		return verdictsInTurn(r, each...)
+	}
+	_, res := w.attach(func(ctx context.Context, c app.SessionControls, f *front) int {
+		f.say(ctx, c, first)
+		f.say(ctx, c, second)
+		if _, err := c.Rewind(ctx, c.RewindPoints()[1].ID); err != nil {
+			t.Errorf("the rewind: %v", err)
+			return 1
+		}
+		time.Sleep(1100 * time.Millisecond)
+		f.say(ctx, c, third)
+		c.Quit("prompt_input_exit")
+		return 0
+	}, "-y")
+	res.wantCode(t, 0)
+	w.script.done()
+	reqs := w.script.requests()
+	typed := lastUser(t, reqs[len(reqs)-1])
+	has(t, "the third message's prompt", typed, third, askListed)
+	hasNot(t, "the third message's prompt", typed, "</mem>", second)
+}
+
+// Taken back, a message whose ask the check had closed is let go as it
+// stands in mem, done, with no word to the person; and one whose todo the
+// turn taken back had entered, as the frame line tells the model to (item
+// 474), is given up all the same: the session that entered it is the one
+// that gives it up, and stands in it no more.
+func TestAskTakenBackClosedOrEntered(t *testing.T) {
+	const first, second = "make the logo blue", "make the logo green"
+	for _, entered := range []bool{false, true} {
+		w := newWorld(t)
+		if entered {
+			w.script.add(reply(memCall("c1", `mem.Frame("asked-make-logo-blue").Push()`)))
+		}
+		w.script.add(says("Which blue?"), says("Green it is."))
+		w.script.onSide = func(kind string, r apptest.Request) *apptest.Reply {
+			if kind != sideAsks {
+				return nil
+			}
+			if entered {
+				return verdicts(r, "in progress", "it waits on the user's pick of a shade")
+			}
+			return verdicts(r, "answered", "the reply asks which blue")
+		}
+		f, res := w.attach(func(ctx context.Context, c app.SessionControls, f *front) int {
+			f.say(ctx, c, first)
+			if _, err := c.Rewind(ctx, c.RewindPoints()[0].ID); err != nil {
+				t.Errorf("the rewind: %v", err)
+				return 1
+			}
+			f.say(ctx, c, second)
+			c.Quit("prompt_input_exit")
+			return 0
+		}, "-y")
+		res.wantCode(t, 0)
+		w.script.done()
+		for _, n := range f.noticed(0) {
+			if strings.Contains(n, "would not give up") {
+				t.Errorf("entered %v: the person was told %q", entered, n)
+			}
+		}
+		shown := w.memShows("asked-make-logo-blue")
+		if took := strings.Contains(shown, "its message was taken back"); took != entered {
+			t.Errorf("entered %v: mem shows the first message's ask so:\n%s", entered, shown)
+		}
+	}
+}
+
 // A message typed inside a todo is in mem, in the person's words, and so
 // it outlives the pop of that todo, which takes what was said inside it
 // out of the model's view; it rides on the person's next prompt. On 12

@@ -2,12 +2,16 @@ package memjoin
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gnosh-ai/gnosh/internal/agent"
 	"github.com/gnosh-ai/gnosh/internal/app"
+	"github.com/gnosh-ai/gnosh/internal/core"
+	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
 
 // What a hidden prompt that starts a turn makes due for the check of the
@@ -314,5 +318,127 @@ func TestAskVerdictsAreRead(t *testing.T) {
 	got, err = readVerdicts(`{"asks": [{"name": "asked-fix-typo", "verdict": "in progress", "reason": "it will do it next"}]}`, judged[:1], beside)
 	if err != nil || got["asked-fix-typo"].verdict != verdictNotDone {
 		t.Errorf("in progress, naming nothing it waits on: %+v, %v", got, err)
+	}
+}
+
+// Giving up what a rewind took back is told as no news only when mem had
+// none before it: another's change made since the session last spoke is still
+// news, for the next prompt's <mem> block to tell (dropTaken, newsSince).
+func TestDropTakenKeepsEarlierNews(t *testing.T) {
+	for _, news := range []bool{false, true} {
+		t.Run(map[bool]string{false: "no news", true: "news"}[news], func(t *testing.T) {
+			b := newBench(t, Options{}, nil)
+			j, ctx := b.join(), context.Background()
+			if _, err := b.ts.Append(transcript.PromptEntry("make the logo blue")); err != nil {
+				t.Fatal(err)
+			}
+			j.fileAsk(ctx, "make the logo blue", "p1")
+			if news {
+				// Another session files a message of its own, a second on
+				// (mem's times are whole seconds): no message of this
+				// session's comes after it.
+				time.Sleep(1100 * time.Millisecond)
+				client, err := j.vms.Get()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, _, err := client.FileAsk(ctx, j.project, "another-session", "water the plants", time.Now(), nil); err != nil {
+					t.Fatal(err)
+				}
+				if since, _ := j.newsSince(); j.vms.MemChanged(j.project, j.id, since, false) == "" {
+					t.Fatal("mem does not tell of the other session's change")
+				}
+			}
+			j.mu.Lock()
+			j.asks.taken, j.asks.open = j.asks.open, nil
+			was := j.asks.wrote
+			j.mu.Unlock()
+			j.dropTaken(ctx)
+			j.mu.Lock()
+			bumped := j.asks.wrote.After(was)
+			j.mu.Unlock()
+			if bumped == news {
+				t.Errorf("the giving up moved the time news is told from: %v", bumped)
+			}
+			if shown := b.mem(`println(mem.Show("asked-make-logo-blue"))`); !strings.Contains(shown, "its message was taken back") {
+				t.Errorf("mem shows the ask so:\n%s", shown)
+			}
+		})
+	}
+}
+
+// Which asks a rewind took back (takenBack): from every book since the one
+// written as the first message cut went out, before it and before the
+// prompts that went out with it, the newest record of each message the
+// session typed that the conversation no longer holds, for mem to give up;
+// and of one a branch took over from its source, the ask is let go but its
+// todo is the source's. A todo an open ask has come to hold since (the same
+// words again found it open) is that ask's.
+func TestTakenBackAsks(t *testing.T) {
+	prompt := func(id, session string) transcript.Entry {
+		return transcript.Entry{Type: transcript.TypeUser, SessionID: session, Message: core.UserText(id),
+			Extra: map[string]json.RawMessage{loopKey: json.RawMessage(`{"kind":"prompt","id":"` + id + `"}`)}}
+	}
+	book := func(open ...askRecord) transcript.Entry {
+		raw, _ := json.Marshal(askBook{Open: open})
+		return transcript.Entry{Type: transcript.TypeMeta, Key: metaAsks, Value: string(raw), SessionID: "s"}
+	}
+	a0 := askRecord{Name: "asked-zero", Prompt: "p0"}
+	a1 := askRecord{Name: "asked-one", Prompt: "p1"}
+	a2 := askRecord{Name: "asked-two", Prompt: "p2"}
+	a2l := askRecord{Name: "asked-two-labelled", Prompt: "p2"}
+	a3 := askRecord{Name: "asked-two-labelled", Prompt: "p3"}
+	p0, p1, p2, p3 := prompt("p0", "source"), prompt("p1", "s"), prompt("p2", "s"), prompt("p3", "s")
+	// Each message's book stands before it; p1's turn wrote none after it
+	// (it failed), and p2's turn labelled its ask.
+	all := []transcript.Entry{book(a0), p0, book(a0, a1), p1, book(a0, a1, a2), p2, book(a0, a1, a2l), {Type: transcript.TypeRewind, To: "x"}, book(a0, a3), p3}
+	alive := []transcript.Entry{book(a0, a3), p3}
+	var a askState
+	a.load(alive)
+	a.takenBack(all, alive, "s")
+	if len(a.taken) != 1 || a.taken[0] != a1 {
+		t.Errorf("taken back: %+v, want p1's alone (p2's todo is p3's now)", a.taken)
+	}
+	if len(a.open) != 1 || a.open[0] != a3 {
+		t.Errorf("left open: %+v, want p3's alone", a.open)
+	}
+
+	// The newest record of a message, as it is labelled.
+	var labelled askState
+	labelled.load(alive[1:])
+	labelled.takenBack(all, alive[1:], "s")
+	if len(labelled.taken) != 2 || labelled.taken[1] != a2l {
+		t.Errorf("with no open ask holding its todo, taken back: %+v, want p1's and p2's labelled record", labelled.taken)
+	}
+
+	// The last message alone cut, whose turn wrote no book after it: its ask
+	// is in the book before it alone, which the rewind keeps.
+	last := []transcript.Entry{book(a0), p0, book(a0, a1), p1, book(a0, a1, a2), p2, {Type: transcript.TypeRewind, To: "x"}}
+	var one askState
+	one.load(last[:5])
+	one.takenBack(last, last[:5], "s")
+	if len(one.taken) != 1 || one.taken[0] != a2 || len(one.open) != 2 {
+		t.Errorf("the last message cut: taken back %+v, left open %+v", one.taken, one.open)
+	}
+
+	// Prompts that go out together have their books written first: p1's
+	// stands before h, a hidden prompt that went out with it, which the
+	// rewind keeps.
+	h := prompt("h", "s")
+	h.Extra[loopKey] = json.RawMessage(`{"kind":"prompt","id":"h","hidden":true}`)
+	reply := transcript.AssistantEntry(core.Message{Blocks: []core.Block{core.Text("ok")}}, core.StopEndTurn)
+	together := []transcript.Entry{book(a0), p0, reply, book(a0, a1), h, p1, {Type: transcript.TypeRewind, To: "x"}}
+	var batch askState
+	batch.load(together[:5])
+	batch.takenBack(together, together[:5], "s")
+	if len(batch.taken) != 1 || batch.taken[0] != a1 {
+		t.Errorf("a message that went out with another: taken back %+v", batch.taken)
+	}
+
+	// A file with no rewind takes nothing back.
+	var none askState
+	none.takenBack(all[:7], alive, "s")
+	if len(none.taken) != 0 {
+		t.Errorf("with no rewind, taken back: %+v", none.taken)
 	}
 }

@@ -295,8 +295,8 @@ func (e *Editor) run(k term.Key, cmd command, armed press) Result {
 		if e.plain {
 			return Result{}
 		}
-		if e.queued && e.IsEmpty() {
-			return Result{Handled: true, Action: ActionQueue}
+		if e.takeBack && e.IsEmpty() {
+			return Result{Handled: true, Action: ActionTakeBack}
 		}
 		e.older()
 	case cmdDown:

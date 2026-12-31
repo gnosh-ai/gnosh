@@ -51,10 +51,13 @@ type withdrawer interface {
 
 // rewinder is what a session's controls may also be: able to list the
 // person's prompts of this conversation, the oldest first, for the menu
-// that takes the conversation back to before one of them. The going back
-// itself is the command /rewind N.
+// that takes the conversation back to before one of them, and to take it
+// back. The menu's going back is the command /rewind N, which says so in
+// the scrollback; a prompt changed in place goes back with Rewind
+// (inplace.go).
 type rewinder interface {
 	RewindPoints() []app.RewindPoint
+	Rewind(ctx context.Context, point string) (text string, err error)
 }
 
 // resumer is what a session's controls may also be: able to list the
@@ -529,6 +532,9 @@ func (s *session) box(ev term.Event, k *term.Key) {
 	// (A picture waited for over ssh is something running that Esc
 	// stops, too.)
 	s.ed.SetBusy(s.busy || s.cmdRun != "" || s.pictureStop != nil)
+	// (An entry of the history sent from the box is a prompt of its own,
+	// whatever was taken back to be changed in place.)
+	browsing := s.ed.Browsing()
 	res := s.ed.Handle(ev)
 	s.reportVim()
 	if res.Truncated {
@@ -539,13 +545,25 @@ func (s *session) box(ev term.Event, k *term.Key) {
 		// force (see hintLines); this one is said once.
 		s.flash(res.Hint.String())
 	}
+	if s.inPlace != nil && res.Action != editor.ActionSubmit && s.ed.IsEmpty() {
+		// Emptied, the box leaves the prompt as it is.
+		s.inPlace = nil
+	}
 	switch res.Action {
 	case editor.ActionSubmit:
 		d := editor.Draft{Text: res.Text, Pastes: res.Pastes}
 		if !s.cleanToSend(&d, res.Mode) {
+			if s.ed.IsEmpty() {
+				s.inPlace = nil
+			}
 			break
 		}
 		s.failHint = ""
+		in := s.inPlace
+		if browsing {
+			in = nil
+		}
+		s.inPlace = nil
 		switch res.Mode {
 		case editor.ModeShell:
 			s.shell(d)
@@ -556,6 +574,10 @@ func (s *session) box(ev term.Event, k *term.Key) {
 				// The one word leaves, as /exit does and as it does in
 				// Claude Code. To send the word to the model, say more.
 				s.command(editor.Draft{Text: "/exit"})
+				break
+			}
+			if in != nil {
+				s.replace(in, d)
 				break
 			}
 			s.send(d)
@@ -574,25 +596,41 @@ func (s *session) box(ev term.Event, k *term.Key) {
 		s.help()
 	case editor.ActionEditor:
 		s.external()
-	case editor.ActionQueue:
+	case editor.ActionTakeBack:
 		s.takeBack()
 	}
 }
 
 // send hands a prompt to the session. While a turn runs the session
 // queues it. Either way it shows as queued until it is seen going out,
-// so it is never out of sight.
+// so it is never out of sight. While a prompt changed in place waits to go
+// out, the interface holds this one, to send it after that (inplace.go):
+// the session would else take it before the conversation goes back, and
+// the going back would cut it.
 func (s *session) send(d editor.Draft) {
-	p := agent.Prompt{Text: d.Text, Attachments: s.attach, Meta: pastedMeta(d.Pastes)}
-	id, err := s.c.Submit(p)
-	if err != nil {
+	if r := s.replacing; r != nil {
+		r.after = append(r.after, draftOut{d, s.attach})
+		s.attach = nil
+		s.tellTakeBack()
+		return
+	}
+	if err := s.submit(d); err != nil {
 		s.restore(d)
 		s.notice(agent.LevelWarning, "The prompt was not sent: "+err.Error()+"\nIt is back in the prompt box.")
-		return
+	}
+}
+
+// submit hands d to the session, with what goes with it (attach), and
+// shows it as queued until it is seen going out.
+func (s *session) submit(d editor.Draft) error {
+	id, err := s.c.Submit(agent.Prompt{Text: d.Text, Attachments: s.attach, Meta: pastedMeta(d.Pastes)})
+	if err != nil {
+		return err
 	}
 	s.attach = nil
 	s.sending = append(s.sending, sent{id: id, draft: d})
-	s.queued()
+	s.tellTakeBack()
+	return nil
 }
 
 // shell runs a line typed behind "!" as a command of the person's own,
@@ -701,7 +739,7 @@ func (s *session) command(d editor.Draft) {
 			return
 		}
 		s.cmdq = append(s.cmdq, line)
-		s.queued()
+		s.tellTakeBack()
 		return
 	}
 	s.run(line)
@@ -711,10 +749,12 @@ func (s *session) command(d editor.Draft) {
 // that runs: every one does but those that act at once. behind says another
 // waits before it: /rename keeps its place then, since /clear or /resume may
 // have opened another session by the time it runs, the one it was typed for.
+// A prompt changed in place that has still to go out is a turn already
+// (inplace.go).
 func (s *session) waitsForTurn(line string, behind bool) bool {
 	word, _, _ := strings.Cut(strings.TrimPrefix(line, "/"), " ")
 	word = strings.ToLower(word)
-	return s.busy && (!atOnce[word] || word == "rename" && behind)
+	return (s.busy || s.replacing != nil) && (!atOnce[word] || word == "rename" && behind)
 }
 
 // shownCommand is a slash command's line as the interface shows it and
@@ -744,11 +784,11 @@ func (s *session) run(line string) {
 				s.cmdStop()
 			}
 			s.cmdq = append([]string{line}, s.cmdq...)
-			s.queued()
+			s.tellTakeBack()
 			return
 		}
 		s.cmdq = append(s.cmdq, line)
-		s.queued()
+		s.tellTakeBack()
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -823,6 +863,9 @@ func (s *session) clearNow(line string) {
 	if waits {
 		s.takeBack()
 	}
+	// So does a prompt changed in place that has not gone out, with what
+	// was sent behind it: not into the session /clear leaves.
+	s.replacementBack()
 	// (What waited is in the box now.)
 	s.cmdq = []string{line}
 	if s.cmdStop != nil {
@@ -830,7 +873,7 @@ func (s *session) clearNow(line string) {
 	}
 	s.stopping = true
 	s.c.Interrupt()
-	s.queued()
+	s.tellTakeBack()
 	s.flash("The turn is being stopped so that " + oneLine(strings.Fields(line)[0]) + " runs now.")
 }
 
@@ -978,43 +1021,58 @@ func (s *session) ran(line string, res app.CommandResult, err error) {
 			return
 		}
 		if res.Name == "clear" || res.Reset {
-			// A new session stands behind the same controls, or the same
-			// one at another point of its conversation: nothing of what
-			// was under way is any more.
-			s.busy, s.stopping, s.ph = false, false, phIdle
-			s.reply, s.calls, s.queue, s.sending = reply{}, nil, nil, nil
-			s.fold = fold{}
-			s.q, s.qwait = nil, nil
-			s.loop, s.allTasks = false, false
-			s.closeView()
-			s.facts = map[string]string{}
-			s.changed = nil
-			s.lock()
+			s.anew()
 		}
-		s.refresh()
-		// (/resume: the session opened shows where it left off.)
-		s.recap()
-		// A command may have put another session behind the controls,
-		// with a task list of its own or none, and deliverables of its
-		// own or none.
-		s.setTasks(s.c.Tasks())
-		s.readDeliverables()
-		s.sideNews()
+		// A command may have put another session behind the controls.
+		s.catchUp()
 		if res.Draft != "" {
 			// The prompt a rewind went back to is in the box again, to be
 			// sent as it was or changed.
 			s.restore(editor.Draft{Text: res.Draft})
 		}
 	}
-	s.queued()
+	s.tellTakeBack()
 	s.nextCommand()
+}
+
+// anew forgets what was under way: a new session stands behind the same
+// controls, or the same one at another point of its conversation. A
+// prompt changed in place that has not gone out comes back into the box.
+func (s *session) anew() {
+	s.replacementBack()
+	s.busy, s.stopping, s.ph = false, false, phIdle
+	s.reply, s.calls, s.queue, s.sending = reply{}, nil, nil, nil
+	s.working, s.inPlace = nil, nil
+	s.fold = fold{}
+	s.q, s.qwait = nil, nil
+	s.loop, s.allTasks = false, false
+	s.closeView()
+	s.facts = map[string]string{}
+	s.changed = nil
+	s.lock()
+}
+
+// catchUp takes in the session behind the controls as it is now: another
+// may stand there, with a task list and deliverables of its own or none.
+func (s *session) catchUp() {
+	s.refresh()
+	// (/resume: the session opened shows where it left off.)
+	s.recap()
+	s.setTasks(s.c.Tasks())
+	s.readDeliverables()
+	s.sideNews()
 }
 
 // nextCommand runs the next slash command that waited for the session to go
 // idle, or for the command before it to be done. While a turn runs that is
-// the first that acts at once: it does not wait for the turn as well.
+// the first that acts at once: it does not wait for the turn as well. A
+// prompt changed in place goes first, once the session is idle (replace).
 func (s *session) nextCommand() {
 	if s.cmdRun != "" || s.done {
+		return
+	}
+	if s.replacing != nil && !s.busy {
+		s.replaceNow()
 		return
 	}
 	for i, line := range s.cmdq {
@@ -1022,7 +1080,7 @@ func (s *session) nextCommand() {
 			continue
 		}
 		s.cmdq = slices.Delete(s.cmdq, i, i+1)
-		s.queued()
+		s.tellTakeBack()
 		s.run(line)
 		return
 	}
@@ -1061,24 +1119,16 @@ func (s *session) interrupt() {
 // takeBack brings the prompts that wait for their turn back into the box
 // for editing, and off the queue: what Up does in an empty box. Slash
 // commands that waited come back after them. Enter then sends all of it
-// as one prompt.
+// as one prompt. With nothing waiting, it is the prompt the turn works on
+// that comes back, to be changed in place (inplace.go).
 func (s *session) takeBack() {
-	var d editor.Draft
-	add := func(text string, pastes []editor.Span) {
-		if strings.TrimSpace(text) == "" {
-			return
-		}
-		if d.Text != "" {
-			d.Text += "\n\n"
-		}
-		at := len(d.Text)
-		d.Text += text
-		for _, sp := range pastes {
-			d.Pastes = append(d.Pastes, editor.Span{Start: sp.Start + at, End: sp.End + at})
-		}
+	if len(s.personQueue())+len(s.cmdq) == 0 && s.changeable() {
+		s.editInPlace()
+		return
 	}
+	var d editor.Draft
 	for _, p := range s.c.TakeQueued() {
-		add(p.Text, pastesOf(p.Meta))
+		appendDraft(&d, p.Text, pastesOf(p.Meta))
 		s.attach = append(s.attach, p.Attachments...)
 		for i, x := range s.sending {
 			if x.draft.Text == p.Text {
@@ -1087,8 +1137,16 @@ func (s *session) takeBack() {
 			}
 		}
 	}
+	if r := s.replacing; r != nil {
+		// (Held behind a prompt changed in place: send.)
+		for _, p := range r.after {
+			appendDraft(&d, p.draft.Text, p.draft.Pastes)
+			s.attach = append(s.attach, p.attach...)
+		}
+		r.after = nil
+	}
 	for _, line := range s.cmdq {
-		add(line, nil)
+		appendDraft(&d, line, nil)
 	}
 	s.cmdq = nil
 	// The session's own list of what waits follows as an event; until
@@ -1104,7 +1162,23 @@ func (s *session) takeBack() {
 		s.flash("Nothing waits in the queue any more.")
 	}
 	s.restore(d)
-	s.queued()
+	s.tellTakeBack()
+}
+
+// appendDraft adds text, with the pastes in it, to d, a blank line after
+// what d holds: drafts that come back into the box together, as one.
+func appendDraft(d *editor.Draft, text string, pastes []editor.Span) {
+	if strings.TrimSpace(text) == "" {
+		return
+	}
+	if d.Text != "" {
+		d.Text += "\n\n"
+	}
+	at := len(d.Text)
+	d.Text += text
+	for _, sp := range pastes {
+		d.Pastes = append(d.Pastes, editor.Span{Start: sp.Start + at, End: sp.End + at})
+	}
 }
 
 // external opens the box's text in the person's own editor. The side
@@ -1425,7 +1499,7 @@ func (s *session) help() {
 		{"Esc Esc", "in an empty box: go back to before one of your prompts (/rewind)"},
 		{"Ctrl+C", "stop the turn; idle: clear the box, and again to leave"},
 		{"Ctrl+D", "on an empty box, twice: leave"},
-		{"Up, Down", "history; Up in an empty box takes the queue back for editing"},
+		{"Up, Down", "history; Up in an empty box takes the queue back for editing, or else your prompt at work, to change it in place"},
 		{"Alt+Up, Ctrl+X Up", "take back the prompt you queued last, and leave the others queued"},
 		{"Ctrl+Enter, Ctrl+X Ctrl+S", "while a turn runs: send, and have it read now, not after the turn"},
 		{"Ctrl+R", "search the history"},
@@ -1709,6 +1783,15 @@ func (s *session) openLocal(qs *question) {
 // Ctrl+X Up): Up alone takes all of them back, this takes one, and
 // pressed again the one before it.
 func (s *session) withdrawLast() {
+	if r := s.replacing; r != nil && len(r.after) > 0 {
+		// Sent last, it waits behind a prompt changed in place (send).
+		p := r.after[len(r.after)-1]
+		r.after = r.after[:len(r.after)-1]
+		s.attach = append(s.attach, p.attach...)
+		s.restore(p.draft)
+		s.tellTakeBack()
+		return
+	}
 	w, ok := s.c.(withdrawer)
 	if !ok {
 		s.flash("Taking one queued prompt back (Alt+Up) is not joined to this build yet. Up takes all of them back.")
@@ -1754,6 +1837,10 @@ func (s *session) withdrawLast() {
 // moved (the model is writing, or another tool runs) the turn is stopped,
 // and what was queued starts the next one at once.
 func (s *session) sendNow() {
+	if s.replacing != nil {
+		s.flash("Your changed prompt goes out as soon as the turn has stopped, and what you sent behind it after it.")
+		return
+	}
 	if !s.busy {
 		return
 	}

@@ -1672,8 +1672,9 @@ counted; a todo filed under a todo the session does not stand in or under,
 unless that todo is the task itself; other sessions' todos; and whatever
 the model kept nowhere, since gnosh files nothing by itself.
 
-`/rewind` leaves mem alone. `/branch` copies the task list, not the goal
-binding.
+`/rewind` leaves mem alone, but for the asks gnosh filed for the messages
+it took back, which mem gives up as the next prompt goes out (DECISIONS
+521). `/branch` copies the task list, not the goal binding.
 
 ---
 
