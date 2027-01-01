@@ -492,6 +492,10 @@ type Task struct {
 	// innermost of the lines in progress it stands under. One line of a
 	// list has it at most.
 	InHand bool
+	// Back marks the line of the task the session goes back to next, once
+	// it is done with the work it took up inside that one (the way back).
+	// One line of a list has it at most.
+	Back bool
 }
 
 // The values of Task.Status.

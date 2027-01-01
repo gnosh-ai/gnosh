@@ -228,7 +228,11 @@ func (j *join) newestMessage() (time.Time, bool) {
 
 // frames is the session's stack as the prompt texts take it.
 func (j *join) frames() []prompt.Frame {
-	stack := j.ts.Stack()
+	return promptFrames(j.ts.Stack())
+}
+
+// promptFrames is stack as the prompt texts take it.
+func promptFrames(stack []transcript.Frame) []prompt.Frame {
 	frames := make([]prompt.Frame, len(stack))
 	for i, f := range stack {
 		frames[i] = prompt.Frame{ID: f.ID, Purpose: f.Label}
@@ -239,10 +243,12 @@ func (j *join) frames() []prompt.Frame {
 // frameLine is the line that follows the mem line while the session
 // stands in a todo: where it stands, and what a pop does. It is written
 // from the stack as it stands at this moment, and it carries the line of
-// every slide that concerns a todo still on the stack. Last it names ask,
-// the todo gnosh filed the person's message as ("" when it could not): if
-// the message asks for work that is not the todo's in hand, it is done now
-// in that todo, whose pop brings the session back (spec/DECISIONS.md item
+// every slide that concerns a todo still on the stack, and, with a todo on
+// the stack taken up inside another, how to go back to that other one
+// (prompt.WayBack; spec/DECISIONS.md item 525). Last it names ask, the
+// todo gnosh filed the person's message as ("" when it could not): if the
+// message asks for work that is not the todo's in hand, it is done now in
+// that todo, whose pop brings the session back (spec/DECISIONS.md item
 // 474).
 func (j *join) frameLine(ask string) string {
 	frames := j.frames()
@@ -383,7 +389,8 @@ func (j *join) memReminder() string {
 // each as "under it: …" after the line that holds that one; the task's own
 // line and the todos between are left out, as the frame line beside the
 // reminder names the stack. The way back and the todos at the top follow
-// as they are. A task with no todos is its one line.
+// as they are; of a tree of the way back, only the way back's own line
+// (spec/DECISIONS.md item 525). A task with no todos is its one line.
 func remindLines(list []gnovmtools.TaskLine, stack []transcript.Frame) []gnovmtools.TaskLine {
 	hand := lineInHand(list, stack)
 	out := make([]gnovmtools.TaskLine, 0, len(list))
@@ -396,6 +403,7 @@ func remindLines(list []gnovmtools.TaskLine, stack []transcript.Frame) []gnovmto
 			under = true
 		}
 		switch {
+		case l.Kind == gnovmtools.LineWay:
 		case l.Kind != gnovmtools.LineStep, l.Depth == 1:
 			out = append(out, l)
 		case l.Depth == 0:

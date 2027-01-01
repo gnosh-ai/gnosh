@@ -12,6 +12,7 @@ package gnovmtools
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -160,7 +161,7 @@ func TestMemLines(t *testing.T) {
 	}, MemLines(gnovm.MemList{
 		Goals: []gnovm.MemGoal{flag},
 		In:    "rename-port-flag",
-		Back:  []gnovm.MemRow{{Name: "ship/test/race", Title: "find the race"}, {Name: "old-task/a", Title: "an older one"}},
+		Back:  []gnovm.MemBack{{Name: "ship/test/race", Title: "find the race"}, {Name: "old-task/a", Title: "an older one"}},
 		Tops:  []gnovm.MemRow{{Name: "tidy-changelog", Title: "tidy the changelog"}},
 	}, "s1"))
 
@@ -177,7 +178,7 @@ func TestMemLines(t *testing.T) {
 		back,
 		line(1, "ship/docs", "docs", LineOpen),
 		line(1, "ship/readme", "a README", LineWorking),
-	}, MemLines(gnovm.MemList{Goals: []gnovm.MemGoal{ship}, In: "ship/readme", Back: []gnovm.MemRow{{Name: "ship/test/race", Title: "find the race"}}}, "s1"))
+	}, MemLines(gnovm.MemList{Goals: []gnovm.MemGoal{ship}, In: "ship/readme", Back: []gnovm.MemBack{{Name: "ship/test/race", Title: "find the race"}}}, "s1"))
 
 	// The way back into the very step the session stands in is a line of
 	// its own: the step's line is one in progress, with the todo the
@@ -194,8 +195,116 @@ func TestMemLines(t *testing.T) {
 		Goals: []gnovm.MemGoal{ship},
 		In:    "ship/test/lint",
 		Path:  []gnovm.MemLevel{{Name: "ship/test", Steps: []gnovm.MemStep{{Name: "ship/test/lint", Title: "lint"}}}},
-		Back:  []gnovm.MemRow{{Name: "ship/test/race", Title: "find the race"}},
+		Back:  []gnovm.MemBack{{Name: "ship/test/race", Title: "find the race"}},
 	}, "s1"))
+}
+
+// The way back into another task brings that task's tree (spec/DECISIONS.md
+// item 525; Jae, of other work taken up deep in a tree: "i don't see that
+// previous todo tree anymore"): after the tree in hand, drawn down to the
+// todo the session goes back to, whose line reads as the way back, with no
+// line in progress. A way back into a task drawn already reads so in that
+// tree, by its own line or the line that holds it; a task with no todos is
+// its one line; a tree that lacks the todo is followed by its line.
+func TestMemLinesDrawTheWayBack(t *testing.T) {
+	line := func(depth int, kind LineKind, name, title string, state LineState) TaskLine {
+		return TaskLine{Name: name, Title: title, AtWork: title, State: state, Kind: kind, Depth: depth}
+	}
+	login := gnovm.MemGoal{Name: "asked-login", Title: "asked: fix the login page", Steps: []gnovm.MemStep{
+		{Name: "asked-login/find-bug", Title: "find the bug", Doing: "s1"},
+		{Name: "asked-login/fix", Title: "fix it"},
+	}}
+	build := gnovm.MemGoal{Name: "build", Title: "build the feature", Next: "build/code", Steps: []gnovm.MemStep{
+		{Name: "build/design", Title: "design it", Status: "done"},
+		{Name: "build/code", Title: "write the code", Doing: "s1"},
+		{Name: "build/test", Title: "test it"},
+	}}
+	code := gnovm.MemLevel{Name: "build/code", Steps: []gnovm.MemStep{
+		{Name: "build/code/parser", Title: "the parser", Doing: "s1"},
+		{Name: "build/code/lexer", Title: "the lexer"},
+	}}
+	inHand := []TaskLine{
+		line(0, LineStep, "asked-login", "asked: fix the login page", LineWorking),
+		line(1, LineStep, "asked-login/find-bug", "find the bug", LineWorking),
+		line(1, LineStep, "asked-login/fix", "fix it", LineOpen),
+	}
+	buildTree := []TaskLine{
+		line(0, LineWay, "build", "build the feature", LineOpen),
+		line(1, LineWay, "build/design", "design it", LineDone),
+		line(1, LineWay, "build/code", "write the code", LineOpen),
+		line(2, LineBack, "build/code/parser", "the parser", LineOpen),
+		line(2, LineWay, "build/code/lexer", "the lexer", LineOpen),
+		line(1, LineWay, "build/test", "test it", LineOpen),
+	}
+	require.Equal(t, append(slices.Clone(inHand), buildTree...), MemLines(gnovm.MemList{
+		Goals: []gnovm.MemGoal{login},
+		In:    "asked-login/find-bug",
+		Back:  []gnovm.MemBack{{Name: "build/code/parser", Title: "the parser", Goal: &build, Path: []gnovm.MemLevel{code}}},
+	}, "s1"))
+
+	// Taken up from the task itself, a task with no todos, and a tree
+	// that does not reach the todo.
+	require.Equal(t, append(slices.Clone(inHand),
+		line(0, LineBack, "build", "build the feature", LineOpen),
+		line(1, LineWay, "build/design", "design it", LineDone),
+		line(1, LineWay, "build/code", "write the code", LineOpen),
+		line(1, LineWay, "build/test", "test it", LineOpen),
+	), MemLines(gnovm.MemList{Goals: []gnovm.MemGoal{login}, In: "asked-login/find-bug",
+		Back: []gnovm.MemBack{{Name: "build", Title: "build the feature", Goal: &build}}}, "s1"))
+	lone := gnovm.MemGoal{Name: "tidy", Title: "tidy up"}
+	require.Equal(t, append(slices.Clone(inHand), line(0, LineBack, "tidy", "tidy up", LineOpen)),
+		MemLines(gnovm.MemList{Goals: []gnovm.MemGoal{login}, In: "asked-login/find-bug",
+			Back: []gnovm.MemBack{{Name: "tidy", Title: "tidy up", Goal: &lone}}}, "s1"))
+	require.Equal(t, append(slices.Clone(inHand),
+		line(0, LineWay, "build", "build the feature", LineOpen),
+		line(1, LineWay, "build/design", "design it", LineDone),
+		line(1, LineWay, "build/code", "write the code", LineOpen),
+		line(1, LineWay, "build/test", "test it", LineOpen),
+		line(0, LineBack, "build/code/gone", "`gone`", LineOpen),
+	), MemLines(gnovm.MemList{Goals: []gnovm.MemGoal{login}, In: "asked-login/find-bug",
+		Back: []gnovm.MemBack{{Name: "build/code/gone", Goal: &build}}}, "s1"))
+
+	// Two taken up, one inside the other, from two tasks: each tree in
+	// turn, the nearest first, and the tops after them.
+	port := gnovm.MemGoal{Name: "asked-port", Title: "asked: which port?"}
+	require.Equal(t, append(append([]TaskLine{
+		line(0, LineStep, "asked-port", "asked: which port?", LineWorking),
+	}, line(0, LineWay, "asked-login", "asked: fix the login page", LineOpen),
+		line(1, LineBack, "asked-login/find-bug", "find the bug", LineOpen),
+		line(1, LineWay, "asked-login/fix", "fix it", LineOpen)),
+		append(slices.Clone(buildTree), line(0, LineTop, "tidy", "tidy up", LineOpen))...,
+	), MemLines(gnovm.MemList{
+		Goals: []gnovm.MemGoal{port},
+		In:    "asked-port",
+		Back: []gnovm.MemBack{
+			{Name: "asked-login/find-bug", Title: "find the bug", Goal: &login},
+			{Name: "build/code/parser", Title: "the parser", Goal: &build, Path: []gnovm.MemLevel{code}},
+		},
+		Tops: []gnovm.MemRow{{Name: "tidy", Title: "tidy up"}},
+	}, "s1"))
+
+	// A way back into a task a nearer one drew already (mem gives its
+	// tree once): the line of that todo in that tree reads so, else the
+	// deepest that holds it; none of them twice.
+	for _, c := range []struct {
+		name, title string
+		at          int
+		depth       int
+	}{
+		{"build/test", "test it", 5, 1},
+		{"build/code/lexer/tokens", "the tokens", 4, 2},
+	} {
+		want := append(slices.Clone(inHand), buildTree...)
+		want[len(inHand)+c.at] = line(c.depth, LineBack, c.name, c.title, LineOpen)
+		require.Equal(t, want, MemLines(gnovm.MemList{
+			Goals: []gnovm.MemGoal{login},
+			In:    "asked-login/find-bug",
+			Back: []gnovm.MemBack{
+				{Name: "build/code/parser", Title: "the parser", Goal: &build, Path: []gnovm.MemLevel{code}},
+				{Name: c.name, Title: c.title},
+			},
+		}, "s1"), c.name)
+	}
 }
 
 // The list reaches whoever shows it after every kept call that changed a
@@ -257,8 +366,9 @@ func TestMemListReachesTheSessionsList(t *testing.T) {
 	mem(`println(mem.Show())`)
 	require.Equal(t, handed, len(lists), "a read changes nothing")
 
-	// The other work taken up: it is in hand, and the way back is shown.
-	require.Equal(t, []string{":working:rename the port flag", "back:open:build"},
+	// The other work taken up: it is in hand, and the way back is shown,
+	// in the tree it goes back to, with nothing there in progress.
+	require.Equal(t, []string{":working:rename the port flag", "way:open:ship it", "·back:open:build", "··way:open:pick the compiler", "·way:open:test"},
 		words(mem(`mem.Frame("rename-port-flag").Push()`)))
 	// Closed: the session is back, and the list is the task's again.
 	require.Equal(t, []string{":working:ship it", "·:working:build", "··:open:pick the compiler", "·:open:test"},

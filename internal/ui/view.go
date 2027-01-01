@@ -569,9 +569,15 @@ func (s *session) taskLines(width, fold, open int) (rows []string, unfold bool) 
 // list unfolded lists too. A list longer than its rows lists only what is
 // not done, and from the task in hand on when that is longer than the
 // rows too, with the tasks the one in hand stands under kept above it:
-// without them it would stand under nothing. Unfolded, it gives the rows
-// that what is not done leaves to the done tasks nearest the one in hand,
-// the turns of a loop last. One row is kept to count what is not listed.
+// without them it would stand under nothing. The way back is kept too
+// (wayTasks): the task the session goes back to next, and the first task
+// of its tree, which says whose tree it is, have their rows before the
+// ones the task in hand stands under, and the tasks between those two
+// come after them (spec/DECISIONS.md item 525: drawn after the task in
+// hand, a long task in hand folded the tree it will go back to away).
+// Unfolded, it gives the rows that what is not done leaves to the done
+// tasks nearest the one in hand, the turns of a loop last. One row is kept
+// to count what is not listed.
 func (s *session) listedTasks(most int, all bool) []int {
 	n := len(s.tasks)
 	listed := make([]int, 0, n)
@@ -593,17 +599,25 @@ func (s *session) listedTasks(most int, all bool) []int {
 	switch {
 	case len(listed) > keep:
 		// The task in hand is one of them: it is not done. Nor are
-		// the tasks it stands under, the nearest of which are kept.
+		// the tasks it stands under, the nearest of which are kept,
+		// after the way back's first two (room is what the one in hand
+		// leaves).
 		above := s.tasksAbove(hand)
 		above = slices.DeleteFunc(above, func(i int) bool { return s.tasks[i].Status == app.TaskCompleted })
-		if room := max(keep-1, 0); len(above) > room {
+		way := s.wayTasks(hand, above)
+		room := max(keep-1, 0)
+		w := min(len(way), 2, room)
+		if room -= w; len(above) > room {
 			above = above[len(above)-room:]
 		}
-		rest := slices.DeleteFunc(slices.Clone(listed), func(i int) bool { return slices.Contains(above, i) })
-		room := keep - len(above)
+		room -= len(above)
+		kept := append(slices.Clone(above), way[:w]...)
+		kept = append(kept, way[w:w+min(room, len(way)-w)]...)
+		rest := slices.DeleteFunc(slices.Clone(listed), func(i int) bool { return slices.Contains(kept, i) })
+		room = keep - len(kept)
 		at, _ := slices.BinarySearch(rest, hand)
 		from := max(min(at, len(rest)-room), 0)
-		listed = append(above, rest[from:min(from+room, len(rest))]...)
+		listed = append(kept, rest[from:min(from+room, len(rest))]...)
 		slices.Sort(listed)
 	case all:
 		// The nearest first, and of two as near the one before it: what
@@ -668,6 +682,32 @@ func lessNumbers(s string) string {
 // most, in steps of two columns: a task deeper than that stands with the
 // ones at that depth, so that its words keep their room.
 const maxTaskDepth = 8
+
+// wayTasks is the places of the way back's tasks that a folded list keeps:
+// the task the session goes back to next (app.Task.Back), then the first
+// task of its tree, then the tasks between them, the nearest first; none
+// that is done, the task in hand, or among skip. None when no task is the
+// way back.
+func (s *session) wayTasks(hand int, skip []int) []int {
+	back := slices.IndexFunc(s.tasks, func(t app.Task) bool { return t.Back })
+	keep := func(i int) bool {
+		return i != hand && s.tasks[i].Status != app.TaskCompleted && !slices.Contains(skip, i)
+	}
+	if back < 0 || !keep(back) {
+		return nil
+	}
+	way := []int{back}
+	above := s.tasksAbove(back)
+	if len(above) > 0 && keep(above[0]) {
+		way = append(way, above[0])
+	}
+	for k := len(above) - 1; k >= 1; k-- {
+		if keep(above[k]) {
+			way = append(way, above[k])
+		}
+	}
+	return way
+}
 
 // tasksAbove is the places of the tasks the one at place i stands under,
 // the outermost first: for each depth less than its own, the nearest task

@@ -301,6 +301,15 @@ type Slide struct {
 // with words alone. The check of his messages keeps that wish instead
 // (spec/DECISIONS.md item 435): a question is closed as answered, and
 // nothing sends the agent on from it.
+//
+// With a todo on the stack taken up inside another (WayBack), the line says
+// how to go back to that other one, should the person ask: one call that
+// gives up the work taken up, or one that leaves it open; and a word to
+// go back there is, beside a question, a go-ahead and a pause, no such work
+// as the message's own todo would stand for (spec/DECISIONS.md item 525:
+// told to go back to the work he had left, Jae's chat was told by this line
+// to push his message's todo over the work it should have left, and took
+// long working out how to get back).
 func (s *Set) FrameLineFor(stack []Frame, slides []Slide, ask string) string {
 	if len(stack) == 0 {
 		return ""
@@ -310,11 +319,28 @@ func (s *Set) FrameLineFor(stack []Frame, slides []Slide, ask string) string {
 			ask = ""
 		}
 	}
-	return Wrap(s.frameLine(stack, slides, ask))
+	return Wrap(s.frameLine(stack, slides, ask, WayBack(stack)))
+}
+
+// WayBack is the place on stack of the todo the session took up last
+// inside another: the topmost frame, above the first, that is not under
+// the frame below it. mem keeps that frame below as where the session goes
+// on once the one taken up is closed (its Resume), and every frame above
+// the one taken up is under it, so one call on it brings the session back.
+// -1 when the session took nothing up.
+func WayBack(stack []Frame) int {
+	for i := len(stack) - 1; i > 0; i-- {
+		if !strings.HasPrefix(stack[i].ID, stack[i-1].ID+"/") {
+			return i
+		}
+	}
+	return -1
 }
 
 // frameLine is the frame line's text, not yet wrapped. Without ask it is
-// where the session stands alone: the todo, and the todos under it.
+// where the session stands alone: the todo, and the todos under it. back is
+// the place on the stack of the todo taken up inside another, whose way
+// back the line gives, or -1 for none.
 //
 // The todos under it are named with their titles, the one at the bottom
 // first, so that the work it all serves is in front of the model at every
@@ -323,13 +349,17 @@ func (s *Set) FrameLineFor(stack []Frame, slides []Slide, ask string) string {
 // remember what the original objective is", searched mem four times and
 // closed a todo before it answered, two minutes on: the objective was the
 // title at the bottom of its stack, which no prompt showed it.
-func (s *Set) frameLine(stack []Frame, slides []Slide, ask string) string {
+func (s *Set) frameLine(stack []Frame, slides []Slide, ask string, back int) string {
 	top := stack[len(stack)-1]
 	vals := values{
 		"id":      oneLine(top.ID, maxName),
 		"purpose": oneLine(top.Purpose, maxTitle),
 		"slides":  s.slides(slides),
 		"ask":     oneLine(ask, maxName),
+	}
+	if back > 0 && back < len(stack) {
+		vals["taken"] = oneLine(stack[back].ID, maxName)
+		vals["from"] = oneLine(stack[back-1].ID, maxName)
 	}
 	if len(stack) > 1 {
 		under := make([]string, len(stack)-1)
@@ -416,7 +446,7 @@ type Todo struct {
 func (s *Set) MemReminder(stack []Frame, todos []Todo) string {
 	vals := values{}
 	if len(stack) > 0 {
-		vals["frame"] = s.frameLine(stack, nil, "")
+		vals["frame"] = s.frameLine(stack, nil, "", -1)
 	}
 	var list []string
 	for i, t := range todos {

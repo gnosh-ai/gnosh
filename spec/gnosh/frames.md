@@ -106,7 +106,9 @@ its own rows.
    A pop event is made by `mem.Pop`, by `mem.Done` or `mem.Drop` of the
    present frame (a drop's result reads "dropped: why"), by `mem.Leave`
    ("left open: why"), and when a frame mem already holds closed is taken
-   off the stack (§12.6). `mem.Start` is **not** a push.
+   off the stack (§12.6). `mem.Drop` of the todo taken up last inside
+   another, and `mem.Frame(name).Leave` of it, make one pop for each frame
+   they take off, the topmost first (§4.6). `mem.Start` is **not** a push.
 
 2. **Kept with the result.** The tool stores those events as metadata of the
    call's result row (key `frames`). The metadata must be **persisted with
@@ -335,9 +337,27 @@ model-facing list is cut by the **union** of all ranges.
 - `mem.Drop(id, why)` on the present frame drops its open todos, pops with
   "dropped: why", and cuts, "since the work is given up".
 - `mem.Leave(why)` leaves the todo open and cuts the same way.
-- Done or Drop of a frame below the top, or of an ancestor of a frame on the
-  stack, is refused by mem. Done of the bound root is a plain call with no
-  cut. A plain `mem.Done(name, …)` of a todo not on the stack cuts nothing.
+- **The way back** (DECISIONS 525). The todo the session took up last
+  inside another is the topmost frame that is not under the frame below
+  it (other work the person asked for, §7: mem keeps that frame below as
+  where the session goes on, `Resume`); every frame above it is under it.
+  `mem.Drop` of that todo, or of a todo above it that is on no stack, from
+  a frame under it, pops every frame of it the session stands in, the
+  topmost first, each with "dropped: why", and drops it; `mem.Frame(name)
+  .Leave(why)` of it leaves them all open. Either is one call, and the
+  session lands where it took the work up, whose context is as it was
+  before the work was entered: each pop cuts from its own push, and the
+  outer cut holds the inner. (Jae, 1 January 2027, after telling his chat
+  to "drop the new thing and work on the old thing again": "it seems to
+  take forever thinking about how to get there". Until then mem refused a
+  drop of the new work from inside it, and a push of the old.) It is not
+  one call when another session holds a todo of the work: the Drop is
+  refused, as any drop of a todo another session holds.
+- Any other Done or Drop of a frame below the top, or of an ancestor of a
+  frame on the stack, is refused by mem, naming the frame the session is
+  in, and the way back when the work taken up last stands above the todo
+  named. Done of the bound root is a plain call with no cut. A plain
+  `mem.Done(name, …)` of a todo not on the stack cuts nothing.
 
 ### 4.7 Reopen and undo
 
@@ -449,6 +469,20 @@ You are in `fix-flaky/find-cause` "find why TestFlaky fails": pop it with its re
 ```
 
 - The todos under it appear only when the stack holds more than one frame.
+- With a todo on the stack taken up inside another (§4.6, the way back), a
+  sentence after them says how to go back there, should the person ask:
+  "If the user asks to go back to `build-feature/write-code/parser`:
+  mem.Drop("asked-fix-login-page", "why") if they give it up, else
+  mem.Frame("asked-fix-login-page").Leave("why") to leave it open.", and
+  a word to go back there joins what is no such work as the message's own
+  todo would stand for: "A question answered in words, a go-ahead, a word
+  to go back to `build-feature/write-code/parser` or a pause is no such
+  work." (DECISIONS 525: told to go back, the model was told to push the
+  message's todo over the work it should have left, whose pop "brings you
+  back here", into that work; and a drop of that work from inside it, or a
+  push of the old, was refused.) Every refusal and receipt of mem that
+  leads back says it in the same words (mem.md §5.2). Without such a todo
+  the line reads word for word as before.
 - Its last sentences name the todo gnosh filed the typed message as (an
   ask, `asked-…`, item 435), to be entered at once when the message asks
   for other work (item 474; Jae, 20 December 2026: "it should do what i
@@ -476,7 +510,9 @@ was mem.Think("readme-14", "user: README must say --shout was added in
 version 1.4 …"), before any work".
 
 The mem reminder (`mem.md` §14.3), when it falls due inside a frame, adds the
-line's first sentence (through "…keep what matters as a thought.").
+line's first sentence (through "…keep what matters as a thought.") and the
+todos under it on the stack, not the way back, the slides or the message's
+todo.
 
 ---
 
@@ -1083,11 +1119,14 @@ a report showed work that never happened.
   has a line, each under the line of the one it was entered from and two
   columns to the right of it, and the innermost is the line in hand. A
   todo the session entered from outside it (other work the user asked for,
-  §7) is followed by "then back to `id` "purpose"" for the todo it goes on
-  with, one line for each step of the way back, and a todo filed under the
-  one in hand is a line under its line (`mem.md` §15). Until 2026-12-07
-  the stack was one line that read "in `id` "purpose"", the whole name of
-  the innermost frame.
+  §7) is followed by the way back, nearest first: the tree of the task the
+  session goes back to, drawn as it stood in hand, with nothing in
+  progress, and in it "then back to `id` "purpose"" for the todo it goes
+  on with; a todo filed under the one in hand is a line under its line
+  (`mem.md` §15). A list folded to its rows keeps the way back next in
+  sight. Until 2026-12-07 the stack was one line that read "in `id`
+  "purpose"", the whole name of the innermost frame; until 2027-01-01 the
+  way back was that one "then back to" line, with no tree (DECISIONS 525).
 - `/mem log` lists each push and pop with the entry that made them.
 - The header's context figure drops at the next answer.
 - "Nothing is deleted: you still see all of it, the transcript keeps it, and
@@ -1246,7 +1285,9 @@ mem.Pop("README.md fully renamed klash→gnosh (title, prose, build/usage snippe
 8. Pop then Next in one input: both applied in order, two events; a refusal
    later in the same input discards the pop too.
 9. Done and Drop on the present frame pop and cut; Leave cuts and leaves it
-   open.
+   open. Drop of the todo taken up last inside another, or Leave of it
+   through Frame, from under it, pops each frame of it, topmost first
+   (§4.6).
 10. Branch and rewind copies carry the flags and start at the root; a rewind
     into a popped range derives the stack from what remains.
 11. Reads and views: `cat` and view inside a popped frame; the next edit is

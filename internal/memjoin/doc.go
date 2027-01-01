@@ -263,11 +263,14 @@
 // session starts or is opened again. What has not changed is not sent
 // twice: the wiring compares.
 //
-// The task list (IC 10, 6.7; mem.md section 15): mem's todos for the last
-// task a call of the session changed, each with where it stands. While
-// the session stands in a frame, the line in progress reads the frame: in
-// `id` "purpose". A todo made of a thought has no title, and its line
-// reads by its name: "`find-cause`", and in `fix-flaky/find-cause`.
+// The task list (IC 10, 6.7; mem.md section 15), as mem hands it back after
+// every kept call that changed a todo or the stack: the task in hand as a
+// tree down to the todo the session stands in, whose line is the one in
+// hand; the way back from work taken up inside another, with the tree of
+// the task it goes back to (spec/DECISIONS.md item 525), the line of the
+// todo it goes back to next marked (app.Task.Back); and the session's other
+// open todos at the top. A todo made of a thought has no title, and its
+// line reads by its name: "`find-cause`".
 //
 // The status line: "frame", the frame the session stands in, or nothing
 // at the root; and "goal", the name of the todo the session's /goal

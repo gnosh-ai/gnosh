@@ -196,8 +196,14 @@ var budgets = map[string]int{
 	// as, named last, to be entered at once when it asks for work that is
 	// not the todo's in hand, with what is no such work, in place of the
 	// mem.Later sentence, item 474: Jae's chat filed his new task for later
-	// and went back to its work. A trial chose the words among three.)
-	textFrameLine:   138,
+	// and went back to its work. A trial chose the words among three. Grew
+	// on 1 January 2027 by the way back from a todo taken up inside
+	// another, one call that gives it up and one that leaves it open, and a
+	// word to go back there among what is no such work, item 525: told to go
+	// back, the model was told by this line to push the message's todo over
+	// the work it should have left. Shown only while such a todo is on the
+	// stack; a trial checked the words.)
+	textFrameLine:   191,
 	textSummary:     230, // (an inbox-message block is not the user's: item 460)
 	textSummaryPart: 189,
 	textSummaryFrom: 215,

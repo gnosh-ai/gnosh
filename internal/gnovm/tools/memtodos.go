@@ -37,11 +37,12 @@ type TaskLine struct {
 	// Kind says what the line is of the list when it is not a step of the
 	// task in hand, or that task itself (LineStep): see the kinds.
 	Kind LineKind
-	// Depth is how deep the line stands in the tree of the task in hand: 0
-	// for the task, 1 for its todos, one more for the todos of a todo. The
-	// todos of a line are the lines after it that are one deeper, up to the
-	// next line that is not deeper than it. The way back and the todos at
-	// the top are at 0.
+	// Depth is how deep the line stands in the tree it is of, the task in
+	// hand's or a tree of the way back: 0 for the task, 1 for its todos, one
+	// more for the todos of a todo. The todos of a line are the lines after
+	// it that are one deeper, up to the next line that is not deeper than
+	// it. A line of the way back of its own, and the todos at the top, are
+	// at 0.
 	Depth int
 }
 
@@ -61,8 +62,14 @@ const (
 	// LineBack is a todo the session goes on with once it closes one it
 	// entered from outside it: the way back, nearest first. Name is that
 	// todo, and Title its words. A step of the task in hand that the way
-	// back leads into is this line, in the step's place.
+	// back leads into is this line, in the step's place; so is the line of
+	// that todo in a tree of the way back.
 	LineBack LineKind = "back"
+	// LineWay is a line of a tree of the way back, but for the way back's
+	// own line: the task of a todo the session goes back to, when that task
+	// is not the one in hand, drawn as the task in hand is, down to that
+	// todo, with no line in progress.
+	LineWay LineKind = "way"
 	// LineTop is another open todo of the session's at the top: one it
 	// made or holds, such as other work the user asked for meanwhile.
 	LineTop LineKind = "top"
@@ -132,90 +139,87 @@ func LineTitle(name, title string) string {
 // every frame of the session's stack has a line and each stands under the
 // one it was entered from (Jae, 7 December 2026, of a session three todos
 // deep in its work: "Why don't i see todo frame stack/tree"). A task with
-// no todos is one line. Then comes the way back, nearest first, each todo a
-// line of its own unless a line of the tree holds it: that line then reads
-// as the way back, and is no longer in progress, since the session is not
-// in it now. The session's other open todos at the top come last, the
-// newest first.
+// no todos is one line. Then comes the way back, nearest first. A todo of
+// it in another task brings that task's tree, drawn as the task in hand's
+// is, down to that todo, whose line reads as the way back, and with no line
+// in progress, since the session is in none of them now (Jae, 1 January
+// 2027, of other work taken up deep in a tree: "i don't see that previous
+// todo tree anymore"; spec/DECISIONS.md item 525). One in a task drawn
+// already reads so in the place of the line that holds it; else it is a
+// line of its own. The session's other open todos at the top come last,
+// the newest first.
 //
-// A line of the tree is in progress when the session stands in its todo or
-// under it, or holds it; a todo of the task itself also when the session
-// holds none of them and mem would give it next (MemTodos); and the task's
-// line when any line under it is.
+// A line of the tree in hand is in progress when the session stands in its
+// todo or under it, or holds it; a todo of the task itself also when the
+// session holds none of them and mem would give it next (MemTodos); and the
+// task's line when any line under it is.
 func MemLines(list gnovm.MemList, sessionID string) []TaskLine {
-	holds := func(name, id string) bool {
-		return name != "" && (name == id || strings.HasPrefix(id, name+"/"))
-	}
 	var lines []TaskLine
+	// trees says where the tree of each task drawn so far begins and ends,
+	// the one in hand's first.
+	type tree struct{ from, to int }
+	trees := map[string]tree{}
 	if len(list.Goals) > 0 {
-		g := list.Goals[0]
-		lines = MemTodos(g, sessionID)
-		if len(g.Steps) > 0 {
-			levels := make(map[string][]gnovm.MemStep, len(list.Path))
-			for _, l := range list.Path {
-				levels[l.Name] = l.Steps
-			}
-			// under writes the todos of one todo on the way down, and under
-			// the one of them that is on the way too, its own.
-			var under func(out []TaskLine, steps []gnovm.MemStep, depth int) []TaskLine
-			under = func(out []TaskLine, steps []gnovm.MemStep, depth int) []TaskLine {
-				for _, s := range steps {
-					state, on := LineOpen, list.In != "" && holds(s.Name, list.In)
-					switch {
-					case s.Status == "done":
-						state = LineDone
-					case s.Status != "":
-						continue
-					case on || s.Doing == sessionID:
-						state = LineWorking
-					}
-					title := LineTitle(s.Name, s.Title)
-					out = append(out, TaskLine{Name: s.Name, Title: title, AtWork: title, State: state, Depth: depth})
-					if on {
-						out = under(out, levels[s.Name], depth+1)
-					}
-				}
-				return out
-			}
-			task := TaskLine{Name: g.Name, Title: LineTitle(g.Name, g.Title), State: LineOpen}
-			if g.Status == "done" {
-				task.State = LineDone
-			}
-			task.AtWork = task.Title
-			tree := []TaskLine{task}
-			for _, l := range lines {
-				l.Depth = 1
-				on := list.In != "" && holds(l.Name, list.In)
-				if on && l.State == LineOpen {
-					l.State = LineWorking
-				}
-				tree = append(tree, l)
-				if on {
-					tree = under(tree, levels[l.Name], 2)
-				}
-			}
-			for _, l := range tree[1:] {
-				if l.State == LineWorking && tree[0].State == LineOpen {
-					tree[0].State = LineWorking
-				}
-			}
-			if list.In == g.Name && tree[0].State == LineOpen {
-				tree[0].State = LineWorking
-			}
-			lines = tree
-		}
+		lines = treeLines(list.Goals[0], list.In, list.Path, sessionID)
+		trees[list.Goals[0].Name] = tree{0, len(lines)}
 	}
 	for _, r := range list.Back {
 		title := LineTitle(r.Name, r.Title)
 		back := TaskLine{Name: r.Name, Title: title, AtWork: title, State: LineOpen, Kind: LineBack}
-		// (The task's own line holds everything under it, the todo the
-		// session stands in too, and is never the one.)
-		step := slices.IndexFunc(lines, func(l TaskLine) bool {
-			return l.Kind == LineStep && l.State != LineDone && holds(l.Name, r.Name) && !holds(l.Name, list.In)
-		})
-		if step >= 0 {
-			back.Depth = lines[step].Depth
-			lines[step] = back
+		if r.Goal != nil {
+			from, found := len(lines), false
+			for _, l := range treeLines(*r.Goal, r.Name, r.Path, sessionID) {
+				if l.State != LineDone {
+					l.State = LineOpen
+				}
+				l.Kind = LineWay
+				if l.Name == r.Name {
+					l.Kind, found = LineBack, true
+				}
+				lines = append(lines, l)
+			}
+			if !found {
+				lines = append(lines, back)
+			}
+			trees[r.Goal.Name] = tree{from, len(lines)}
+			continue
+		}
+		task, _, _ := strings.Cut(r.Name, "/")
+		at := -1
+		if t, ok := trees[task]; ok {
+			in := lines[t.from:t.to]
+			if len(list.Goals) > 0 && task == list.Goals[0].Name {
+				// In the tree in hand, the line of a todo of the task that
+				// holds it and is not on the way down to the todo the
+				// session stands in. (The task's own line holds everything
+				// under it, the todo the session stands in too, and is
+				// never the one.)
+				at = slices.IndexFunc(in, func(l TaskLine) bool {
+					return l.Kind == LineStep && l.State != LineDone && holdsTodo(l.Name, r.Name) && !holdsTodo(l.Name, list.In)
+				})
+			} else {
+				// In a tree of the way back, the line of that todo, else the
+				// deepest under the task's own that holds it: the tree goes
+				// down to another todo of the way back, and this one is no
+				// todo of that one (a frame never stands above a todo of its
+				// own).
+				for i, l := range in {
+					if l.Name == r.Name {
+						at = i
+						break
+					}
+					if l.Depth > 0 && l.State != LineDone && holdsTodo(l.Name, r.Name) && (at < 0 || l.Depth > in[at].Depth) {
+						at = i
+					}
+				}
+			}
+			if at >= 0 {
+				at += t.from
+			}
+		}
+		if at >= 0 {
+			back.Depth = lines[at].Depth
+			lines[at] = back
 		} else {
 			lines = append(lines, back)
 		}
@@ -225,6 +229,74 @@ func MemLines(list gnovm.MemList, sessionID string) []TaskLine {
 		lines = append(lines, TaskLine{Name: r.Name, Title: title, AtWork: title, State: LineOpen, Kind: LineTop})
 	}
 	return lines
+}
+
+// holdsTodo reports whether the todo called name is id or stands above it.
+func holdsTodo(name, id string) bool {
+	return name != "" && (name == id || strings.HasPrefix(id, name+"/"))
+}
+
+// treeLines is goal g as a tree of lines, down to the todo in: the task,
+// its todos one deeper, and under each todo on the way down to in (path
+// holds their own todos), that todo's own todos. A task with no todos is
+// one line (MemTodos).
+func treeLines(g gnovm.MemGoal, in string, path []gnovm.MemLevel, sessionID string) []TaskLine {
+	lines := MemTodos(g, sessionID)
+	if len(g.Steps) == 0 {
+		return lines
+	}
+	levels := make(map[string][]gnovm.MemStep, len(path))
+	for _, l := range path {
+		levels[l.Name] = l.Steps
+	}
+	// under writes the todos of one todo on the way down, and under the one
+	// of them that is on the way too, its own.
+	var under func(out []TaskLine, steps []gnovm.MemStep, depth int) []TaskLine
+	under = func(out []TaskLine, steps []gnovm.MemStep, depth int) []TaskLine {
+		for _, s := range steps {
+			state, on := LineOpen, in != "" && holdsTodo(s.Name, in)
+			switch {
+			case s.Status == "done":
+				state = LineDone
+			case s.Status != "":
+				continue
+			case on || s.Doing == sessionID:
+				state = LineWorking
+			}
+			title := LineTitle(s.Name, s.Title)
+			out = append(out, TaskLine{Name: s.Name, Title: title, AtWork: title, State: state, Depth: depth})
+			if on {
+				out = under(out, levels[s.Name], depth+1)
+			}
+		}
+		return out
+	}
+	task := TaskLine{Name: g.Name, Title: LineTitle(g.Name, g.Title), State: LineOpen}
+	if g.Status == "done" {
+		task.State = LineDone
+	}
+	task.AtWork = task.Title
+	tree := []TaskLine{task}
+	for _, l := range lines {
+		l.Depth = 1
+		on := in != "" && holdsTodo(l.Name, in)
+		if on && l.State == LineOpen {
+			l.State = LineWorking
+		}
+		tree = append(tree, l)
+		if on {
+			tree = under(tree, levels[l.Name], 2)
+		}
+	}
+	for _, l := range tree[1:] {
+		if l.State == LineWorking && tree[0].State == LineOpen {
+			tree[0].State = LineWorking
+		}
+	}
+	if in == g.Name && tree[0].State == LineOpen {
+		tree[0].State = LineWorking
+	}
+	return tree
 }
 
 // MemTodos is goal g as a session's todos: its steps, the one this session

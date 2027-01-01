@@ -241,12 +241,13 @@
 //     it (spec/DECISIONS.md item 435).
 //   - frame-line (FrameLineFor) follows it while the session stands in a
 //     todo: where it stands, the todos under it by their titles, the one
-//     at the bottom first, that a pop removes everything since, and that
-//     other work goes in a todo of its own. Its first sentence and the
-//     todos under it also end the mem reminder (spec/DECISIONS.md item
-//     440: a chat asked for its original objective searched mem for two
-//     minutes while it was the title at the bottom of its stack). It no
-//     longer says that a message which only asks
+//     at the bottom first, that a pop removes everything since, how to go
+//     back from a todo taken up inside another (WayBack; spec/DECISIONS.md
+//     item 525), and that other work goes in a todo of its own. Its first
+//     sentence and the todos under it also end the mem reminder
+//     (spec/DECISIONS.md item 440: a chat asked for its original objective
+//     searched mem for two minutes while it was the title at the bottom of
+//     its stack). It no longer says that a message which only asks
 //     something is answered and no more: the check of the person's
 //     messages closes such a message as answered, and sends nothing on
 //     from it.

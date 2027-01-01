@@ -546,50 +546,223 @@ func (f *Frame) todo(what string) *Frame {
 // entered by mistake, or one the user wants left for later, is left; one
 // that is done is popped, and one given up is dropped. Pop records the todo
 // done and Drop given up, so a model that meant neither gave up a todo the
-// user wanted kept (QA, 2026-11-04).
+// user wanted kept (QA, 2026-11-04). It leaves only the todo you are in,
+// and refuses the name of another todo of your stack given first:
+// mem.Frame(name).Leave("why") leaves the todo you took up last inside
+// another, with the todos of it you stand in (spec/DECISIONS.md item 525).
 func (m *Mem) Leave(why ...string) {
 	stack := frames()
 	if len(stack) == 0 {
 		panic("nothing to leave: you are at the root, in no todo")
 	}
 	id := top(stack)
-	it := m.item(id)
-	if it.Status != "" {
-		m.popClosed(id, it)
-		return
+	if len(why) > 0 {
+		// A todo's name first, as models write Pop's: the todo you are in
+		// is left, with the rest as why; another frame of your stack is
+		// refused, with the way to it, where the name was taken for why.
+		if at := m.stackName(stack, strings.TrimSpace(why[0])); at != "" {
+			if at != id {
+				msg := "mem.Leave(\"why\") leaves the todo you are in, " + m.at(id) + ", and no other"
+				switch i := wayBack(stack); {
+				case i >= 0 && stack[i] == at:
+					msg += "; to leave " + m.at(at) + " open with the todos of it above it: mem.Frame(" + quote(m.short(at)) + ").Leave(\"why\")"
+				case i >= 0 && indexOf(stack, at) < i:
+					msg += "; " + m.wayBackText(stack)
+				default:
+					msg += "; to leave " + m.at(at) + " too: mem.Leave(\"why\") once for each todo down to it"
+					if back := m.wayBackText(stack); back != "" {
+						msg += "; " + back
+					}
+				}
+				panic(msg)
+			}
+			why = why[1:]
+		}
 	}
+	m.leave(stack, len(stack)-1, why)
+}
+
+// stackName is the frame of stack that word names, as the session reads
+// names from where it stands, or by its last part; "" for none.
+func (m *Mem) stackName(stack []string, word string) string {
+	if at, _ := m.means(word); at != "" && onStack(stack, at) {
+		return at
+	}
+	for i := len(stack) - 1; i >= 0; i-- {
+		if stepName(stack[i]) == word {
+			return stack[i]
+		}
+	}
+	return ""
+}
+
+// Leave steps out of the todo and leaves it open, as mem.Leave does the
+// todo you are in. The todo you took up last inside another (it is not
+// under the todo you entered it from), from a todo under it, is left with
+// every todo of it you stand in, and you are back where you took it up:
+// mem.Frame("asked-fix-login").Leave("the user wants it after the parser").
+// Any other todo below the top of your stack is refused.
+func (f *Frame) Leave(why ...string) {
+	f.todo("to leave").m.leaveFrame(f.Id, why)
+}
+
+// leaveFrame leaves frame id of this session's stack open, as Frame.Leave
+// says.
+func (m *Mem) leaveFrame(id string, why []string) {
+	stack := frames()
+	k := indexOf(stack, id)
+	switch {
+	case k < 0:
+		panic(m.at(id) + " is not on your stack, so there is nothing of it to leave: mem.Leave(\"why\") leaves the todo you are in")
+	case k != len(stack)-1 && k != wayBack(stack):
+		msg := "you are still in " + m.at(top(stack)) + ": mem.Leave(\"why\") leaves it, and so on down to " + m.at(id)
+		if back := m.wayBackText(stack); back != "" && k < wayBack(stack) {
+			msg += "; " + back
+		}
+		panic(msg)
+	}
+	m.leave(stack, k, why)
+}
+
+// leave steps out of the frames of stack from the top down to k, the
+// topmost first (gnosh derives its stack from the pops in that order), and
+// leaves each open: held by nobody, and nobody goes on from it; why, if
+// given, is kept as a thought on stack[k], or, when mem holds that one
+// closed already, on the lowest frame it leaves open. A frame mem holds
+// closed already is only taken off the stack (popClosed). The receipt
+// names what was left, and where the session stands now, and hands back
+// each left frame's thoughts as a pop does, gnosh's line on the cut saying
+// they are listed above: all but why, whose words are the call's own, in
+// front of the model already.
+func (m *Mem) leave(stack []string, k int, why []string) {
 	reason := clip(text("why", strings.Join(why, " ")), maxText)
-	if reason != "" {
-		m.do(Op{Kind: "note", Name: id + "#" + m.freeThought(nameOf(reason, "note")), New: "left open: " + reason})
+	id := ""
+	for i := k; i < len(stack) && id == ""; i++ {
+		if m.item(stack[i]).Status == "" {
+			id = stack[i]
+		}
 	}
 	me := caller()
-	if it.Doing == me {
-		m.do(Op{Kind: "set", Name: id, Field: "doing", Old: me})
+	var left, under []string
+	var kept [][]note
+	for i := len(stack) - 1; i >= k; i-- {
+		f := stack[i]
+		it := m.item(f)
+		if it.Status != "" {
+			m.popClosed(f, it)
+			continue
+		}
+		had := len(it.Notes)
+		result := "left open"
+		if f == id && reason != "" {
+			m.do(Op{Kind: "note", Name: id + "#" + m.freeThought(nameOf(reason, "note")), New: "left open: " + reason})
+			result += ": " + reason
+		}
+		if it.Doing == me {
+			m.do(Op{Kind: "set", Name: f, Field: "doing", Old: me})
+		}
+		if it.Via == me {
+			m.do(Op{Kind: "set", Name: f, Field: "via", Old: me})
+		}
+		if it.Resume != "" {
+			// Left, it is nobody's, and nobody goes on from it.
+			m.do(Op{Kind: "set", Name: f, Field: "resume", Old: it.Resume})
+		}
+		popped(f, it.Title, result, had)
+		left = append(left, f)
+		kept = append(kept, it.Notes[:had])
 	}
-	if it.Via == me {
-		m.do(Op{Kind: "set", Name: id, Field: "via", Old: me})
+	if len(left) == 0 {
+		return
 	}
-	if it.Resume != "" {
-		// Left, it is nobody's, and nobody goes on from it.
-		m.do(Op{Kind: "set", Name: id, Field: "resume", Old: it.Resume})
+	first := left[len(left)-1]
+	for _, f := range left[:len(left)-1] {
+		under = append([]string{f}, under...)
 	}
-	result := "left open"
-	if reason != "" {
-		result += ": " + reason
+	msg := "left " + m.at(first) + " open: it stays a todo, held by nobody, and is off your stack"
+	if len(under) > 0 {
+		msg = "left " + m.at(first) + " open, with " + m.ats(under) + ": they stay todos, held by nobody, and are off your stack"
 	}
-	popped(id, it.Title, result, len(it.Notes))
-	msg := "left " + m.at(id) + " open: it stays a todo, held by nobody, and is off your stack"
-	if p := parentOf(id); p != "" && onStack(frames(), p) {
+	now := frames()
+	if p := parentOf(first); p != "" && p == top(now) {
+		// (Back in its parent. A parent lower on the stack is not where
+		// the session stands: a todo of the same task taken up from
+		// another of its todos goes back to that other one.)
 		msg += "; to take another todo of " + m.at(p) + ": mem.Frame(\"name\").Push(), mem.Show(\"" + m.short(p) + "\") lists them (mem.Next() would take this one again)"
-	} else if now := top(frames()); now != "" {
+		if back := m.wayBackText(now); back != "" {
+			// Still in the work it took up, whose own way back is one
+			// call more: a mem.Leave that left one todo of that work,
+			// meant to go back, went on into the next.
+			msg += "; " + back
+		}
+	} else if at := top(now); at != "" {
 		// Entered from a todo it is not under: the session is back there.
 		title := ""
-		if q := m.get(now); q != nil {
+		if q := m.get(at); q != nil {
 			title = q.Title
 		}
-		msg += "; you are back in " + m.say(now, title) + ", where you took this one up: go on with it"
+		msg += "; you are back in " + m.say(at, title) + ", where you took this one up: go on with it"
 	}
 	println(msg)
+	for i, notes := range kept {
+		name := ""
+		if len(kept) > 1 || left[i] != stack[k] {
+			name = left[i]
+		}
+		m.printKeptOf(name, notes)
+	}
+}
+
+// wayBack is the place on stack of the todo the session took up last
+// inside another: the topmost frame that is not under the frame below it
+// (entered from inside a todo it is not under, which mem keeps as its
+// Resume); -1 when it took none up. Every frame above it is under it, so
+// one Drop of it, or one Leave through mem.Frame, brings the session back
+// to the frame below it, where it took it up (spec/DECISIONS.md item 525).
+func wayBack(stack []string) int {
+	for i := len(stack) - 1; i > 0; i-- {
+		if !strings.HasPrefix(stack[i], stack[i-1]+"/") {
+			return i
+		}
+	}
+	return -1
+}
+
+// wayBackText is the way back, as every refusal and receipt that leads
+// there says it, and as the frame line does: "if the user asked to go back
+// to `b`: …", the call that gives x up if they gave it up, else the one
+// that leaves it open; "" when the session took nothing up. (What is read
+// where nobody asked to go back, a refusal of a call on the old work, must
+// not take the model off the work the person wants: so the condition, as
+// the frame line's, which a trial checked.)
+func (m *Mem) wayBackText(stack []string) string {
+	i := wayBack(stack)
+	if i < 0 {
+		return ""
+	}
+	x := quote(m.short(stack[i]))
+	return "if the user asked to go back to " + m.at(stack[i-1]) + ": mem.Drop(" + x + ", \"why\") if they gave it up, else mem.Frame(" + x + ").Leave(\"why\") to leave it open"
+}
+
+// indexOf is the place of id on stack, or -1.
+func indexOf(stack []string, id string) int {
+	for i, s := range stack {
+		if s == id {
+			return i
+		}
+	}
+	return -1
+}
+
+// lowestAt is the place on stack of the lowest frame that is id or under
+// it, or -1 when none is.
+func lowestAt(stack []string, id string) int {
+	for i, s := range stack {
+		if s == id || strings.HasPrefix(s, id+"/") {
+			return i
+		}
+	}
+	return -1
 }
 
 // push enters frame id. thought is the text of the thought the frame was
@@ -624,6 +797,12 @@ func (m *Mem) enter(id, thought string, above bool) {
 		top := stack[len(stack)-1]
 		if top == id {
 			panic("you are in " + m.at(id) + " already: go on with its work, and pop it with what came of it once it is done")
+		}
+		if i := wayBack(stack); i >= 0 && indexOf(stack, id) < i {
+			// Under work taken up inside it: the way back is one call,
+			// and leaving todo after todo up to it would leave the todos
+			// between it and that work too (spec/DECISIONS.md item 525).
+			panic(m.at(id) + " is on your stack already, under " + m.at(top) + ", the todo you are in now; " + m.wayBackText(stack) + "; if not, finish " + m.at(top) + " and pop it with what came of it")
 		}
 		panic(m.at(id) + " is on your stack already, under " + m.at(top) + ", the todo you are in now: finish " + m.at(top) + " and pop it with what came of it, or mem.Leave(\"why\") to leave it open, and so on up to " + m.at(id))
 	}
@@ -885,18 +1064,24 @@ func (m *Mem) refuseHeld(id string, it *Todo) {
 
 // refuseInside refuses to close or drop item name while this session is
 // in a frame under it, or has it on its stack below the top: the frame
-// above must be popped or dropped first.
+// above must be popped or dropped first. It names the frame the session
+// is in, the top (it named the deepest frame under name, which is not the
+// top when the session took other work up inside that one), and the way
+// back when the session took up work above name (spec/DECISIONS.md item
+// 525).
 func (m *Mem) refuseInside(stack []string, name string) {
 	if len(stack) == 0 || name == stack[len(stack)-1] {
 		return
 	}
-	in := deepestUnder(stack, name)
-	if in == "" && onStack(stack, name) {
-		in = stack[len(stack)-1]
+	at := lowestAt(stack, name)
+	if at < 0 {
+		return
 	}
-	if in != "" {
-		panic("you are still in " + m.at(in) + ": pop or drop it before " + m.at(name))
+	msg := "you are still in " + m.at(top(stack)) + ": pop or drop it before " + m.at(name)
+	if i := wayBack(stack); i >= 0 && at < i {
+		msg += "; " + m.wayBackText(stack)
 	}
+	panic(msg)
 }
 
 // refuseWait refuses to enter or start item id while it, or an item above
@@ -1104,8 +1289,21 @@ func (m *Mem) pop(id string, it *Todo, result string, dropped bool) {
 // 2026-11-04: "README must say --shout was added in version 1.4" was kept
 // before the pop and left out of the README).
 func (m *Mem) printKept(it *Todo) {
-	if kept := thoughtLines(it.Notes, maxShownThoughts); kept != "" {
+	m.printKeptOf("", it.Notes)
+}
+
+// printKeptOf hands back notes, the thoughts of a frame a call took off the
+// stack, as printKept does: of frame id, by its name, when the call took
+// several off (spec/DECISIONS.md item 525), so that each line says whose
+// they are.
+func (m *Mem) printKeptOf(id string, notes []note) {
+	kept := thoughtLines(notes, maxShownThoughts)
+	switch {
+	case kept == "":
+	case id == "":
 		println("its thoughts, kept: " + kept)
+	default:
+		println("the thoughts of " + m.at(id) + ", kept: " + kept)
 	}
 }
 

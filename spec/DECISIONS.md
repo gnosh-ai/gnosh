@@ -14874,3 +14874,129 @@ or kept with the reason said (27).
     the reading, a log line that called a slot it had not checked the
     conversation's, and a clear with no test; all are mended, each with
     its test, and a note that comes after the request is under Not done.
+
+525. **The way back from other work is one call, and the tree it goes
+    back to stays in sight.** Jae, 1 January 2027: "while i was working on
+    a deep todo frame tree, i asked it to do something else entirely, and
+    well i don't see that previous todo tree anymore. and when i asked it
+    to drop the new thing and work on the old thing again, it seems to take
+    forever thinking about how to get there." Item 474 has the model enter
+    the todo of such a message on top of its stack, the todo it stood in
+    kept as where it goes on (`Resume`). Then the task list drew only the
+    tree of the innermost task, and the old tree was one line, "then back
+    to `parser`" (item 409), which a long new task folded away. And his
+    next message, filed as a todo of its own, was told by the frame line to
+    push that todo, whose pop "brings you back here", into the new work;
+    the system prompt's "enter it by its name" invites a push of the old
+    work, refused as on the stack already, with "… and so on up to" it,
+    which for a push of the old task would have left the old work's own
+    todos too; mem.Drop of the new todo from inside its todos was refused
+    ("you are still in …", the order carried from the fork's FRAMES.md,
+    with no reason given); and `mem.Leave("asked-…", "go back")` left only
+    the todo on top. The rulings:
+    - *The way back* is from the todo taken up last inside another: the
+      topmost frame that is not under the frame below it, to that frame.
+      Every frame above it is under it. mem.Drop of it, or of a todo above
+      it that is on no stack, from a frame under it, pops each frame of it,
+      the topmost first, each with its thoughts, and drops it;
+      `mem.Frame(name).Leave(why)`, new, leaves them all open. Either lands
+      where the work was taken up, with the context as it was before it.
+      Any other Drop or Done below the top stays refused, now naming the
+      frame the session is in (it named the deepest frame under the todo,
+      which is not the top then): giving up a whole plan from its first
+      todo stays two calls.
+    - *Every refusal and receipt that leads there names the one call*, in
+      the frame line's words, since it is read where nobody may have asked
+      to go back: "if the user asked to go back to `parser`:
+      mem.Drop("asked-…", "why") if they gave it up, else
+      mem.Frame("asked-…").Leave("why") to leave it open": a push of the
+      old work, which goes on "if not, finish `find-bug` and pop it with
+      what came of it", a Done or Drop of it, a `mem.Leave` given the name
+      of a todo of the stack (now refused, as Pop's name form refuses
+      another todo's name; the name of the todo in hand, given first, is
+      taken as its name; the name of the todo taken up points at
+      Frame.Leave), a Leave through Frame of a todo below it, and a
+      `mem.Leave` that leaves one todo of the taken-up work, landing back
+      in it.
+      mem.Leave's receipt now lists the thoughts the todo had, as a pop's
+      does (the harness's line said they were listed above), but not the
+      reason, which is in the call: every Leave of a todo with thoughts;
+      and of a todo of the same task taken up from another of its todos,
+      it says the session is back in that other one, not that it may take
+      another todo of the task.
+    - *The frame line says it* while such a todo is on the stack: "If the
+      user asks to go back to `parser`: mem.Drop("asked-…", "why") if they
+      give it up, else mem.Frame("asked-…").Leave("why") to leave it open.",
+      and "a word to go back to `parser`" joins what is no such work as the
+      message's own todo. Filled in the line alone: the mem reminder, which
+      takes the line's first sentences, does not name it. Without such a
+      todo the line is word for word as it was; with one, about 53 tokens
+      more (the raw text went from 138 to 191).
+    - *The list draws the way back in its own task's tree*, as that task
+      was drawn in hand, down to the todo it goes back to ("then back to"),
+      with nothing in progress: mem.Tasks gives each task's tree once
+      (`MemList.Back`'s goal and path); a way back into a tree drawn
+      already takes its line there; a line of such a tree is kind "way",
+      which the reminder and the label request skip, so what a model reads
+      of the list is as it was. The front end keeps the way back next in
+      sight in the folded list (`app.Task.Back`): its line and its tree's
+      first before the lines the one in hand stands under, then the lines
+      between. A gnosh older than this reads no kept list with a "way"
+      line until it reads the list from mem again.
+    How each message closes: the dropped one was closed by the session, and
+    the check finds it done ("no longer wanted"); one left open is in
+    progress, held for the person, or sent back to after the old work if
+    they only put it behind; the message that asked to go back is closed by
+    the check once the session is back. Weighed against: Drop of any
+    ancestor from under it (a mistaken name would give up a plan); only
+    Frame.Leave, with Drop as it was (the drop he asked for would take two
+    calls in order); a name in mem.Leave's own arguments (its why is
+    several words); the old tree's spine alone (he asked for the tree); a
+    command of his own to go back (the model goes back on his word now);
+    the system prompt (changing it has every open chat read again once).
+    Trial, as item 474's, gnosh's own system prompt and invented messages
+    typed while the model stood two todos into work taken up three todos
+    deep in a task, the first thing it does judged by Claude Haiku three
+    times each (the machines' own models cannot be reached): of 63, the new
+    line 57 as wanted, the old 48. Item 474's twelve kinds of message,
+    three about the work taken up, "when you're back on the parser, use a
+    Pratt parser" and "what was left on the parser?" came out alike with
+    both lines, and none dropped or left anything; "drop that and go back
+    to the parser" pushed the message's todo three times of three with the
+    old line, and was one Drop three times with the new; "never mind the
+    login page" 3 of 3 against 1; "leave that for now, back to the parser"
+    and "back to what you were doing before" one Frame(…).Leave, 3 of 3
+    each, against 2 (two mem.Leave in one call) and 0. "go back to the
+    parser and also bump the version", recorded, pushed the message's todo
+    three times of three with either line. Not done: a message that asks
+    to go back and for other work besides is other work to the line, its
+    todo pushed over the work taken up, whose pop comes back there, not to
+    the old work; the count of tasks in the status line and in plain mode
+    takes in the tree of the way back, and a done line of it that reads as
+    another line does may be left out of a list that fits, as the turns of
+    a loop are; the machines' own models are untried, and he tries it
+    there before it is called fixed. Tests: mem's way back (the drop from
+    under the todo, with thoughts and the hint after it; the leave; each
+    refusal with its words; a Leave given a name; a drop of a todo above
+    the one taken up; one taken up inside another; one taken up within its
+    own task; the thoughts a Leave hands back), the list's trees (once per
+    task, a way back into a tree drawn already, a task with no todos, a
+    tree without the todo), the frame line, the reminder, the label
+    request and the goldens, the fold on a long list and when short of
+    rows, and his story through the real program with a
+    scripted model: three todos deep, other work taken up, both trees in
+    the list, "drop the login page and go back to the parser" in one call,
+    back in the parser with what it had read there and none of the other
+    work, the old tree in hand, no message sent back to; and the same with
+    work left for later, held for him. Two independent reviews by other
+    Claudes, one of the mechanics and one of the model's reading, in two
+    rounds before it was built, found a Drop of every ancestor too wide,
+    the refusal of a push of the old task left saying to leave the old
+    work, a drop that lost its frames' thoughts, a way back listed twice,
+    the reminder taking the new sentence, and a Drop offered first where
+    nobody asked to go back; all are in what was built. Reviewed again
+    once built, they found a Leave that said "another todo of" the task
+    where the session was back in another of its todos, refusals that
+    offered to go back where nobody asked, doc comments mem.Help reads
+    that said other than the code, untested parts, and claims here that
+    were not what happened; all are mended.

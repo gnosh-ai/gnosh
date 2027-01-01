@@ -724,7 +724,12 @@ func taskLine(tasks []app.Task) string {
 			}
 			parts = append(parts, in+text)
 		default:
-			parts = append(parts, in+"[ ] "+t.Content)
+			mark := "[ ] "
+			if t.Back {
+				// The way back the session goes on with next.
+				mark = "[<] "
+			}
+			parts = append(parts, in+mark+t.Content)
 		}
 	}
 	return strings.Join(parts, " | ")

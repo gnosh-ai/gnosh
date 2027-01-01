@@ -331,10 +331,15 @@ func (m *Mem) wordsForDone(words string) string {
 // Drop closes open item name as not to be done, with why. Its open steps
 // are dropped with it (the deepest first), keeping no reason; they, and
 // its wait, come back when it is reopened. Drop of the present frame pops
-// it, dropped, and gnosh cuts the context, since the work is given up;
+// it, dropped, and gnosh cuts the context, since the work is given up.
+// Drop of the todo you took up last inside another (it is not under the
+// todo you entered it from), or of a todo above that one that is on no
+// stack, while you stand in it or under it, pops every frame of it you
+// stand in, dropped, and you are back where you took it up: "drop the new
+// thing and go back" is one call (spec/DECISIONS.md item 525). Any other
 // Drop of a frame below the top, or of one with a frame of the stack under
-// it, is refused, and so is Drop of a frame another session holds, or
-// that has a step another session holds.
+// it, is refused, and so is Drop of a frame another session holds, or that
+// has a step another session holds.
 func (m *Mem) Drop(name, why string) {
 	name = m.resolve(name)
 	it := m.openItem(name)
@@ -344,6 +349,11 @@ func (m *Mem) Drop(name, why string) {
 		panic("say why: mem.Drop(\"" + name + "\", \"why\")")
 	}
 	stack := frames()
+	if k := lowestAt(stack, name); k >= 0 && name != top(stack) && k == wayBack(stack) {
+		m.refuseHeld(name, it)
+		m.dropBack(stack, k, name, it, why)
+		return
+	}
 	m.refuseInside(stack, name)
 	m.refuseHeld(name, it)
 	if name == top(stack) {
@@ -352,6 +362,38 @@ func (m *Mem) Drop(name, why string) {
 	}
 	dropped := m.drop(name, it, why)
 	println("dropped " + m.at(name) + m.withTodos(name, dropped) + m.whatNext(goalOf(name)))
+}
+
+// dropBack drops name, the todo the session took up last or one above it,
+// and pops the frames of stack from the top down to k, which are name or
+// under it: the topmost first (gnosh derives its stack from the pops in
+// that order), each with why, and its thoughts handed back as a pop hands
+// them. What comes next, back where the session took the work up, is the
+// host's hint after the last pop.
+func (m *Mem) dropBack(stack []string, k int, name string, it *Todo, why string) {
+	var gone []string
+	var kept [][]note
+	for i := len(stack) - 1; i >= k; i-- {
+		f := stack[i]
+		fi := m.item(f)
+		if fi.Status != "" {
+			m.popClosed(f, fi)
+			continue
+		}
+		popped(f, fi.Title, "dropped: "+why, len(fi.Notes))
+		gone = append(gone, f)
+		kept = append(kept, fi.Notes)
+	}
+	steps := m.drop(name, it, why)
+	// (Named from where the session stands now, as a pop names it.)
+	println("dropped " + m.at(name) + m.withTodos(name, steps))
+	for i, notes := range kept {
+		id := ""
+		if len(kept) > 1 || gone[i] != name {
+			id = gone[i]
+		}
+		m.printKeptOf(id, notes)
+	}
 }
 
 // refuseBound refuses to drop or forget (verb) the goal the user's /goal

@@ -254,9 +254,14 @@ func (j *join) labelInput(r askRecord) prompt.AskLabelInput {
 	list := slices.Clone(j.tasks.list)
 	asks := slices.DeleteFunc(slices.Clone(j.asks.open), func(o askRecord) bool { return o.Name == r.Name })
 	j.mu.Unlock()
-	listed := make([]string, len(list))
-	for i, l := range list {
-		listed[i] = l.Name
+	listed := make([]string, 0, len(list))
+	for _, l := range list {
+		if l.Kind == gnovmtools.LineWay {
+			// A tree of the way back is there to be seen, not read out:
+			// its own line stands for it (spec/DECISIONS.md item 525).
+			continue
+		}
+		listed = append(listed, l.Name)
 		if l.State != gnovmtools.LineDone && l.Name != r.Name {
 			in.Open = append(in.Open, oneLineClip(askWords(asks, l.Name, l.Title), maxShownWords))
 		}

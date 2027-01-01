@@ -1182,6 +1182,49 @@ func TestTaskListDrawsTheStackAsATree(t *testing.T) {
 	g.liveHas("[ ] step 6 of twelve", "[>] step 9 of twelve", "[ ] step 12 of twelve", "and 5 more tasks (0 of 12 done)").liveLacks("step 5 of twelve")
 }
 
+// A folded list keeps the way back in sight (spec/DECISIONS.md item 525):
+// the tree the session goes back to is drawn after the task in hand, and a
+// long task in hand folded it away. The task it goes back to (Task.Back)
+// and the first task of its tree keep their rows, then the tasks the one in
+// hand stands under, then the tasks between those two, and what is left
+// goes to the tasks from the one in hand on, as before.
+func TestTaskListKeepsTheWayBackInSight(t *testing.T) {
+	g := newRig(t, 120, 34, text.NoColor)
+	way := []app.Task{
+		{Content: "build the feature", Status: app.TaskPending},
+		{Content: "write the code", Status: app.TaskPending, Depth: 1},
+		{Content: `then back to "the parser"`, Status: app.TaskPending, Depth: 2, Back: true},
+		{Content: "the lexer", Status: app.TaskPending, Depth: 2},
+		{Content: "test it", Status: app.TaskPending, Depth: 1},
+	}
+	tasks := []app.Task{
+		{Content: "fix the login page", Status: app.TaskInProgress},
+		{Content: "find the bug", Status: app.TaskInProgress, Depth: 1, InHand: true},
+	}
+	for n := 1; n <= 6; n++ {
+		tasks = append(tasks, app.Task{Content: fmt.Sprintf("a step %d", n), Status: app.TaskPending, Depth: 1})
+	}
+	g.ev(&app.TasksEvent{Tasks: append(tasks, way...)})
+	g.liveHas("[>] fix the login page", "[>] find the bug", "[ ] a step 1", "[ ] a step 2",
+		"[ ] build the feature", "[ ] write the code", `[ ] then back to "the parser"`, "and 6 more tasks (0 of 13 done)")
+	g.liveLacks("a step 3", "the lexer", "test it")
+
+	// Short of rows, the way back's own two come before the tasks the one
+	// in hand stands under, the nearest of which keep the rest.
+	deep := []app.Task{}
+	for d := 0; d <= 5; d++ {
+		deep = append(deep, app.Task{Content: fmt.Sprintf("level %d", d), Status: app.TaskInProgress, Depth: d})
+	}
+	deep = append(deep, app.Task{Content: "the one in hand", Status: app.TaskInProgress, Depth: 6, InHand: true})
+	g.ev(&app.TasksEvent{Tasks: append(deep, way...)})
+	g.liveHas("[>] level 2", "[>] level 5", "[>] the one in hand", "[ ] build the feature", `[ ] then back to "the parser"`, "and 5 more tasks (0 of 12 done)")
+	g.liveLacks("level 0", "level 1", "write the code", "the lexer")
+
+	// A list its rows hold is listed whole, as before.
+	g.ev(&app.TasksEvent{Tasks: append(tasks[:2:2], way...)})
+	g.liveHas("[>] fix the login page", "[>] find the bug", "[ ] build the feature", "[ ] write the code", `[ ] then back to "the parser"`, "[ ] the lexer", "[ ] test it")
+}
+
 // What is done gives its rows up to what is not (Jae, 29 November 2026,
 // of the Mac Studio's list, which stood six rows of a loop's finished
 // ticks over the tick in hand and kept its open todos out of sight:

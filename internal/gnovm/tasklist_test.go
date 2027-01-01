@@ -46,6 +46,20 @@ func rowNames(rows []MemRow) []string {
 	return out
 }
 
+// backNames lists the todos of a way back, in order, each with the task
+// whose tree it brings, if any: "todo" or "todo in task".
+func backNames(rows []MemBack) []string {
+	out := []string{}
+	for _, r := range rows {
+		name := r.Name
+		if r.Goal != nil {
+			name += " in " + r.Goal.Name
+		}
+		out = append(out, name)
+	}
+	return out
+}
+
 // wayDown writes a list's path on one line: each todo on it with the todos
 // directly under it, by their words and how they stand.
 func wayDown(path []MemLevel) string {
@@ -116,21 +130,26 @@ func TestTasksListsWhatTheSessionHasOpen(t *testing.T) {
 	require.Empty(t, list.Tops, "another session's todos at the top are not this one's")
 
 	// Other work taken up at once: it is the task in hand, the todo the
-	// session stood in is the way back, and its task is not listed twice.
+	// session stood in is the way back, with its task's tree down to it
+	// (item 525), and that task is not listed twice.
 	s.said("s1", `mem.Later("answer the port question").Push()`)
 	list = s.tasks(t, "s1")
 	require.Equal(t, "answer-port-question", list.Goals[0].Name)
 	require.Equal(t, "answer-port-question", list.In)
 	require.Empty(t, list.Path, "a todo at the top has no way down to it")
-	require.Equal(t, []MemRow{{Name: "build-greet/go-mod", Title: "go.mod"}}, list.Back)
+	require.Equal(t, []string{"build-greet/go-mod in build-greet"}, backNames(list.Back))
+	require.Equal(t, "go.mod", list.Back[0].Title)
+	require.Len(t, list.Back[0].Goal.Steps, 2)
+	require.Equal(t, "build-greet/go-mod: pick the module path", wayDown(list.Back[0].Path))
 	require.Equal(t, []string{"rename-port-flag"}, rowNames(list.Tops))
 
 	// One from inside another: the way back is each step of it, nearest
-	// first.
+	// first, each with its task's tree.
 	s.said("s1", `mem.Later("look up the port list").Push()`)
 	list = s.tasks(t, "s1")
 	require.Equal(t, "look-up-port-list", list.Goals[0].Name)
-	require.Equal(t, []string{"answer-port-question", "build-greet/go-mod"}, rowNames(list.Back))
+	require.Equal(t, []string{"answer-port-question in answer-port-question", "build-greet/go-mod in build-greet"}, backNames(list.Back))
+	require.Empty(t, list.Back[0].Path, "the way back into a task's own line goes down nowhere")
 	require.Equal(t, []string{"rename-port-flag"}, rowNames(list.Tops))
 
 	// Closed one after the other, the way back shortens, and the session
@@ -139,7 +158,7 @@ func TestTasksListsWhatTheSessionHasOpen(t *testing.T) {
 	s.said("s1", `mem.Pop("8080 and 9090 are taken")`)
 	list = s.tasks(t, "s1")
 	require.Equal(t, "answer-port-question", list.Goals[0].Name)
-	require.Equal(t, []string{"build-greet/go-mod"}, rowNames(list.Back))
+	require.Equal(t, []string{"build-greet/go-mod in build-greet"}, backNames(list.Back))
 	s.said("s1", `mem.Pop("told the user: 8080 and 9090 are taken")`)
 	list = s.tasks(t, "s1")
 	require.Equal(t, "build-greet", list.Goals[0].Name)
@@ -155,7 +174,7 @@ func TestTasksListsWhatTheSessionHasOpen(t *testing.T) {
 	list = s.tasks(t, "s1")
 	require.Equal(t, "build-greet", list.Goals[0].Name)
 	require.Equal(t, "build-greet/readme", list.In)
-	require.Equal(t, []string{"build-greet/go-mod"}, rowNames(list.Back))
+	require.Equal(t, []string{"build-greet/go-mod"}, backNames(list.Back), "the task in hand's own tree holds the way back")
 	require.Equal(t, "build-greet/readme: ", wayDown(list.Path))
 	s.said("s1", `mem.Pop("README.md says how to run it")`)
 

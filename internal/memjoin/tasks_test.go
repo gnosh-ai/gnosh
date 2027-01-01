@@ -143,6 +143,21 @@ func TestRemindLinesAreAListWithNoTree(t *testing.T) {
 	if got := words(transcript.Frame{ID: "ship"}, transcript.Frame{ID: "ship/test"}); !slices.Equal(got, []string{"build (done)", "test (working)", "under it: run it again (open)"}) {
 		t.Errorf("the reminder's lines of a list an older gnosh kept: %q", got)
 	}
+	// Of a tree of the way back, only the way back's own line, as it was
+	// before the tree was drawn (spec/DECISIONS.md item 525).
+	way := func(depth int, kind gnovmtools.LineKind, name, title string) gnovmtools.TaskLine {
+		return gnovmtools.TaskLine{Name: name, Title: title, AtWork: title, State: gnovmtools.LineOpen, Kind: kind, Depth: depth}
+	}
+	list = []gnovmtools.TaskLine{
+		line(0, "asked-login", "asked: fix the login page", gnovmtools.LineWorking),
+		way(0, gnovmtools.LineWay, "build", "build the feature"),
+		way(1, gnovmtools.LineWay, "build/code", "write the code"),
+		way(2, gnovmtools.LineBack, "build/code/parser", "the parser"),
+		way(2, gnovmtools.LineWay, "build/code/lexer", "the lexer"),
+	}
+	if got := words(transcript.Frame{ID: "build"}, transcript.Frame{ID: "build/code"}, transcript.Frame{ID: "build/code/parser"}, transcript.Frame{ID: "asked-login"}); !slices.Equal(got, []string{"asked: fix the login page (working)", "then back to `build/code/parser` \"the parser\" (open)"}) {
+		t.Errorf("the reminder's lines with a tree of the way back: %q", got)
+	}
 }
 
 // A prompt typed while the session stands in a todo is no longer told that

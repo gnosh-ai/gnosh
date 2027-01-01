@@ -26,22 +26,26 @@ func (b *bench) work(file string) {
 // The task list shows what the person asked for while the session worked
 // on something else, wherever the model files it: at the top for later, as
 // its own todo; under the todo in hand, as a line under its line; and taken
-// up at once, as the todo in hand with the way back under it, one line for
-// each todo the session goes on with as it closes the ones above. The task
+// up at once, as the todo in hand with the way back under it: the tree the
+// session goes back to, as it stood in hand, and in it the todo it goes on
+// with as it closes the ones above, marked as the way back next. The task
 // in hand is a tree: its own line, and its todos under it. Closed, it is
 // gone from the list, and the session stands where it stood. (Jae, 7
 // December 2026: he asked a session for something while it worked five
 // todos deep on something else, "and yet i don't see it in the list". The
 // list was the last task a call changed, with its direct todos: a todo
 // filed anywhere else was in none of its lines, and one filed at the top
-// replaced the list with a single line.)
+// replaced the list with a single line. Jae, 1 January 2027, when that one
+// line was all that stood for the tree: "i don't see that previous todo
+// tree anymore", spec/DECISIONS.md item 525.)
 func TestTaskListShowsWorkAskedForMeanwhile(t *testing.T) {
 	const (
 		todo1  = "rename-greeting/change-hello-hi-greet"
 		inHand = "[>] rename the greeting | · [>>] change hello to hi in greet.txt"
 		under  = "· · [ ] check the spelling of hi"
 		rest   = "· [ ] note the change in NOTES.md"
-		back   = "[ ] then back to \"change hello to hi in greet.txt\""
+		back   = "then back to \"change hello to hi in greet.txt\""
+		way    = "[ ] rename the greeting | · [<] " + back + " | " + under + " | " + rest
 	)
 	b := newBench(t, Options{}, nil)
 	j := b.join()
@@ -96,26 +100,27 @@ func TestTaskListShowsWorkAskedForMeanwhile(t *testing.T) {
 		t.Errorf("a list an older gnosh kept was read as %v, %v", read, ok)
 	}
 
-	// Taken up: it is the todo in hand, and the todo the session stood in
-	// is the way back. Its task is not listed a second time.
+	// Taken up: it is the todo in hand, and the tree the session goes back
+	// to follows it, with the todo it stood in as the way back, and nothing
+	// in progress there; that task is not listed a second time.
 	b.mem(`mem.Frame("improve-task-list").Push()`)
-	want("in the other work", "[>>] improve the task list | "+back)
+	want("in the other work", "[>>] improve the task list | "+way)
 	b.work("list.txt")
 	b.mem(`mem.Pop("the list shows every todo the session has open")`)
 	want("back from the other work", inHand+" | "+under+" | "+rest)
 
 	// Other work made at the top and entered in one call, which is what the
 	// frame line asks for; and one more from inside it: the way back is
-	// every step of it, nearest first.
+	// every step of it, nearest first, the nearest marked.
 	b.mem(`mem.Later("answer the port question").Push()`)
-	want("in other work entered at once", "[>>] answer the port question | "+back)
+	want("in other work entered at once", "[>>] answer the port question | "+way)
 	b.work("ports.txt")
 	b.mem(`mem.Later("look up the port list").Push()`)
 	want("in other work entered from other work",
-		"[>>] look up the port list | [ ] then back to \"answer the port question\" | "+back)
+		"[>>] look up the port list | [<] then back to \"answer the port question\" | "+strings.Replace(way, "[<]", "[ ]", 1))
 	b.work("portlist.txt")
 	b.mem(`mem.Pop("8080 and 9090 are taken")`)
-	want("one step back", "[>>] answer the port question | "+back)
+	want("one step back", "[>>] answer the port question | "+way)
 	b.work("answer.txt")
 	b.mem(`mem.Pop("told the user: 8080 and 9090 are taken")`)
 	want("all the way back", inHand+" | "+under+" | "+rest)
@@ -199,17 +204,18 @@ func TestTaskListDrawsTheStackAsATree(t *testing.T) {
 	}
 
 	// Moved to the top by the person: the work is the task in hand, a tree
-	// of its own, and the todo it was filed under is the way back.
+	// of its own, and the todo it was filed under is the way back, in its
+	// own task's tree.
 	var said []string
 	if err := j.memSlash(context.Background(), &app.SlashContext{Args: "top build-importer", Session: b.s, Say: func(format string, a ...any) { said = append(said, fmt.Sprintf(format, a...)) }}); err != nil {
 		t.Fatalf("/mem top: %v\n%s", err, strings.Join(said, "\n"))
 	}
+	const photos = " | [ ] sort the photos | · [<] then back to \"find the folder\" | · [ ] name the albums"
 	want("moved to the top", "[>] build the importer"+
 		" | · [x] round one"+
 		" | · [>] round two"+
 		" | · · [>>] run every test"+
-		" | · · · [ ] fix the failing one"+
-		" | [ ] then back to \"find the folder\"")
+		" | · · · [ ] fix the failing one"+photos)
 	if got, _ := b.fact("frame"); got != "build-importer/round-two/run-every-test" {
 		t.Errorf("the status line's frame after the move: %q", got)
 	}
@@ -218,8 +224,34 @@ func TestTaskListDrawsTheStackAsATree(t *testing.T) {
 	// and what was under it is no longer listed.
 	b.mem(`mem.Drop("fix-failing-one", "none fails")`)
 	b.mem(`mem.Pop("every test passes")`)
-	want("back in round two", "[>] build the importer | · [x] round one | · [>>] round two | · · [x] run every test"+
-		" | [ ] then back to \"find the folder\"")
+	want("back in round two", "[>] build the importer | · [x] round one | · [>>] round two | · · [x] run every test"+photos)
+}
+
+// Leaving hands back the thoughts of what it leaves, as a pop does, and
+// the harness's line on the cut says they are listed above: one count, not
+// counting the reason the call gives, which the call itself holds; and of
+// several frames left in one call, each by its todo (spec/DECISIONS.md
+// item 525).
+func TestLeavingHandsBackTheThoughts(t *testing.T) {
+	b := newBench(t, Options{}, nil)
+	b.mem(`mem.Todo("ship it", "build it", "test it").Push()`)
+	b.mem(`mem.Next()`)
+	b.work("build.txt")
+	b.mem(`mem.Think("flags", "the build needs -trimpath")`)
+	got := b.mem(`mem.Leave("the user wants the tests first")`)
+	has(t, "a leave with a reason", got, "its thoughts, kept: `flags`: the build needs -trimpath\n", "and so does its thought, listed above")
+	hasNot(t, "a leave with a reason", got, "2 thoughts", "left open: the user wants the tests first")
+
+	b.mem(`mem.Later("fix the login page").Push()`)
+	b.work("login.txt")
+	b.mem(`mem.Think("bug", "the handler is never attached")`)
+	b.mem(`mem.Todo("find where").Push()`)
+	b.work("where.txt")
+	b.mem(`mem.Think("spot", "it belongs in init()")`)
+	got = b.mem(`mem.Frame("fix-login-page").Leave("after the tests")`)
+	has(t, "a leave of two frames", got,
+		"the thoughts of `fix-login-page/find-where`, kept: `spot`: it belongs in init()\n",
+		"the thoughts of `fix-login-page`, kept: `bug`: the handler is never attached\n")
 }
 
 // How the lines that are not steps of the task in hand read.

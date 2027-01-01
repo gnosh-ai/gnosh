@@ -162,16 +162,20 @@ func (m *Mem) JSON(names ...string) string {
 //     tree with them: the todos of each under its line.
 //   - back: the way back, nearest first: for each todo on the session's
 //     stack that it entered from outside it (Resume), the todo it goes on
-//     with once that one is closed, while that one is open.
+//     with once that one is closed, while that one is open. One whose task
+//     is neither the task in hand nor that of a nearer one also has that
+//     task's tree down to it, as goals and path give the task in hand's:
+//     goal and path (spec/DECISIONS.md item 525: the tree the session will
+//     go back to stays in sight while it works on what it took up).
 //   - tops: the session's other open todos at the top, the newest first:
 //     those it made or holds, which are neither the task in hand nor on its
 //     stack. Other work the user asked it for is one of these, or in hand,
 //     and what was asked last is the first of them: of more than gnosh has
 //     rows for, the newest are the ones in sight.
 //
-// A todo is listed once: back and tops name nothing that goals or path shows
-// as a step, but for a step the way back leads to, which gnosh then reads
-// as that.
+// A todo is listed once: back and tops name nothing that goals or path, or
+// a tree of the way back, shows as a step, but for a step the way back
+// leads to, which gnosh then reads as that.
 func (m *Mem) Tasks(task ...string) string {
 	session := caller()
 	stack := frames()
@@ -198,36 +202,35 @@ func (m *Mem) Tasks(task ...string) string {
 	j.close("]")
 	j.field("in", in)
 	j.key("path")
-	j.open("[")
-	if in != t && strings.HasPrefix(in, t+"/") {
-		at := t
-		for _, part := range strings.Split(in[len(t)+1:], "/") {
-			at += "/" + part
-			if m.get(at) == nil {
-				break
-			}
-			j.open("{")
-			j.field("name", at)
-			m.stepsJSON(&j, at)
-			j.close("}")
-		}
-	}
-	j.close("]")
+	m.pathJSON(&j, t, in)
 	j.key("back")
 	j.open("[")
 	on := map[string]bool{}
 	if t != "" {
 		on[t] = true
 	}
+	drawn := map[string]bool{t: true}
 	for i := len(stack) - 1; i >= 0; i-- {
 		on[goalOf(stack[i])] = true
 		it := m.get(stack[i])
 		if it == nil {
 			continue
 		}
-		if back := m.resumes(it); back != "" {
-			row(back, m.get(back))
+		back := m.resumes(it)
+		if back == "" {
+			continue
 		}
+		j.open("{")
+		j.field("name", back)
+		j.field("title", m.get(back).Title)
+		if g := goalOf(back); !drawn[g] && m.get(g) != nil {
+			drawn[g] = true
+			j.key("goal")
+			m.goalJSON(&j, g, true)
+			j.key("path")
+			m.pathJSON(&j, g, back)
+		}
+		j.close("}")
 	}
 	j.close("]")
 	j.key("tops")
@@ -317,6 +320,27 @@ func (m *Mem) goalJSON(j *jsonWriter, name string, withSteps bool) {
 	}
 	j.close("]")
 	j.close("}")
+}
+
+// pathJSON writes the way down from task to its todo to, when to is under
+// it: every todo on the way, from task's own step to to, each with its
+// direct todos; an empty list otherwise.
+func (m *Mem) pathJSON(j *jsonWriter, task, to string) {
+	j.open("[")
+	if task != "" && to != task && strings.HasPrefix(to, task+"/") {
+		at := task
+		for _, part := range strings.Split(to[len(task)+1:], "/") {
+			at += "/" + part
+			if m.get(at) == nil {
+				break
+			}
+			j.open("{")
+			j.field("name", at)
+			m.stepsJSON(j, at)
+			j.close("}")
+		}
+	}
+	j.close("]")
 }
 
 // stepsJSON writes the key steps: the direct todos of item name, at most

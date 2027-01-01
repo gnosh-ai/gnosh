@@ -56,6 +56,12 @@ var (
 		{ID: "fix-flaky", Purpose: "fix the flaky test"},
 		{ID: "fix-flaky/find-cause", Purpose: "find why TestFlaky fails"},
 	}
+	// goldenTaken is goldenStack with other work taken up inside its todo,
+	// and a todo of that work entered.
+	goldenTaken = append(goldenStack[:2:2],
+		Frame{ID: "asked-fix-login-page", Purpose: "asked: fix the login page"},
+		Frame{ID: "asked-fix-login-page/find-bug", Purpose: "find the bug"},
+	)
 	goldenAsks = []Ask{
 		{Name: "fix-typo-readme", Words: "fix the typo in the README", When: "12-12 01:59", Found: "not done: no edit of README.md was made"},
 		{Name: "rename-port-flag", Words: "and rename the --port flag to --listen\nin the docs too", When: "12-12 02:03"},
@@ -180,6 +186,8 @@ func goldenFiles() []goldenFile {
 					{"a todo with no title", s.FrameLineFor([]Frame{{ID: "port-env"}}, nil, "")},
 					{"a message typed inside a todo, filed as a todo of its own", s.FrameLineFor(goldenStack, nil, "asked-rename-port-flag")},
 					{"a message whose todo is on the stack already", s.FrameLineFor(goldenStack, nil, "fix-flaky")},
+					{"in other work taken up inside a todo, a message filed as a todo of its own", s.FrameLineFor(goldenTaken, nil, "asked-drop-go-back")},
+					{"in other work taken up inside a todo, with no todo for the message", s.FrameLineFor(goldenTaken, nil, "")},
 					{"after a slide", s.FrameLineFor(goldenStack, []Slide{{Frame: "fix-flaky/find-cause"}}, "")},
 					{"after two slides", s.FrameLineFor(goldenStack, []Slide{{Frame: "fix-flaky", Before: true}, {Frame: "fix-flaky"}}, "")},
 					{"a slide told of by itself", s.SlideLine([]Slide{{Frame: "fix-flaky", Before: true}})},
@@ -236,6 +244,7 @@ func goldenFiles() []goldenFile {
 						{Title: "find why TestFlaky fails", Status: "in progress"},
 						{Title: "rerun the suite 20 times", Status: "pending"},
 					})},
+					{"in other work taken up inside a todo, which the reminder does not name the way back from", s.MemReminder(goldenTaken, nil)},
 				}
 			},
 		},

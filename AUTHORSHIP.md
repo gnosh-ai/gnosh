@@ -2558,6 +2558,31 @@ before the note of the stop or after it; that the request after the slide
 is the one request after the stop; the tests; the mending of what an
 independent review by another Claude found.
 
+On 1 January 2027, in a Claude Code session on the MacBook:
+
+> gnosh, while i was working on a deep todo frame tree, i asked it to do
+> something else entirely, and well i don't see that previous todo tree
+> anymore. and when i asked it to drop the new thing and work on the old
+> thing again, it seems to take forever thinking about how to get there.
+> figure out what's going on, and make a plan to fix this the right way,
+> review until convergence and then implement
+
+Set: the way back from other work is one call, and the tree it goes back to
+stays in sight (`spec/DECISIONS.md` item 525). His: the report, and that
+the fix be planned, reviewed until it converged, and built. Claude's own:
+the finding, reproduced with gnosh's own bench, that the list drew only the
+innermost task's tree, that the frame line told the model to push the
+message that asked to go back, that mem refused the drop and the push that
+would have gone back, and that a leave given the todo's name left only the
+todo on top; the way back as the todo taken up last and the frame below
+it; Drop of it from under it, and Frame.Leave, new, each one call; the
+refusals and receipts that name that call in the frame line's words; the
+guard on a name given to mem.Leave, and its receipt listing thoughts; the
+frame line's sentence, checked by a trial on Claude Haiku with invented
+messages; the way back drawn in its own task's tree, kept in sight in the
+folded list; the tests; the mending of what two independent reviews by
+other Claudes found, in two rounds before it was built and one after.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

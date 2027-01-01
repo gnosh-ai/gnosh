@@ -255,7 +255,8 @@ func TestHostFollowsAMovedTodo(t *testing.T) {
 	require.NotNil(t, res.MemList)
 	require.Equal(t, "fix-login-page/find-form", res.MemList.In)
 	require.Equal(t, "fix-login-page", res.MemList.Goals[0].Name)
-	require.Equal(t, []MemRow{{Name: "sort-photos", Title: "sort the photos"}}, res.MemList.Back)
+	require.Equal(t, []string{"sort-photos in sort-photos"}, backNames(res.MemList.Back))
+	require.Equal(t, "sort the photos", res.MemList.Back[0].Title)
 	// A session that has not followed yet is answered all the same, and
 	// one that has is handed nothing more.
 	res = ok("s1", stack, `mem.Pop("it is a plain form")`)

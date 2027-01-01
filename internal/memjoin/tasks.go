@@ -12,6 +12,7 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/app"
 	"github.com/gnosh-ai/gnosh/internal/gnovm"
 	gnovmtools "github.com/gnosh-ai/gnosh/internal/gnovm/tools"
+	"github.com/gnosh-ai/gnosh/internal/prompt"
 	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
 
@@ -53,10 +54,12 @@ type keptLine struct {
 	AtWork string `json:"at_work,omitempty"`
 	State  string `json:"state"`
 	// Kind is what the line is of the list when it is not a line of the
-	// tree of the task in hand: "back" or "top", or "under" in a list an
-	// older gnosh kept (gnovmtools.LineKind).
+	// tree of the task in hand: "back", "way" or "top", or "under" in a list
+	// an older gnosh kept (gnovmtools.LineKind). A gnosh older than "way"
+	// (spec/DECISIONS.md item 525) reads no list that holds it, and shows
+	// the session's list once it has read it from mem again.
 	Kind string `json:"kind,omitempty"`
-	// Depth is how deep the line stands in the tree (gnovmtools.TaskLine).
+	// Depth is how deep the line stands in its tree (gnovmtools.TaskLine).
 	Depth int `json:"depth,omitempty"`
 }
 
@@ -75,7 +78,7 @@ func encodeTasks(list []gnovmtools.TaskLine) string {
 
 // decodeTasks reads a task list as a session's file keeps it. ok is false
 // for a value that is not one: a line with no words and no name, a state
-// that is none of the three, a kind that is none of the four, or a depth
+// that is none of the three, a kind that is none of the five, or a depth
 // below none. A list that is not read is not shown;
 // the session's list comes back with its next kept call on mem, which
 // holds it. A line kept with a name and no words is a todo made of a
@@ -92,7 +95,7 @@ func decodeTasks(value string) (list []gnovmtools.TaskLine, ok bool) {
 		title := gnovmtools.LineTitle(k.Name, k.Title)
 		kind := gnovmtools.LineKind(k.Kind)
 		switch kind {
-		case gnovmtools.LineStep, gnovmtools.LineUnder, gnovmtools.LineBack, gnovmtools.LineTop:
+		case gnovmtools.LineStep, gnovmtools.LineUnder, gnovmtools.LineBack, gnovmtools.LineWay, gnovmtools.LineTop:
 		default:
 			known = false
 		}
@@ -306,6 +309,11 @@ func sameTasks(a, b []gnovmtools.TaskLine) bool {
 // theirs that was answered with words alone stands in the list until it is
 // done. Their message of the turn at work is not one of them until the
 // check has looked at it.
+//
+// The line of the todo the session goes back to next, once it is done with
+// what it took up inside that one (prompt.WayBack), is marked as such, so
+// that a list folded to its rows keeps it in sight (spec/DECISIONS.md item
+// 525).
 func (j *join) showTasks(stack []transcript.Frame) {
 	if !j.main || j.s.Tasks == nil {
 		return
@@ -315,13 +323,18 @@ func (j *join) showTasks(stack []transcript.Frame) {
 	asks := slices.DeleteFunc(slices.Clone(j.asks.open), j.asks.unnamed)
 	j.mu.Unlock()
 	hand := lineInHand(list, stack)
+	back := ""
+	if i := prompt.WayBack(promptFrames(stack)); i > 0 {
+		back = stack[i-1].ID
+	}
 	tasks := make([]app.Task, 0, len(list))
 	listed := make([]string, 0, len(list))
 	for i, l := range list {
 		if words := askWords(asks, l.Name, l.Title); words != l.Title {
 			l.Title, l.AtWork = words, words
 		}
-		task := app.Task{Content: shownWords(l), ActiveForm: l.AtWork, Status: taskStatus(l.State), Depth: l.Depth, InHand: i == hand}
+		task := app.Task{Content: shownWords(l), ActiveForm: l.AtWork, Status: taskStatus(l.State), Depth: l.Depth, InHand: i == hand,
+			Back: back != "" && l.Kind == gnovmtools.LineBack && l.Name == back}
 		if l.Kind != gnovmtools.LineStep {
 			task.ActiveForm = task.Content
 		}
@@ -365,12 +378,13 @@ func lineInHand(list []gnovmtools.TaskLine, stack []transcript.Frame) int {
 }
 
 // lineWords is how a line of the task list reads. A line of the tree of
-// the task in hand reads its todo's own words, and so does another todo of
-// the session's at the top. The way back reads as mem says it: "then back
-// to", the todo, and its words, so that a todo taken up in the middle of
-// another shows where the session goes on once it is closed. A todo filed
-// under the one the session stands in says so in a list an older gnosh
-// kept, which had no tree to stand it in.
+// the task in hand, or of a tree of the way back, reads its todo's own
+// words, and so does another todo of the session's at the top. The way
+// back reads as mem says it: "then back to", the todo, and its words, so
+// that a todo taken up in the middle of another shows where the session
+// goes on once it is closed. A todo filed under the one the session stands
+// in says so in a list an older gnosh kept, which had no tree to stand it
+// in.
 func lineWords(l gnovmtools.TaskLine) string {
 	switch l.Kind {
 	case gnovmtools.LineUnder:

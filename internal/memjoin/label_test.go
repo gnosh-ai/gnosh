@@ -18,6 +18,29 @@ import (
 	"github.com/gnosh-ai/gnosh/internal/transcript"
 )
 
+// The label request reads the list as the reminder of mem does: of a tree
+// of the way back, only the way back's own line, so that the tree leaves
+// no message of the person's out of what the request is shown
+// (spec/DECISIONS.md item 525).
+func TestLabelReadsTheWayBackAsOneLine(t *testing.T) {
+	b := newBench(t, Options{}, nil)
+	j := b.join()
+	line := func(depth int, kind gnovmtools.LineKind, name, title string, state gnovmtools.LineState) gnovmtools.TaskLine {
+		return gnovmtools.TaskLine{Name: name, Title: title, AtWork: title, State: state, Kind: kind, Depth: depth}
+	}
+	j.mu.Lock()
+	j.tasks.list = []gnovmtools.TaskLine{
+		line(0, gnovmtools.LineStep, "asked-login", "asked: fix the login page", gnovmtools.LineWorking),
+		line(0, gnovmtools.LineWay, "build", "build the feature", gnovmtools.LineOpen),
+		line(1, gnovmtools.LineBack, "build/code", "write the code", gnovmtools.LineOpen),
+		line(1, gnovmtools.LineWay, "build/test", "test it", gnovmtools.LineOpen),
+	}
+	j.mu.Unlock()
+	if in := j.labelInput(askRecord{Name: "asked-go-back", Words: "go back to the code"}); !slices.Equal(in.Open, []string{"fix the login page", "write the code"}) {
+		t.Errorf("the label request is shown %q as open", in.Open)
+	}
+}
+
 // labelling is the side model of these tests: it labels as label says, by
 // what it is shown, and finds every message in progress.
 func labelling(label func(shown string) string) func(string, apptest.Request) *apptest.Reply {

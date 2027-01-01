@@ -201,7 +201,10 @@
 // read down the list as a stack, the innermost the one being worked. It takes eight
 // rows at most until Ctrl+T unfolds it, and what is done gives its rows up first: a longer list
 // shows what is not done, from the one in hand on when that is too long
-// as well, with the tasks that one stands under kept above it, and a
+// as well, with the tasks that one stands under kept above it, and the way
+// back kept too (app.Task.Back: the task the session goes back to once it
+// is done with work it took up inside that one, with the first task of its
+// tree, then the tasks between), and a
 // list that fits leaves out the done tasks that read as
 // another of its tasks does, their numbers aside (the turns of a loop:
 // "tick 231: ...", "tick 232: ..."). A last row counts what is left out,

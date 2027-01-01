@@ -294,6 +294,7 @@ func (m *Mem) Next()
 func (f *Frame) Push() *Frame
 func (m *Mem) Pop(result ...string)
 func (m *Mem) Leave(why ...string)
+func (f *Frame) Leave(why ...string)
 ```
 
 - **`mem.Frame()`** is the present frame: the top of the session's stack,
@@ -324,7 +325,17 @@ func (m *Mem) Leave(why ...string)
   `mem.Todo("…").Push()`, `mem.Frame(id).Push()`. Refused when the frame is
   closed, asked of the user, waiting, held by another session, already on
   this session's stack, an ancestor of a frame on it ("a frame never sits
-  above its own todos"), or the root.
+  above its own todos"), or the root. A frame already on the stack below
+  the todo taken up last inside another (`frames.md` §4.6) is refused with
+  the way back, in the words every refusal and receipt that leads there
+  uses, the frame line's: "if the user asked to go back to `parser`:
+  mem.Drop("asked-fix-login-page", "why") if they gave it up, else
+  mem.Frame("asked-fix-login-page").Leave("why") to leave it open"
+  (DECISIONS 525: "work on the old thing again" invites a push of it, and
+  the refusal that said to leave each todo "and so on up to" it would, for
+  a push of the old task, have left the old work's own todos too; and a
+  refusal is read where nobody may have asked to go back, so it ends "if
+  not, finish `x` and pop it with what came of it").
 - **`mem.Pop(result)`** leaves the present frame done with its result. The
   harness then cuts the context (`frames.md`). `result` is one string, the
   model's own words, kept up to 1,000 bytes. `mem.Pop(name, result)` with
@@ -337,7 +348,26 @@ func (m *Mem) Leave(why ...string)
   given, is kept on the todo as a thought ("left open: why"). For a todo
   entered by mistake, or one the user wants left for later. Why it exists:
   with only Pop (done) and Drop (given up), a model that meant neither gave
-  up a todo the user wanted kept.
+  up a todo the user wanted kept. Its receipt lists the thoughts the todo
+  had, as a pop's does (the harness's line says they are listed above),
+  but not why, which the call holds. A todo's name given first, as models
+  write Pop's, is the todo left when it is the present frame; another
+  frame of the stack is refused, pointing at `f.Leave` when it is the todo
+  taken up last, at the way back when it stands below that one, and else
+  at `mem.Leave` once for each todo down to it (DECISIONS 525:
+  `mem.Leave("asked-…", "go back")` left only the present frame, with those
+  words for its reason). Leaving one todo of work taken up inside another,
+  landing back in that work, its receipt ends with the way back.
+- **`f.Leave(why)`**, `mem.Frame(name).Leave("why")`, is `mem.Leave` of
+  that frame: the present one, or the todo the session took up last inside
+  another (`frames.md` §4.6), which it leaves with every frame of it the
+  session stands in, the topmost first, all open and held by nobody, why on
+  the todo named; the receipt names them, says the session is back where it
+  took the work up, and lists their thoughts, each by its todo when several
+  go or when the one is not the todo named. Any other frame is refused: one
+  not on the stack, and one below the
+  top, with `mem.Leave("why") leaves it, and so on down to` it and the way
+  back when the work taken up last stands above it.
 
 There is **no bare `mem.Push()`** and no `mem.Push(id)` (Jae, 2026-10-31:
 "how about mem.Next() instead of mem.Push()?").
@@ -356,7 +386,11 @@ func (f *Frame) Done(result ...string)   // and Drop(why), Reopen(why...)
   - Of the **present frame**, it is Pop: a result is required and the
     context is cut.
   - Of a frame **below the top**, or with a frame of the stack under it:
-    refused, "you are still in `x`: pop or drop it before `y`".
+    refused, "you are still in `x`: pop or drop it before `y`", `x` the
+    frame the session is in (until DECISIONS 525 the deepest frame under
+    `y`, which is not the top when other work was taken up inside it),
+    followed by the way back when the work taken up last stands above `y`
+    ("; if the user asked to go back to `b`: …", as `f.Push` words it).
   - Of a frame **another session holds**: refused.
   - With **open todos under it**: refused, naming them.
   - Of a **done** item: says "already done → result" and changes nothing.
@@ -373,9 +407,17 @@ func (f *Frame) Done(result ...string)   // and Drop(why), Reopen(why...)
 - **`mem.Drop(name, why)`** closes an item as not to be done. `why` is
   required. Its open todos are dropped with it (deepest first) and come back
   when it is reopened. Of the present frame it pops it, dropped, and the
-  context is cut "since the work is given up". The session's own `/goal`
-  todo cannot be dropped or forgotten by the agent: "only the user clears
-  it".
+  context is cut "since the work is given up". Of the todo the session took
+  up last inside another, or of a todo above that one that is on no stack,
+  from a frame under it, it pops every frame of it the session stands in,
+  the topmost first, each with "dropped: why" and its thoughts handed back
+  (by its name when several go or when the one is not the todo dropped),
+  and drops it: the session is back where it took the work up (`frames.md`
+  §4.6; DECISIONS 525). Of any other frame below the top, or one with a
+  frame of the stack under it, it is refused as Done is. (A
+  whole plan given up from its first todo stays two calls: the drop of that
+  todo, and then of the plan.) The session's own `/goal` todo cannot be
+  dropped or forgotten by the agent: "only the user clears it".
 - **`mem.Reopen(name, why)`** opens a done or dropped item again, with the
   closed items above it and the todos dropped with it; what came of each
   becomes a thought ("was done: …"), and so does `why`. It does not bring
@@ -609,7 +651,14 @@ next: `rerun`: mem.Next(), if what you were asked goes on to it; if not, stop an
 left `y` open: it stays a todo, held by nobody, and is off your stack
 dropped `x`, with its open todos `a`, `b`
 That closes `rename-project`, the whole plan: its work is done and stays done, though it is out of your context now. Tell the user what came of it.
+left `asked-fix-login-page` open, with `asked-fix-login-page/find-bug`: they stay todos, held by nobody, and are off your stack; you are back in `parser` "the parser", where you took this one up: go on with it
+the thoughts of `asked-fix-login-page/find-bug`, kept: `bug`: the click handler is never attached
 ```
+
+The last two are the way back from work taken up inside another, one call
+of several frames (`frames.md` §4.6; DECISIONS 525): each frame's thoughts
+come by its name, and the Drop of it reads "dropped `x`, with its open
+todos …" with the same lines after it.
 
 The push receipt has variants: for a todo with open todos under it, "its
 todos are its work, mem.Next() steps into `x/first` …; once they are closed,
@@ -1574,8 +1623,10 @@ recently; if working on a task of two or more steps, plan it in mem (the
 plan call) and pop each todo with its result as it finishes; if it is
 planned, carry on from its next todo; this is a gentle reminder to ignore if
 not applicable. When the session is in a frame, the first sentence of the
-frame line follows. When the session has a task list, it follows as "where
-your todos in mem stand", numbered with each one's status.
+frame line follows, with the todos under it on the stack (not the way back,
+the slides or the message's todo). When the session has a task list, it
+follows as "where your todos in mem stand", numbered with each one's status;
+of a tree of the way back (§15), only the way back's own line.
 
 A sub-agent is not reminded. MEMPLAN planned to mute it while a goal is
 bound; the landed reminder did not check that (unconfirmed which is wanted).
@@ -1620,9 +1671,19 @@ the call), and the harness shows it. Its lines, in order:
 3. **The way back**: for each todo on the session's stack that it entered
    from outside it (`Resume`), nearest first, the todo it goes on with
    once that one is closed, while that one is open: a pending line "then
-   back to `id` "words"". When a line of the tree other than the task's
-   own holds it, and the session does not stand in that line's todo, that
-   line reads so, in its place and at its depth, and is not in progress.
+   back to `id` "words"". In another task than the one in hand, it brings
+   that task's tree, as the task in hand's is drawn, down to it
+   (`MemList.Back`'s goal and path, given once for each task), and stands
+   in it, at its depth: no line of that tree is in progress, since the
+   session is in none of them now (DECISIONS 525; Jae, 1 January 2027, of
+   work taken up deep in a tree: "i don't see that previous todo tree
+   anymore"). When a line of the tree in hand other than the task's own
+   holds it, and the session does not stand in that line's todo, that line
+   reads so, in its place and at its depth, and is not in progress; a way
+   back into a tree drawn for a nearer one takes the line of its todo
+   there, or else the deepest that holds it. The front end keeps the way
+   back next in sight when it folds the list to its rows: that line and
+   its tree's first come before the lines the one in hand stands under.
 4. **The session's other open todos at the top**, the newest first, 20 at
    most: those it made or holds, which are neither the task in hand nor on
    its stack; pending lines in their own words. Other work the user asked
@@ -1646,7 +1707,12 @@ session's file kept before that day has no depths and may have "under it:"
 lines; it is shown as it is until the reading at the session's start
 replaces it. The reminder of mem (§14) numbers the todos for the model in a
 list with no tree, as it did: the task's own todos, the open todos under
-the one in hand as "under it: …", the way back and the todos at the top.
+the one in hand as "under it: …", the way back and the todos at the top;
+of a tree of the way back, only its "then back to" line. The request that
+labels a message reads the list so too. A list a session's file kept with
+a line of a tree of the way back (kind "way") is not read by a gnosh older
+than DECISIONS 525, which shows the session's list once it has read it
+from mem again.
 
 Until 2026-12-07 the list was the **last** top-level todo a call changed,
 with its direct todos, and nothing else. A todo filed anywhere else was in
@@ -1657,6 +1723,11 @@ left one ticked line while the session was back in its task. Jae, of a
 session five todos deep in the first thing it had been asked: "i asked ssh
 studio to improve itself while it was doing something else and yet i don't
 see it in the list".
+
+Until 2027-01-01 the way back was one line, "then back to `id` "words"",
+and the task it led into had no line: other work taken up three todos deep
+in a task showed that task as that one line, which a long enough task in
+hand folded away. Jae: "i don't see that previous todo tree anymore".
 
 A session that is opened again shows the list its file kept, and reads it
 from mem again off its start: `print(mem.Tasks("task"))` as the session,

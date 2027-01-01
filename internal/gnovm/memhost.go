@@ -259,10 +259,21 @@ type MemList struct {
 	Path []MemLevel `json:"path"`
 	// Back is the way back, nearest first: the todos the session goes on
 	// with as it closes those it entered from outside them (Todo.Resume).
-	Back []MemRow `json:"back"`
+	Back []MemBack `json:"back"`
 	// Tops are the session's other open todos at the top, the newest
 	// first.
 	Tops []MemRow `json:"tops"`
+}
+
+// MemBack is a todo of a MemList's way back. Goal and Path are the tree of
+// its task down to it, as Goals and Path give the task in hand's, when that
+// task is neither the task in hand nor that of a nearer todo of the way
+// back (spec/DECISIONS.md item 525); nil otherwise.
+type MemBack struct {
+	Name  string     `json:"name"`
+	Title string     `json:"title"`
+	Goal  *MemGoal   `json:"goal,omitempty"`
+	Path  []MemLevel `json:"path,omitempty"`
 }
 
 // MemLevel is a todo on a MemList's path, with its direct todos.

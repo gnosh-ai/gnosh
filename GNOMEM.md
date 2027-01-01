@@ -414,7 +414,13 @@ under the todo in hand, which stays open and held under it; mem keeps that
 todo as where the session goes on, the outline says `then back to` it, and
 the close of yours ends with "you are back in" it. The frame line of every
 prompt typed inside a todo names your message's todo and says so; a
-question answered in words, a go-ahead or a pause is no such work.
+question answered in words, a go-ahead or a pause is no such work. While
+the agent stands in work taken up so, the way back is one call, and the
+frame line names it: should you ask to go back, `mem.Drop("asked-…", "why")`
+if you give that work up, else `mem.Frame("asked-…").Leave("why")` to leave
+it open, either from anywhere inside it; a word to go back is no work of
+its own either. Your task list shows the work in hand and, under it, the
+tree it goes back to, with the todo it goes back to as "then back to".
 
 A todo that was filed under one it is no part of is moved to the top, with
 the todos under it: `mem.Frame("fix-flaky/rename-port-flag").Top()`, or
@@ -432,7 +438,8 @@ You see every pop in the chat as the tool's result (the removed
 rows stay there and in the session's file; only the model's view loses them), the
 frame the agent is in in the task list above the prompt box (with what it
 filed under that todo, the way back from other work it took up, as "then
-back to", and its other open todos at the top), `/mem log` lists
+back to" in the tree it goes back to, and its other open todos at the
+top), `/mem log` lists
 each push and pop, and `gnosh -p` prints what a pop took out of the
 context. A frame a session holds is its own: no other session, and not
 `/mem`, closes, drops or takes it; the session pops it, resumed by id if it
@@ -1038,7 +1045,7 @@ func (m *Mem) Later(task string, todos ...string) *Frame  // a top-level todo, f
 func (f *Frame) Wait(until string) *Frame                 // mem.Todo("renew the TLS cert").Wait("2026-12-01")
 func (f *Frame) Ask(question string) *Frame               // a question for you, as a todo under f
 func (f *Frame) Push() *Frame                             // enter it: from here the context will be cut
-func (f *Frame) Done(result ...string)                    // mem.Done of it; and Drop(why), Reopen(why...), Think(args...)
+func (f *Frame) Done(result ...string)                    // mem.Done of it; and Drop(why), Reopen(why...), Think(args...), Leave(why...)
 func (f *Frame) NextTodo() *Frame                         // the first todo under it to do; nil for none
 func (m *Mem) Frame(id ...string) *Frame                  // the present frame, or one by id
 func (m *Mem) Next()                                      // step into the next open todo under the present frame; at the root, the first, in the order made, with the todos above it
