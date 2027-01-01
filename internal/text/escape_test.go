@@ -351,6 +351,48 @@ func TestSplitAnywhere(t *testing.T) {
 // FuzzStrip checks the scanner on any input: it ends, its tokens are whole
 // and join back to the input, no ESC survives Strip, stripping twice changes
 // nothing more, and the visible width is the width of what Strip leaves.
+func TestStripSGR(t *testing.T) {
+	tests := []struct {
+		in, want string
+	}{
+		{"", ""},
+		{"plain", "plain"},
+		{"a\x1b[31mb\x1b[0mc", "abc"},
+		{"\x1b[1;38;2;255;95;215mbold pink\x1b[m", "bold pink"},
+		{"\x1b[38:2::255:0:0mcolons\x1b[0m", "colons"},
+		{"\x1b[31m\x1b[1m\x1b[4m", ""},
+		{"keeps\nnewlines\tand tabs\r\n", "keeps\nnewlines\tand tabs\r\n"},
+		// Every other sequence stays where it stood.
+		{"\x1b[2Jcleared \x1b[31mred\x1b[0m \x1b[5;10Hmoved", "\x1b[2Jcleared red \x1b[5;10Hmoved"},
+		{"\x1b]8;;https://example.com\x1b\\\x1b[4mlink\x1b[0m\x1b]8;;\x1b\\", "\x1b]8;;https://example.com\x1b\\link\x1b]8;;\x1b\\"},
+		// A style straight after a sequence that was cut short is what ended
+		// it. Without it "in it" would be more of the title, "c" would
+		// complete a lone ESC into a reset of the terminal, and "1m" would
+		// complete a style that was never written.
+		{"\x1b]0;a title with \x1b[31m in it\x07text", "\x1b]0;a title with \x1b[31m in it\x07text"},
+		{"\x1b\x1b[0mc", "\x1b\x1b[0mc"},
+		{"\x1b[3\x1b[0m1m", "\x1b[3\x1b[0m1m"},
+		{"\x1b[3\x1b[0m\x1b[1m1m", "\x1b[3\x1b[0m1m"},
+		{"\x1b[?25l\x1b[1 q", "\x1b[?25l\x1b[1 q"},
+		// One that was cut short is not known to be a style.
+		{"cut \x1b[31", "cut \x1b[31"},
+		{"\x1b[31\nm", "\x1b[31\nm"},
+		{"lone \x1b", "lone \x1b"},
+		{"e\x1b[1m\u0301", "e\u0301"},
+	}
+	for _, tt := range tests {
+		got := StripSGR(tt.in)
+		if got != tt.want {
+			t.Errorf("StripSGR(%q) = %q, want %q", tt.in, got, tt.want)
+		}
+		if tt.in == tt.want {
+			if n := testing.AllocsPerRun(10, func() { StripSGR(tt.in) }); n != 0 {
+				t.Errorf("StripSGR(%q) allocated %v times with nothing to remove", tt.in, n)
+			}
+		}
+	}
+}
+
 func FuzzStrip(f *testing.F) {
 	for _, seed := range fuzzSeeds() {
 		f.Add(seed)
@@ -388,6 +430,24 @@ func FuzzStrip(f *testing.F) {
 		}
 		if !strings.Contains(s, "\x1b") && stripped != s {
 			t.Fatalf("Strip changed %q, which has no ESC, to %q", s, stripped)
+		}
+
+		// StripSGR takes out the styles and nothing else: what is left
+		// reads as the same text, and holds no style but one that stands
+		// where it ends a sequence that was cut short.
+		plain := StripSGR(s)
+		if got := Strip(plain); got != stripped {
+			t.Fatalf("StripSGR(%q) = %q, which reads as %q, not as %q", s, plain, got, stripped)
+		}
+		if again := StripSGR(plain); again != plain {
+			t.Fatalf("StripSGR(StripSGR(%q)) = %q, but StripSGR gave %q", s, again, plain)
+		}
+		cut := false
+		for tk := range Tokens(plain) {
+			if tk.IsSGR() && !cut {
+				t.Fatalf("StripSGR(%q) = %q, which still holds the style %q", s, plain, tk.Text)
+			}
+			cut = !tk.Complete
 		}
 		for _, m := range []Metrics{{}, {AmbiguousWide: true}} {
 			if got, want := m.VisibleWidth(s), m.Width(stripped); got != want {

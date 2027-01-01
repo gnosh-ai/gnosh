@@ -42,6 +42,15 @@
 // ExpandTabs and Wrap) remove such sequences; Token.Complete tells them
 // apart for callers that read a stream in pieces.
 //
+// # What a command printed
+//
+// A command draws over its own output: a manual page makes a word bold by
+// backing up and printing it again, a progress meter returns to the start
+// of its line, and git erases the end of one. Replay gives such output as a
+// terminal would have left it, line by line, for a reader who gets the text
+// and not the screen. StripSGR takes the colours and styles out of a text
+// and leaves its other sequences where they are.
+//
 // # Colour
 //
 // A Style is a foreground, a background and a few attributes; its Render

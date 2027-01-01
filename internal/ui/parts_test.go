@@ -89,6 +89,33 @@ func TestSafeLines(t *testing.T) {
 	if got := screenLine("no return"); got != "no return" {
 		t.Errorf("screenLine gave %q", got)
 	}
+	// A state shorter than the one before it leaves the rest of that one,
+	// as a terminal does, unless the line erased it, as git's progress does.
+	if got := screenLine("abcdef\rxy"); got != "xycdef (written over 1 earlier state of this line)" {
+		t.Errorf("screenLine gave %q", got)
+	}
+	if got := screenLine("Receiving objects:  50% (1/2)\rReceiving objects: 100% (2/2), done.\x1b[K"); got != "Receiving objects: 100% (2/2), done. (written over 1 earlier state of this line)" {
+		t.Errorf("screenLine gave %q", got)
+	}
+	if got := screenLine("fetching...\r\x1b[Kdone"); got != "done (written over 1 earlier state of this line)" {
+		t.Errorf("screenLine gave %q", got)
+	}
+	// A backspace goes back over what was written. The bold and the
+	// underline of a manual page take nothing away, so nothing is said; a
+	// spinner's earlier marks are gone, and are counted.
+	if got := screenLine("N\bNA\bAM\bME\bE     _\bd_\bi_\bf_\bf - compare files"); got != "NAME     diff - compare files" {
+		t.Errorf("screenLine gave %q", got)
+	}
+	if got := screenLine("working |\b/\b-\b\\"); got != `working \ (written over 3 characters of this line)` {
+		t.Errorf("screenLine gave %q", got)
+	}
+	// Colours are taken out; every other sequence is still shown as it is.
+	if got := screenLine("\x1b[1;31merror\x1b[0m: no such file"); got != "error: no such file" {
+		t.Errorf("screenLine gave %q", got)
+	}
+	if got := screenLine("\x1b[2Jcleared \x1b[32mgreen\x1b[m \x1b]0;title\x07"); got != "^[[2Jcleared green ^[]0;title^G" {
+		t.Errorf("screenLine gave %q", got)
+	}
 	long := screenLine(strings.Repeat("\xe6\x97\xa5", 5000))
 	if !strings.Contains(long, "a line of 15,000 bytes, cut here") || !strings.HasPrefix(long, "\xe6\x97\xa5") || len(long) > longLine+64 {
 		t.Errorf("a long line came out as %d bytes ending %q", len(long), long[len(long)-40:])

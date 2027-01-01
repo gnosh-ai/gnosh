@@ -194,7 +194,9 @@ func runsAsWritten(t *testing.T, m *Manager, name, script string) {
 		if res.IsError != (wantCode != 0) {
 			t.Errorf("IsError = %v with exit code %d", res.IsError, wantCode)
 		}
-		if got, want := shellNeutral(printed(res)), shellNeutral(strings.TrimRight(string(want), "\n")); got != want {
+		// The shell's own output, as the model is shown output: a script
+		// that prints a backspace has drawn over what it printed before it.
+		if got, want := shellNeutral(printed(res)), shellNeutral(strings.TrimRight(shown(want), "\n")); got != want {
 			t.Errorf("output differs from the shell's own.\n got: %q\nwant: %q", got, want)
 		}
 		if got := res.Meta[metaDir]; got != env.Cwd {

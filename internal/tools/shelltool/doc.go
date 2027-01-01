@@ -290,6 +290,10 @@
 //	[1234 lines omitted, full output in /path/to/cmd-7.out]
 //
 // NUL bytes are dropped and bytes that are not valid UTF-8 become U+FFFD.
+// The model is shown each line as a terminal would have left it: where a
+// command drew over its own line, with a carriage return, backspaces or
+// erase in line, what is shown is the line's last state (text.Replay), and
+// colours and styles are left out. Other escape sequences are passed on.
 // The file keeps the bytes as they were. It is removed at once when the
 // model was shown everything, and otherwise kept until Close, or until
 // the files of finished foreground commands add up to more than

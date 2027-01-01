@@ -174,7 +174,8 @@ func TestHostRunsAsWritten(t *testing.T) {
 				code = direct.ProcessState.ExitCode()
 			}
 			res := onHost(t, m, newEnv(t), "render", text)
-			if got, want := printed(res), strings.TrimRight(string(out), "\n"); got != want {
+			// The shell's own output, as the model is shown output.
+			if got, want := printed(res), strings.TrimRight(shown(out), "\n"); got != want {
 				t.Errorf("output on the host:\n%q\nfrom the shell itself:\n%q", got, want)
 			}
 			if got := exitCode(t, res); got != code {
