@@ -1188,10 +1188,12 @@ a report showed work that never happened.
   session goes back to, drawn as it stood in hand, with nothing in
   progress, and in it "then back to `id` "purpose"" for the todo it goes
   on with; a todo filed under the one in hand is a line under its line
-  (`mem.md` §15). A list folded to its rows keeps the way back next in
-  sight. Until 2026-12-07 the stack was one line that read "in `id`
-  "purpose"", the whole name of the innermost frame; until 2027-01-01 the
-  way back was that one "then back to" line, with no tree (DECISIONS 525).
+  (`mem.md` §15), and the todos under a todo off the way down are folded
+  lines, which the person opens walking the list with Ctrl+T (DECISIONS
+  528). A list folded to its rows keeps the way back next in sight. Until
+  2026-12-07 the stack was one line that read "in `id` "purpose"", the
+  whole name of the innermost frame; until 2027-01-01 the way back was
+  that one "then back to" line, with no tree (DECISIONS 525).
 - `/mem log` lists each push and pop with the entry that made them.
 - The header's context figure drops at the next answer.
 - "Nothing is deleted: you still see all of it, the transcript keeps it, and

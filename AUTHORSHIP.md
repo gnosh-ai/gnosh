@@ -2636,6 +2636,28 @@ line, naming only the marks it uses; asking whether Ctrl+T should open
 closed branches rather than building it; the tests; and the mending of
 what two independent reviews by other Claudes found.
 
+Then, his answer to that question:
+
+> ctrl+T should let me use arrows and space to close, dive in, collapse,
+> etc. do that and then push and make a release
+
+Set: Ctrl+T walks the task list as a tree (`spec/DECISIONS.md` item 528).
+His: Ctrl+T, the arrows and Space, opening, diving in and collapsing, and
+the push and the release. Claude's own: Ctrl+T's cycle as walked, hidden,
+shown; → and ← opening and closing before they step, Home and End, Enter
+as Space, Esc leaving; "▸" and "▾", the pointer, the row that names the
+keys, and the window around the cursor; any other key leaving the tree and
+doing what it does; a question taking the keys; mem giving each tree down
+every level, forgotten todos out, with a cap of 500 spent level by level
+and a word where it leaves todos out; the todos under a todo off the way
+down as folded lines, kept out of the counts, the model's reminder, the
+label request, the session's file, plain mode and `/status`; the branches
+kept by name for each walk, the way to the line in hand opened by each, and
+the list folded to its rows drawn as it came; the way back never put among
+folded lines; the person's key for the list going on working in the tree;
+the cost measured; the tests; and the mending of what two independent
+reviews by other Claudes found, before it was built and after.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

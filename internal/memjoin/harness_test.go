@@ -708,6 +708,10 @@ func (f *front) noticed(from int) []string {
 func taskLine(tasks []app.Task) string {
 	var parts []string
 	for _, t := range tasks {
+		if t.Folded {
+			// (In sight only when the person opens the line above it.)
+			continue
+		}
 		in := strings.Repeat("· ", t.Depth)
 		switch t.Status {
 		case app.TaskCompleted:

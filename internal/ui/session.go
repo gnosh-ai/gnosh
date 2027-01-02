@@ -439,16 +439,27 @@ type session struct {
 	customPad int
 	// titled is the terminal title last set.
 	titled string
-	// tasks is the session's task list as it stands; hideTasks says
-	// Ctrl+T has put it out of sight, and allTasks that Ctrl+T has
-	// unfolded it onto all the rows the screen has for it, until the list
-	// is empty or another session stands behind the controls. unfold says
-	// the list as last drawn would list more unfolded, which Ctrl+T then
-	// does before it puts the list out of sight.
+	// tasks is the session's task list as it stands, the lines of it in
+	// sight (taskRows); hideTasks says Ctrl+T has put it out of sight, and
+	// allTasks that Ctrl+T has unfolded it onto all the rows the screen has
+	// for it, walked as a tree or over a question, until the list is empty
+	// or another session stands behind the controls. unfold says the list
+	// as last drawn would list more unfolded, which Ctrl+T then does over a
+	// question before it puts the list out of sight.
 	tasks     []app.Task
 	hideTasks bool
 	allTasks  bool
 	unfold    bool
+	// taskRows are all the lines of the list, folded ones too, and rowAt
+	// the row of each line in sight; branches holds those the person
+	// opened or closed, by taskKey; treeFocus says the list has the keys
+	// (Ctrl+T), and treeAt the line the cursor is on (tasktree.go,
+	// spec/DECISIONS.md item 528).
+	taskRows  []app.Task
+	rowAt     []int
+	branches  map[string]bool
+	treeFocus bool
+	treeAt    string
 	// deliv is what the agent has produced for the person and what it has
 	// claimed, the latest version of each, as the session last gave it.
 	deliv []app.Deliverable

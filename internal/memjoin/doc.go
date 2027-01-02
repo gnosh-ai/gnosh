@@ -275,8 +275,11 @@
 // hand; the way back from work taken up inside another, with the tree of
 // the task it goes back to (spec/DECISIONS.md item 525), the line of the
 // todo it goes back to next marked (app.Task.Back); and the session's other
-// open todos at the top. A todo made of a thought has no title, and its
-// line reads by its name: "`find-cause`".
+// open todos at the top. Under each todo off the way down, and under each
+// todo at the top, come its own, folded (app.Task.Folded, item 528): the
+// person opens them with Ctrl+T, and the reminder, the label request and
+// the session's file leave them out. A todo made of a thought has no
+// title, and its line reads by its name: "`find-cause`".
 //
 // The status line: "frame", the frame the session stands in, or nothing
 // at the root; and "goal", the name of the todo the session's /goal

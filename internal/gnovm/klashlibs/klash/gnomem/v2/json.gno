@@ -27,6 +27,9 @@ const (
 	// maxJSONTops is how many of a session's other todos at the top
 	// Tasks lists.
 	maxJSONTops = 20
+	// maxJSONTree is how many todos a tree of Tasks gives under the todos
+	// it starts from, every level together (treeOf).
+	maxJSONTree = 500
 )
 
 // JSON returns, for gnosh and hooks, the goals with names, or with no names:
@@ -47,7 +50,7 @@ func (m *Mem) JSON(names ...string) string {
 		j.key("goals")
 		j.open("[")
 		for _, n := range names {
-			m.goalJSON(&j, m.now(n), true)
+			m.goalJSON(&j, m.now(n), true, false)
 		}
 		j.close("]")
 		j.close("}")
@@ -121,7 +124,7 @@ func (m *Mem) JSON(names ...string) string {
 	j.open("[")
 	i = 0
 	m.eachTask(func(task string, _ *Todo) bool {
-		m.goalJSON(&j, task, false)
+		m.goalJSON(&j, task, false, false)
 		i++
 		return i == maxJSONGoals
 	})
@@ -150,10 +153,11 @@ func (m *Mem) JSON(names ...string) string {
 // gnosh shows it above the prompt: the work in hand, and what else the
 // session has open, wherever it filed it.
 //
-//   - goals: the task in hand with its steps, as JSON(name) gives it: the
-//     top-level todo the session stands in, or, standing in none, task
-//     (gnosh names the last one a call of the session changed); none when
-//     there is neither.
+//   - goals: the task in hand with its steps, as JSON(name) gives it, and
+//     each step with its own in turn (steps), as far as treeOf gives them,
+//     "more" on one some of whose own it leaves out: the top-level todo
+//     the session stands in, or, standing in none, task (gnosh names the
+//     last one a call of the session changed); none when there is neither.
 //   - in: the todo the session stands in; "" at the root.
 //   - path: the way down from the task in hand to the todo the session
 //     stands in, when that one is under the task: every todo on it, from
@@ -167,7 +171,8 @@ func (m *Mem) JSON(names ...string) string {
 //     task's tree down to it, as goals and path give the task in hand's:
 //     goal and path (spec/DECISIONS.md item 525: the tree the session will
 //     go back to stays in sight while it works on what it took up).
-//   - tops: the session's other open todos at the top, the newest first:
+//   - tops: the session's other open todos at the top, the newest first,
+//     each with its steps in turn as treeOf gives them, all together:
 //     those it made or holds, which are neither the task in hand nor on its
 //     stack. Other work the user asked it for is one of these, or in hand,
 //     and what was asked last is the first of them: of more than gnosh has
@@ -187,17 +192,11 @@ func (m *Mem) Tasks(task ...string) string {
 		t = task[0]
 	}
 	var j jsonWriter
-	row := func(name string, it *Todo) {
-		j.open("{")
-		j.field("name", name)
-		j.field("title", it.Title)
-		j.close("}")
-	}
 	j.open("{")
 	j.key("goals")
 	j.open("[")
 	if t != "" && m.get(t) != nil {
-		m.goalJSON(&j, t, true)
+		m.goalJSON(&j, t, true, true)
 	}
 	j.close("]")
 	j.field("in", in)
@@ -226,26 +225,41 @@ func (m *Mem) Tasks(task ...string) string {
 		if g := goalOf(back); !drawn[g] && m.get(g) != nil {
 			drawn[g] = true
 			j.key("goal")
-			m.goalJSON(&j, g, true)
+			m.goalJSON(&j, g, true, true)
 			j.key("path")
 			m.pathJSON(&j, g, back)
 		}
 		j.close("}")
 	}
 	j.close("]")
-	j.key("tops")
-	j.open("[")
-	n := 0
+	var tops []string
 	m.order.ReverseIterate("", "", func(_ string, v any) bool {
 		name := v.(string)
 		it := m.get(name)
 		if on[name] || it.Status != "" || it.By != session && it.Doing != session {
 			return false
 		}
-		row(name, it)
-		n++
-		return n == maxJSONTops
+		tops = append(tops, name)
+		return len(tops) == maxJSONTops
 	})
+	// Each with the todos under it, which the list opens on the person's
+	// word (spec/DECISIONS.md item 528).
+	tree := m.treeOf(tops)
+	j.key("tops")
+	j.open("[")
+	for _, name := range tops {
+		j.open("{")
+		j.field("name", name)
+		j.field("title", m.get(name).Title)
+		if tree.kids[name] {
+			m.stepsJSON(&j, name, tree, false)
+		}
+		if tree.more[name] {
+			j.key("more")
+			j.boolean(true)
+		}
+		j.close("}")
+	}
 	j.close("]")
 	j.close("}")
 	return j.String()
@@ -253,8 +267,9 @@ func (m *Mem) Tasks(task ...string) string {
 
 // goalJSON writes goal name's summary, and, withSteps, its steps: each
 // with its name, title and status, whether it is for the user, and who
-// started it.
-func (m *Mem) goalJSON(j *jsonWriter, name string, withSteps bool) {
+// started it; deep, each with its own steps in turn, as far as treeOf
+// gives them (stepsJSON).
+func (m *Mem) goalJSON(j *jsonWriter, name string, withSteps, deep bool) {
 	g := m.get(name)
 	if g == nil {
 		j.open("{")
@@ -301,7 +316,16 @@ func (m *Mem) goalJSON(j *jsonWriter, name string, withSteps bool) {
 			}
 		})
 		j.close("]")
-		m.stepsJSON(j, name)
+		var tree *treeJSON
+		if deep {
+			var own []string
+			m.eachStep(name, func(step string, _ *Todo) bool {
+				own = append(own, step)
+				return len(own) == maxJSONSteps
+			})
+			tree = m.treeOf(own)
+		}
+		m.stepsJSON(j, name, tree, true)
 	}
 	j.key("held")
 	j.open("[")
@@ -336,7 +360,7 @@ func (m *Mem) pathJSON(j *jsonWriter, task, to string) {
 			}
 			j.open("{")
 			j.field("name", at)
-			m.stepsJSON(j, at)
+			m.stepsJSON(j, at, nil, false)
 			j.close("}")
 		}
 	}
@@ -345,12 +369,19 @@ func (m *Mem) pathJSON(j *jsonWriter, task, to string) {
 
 // stepsJSON writes the key steps: the direct todos of item name, at most
 // maxJSONSteps, each with its name, title and status, whether it is for the
-// user, and who started it.
-func (m *Mem) stepsJSON(j *jsonWriter, name string) {
+// user, and who started it; with tree, each with its own steps as far as
+// tree gives them, and "more" on one some of whose own it leaves out. top
+// says these are a task's own todos, which the list always shows; below
+// them a tree's todos are those it gives.
+func (m *Mem) stepsJSON(j *jsonWriter, name string, tree *treeJSON, top bool) {
 	j.key("steps")
 	j.open("[")
 	n := 0
 	m.eachStep(name, func(step string, s *Todo) bool {
+		if tree != nil && !top && !tree.given[step] {
+			// (What a tree gives of a todo's own is the first of them.)
+			return s.Status != "forgotten"
+		}
 		j.open("{")
 		for _, kv := range [][2]string{{"name", step}, {"title", s.Title}, {"status", s.Status}, {"for", s.For}, {"doing", m.doer(step, s)}} {
 			j.field(kv[0], kv[1])
@@ -359,11 +390,58 @@ func (m *Mem) stepsJSON(j *jsonWriter, name string) {
 			j.key("parallel")
 			j.boolean(true)
 		}
+		if tree != nil && tree.kids[step] {
+			m.stepsJSON(j, step, tree, false)
+		}
+		if tree != nil && tree.more[step] {
+			j.key("more")
+			j.boolean(true)
+		}
 		j.close("}")
 		n++
 		return n == maxJSONSteps
 	})
 	j.close("]")
+}
+
+// treeJSON is what a tree of Tasks gives under the todos it starts from
+// (treeOf): given, the todos it gives; kids, the todos some of whose own it
+// gives; more, the todos some of whose own it leaves out for room.
+type treeJSON struct {
+	given, kids, more map[string]bool
+}
+
+// treeOf picks the todos under roots that a tree of Tasks gives, so that
+// gnosh can open any branch of the list (spec/DECISIONS.md item 528): level
+// by level, every todo's own before any deeper, so that no branch takes the
+// room of those after it; forgotten ones left out, the first maxJSONSteps
+// under each todo, and maxJSONTree in all.
+func (m *Mem) treeOf(roots []string) *treeJSON {
+	t := &treeJSON{given: map[string]bool{}, kids: map[string]bool{}, more: map[string]bool{}}
+	left, level := maxJSONTree, roots
+	for len(level) > 0 {
+		var next []string
+		for _, n := range level {
+			k := 0
+			m.eachStep(n, func(step string, s *Todo) bool {
+				if s.Status == "forgotten" {
+					return false
+				}
+				if left == 0 || k == maxJSONSteps {
+					t.more[n] = true
+					return true
+				}
+				t.given[step] = true
+				t.kids[n] = true
+				next = append(next, step)
+				left--
+				k++
+				return false
+			})
+		}
+		level = next
+	}
+	return t
 }
 
 // jsonWriter writes JSON by hand: Gno has no encoding/json.

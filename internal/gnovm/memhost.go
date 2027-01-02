@@ -242,6 +242,12 @@ type MemStep struct {
 	// session that started the step.
 	For   string `json:"for"`
 	Doing string `json:"doing"`
+	// Steps are its own steps, in the trees of a MemList (MemGoal.Steps,
+	// MemBack.Goal): as far down as mem gave them, so that the list can
+	// open any branch (spec/DECISIONS.md item 528). None elsewhere. More
+	// says mem left some of them out, for the room a tree has.
+	Steps []MemStep `json:"steps,omitempty"`
+	More  bool      `json:"more,omitempty"`
 }
 
 // MemList is a session's task list as mem gives it (mem.Tasks, mem.md §15):
@@ -287,6 +293,11 @@ type MemLevel struct {
 type MemRow struct {
 	Name  string `json:"name"`
 	Title string `json:"title"`
+	// Steps are its own steps, and More says some were left out, as
+	// MemStep's say, so that the list can open it (spec/DECISIONS.md item
+	// 528).
+	Steps []MemStep `json:"steps,omitempty"`
+	More  bool      `json:"more,omitempty"`
 }
 
 // call runs one input against mem, under mem's lock, and keeps what it

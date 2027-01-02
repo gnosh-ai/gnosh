@@ -260,6 +260,14 @@ func (s *session) typed(ev term.Event, k *term.Key) {
 		return
 	}
 	q := s.q
+	if q == nil && s.treeFocus {
+		// The task list has the keys (tasktree.go); a paste, or a key it
+		// has no use for, leaves it and goes on as ever.
+		if k != nil && s.treeKey(*k) {
+			return
+		}
+		s.leaveTree()
+	}
 	if q == nil {
 		s.box(ev, k)
 		return
@@ -394,17 +402,22 @@ func (s *session) global(k term.Key) bool {
 		// The model picker, with what is typed left in the box.
 		s.chooseModel("")
 	case k.Is('t', term.ModCtrl):
-		// The list in its own rows; unfolded, when that lists more;
-		// out of sight; and in its own rows again.
+		// The list in its own rows; walked as a tree, with the keys
+		// (tasktree.go); out of sight; and in its own rows again. Over a
+		// question or a view, which have the keys, it unfolds, when that
+		// lists more, instead of taking them.
 		switch {
 		case len(s.tasks) == 0:
 			s.flash("There is no task list to show: the session has none.")
 		case s.hideTasks:
 			s.hideTasks = false
-		case !s.allTasks && s.unfold:
+		case !s.treeFocus && s.q == nil && s.view == nil:
+			s.focusTree()
+		case !s.treeFocus && !s.allTasks && s.unfold:
 			s.allTasks = true
 		default:
-			s.hideTasks, s.allTasks = true, false
+			s.hideTasks = true
+			s.leaveTree()
 			if k := s.keyHint("app:toggleTodos", "Ctrl+T"); k != "" {
 				s.flash("The task list is out of sight. " + k + " shows it again.")
 			} else {
@@ -1045,7 +1058,7 @@ func (s *session) anew() {
 	s.working, s.inPlace = nil, nil
 	s.fold = fold{}
 	s.q, s.qwait = nil, nil
-	s.loop, s.allTasks = false, false
+	s.loop, s.allTasks, s.treeFocus = false, false, false
 	s.closeView()
 	s.facts = map[string]string{}
 	s.changed = nil
@@ -1055,9 +1068,18 @@ func (s *session) anew() {
 // catchUp takes in the session behind the controls as it is now: another
 // may stand there, with a task list and deliverables of its own or none.
 func (s *session) catchUp() {
+	was := s.info.ID
 	s.refresh()
 	// (/resume: the session opened shows where it left off.)
 	s.recap()
+	if s.info.ID != was {
+		// (Another session's list: the branches opened were the other's.)
+		s.branches = nil
+	}
+	if s.treeFocus {
+		// (Once a command has run, the keys are the prompt box's.)
+		s.leaveTree()
+	}
 	s.setTasks(s.c.Tasks())
 	s.readDeliverables()
 	s.sideNews()
@@ -1311,8 +1333,13 @@ func (s *session) open(qs *question) {
 		return
 	}
 	// A question is for the person: the transcript view gives the screen
-	// back, so that it is seen.
-	qs.overView = s.view != nil
+	// back, so that it is seen, and the task list the keys (tasktree.go):
+	// a key meant for either, in the question's first moments, is none of
+	// its answers.
+	qs.overView = s.view != nil || s.treeFocus
+	if s.treeFocus {
+		s.leaveTree()
+	}
 	s.closeView()
 	s.dropHeldKey()
 	now := s.now()
@@ -1514,7 +1541,7 @@ func (s *session) help() {
 		{"Alt+P", "switch the model, keeping what is typed"},
 		{"Ctrl+B, Ctrl+X b", "move the running command to the background"},
 		{"Ctrl+X Ctrl+K", "twice within 3 seconds: stop the background sub-agents"},
-		{"Ctrl+T", "hide or show the task list; one that leaves tasks out unfolds first"},
+		{"Ctrl+T", "walk the task list as a tree, then hide it, then show it: ↑↓ move, → opens, ← closes, Space opens or closes, Esc leaves"},
 		{"Ctrl+G", "edit the prompt in your editor (also Ctrl+X Ctrl+E)"},
 		{"Ctrl+S", "put the prompt aside, and bring it back"},
 		{"Ctrl+V", "paste the picture on the clipboard (or drag a picture's file in)"},

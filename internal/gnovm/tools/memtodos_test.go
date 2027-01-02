@@ -412,3 +412,141 @@ func TestADroppedTaskReadsAsDropped(t *testing.T) {
 		t.Errorf("a dropped task reads %+v, want its line and its todo dropped", lines)
 	}
 }
+
+// The todos under a todo off the way down come after its line, as far
+// down as mem gave them, folded: the list keeps them out of sight until
+// the line above is opened (Jae, 1 January 2027: "ctrl+T should let me use
+// arrows and space to close, dive in, collapse, etc."; spec/DECISIONS.md
+// item 528). So do those under the todos at the top, of their kind, and
+// under a todo off the way in a tree of the way back. The way down's own
+// todos are in sight, and forgotten ones are left out. A line some of whose
+// todos mem left out for room says so, but on the way down, whose todos
+// are the way's own. A way back that takes the place of a line that holds
+// it (item 525) is never a folded line, and the lines folded under the
+// line it takes the place of go with that line, unless they are its own.
+func TestMemLinesFoldWhatIsUnderATodoOffTheWay(t *testing.T) {
+	line := func(depth int, name, title string, state LineState) TaskLine {
+		return TaskLine{Name: name, Title: title, AtWork: title, State: state, Depth: depth}
+	}
+	fold := func(depth int, name, title string, state LineState) TaskLine {
+		l := line(depth, name, title, state)
+		l.Folded = true
+		return l
+	}
+	// more is a line some of whose todos mem left out: so it says, but on
+	// the way down, whose todos are the way's own.
+	more := func(l TaskLine) TaskLine {
+		l.More = true
+		return l
+	}
+	ship := gnovm.MemGoal{Name: "ship", Title: "ship it", Steps: []gnovm.MemStep{
+		{Name: "ship/build", Title: "build", Status: "done", Steps: []gnovm.MemStep{
+			{Name: "ship/build/lint", Title: "lint", Status: "done", More: true, Steps: []gnovm.MemStep{
+				{Name: "ship/build/lint/vet", Title: "vet", Status: "done"},
+			}},
+			{Name: "ship/build/gone", Status: "forgotten"},
+			{Name: "ship/build/old", Title: "an old idea", Status: "dropped"},
+		}},
+		{Name: "ship/test", Title: "test", Doing: "s1", More: true, Steps: []gnovm.MemStep{
+			{Name: "ship/test/race", Title: "find the race", Doing: "s1"},
+			{Name: "ship/test/flaky", Title: "the flaky one", Steps: []gnovm.MemStep{
+				{Name: "ship/test/flaky/log", Title: "read its log"},
+			}},
+		}},
+		{Name: "ship/docs", Title: "docs", More: true, Steps: []gnovm.MemStep{
+			{Name: "ship/docs/readme", Title: "the README"},
+		}},
+	}}
+	built := []TaskLine{
+		line(1, "ship/build", "build", LineDone),
+		more(fold(2, "ship/build/lint", "lint", LineDone)),
+		fold(3, "ship/build/lint/vet", "vet", LineDone),
+		fold(2, "ship/build/old", "an old idea", LineDropped),
+	}
+	tidy := gnovm.MemRow{Name: "tidy", Title: "tidy up", More: true, Steps: []gnovm.MemStep{{Name: "tidy/changelog", Title: "the changelog", Status: "done"}}}
+	require.Equal(t, slices.Concat([]TaskLine{line(0, "ship", "ship it", LineWorking)}, built, []TaskLine{
+		line(1, "ship/test", "test", LineWorking),
+		line(2, "ship/test/race", "find the race", LineWorking),
+		line(2, "ship/test/flaky", "the flaky one", LineOpen),
+		fold(3, "ship/test/flaky/log", "read its log", LineOpen),
+		more(line(1, "ship/docs", "docs", LineOpen)),
+		fold(2, "ship/docs/readme", "the README", LineOpen),
+		{Name: "tidy", Title: "tidy up", AtWork: "tidy up", State: LineOpen, Kind: LineTop, More: true},
+		{Name: "tidy/changelog", Title: "the changelog", AtWork: "the changelog", State: LineDone, Kind: LineTop, Depth: 1, Folded: true},
+	}), MemLines(gnovm.MemList{
+		Goals: []gnovm.MemGoal{ship},
+		In:    "ship/test/race",
+		Path: []gnovm.MemLevel{{Name: "ship/test", Steps: []gnovm.MemStep{
+			{Name: "ship/test/race", Title: "find the race", Doing: "s1"},
+			{Name: "ship/test/flaky", Title: "the flaky one"},
+		}}},
+		Tops: []gnovm.MemRow{tidy},
+	}, "s1"))
+
+	// Other work taken up in the same task from a todo off the way down to
+	// it: the way back takes the place of the line that holds it, without
+	// the lines folded under that one; a way back to a todo of the task
+	// itself keeps its own.
+	readme := ship
+	readme.Steps = append(slices.Clone(ship.Steps), gnovm.MemStep{Name: "ship/readme", Title: "a README", Doing: "s1"})
+	back := func(depth int, name, title string) TaskLine {
+		return TaskLine{Name: name, Title: title, AtWork: title, State: LineOpen, Kind: LineBack, Depth: depth}
+	}
+	require.Equal(t, slices.Concat([]TaskLine{line(0, "ship", "ship it", LineWorking)}, built, []TaskLine{
+		back(1, "ship/test/race", "find the race"),
+		more(line(1, "ship/docs", "docs", LineOpen)),
+		fold(2, "ship/docs/readme", "the README", LineOpen),
+		line(1, "ship/readme", "a README", LineWorking),
+	}), MemLines(gnovm.MemList{Goals: []gnovm.MemGoal{readme}, In: "ship/readme",
+		Back: []gnovm.MemBack{{Name: "ship/test/race", Title: "find the race"}}}, "s1"))
+	readme.Steps[1].Doing = ""
+	require.Equal(t, slices.Concat([]TaskLine{line(0, "ship", "ship it", LineWorking)}, built, []TaskLine{
+		more(line(1, "ship/test", "test", LineOpen)),
+		fold(2, "ship/test/race", "find the race", LineOpen),
+		fold(2, "ship/test/flaky", "the flaky one", LineOpen),
+		fold(3, "ship/test/flaky/log", "read its log", LineOpen),
+		more(back(1, "ship/docs", "docs")),
+		fold(2, "ship/docs/readme", "the README", LineOpen),
+		line(1, "ship/readme", "a README", LineWorking),
+	}), MemLines(gnovm.MemList{Goals: []gnovm.MemGoal{readme}, In: "ship/readme",
+		Back: []gnovm.MemBack{{Name: "ship/docs", Title: "docs"}}}, "s1"))
+
+	// In a tree of the way back, the lines under a todo off the way are
+	// folded too; a way back into that tree whose todo is one of them
+	// takes the place of the deepest line in sight that holds it.
+	way := func(depth int, name, title string, state LineState, folded bool) TaskLine {
+		return TaskLine{Name: name, Title: title, AtWork: title, State: state, Kind: LineWay, Depth: depth, Folded: folded}
+	}
+	build := gnovm.MemGoal{Name: "build", Title: "build the feature", Steps: []gnovm.MemStep{
+		{Name: "build/code", Title: "write the code", Doing: "s1", Steps: []gnovm.MemStep{
+			{Name: "build/code/parser", Title: "the parser", Doing: "s1"},
+		}},
+		{Name: "build/test", Title: "test it", Steps: []gnovm.MemStep{
+			{Name: "build/test/unit", Title: "unit tests", Steps: []gnovm.MemStep{
+				{Name: "build/test/unit/fast", Title: "the fast ones"},
+			}},
+		}},
+	}}
+	flag := gnovm.MemGoal{Name: "flag", Title: "rename the flag"}
+	list := gnovm.MemList{
+		Goals: []gnovm.MemGoal{flag},
+		In:    "flag",
+		Back: []gnovm.MemBack{{Name: "build/code/parser", Title: "the parser", Goal: &build, Path: []gnovm.MemLevel{
+			{Name: "build/code", Steps: []gnovm.MemStep{{Name: "build/code/parser", Title: "the parser", Doing: "s1"}}},
+		}}},
+	}
+	tree := []TaskLine{
+		line(0, "flag", "rename the flag", LineWorking),
+		way(0, "build", "build the feature", LineOpen, false),
+		way(1, "build/code", "write the code", LineOpen, false),
+		back(2, "build/code/parser", "the parser"),
+		way(1, "build/test", "test it", LineOpen, false),
+	}
+	require.Equal(t, slices.Concat(tree, []TaskLine{
+		way(2, "build/test/unit", "unit tests", LineOpen, true),
+		way(3, "build/test/unit/fast", "the fast ones", LineOpen, true),
+	}), MemLines(list, "s1"))
+	list.Back = append(list.Back, gnovm.MemBack{Name: "build/test/unit/fast", Title: "the fast ones"})
+	tree[4] = back(1, "build/test/unit/fast", "the fast ones")
+	require.Equal(t, tree, MemLines(list, "s1"))
+}

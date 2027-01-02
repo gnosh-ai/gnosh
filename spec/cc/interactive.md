@@ -195,7 +195,7 @@ and Ctrl+R reaches the folder's other sessions after them
 | **Ctrl+B** | Move the running foreground work — a shell command or a sub-agent — to the background. (Under tmux, press twice.) |
 | **Ctrl+R** | History search (2.4). |
 | **Ctrl+L** | Redraw the screen. |
-| **Ctrl+T** | Show or hide the model's task checklist. (gnosh: show or hide the current `mem` plan; one that leaves tasks out is unfolded first: `spec/DECISIONS.md` 520.) |
+| **Ctrl+T** | Show or hide the model's task checklist. (gnosh: walk the current `mem` plan as a tree, unfolded, with the arrows and Space, then hide it, then show it: `spec/DECISIONS.md` 520 and 528.) |
 | **Ctrl+Z** | Suspend to the shell; `fg` resumes. |
 | Ctrl+X Ctrl+K | Stop all running background sub-agents; press twice within 3 seconds. |
 | Alt+P | Switch model without clearing the input. (P2) |
@@ -431,7 +431,7 @@ unless marked.
   example in a new session's box (the next-prompt suggestions are adopted,
   off unless set: `spec/DECISIONS.md` 71), "you should know" notes, `/btw` panel, PR status badge, issue links,
   usage-limit waiting, fast mode toggle (Alt+O).
-- The task checklist as a todo-tool view (Ctrl+T shows the `mem` plan
+- The task checklist as a todo-tool view (Ctrl+T walks the `mem` plan
   instead).
 - The `#` memory shortcut.
 - `rate_limits`, `fast_mode`, `pr` in the status-line JSON (`prompt_cache` is adopted).

@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -395,5 +396,31 @@ func TestPlainTaskLinesShowWhatWasDropped(t *testing.T) {
 	want := []string{"[x] build", "[-] bisect it", "  [>] test"}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("taskLines = %q, want %q", got, want)
+	}
+}
+
+// Plain mode writes the lines of the list in sight, and no line folded
+// under a task off the way down, which only the screen's list opens: nor
+// counts it, nor writes the list again when only such lines changed
+// (spec/DECISIONS.md item 528).
+func TestPlainWritesNoFoldedLine(t *testing.T) {
+	var out strings.Builder
+	f := &plain{out: &out, width: 80, wake: make(chan struct{}, 1)}
+	tasks := []Task{
+		{Name: "ship", Content: "ship it", Status: TaskInProgress},
+		{Name: "ship/build", Content: "build", Status: TaskCompleted, Depth: 1},
+		{Name: "ship/build/lint", Content: "lint the code", Status: TaskCompleted, Depth: 2, Folded: true},
+		{Name: "ship/test", Content: "test", Status: TaskPending, Depth: 1},
+	}
+	f.Event(&TasksEvent{Tasks: tasks})
+	has(t, "what was printed", out.String(), "tasks (1 of 3 done):", "  [>] ship it", "    [x] build", "    [ ] test")
+	if strings.Contains(out.String(), "lint the code") {
+		t.Errorf("a folded line was printed:\n%s", out.String())
+	}
+	out.Reset()
+	tasks[2].Status = TaskPending
+	f.Event(&TasksEvent{Tasks: slices.Clone(tasks)})
+	if out.Len() != 0 {
+		t.Errorf("a change to a folded line alone printed the list again:\n%s", out.String())
 	}
 }

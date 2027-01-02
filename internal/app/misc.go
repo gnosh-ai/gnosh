@@ -224,14 +224,14 @@ func (g *fileLog) event(ev any) {
 			g.logf("question", "answered: %s (taken back: %v)", firstOf(ev.Answer.Choice, "(typed)"), ev.Withdrawn)
 		}
 	case *TasksEvent:
-		done := 0
-		for _, t := range ev.Tasks {
+		tasks, done := tasksInSight(ev.Tasks), 0
+		for _, t := range tasks {
 			if t.Status == TaskCompleted {
 				done++
 			}
 		}
 		// How long the list is, and not what it says.
-		g.logf("turn", "the task list has %d lines, %d of them done", len(ev.Tasks), done)
+		g.logf("turn", "the task list has %d lines, %d of them done", len(tasks), done)
 	case *agent.DriverEvent:
 		g.logf("turn", "the check %s holds the turn open (%d in a row, checkpoint %v): %s", ev.Name, ev.Streak, ev.Checkpoint, ev.Objection)
 	case *agent.SummaryEvent:

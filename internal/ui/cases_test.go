@@ -882,7 +882,7 @@ func TestStatusLine(t *testing.T) {
 		{Content: "Test it", Status: app.TaskPending},
 	}})
 	g.liveHas("tasks 1/3").liveLacks("tasks 1/3: Wiring the gate")
-	g.keys(`<Ctrl+T>`).liveHas("tasks 1/3: Wiring the gate")
+	g.keys(`<Ctrl+T> <Ctrl+T>`).liveHas("tasks 1/3: Wiring the gate")
 	g.keys(`<Ctrl+T>`).wait(5 * time.Second)
 	// The figure follows the session: it drops after a pop.
 	g.ev(&agent.ContextEvent{Context: agent.ContextStatus{Window: 262144, Known: true, Point: 242144, Used: 236000}})
@@ -1068,7 +1068,7 @@ func TestTaskList(t *testing.T) {
 	g.liveHas("[x] Wire the gate", "[>] Test it", "tasks 2/3").liveLacks("Wiring the gate")
 	g.ev(replyEnd(core.StopEndTurn), turnEnd(agent.EndCompleted), idle())
 
-	g.keys(`<Ctrl+T>`).liveLacks("[x] Read the spec").liveHas("The task list is out of sight", "tasks 2/3: Test it")
+	g.keys(`<Ctrl+T> <Ctrl+T>`).liveLacks("[x] Read the spec").liveHas("The task list is out of sight", "tasks 2/3: Test it")
 	g.keys(`<Ctrl+T>`).liveHas("[x] Read the spec", "[>] Test it")
 
 	// A list longer than its rows shows what is not done, from the one in
@@ -1251,6 +1251,110 @@ func TestTaskListShowsWhatWasDropped(t *testing.T) {
 	g.liveHas("[-] bisect it").liveLacks("tasks 0/0")
 }
 
+// Ctrl+T walks the task list as a tree (spec/DECISIONS.md item 528): the
+// cursor, pointed at, starts on the line in hand, the arrows move, Space
+// opens or closes a branch, → opens or steps in, ← closes or steps out,
+// Esc leaves, and Ctrl+T hides the list and shows it again. What is folded
+// under a todo off the way down is out of sight until it is opened, and
+// out of the counts. The branches stay as left for the next walk of the
+// session's list, but for the way to the line in hand, which each walk
+// opens; folded to its rows, the list is drawn as it came. A key the tree
+// has no use for leaves it and does what it does; a question takes the
+// keys from it; its Esc stops no turn; with no row for it, it takes none.
+func TestCtrlTWalksTheTaskListAsATree(t *testing.T) {
+	g := newRig(t, 120, 34, text.NoColor)
+	tasks := []app.Task{
+		{Name: "ship", Content: "ship it", Status: app.TaskInProgress},
+		{Name: "ship/build", Content: "build", Status: app.TaskCompleted, Depth: 1},
+		{Name: "ship/build/lint", Content: "lint the code", Status: app.TaskCompleted, Depth: 2, Folded: true},
+		{Name: "ship/build/vet", Content: "vet the code", Status: app.TaskCompleted, Depth: 2, Folded: true},
+		{Name: "ship/test", Content: "test", Status: app.TaskInProgress, Depth: 1, InHand: true},
+		{Name: "ship/tag", Content: "tag", Status: app.TaskPending, Depth: 1, More: true},
+	}
+	g.c.tasks = tasks
+	g.ev(&app.TasksEvent{Tasks: tasks})
+	g.liveHas("[x] build", "[>] test", "tasks 1/4").liveLacks("lint the code", "▸", "more under it")
+
+	// Focused: the cursor on the line in hand, pointed at, the branches
+	// marked, and a line whose todos mem left out says where they are.
+	g.keys(`<Ctrl+T>`)
+	g.liveHas("▾ [>] ship it", "▸ [x] build", ">   [>] test", "[ ] tag · more under it: /mem show ship/tag", "Esc leaves").liveLacks("lint the code")
+	// Up to the closed branch, open it: its lines come in sight; the
+	// counts stay the list's own.
+	g.keys(`<Up>`).liveHas("> ▸ [x] build")
+	g.keys(`" "`).liveHas("> ▾ [x] build", "[x] lint the code", "[x] vet the code", "tasks 1/4")
+	// ← closes it; → opens it and then steps into it.
+	g.keys(`<Left>`).liveLacks("lint the code")
+	g.keys(`<Right> <Right>`).liveHas(">   [x] lint the code")
+	// ← from a line with nothing under it steps out to its branch, and
+	// closes it; → opens it again.
+	g.keys(`<Left> <Left>`).liveLacks("lint the code")
+	g.keys(`<Right>`).liveHas("lint the code")
+	// Esc leaves: the keys are the prompt box's again, and the list folded
+	// to its rows is drawn as it came. Walked again, it is as left.
+	g.keys(`<Esc>`).liveLacks("▾ [x] build", "lint the code")
+	g.keys(`<Ctrl+T>`).liveHas("▾ [x] build", "lint the code", ">   [>] test")
+	// So it stays after a command of the session's; another session's
+	// list comes with none of it.
+	g.c.info.Commands = []string{"status"}
+	g.keys(`<Esc> "/status" <Enter> <Ctrl+T>`).liveHas("▾ [x] build", "lint the code")
+	g.c.info.ID = "another"
+	g.keys(`<Esc> "/status" <Enter> <Ctrl+T>`).liveHas("▸ [x] build").liveLacks("lint the code")
+	// The way to the line in hand, closed, opens again with the next walk.
+	g.keys(`<Home> " "`).liveLacks("[>] test")
+	g.keys(`<Esc> <Ctrl+T>`).liveHas(">   [>] test")
+	// Ctrl+T in the tree hides the list; once more shows it.
+	g.keys(`<Ctrl+T>`).liveLacks("build")
+	g.keys(`<Ctrl+T>`).liveHas("[x] build")
+
+	// A Ctrl+X that waited for its second key is let go when the list
+	// takes the keys: the letter typed after the tree is the box's.
+	g.keys(`<Ctrl+X> <Ctrl+T> "b"`)
+	if g.box() != "b" {
+		t.Fatalf("after Ctrl+X, Ctrl+T and b, the box holds %q", g.box())
+	}
+	g.keys(`<Backspace>`)
+
+	// On a screen with no row for the list, Ctrl+T leaves the keys with
+	// the box.
+	g.resize(120, 3)
+	g.keys(`<Ctrl+T>`)
+	if g.s.treeFocus {
+		t.Fatalf("a list with no row took the keys:\n%s", strings.Join(g.live, "\n"))
+	}
+	g.resize(120, 34)
+
+	// A key that types leaves the tree, and goes into the prompt box.
+	g.keys(`<Ctrl+T> "h"`)
+	g.liveLacks("▾ [>] ship it").liveHas("> h")
+
+	// A question that comes while the list has the keys takes them, and a
+	// key meant for the list in its first moments is none of its answers.
+	g.keys(`<Backspace> "go" <Enter>`).start()
+	g.keys(`<Ctrl+T>`).liveHas("▾ [>] ship it")
+	g.ev(&agent.QuestionEvent{Question: permission("q1")})
+	g.liveHas("Allow Bash?").liveLacks("▾ [>] ship it")
+	g.keys(`<Enter>`)
+	if len(g.c.answers) != 0 || g.box() != "" {
+		t.Fatalf("a key meant for the list answered the question (%+v), or went into the box (%q)", g.c.answers, g.box())
+	}
+	g.wait(2 * time.Second).keys(`<Enter>`)
+	if len(g.c.answers) != 1 || g.c.answers[0].ans.Choice != "yes" {
+		t.Fatalf("the question was answered %+v, want yes", g.c.answers)
+	}
+	g.ev(&agent.AnswerEvent{ID: "q1", Answer: g.c.answers[0].ans})
+	// Esc leaves the tree and no more: the turn goes on until the prompt
+	// box's Esc stops it.
+	g.keys(`<Ctrl+T> <Esc>`).liveLacks("▾ [>] ship it")
+	if g.c.stops != 0 {
+		t.Fatalf("the Esc that left the tree stopped the turn")
+	}
+	g.keys(`<Esc>`)
+	if g.c.stops != 1 {
+		t.Fatalf("the turn was stopped %d times, want 1", g.c.stops)
+	}
+}
+
 // What is done gives its rows up to what is not (Jae, 29 November 2026,
 // of the Mac Studio's list, which stood six rows of a loop's finished
 // ticks over the tick in hand and kept its open todos out of sight:
@@ -1351,15 +1455,17 @@ func TestTaskListCountsWhatIsDone(t *testing.T) {
 
 // A list that leaves tasks out says on the row that counts them that
 // Ctrl+T shows all, and Ctrl+T unfolds it onto all the rows the screen has
-// for it before it puts it out of sight (Jae, 30 December 2026: "there's
+// for it, walked as a tree (spec/DECISIONS.md item 528), before it puts it
+// out of sight (Jae, 30 December 2026: "there's
 // no way for me to see the whole TODO list in gnosh, like expand it, when
 // there's more than 7 things. 7 limit is fine but i should be able to
 // expand it"). It stays unfolded while the list changes, until the list is
-// empty. Unfolded, it lists the turns of a loop too; on fewer rows than it
-// has tasks, what is not done, then the done tasks nearest the one in
-// hand, the turns of a loop last, and the row said Ctrl+T shows more; the
-// queue keeps its rows. A screen too short to show more has nothing to
-// unfold.
+// empty. Unfolded, it lists the turns of a loop too; walked on fewer rows
+// than it has lines, those around the cursor; unfolded over a question,
+// which has the keys, what is not done, then the done tasks nearest the
+// one in hand, the turns of a loop last. Folded, the row said Ctrl+T shows
+// more; the queue keeps its rows. A screen too short to show more has
+// nothing to unfold: Ctrl+T walks the list where it stands.
 func TestTaskListUnfolds(t *testing.T) {
 	g := newRig(t, 120, 40, text.NoColor)
 	steps := make([]app.Task, 20)
@@ -1373,8 +1479,8 @@ func TestTaskListUnfolds(t *testing.T) {
 	g.ev(&app.TasksEvent{Tasks: steps})
 	g.liveHas("[>] Step 9", "[ ] Step 15", "and 13 more tasks (8 of 20 done) · Ctrl+T shows all").liveLacks("[x]", "Step 16")
 	g.keys(`<Ctrl+T>`).liveHas("[x] Step 1", "[x] Step 8", "[>] Step 9", "[ ] Step 20").liveLacks("more tasks", "shows all", "out of sight")
-	if n := taskRows(g); n != 20 {
-		t.Fatalf("the list unfolded takes %d rows, and should take 20:\n%s", n, strings.Join(g.live, "\n"))
+	if n := taskRows(g); n != 21 {
+		t.Fatalf("the list unfolded takes %d rows, and should take 21, the row that names the keys with its 20:\n%s", n, strings.Join(g.live, "\n"))
 	}
 	steps[8].Status, steps[9].Status = app.TaskCompleted, app.TaskInProgress
 	g.ev(&app.TasksEvent{Tasks: steps})
@@ -1391,22 +1497,22 @@ func TestTaskListUnfolds(t *testing.T) {
 	g.liveHas("[>] Step 10", folded).liveLacks("[x] Step 1")
 
 	// A screen too short to show more of it has nothing to unfold: Ctrl+T
-	// puts the list out of sight at once.
+	// walks the list where it stands, and the next puts it out of sight.
 	g.resize(120, 10)
 	g.liveHas("[>] Step 10", "more tasks").liveLacks("Ctrl+T shows")
-	g.keys(`<Ctrl+T>`).liveHas("The task list is out of sight").liveLacks("[>] Step 10")
+	g.keys(`<Ctrl+T> <Ctrl+T>`).liveHas("The task list is out of sight").liveLacks("[>] Step 10")
 	g.wait(5 * time.Second).keys(`<Ctrl+T>`).liveHas("[>] Step 10")
 	g.resize(120, 40)
 
-	// A list its own rows hold whole has nothing to unfold: Ctrl+T puts it
-	// out of sight at once, as it always did.
+	// A list its own rows hold whole has nothing to unfold: Ctrl+T walks it,
+	// and the next puts it out of sight.
 	g.ev(&app.TasksEvent{Tasks: []app.Task{
 		{Content: "Read the spec", Status: app.TaskCompleted},
 		{Content: "Wire the gate", Status: app.TaskInProgress},
 		{Content: "Test it", Status: app.TaskPending},
 	}})
 	g.liveHas("[x] Read the spec", "[ ] Test it").liveLacks("shows all")
-	g.keys(`<Ctrl+T>`).liveHas("The task list is out of sight").liveLacks("[x] Read the spec")
+	g.keys(`<Ctrl+T> <Ctrl+T>`).liveHas("The task list is out of sight").liveLacks("[x] Read the spec")
 	g.wait(5 * time.Second).keys(`<Ctrl+T>`).liveHas("[x] Read the spec")
 
 	// The turns of a loop, which its own rows leave out, are listed
@@ -1424,10 +1530,8 @@ func TestTaskListUnfolds(t *testing.T) {
 	g.keys(`<Ctrl+T>`).liveHas("[x] tick 8", "[x] tick 9", "[x] tick 10", "[>] tick 11", "[ ] Write it up").liveLacks("tasks done")
 	g.keys(`<Ctrl+T>`).wait(5 * time.Second).keys(`<Ctrl+T>`)
 
-	// On fewer rows than it has tasks: what is not done, then the done
-	// steps, then the newest turns, nearest the one in hand, and a row that
-	// counts the rest; folded, that row said Ctrl+T shows more. The queue
-	// keeps its rows.
+	// On fewer rows than it has tasks, folded, it lists what is not done,
+	// and a row that counts the rest says Ctrl+T shows more.
 	g.resize(120, 24)
 	long := []app.Task{
 		{Content: "open the signup page", Status: app.TaskPending},
@@ -1443,23 +1547,14 @@ func TestTaskListUnfolds(t *testing.T) {
 	g.liveHas("[ ] open the signup page", "[ ] report the number", "[>] tick 41", "and 42 tasks done · Ctrl+T shows more").liveLacks("[x]")
 	g.keys(`"go" <Enter>`).start().ev(said("Working on it. "))
 	g.keys(`"next thing" <Enter>`).liveHas("queued: next thing")
-	g.keys(`<Ctrl+T>`).liveHas("[ ] open the signup page", "[ ] report the number", "[x] retry with the work address", "[x] fetch the code",
-		"[>] tick 41", "[x] tick 40:", "queued: next thing", "manual mode")
-	g.liveLacks("shows more", "shows all")
-	oldest := 40
-	for _, l := range g.live {
-		var n int
-		if _, err := fmt.Sscanf(strings.TrimSpace(l), "[x] tick %d:", &n); err == nil {
-			oldest = min(oldest, n)
-		}
-	}
-	if oldest <= 1 || oldest >= 40 {
-		t.Fatalf("the list unfolded on 24 rows lists the turns from tick %d on:\n%s", oldest, strings.Join(g.live, "\n"))
-	}
-	for n := oldest; n <= 40; n++ {
-		g.liveHas(fmt.Sprintf("[x] tick %d:", n))
-	}
-	g.liveLacks(fmt.Sprintf("tick %d:", oldest-1)).liveHas(fmt.Sprintf("and %d tasks done", oldest-1))
+	// Walked as a tree on fewer rows than it has lines, it shows the lines
+	// around the cursor, which starts on the line in hand, and a row that
+	// names the keys; Home goes to the first, End to the last. The queue
+	// keeps its rows.
+	g.keys(`<Ctrl+T>`).liveHas("[>] tick 41", "[x] tick 40:", "queued: next thing", "manual mode", treeKeys)
+	g.liveLacks("shows more", "shows all", "open the signup page")
+	g.keys(`<Home>`).liveHas("[ ] open the signup page", "[ ] report the number").liveLacks("tick 41")
+	g.keys(`<End>`).liveHas("[>] tick 41").liveLacks("open the signup page")
 	// On a screen too short for both, it keeps its own rows before the
 	// queue's.
 	g.resize(120, 13)
@@ -1470,17 +1565,39 @@ func TestTaskListUnfolds(t *testing.T) {
 	g.resize(120, 24)
 	g.keys(`<Ctrl+T>`).wait(5 * time.Second).keys(`<Ctrl+T>`)
 	g.liveHas("and 42 tasks done · Ctrl+T shows more", "queued: next thing").liveLacks("tick 40:")
+
+	// Over a question, which has the keys, Ctrl+T unfolds it instead: what
+	// is not done, then the done steps, then the newest turns, nearest the
+	// one in hand, and a row that counts the rest.
+	g.ev(&agent.QuestionEvent{Question: permission("q1")})
+	g.keys(`<Ctrl+T>`).liveHas("Allow Bash?", "[ ] open the signup page", "[ ] report the number", "[x] retry with the work address",
+		"[x] fetch the code", "[>] tick 41", "[x] tick 40:").liveLacks("shows more", "shows all", treeKeys)
+	oldest := 40
+	for _, l := range g.live {
+		var n int
+		if _, err := fmt.Sscanf(strings.TrimSpace(l), "[x] tick %d:", &n); err == nil {
+			oldest = min(oldest, n)
+		}
+	}
+	if oldest <= 1 || oldest >= 40 {
+		t.Fatalf("the list unfolded over a question on 24 rows lists the turns from tick %d on:\n%s", oldest, strings.Join(g.live, "\n"))
+	}
+	for n := oldest; n <= 40; n++ {
+		g.liveHas(fmt.Sprintf("[x] tick %d:", n))
+	}
+	g.liveLacks(fmt.Sprintf("tick %d:", oldest-1)).liveHas(fmt.Sprintf("and %d tasks done", oldest-1))
 	g.committedLacks("Step 1", "tick 40")
 }
 
 // taskRows is how many rows of the live region the task list takes: a row
-// a task listed, and the one that counts the rest.
+// a task listed (the one the cursor is on too, while the list is walked),
+// and the one that counts the rest, or names the keys.
 func taskRows(g *rig) int {
 	n := 0
 	for _, l := range g.live {
-		l = strings.TrimSpace(l)
+		l = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(l), ">"))
 		box := strings.HasPrefix(l, "[x] ") || strings.HasPrefix(l, "[>] ") || strings.HasPrefix(l, "[ ] ")
-		if box || strings.HasPrefix(l, "and ") || strings.Contains(l, "tasks done") {
+		if box || strings.HasPrefix(l, "and ") || strings.Contains(l, "tasks done") || l == treeKeys {
 			n++
 		}
 	}

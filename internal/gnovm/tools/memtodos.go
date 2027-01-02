@@ -42,8 +42,15 @@ type TaskLine struct {
 	// more for the todos of a todo. The todos of a line are the lines after
 	// it that are one deeper, up to the next line that is not deeper than
 	// it. A line of the way back of its own, and the todos at the top, are
-	// at 0.
+	// at 0, the todos under one of those one deeper each.
 	Depth int
+	// Folded says the line is in sight only once the line above it is
+	// opened (Ctrl+T, spec/DECISIONS.md item 528): a todo under a todo off
+	// the way down, or under a todo at the top, which the list keeps
+	// closed until then. More says mem left some of the todos under it
+	// out, for the room its trees have, which the list says while it is
+	// walked.
+	Folded, More bool
 }
 
 // LineKind is what a TaskLine is of its list.
@@ -71,7 +78,8 @@ const (
 	// todo, with no line in progress.
 	LineWay LineKind = "way"
 	// LineTop is another open todo of the session's at the top: one it
-	// made or holds, such as other work the user asked for meanwhile.
+	// made or holds, such as other work the user asked for meanwhile; or,
+	// folded, a todo under one of those.
 	LineTop LineKind = "top"
 )
 
@@ -155,9 +163,11 @@ func LineTitle(name, title string) string {
 // in progress, since the session is in none of them now (Jae, 1 January
 // 2027, of other work taken up deep in a tree: "i don't see that previous
 // todo tree anymore"; spec/DECISIONS.md item 525). One in a task drawn
-// already reads so in the place of the line that holds it; else it is a
+// already reads so in the place of the line that holds it, of the lines in
+// sight (not those folded under another todo, TaskLine.Folded; the lines
+// folded under the one it takes the place of go with it); else it is a
 // line of its own. The session's other open todos at the top come last,
-// the newest first.
+// the newest first, each with the todos under it folded.
 //
 // A line of the tree in hand is in progress when the session stands in its
 // todo or under it, or holds it; a todo of the task itself also when the
@@ -169,6 +179,10 @@ func MemLines(list gnovm.MemList, sessionID string) []TaskLine {
 	// the one in hand's first.
 	type tree struct{ from, to int }
 	trees := map[string]tree{}
+	// gone holds the lines folded under one a way back took the place of,
+	// which are not the way back's own: they go once every way back is
+	// placed, so that the trees' places hold till then.
+	gone := map[int]bool{}
 	if len(list.Goals) > 0 {
 		lines = treeLines(list.Goals[0], list.In, list.Path, sessionID)
 		trees[list.Goals[0].Name] = tree{0, len(lines)}
@@ -205,7 +219,7 @@ func MemLines(list gnovm.MemList, sessionID string) []TaskLine {
 				// under it, the todo the session stands in too, and is
 				// never the one.)
 				at = slices.IndexFunc(in, func(l TaskLine) bool {
-					return l.Kind == LineStep && !l.State.Closed() && holdsTodo(l.Name, r.Name) && !holdsTodo(l.Name, list.In)
+					return l.Kind == LineStep && !l.Folded && !l.State.Closed() && holdsTodo(l.Name, r.Name) && !holdsTodo(l.Name, list.In)
 				})
 			} else {
 				// In a tree of the way back, the line of that todo, else the
@@ -214,6 +228,9 @@ func MemLines(list gnovm.MemList, sessionID string) []TaskLine {
 				// todo of that one (a frame never stands above a todo of its
 				// own).
 				for i, l := range in {
+					if l.Folded {
+						continue
+					}
 					if l.Name == r.Name {
 						at = i
 						break
@@ -229,14 +246,30 @@ func MemLines(list gnovm.MemList, sessionID string) []TaskLine {
 		}
 		if at >= 0 {
 			back.Depth = lines[at].Depth
+			if lines[at].Name == r.Name {
+				back.More = lines[at].More
+			}
+			for i := at + 1; lines[at].Name != r.Name && i < len(lines) && lines[i].Folded && lines[i].Depth > back.Depth; i++ {
+				gone[i] = true
+			}
 			lines[at] = back
 		} else {
 			lines = append(lines, back)
 		}
 	}
+	if len(gone) > 0 {
+		kept := lines[:0]
+		for i, l := range lines {
+			if !gone[i] {
+				kept = append(kept, l)
+			}
+		}
+		lines = kept
+	}
 	for _, r := range list.Tops {
 		title := LineTitle(r.Name, r.Title)
-		lines = append(lines, TaskLine{Name: r.Name, Title: title, AtWork: title, State: LineOpen, Kind: LineTop})
+		lines = append(lines, TaskLine{Name: r.Name, Title: title, AtWork: title, State: LineOpen, Kind: LineTop, More: r.More})
+		lines = folded(lines, r.Steps, 1, LineTop)
 	}
 	return lines
 }
@@ -248,8 +281,9 @@ func holdsTodo(name, id string) bool {
 
 // treeLines is goal g as a tree of lines, down to the todo in: the task,
 // its todos one deeper, and under each todo on the way down to in (path
-// holds their own todos), that todo's own todos. A task with no todos is
-// one line (MemTodos).
+// holds their own todos), that todo's own todos. Under each other todo
+// come its own, as far down as g gives them, folded (TaskLine.Folded). A
+// task with no todos is one line (MemTodos).
 func treeLines(g gnovm.MemGoal, in string, path []gnovm.MemLevel, sessionID string) []TaskLine {
 	lines := MemTodos(g, sessionID)
 	if len(g.Steps) == 0 {
@@ -259,6 +293,17 @@ func treeLines(g gnovm.MemGoal, in string, path []gnovm.MemLevel, sessionID stri
 	for _, l := range path {
 		levels[l.Name] = l.Steps
 	}
+	// Each todo as g gives it: with the todos under it, as far down as mem
+	// gave them, and whether it left some out.
+	deep := map[string]gnovm.MemStep{}
+	var index func(steps []gnovm.MemStep)
+	index = func(steps []gnovm.MemStep) {
+		for _, s := range steps {
+			deep[s.Name] = s
+			index(s.Steps)
+		}
+	}
+	index(g.Steps)
 	// under writes the todos of one todo on the way down, and under the one
 	// of them that is on the way too, its own.
 	var under func(out []TaskLine, steps []gnovm.MemStep, depth int) []TaskLine
@@ -276,9 +321,12 @@ func treeLines(g gnovm.MemGoal, in string, path []gnovm.MemLevel, sessionID stri
 				state = LineWorking
 			}
 			title := LineTitle(s.Name, s.Title)
-			out = append(out, TaskLine{Name: s.Name, Title: title, AtWork: title, State: state, Depth: depth})
+			line := TaskLine{Name: s.Name, Title: title, AtWork: title, State: state, Depth: depth}
 			if on {
-				out = under(out, levels[s.Name], depth+1)
+				out = under(append(out, line), levels[s.Name], depth+1)
+			} else {
+				line.More = deep[s.Name].More
+				out = folded(append(out, line), deep[s.Name].Steps, depth+1, LineStep)
 			}
 		}
 		return out
@@ -298,9 +346,11 @@ func treeLines(g gnovm.MemGoal, in string, path []gnovm.MemLevel, sessionID stri
 		if on && l.State == LineOpen {
 			l.State = LineWorking
 		}
-		tree = append(tree, l)
 		if on {
-			tree = under(tree, levels[l.Name], 2)
+			tree = under(append(tree, l), levels[l.Name], 2)
+		} else {
+			l.More = deep[l.Name].More
+			tree = folded(append(tree, l), deep[l.Name].Steps, 2, LineStep)
 		}
 	}
 	for _, l := range tree[1:] {
@@ -312,6 +362,29 @@ func treeLines(g gnovm.MemGoal, in string, path []gnovm.MemLevel, sessionID stri
 		tree[0].State = LineWorking
 	}
 	return tree
+}
+
+// folded writes steps, the todos under a todo off the way down or at the
+// top, at depth, of kind, and under each its own, as far down as mem gave
+// them: lines the list keeps out of sight until the line above is opened
+// (TaskLine.Folded). Forgotten ones are left out.
+func folded(out []TaskLine, steps []gnovm.MemStep, depth int, kind LineKind) []TaskLine {
+	for _, s := range steps {
+		state := LineOpen
+		switch s.Status {
+		case "":
+		case "done":
+			state = LineDone
+		case "dropped":
+			state = LineDropped
+		default:
+			continue
+		}
+		title := LineTitle(s.Name, s.Title)
+		out = append(out, TaskLine{Name: s.Name, Title: title, AtWork: title, State: state, Kind: kind, Depth: depth, Folded: true, More: s.More})
+		out = folded(out, s.Steps, depth+1, kind)
+	}
+	return out
 }
 
 // MemTodos is goal g as a session's todos: its steps, the one this session

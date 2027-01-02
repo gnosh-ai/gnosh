@@ -174,6 +174,11 @@ func (s *session) compose() (lines []string, row, col, joined int) {
 		tasks, s.unfold = s.taskLines(w, fold, open)
 		room -= len(tasks)
 	}
+	if s.treeFocus && len(tasks) == 0 {
+		// (The list walked has no row here: its keys go back to the box
+		// rather than to lines nobody sees.)
+		s.leaveTree()
+	}
 	if room > 0 {
 		notes = s.queueLines(w, min(room, maxQueueRows))
 		room -= len(notes)
@@ -486,12 +491,14 @@ func (s *session) queueLines(width, most int) []string {
 	return rows
 }
 
-// setTasks takes in the session's task list as it stands. A list unfolded
-// stays so until it is done with: an empty one folds it, so that the next
-// list, of another job, comes in its own rows.
+// setTasks takes in the session's task list as it stands. A list unfolded,
+// or walked as a tree, stays so until it is done with: an empty one folds
+// it, so that the next list, of another job, comes in its own rows.
 func (s *session) setTasks(tasks []app.Task) {
-	s.tasks = tasks
+	s.taskRows = tasks
+	s.inSight()
 	s.allTasks = s.allTasks && len(tasks) > 0
+	s.treeFocus = s.treeFocus && len(tasks) > 0
 }
 
 // taskLines draws the session's task list above the prompt box: a box for
@@ -508,6 +515,9 @@ func (s *session) taskLines(width, fold, open int) (rows []string, unfold bool) 
 	n := len(s.tasks)
 	if s.hideTasks || fold < 1 || n == 0 {
 		return nil, false
+	}
+	if s.treeFocus {
+		return s.treeLines(width, open), false
 	}
 	most := fold
 	if s.allTasks {
@@ -772,7 +782,12 @@ func (s *session) taskInHand() int {
 // in, or else the first being done.
 func (s *session) taskCount() (done, total int, doing string) {
 	marked := false
-	for _, t := range s.tasks {
+	for _, t := range s.taskRows {
+		if t.Folded {
+			// (The lines under a todo off the way down are not counted,
+			// open or closed: the count is the list's own.)
+			continue
+		}
 		if t.Status != app.TaskDropped {
 			total++
 		}

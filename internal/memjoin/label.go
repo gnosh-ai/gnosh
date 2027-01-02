@@ -256,9 +256,10 @@ func (j *join) labelInput(r askRecord) prompt.AskLabelInput {
 	j.mu.Unlock()
 	listed := make([]string, 0, len(list))
 	for _, l := range list {
-		if l.Kind == gnovmtools.LineWay {
+		if l.Kind == gnovmtools.LineWay || l.Folded {
 			// A tree of the way back is there to be seen, not read out:
-			// its own line stands for it (spec/DECISIONS.md item 525).
+			// its own line stands for it (spec/DECISIONS.md item 525); so is
+			// a folded line, which its open line above stands for (item 528).
 			continue
 		}
 		listed = append(listed, l.Name)

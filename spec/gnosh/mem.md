@@ -1701,9 +1701,10 @@ the call), and the harness shows it. Its lines, in order:
    todos). A todo the session stands in or under, or holds, is in
    progress. So every frame of the session's stack has a line, each under
    the one it was entered from, and the innermost is the line in hand; the
-   todos of a todo the session is not in are not listed, so a dropped
-   branch is its top todo, as a done one is. The front end
-   draws a line two columns to the right for each step of depth.
+   todos of a todo the session is not in are folded (below), so a dropped
+   branch reads as its top todo, as a done one does, until it is opened.
+   The front end draws a line two columns to the right for each step of
+   depth.
 3. **The way back**: for each todo on the session's stack that it entered
    from outside it (`Resume`), nearest first, the todo it goes on with
    once that one is closed, while that one is open: a pending line "then
@@ -1717,15 +1718,37 @@ the call), and the harness shows it. Its lines, in order:
    holds it, and the session does not stand in that line's todo, that line
    reads so, in its place and at its depth, and is not in progress; a way
    back into a tree drawn for a nearer one takes the line of its todo
-   there, or else the deepest that holds it. The front end keeps the way
+   there, or else the deepest that holds it. It takes a line in sight,
+   never a folded one, and the lines folded under the line it takes go
+   with that line, unless they are its own. The front end keeps the way
    back next in sight when it folds the list to its rows: that line and
    its tree's first come before the lines the one in hand stands under.
 4. **The session's other open todos at the top**, the newest first, 20 at
    most: those it made or holds, which are neither the task in hand nor on
-   its stack; pending lines in their own words. Other work the user asked
-   for meanwhile is one of these, or in hand, and what was asked last is
-   the first of them: the screen has eight rows for the list, and of more
-   todos than that the newest are the ones in sight.
+   its stack; pending lines in their own words, each with the todos under
+   it folded. Other work the user asked for meanwhile is one of these, or
+   in hand, and what was asked last is the first of them: the screen has
+   eight rows for the list, and of more todos than that the newest are the
+   ones in sight.
+
+**Folded lines** (DECISIONS 528; Jae, 1 January 2027: "ctrl+T should let
+me use arrows and space to close, dive in, collapse, etc."). Under the
+line of each todo off the way down, in the tree in hand and in each tree
+of the way back, and under each todo at the top, come the todos under it,
+as far down as they go, each one deeper than the one it is under: done
+ones completed, dropped ones dropped, the rest pending, forgotten ones
+left out. The front end keeps them out of sight until the person opens
+the line above them (Ctrl+T walks the list as a tree). They are never
+counted, nor read to the model in the reminder (§14), nor to the request
+that labels a message, nor kept in the session's file, and plain mode
+and `/status` write none. So the list the model reads is as it was.
+`mem.Tasks` gives each todo of a tree with its own todos (`steps`). Below
+the task's own it gives them level by level, every todo's own before any
+deeper: forgotten ones left out, 100 under a todo, 500 in each tree
+(`maxJSONTree`) and in the todos at the top together. A todo some of
+whose own it leaves out says so (`more`), and its line, walked, says where
+they are. The way down (`path`) gives the direct todos of each of its
+todos, as before.
 
 A todo is listed once. While the session stands in a frame, the line of
 that frame's todo is marked as the one in hand (FRAMES §7: "the sidebar
@@ -1764,6 +1787,9 @@ Until 2027-01-01 the way back was one line, "then back to `id` "words"",
 and the task it led into had no line: other work taken up three todos deep
 in a task showed that task as that one line, which a long enough task in
 hand folded away. Jae: "i don't see that previous todo tree anymore".
+Until later that day the todos under a todo off the way down were in none
+of the list's lines, folded or not, and Ctrl+T could only unfold what was
+there.
 
 A session that is opened again shows the list its file kept, and reads it
 from mem again off its start: `print(mem.Tasks("task"))` as the session,
@@ -1775,9 +1801,10 @@ starts nothing.
 
 Left out, and known: a todo the session closed at the top leaves the list
 (the chat has its pop), where the task's own done todos are ticked and
-counted; a todo filed under a todo the session does not stand in or under,
-unless that todo is the task itself; other sessions' todos; and whatever
-the model kept nowhere, since gnosh files nothing by itself.
+counted; other sessions' todos; and whatever the model kept nowhere, since
+gnosh files nothing by itself. A todo filed under a todo the session does
+not stand in or under, unless that todo is the task itself, is a folded
+line.
 
 `/rewind` leaves mem alone, but for the asks gnosh filed for the messages
 it took back, which mem gives up as the next prompt goes out (DECISIONS

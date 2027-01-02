@@ -213,11 +213,25 @@
 // and names the key that unfolds the list when that lists more: "and 17
 // tasks done · Ctrl+T shows all", or "shows more" when even that leaves
 // some out. Unfolded, the list takes all the rows the queue leaves, never
-// fewer than its own: every task, the turns of a loop too; on fewer rows
-// than it has tasks, what is not done, then the done tasks nearest the
-// one in hand, the turns of a loop last. An empty list, or another session
-// behind the controls, folds it again. It is never written into the
-// scrollback.
+// fewer than its own: every task, the turns of a loop too. Ctrl+T unfolds
+// it walked as a tree (tasktree.go, spec/DECISIONS.md item 528): the lines
+// in sight around a cursor, pointed at as a menu's is, which starts on the
+// one in hand, each line with lines under it marked "▸" closed or "▾"
+// open, one whose todos mem left out for room saying "more under it:
+// /mem show name", and a row that names the keys. ↑ ↓ move the cursor,
+// Home and End go to the first line and the last, Space or Enter opens or
+// closes the line's branch, → opens it or steps into it, ← closes it or
+// steps out to the line it is under, and Esc leaves; any other key leaves
+// and does what it does, and a question takes the keys. The todos under a
+// todo off the way down come folded (app.Task.Folded): out of sight until
+// the line above is opened, and never counted. What the person opens or
+// closes stays so, by name, for every walk of the session's list, but for
+// the way to the line in hand, which each walk opens; folded to its rows,
+// the list is drawn as it came. Over a question, which has the keys,
+// Ctrl+T unfolds the list as it is: on fewer rows than it has tasks, what
+// is not done, then the done tasks nearest the one in hand, the turns of a
+// loop last. An empty list, or another session behind the controls, folds
+// it again. It is never written into the scrollback.
 //
 // The region is bounded: it takes at most one row less than the terminal
 // has (and never more than sixty), the question and the prompt box scroll
@@ -321,9 +335,11 @@
 //	                       copies. Esc or Ctrl+C go back to where the bar was opened; Ctrl+O
 //	                       leaves the transcript open at what was found, and Ctrl+Q the
 //	                       answers to that prompt
-//	Ctrl+T                 hide or show the session's task list (cc 3); one that leaves tasks out
-//	                       is unfolded first, onto all the rows the screen has for it (own,
-//	                       item 520)
+//	Ctrl+T                 walk the session's task list as a tree, unfolded onto all the rows the
+//	                       screen has for it, then hide it, then show it (cc 3; own, items 520 and
+//	                       528): ↑ ↓ move, Space or Enter opens or closes a branch, → opens it or
+//	                       steps in, ← closes it or steps out, Esc leaves. Over a question it
+//	                       unfolds the list, when that lists more, before it hides it
 //	Alt+T                  thinking on or off from now on, kept for later sessions: on and off of
 //	                       a model with that switch, the next level of one with a dial (cc 3)
 //	Alt+P                  the model picker, what is typed left in the box (cc 3)

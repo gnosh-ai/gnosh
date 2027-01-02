@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -328,6 +329,25 @@ func TestTaskListFromMem(t *testing.T) {
 	}
 	if back, ok := decodeTasks(stored[len(stored)-1]); !ok || fmt.Sprint(back) != fmt.Sprint(want) {
 		t.Errorf("the kept task list read back: %v, %v", back, ok)
+	}
+	// A line folded under a todo off the way down is not kept (item 528):
+	// the list shows it only once it is opened, and it comes again with the
+	// session's next read of its list. A change to folded lines alone
+	// writes nothing.
+	folded := slices.Insert(slices.Clone(want), 2, gnovmtools.TaskLine{Name: "rename-project/rename-code/grep", Title: "grep for it",
+		AtWork: "grep for it", State: gnovmtools.LineDone, Depth: 2, Folded: true})
+	if kept := encodeTasks(folded); kept != stored[len(stored)-1] {
+		t.Errorf("a folded line was kept: %s", kept)
+	}
+	j.setTasks(folded)
+	n := 0
+	for _, e := range b.ts.Entries() {
+		if e.Key == metaTasks {
+			n++
+		}
+	}
+	if n != len(stored) {
+		t.Errorf("a change to folded lines alone was written to the session's file: %d lists, %d before", n, len(stored))
 	}
 	working := []gnovmtools.TaskLine{{Title: "tag it", AtWork: "in `release-v2/tag` \"tag it\"", State: gnovmtools.LineWorking}}
 	if kept := encodeTasks(working); kept != `[{"title":"tag it","at_work":"in `+"`release-v2/tag`"+` \"tag it\"","state":"working"}]` {

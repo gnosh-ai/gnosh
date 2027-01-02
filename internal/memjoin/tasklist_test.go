@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/gnosh-ai/gnosh/internal/app"
+	"github.com/gnosh-ai/gnosh/internal/gnovm"
 	gnovmtools "github.com/gnosh-ai/gnosh/internal/gnovm/tools"
 )
 
@@ -85,7 +87,7 @@ func TestTaskListShowsWorkAskedForMeanwhile(t *testing.T) {
 			t.Errorf("the list as the session's file keeps it lacks %s:\n%s", piece, kept)
 		}
 	}
-	if read, ok := decodeTasks(kept); !ok || !sameTasks(read, list) {
+	if read, ok := decodeTasks(kept); !ok || !slices.Equal(read, list) {
 		t.Errorf("the kept list read back: %v, %v\nwant:\n%v", read, ok, list)
 	}
 	if _, ok := decodeTasks(`[{"title":"tag it","state":"open","kind":"sideways"}]`); ok {
@@ -393,5 +395,47 @@ func TestTheReminderKeepsATaskWhoseTodosWereDropped(t *testing.T) {
 	got := remindLines(list, nil)
 	if len(got) != 1 || got[0].Name != "ship" {
 		t.Errorf("the reminder reads %+v, want the task alone", got)
+	}
+}
+
+// A line folded under a todo off the way down is never read to the model,
+// nor shown to the label request: the list they read is as it was before
+// the list could be opened (item 528).
+func TestFoldedLinesAreNotRead(t *testing.T) {
+	list := []gnovmtools.TaskLine{
+		{Name: "ship", Title: "ship it", State: gnovmtools.LineWorking},
+		{Name: "ship/build", Title: "build", State: gnovmtools.LineDone, Depth: 1},
+		{Name: "ship/build/lint", Title: "lint", State: gnovmtools.LineOpen, Depth: 2, Folded: true},
+		{Name: "ship/test", Title: "test", State: gnovmtools.LineWorking, Depth: 1},
+		{Name: "tidy", Title: "tidy up", State: gnovmtools.LineOpen, Kind: gnovmtools.LineTop},
+		{Name: "tidy/log", Title: "the log", State: gnovmtools.LineOpen, Depth: 1, Folded: true},
+	}
+	var read []string
+	for _, l := range remindLines(list, nil) {
+		read = append(read, l.Name)
+	}
+	if want := []string{"ship/build", "ship/test", "tidy"}; !slices.Equal(read, want) {
+		t.Errorf("the reminder reads %q, want %q", read, want)
+	}
+	j := newBench(t, Options{}, nil).join()
+	j.mu.Lock()
+	j.tasks.list = list
+	j.mu.Unlock()
+	if in := j.labelInput(askRecord{Name: "asked-go-back", Words: "go back to it"}); !slices.Equal(in.Open, []string{"ship it", "test", "tidy up"}) {
+		t.Errorf("the label request is shown %q as open", in.Open)
+	}
+}
+
+// The todos folded under a todo at the top are of its kind: a list with no
+// task in hand is of no task, whatever the todos at the top hold, so that a
+// reading of it asks mem for none (taskOf, refreshNow).
+func TestAListWithNoTaskInHandIsOfNone(t *testing.T) {
+	list := gnovmtools.MemLines(gnovm.MemList{Tops: []gnovm.MemRow{{Name: "tidy", Title: "tidy up",
+		Steps: []gnovm.MemStep{{Name: "tidy/changelog", Title: "the changelog"}}}}}, "s1")
+	if len(list) != 2 || !list[1].Folded {
+		t.Fatalf("the list is %+v, want the todo at the top and the one folded under it", list)
+	}
+	if got := taskOf(list); got != "" {
+		t.Errorf("a list with no task in hand is of %q", got)
 	}
 }

@@ -113,6 +113,23 @@ func TestMemRealmScale(t *testing.T) {
 	timed("JSON()", `println(mem.JSON())`)
 	timed("Show(the goal of a thousand steps)", `println(mem.Show("big"))`)
 	timed("JSON(it)", `println(mem.JSON("big"))`)
+	timed("Tasks(it)", `println(mem.Tasks("big"))`)
+	// A goal three levels deep, ten todos under each: Tasks gives 500 of
+	// those under its own (maxJSONTree, spec/DECISIONS.md item 528).
+	ops = append(ops, memOp{Kind: "add", Name: "deep", New: "a goal three levels deep", By: "user"})
+	for i := 1; i <= 10; i++ {
+		at := "deep/" + strconv.Itoa(i)
+		ops = append(ops, memOp{Kind: "add", Name: at, New: "step " + at, By: "user"})
+		for j := 1; j <= 10; j++ {
+			under := at + "/" + strconv.Itoa(j)
+			ops = append(ops, memOp{Kind: "add", Name: under, New: "step " + under, By: "user"})
+			for k := 1; k <= 10; k++ {
+				ops = append(ops, memOp{Kind: "add", Name: under + "/" + strconv.Itoa(k), New: "step " + strconv.Itoa(k), By: "user"})
+			}
+		}
+	}
+	flush()
+	timed("Tasks(a goal three levels deep)", `println(mem.Tasks("deep"))`)
 	timed("Done(its step 1)", `mem.Done("big/1", "ok")`)
 	timed("Done(its step 999)", `mem.Done("big/999", "ok")`)
 	timed("Drop(it, with 998 open steps)", `mem.Drop("big", "measured")`)

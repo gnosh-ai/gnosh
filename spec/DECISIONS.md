@@ -15167,3 +15167,112 @@ or kept with the reason said (27).
     what was built. Reviewed again once built, they found a golden written
     before the key's last wording, a date, a count of no tasks, and a task
     whose todos were all dropped going unread; all are mended.
+
+528. **Ctrl+T walks the task list as a tree.** Jae, 1 January 2027,
+    answering item 527's question, whether Ctrl+T should open closed
+    branches: "ctrl+T should let me use arrows and space to close, dive
+    in, collapse, etc. do that and then push and make a release".
+    - *The keys.* Ctrl+T on a shown list gives it the keys, unfolded onto
+      all the rows the queue leaves and never fewer than its own, the
+      cursor on the line in hand. ↑ ↓ move, Home and End go to the first
+      line and the last, Space or Enter opens or closes the branch under
+      the cursor, → opens it or steps into it, ← closes it or steps out to
+      the line it is under, Esc leaves. Ctrl+T again puts the list out of
+      sight, and once more shows it. A line with lines under it reads "▸"
+      closed or "▾" open; the cursor's line is pointed at, as a menu's is,
+      so that it reads under NO_COLOR too; the lines in sight follow the
+      cursor when there are more than rows, and a last row names the keys
+      (ui/tasktree.go).
+    - *Leaving it.* Any other key, or a paste, leaves the tree and does
+      what it does, so a letter typed goes into the prompt box and is
+      never lost; the tree's Esc stops no turn; a question that comes
+      takes the keys, and a key in its first moments, meant for the tree,
+      is none of its answers, as for the transcript view; a Ctrl+X that
+      waited for its second key is let go; with no row for the list, it
+      takes no keys. Over a question Ctrl+T unfolds the list as item 520
+      did. The person's Global
+      keybindings hold in the tree, and so does the key they gave the list
+      (app:toggleTodos) in Chat, which takes it round its cycle; their
+      other Chat bindings do not, since the tree's keys are its own.
+    - *What a branch holds.* mem now gives each todo of a tree with its
+      own (`mem.Tasks`, `steps`, down every level): the tree in hand, each
+      tree of the way back, and the todos at the top. Below the task's own
+      todos it gives them level by level, every todo's own before any
+      deeper, so that no branch takes the room of those after it:
+      forgotten ones left out, 100 under a todo, 500 in a tree
+      (`maxJSONTree`) and in the todos at the top together. A todo some of
+      whose own it leaves out says so (`more`), and its line, walked,
+      reads "more under it: /mem show name". The way down (`path`) is as
+      it was. The todos under a todo off the way down, or at the top, come
+      after its line, one deeper each and of its kind, folded
+      (TaskLine.Folded, app.Task.Folded): out of sight until the person
+      opens the line above.
+    - *What stays open.* A branch comes open as the list draws it, the way
+      down, and closed otherwise. What the person opens or closes stays
+      so, by the todo's name, for every walk of the session's list, but
+      for the way to the line in hand, which each walk opens; another
+      session's list comes with none of it. Folded to its rows, the list
+      is drawn as it came: its count row counts what it lists, and the way
+      to the work in hand is never shut there.
+    - *Folded lines are the screen's alone.* They are not counted (the
+      status line, the count row, plain mode), not read to the model in
+      the reminder nor to the label request, and not kept in the session's
+      file, where a change to them alone writes nothing; plain mode and
+      `/status` write none. So what the model reads is what it read, and a
+      list with no task in hand is of none, whatever the todos at the top
+      hold. A way back that takes the place of the line that holds it
+      (item 525) takes a line in sight, never a folded one, and the lines
+      folded under the line it takes go with it, unless they are its own.
+    - *Why this, and not another way.* Ctrl+T opening every closed branch
+      at once, the question's letter, floods eight rows with a deep plan
+      and lets the person pick nothing. A key of its own for the tree,
+      with Ctrl+T's cycle kept, is one more key to learn, and the tree
+      unfolds the list anyway. Asking mem for a branch's todos as it is
+      opened puts a read of mem behind a key press, in a front end that
+      holds no client of mem, where the list is read after every kept call
+      already. The whole tree with no cap makes each such read as long as
+      the plan; the cap keeps its worst case bounded. Spent depth first,
+      the cap let the first branches take all of it, and those after read
+      as having nothing under them. Kept open outside the tree, an opened
+      branch filled the list's eight rows and its count row with lines the
+      counts leave out.
+    - *Cost.* Measured with memscale at 30,000 items: `mem.Tasks` took 1.6
+      s before this, its scan for the todos at the top; a goal of 1,110
+      todos three levels deep adds 0.4 s at the cap, and a goal of a
+      thousand todos with none under them costs what it did.
+    - Tests: mem's trees given deep, the forgotten left out, the way down
+      as it was, the cap of 500 spent level by level, the task's own todos
+      taking none, a level's 100, and what was left out said; the folded
+      lines under a todo off the way down, under the todos at the top, of
+      their kind, and in a tree of the way back, a way back placed among
+      them, and a list with no task in hand being of none; the kept list
+      and the reminder and the label request without them, and no write
+      for a change to them alone; plain mode, `/status` and the log's
+      count without them; on the screen the keys, the pointer under
+      NO_COLOR, the branches, the list folded as it came and walked again
+      as left, the way to the line in hand opened again, a command of the
+      session's and another session's list, typing out of the tree, a
+      question coming, a turn that Esc does not stop, a Ctrl+X let go, no
+      keys taken with no row, the window on a long list, a line saying
+      where its left-out todos are, the person's bound key, and the
+      unfolding over a question kept as it was.
+    - Two independent reviews of the plan by other Claudes found: a
+      question opened while the tree has the keys, the tree's Esc stopping
+      the turn, folded lines in the counts and in the kept list, the todos
+      at the top not opening, ← stepping to the line above, not the one it
+      is under, text typed in the tree lost, a key with Alt, no row naming
+      the keys, the person's Chat bindings taking the tree's keys, the cap
+      counting the task's own todos and the forgotten ones, a window that
+      did not follow the cursor, the state kept over a new or resumed
+      session and an empty list, the cost not measured, and the log's and
+      plain mode's counts; all are in what was built. Building it found
+      four more, mended too: a way back put among folded lines, inside a
+      closed branch; `/status` writing every folded line; the person's own
+      key for the list typing a letter in the tree; and the session's file
+      written again for a change to folded lines alone. Reviewed once
+      built, they found the folded todos of a todo at the top reading as
+      the task in hand's, which a `/mem` then made the task; a count row
+      counting opened folded lines beside totals that leave them out; a
+      cursor NO_COLOR did not show; the cap spent depth first and cutting
+      without a word; a tree taking keys with no row drawn; a Ctrl+X kept
+      across the walk; and the words of two docs. All are mended.

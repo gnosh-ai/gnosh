@@ -857,7 +857,7 @@ func (l *live) slashStatus(ctx context.Context, c *SlashContext) error {
 			c.Say("%-12s %s", name, v)
 		}
 	}
-	if tasks := l.taskList(); len(tasks) > 0 {
+	if tasks := tasksInSight(l.taskList()); len(tasks) > 0 {
 		for i, line := range taskLines(tasks) {
 			if i == 0 {
 				c.Say("tasks        %s", line)

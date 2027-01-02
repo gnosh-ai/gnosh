@@ -496,6 +496,15 @@ type Task struct {
 	// it is done with the work it took up inside that one (the way back).
 	// One line of a list has it at most.
 	Back bool
+	// Name is what the task goes by (a todo's name in mem), which keeps the
+	// branches the person opened or closed; "" for a list without names.
+	Name string
+	// Folded marks a line under a task off the way down, or under a task
+	// at the top, in sight only once the person opens the line above it
+	// (Ctrl+T, spec/DECISIONS.md item 528). The list's counts leave it
+	// out. More says some of the tasks under the line were left out of the
+	// list, for room.
+	Folded, More bool
 }
 
 // The values of Task.Status. A dropped task is closed, as a completed one

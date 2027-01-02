@@ -189,6 +189,7 @@ func (p planTool) Run(ctx context.Context, call core.ToolCall, env *core.ToolEnv
 	tasks := []Task{
 		{Content: "Read the code", ActiveForm: "Reading the code", Status: TaskPending},
 		{Content: "Fix the flaky test", ActiveForm: "Fixing the flaky test", Status: TaskPending},
+		{Content: "Rerun it twenty times", ActiveForm: "Rerunning it", Status: TaskPending, Depth: 1, Folded: true},
 		{Content: "Run the tests", ActiveForm: "Running the tests", Status: TaskPending},
 	}
 	for i := range tasks {
@@ -215,7 +216,9 @@ func planFeature() Feature {
 
 // A feature sets the session's task list. The plain session prints it when
 // it changes, /status shows it, and another front end is handed all of it
-// as an event and may ask for it at any time.
+// as an event and may ask for it at any time. A line folded under another,
+// which only the screen's list opens, is neither printed, shown nor counted
+// (spec/DECISIONS.md item 528).
 func TestTaskList(t *testing.T) {
 	script := func() []apptest.Reply {
 		return []apptest.Reply{
@@ -242,6 +245,7 @@ func TestTaskList(t *testing.T) {
 	s.see("             [>] Fixing the flaky test")
 	s.typeLine("/exit")
 	s.exit()
+	hasNot(t, "what was printed", s.out.String(), "Rerun it twenty times")
 	// The list's words are not in the log: they may be erased later.
 	logs, _ := filepath.Glob(filepath.Join(w.DataDir(), "projects", "*", "gnosh.log"))
 	data, _ := os.ReadFile(logs[0])
@@ -262,10 +266,10 @@ func TestTaskList(t *testing.T) {
 			got = append(got, te)
 		}
 	}
-	if len(got) != 1 || len(got[0].Tasks) != 3 || got[0].Tasks[1] != (Task{Content: "Fix the flaky test", ActiveForm: "Fixing the flaky test", Status: TaskInProgress}) {
+	if len(got) != 1 || len(got[0].Tasks) != 4 || got[0].Tasks[1] != (Task{Content: "Fix the flaky test", ActiveForm: "Fixing the flaky test", Status: TaskInProgress}) {
 		t.Errorf("the front end was sent %d task events: %+v", len(got), got)
 	}
-	if len(front.tasks) != 3 || front.tasks[0].Status != TaskCompleted {
+	if len(front.tasks) != 4 || front.tasks[0].Status != TaskCompleted {
 		t.Errorf("Controls.Tasks: %+v", front.tasks)
 	}
 }

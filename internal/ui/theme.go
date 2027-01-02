@@ -166,6 +166,10 @@ type Theme struct {
 	// the task list: a task that is done, the one in hand, one still to do,
 	// one dropped.
 	TaskDone, TaskNow, TaskTodo, TaskDropped string
+	// TreeShut and TreeOpen stand before a line of the task list with lines
+	// under it, while the list is walked as a tree (tasktree.go): closed,
+	// open.
+	TreeShut, TreeOpen string
 	// DeliverMark stands before a deliverable there is something to open
 	// of, and PendingMark before one that is claimed and not there yet.
 	DeliverMark, PendingMark string
@@ -276,6 +280,8 @@ func NewTheme(p text.Profile, pal Palette) Theme {
 		TaskNow:     "[>]",
 		TaskTodo:    "[ ]",
 		TaskDropped: "[-]",
+		TreeShut:    "▸",
+		TreeOpen:    "▾",
 		Sep:         " · ",
 
 		DeliverMark: "✦",

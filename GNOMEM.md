@@ -421,6 +421,9 @@ if you give that work up, else `mem.Frame("asked-…").Leave("why")` to leave
 it open, either from anywhere inside it; a word to go back is no work of
 its own either. Your task list shows the work in hand and, under it, the
 tree it goes back to, with the todo it goes back to as "then back to".
+Ctrl+T walks the list as a tree: the arrows move, Space opens or closes a
+branch, and what lies under a todo off the way down, folded till then,
+comes in sight.
 
 The agent holds the plan of the todo it is in: the todos above it, with
 their thoughts, and what was done or begun at each level, those not begun

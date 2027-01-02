@@ -63,14 +63,21 @@ type keptLine struct {
 	Depth int `json:"depth,omitempty"`
 }
 
-// encodeTasks writes a task list as a session's file keeps it.
+// encodeTasks writes a task list as a session's file keeps it: without its
+// folded lines, which the list shows only when opened, and which come again
+// with the session's next read of its list (spec/DECISIONS.md item 528);
+// the file is kept for good, and written at every change of the list.
 func encodeTasks(list []gnovmtools.TaskLine) string {
-	kept := make([]keptLine, len(list))
-	for i, l := range list {
-		kept[i] = keptLine{Name: l.Name, Title: l.Title, State: l.State.String(), Kind: string(l.Kind), Depth: l.Depth}
-		if l.AtWork != l.Title {
-			kept[i].AtWork = l.AtWork
+	kept := make([]keptLine, 0, len(list))
+	for _, l := range list {
+		if l.Folded {
+			continue
 		}
+		k := keptLine{Name: l.Name, Title: l.Title, State: l.State.String(), Kind: string(l.Kind), Depth: l.Depth}
+		if l.AtWork != l.Title {
+			k.AtWork = l.AtWork
+		}
+		kept = append(kept, k)
 	}
 	raw, _ := json.Marshal(kept) // strings and nothing else: it cannot fail
 	return string(raw)
@@ -78,7 +85,7 @@ func encodeTasks(list []gnovmtools.TaskLine) string {
 
 // decodeTasks reads a task list as a session's file keeps it. ok is false
 // for a value that is not one: a line with no words and no name, a state
-// that is none of the three, a kind that is none of the five, or a depth
+// that is none of the four, a kind that is none of the five, or a depth
 // below none. A list that is not read is not shown;
 // the session's list comes back with its next kept call on mem, which
 // holds it. A line kept with a name and no words is a todo made of a
@@ -263,29 +270,19 @@ func taskOf(list []gnovmtools.TaskLine) string {
 }
 
 // setTasks keeps a task list for the session and writes it to its log, so
-// that a session that is opened again, or copied, has it.
+// that a session that is opened again, or copied, has it: when what the
+// log keeps of it changed, which a change to folded lines alone is not
+// (encodeTasks).
 func (j *join) setTasks(list []gnovmtools.TaskLine) {
 	j.mu.Lock()
-	same := sameTasks(j.tasks.list, list)
+	kept, was := encodeTasks(list), encodeTasks(j.tasks.list)
 	j.tasks.list = list
 	j.tasks.seq++
 	j.mu.Unlock()
-	if same {
+	if kept == was {
 		return
 	}
-	_, _ = j.ts.Append(transcript.MetaEntry(metaTasks, encodeTasks(list)))
-}
-
-func sameTasks(a, b []gnovmtools.TaskLine) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
+	_, _ = j.ts.Append(transcript.MetaEntry(metaTasks, kept))
 }
 
 // showTasks hands the front end the session's task list, which it shows
@@ -335,7 +332,7 @@ func (j *join) showTasks(stack []transcript.Frame) {
 		if words := askWords(asks, l.Name, l.Title); words != l.Title {
 			l.Title, l.AtWork = words, words
 		}
-		task := app.Task{Content: shownWords(l), ActiveForm: l.AtWork, Status: taskStatus(l.State), Depth: l.Depth, InHand: i == hand,
+		task := app.Task{Name: l.Name, Content: shownWords(l), ActiveForm: l.AtWork, Status: taskStatus(l.State), Depth: l.Depth, InHand: i == hand, Folded: l.Folded, More: l.More,
 			Back: back != "" && l.Kind == gnovmtools.LineBack && l.Name == back}
 		if l.Kind != gnovmtools.LineStep {
 			task.ActiveForm = task.Content

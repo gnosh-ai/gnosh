@@ -1086,9 +1086,10 @@ func (f *plain) stopTimers() {
 	f.showTyping()
 }
 
-// printTasks writes the task list, when it is not the one last written.
-// The caller holds the lock.
+// printTasks writes the task list, when it is not the one last written:
+// its lines in sight (tasksInSight). The caller holds the lock.
 func (f *plain) printTasks(tasks []Task) {
+	tasks = tasksInSight(tasks)
 	if slices.Equal(tasks, f.shownTasks) {
 		return
 	}
@@ -1137,6 +1138,13 @@ func taskLines(tasks []Task) []string {
 		}
 	}
 	return out
+}
+
+// tasksInSight is tasks without the lines folded under a task off the way
+// down or at the top, which only the screen's list opens (Task.Folded):
+// the list as plain text writes it, and counts it.
+func tasksInSight(tasks []Task) []Task {
+	return slices.DeleteFunc(slices.Clone(tasks), func(t Task) bool { return t.Folded })
 }
 
 // stopNotifyLocked stops the two timers behind the Notification hooks. The

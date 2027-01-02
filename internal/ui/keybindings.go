@@ -302,8 +302,14 @@ func (s *session) rebound(k term.Key) bool {
 		return false
 	}
 	ctx := "Chat"
-	if s.view != nil {
+	switch {
+	case s.view != nil:
 		ctx = "Transcript"
+	case s.treeFocus:
+		// (The task list's keys are its own, as a question's are; the
+		// person's Global bindings still hold, and the key they gave the
+		// list, which takes it on round its cycle.)
+		ctx = ""
 	}
 	c := canonKey(k)
 	b := s.keys.b
@@ -328,6 +334,10 @@ func (s *session) rebound(k term.Key) bool {
 		if typing {
 			return false
 		}
+	}
+	if s.treeFocus && b.byCtx["Chat"][c] == "app:toggleTodos" {
+		s.doKeyAction("app:toggleTodos")
+		return true
 	}
 	for _, cx := range []string{ctx, "Global"} {
 		for pair := range b.chords[cx] {
@@ -468,7 +478,7 @@ func (s *session) openKeybindings(line string) bool {
 // keys (help).
 var keyActionWords = map[string]string{
 	"app:redraw":               "draw the bottom of the screen again",
-	"app:toggleTodos":          "hide or show the task list; one that leaves tasks out unfolds first",
+	"app:toggleTodos":          "walk the task list as a tree (arrows, Space), then hide it, then show it",
 	"app:toggleTranscript":     "the whole transcript: every thought, call and result",
 	"app:toggleAnswers":        "the answer to your last prompt, and nothing else in the way",
 	"app:find":                 "find words anywhere in the conversation",

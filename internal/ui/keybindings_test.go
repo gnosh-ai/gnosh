@@ -379,8 +379,9 @@ func TestStopHintFollowsTheKeybindings(t *testing.T) {
 }
 
 // The row that counts what a task list leaves out names the key the
-// person bound to the task list, which unfolds it; with Ctrl+T taken away
-// and none bound in its place, it names none.
+// person bound to the task list, which unfolds it, and which, walking it
+// as a tree, puts it out of sight (spec/DECISIONS.md item 528); with Ctrl+T
+// taken away and none bound in its place, it names none.
 func TestTaskListHintFollowsTheKeybindings(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "keybindings.json")
 	write := func(text string) {
@@ -403,4 +404,10 @@ func TestTaskListHintFollowsTheKeybindings(t *testing.T) {
 	g.ev(&app.TasksEvent{Tasks: steps})
 	g.liveHas("and 5 more tasks (0 of 12 done) · Alt+Y shows all")
 	g.keys(`<Alt+Y>`).liveHas("[ ] Step 12").liveLacks("shows all")
+	// Walked as a tree, the list has the keys, and the person's key for it
+	// still takes it on: out of sight.
+	g.keys(`<Alt+Y>`).liveHas("The task list is out of sight", "Alt+Y shows it again").liveLacks("Step 1")
+	if g.box() != "" {
+		t.Errorf("the key bound to the list typed %q into the box", g.box())
+	}
 }

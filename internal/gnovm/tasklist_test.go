@@ -224,6 +224,113 @@ func TestTasksNamesTheWayDown(t *testing.T) {
 	require.Empty(t, s.tasks(t, "s2", "build-greet").Path)
 }
 
+// stepTree writes steps on one line, each by its words and how it stands,
+// with the steps under it in brackets.
+func stepTree(steps []MemStep) string {
+	var out []string
+	for _, s := range steps {
+		word := s.Title
+		if s.Status != "" {
+			word += " (" + s.Status + ")"
+		}
+		if len(s.Steps) > 0 {
+			word += " [" + stepTree(s.Steps) + "]"
+		}
+		out = append(out, word)
+	}
+	return strings.Join(out, ", ")
+}
+
+// stepCount is how many steps steps holds, at every level.
+func stepCount(steps []MemStep) int {
+	n := len(steps)
+	for _, s := range steps {
+		n += stepCount(s.Steps)
+	}
+	return n
+}
+
+// The trees of a task list give each todo with the todos under it, as far
+// down as they go, so that gnosh can open any branch of the list (Jae, 1
+// January 2027: "ctrl+T should let me use arrows and space to close, dive
+// in, collapse, etc."; spec/DECISIONS.md item 528): the task in hand's,
+// the one the way back brings, and those of the other todos at the top.
+// Below a task's own todos, forgotten ones are left out, and a tree gives
+// 500 at most (maxJSONTree), level by level, saying where it left some
+// out; the way down gives the todos directly under each of its todos, as
+// before.
+func TestTasksGivesTheTodosUnderEachTodo(t *testing.T) {
+	s := newFramesStory(t)
+	s.said("s1", `mem.Todo("build greet", "go.mod", "Hello in greet.go").Push()`)
+	hello := s.tasks(t, "s1").Goals[0].Steps[1].Name
+	s.said("s1", `mem.Frame("`+hello+`").Todo("write the func", "name it")`)
+	s.said("s1", `mem.Frame("`+hello+`").Todo("test it")`)
+	s.said("s1", `mem.Frame("`+hello+`").Todo("bench it")`)
+	bench := s.tasks(t, "s1").Goals[0].Steps[1].Steps[2].Name
+	s.said("s1", `mem.Drop("`+bench+`", "no need")`)
+	s.said("s1", `mem.Forget("`+bench+`")`)
+	s.said("s1", `mem.Later("tidy the changelog", "sort it")`)
+
+	list := s.tasks(t, "s1")
+	const tree = "go.mod, Hello in greet.go [write the func [name it], test it]"
+	require.Equal(t, tree, stepTree(list.Goals[0].Steps))
+	require.Equal(t, []string{"tidy-changelog"}, rowNames(list.Tops))
+	require.Equal(t, "sort it", stepTree(list.Tops[0].Steps))
+
+	// Other work taken up: the tree the way back brings is as deep.
+	s.said("s1", `mem.Later("answer the port question").Push()`)
+	list = s.tasks(t, "s1")
+	require.Equal(t, []string{"build-greet in build-greet"}, backNames(list.Back))
+	require.Equal(t, tree, stepTree(list.Back[0].Goal.Steps))
+
+	// Standing two todos under the task: the way down is as it was, the
+	// todos directly under each of its todos, a forgotten one too, its words
+	// gone.
+	s.said("s2", `mem.Frame("`+hello+`").Push()`)
+	list = s.tasks(t, "s2")
+	require.Equal(t, hello+": write the func, test it,  (forgotten)", wayDown(list.Path))
+	for _, l := range list.Path {
+		for _, step := range l.Steps {
+			require.Empty(t, step.Steps, "the way down gives the todos directly under each of its todos")
+		}
+	}
+	require.Equal(t, tree, stepTree(list.Goals[0].Steps))
+
+	// A tree of more: 500 under the task's own todos, which take none of
+	// them, level by level, so that every todo's own come before any
+	// deeper; a todo some of whose own were left out says so (more).
+	ops := []memOp{{Kind: "add", Name: "wide", New: "a wide task", By: "user"}, {Kind: "add", Name: "wide/a", New: "its one todo", By: "user"}}
+	for i := range 30 {
+		at := "wide/a/" + strconv.Itoa(i)
+		ops = append(ops, memOp{Kind: "add", Name: at, New: "todo " + strconv.Itoa(i), By: "user"})
+		for j := range 20 {
+			ops = append(ops, memOp{Kind: "add", Name: at + "/" + strconv.Itoa(j), New: "todo " + strconv.Itoa(j), By: "user"})
+		}
+	}
+	// And a todo of more than a level has room for: 100 of its own.
+	ops = append(ops, memOp{Kind: "add", Name: "wide/b", New: "a long todo", By: "user"})
+	for i := range 120 {
+		ops = append(ops, memOp{Kind: "add", Name: "wide/b/" + strconv.Itoa(i), New: "turn " + strconv.Itoa(i), By: "user"})
+	}
+	require.NoError(t, s.r.applyNow(ops, s.now.Unix()))
+	wide := s.tasks(t, "s3", "wide").Goals[0].Steps
+	require.Len(t, wide, 2)
+	require.Equal(t, 500, stepCount(wide[0].Steps)+stepCount(wide[1].Steps))
+	a, b := wide[0], wide[1]
+	require.False(t, a.More, "every todo under wide/a is given")
+	require.Len(t, a.Steps, 30)
+	require.Len(t, b.Steps, 100)
+	require.True(t, b.More, "a level gives 100 of a todo's own")
+	// 130 one level down, then 370 of 600 two levels down: 18 todos' 20,
+	// 10 of the next's, and none of the last 11's.
+	require.Len(t, a.Steps[17].Steps, 20)
+	require.False(t, a.Steps[17].More)
+	require.Len(t, a.Steps[18].Steps, 10)
+	require.True(t, a.Steps[18].More)
+	require.Empty(t, a.Steps[19].Steps)
+	require.True(t, a.Steps[19].More)
+}
+
 // An outline is cut once it is long enough. It starts with the todos the
 // session that asks stands in, the one it works in first and then the ones
 // it goes back to, and says how many open todos it had no room for. Until

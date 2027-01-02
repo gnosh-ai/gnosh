@@ -354,7 +354,9 @@ After a kept mem call that changed a todo or the session's stack, show the
 `MemList` it carries as the session's task list, by the mapping in `mem.md`
 §15: the task in hand as a tree, down to the todo the session stands in
 and the todos under that one, the way back, and the session's other open
-todos at the top. When a session is opened again, read the list from mem again
+todos at the top, with the todos under each other todo folded: out of
+sight until the person opens the line above them, and never counted.
+When a session is opened again, read the list from mem again
 (`mem.Tasks`, as the session, with its stack) off the session's start. The
 task list is only ever written from mem. There is no separate todo tool.
 (P1)
