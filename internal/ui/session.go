@@ -445,11 +445,13 @@ type session struct {
 	// for it, walked as a tree or over a question, until the list is empty
 	// or another session stands behind the controls. unfold says the list
 	// as last drawn would list more unfolded, which Ctrl+T then does over a
-	// question before it puts the list out of sight.
+	// question before it puts the list out of sight, and listRows how many
+	// rows it took: with none, Ctrl+T has nothing to walk, and hides it.
 	tasks     []app.Task
 	hideTasks bool
 	allTasks  bool
 	unfold    bool
+	listRows  int
 	// taskRows are all the lines of the list, folded ones too, and rowAt
 	// the row of each line in sight; branches holds those the person
 	// opened or closed, by taskKey; treeFocus says the list has the keys

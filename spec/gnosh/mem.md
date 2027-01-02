@@ -1718,9 +1718,11 @@ the call), and the harness shows it. Its lines, in order:
    holds it, and the session does not stand in that line's todo, that line
    reads so, in its place and at its depth, and is not in progress; a way
    back into a tree drawn for a nearer one takes the line of its todo
-   there, or else the deepest that holds it. It takes a line in sight,
-   never a folded one, and the lines folded under the line it takes go
-   with that line, unless they are its own. The front end keeps the way
+   there, or else the one that holds it, off the way down that tree is
+   drawn to (one on it would cut the nearer one's way), and is a line of
+   its own when none does. It takes a line in sight, never a folded one,
+   and the lines folded under the line it takes go with that line, unless
+   they are its own. The front end keeps the way
    back next in sight when it folds the list to its rows: that line and
    its tree's first come before the lines the one in hand stands under.
 4. **The session's other open todos at the top**, the newest first, 20 at
@@ -1748,7 +1750,8 @@ deeper: forgotten ones left out, 100 under a todo, 500 in each tree
 (`maxJSONTree`) and in the todos at the top together. A todo some of
 whose own it leaves out says so (`more`), and its line, walked, says where
 they are. The way down (`path`) gives the direct todos of each of its
-todos, as before.
+todos, as before, each saying so too when the tree left its own out or
+never reached them.
 
 A todo is listed once. While the session stands in a frame, the line of
 that frame's todo is marked as the one in hand (FRAMES §7: "the sidebar

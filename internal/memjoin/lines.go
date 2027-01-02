@@ -25,6 +25,9 @@ const (
 	srcLargeStep = "mem:large-step"
 	srcGoal      = "mem:goal"
 	srcWakeLine  = "mem:wake-line"
+	// srcPlan gives the plan back after a summary; after a slide the loop
+	// stores its note as what tells of the slide (Source "room").
+	srcPlan = "mem:plan"
 )
 
 // The keys of the meta entries the join writes into a session's log.

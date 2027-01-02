@@ -291,30 +291,12 @@ type Roomer interface {
 	MakeRoom(ctx context.Context, req RoomRequest) (Room, error)
 }
 
-// RoomMoment says where in a turn room is being asked for, which decides
-// how the model learns of it.
-type RoomMoment string
-
-const (
-	// RoomBeforePrompt: a prompt a person typed is about to go out. Its
-	// lines were made before the room was, so the model is told by
-	// Room.Reminder, as at the other moments.
-	RoomBeforePrompt RoomMoment = "before-prompt"
-	// RoomBeforeOwnPrompt: a prompt of gnosh's own is about to go out. It
-	// carries no lines, so the model is told by Room.Reminder.
-	RoomBeforeOwnPrompt RoomMoment = "before-own-prompt"
-	// RoomMidTurn: between two rounds of a running turn.
-	RoomMidTurn RoomMoment = "mid-turn"
-)
-
 // RoomRequest asks a Roomer to take something out of the view.
 type RoomRequest struct {
 	// Need is how many tokens to free, by the loop's estimate: what the
 	// next request is over the point where room is made, and a tenth of the
 	// window besides so that the rounds that follow have room.
 	Need int
-	// Moment says where in the turn this is.
-	Moment RoomMoment
 	// Protect is the id of the newest prompt of the running turn, which
 	// must stay. It is empty before a new prompt goes out.
 	Protect string
@@ -343,8 +325,9 @@ type Room struct {
 	// Later, when not nil, is asked once the loop has let go of its log, in
 	// place of Reminder: its first part is the line Reminder would be, told
 	// once as Reminder is, and the parts after it follow it, each a hidden
-	// note that tells the model of the slide. It may wait, as a read of mem
-	// does, which MakeRoom may not (spec/DECISIONS.md item 526).
+	// note that tells the model of the slide, stored as the room's whatever
+	// the part's own Source. It may wait, as a read of mem does, which
+	// MakeRoom may not (spec/DECISIONS.md item 526).
 	Later func(ctx context.Context) []Part
 }
 

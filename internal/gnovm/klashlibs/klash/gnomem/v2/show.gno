@@ -214,18 +214,13 @@ func (m *Mem) outline(sb *strings.Builder, name string) {
 // written enough. More than maxRun closed steps in a row fold into one line,
 // all but the last two, so that a long task's outline shows where it is.
 func (m *Mem) outlineSteps(sb *strings.Builder, name string, depth int, next string) {
-	var run []string
-	var runIts []*Todo
+	var run closedRun
 	fold := func() {
-		if len(run) > maxRun {
-			n := len(run) - 2
-			sb.WriteString(strings.Repeat("  ", depth) + foldedRun(run[0], run[n-1], runIts[:n]) + "\n")
-			run, runIts = run[n:], runIts[n:]
-		}
-		for i, step := range run {
-			m.outlineStep(sb, step, runIts[i], depth, next)
-		}
-		run, runIts = nil, nil
+		run.flush(func(first, last string, its []*Todo) {
+			sb.WriteString(strings.Repeat("  ", depth) + foldedRun(first, last, its) + "\n")
+		}, func(step string, s *Todo) {
+			m.outlineStep(sb, step, s, depth, next)
+		})
 	}
 	m.eachStep(name, func(step string, s *Todo) bool {
 		switch s.Status {
@@ -234,12 +229,38 @@ func (m *Mem) outlineSteps(sb *strings.Builder, name string, depth int, next str
 			fold()
 			m.outlineStep(sb, step, s, depth, next)
 		default:
-			run = append(run, step)
-			runIts = append(runIts, s)
+			run.add(step, s)
 		}
 		return sb.Len() > maxShow
 	})
 	fold()
+}
+
+// closedRun is closed todos in a row, which a list writes once the run
+// ends: past maxRun, all but the last two as one line (foldedRun), so that
+// a long list shows where it is, and the rest a line each.
+type closedRun struct {
+	steps []string
+	its   []*Todo
+}
+
+func (r *closedRun) add(step string, it *Todo) {
+	r.steps = append(r.steps, step)
+	r.its = append(r.its, it)
+}
+
+// flush writes the run, and empties it: what folds, by foldLine, with the
+// first and last todos of it, and each todo after it by stepLine.
+func (r *closedRun) flush(foldLine func(first, last string, its []*Todo), stepLine func(step string, it *Todo)) {
+	if len(r.steps) > maxRun {
+		n := len(r.steps) - 2
+		foldLine(r.steps[0], r.steps[n-1], r.its[:n])
+		r.steps, r.its = r.steps[n:], r.its[n:]
+	}
+	for i, step := range r.steps {
+		stepLine(step, r.its[i])
+	}
+	r.steps, r.its = nil, nil
 }
 
 func (m *Mem) outlineStep(sb *strings.Builder, name string, it *Todo, depth int, next string) {
@@ -314,18 +335,13 @@ func (m *Mem) planSoFar(from, to string, own bool) string {
 			on = chain[d+1]
 		}
 		lines := &before[d]
-		var run []string
-		var runIts []*Todo
+		var run closedRun
 		fold := func() {
-			if len(run) > maxRun {
-				k := len(run) - 2
-				*lines = append(*lines, pad+"  "+foldedRun(m.short(run[0]), m.short(run[k-1]), runIts[:k]))
-				run, runIts = run[k:], runIts[k:]
-			}
-			for i, step := range run {
-				*lines = append(*lines, pad+"  "+m.planLine(step, runIts[i], here))
-			}
-			run, runIts = nil, nil
+			run.flush(func(first, last string, its []*Todo) {
+				*lines = append(*lines, pad+"  "+foldedRun(m.short(first), m.short(last), its))
+			}, func(step string, s *Todo) {
+				*lines = append(*lines, pad+"  "+m.planLine(step, s, here))
+			})
 		}
 		notBegun := 0
 		m.eachStep(id, func(step string, s *Todo) bool {
@@ -335,8 +351,7 @@ func (m *Mem) planSoFar(from, to string, own bool) string {
 				fold()
 				lines = &after[d]
 			case s.Status != "":
-				run = append(run, step)
-				runIts = append(runIts, s)
+				run.add(step, s)
 			case m.begun(step, s):
 				fold()
 				line := pad + "  " + m.planLine(step, s, here)
@@ -408,15 +423,15 @@ func (m *Mem) planSoFar(from, to string, own bool) string {
 	return strings.Join(append([]string{planKey(ls)}, ls...), "\n")
 }
 
-// planMarks are the marks PlanSoFar's lines begin with, and what each
+// planKeys are the marks PlanSoFar's lines begin with, and what each
 // means, in the order its key names them.
-var planMarks = [][2]string{{"[x]", "done"}, {"[-]", "dropped"}, {"[>]", "your todo or one above it"}, {"[ ]", "open"}, {"[?]", "asked of the user"}}
+var planKeys = [][2]string{{"[x]", "done"}, {"[-]", "dropped"}, {"[>]", "your todo or one above it"}, {"[ ]", "open"}, {"[?]", "asked of the user"}}
 
 // planKey is the line that opens PlanSoFar's lines: what the marks they
 // use mean, and only those; with ls nil, every mark, the most it can be.
 func planKey(ls []string) string {
 	var parts []string
-	for _, mk := range planMarks {
+	for _, mk := range planKeys {
 		used := ls == nil
 		for _, l := range ls {
 			used = used || strings.HasPrefix(strings.TrimLeft(l, " "), mk[0]+" ")

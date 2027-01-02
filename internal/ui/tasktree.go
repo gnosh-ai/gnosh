@@ -117,7 +117,7 @@ func (s *session) treeCursor() int {
 			}
 		}
 	}
-	return min(s.taskInHand(), len(s.tasks)-1)
+	return s.taskInHand()
 }
 
 // treeKey takes a key while the list has the cursor, and reports whether
@@ -205,15 +205,7 @@ func (s *session) treeLines(width, rows int) []string {
 				branch = th.TreeOpen
 			}
 		}
-		mark, words := th.TaskTodo, t.Content
-		switch t.Status {
-		case app.TaskCompleted:
-			mark = th.TaskDone
-		case app.TaskDropped:
-			mark = th.TaskDropped
-		case app.TaskInProgress:
-			mark, words = th.TaskNow, firstNonEmpty(t.ActiveForm, t.Content)
-		}
+		mark, words := th.taskMark(t)
 		row := branch + " " + mark + " " + oneLine(words)
 		if t.More {
 			row += th.Sep + "more under it: /mem show " + t.Name

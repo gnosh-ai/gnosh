@@ -644,16 +644,7 @@ func (m *Mem) leave(stack []string, k int, why []string) {
 		}
 	}
 	me := caller()
-	var left, under []string
-	var kept [][]note
-	for i := len(stack) - 1; i >= k; i-- {
-		f := stack[i]
-		it := m.item(f)
-		if it.Status != "" {
-			m.popClosed(f, it)
-			continue
-		}
-		had := len(it.Notes)
+	left, kept := m.popDown(stack, k, func(f string, it *Todo) string {
 		result := "left open"
 		if f == id && reason != "" {
 			m.do(Op{Kind: "note", Name: id + "#" + m.freeThought(nameOf(reason, "note")), New: "left open: " + reason})
@@ -669,14 +660,13 @@ func (m *Mem) leave(stack []string, k int, why []string) {
 			// Left, it is nobody's, and nobody goes on from it.
 			m.do(Op{Kind: "set", Name: f, Field: "resume", Old: it.Resume})
 		}
-		popped(f, it.Title, result, had)
-		left = append(left, f)
-		kept = append(kept, it.Notes[:had])
-	}
+		return result
+	})
 	if len(left) == 0 {
 		return
 	}
 	first := left[len(left)-1]
+	var under []string
 	for _, f := range left[:len(left)-1] {
 		under = append([]string{f}, under...)
 	}
@@ -705,10 +695,39 @@ func (m *Mem) leave(stack []string, k int, why []string) {
 		msg += "; you are back in " + m.say(at, title) + ", where you took this one up: go on with it"
 	}
 	println(msg)
+	m.printKeptOfEach(left, kept, stack[k])
+}
+
+// popDown takes the frames of stack off from the top down to k, the
+// topmost first (gnosh derives the stack from the pops in that order): a
+// frame mem holds closed already only goes (popClosed); each open one is
+// given to each, which does what its going does and says its pop's result,
+// and is popped with it. It returns the open ones, the topmost first, with
+// the thoughts each had before each.
+func (m *Mem) popDown(stack []string, k int, each func(f string, it *Todo) string) (gone []string, kept [][]note) {
+	for i := len(stack) - 1; i >= k; i-- {
+		f := stack[i]
+		it := m.item(f)
+		if it.Status != "" {
+			m.popClosed(f, it)
+			continue
+		}
+		had := len(it.Notes)
+		popped(f, it.Title, each(f, it), had)
+		gone = append(gone, f)
+		kept = append(kept, it.Notes[:had])
+	}
+	return gone, kept
+}
+
+// printKeptOfEach hands back the thoughts kept of the frames gone
+// (popDown), as a pop hands them: each frame's under its name, when there
+// are several, or when the one is not own.
+func (m *Mem) printKeptOfEach(gone []string, kept [][]note, own string) {
 	for i, notes := range kept {
 		name := ""
-		if len(kept) > 1 || left[i] != stack[k] {
-			name = left[i]
+		if len(kept) > 1 || gone[i] != own {
+			name = gone[i]
 		}
 		m.printKeptOf(name, notes)
 	}
@@ -1126,12 +1145,7 @@ func (m *Mem) refuseWait(id string) {
 
 // onStack reports whether id is on stack.
 func onStack(stack []string, id string) bool {
-	for _, s := range stack {
-		if s == id {
-			return true
-		}
-	}
-	return false
+	return indexOf(stack, id) >= 0
 }
 
 // deepestUnder is the last frame of stack under id, a step of it or of a

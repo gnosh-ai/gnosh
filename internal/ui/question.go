@@ -102,7 +102,8 @@ type question struct {
 	// way.
 	answered bool
 	// overView says it closed a view of the conversation (Ctrl+O, Ctrl+Q,
-	// Ctrl+F): keys that come before it could be read were meant for that.
+	// Ctrl+F), or took the keys from the task list walked as a tree (Ctrl+T):
+	// keys that come before it could be read were meant for that.
 	overView bool
 	// givesWay says the question gives way to the person's writing: gnosh
 	// put it by itself (wayGiver).

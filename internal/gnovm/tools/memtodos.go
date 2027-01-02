@@ -96,8 +96,8 @@ const (
 	// LineDone is a todo closed as done.
 	LineDone
 	// LineDropped is a todo closed as dropped (spec/DECISIONS.md item 527):
-	// a dropped branch shows as its top todo, for nothing under a closed
-	// todo is drawn.
+	// a dropped branch shows as its top todo, the todos under it folded
+	// (TaskLine.Folded).
 	LineDropped
 )
 
@@ -163,11 +163,11 @@ func LineTitle(name, title string) string {
 // in progress, since the session is in none of them now (Jae, 1 January
 // 2027, of other work taken up deep in a tree: "i don't see that previous
 // todo tree anymore"; spec/DECISIONS.md item 525). One in a task drawn
-// already reads so in the place of the line that holds it, of the lines in
-// sight (not those folded under another todo, TaskLine.Folded; the lines
-// folded under the one it takes the place of go with it); else it is a
-// line of its own. The session's other open todos at the top come last,
-// the newest first, each with the todos under it folded.
+// already reads so in the place of the line in sight that holds it off the
+// way down that tree is drawn to (the lines folded under it go with it,
+// unless they are its own, TaskLine.Folded); else it is a line of its own.
+// The session's other open todos at the top come last, the newest first,
+// each with the todos under it folded.
 //
 // A line of the tree in hand is in progress when the session stands in its
 // todo or under it, or holds it; a todo of the task itself also when the
@@ -176,8 +176,11 @@ func LineTitle(name, title string) string {
 func MemLines(list gnovm.MemList, sessionID string) []TaskLine {
 	var lines []TaskLine
 	// trees says where the tree of each task drawn so far begins and ends,
-	// the one in hand's first.
-	type tree struct{ from, to int }
+	// the one in hand's first, and the todo it is drawn down to.
+	type tree struct {
+		from, to int
+		in       string
+	}
 	trees := map[string]tree{}
 	// gone holds the lines folded under one a way back took the place of,
 	// which are not the way back's own: they go once every way back is
@@ -185,7 +188,7 @@ func MemLines(list gnovm.MemList, sessionID string) []TaskLine {
 	gone := map[int]bool{}
 	if len(list.Goals) > 0 {
 		lines = treeLines(list.Goals[0], list.In, list.Path, sessionID)
-		trees[list.Goals[0].Name] = tree{0, len(lines)}
+		trees[list.Goals[0].Name] = tree{0, len(lines), list.In}
 	}
 	for _, r := range list.Back {
 		title := LineTitle(r.Name, r.Title)
@@ -205,43 +208,21 @@ func MemLines(list gnovm.MemList, sessionID string) []TaskLine {
 			if !found {
 				lines = append(lines, back)
 			}
-			trees[r.Goal.Name] = tree{from, len(lines)}
+			trees[r.Goal.Name] = tree{from, len(lines), r.Name}
 			continue
 		}
 		task, _, _ := strings.Cut(r.Name, "/")
 		at := -1
 		if t, ok := trees[task]; ok {
-			in := lines[t.from:t.to]
-			if len(list.Goals) > 0 && task == list.Goals[0].Name {
-				// In the tree in hand, the line of a todo of the task that
-				// holds it and is not on the way down to the todo the
-				// session stands in. (The task's own line holds everything
-				// under it, the todo the session stands in too, and is
-				// never the one.)
-				at = slices.IndexFunc(in, func(l TaskLine) bool {
-					return l.Kind == LineStep && !l.Folded && !l.State.Closed() && holdsTodo(l.Name, r.Name) && !holdsTodo(l.Name, list.In)
-				})
-			} else {
-				// In a tree of the way back, the line of that todo, else the
-				// deepest under the task's own that holds it: the tree goes
-				// down to another todo of the way back, and this one is no
-				// todo of that one (a frame never stands above a todo of its
-				// own).
-				for i, l := range in {
-					if l.Folded {
-						continue
-					}
-					if l.Name == r.Name {
-						at = i
-						break
-					}
-					if l.Depth > 0 && !l.State.Closed() && holdsTodo(l.Name, r.Name) && (at < 0 || l.Depth > in[at].Depth) {
-						at = i
-					}
-				}
-			}
-			if at >= 0 {
-				at += t.from
+			// The line in sight that holds it, off the way down that tree
+			// is drawn to: each line on that way holds the todo the way
+			// leads to, the task's own line too, and off it a line in sight
+			// holds folded lines alone, so one line at most is it, the
+			// todo's own or the nearest that holds it.
+			if i := slices.IndexFunc(lines[t.from:t.to], func(l TaskLine) bool {
+				return l.Kind != LineBack && !l.Folded && !l.State.Closed() && holdsTodo(l.Name, r.Name) && !holdsTodo(l.Name, t.in)
+			}); i >= 0 {
+				at = t.from + i
 			}
 		}
 		if at >= 0 {
@@ -309,15 +290,12 @@ func treeLines(g gnovm.MemGoal, in string, path []gnovm.MemLevel, sessionID stri
 	var under func(out []TaskLine, steps []gnovm.MemStep, depth int) []TaskLine
 	under = func(out []TaskLine, steps []gnovm.MemStep, depth int) []TaskLine {
 		for _, s := range steps {
-			state, on := LineOpen, in != "" && holdsTodo(s.Name, in)
-			switch {
-			case s.Status == "done":
-				state = LineDone
-			case s.Status == "dropped":
-				state = LineDropped
-			case s.Status != "":
+			state, ok := stateOf(s.Status)
+			if !ok {
 				continue
-			case on || s.Doing == sessionID:
+			}
+			on := in != "" && holdsTodo(s.Name, in)
+			if state == LineOpen && (on || s.Doing == sessionID) {
 				state = LineWorking
 			}
 			title := LineTitle(s.Name, s.Title)
@@ -325,19 +303,15 @@ func treeLines(g gnovm.MemGoal, in string, path []gnovm.MemLevel, sessionID stri
 			if on {
 				out = under(append(out, line), levels[s.Name], depth+1)
 			} else {
-				line.More = deep[s.Name].More
+				// (A todo g did not reach says so on the way down.)
+				line.More = deep[s.Name].More || s.More
 				out = folded(append(out, line), deep[s.Name].Steps, depth+1, LineStep)
 			}
 		}
 		return out
 	}
-	task := TaskLine{Name: g.Name, Title: LineTitle(g.Name, g.Title), State: LineOpen}
-	switch g.Status {
-	case "done":
-		task.State = LineDone
-	case "dropped":
-		task.State = LineDropped
-	}
+	task := TaskLine{Name: g.Name, Title: LineTitle(g.Name, g.Title)}
+	task.State, _ = stateOf(g.Status)
 	task.AtWork = task.Title
 	tree := []TaskLine{task}
 	for _, l := range lines {
@@ -370,14 +344,8 @@ func treeLines(g gnovm.MemGoal, in string, path []gnovm.MemLevel, sessionID stri
 // (TaskLine.Folded). Forgotten ones are left out.
 func folded(out []TaskLine, steps []gnovm.MemStep, depth int, kind LineKind) []TaskLine {
 	for _, s := range steps {
-		state := LineOpen
-		switch s.Status {
-		case "":
-		case "done":
-			state = LineDone
-		case "dropped":
-			state = LineDropped
-		default:
+		state, ok := stateOf(s.Status)
+		if !ok {
 			continue
 		}
 		title := LineTitle(s.Name, s.Title)
@@ -394,12 +362,9 @@ func folded(out []TaskLine, steps []gnovm.MemStep, depth int, kind LineKind) []T
 // name (LineTitle).
 func MemTodos(g gnovm.MemGoal, sessionID string) []TaskLine {
 	if len(g.Steps) == 0 {
-		state := LineWorking
-		switch g.Status {
-		case "done":
-			state = LineDone
-		case "dropped":
-			state = LineDropped
+		state, _ := stateOf(g.Status)
+		if state == LineOpen {
+			state = LineWorking
 		}
 		title := LineTitle(g.Name, g.Title)
 		return []TaskLine{{Name: g.Name, Title: title, AtWork: title, State: state}}
@@ -410,20 +375,29 @@ func MemTodos(g gnovm.MemGoal, sessionID string) []TaskLine {
 	}
 	var todos []TaskLine
 	for _, s := range g.Steps {
-		state := LineOpen
-		switch {
-		case s.Status == "done":
-			state = LineDone
-		case s.Status == "dropped":
-			state = LineDropped
-		case s.Status != "":
+		state, ok := stateOf(s.Status)
+		if !ok {
 			continue
-		case started && s.Doing == sessionID,
-			!started && (g.Next == s.Name || strings.HasPrefix(g.Next, s.Name+"/")):
+		}
+		if state == LineOpen && (started && s.Doing == sessionID || !started && holdsTodo(s.Name, g.Next)) {
 			state = LineWorking
 		}
 		title := LineTitle(s.Name, s.Title)
 		todos = append(todos, TaskLine{Name: s.Name, Title: title, AtWork: title, State: state})
 	}
 	return todos
+}
+
+// stateOf is how a todo that stands as status reads: open, done or
+// dropped; ok is false for one the list leaves out, forgotten.
+func stateOf(status string) (state LineState, ok bool) {
+	switch status {
+	case "":
+		return LineOpen, true
+	case "done":
+		return LineDone, true
+	case "dropped":
+		return LineDropped, true
+	}
+	return LineOpen, false
 }

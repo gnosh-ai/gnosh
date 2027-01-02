@@ -293,7 +293,7 @@ func TestLogSlideMakesRoom(t *testing.T) {
 
 	estimate := func(m core.Message) int { return transcript.EstimateTokens(m) }
 	room, err := log.MakeRoom(ctx, agent.RoomRequest{
-		Need: 2000, Moment: agent.RoomMidTurn, Protect: "p1",
+		Need: 2000, Protect: "p1",
 		Estimate: func(s string) int { return len(s) / 4 }, EstimateMessage: estimate,
 	})
 	if err != nil {
@@ -349,7 +349,7 @@ func TestLogSlideMakesRoom(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	typed, err := log.MakeRoom(ctx, agent.RoomRequest{Need: 2000, Moment: agent.RoomBeforePrompt, EstimateMessage: estimate})
+	typed, err := log.MakeRoom(ctx, agent.RoomRequest{Need: 2000, EstimateMessage: estimate})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -379,7 +379,7 @@ func TestLogSlideMakesRoom(t *testing.T) {
 	if stack := rootTS.Stack(); len(stack) != 0 {
 		t.Fatalf("the session stands in %+v", stack)
 	}
-	room, err = rootLog.MakeRoom(ctx, agent.RoomRequest{Need: 2000, Moment: agent.RoomBeforePrompt, EstimateMessage: estimate})
+	room, err = rootLog.MakeRoom(ctx, agent.RoomRequest{Need: 2000, EstimateMessage: estimate})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -400,7 +400,7 @@ func TestLogSlideMakesRoom(t *testing.T) {
 	// on to a summary.
 	plain, _, _ := newTestLog(t)
 	plain.Append(ctx, promptEntry("p1", "t1", "hello"), answerEntry("t1", strings.Repeat("words ", 2000)))
-	if room, err := plain.MakeRoom(ctx, agent.RoomRequest{Need: 500, Moment: agent.RoomBeforePrompt, EstimateMessage: estimate}); err != nil || room.Freed != 0 {
+	if room, err := plain.MakeRoom(ctx, agent.RoomRequest{Need: 500, EstimateMessage: estimate}); err != nil || room.Freed != 0 {
 		t.Errorf("a session with no rounds gave room: %+v, %v", room, err)
 	}
 }
@@ -520,7 +520,7 @@ func TestLogNamesItsCutPoints(t *testing.T) {
 
 	// The slide begins there: what it took lies after the answer to c1 and
 	// after the answer to c2.
-	room, err := log.MakeRoom(ctx, agent.RoomRequest{Need: 1 << 20, Moment: agent.RoomMidTurn, Protect: "p2", EstimateMessage: func(core.Message) int { return 100 }})
+	room, err := log.MakeRoom(ctx, agent.RoomRequest{Need: 1 << 20, Protect: "p2", EstimateMessage: func(core.Message) int { return 100 }})
 	if err != nil || room.Freed == 0 {
 		t.Fatalf("no room was made: %+v, %v", room, err)
 	}

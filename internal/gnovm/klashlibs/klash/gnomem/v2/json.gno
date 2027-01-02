@@ -50,7 +50,7 @@ func (m *Mem) JSON(names ...string) string {
 		j.key("goals")
 		j.open("[")
 		for _, n := range names {
-			m.goalJSON(&j, m.now(n), true, false)
+			m.goalJSON(&j, m.now(n), true, nil)
 		}
 		j.close("]")
 		j.close("}")
@@ -124,7 +124,7 @@ func (m *Mem) JSON(names ...string) string {
 	j.open("[")
 	i = 0
 	m.eachTask(func(task string, _ *Todo) bool {
-		m.goalJSON(&j, task, false, false)
+		m.goalJSON(&j, task, false, nil)
 		i++
 		return i == maxJSONGoals
 	})
@@ -162,8 +162,9 @@ func (m *Mem) JSON(names ...string) string {
 //   - path: the way down from the task in hand to the todo the session
 //     stands in, when that one is under the task: every todo on it, from
 //     the task's own step to the one the session stands in, each with its
-//     direct todos as goals gives the task's. gnosh draws the task as a
-//     tree with them: the todos of each under its line.
+//     direct todos as goals gives the task's, "more" on one some of whose
+//     own goals leaves out. gnosh draws the task as a tree with them: the
+//     todos of each under its line.
 //   - back: the way back, nearest first: for each todo on the session's
 //     stack that it entered from outside it (Resume), the todo it goes on
 //     with once that one is closed, while that one is open. One whose task
@@ -195,13 +196,15 @@ func (m *Mem) Tasks(task ...string) string {
 	j.open("{")
 	j.key("goals")
 	j.open("[")
+	var pick *treePick
 	if t != "" && m.get(t) != nil {
-		m.goalJSON(&j, t, true, true)
+		pick = m.taskPick(t)
+		m.goalJSON(&j, t, true, pick)
 	}
 	j.close("]")
 	j.field("in", in)
 	j.key("path")
-	m.pathJSON(&j, t, in)
+	m.pathJSON(&j, t, in, pick)
 	j.key("back")
 	j.open("[")
 	on := map[string]bool{}
@@ -224,10 +227,11 @@ func (m *Mem) Tasks(task ...string) string {
 		j.field("title", m.get(back).Title)
 		if g := goalOf(back); !drawn[g] && m.get(g) != nil {
 			drawn[g] = true
+			gp := m.taskPick(g)
 			j.key("goal")
-			m.goalJSON(&j, g, true, true)
+			m.goalJSON(&j, g, true, gp)
 			j.key("path")
-			m.pathJSON(&j, g, back)
+			m.pathJSON(&j, g, back, gp)
 		}
 		j.close("}")
 	}
@@ -244,20 +248,14 @@ func (m *Mem) Tasks(task ...string) string {
 	})
 	// Each with the todos under it, which the list opens on the person's
 	// word (spec/DECISIONS.md item 528).
-	tree := m.treeOf(tops)
+	topPick := m.treeOf(tops)
 	j.key("tops")
 	j.open("[")
 	for _, name := range tops {
 		j.open("{")
 		j.field("name", name)
 		j.field("title", m.get(name).Title)
-		if tree.kids[name] {
-			m.stepsJSON(&j, name, tree, false)
-		}
-		if tree.more[name] {
-			j.key("more")
-			j.boolean(true)
-		}
+		m.underJSON(&j, name, topPick)
 		j.close("}")
 	}
 	j.close("]")
@@ -267,9 +265,9 @@ func (m *Mem) Tasks(task ...string) string {
 
 // goalJSON writes goal name's summary, and, withSteps, its steps: each
 // with its name, title and status, whether it is for the user, and who
-// started it; deep, each with its own steps in turn, as far as treeOf
+// started it; with pick, each with its own steps in turn, as far as pick
 // gives them (stepsJSON).
-func (m *Mem) goalJSON(j *jsonWriter, name string, withSteps, deep bool) {
+func (m *Mem) goalJSON(j *jsonWriter, name string, withSteps bool, pick *treePick) {
 	g := m.get(name)
 	if g == nil {
 		j.open("{")
@@ -316,16 +314,7 @@ func (m *Mem) goalJSON(j *jsonWriter, name string, withSteps, deep bool) {
 			}
 		})
 		j.close("]")
-		var tree *treeJSON
-		if deep {
-			var own []string
-			m.eachStep(name, func(step string, _ *Todo) bool {
-				own = append(own, step)
-				return len(own) == maxJSONSteps
-			})
-			tree = m.treeOf(own)
-		}
-		m.stepsJSON(j, name, tree, true)
+		m.stepsJSON(j, name, pick, stepsOwn)
 	}
 	j.key("held")
 	j.open("[")
@@ -348,8 +337,9 @@ func (m *Mem) goalJSON(j *jsonWriter, name string, withSteps, deep bool) {
 
 // pathJSON writes the way down from task to its todo to, when to is under
 // it: every todo on the way, from task's own step to to, each with its
-// direct todos; an empty list otherwise.
-func (m *Mem) pathJSON(j *jsonWriter, task, to string) {
+// direct todos, and, with pick, "more" on one some of whose own pick, the
+// task's tree, leaves out; an empty list otherwise.
+func (m *Mem) pathJSON(j *jsonWriter, task, to string, pick *treePick) {
 	j.open("[")
 	if task != "" && to != task && strings.HasPrefix(to, task+"/") {
 		at := task
@@ -360,26 +350,37 @@ func (m *Mem) pathJSON(j *jsonWriter, task, to string) {
 			}
 			j.open("{")
 			j.field("name", at)
-			m.stepsJSON(j, at, nil, false)
+			m.stepsJSON(j, at, pick, stepsWay)
 			j.close("}")
 		}
 	}
 	j.close("]")
 }
 
+// What stepsJSON writes of a level of todos, with a tree's pick (treeOf).
+const (
+	// stepsOwn: a task's own todos, which the list always shows, each with
+	// its own as the pick gives them.
+	stepsOwn = iota
+	// stepsUnder: the todos the pick gives under a todo, each with its own
+	// in turn.
+	stepsUnder
+	// stepsWay: a level of the way down, all of it, whose own come in the
+	// levels below it (pathJSON); each says whether the pick leaves its own
+	// out, as it does those it never reached.
+	stepsWay
+)
+
 // stepsJSON writes the key steps: the direct todos of item name, at most
 // maxJSONSteps, each with its name, title and status, whether it is for the
-// user, and who started it; with tree, each with its own steps as far as
-// tree gives them, and "more" on one some of whose own it leaves out. top
-// says these are a task's own todos, which the list always shows; below
-// them a tree's todos are those it gives.
-func (m *Mem) stepsJSON(j *jsonWriter, name string, tree *treeJSON, top bool) {
+// user, and who started it; with pick, as kind says.
+func (m *Mem) stepsJSON(j *jsonWriter, name string, pick *treePick, kind int) {
 	j.key("steps")
 	j.open("[")
 	n := 0
 	m.eachStep(name, func(step string, s *Todo) bool {
-		if tree != nil && !top && !tree.given[step] {
-			// (What a tree gives of a todo's own is the first of them.)
+		if pick != nil && kind == stepsUnder && !pick.given[step] {
+			// (What a pick gives of a todo's own is the first of them.)
 			return s.Status != "forgotten"
 		}
 		j.open("{")
@@ -390,10 +391,11 @@ func (m *Mem) stepsJSON(j *jsonWriter, name string, tree *treeJSON, top bool) {
 			j.key("parallel")
 			j.boolean(true)
 		}
-		if tree != nil && tree.kids[step] {
-			m.stepsJSON(j, step, tree, false)
-		}
-		if tree != nil && tree.more[step] {
+		switch {
+		case pick == nil:
+		case kind != stepsWay:
+			m.underJSON(j, step, pick)
+		case pick.more[step] || !pick.kids[step] && m.anyUnder(step):
 			j.key("more")
 			j.boolean(true)
 		}
@@ -404,11 +406,44 @@ func (m *Mem) stepsJSON(j *jsonWriter, name string, tree *treeJSON, top bool) {
 	j.close("]")
 }
 
-// treeJSON is what a tree of Tasks gives under the todos it starts from
+// underJSON writes, of the todos under name, those pick gives, each with
+// its own in turn (steps), and whether pick leaves some out (more).
+func (m *Mem) underJSON(j *jsonWriter, name string, pick *treePick) {
+	if pick.kids[name] {
+		m.stepsJSON(j, name, pick, stepsUnder)
+	}
+	if pick.more[name] {
+		j.key("more")
+		j.boolean(true)
+	}
+}
+
+// anyUnder reports whether a todo stands under todo name that is not
+// forgotten.
+func (m *Mem) anyUnder(name string) bool {
+	found := false
+	m.eachStep(name, func(_ string, s *Todo) bool {
+		found = s.Status != "forgotten"
+		return found
+	})
+	return found
+}
+
+// treePick is what a tree of Tasks gives under the todos it starts from
 // (treeOf): given, the todos it gives; kids, the todos some of whose own it
 // gives; more, the todos some of whose own it leaves out for room.
-type treeJSON struct {
+type treePick struct {
 	given, kids, more map[string]bool
+}
+
+// taskPick is what a tree of Tasks gives under task's own todos.
+func (m *Mem) taskPick(task string) *treePick {
+	var own []string
+	m.eachStep(task, func(step string, _ *Todo) bool {
+		own = append(own, step)
+		return len(own) == maxJSONSteps
+	})
+	return m.treeOf(own)
 }
 
 // treeOf picks the todos under roots that a tree of Tasks gives, so that
@@ -416,8 +451,8 @@ type treeJSON struct {
 // by level, every todo's own before any deeper, so that no branch takes the
 // room of those after it; forgotten ones left out, the first maxJSONSteps
 // under each todo, and maxJSONTree in all.
-func (m *Mem) treeOf(roots []string) *treeJSON {
-	t := &treeJSON{given: map[string]bool{}, kids: map[string]bool{}, more: map[string]bool{}}
+func (m *Mem) treeOf(roots []string) *treePick {
+	t := &treePick{given: map[string]bool{}, kids: map[string]bool{}, more: map[string]bool{}}
 	left, level := maxJSONTree, roots
 	for len(level) > 0 {
 		var next []string

@@ -516,6 +516,11 @@ const (
 	TaskDropped    = "dropped"
 )
 
+// Closed reports whether the task is closed: completed, or dropped.
+func (t Task) Closed() bool {
+	return t.Status == TaskCompleted || t.Status == TaskDropped
+}
+
 // Contribution is what a feature adds to one session. Every field may be
 // left out. The comment on each says when it is used; where several
 // features and gnosh itself add to the same thing, the order is the one

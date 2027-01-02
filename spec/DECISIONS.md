@@ -15188,12 +15188,15 @@ or kept with the reason said (27).
       never lost; the tree's Esc stops no turn; a question that comes
       takes the keys, and a key in its first moments, meant for the tree,
       is none of its answers, as for the transcript view; a Ctrl+X that
-      waited for its second key is let go; with no row for the list, it
-      takes no keys. Over a question Ctrl+T unfolds the list as item 520
-      did. The person's Global
-      keybindings hold in the tree, and so does the key they gave the list
-      (app:toggleTodos) in Chat, which takes it round its cycle; their
-      other Chat bindings do not, since the tree's keys are its own.
+      waited for its second key is let go; with no row for the list,
+      Ctrl+T puts it out of sight, as there is nothing to walk, and a walk
+      that loses its rows gives the keys back. Over a question Ctrl+T
+      unfolds the list as item 520 did, and the count row names what that
+      gives; elsewhere it says Ctrl+T shows all, which walked it does. The
+      person's Global keybindings hold in the tree, and so does the key
+      they gave the list (app:toggleTodos) in Chat, which takes it round
+      its cycle; their other Chat bindings do not, since the tree's keys
+      are its own.
     - *What a branch holds.* mem now gives each todo of a tree with its
       own (`mem.Tasks`, `steps`, down every level): the tree in hand, each
       tree of the way back, and the todos at the top. Below the task's own
@@ -15201,9 +15204,11 @@ or kept with the reason said (27).
       deeper, so that no branch takes the room of those after it:
       forgotten ones left out, 100 under a todo, 500 in a tree
       (`maxJSONTree`) and in the todos at the top together. A todo some of
-      whose own it leaves out says so (`more`), and its line, walked,
-      reads "more under it: /mem show name". The way down (`path`) is as
-      it was. The todos under a todo off the way down, or at the top, come
+      whose own it leaves out says so (`more`), on the way down too, where
+      a level's todos deeper than the tree reached say so of theirs, and
+      its line, walked, reads "more under it: /mem show name". The way
+      down (`path`) is as it was besides. The todos under a todo off the
+      way down, or at the top, come
       after its line, one deeper each and of its kind, folded
       (TaskLine.Folded, app.Task.Folded): out of sight until the person
       opens the line above.
@@ -15221,8 +15226,11 @@ or kept with the reason said (27).
       `/status` write none. So what the model reads is what it read, and a
       list with no task in hand is of none, whatever the todos at the top
       hold. A way back that takes the place of the line that holds it
-      (item 525) takes a line in sight, never a folded one, and the lines
-      folded under the line it takes go with it, unless they are its own.
+      (item 525) takes a line in sight, never a folded one, and one off the
+      way down its tree is drawn to, where item 525 took the deepest that
+      held it, which could be a line of a nearer way back's way; with none,
+      it is a line of its own. The lines folded under the line it takes go
+      with it, unless they are its own.
     - *Why this, and not another way.* Ctrl+T opening every closed branch
       at once, the question's letter, floods eight rows with a deep plan
       and lets the person pick nothing. A key of its own for the tree,
@@ -15252,10 +15260,13 @@ or kept with the reason said (27).
       NO_COLOR, the branches, the list folded as it came and walked again
       as left, the way to the line in hand opened again, a command of the
       session's and another session's list, typing out of the tree, a
-      question coming, a turn that Esc does not stop, a Ctrl+X let go, no
-      keys taken with no row, the window on a long list, a line saying
-      where its left-out todos are, the person's bound key, and the
-      unfolding over a question kept as it was.
+      question coming, a turn that Esc does not stop, a Ctrl+X let go, a
+      walk that loses its rows, Ctrl+T hiding a list with no row, the
+      window on a long list, a line saying where its left-out todos are,
+      the way down saying so of todos the tree never reached, a way back
+      no line off its tree's way holds, the count row's words, the
+      person's bound key, and the unfolding over a question kept as it
+      was.
     - Two independent reviews of the plan by other Claudes found: a
       question opened while the tree has the keys, the tree's Esc stopping
       the turn, folded lines in the counts and in the kept list, the todos
@@ -15275,4 +15286,12 @@ or kept with the reason said (27).
       counting opened folded lines beside totals that leave them out; a
       cursor NO_COLOR did not show; the cap spent depth first and cutting
       without a word; a tree taking keys with no row drawn; a Ctrl+X kept
-      across the walk; and the words of two docs. All are mended.
+      across the walk; and the words of two docs. All are mended. Two
+      fresh reviews of items 525 to 528, one from the top and one line by
+      line, found the way down reading as leaves past the cap; Ctrl+T
+      never hiding a list with no row; the count row still naming the old
+      unfolding; item 525's placement able to cut a nearer way back's way;
+      the room's moment left unread by item 526; a todo's state, the
+      leaving and dropping of frames, a run of closed todos and the marks
+      of a line each written more than once; and stale words. All are
+      mended, the repeated code made one.

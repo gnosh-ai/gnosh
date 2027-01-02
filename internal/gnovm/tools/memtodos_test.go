@@ -289,7 +289,7 @@ func TestMemLinesDrawTheWayBack(t *testing.T) {
 
 	// A way back into a task a nearer one drew already (mem gives its
 	// tree once): the line of that todo in that tree reads so, else the
-	// deepest that holds it; none of them twice.
+	// nearest that holds it off that tree's way down; none of them twice.
 	for _, c := range []struct {
 		name, title string
 		at          int
@@ -309,6 +309,16 @@ func TestMemLinesDrawTheWayBack(t *testing.T) {
 			},
 		}, "s1"), c.name)
 	}
+	// One that tree does not draw, which only lines on its way down hold:
+	// a line of its own, and the way down stays as it was.
+	require.Equal(t, slices.Concat(inHand, buildTree, []TaskLine{line(0, LineBack, "build/code/zzz", "the last one", LineOpen)}), MemLines(gnovm.MemList{
+		Goals: []gnovm.MemGoal{login},
+		In:    "asked-login/find-bug",
+		Back: []gnovm.MemBack{
+			{Name: "build/code/parser", Title: "the parser", Goal: &build, Path: []gnovm.MemLevel{code}},
+			{Name: "build/code/zzz", Title: "the last one"},
+		},
+	}, "s1"))
 }
 
 // The list reaches whoever shows it after every kept call that changed a
@@ -469,6 +479,7 @@ func TestMemLinesFoldWhatIsUnderATodoOffTheWay(t *testing.T) {
 		line(2, "ship/test/race", "find the race", LineWorking),
 		line(2, "ship/test/flaky", "the flaky one", LineOpen),
 		fold(3, "ship/test/flaky/log", "read its log", LineOpen),
+		more(line(2, "ship/test/slow", "the slow one", LineOpen)),
 		more(line(1, "ship/docs", "docs", LineOpen)),
 		fold(2, "ship/docs/readme", "the README", LineOpen),
 		{Name: "tidy", Title: "tidy up", AtWork: "tidy up", State: LineOpen, Kind: LineTop, More: true},
@@ -479,6 +490,7 @@ func TestMemLinesFoldWhatIsUnderATodoOffTheWay(t *testing.T) {
 		Path: []gnovm.MemLevel{{Name: "ship/test", Steps: []gnovm.MemStep{
 			{Name: "ship/test/race", Title: "find the race", Doing: "s1"},
 			{Name: "ship/test/flaky", Title: "the flaky one"},
+			{Name: "ship/test/slow", Title: "the slow one", More: true},
 		}}},
 		Tops: []gnovm.MemRow{tidy},
 	}, "s1"))
@@ -513,7 +525,7 @@ func TestMemLinesFoldWhatIsUnderATodoOffTheWay(t *testing.T) {
 
 	// In a tree of the way back, the lines under a todo off the way are
 	// folded too; a way back into that tree whose todo is one of them
-	// takes the place of the deepest line in sight that holds it.
+	// takes the place of the line in sight that holds it.
 	way := func(depth int, name, title string, state LineState, folded bool) TaskLine {
 		return TaskLine{Name: name, Title: title, AtWork: title, State: state, Kind: LineWay, Depth: depth, Folded: folded}
 	}

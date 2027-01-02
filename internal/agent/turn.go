@@ -203,15 +203,7 @@ func (a *Agent) body(ctx context.Context, t *turn) *outcome {
 	// @-mentioned file, the environment) counted in. It matters after a
 	// switch to a model with a smaller window, and in a resumed session.
 	ready := a.preparePrompts(ctx, t, t.subs, false)
-	extra, typed := a.estPrompts(ready), false
-	for _, r := range ready {
-		typed = typed || !r.s.prompt.Hidden
-	}
-	moment := RoomBeforeOwnPrompt
-	if typed {
-		moment = RoomBeforePrompt
-	}
-	fr, fitErr := a.fit(ctx, t, moment, extra)
+	fr, fitErr := a.fit(ctx, t, false, a.estPrompts(ready))
 	t.opening, t.first = fr.opening, fr.first
 
 	// The prompt is kept whatever happened: stopped here, it is a stopped
@@ -328,7 +320,7 @@ func (a *Agent) request(ctx context.Context, t *turn) (*reply, *outcome) {
 		return nil, failedOutcome(err)
 	}
 	for {
-		fr, err := a.fit(ctx, t, RoomMidTurn, 0)
+		fr, err := a.fit(ctx, t, true, 0)
 		switch {
 		case errors.Is(err, errStopped):
 			return nil, stoppedOutcome()

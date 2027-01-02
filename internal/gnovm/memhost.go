@@ -243,9 +243,11 @@ type MemStep struct {
 	For   string `json:"for"`
 	Doing string `json:"doing"`
 	// Steps are its own steps, in the trees of a MemList (MemGoal.Steps,
-	// MemBack.Goal): as far down as mem gave them, so that the list can
-	// open any branch (spec/DECISIONS.md item 528). None elsewhere. More
-	// says mem left some of them out, for the room a tree has.
+	// MemBack.Goal, MemRow.Steps): as far down as mem gave them, so that the
+	// list can open any branch (spec/DECISIONS.md item 528). None elsewhere.
+	// More says the tree left some of them out, for its room; on the way
+	// down (MemLevel), whose levels hold a todo's own, that its task's tree
+	// did.
 	Steps []MemStep `json:"steps,omitempty"`
 	More  bool      `json:"more,omitempty"`
 }

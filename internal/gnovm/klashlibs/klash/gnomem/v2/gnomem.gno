@@ -371,29 +371,11 @@ func (m *Mem) Drop(name, why string) {
 // them. What comes next, back where the session took the work up, is the
 // host's hint after the last pop.
 func (m *Mem) dropBack(stack []string, k int, name string, it *Todo, why string) {
-	var gone []string
-	var kept [][]note
-	for i := len(stack) - 1; i >= k; i-- {
-		f := stack[i]
-		fi := m.item(f)
-		if fi.Status != "" {
-			m.popClosed(f, fi)
-			continue
-		}
-		popped(f, fi.Title, "dropped: "+why, len(fi.Notes))
-		gone = append(gone, f)
-		kept = append(kept, fi.Notes)
-	}
+	gone, kept := m.popDown(stack, k, func(_ string, _ *Todo) string { return "dropped: " + why })
 	steps := m.drop(name, it, why)
 	// (Named from where the session stands now, as a pop names it.)
 	println("dropped " + m.at(name) + m.withTodos(name, steps))
-	for i, notes := range kept {
-		id := ""
-		if len(kept) > 1 || gone[i] != name {
-			id = gone[i]
-		}
-		m.printKeptOf(id, notes)
-	}
+	m.printKeptOfEach(gone, kept, name)
 }
 
 // refuseBound refuses to drop or forget (verb) the goal the user's /goal

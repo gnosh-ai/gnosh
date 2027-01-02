@@ -253,7 +253,8 @@
 //     from it.
 //   - slide (inside FrameLineFor, or SlideLine by itself) says that the
 //     oldest part of the conversation left the context to make room, where
-//     the plan still is, and that the reads made there are forgotten.
+//     the plan still is unless it follows the line (Slide.Given), and that
+//     the reads made there are forgotten.
 //   - large-step (LargeStep) says, once per todo, that the todo has grown
 //     large: pop it or split it.
 //   - picture-read (PictureRead) comes with the first picture the model

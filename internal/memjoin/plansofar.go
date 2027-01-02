@@ -30,10 +30,6 @@ import (
 // session's file, so a session opened again reads the same.
 
 const (
-	// srcPlan is the source of the note that gives the plan back after a
-	// summary; after a slide the loop stores its note as what tells of the
-	// slide (Source "room").
-	srcPlan = "mem:plan"
 	// markLevel begins the told-once mark of a row that gave a frame's
 	// level, which goes on with the frame's push entry, or with "goal:" and
 	// the name of the session's /goal.
@@ -259,7 +255,7 @@ func activeTree(stack []transcript.Frame, goal string) []planFrame {
 		from = i
 	}
 	var out []planFrame
-	if goal != "" && (from == len(stack) || strings.HasPrefix(stack[from].ID, goal+"/")) {
+	if goal != "" && (len(stack) == 0 || strings.HasPrefix(stack[from].ID, goal+"/")) {
 		out = append(out, planFrame{id: goal, key: "goal:" + goal})
 	}
 	for _, f := range stack[from:] {

@@ -288,8 +288,9 @@ func (s *session) typed(ev term.Event, k *term.Key) {
 		// for a pause.
 		q.quiet = now.Add(guardPause)
 		if q.overView && k != nil {
-			// (It was meant for the view the question closed: the words of a
-			// search, and the Enter after them, which sent what was in the box.)
+			// (It was meant for the view the question closed, or the task list
+			// it took the keys from: the words of a search, and the Enter after
+			// them, which sent what was in the box.)
 			return
 		}
 		s.box(ev, k)
@@ -411,7 +412,7 @@ func (s *session) global(k term.Key) bool {
 			s.flash("There is no task list to show: the session has none.")
 		case s.hideTasks:
 			s.hideTasks = false
-		case !s.treeFocus && s.q == nil && s.view == nil:
+		case !s.treeFocus && s.q == nil && s.view == nil && s.listRows > 0:
 			s.focusTree()
 		case !s.treeFocus && !s.allTasks && s.unfold:
 			s.allTasks = true

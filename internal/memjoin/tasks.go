@@ -175,7 +175,9 @@ func (j *join) onMemList(_ context.Context, _ string, list gnovm.MemList) {
 // its last call on mem, which an older gnosh may have written without the
 // todos filed outside the task in hand, and which says nothing of what
 // other sessions closed since. It asks mem as the session, with the
-// session's own stack, and changes nothing. task is the task the file's
+// session's own stack, and changes nothing in mem; not as gnosh's own read
+// (RunRequest.Read), for the session opened again is back where its peers
+// see it, as after a call of its own. task is the task the file's
 // list is of, which is the one in hand while the session stands in none;
 // seq is the count of lists set when the reading was asked for: a list a
 // call of the session brought since then stands, and a session that has

@@ -1315,14 +1315,20 @@ func TestCtrlTWalksTheTaskListAsATree(t *testing.T) {
 	}
 	g.keys(`<Backspace>`)
 
-	// On a screen with no row for the list, Ctrl+T leaves the keys with
-	// the box.
+	// A list walked that loses all its rows gives the keys back; on a
+	// screen with no row for it, Ctrl+T puts it out of sight, as there is
+	// nothing to walk, and the status line gives its count.
+	g.keys(`<Ctrl+T>`).liveHas(">   [>] test")
 	g.resize(120, 3)
-	g.keys(`<Ctrl+T>`)
 	if g.s.treeFocus {
-		t.Fatalf("a list with no row took the keys:\n%s", strings.Join(g.live, "\n"))
+		t.Fatalf("a list walked with no row kept the keys:\n%s", strings.Join(g.live, "\n"))
+	}
+	g.keys(`<Ctrl+T>`)
+	if g.s.treeFocus || !g.s.hideTasks {
+		t.Fatalf("Ctrl+T with no row for the list walked it (%v) or left it in sight (%v):\n%s", g.s.treeFocus, !g.s.hideTasks, strings.Join(g.live, "\n"))
 	}
 	g.resize(120, 34)
+	g.keys(`<Ctrl+T>`).liveHas("[x] build")
 
 	// A key that types leaves the tree, and goes into the prompt box.
 	g.keys(`<Ctrl+T> "h"`)
@@ -1463,9 +1469,10 @@ func TestTaskListCountsWhatIsDone(t *testing.T) {
 // empty. Unfolded, it lists the turns of a loop too; walked on fewer rows
 // than it has lines, those around the cursor; unfolded over a question,
 // which has the keys, what is not done, then the done tasks nearest the
-// one in hand, the turns of a loop last. Folded, the row said Ctrl+T shows
-// more; the queue keeps its rows. A screen too short to show more has
-// nothing to unfold: Ctrl+T walks the list where it stands.
+// one in hand, the turns of a loop last. Folded, the row says Ctrl+T shows
+// all, which walked it does, or, over a question, more when unfolding
+// leaves some out; the queue keeps its rows. On a screen too short to show
+// more, Ctrl+T walks the list where it stands.
 func TestTaskListUnfolds(t *testing.T) {
 	g := newRig(t, 120, 40, text.NoColor)
 	steps := make([]app.Task, 20)
@@ -1496,10 +1503,10 @@ func TestTaskListUnfolds(t *testing.T) {
 	g.ev(&app.TasksEvent{Tasks: steps})
 	g.liveHas("[>] Step 10", folded).liveLacks("[x] Step 1")
 
-	// A screen too short to show more of it has nothing to unfold: Ctrl+T
-	// walks the list where it stands, and the next puts it out of sight.
+	// On a screen too short to show more of it, Ctrl+T walks the list where
+	// it stands, and the next puts it out of sight.
 	g.resize(120, 10)
-	g.liveHas("[>] Step 10", "more tasks").liveLacks("Ctrl+T shows")
+	g.liveHas("[>] Step 10", "more tasks", "Ctrl+T shows all")
 	g.keys(`<Ctrl+T> <Ctrl+T>`).liveHas("The task list is out of sight").liveLacks("[>] Step 10")
 	g.wait(5 * time.Second).keys(`<Ctrl+T>`).liveHas("[>] Step 10")
 	g.resize(120, 40)
@@ -1531,7 +1538,7 @@ func TestTaskListUnfolds(t *testing.T) {
 	g.keys(`<Ctrl+T>`).wait(5 * time.Second).keys(`<Ctrl+T>`)
 
 	// On fewer rows than it has tasks, folded, it lists what is not done,
-	// and a row that counts the rest says Ctrl+T shows more.
+	// and a row that counts the rest says Ctrl+T shows all.
 	g.resize(120, 24)
 	long := []app.Task{
 		{Content: "open the signup page", Status: app.TaskPending},
@@ -1544,7 +1551,7 @@ func TestTaskListUnfolds(t *testing.T) {
 	}
 	long = append(long, tick(41, app.TaskInProgress))
 	g.ev(&app.TasksEvent{Tasks: long})
-	g.liveHas("[ ] open the signup page", "[ ] report the number", "[>] tick 41", "and 42 tasks done · Ctrl+T shows more").liveLacks("[x]")
+	g.liveHas("[ ] open the signup page", "[ ] report the number", "[>] tick 41", "and 42 tasks done · Ctrl+T shows all").liveLacks("[x]")
 	g.keys(`"go" <Enter>`).start().ev(said("Working on it. "))
 	g.keys(`"next thing" <Enter>`).liveHas("queued: next thing")
 	// Walked as a tree on fewer rows than it has lines, it shows the lines
@@ -1564,12 +1571,13 @@ func TestTaskListUnfolds(t *testing.T) {
 	g.liveHas("queued: next thing")
 	g.resize(120, 24)
 	g.keys(`<Ctrl+T>`).wait(5 * time.Second).keys(`<Ctrl+T>`)
-	g.liveHas("and 42 tasks done · Ctrl+T shows more", "queued: next thing").liveLacks("tick 40:")
+	g.liveHas("and 42 tasks done · Ctrl+T shows all", "queued: next thing").liveLacks("tick 40:")
 
 	// Over a question, which has the keys, Ctrl+T unfolds it instead: what
 	// is not done, then the done steps, then the newest turns, nearest the
 	// one in hand, and a row that counts the rest.
 	g.ev(&agent.QuestionEvent{Question: permission("q1")})
+	g.liveHas("Allow Bash?", "and 42 tasks done · Ctrl+T shows more")
 	g.keys(`<Ctrl+T>`).liveHas("Allow Bash?", "[ ] open the signup page", "[ ] report the number", "[x] retry with the work address",
 		"[x] fetch the code", "[>] tick 41", "[x] tick 40:").liveLacks("shows more", "shows all", treeKeys)
 	oldest := 40

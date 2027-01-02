@@ -2656,7 +2656,9 @@ kept by name for each walk, the way to the line in hand opened by each, and
 the list folded to its rows drawn as it came; the way back never put among
 folded lines; the person's key for the list going on working in the tree;
 the cost measured; the tests; and the mending of what two independent
-reviews by other Claudes found, before it was built and after.
+reviews by other Claudes found, before it was built and after, and of
+what two fresh reviews of items 525 to 528 found, the code they found
+written twice made one.
 
 ## Standing rules of his that shaped the build
 

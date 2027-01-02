@@ -228,7 +228,7 @@ func TestContextTooLongAsksForRoom(t *testing.T) {
 	}
 	prompt := r.log.of(EntryPrompt)[0]
 	for _, ask := range log.asked {
-		if ask.Moment != RoomMidTurn || ask.Protect != prompt.ID || ask.Need <= 0 || ask.Estimate == nil {
+		if ask.Protect != prompt.ID || ask.Need <= 0 || ask.Estimate == nil {
 			t.Errorf("the log was asked %+v", ask)
 		}
 	}
@@ -660,7 +660,12 @@ func TestLastResort(t *testing.T) {
 	}
 	var said []string
 	for _, ask := range log.asked {
-		said = append(said, fmt.Sprintf("%s %v", ask.Moment, ask.LastResort))
+		// (Before a prompt goes out, no prompt of the turn is protected.)
+		where := "mid-turn"
+		if ask.Protect == "" {
+			where = "before-prompt"
+		}
+		said = append(said, fmt.Sprintf("%s %v", where, ask.LastResort))
 	}
 	if got := strings.Join(said, ", "); got != "before-prompt false, mid-turn false, mid-turn true, mid-turn false" && got != "before-prompt false, mid-turn false, mid-turn true" {
 		t.Errorf("room was asked for: %s", got)
@@ -1209,7 +1214,7 @@ func TestSwitchToASmallerWindow(t *testing.T) {
 	if small.refused != 0 || small.longest > 8000 {
 		t.Errorf("the small model was sent %d tokens and refused %d requests", small.longest, small.refused)
 	}
-	if len(log.asked) == 0 || log.asked[0].Moment != RoomBeforePrompt || log.asked[0].Protect != "" {
+	if len(log.asked) == 0 || log.asked[0].Protect != "" {
 		t.Fatalf("room was asked for as %+v", log.asked)
 	}
 	// Before a typed prompt too the model is told by a note: the prompt's

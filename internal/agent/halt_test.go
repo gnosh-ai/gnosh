@@ -155,7 +155,7 @@ func TestPromptLinesAreCountedBeforeThePromptGoesOut(t *testing.T) {
 	if res := r.run("fix the nil deref"); res.Reason != EndCompleted || res.Text != "fixed" {
 		t.Fatalf("second turn: %+v", res)
 	}
-	if len(log.asked) == 0 || log.asked[0].Moment != RoomBeforePrompt || log.asked[0].Need < 800 {
+	if len(log.asked) == 0 || log.asked[0].Protect != "" || log.asked[0].Need < 800 {
 		t.Errorf("room was asked for as %+v, want it before the prompt went out, with its lines counted", log.asked)
 	}
 	r.checkLog()

@@ -647,12 +647,14 @@ func (a *Agent) Size() int {
 // until the prompt being answered and the newest reply with its results are
 // all there is; and when those do not fit either, fit ends with a *fitError.
 //
-// extra is the estimate of what is about to be added to the conversation
-// and is not in the log yet: the prompt, when fit runs before a prompt
-// goes out. The request returned then lacks it and must not be sent. One
+// midTurn says fit runs between two rounds of a running turn: only there
+// does the last resort follow the slide, and the turn's prompt stay
+// (RoomRequest.Protect). Before a prompt goes out, extra is the estimate of
+// what is about to be added to the conversation and is not in the log yet:
+// the prompt. The request returned then lacks it and must not be sent. One
 // that is still above the hard limit is no error yet: the fit that comes
 // after it has the prompt in the log, and can let go of all before it.
-func (a *Agent) fit(ctx context.Context, t *turn, moment RoomMoment, extra int) (fitted, error) {
+func (a *Agent) fit(ctx context.Context, t *turn, midTurn bool, extra int) (fitted, error) {
 	var (
 		anew   int           // what a server reads again since the thinking left at this point
 		slid   bool          // room was made at this point
@@ -760,7 +762,7 @@ func (a *Agent) fit(ctx context.Context, t *turn, moment RoomMoment, extra int) 
 				need = predicted - lim.hard
 			}
 			a.setPhase(PhaseRoom, "making room in the model's context")
-			freed := a.slide(ctx, t, moment, need, last, thought > 0, &told)
+			freed := a.slide(ctx, t, midTurn, need, last, thought > 0, &told)
 			if ctx.Err() != nil {
 				return fitted{}, errStopped
 			}
@@ -772,7 +774,7 @@ func (a *Agent) fit(ctx context.Context, t *turn, moment RoomMoment, extra int) 
 
 		// Nothing more can go by the slide's own rules.
 		switch {
-		case predicted <= lim.hard || moment != RoomMidTurn:
+		case predicted <= lim.hard || !midTurn:
 			return fr, nil
 		case !last:
 			last, before = true, math.MaxInt
@@ -808,17 +810,17 @@ func (a *Agent) noteContext(su setup, lim limits, used int) {
 // request cannot be sent as it is (RoomRequest.LastResort), and thinking that
 // it holds the model's own. told is what the model was last told of a slide
 // before this request, and is not told twice.
-func (a *Agent) slide(ctx context.Context, t *turn, moment RoomMoment, need int, last, thinking bool, told *string) int {
+func (a *Agent) slide(ctx context.Context, t *turn, midTurn bool, need int, last, thinking bool, told *string) int {
 	r, ok := a.opts.Log.(Roomer)
 	if !ok {
 		return 0
 	}
 	m := a.setup().model
 	req := RoomRequest{
-		Need: need, Moment: moment, LastResort: last, Estimate: a.est,
+		Need: need, LastResort: last, Estimate: a.est,
 		EstimateMessage: func(msg core.Message) int { return a.estMessages([]core.Message{msg}, thinking) },
 	}
-	if t != nil && moment == RoomMidTurn {
+	if t != nil && midTurn {
 		// The prompt the person sent, and all after it: after a nudge or
 		// a driver's objection the newest prompt is gnosh's own, and a
 		// slide that kept only that one took the person's words with the

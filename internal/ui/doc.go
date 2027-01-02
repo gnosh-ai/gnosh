@@ -210,19 +210,21 @@
 // list that fits leaves out the done tasks that read as
 // another of its tasks does, their numbers aside (the turns of a loop:
 // "tick 231: ...", "tick 232: ..."). A last row counts what is left out,
-// and names the key that unfolds the list when that lists more: "and 17
-// tasks done · Ctrl+T shows all", or "shows more" when even that leaves
-// some out. Unfolded, the list takes all the rows the queue leaves, never
-// fewer than its own: every task, the turns of a loop too. Ctrl+T unfolds
-// it walked as a tree (tasktree.go, spec/DECISIONS.md item 528): the lines
-// in sight around a cursor, pointed at as a menu's is, which starts on the
-// one in hand, each line with lines under it marked "▸" closed or "▾"
-// open, one whose todos mem left out for room saying "more under it:
-// /mem show name", and a row that names the keys. ↑ ↓ move the cursor,
-// Home and End go to the first line and the last, Space or Enter opens or
-// closes the line's branch, → opens it or steps into it, ← closes it or
-// steps out to the line it is under, and Esc leaves; any other key leaves
-// and does what it does, and a question takes the keys. The todos under a
+// and names the key that shows it: "and 17 tasks done · Ctrl+T shows all"
+// (over a question, which has the keys, Ctrl+T unfolds the list, and the
+// row says "shows more" when even that leaves some out, or nothing when it
+// lists no more). Unfolded, the list takes all the rows the queue leaves,
+// never fewer than its own: every task, the turns of a loop too. Ctrl+T
+// unfolds it walked as a tree (tasktree.go, spec/DECISIONS.md item 528):
+// the lines in sight around a cursor, pointed at as a menu's is, which
+// starts on the one in hand, each line with lines under it marked "▸"
+// closed or "▾" open, one whose todos mem left out for room saying "more
+// under it: /mem show name", and a row that names the keys. ↑ ↓ move the
+// cursor, Home and End go to the first line and the last, Space or Enter
+// opens or closes the line's branch, → opens it or steps into it, ← closes
+// it or steps out to the line it is under, and Esc leaves; any other key
+// leaves and does what it does, and a question takes the keys. With no row
+// for the list, Ctrl+T puts it out of sight instead. The todos under a
 // todo off the way down come folded (app.Task.Folded): out of sight until
 // the line above is opened, and never counted. What the person opens or
 // closes stays so, by name, for every walk of the session's list, but for

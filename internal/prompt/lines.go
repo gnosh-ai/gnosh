@@ -361,7 +361,7 @@ func (s *Set) frameLine(stack []Frame, slides []Slide, ask string, back int) str
 		"slides":  s.slides(slides),
 		"ask":     oneLine(ask, maxName),
 	}
-	if back > 0 && back < len(stack) {
+	if back > 0 {
 		vals["taken"] = oneLine(stack[back].ID, maxName)
 		vals["from"] = oneLine(stack[back-1].ID, maxName)
 	}
@@ -411,9 +411,9 @@ func (s *Set) slides(list []Slide) string {
 	return strings.Join(out, " ")
 }
 
-// SlideLine returns the slide's line as a note of its own, for when no
-// frame line is about to carry it: before a prompt of gnosh's own, or
-// between two rounds of a turn. With no slides there is no line.
+// SlideLine returns the slide's line as a note of its own, which is how the
+// model learns of a slide at every moment: a prompt's frame line is made
+// before the room is (agent.Room). With no slides there is no line.
 func (s *Set) SlideLine(slides []Slide) string {
 	return Wrap(s.slides(slides))
 }

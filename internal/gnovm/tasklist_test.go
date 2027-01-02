@@ -329,6 +329,18 @@ func TestTasksGivesTheTodosUnderEachTodo(t *testing.T) {
 	require.True(t, a.Steps[18].More)
 	require.Empty(t, a.Steps[19].Steps)
 	require.True(t, a.Steps[19].More)
+
+	// Standing deeper than the tree reaches: each level of the way down
+	// says which of its todos have todos under them that the tree left out,
+	// those it never reached too.
+	require.NoError(t, s.r.applyNow([]memOp{{Kind: "add", Name: "wide/a/25/0/x", New: "under a todo the tree never reached", By: "user"}}, s.now.Unix()))
+	s.said("s3", `mem.Frame("wide/a/25/3").Push()`)
+	path := s.tasks(t, "s3").Path
+	require.Equal(t, []string{"wide/a", "wide/a/25", "wide/a/25/3"}, []string{path[0].Name, path[1].Name, path[2].Name})
+	require.False(t, path[0].Steps[17].More)
+	require.True(t, path[0].Steps[18].More)
+	require.True(t, path[1].Steps[0].More, "a todo the tree never reached, with one under it")
+	require.False(t, path[1].Steps[1].More, "a todo with none under it")
 }
 
 // An outline is cut once it is long enough. It starts with the todos the

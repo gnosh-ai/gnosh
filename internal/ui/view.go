@@ -174,6 +174,7 @@ func (s *session) compose() (lines []string, row, col, joined int) {
 		tasks, s.unfold = s.taskLines(w, fold, open)
 		room -= len(tasks)
 	}
+	s.listRows = len(tasks)
 	if s.treeFocus && len(tasks) == 0 {
 		// (The list walked has no row here: its keys go back to the box
 		// rather than to lines nobody sees.)
@@ -502,15 +503,17 @@ func (s *session) setTasks(tasks []app.Task) {
 }
 
 // taskLines draws the session's task list above the prompt box: a box for
-// each task, ticked when it is done and pointed at when it is in hand,
-// which reads the way it does while it is being done. A task under another
-// stands two columns to the right of it (app.Task.Depth), so the tasks the
-// session is in read down the list as a stack: each one under the one it
-// was entered from, and the innermost the one being worked. The tasks on
-// its fold rows are listedTasks's, or on its open rows when Ctrl+T has
-// unfolded it. One row counts what is not listed. Folded, that row names
-// the key that unfolds the list when the open rows list more, and says
-// whether they list all of it; unfold says they do.
+// each task, ticked when it is done, crossed when it is dropped, and
+// pointed at when it is in hand, which reads the way it does while it is
+// being done. A task under another stands two columns to the right of it
+// (app.Task.Depth), so the tasks the session is in read down the list as a
+// stack: each one under the one it was entered from, and the innermost the
+// one being worked. The tasks on its fold rows are listedTasks's, or on
+// its open rows when Ctrl+T has unfolded it over a question; walked as a
+// tree, its rows are treeLines's. One row counts what is not listed.
+// Folded, that row names the key that shows the rest: all of it, walked;
+// over a question, what unfolding onto the open rows lists, when that is
+// more. unfold says it is.
 func (s *session) taskLines(width, fold, open int) (rows []string, unfold bool) {
 	n := len(s.tasks)
 	if s.hideTasks || fold < 1 || n == 0 {
@@ -527,16 +530,14 @@ func (s *session) taskLines(width, fold, open int) (rows []string, unfold bool) 
 	th := &s.th
 	rows = make([]string, 0, most)
 	for _, i := range listed {
-		t, row := s.tasks[i], ""
-		switch t.Status {
-		case app.TaskCompleted:
-			row = th.Quiet.Render(th.TaskDone + " " + oneLine(t.Content))
-		case app.TaskDropped:
-			row = th.Quiet.Render(th.TaskDropped + " " + oneLine(t.Content))
-		case app.TaskInProgress:
-			row = th.Busy.Render(th.TaskNow) + " " + oneLine(firstNonEmpty(t.ActiveForm, t.Content))
-		default:
-			row = th.Quiet.Render(th.TaskTodo) + " " + oneLine(t.Content)
+		t := s.tasks[i]
+		mark, words := th.taskMark(t)
+		row := th.Quiet.Render(mark) + " " + oneLine(words)
+		switch {
+		case t.Closed():
+			row = th.Quiet.Render(mark + " " + oneLine(words))
+		case t.Status == app.TaskInProgress:
+			row = th.Busy.Render(mark) + " " + oneLine(words)
 		}
 		rows = append(rows, fit(s.m, "  "+strings.Repeat("  ", min(max(t.Depth, 0), maxTaskDepth))+row, width))
 	}
@@ -573,11 +574,18 @@ func (s *session) taskLines(width, fold, open int) (rows []string, unfold bool) 
 		if !s.allTasks {
 			opened := len(s.listedTasks(open, true))
 			unfold = opened > len(listed)
-			if k := s.keyHint("app:toggleTodos", "Ctrl+T"); unfold && k != "" {
-				what := "more"
-				if opened == n {
-					what = "all"
-				}
+			// Walked as a tree, the list has every line in reach; over a
+			// question, which has the keys, it unfolds onto the rows it has.
+			// (No frame is drawn while a view is open.)
+			what := "all"
+			switch {
+			case s.q == nil:
+			case !unfold:
+				what = ""
+			case opened < n:
+				what = "more"
+			}
+			if k := s.keyHint("app:toggleTodos", "Ctrl+T"); what != "" && k != "" {
 				words += th.Sep + k + " shows " + what
 			}
 		}
@@ -586,22 +594,37 @@ func (s *session) taskLines(width, fold, open int) (rows []string, unfold bool) 
 	return rows, unfold
 }
 
+// taskMark is how a line of the task list reads: its box, and its words,
+// those it has while it is being done when it is.
+func (th *Theme) taskMark(t app.Task) (mark, words string) {
+	switch t.Status {
+	case app.TaskCompleted:
+		return th.TaskDone, t.Content
+	case app.TaskDropped:
+		return th.TaskDropped, t.Content
+	case app.TaskInProgress:
+		return th.TaskNow, firstNonEmpty(t.ActiveForm, t.Content)
+	}
+	return th.TaskTodo, t.Content
+}
+
 // listedTasks is the places of the tasks a list of most rows lists, in
 // order; all says it is unfolded (Ctrl+T).
 //
-// What is done gives its rows up first. A list that fits its rows is
-// listed whole, but for the done tasks that read as another task of it
-// does (doneAgain): the turns of something done over and over, which the
-// list unfolded lists too. A list longer than its rows lists only what is
-// not done, and from the task in hand on when that is longer than the
-// rows too, with the tasks the one in hand stands under kept above it:
-// without them it would stand under nothing. The way back is kept too
-// (wayTasks): the task the session goes back to next, and the first task
-// of its tree, which says whose tree it is, have their rows before the
-// ones the task in hand stands under, and the tasks between those two
-// come after them (spec/DECISIONS.md item 525: drawn after the task in
-// hand, a long task in hand folded the tree it will go back to away).
-// Unfolded, it gives the rows that what is not done leaves to the done
+// What is closed, done or dropped, gives its rows up first. A list that
+// fits its rows is listed whole, but for the done tasks that read as
+// another task of it does (doneAgain): the turns of something done over and
+// over, which the list unfolded lists too. A list longer than its rows
+// lists only what is not closed, and from the task in hand on when that is
+// longer than the rows too, with the tasks the one in hand stands under
+// kept above it: without them it would stand under nothing. The way back
+// is kept too (wayTasks): the task the session goes back to next, and the
+// first task of its tree, which says whose tree it is, have their rows
+// before the ones the task in hand stands under, and the tasks between
+// those two come after them (spec/DECISIONS.md item 525: drawn after the
+// task in hand, a long task in hand folded the tree it will go back to
+// away).
+// Unfolded, it gives the rows that what is not closed leaves to the closed
 // tasks nearest the one in hand, the turns of a loop last. One row is kept
 // to count what is not listed.
 func (s *session) listedTasks(most int, all bool) []int {
@@ -617,7 +640,7 @@ func (s *session) listedTasks(most int, all bool) []int {
 		return listed
 	}
 	for i, t := range s.tasks {
-		if !closed(t) {
+		if !t.Closed() {
 			listed = append(listed, i)
 		}
 	}
@@ -629,7 +652,7 @@ func (s *session) listedTasks(most int, all bool) []int {
 		// after the way back's first two (room is what the one in hand
 		// leaves).
 		above := s.tasksAbove(hand)
-		above = slices.DeleteFunc(above, func(i int) bool { return closed(s.tasks[i]) })
+		above = slices.DeleteFunc(above, func(i int) bool { return s.tasks[i].Closed() })
 		way := s.wayTasks(hand, above)
 		room := max(keep-1, 0)
 		w := min(len(way), 2, room)
@@ -650,7 +673,7 @@ func (s *session) listedTasks(most int, all bool) []int {
 		// was just done. The turns of a loop come after every other.
 		done := make([]int, 0, n-len(listed))
 		for i, t := range s.tasks {
-			if closed(t) {
+			if t.Closed() {
 				done = append(done, i)
 			}
 		}
@@ -717,7 +740,7 @@ const maxTaskDepth = 8
 func (s *session) wayTasks(hand int, skip []int) []int {
 	back := slices.IndexFunc(s.tasks, func(t app.Task) bool { return t.Back })
 	keep := func(i int) bool {
-		return i != hand && !closed(s.tasks[i]) && !slices.Contains(skip, i)
+		return i != hand && !s.tasks[i].Closed() && !slices.Contains(skip, i)
 	}
 	if back < 0 || !keep(back) {
 		return nil
@@ -756,7 +779,7 @@ func (s *session) tasksAbove(i int) []int {
 
 // taskInHand is the place in the list of the task the session is in
 // (app.Task.InHand), or of the first being done when none is marked, or of
-// the first that is not done when none is, or of the last.
+// the first that is not closed when none is, or of the last.
 func (s *session) taskInHand() int {
 	for i, t := range s.tasks {
 		if t.InHand {
@@ -769,7 +792,7 @@ func (s *session) taskInHand() int {
 		}
 	}
 	for i, t := range s.tasks {
-		if !closed(t) {
+		if !t.Closed() {
 			return i
 		}
 	}
@@ -802,11 +825,6 @@ func (s *session) taskCount() (done, total int, doing string) {
 		}
 	}
 	return done, total, doing
-}
-
-// closed reports whether task t is closed: completed, or dropped.
-func closed(t app.Task) bool {
-	return t.Status == app.TaskCompleted || t.Status == app.TaskDropped
 }
 
 // hintLines is the short notice under the status line: one a key press
