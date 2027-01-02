@@ -150,6 +150,18 @@ func TestBriefReceipt(t *testing.T) {
 			"in `x`\nthoughts on it: `spec`: the flag is --loud",
 		},
 		{
+			// The plan given the model where it lacks it is the model's
+			// (spec/DECISIONS.md item 526): the person has the task list.
+			"a todo entered with its plan", `mem.Frame("flaky/cause").Push()`,
+			"in `cause` \"cause\": do it now, with your tools; once what they return shows it done, pop it.\nits plan so far:\n  `flaky` \"flaky\"\n    [x] `repro` \"repro\" → fails 1 in 20 (done by session s1)\n    `cause` \"cause\"  ← you are here\nsession p3 also works on this plan now: keep to this todo's files.",
+			"in `cause` \"cause\"\nsession p3 also works on this plan now: keep to this todo's files.",
+		},
+		{
+			"a pop back with the plan", `mem.Pop("read all four")`,
+			"done `read-files`\nEverything since you entered `read-files` was removed from your context: this result stays; the user still sees all of it.\nyour plan so far:\n  `review-files` \"review the files\"  ← you are here\n    [x] `check-names` \"check the names\" → the names are fine",
+			"done `read-files`",
+		},
+		{
 			"a refusal", `mem.Pop("done")`,
 			"ERROR — nothing from this call was kept: `new-page` has 3 open todos, `read-app`, `add-page` and `test-page`: do or drop them first\nfailed · mem · ran 13ms\n",
 			"nothing kept: `new-page` has 3 open todos, `read-app`, `add-page` and `test-page`: do or drop them first",

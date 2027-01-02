@@ -30,8 +30,11 @@ const (
 // The keys of the meta entries the join writes into a session's log.
 const (
 	// metaSaid marks something the model was told once, so that a session
-	// that is opened again does not tell it twice: "reminder", or
-	// "large-step:" and the push entry of the frame it was said of.
+	// that is opened again does not tell it twice: "reminder";
+	// "large-step:" and the push entry of the frame it was said of; or,
+	// beside a row that gave a frame's plan back (plansofar.go), "level:"
+	// and the frame's push entry, or "level:goal:" and the name of the
+	// session's /goal.
 	metaSaid = "mem.said"
 	// metaGoal holds the session's /goal binding as JSON, or nothing once
 	// it is cleared. The newest one written under the session's own id is
@@ -423,13 +426,16 @@ func remindLines(list []gnovmtools.TaskLine, stack []transcript.Frame) []gnovmto
 // afterSummary is the join's AfterSummary: a summary stands in place of
 // the conversation. mem is told, so that what it showed the session
 // before may be recalled to it again, and the digest is given back with
-// what the session is handed after the summary.
+// what the session is handed after the summary, and after it the plan of
+// the todo in hand (givePlan, spec/DECISIONS.md item 526).
 func (j *join) afterSummary(ctx context.Context, _ agent.SummaryInfo) ([]agent.Part, error) {
 	j.vms.MemSummarized(j.id)
+	var parts []agent.Part
 	if block := j.withChats(ctx, j.vms.MemBlock(j.project, j.id, j.wide())); block != "" {
-		return []agent.Part{{Source: srcDigest, Text: block}}, nil
+		parts = append(parts, agent.Part{Source: srcDigest, Text: block})
 	}
-	return nil, nil
+	plan, keys := j.owedPlan(ctx, j.ts.Stack(), nil)
+	return append(parts, j.givePlan(plan, keys)...), nil
 }
 
 // usesMem reports whether a reply of the model calls mem.
@@ -490,11 +496,15 @@ func (j *join) count(e agent.Entry) {
 
 // marks returns the meta entry that goes beside a hidden part of the
 // join's own, so that a session opened again knows what was said: the
-// reminder, which starts the count of replies over, and the large-step
-// line, which is said once for a todo.
+// reminder, which starts the count of replies over; the large-step line,
+// which is said once for a todo; and the plan given back, one for each
+// frame whose level it gave (planMarks).
 func (j *join) marks(e agent.Entry) []transcript.Entry {
 	if e.Kind != agent.EntryNote {
 		return nil
+	}
+	if m := j.planMarks(e); m != nil {
+		return m
 	}
 	switch e.Source {
 	case srcReminder:

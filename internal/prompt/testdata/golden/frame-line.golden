@@ -34,6 +34,12 @@
 === a slide of the root ===
 <gnosh>An earlier part of this conversation left your context to make room; what you kept in mem is still there (mem.Show()). Your reads there are forgotten: read a file again before you edit it.</gnosh>
 
+=== a slide with the plan after it ===
+<gnosh>The start of `fix-flaky/find-cause` left your context to make room. Your reads there are forgotten: read a file again before you edit it.</gnosh>
+
+=== a slide of the root with the plan after it ===
+<gnosh>An earlier part of this conversation left your context to make room. Your reads there are forgotten: read a file again before you edit it.</gnosh>
+
 === a slide of the root, where files were edited ===
 <gnosh>An earlier part of this conversation left your context to make room (there you edited internal/net/listen.go, which is done); what you kept in mem is still there (mem.Show()). Your reads there are forgotten: read a file again before you edit it.</gnosh>
 

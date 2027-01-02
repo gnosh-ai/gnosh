@@ -35,9 +35,10 @@ var memAPI = readMemAPI()
 
 // memNotCalls are exported for gnosh, not for the model: Bind is /goal's,
 // Label gnosh's own (it labels what the user asked), Apply the journal's,
-// Check the tests', Has gnosh mem's, NextHint the receipt's, Now the stack's
-// after a move, Named /mem top's, and String prints.
-var memNotCalls = map[string]bool{"Bind": true, "Label": true, "Apply": true, "Check": true, "Has": true, "NextHint": true, "Now": true, "Named": true, "String": true, "Name": true, "Kind": true, "Says": true, "NextTodo": true}
+// Check the tests', Has gnosh mem's, NextHint the receipt's, PlanSoFar what
+// gnosh gives back after a cut, Now the stack's after a move, Named /mem
+// top's, and String prints.
+var memNotCalls = map[string]bool{"Bind": true, "Label": true, "Apply": true, "Check": true, "Has": true, "NextHint": true, "PlanSoFar": true, "Now": true, "Named": true, "String": true, "Name": true, "Kind": true, "Says": true, "NextTodo": true}
 
 func readMemAPI() memCalls {
 	var api memCalls

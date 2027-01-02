@@ -128,7 +128,8 @@ type memRequest struct {
 	// Run is set for the agent's own gnovm_run call (Host.runMem), which
 	// carries the session's stack in Frames: only such a call keeps the
 	// session's peers record (afterCall). gnosh's own reads for a session,
-	// the goal's at a turn's end, leave the record alone.
+	// the goal's at a turn's end and those RunRequest.Read marks, leave the
+	// record alone.
 	Run bool
 }
 
@@ -1211,7 +1212,7 @@ func memRules(ops []memOp) []MemRule {
 // runMem runs a gnovm_run call against the project's mem.
 func (h *Host) runMem(ctx context.Context, req RunRequest) (*RunResult, error) {
 	start := time.Now()
-	res, err := h.mem(req.Project).call(ctx, memRequest{Code: req.Code, Session: req.Session, Req: req.Req, Goal: req.Goal, Frames: req.Frames, Fresh: req.Fresh, Names: req.Names, Pipe: req.WaitPipe, SubAgent: req.SubAgent, CheckCloses: req.CheckCloses, Checked: req.Checked, Fence: req.Fence, Wide: req.Wide, Run: true})
+	res, err := h.mem(req.Project).call(ctx, memRequest{Code: req.Code, Session: req.Session, Req: req.Req, Goal: req.Goal, Frames: req.Frames, Fresh: req.Fresh, Names: req.Names, Pipe: req.WaitPipe, SubAgent: req.SubAgent, CheckCloses: req.CheckCloses, Checked: req.Checked, Fence: req.Fence, Wide: req.Wide, Run: !req.Read})
 	out := &RunResult{VM: MemVM, Output: res.Output, Journaled: res.Seq > 0, Seq: res.Seq, Notes: res.Notes, Wall: time.Since(start), MemGoals: res.Goals, MemList: res.List, Erased: res.Erased, Frames: res.Frames, Waits: res.Waits, Closes: res.Closes, FenceDone: res.FenceDone, Probes: res.Probes, Elsewhere: res.Elsewhere, Finds: res.Finds}
 	if res.Seq > 0 {
 		out.Rules = memRules(res.Ops)

@@ -193,6 +193,8 @@ func goldenFiles() []goldenFile {
 					{"a slide told of by itself", s.SlideLine([]Slide{{Frame: "fix-flaky", Before: true}})},
 					{"at the root", s.FrameLineFor(nil, nil, "") + s.SlideLine(nil)},
 					{"a slide of the root", s.SlideLine([]Slide{{Root: true}})},
+					{"a slide with the plan after it", s.SlideLine([]Slide{{Frame: "fix-flaky/find-cause", Given: true}})},
+					{"a slide of the root with the plan after it", s.SlideLine([]Slide{{Root: true, Given: true}})},
 					{"a slide of the root, where files were edited", s.SlideLine([]Slide{{Root: true, Files: []string{"internal/net/listen.go"}}})},
 				}
 			},
@@ -417,6 +419,19 @@ func goldenFiles() []goldenFile {
 						Changes: []string{"Fact `port`", "Done `x/y`", "Rule `gofumpt`", "Later", "Wait `x`", "Ask `x`"},
 					})},
 					{"nothing came between", s.PopReceipt(PopReceipt{Frame: "fix-flaky/rerun", Nothing: true, Thoughts: 3, Reads: true})},
+				}
+			},
+		},
+		{
+			file:  "plan-so-far",
+			texts: []string{textPlanSoFar},
+			cases: func(s *Set) []goldenCase {
+				return []goldenCase{
+					{"the plan given back", s.PlanSoFar("  `fix-flaky` \"fix the flaky test\"; its thoughts: `race`: it flakes only under -race\n" +
+						"    [x] `repro` \"reproduce it\" → fails 1 in 20 with -race (thought `seed-42`: seed 42 fails every time)\n" +
+						"    `find-cause` \"find why TestFlaky fails\"  ← you are here\n" +
+						"      [x] `check-timers` \"check the timers\" → the timers are fine (done by session b)\n" +
+						"      2 todos not begun")},
 				}
 			},
 		},

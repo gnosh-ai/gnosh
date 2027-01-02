@@ -277,6 +277,10 @@ type Slide struct {
 	// Files are the files the rounds that went had edited, as the model
 	// is told of them, so that it does not go back to work it has done.
 	Files []string
+	// Given is set when the plan of the todo in hand follows the line
+	// (spec/DECISIONS.md item 526): it then points at no mem.Show, which a
+	// model read as the thing to do next though the plan was before it.
+	Given bool
 }
 
 // FrameLineFor returns the line that follows the mem line while the session
@@ -393,10 +397,14 @@ func (s *Set) slides(list []Slide) string {
 		switch {
 		case id == "":
 			vals.flag("root", true)
+			vals.flag("kept", !sl.Given)
 		case sl.Before:
-			vals["show"], vals["before"] = id, id
+			vals["before"] = id
 		default:
-			vals["show"], vals["frame"] = id, id
+			vals["frame"] = id
+		}
+		if id != "" && !sl.Given {
+			vals["show"] = id
 		}
 		out = append(out, s.bare(textSlide, vals))
 	}

@@ -211,8 +211,8 @@ func (m *Mem) workers(id, session string) string {
 }
 
 // doneByOthers is what the todos under id that another session did came to,
-// one line each, the first maxDoneBy of them, for the session that enters
-// id or is to pop it; "" for none.
+// one line each, the first maxDoneBy of them, for the session that is to
+// pop id (a push gives them in its plan, planSoFar); "" for none.
 func (m *Mem) doneByOthers(id, session string) string {
 	var lines []string
 	more := 0

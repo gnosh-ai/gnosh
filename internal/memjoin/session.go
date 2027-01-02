@@ -71,6 +71,7 @@ type join struct {
 	probes probeState
 	aside  asideState
 	lead   askLead
+	plan   planState
 }
 
 // session is Feature.Session: it is called once for every session, when

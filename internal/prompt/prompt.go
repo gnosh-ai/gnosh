@@ -112,6 +112,7 @@ const (
 	textSummaryPartIntro = "summary-part-intro"
 	textSummaryFromNote  = "summary-from-note"
 	textPopReceipt       = "pop-receipt"
+	textPlanSoFar        = "plan-so-far"
 	textPlanGnovm        = "plan-gnovm"
 	textHoldGnovm        = "hold-gnovm"
 	textMissingResult    = "missing-result"
@@ -211,8 +212,8 @@ func specs() []spec {
 			when: "Inside the mem line, after its words, while messages the person typed earlier are still open in mem: those messages, oldest first."},
 		{name: textFrameLine, kind: KindLine, need: []string{"id"}, may: []string{"purpose", "stack", "slides", "taken", "from", "ask"},
 			when: "After the mem line, while the session stands in a todo, with the todos under it by their titles; with a todo on the stack taken up inside another, how to go back to that other one; and last the todo gnosh filed the person's message as: other work they ask for is done now in it. Its first sentence and the todos under it also end the mem reminder."},
-		{name: textSlide, kind: KindLine, may: []string{"show", "frame", "before", "root", "files"},
-			when: "After the oldest rounds were taken out of the view to make room: inside the next frame line, or as a note of its own before the next reply (always so for the root's, which no frame line names)."},
+		{name: textSlide, kind: KindLine, may: []string{"show", "frame", "before", "root", "kept", "files"},
+			when: "After the oldest rounds were taken out of the view to make room: as a note of its own before the next reply, and inside the frame lines after it while its frame is on the stack. Where the plan of the todo in hand follows the note (spec/DECISIONS.md item 526), the note points at no mem.Show."},
 		{name: textLargeStep, kind: KindLine, need: []string{"id", "tokens"},
 			when: "Once per todo, before the next reply, when much has come in since the todo was entered."},
 		{name: textAsideLeft, kind: KindLine, need: []string{"asked"}, may: []string{"files", "changes", "did", "more", "cwd", "reads"},
@@ -344,6 +345,8 @@ func specs() []spec {
 		{name: textPopReceipt, kind: KindResult, need: []string{"id"},
 			may:  []string{"nothing", "spared", "one_thought", "thoughts", "files", "changes", "reads"},
 			when: "In the result of the call that pops a todo, after mem's own lines: what the pop removed from the context, and what that changed."},
+		{name: textPlanSoFar, kind: KindResult, need: []string{"plan"},
+			when: "Where the model lacks the plan of the todo it is in (spec/DECISIONS.md item 526): after the pop receipt of a call that lands it back in a frame whose work a slide or a summary took out of the view; wrapped as a note of its own after a slide's line, and after a summary's digest. The plan is mem's lines, as mem.PlanSoFar gives them."},
 		{name: textPlanGnovm, kind: KindResult, need: []string{"tool"},
 			when: "As the answer to a gnovm tool that runs or changes something, called while the session is in plan mode."},
 		{name: textHoldGnovm, kind: KindResult, need: []string{"tool"},

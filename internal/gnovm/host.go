@@ -733,6 +733,11 @@ type RunRequest struct {
 	// with a hosted model, unless the person lets one be shown that: their other
 	// projects are not this one, which they chose the model for.
 	Wide bool `json:",omitempty"`
+	// Read marks gnosh's own read of mem for the session, which leaves the
+	// session's peers record alone, as the agent's own calls do not
+	// (memRequest.Run): the plan it gives back after a cut
+	// (spec/DECISIONS.md item 526).
+	Read bool `json:",omitempty"`
 }
 
 // Fence is RunRequest.Fence: the todos a woken turn may work in, each with

@@ -257,11 +257,13 @@ lock): nobody counts as working, every hold stands, and Next never waits.
 
 By mem's receipts [K]:
 
-- **Entering a todo whose todos other sessions did**: what each came to, one
+- **Entering a todo whose todos other sessions did**: what each came to, in
+  the plan the push gives (DECISIONS 526; `mem.md` §6.2): "[x] `y` "…" →
+  result (done by session ab12cd34)", with the todos above it when they
+  were not on the session's stack. Before "pop it with its result", one
   shortened line each, five at most: "its todo `y` was done by session
-  ab12cd34 → result", then "and N more done by others: mem.Show("x")". The
-  same before "pop it with its result". So "the session that pops it, and
-  the judge that checks it, see the work".
+  ab12cd34 → result", then "and N more done by others: mem.Show("x")". So
+  "the session that pops it, and the judge that checks it, see the work".
 - **Entering a todo while others work the plan**: "<sessions> also work on
   this plan now: keep to this todo's files, and take the next todo with
   mem.Next()." (Not said to a sub-agent.)

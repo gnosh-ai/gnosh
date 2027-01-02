@@ -86,11 +86,12 @@ func TestNoticeFromTheLogCallbacksDoesNotHang(t *testing.T) {
 					// The agent's own Notice is as safe.
 					s.Agent().Notice(agent.LevelInfo, "talkative", fmt.Sprintf("and once more for result %d", n))
 				},
-				Slid: func(ctx context.Context, cuts []transcript.Cut) {
+				Slid: func(ctx context.Context, cuts []transcript.Cut) func(context.Context) []agent.Part {
 					mu.Lock()
 					slid++
 					mu.Unlock()
 					s.Notice(agent.LevelWarning, "talkative", fmt.Sprintf("a slide took %d pieces out of the view", len(cuts)))
+					return nil
 				},
 			}, nil
 		},

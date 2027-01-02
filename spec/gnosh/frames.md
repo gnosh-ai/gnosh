@@ -413,6 +413,10 @@ The pop's tool result is built in this order (`machines.md` §9.5):
    - **The reads sentence**, when any read was forgotten (§6).
    - When nothing came between the push and the pop: `nothing came between,
      so nothing was removed from your context.`
+   - After the last pop of the input, the plan of the todo the model is back
+     in, under "your plan so far:", when a slide, a last resort or a summary
+     took part of its work and what gave it back went with what this input
+     popped, or nothing did (§8.11).
 3. The status line, then notes.
 
 One line per pop when an input pops more than once.
@@ -703,10 +707,18 @@ For the rounds before the first frame: "Your rounds before `x` left your
 context to make room; …" (`x` the bottom frame). Several are joined with
 "and". Where it is said:
 
-- A slide **before a typed prompt**: in that prompt's frame line.
+- A slide **before a typed prompt**: as a hidden system-reminder row before
+  it, for the prompt's frame line was made before the slide (the loop
+  prepares a prompt before it makes room for it; until DECISIONS 526 that
+  slide was told nowhere in its turn).
 - A slide **before a hidden prompt** (which carries no frame line), or
   **after a step in the middle of a turn**: as a hidden system-reminder row
   before the model's next reply.
+- After the line, once the loop has let go of its log, the plan of the todo
+  in hand where the slide took the model's hold of it (§8.11), as a note of
+  its own that tells of the slide as the line does. The line then points at
+  no mem.Show: in a trial a model read the pointer as what to do next, with
+  the plan before it.
 - A slide after a turn's last step: by the next prompt's frame line.
 
 The line is repeated in frame lines only while the frame it names is still
@@ -836,6 +848,56 @@ that is over by, and the model is told of it as of a slide of the root.
 A prompt that does not fit with nothing before it ends its turn at once: "Put
 the long part in a file and ask about that, or switch to a model with a
 larger window (/model)." It is kept, and the prompt after it lets it go.
+
+### 8.11 The plan given back (DECISIONS 526)
+
+The model holds the plan of the todo it is in: from its top-level todo
+down, each todo's title and thoughts, and at each level the todos closed,
+with what came of them, or begun; those not begun are counted (`mem.md`
+§6.2). A frame entered from the frame below has it by the stack's own
+working: that push's answer and every pop's result since are in the
+context. gnosh gives it, once, only where the model lacks it, and never in
+every prompt:
+
+- **A push** of a todo whose parent was not on the stack gives the todos
+  above it (mem's answer, `mem.md` §6.2), as another session taking up a
+  todo inside a tree needs; any push gives what was closed or begun under
+  the todo before.
+- **A frame of the active tree** (the frames from the way back, §4.6, or
+  from the bottom, to the top, with the session's `/goal` under them while
+  that tree is the goal's) **needs its level** once part of its work is out
+  of the view: a slide took rows of its body (the `/goal`'s: a slide of the
+  root or of the rounds before the first frame), or a last resort or a
+  summary took its push round (the `/goal`'s: any summary). **It has it**
+  while the row that last gave it is in the view and stands after the
+  newest row that cut took. A frame that needs its level and lacks it gets
+  it at the moment at hand:
+  - after a slide's line, as a note that tells of the slide as the line
+    does, once the loop has let go of its log (a read of mem may wait,
+    which making room may not);
+  - after the pop receipt of a call that lands it there, when the pop took
+    what gave it back (a note in the popped frame's body) or nothing did;
+  - after a summary's digest, in the rows that continue the summary.
+- One run of levels is given at a time, from the lowest frame owed to the
+  highest, under "your plan so far:"; from the top of its tree when the
+  lowest is the active tree's bottom frame and its push round went, which
+  alone gave the todos above it that are on no stack.
+- The row that gives it is marked beside it in the session's file
+  (`mem.said` = `level:` and the frame's push entry, or `level:goal:` and
+  the goal's name), so a session opened again reads the same; a row that a
+  pop spares stays in the view, and gives nothing twice. Where the room cut
+  a level down to its own line, the frame counts as given all the same:
+  the cut line says where the rest is. A summary of part of the
+  conversation stands where what it covers ends.
+- The old tree is not the active one while other work runs on top of it: a
+  slide of it then gives nothing, and its levels come when the way back
+  lands there.
+- A plain slide (§8.9) changes no row it keeps: the note is appended at the
+  end, so the server's cache of the rest stands.
+
+Not done: a partial summary (the rewind menu's) gives its levels at the
+next cut, not at once; an unbound session's slid root rounds have no todo
+in hand, and give nothing.
 
 ---
 
@@ -998,7 +1060,8 @@ worker death and found kept (`machines.md` §9.5).
 - Rows at and before the last summary are neither counted nor cut by a later
   pop or slide (they were not in the context).
 - After a summary the session is given the mem digest again, and mem is told
-  of the summary first so that recall may repeat what it gave before.
+  of the summary first so that recall may repeat what it gave before. The
+  plan of the todo in hand follows the digest (§8.11).
 - The view begins anew at the summary: the server goes on from the end of the
   system prompt and the tools (§12.11).
 - One wording to settle: a summary tells the model where the "full
@@ -1091,7 +1154,9 @@ off your stack.") The harness applies that pop event like any other.
 
 ### 12.7 Peers
 
-Each session has its own stack and its own cut. What peers add: a session's
+Each session has its own stack and its own cut. A session that takes up a
+todo inside another's tree is given its plan at the push (§8.11). What peers
+add: a session's
 stack is also written to its peers record under mem's lock by each of its
 calls, so mem can tell who works on what (`peers.md` §6). A frame on a
 session's stack that another session has since taken (a soft hold that

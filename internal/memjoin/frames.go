@@ -25,6 +25,9 @@ import (
 type keptCall struct {
 	entries []transcript.Entry
 	pops    []popped
+	// marks are the told-once marks of the plan the call's answer gave
+	// back (spec/DECISIONS.md item 526), written after entries.
+	marks []transcript.Entry
 }
 
 // popped is one pop as the person is told of it.
@@ -87,13 +90,13 @@ func (j *join) frameEntries(callID string, frames []gnovm.MemFrame) ([]transcrip
 //
 // It is called with a context that stopping the turn does not cancel: what
 // mem kept stands, whatever happens to the turn.
-func (j *join) onMemFrames(_ context.Context, _ string, callID string, frames []gnovm.MemFrame) string {
+func (j *join) onMemFrames(ctx context.Context, _ string, callID string, frames []gnovm.MemFrame) string {
 	entries, thoughts := j.frameEntries(callID, frames)
 	if len(entries) == 0 {
 		return ""
 	}
 	j.endLead()
-	cuts, _ := j.ts.Preview(entries, transcript.ViewOptions{})
+	cuts, after := j.ts.Preview(entries, transcript.ViewOptions{})
 	k := &keptCall{entries: entries}
 	var lines []string
 	next := 0
@@ -106,6 +109,27 @@ func (j *join) onMemFrames(_ context.Context, _ string, callID string, frames []
 		lines = append(lines, j.popReceipt(cut, thoughts[i]))
 		if cut.Tokens > 0 {
 			k.pops = append(k.pops, popped{frame: cut.Frame, tokens: cut.Tokens})
+		}
+	}
+	// Popped back into a frame whose plan the model lacks (a slide or a
+	// summary took part of its work, and what gave it back went with what
+	// this call pops, or nothing did), the answer gives it, after the
+	// call's last frame (spec/DECISIONS.md item 526). A call stored late
+	// has had its answer stored already: it gives nothing and marks
+	// nothing.
+	j.mu.Lock()
+	stored := !j.inflight[callID]
+	j.mu.Unlock()
+	if next > 0 && !stored {
+		removed := map[string]bool{}
+		for _, c := range cuts {
+			for _, u := range c.Removed {
+				removed[u] = true
+			}
+		}
+		if plan, keys := j.owedPlan(ctx, after, removed); plan != "" {
+			lines = append(lines, j.texts.PlanSoFar(plan))
+			k.marks = levelMarks(keys)
 		}
 	}
 
@@ -311,7 +335,7 @@ func (j *join) onStored(e agent.Entry) []transcript.Entry {
 	k := j.kept[e.ToolUseID]
 	j.mu.Unlock()
 	if k != nil {
-		return slices.Clone(k.entries)
+		return append(slices.Clone(k.entries), k.marks...)
 	}
 	entries, _ := j.frameEntries(e.ToolUseID, gnovmtools.FramesOf(e.Result.Meta))
 	if len(entries) > 0 {
@@ -356,9 +380,10 @@ func (j *join) tellPopped(k *keptCall) {
 // slid is Contribution.Slid: the wiring's room-maker has slid the oldest
 // part of the conversation out of the model's view and recorded it. The
 // reads made in what slid out are forgotten, as a pop's are; the wiring
-// itself tells the model (in a reminder, or the next frame line does) and
-// the person.
-func (j *join) slid(_ context.Context, cuts []transcript.Cut) {
+// itself tells the model, in a reminder, and the person. Once the loop has
+// let go of its log, the plan the model lacks is given back after the
+// slide's line (planAfterSlide, spec/DECISIONS.md item 526).
+func (j *join) slid(ctx context.Context, cuts []transcript.Cut) func(context.Context) []agent.Part {
 	env := j.env()
 	var touched []string
 	for _, cut := range cuts {
@@ -371,6 +396,7 @@ func (j *join) slid(_ context.Context, cuts []transcript.Cut) {
 		}
 	}
 	fstools.Forget(env, touched...)
+	return j.planAfterSlide(ctx)
 }
 
 // tokenCount writes a number of tokens the way gnosh shows them: 850, 44K,

@@ -582,6 +582,7 @@ func (m *Mem) Has(name string) bool
 func (m *Mem) Bind(title string, replacing ...string) *Frame   // /goal; only as the user
 func (m *Mem) Apply()                        // rebuild and undo; only as the harness
 func (m *Mem) NextHint(id string) string     // the "next: …" line after a pop
+func (m *Mem) PlanSoFar(from, to string) string // the plan given back where the model lacks it (§6.2)
 ```
 
 The natives the host answers for a call (the model never calls these; they
@@ -665,6 +666,36 @@ todos are its work, mem.Next() steps into `x/first` …; once they are closed,
 pop it with what came of them and what the next todo needs"; when none can
 be done now; when its todos are all done. A todo entered on the way prints
 "in `x` "…", the todo above the next one".
+
+After "thoughts on it", the push gives the todo's plan where the model lacks
+it (DECISIONS 526): from the first todo above it that was not on the
+session's stack when the push began (from the top for Next from the root; a
+`/goal` counts as on it), each with its thoughts, and at each level the
+todos closed, with what came of them, or begun, those not begun counted;
+with no such todo above it, what was closed or begun under it before, which
+a pop or a leave of an earlier visit took from the context, or another
+session did. Counts alone print nothing; a todo above it that is on no
+stack is listed by its line, the why. Another session's work says who did
+it, and a thought beside a line gives its words, cut short:
+
+```
+its plan so far:
+  `fix-flaky` "fix the flaky test"; its thoughts: `race`: it flakes only under -race
+    [x] `repro` "reproduce it" → fails 1 in 20 with -race (done by session s1 · thought `seed-42`: seed 42 fails every time)
+    `find-cause` "find why TestFlaky fails"
+      [-] `bisect` "bisect it" → no good commit
+      [ ] `locks` "check the locks" (1/2 done · left open · thought `not-now`: left open: not now)
+      `env` "check the env"  ← you are here
+    1 todo not begun
+```
+
+With no todo above it to give, the head reads "its todos so far:" and the
+lines are its own todos. gnosh gives the same lines, under "your plan so
+far:", where a slide or a summary took part of a frame's work from the
+model's context (`mem.PlanSoFar`, §5.9; `frames.md` §8.11). Runs of closed
+todos fold as Show's outline does; past about 1500 bytes the levels nearest
+the todo are kept whole and the others keep their own line, and the last
+line reads "… mem.Show("x") has the rest".
 
 Each of these wordings answers a seen failure (all QA, 2026-11-04/05):
 

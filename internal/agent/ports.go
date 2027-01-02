@@ -296,8 +296,9 @@ type Roomer interface {
 type RoomMoment string
 
 const (
-	// RoomBeforePrompt: a prompt a person typed is about to go out. The
-	// prompt's own lines can tell the model, so Room.Reminder may be empty.
+	// RoomBeforePrompt: a prompt a person typed is about to go out. Its
+	// lines were made before the room was, so the model is told by
+	// Room.Reminder, as at the other moments.
 	RoomBeforePrompt RoomMoment = "before-prompt"
 	// RoomBeforeOwnPrompt: a prompt of gnosh's own is about to go out. It
 	// carries no lines, so the model is told by Room.Reminder.
@@ -339,6 +340,12 @@ type Room struct {
 	Reminder string
 	// Notice, when not empty, is a line for the person.
 	Notice string
+	// Later, when not nil, is asked once the loop has let go of its log, in
+	// place of Reminder: its first part is the line Reminder would be, told
+	// once as Reminder is, and the parts after it follow it, each a hidden
+	// note that tells the model of the slide. It may wait, as a read of mem
+	// does, which MakeRoom may not (spec/DECISIONS.md item 526).
+	Later func(ctx context.Context) []Part
 }
 
 // EntryKind says what an Entry of the log holds.

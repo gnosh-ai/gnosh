@@ -855,13 +855,30 @@ func (a *Agent) slide(ctx context.Context, t *turn, moment RoomMoment, need int,
 	if room.Notice != "" {
 		a.notice(LevelInfo, "context", room.Notice)
 	}
-	if strings.TrimSpace(room.Reminder) != "" && room.Reminder != *told {
-		*told = room.Reminder
-		turn := ""
-		if t != nil {
-			turn = t.id
+	turn := ""
+	if t != nil {
+		turn = t.id
+	}
+	// The slide's line is told once; where the log's owner reads what it
+	// gives back once the log is let go (spec/DECISIONS.md item 526), Later
+	// gives the line first and what follows it after, every part a note
+	// that tells the model of the slide. It is asked for every slide
+	// recorded, whether or not its line was told already.
+	notes := []string{room.Reminder}
+	if room.Later != nil {
+		notes = nil
+		for _, p := range room.Later(ctx) {
+			notes = append(notes, p.Text)
 		}
-		if err := a.appendLog(Entry{Kind: EntryNote, Turn: turn, Source: "room", Blocks: []core.Block{core.Text(room.Reminder)}}); err != nil {
+	}
+	for i, text := range notes {
+		if strings.TrimSpace(text) == "" || i == 0 && text == *told {
+			continue
+		}
+		if i == 0 {
+			*told = text
+		}
+		if err := a.appendLog(Entry{Kind: EntryNote, Turn: turn, Source: "room", Blocks: []core.Block{core.Text(text)}}); err != nil {
 			a.notice(LevelWarning, "context", err.Error())
 		}
 	}

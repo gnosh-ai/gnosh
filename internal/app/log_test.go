@@ -263,7 +263,12 @@ func TestLogSlideMakesRoom(t *testing.T) {
 		return nil
 	})
 	var told [][]transcript.Cut
-	log.slid = append(log.slid, func(ctx context.Context, cuts []transcript.Cut) { told = append(told, cuts) })
+	// What a feature gives back once the log is let go comes through the
+	// room's Later (spec/DECISIONS.md item 526).
+	log.slid = append(log.slid, func(ctx context.Context, cuts []transcript.Cut) func(context.Context) []agent.Part {
+		told = append(told, cuts)
+		return func(context.Context) []agent.Part { return []agent.Part{{Source: "test", Text: "the plan so far"}} }
+	})
 	cutSeen := 0
 	log.onCut = func() { cutSeen++ }
 
@@ -298,8 +303,16 @@ func TestLogSlideMakesRoom(t *testing.T) {
 		t.Fatalf("MakeRoom freed %d tokens, want at least the 2000 asked for", room.Freed)
 	}
 	has(t, "the line for the person", room.Notice, "big-job", "instead of compacting")
-	if room.Reminder == "" || !strings.Contains(room.Reminder, "big-job") {
-		t.Errorf("the model is not told of the slide: %q", room.Reminder)
+	// A feature gives something back, so the line is made with it, once the
+	// loop has let go of its log, and points at no mem.Show.
+	if room.Later == nil || room.Reminder != "" {
+		t.Fatalf("what the feature gives back after the slide has no way to the model: %+v", room)
+	}
+	parts := room.Later(ctx)
+	if len(parts) != 2 || !strings.Contains(parts[0].Text, "big-job") || parts[1].Text != "the plan so far" {
+		t.Errorf("the room gives back %+v, want the slide's line and then the feature's part", parts)
+	} else {
+		hasNot(t, "the line told with the plan after it", parts[0].Text, "mem.Show(")
 	}
 	if len(told) != 1 || len(told[0]) == 0 || told[0][0].Tokens == 0 {
 		t.Errorf("the feature was not told what the slide removed: %+v", told)
@@ -326,6 +339,26 @@ func TestLogSlideMakesRoom(t *testing.T) {
 	// The slide is in the file, so a later process cuts at the same place.
 	raw, _ := os.ReadFile(ts.Path())
 	has(t, "the session's file", string(raw), `"slide"`)
+
+	// Before a prompt the person typed, a frame's slide is told by the note
+	// too: the prompt's frame line was made before the room was, and names
+	// only the slides made before it.
+	for i := 13; i <= 24; i++ {
+		id := fmt.Sprintf("c%d", i)
+		if err := log.Append(ctx, callEntry("t1", id, "Bash", `{"command":"step"}`), resultEntry("t1", id, "Bash", fmt.Sprintf("step %d: %s", i, filler))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	typed, err := log.MakeRoom(ctx, agent.RoomRequest{Need: 2000, Moment: agent.RoomBeforePrompt, EstimateMessage: estimate})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if typed.Freed == 0 || typed.Later == nil {
+		t.Fatalf("before a typed prompt the model is not told of the frame's slide: %+v", typed)
+	}
+	if line := typed.Later(ctx)[0].Text; !strings.Contains(line, "`big-job`") {
+		t.Errorf("before a typed prompt the model is not told of the frame's slide: %q", line)
+	}
 
 	// With no frame, the root is the frame (DECISIONS 402): its oldest
 	// rounds go, and since no frame line will name them, the model is told

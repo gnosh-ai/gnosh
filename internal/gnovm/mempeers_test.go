@@ -143,8 +143,8 @@ func TestPeersRootWaitAndJoin(t *testing.T) {
 	p2.run(`mem.Pop("2 pi r")`, false)
 	res = p5.run(`mem.Next()`, true)
 	require.Equal(t, "make-geom-pass-tests/circle", p5.top(), res.Output)
-	require.Contains(t, res.Output, "its todo `circle-area` was done by session p1 → pi r squared")
-	require.Contains(t, res.Output, "its todo `circle-perimeter` was done by session p2 → 2 pi r")
+	require.Contains(t, res.Output, "[x] `circle-area` \"circle area\" → pi r squared (done by session p1)", "what others did under it is in its plan")
+	require.Contains(t, res.Output, "[x] `circle-perimeter` \"circle perimeter\" → 2 pi r (done by session p2)")
 }
 
 // In an ordered todo a todo being worked on holds up the ones after it;
@@ -318,7 +318,7 @@ y.Todo("tape")`, false)
 	p1.run(`mem.Pop("box ready")`, false)
 	res = p3.run(`mem.Next()`, true)
 	require.Equal(t, "ship/pack", p3.top(), res.Output)
-	require.Contains(t, res.Output, "its todo `box` was done by session p1 → box ready")
+	require.Contains(t, res.Output, "[x] `box` \"box\" → box ready (done by session p1)")
 }
 
 // A session entering a todo while others work is told so; the hint after a

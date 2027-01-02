@@ -176,7 +176,9 @@
 // nothing came between); the reads to forget, which are forgotten there
 // and then (fstools.Forget), so that a file read inside a popped todo
 // must be read again before it is changed; and the number of tokens the
-// person is told.
+// person is told. A call that pops back into a frame whose plan the
+// model lacks, as the pop took what gave it back or nothing did, ends its
+// result with that plan (prompt.PlanSoFar).
 //
 // Stored. The loop shows the join every entry it appends, just before it
 // is written. For the result of a gnovm_run call the join returns the
@@ -211,7 +213,10 @@
 // slides the oldest part of the conversation out, records it, and tells the
 // model and the person.
 // The join is shown what went and forgets the reads made there. The next
-// typed prompt's frame line says it again.
+// typed prompt's frame line says it again. Once the loop has let go of its
+// log, the join gives back the plan of the todo in hand where the slide
+// took the model's hold of it, as a note after the slide's line
+// (plansofar.go, spec/DECISIONS.md item 526).
 //
 // Drivers (IC 8.5, 9.5). As a turn would end, before the person's Stop
 // hooks: first the close check's send-back, once a turn, when the session
@@ -241,7 +246,8 @@
 // a repeated refused close is told that the todo's work is still to do.
 //
 // AfterSummary (IC 4.7). mem is told that the session was summarized, and
-// the digest is given back with what the session is handed afterwards.
+// the digest is given back with what the session is handed afterwards,
+// and after it the plan of the todo in hand.
 //
 // Slash (IC 9.2, 12). /mem passes what the person typed to mem and shows
 // the answer; its arguments are never logged or put in an error, and the

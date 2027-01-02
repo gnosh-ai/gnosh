@@ -466,7 +466,8 @@ func (m *Mem) eachTask(fn func(name string, it *Todo) bool) {
 // parallel todo, whose todos are any session's and whose own work is
 // whoever's comes when they are done, id is entered alone (PARALLEL.md).
 // Next from the root, and a thought promoted from the root into a todo
-// under its open frame, take this way.
+// under its open frame, take this way. Nothing of the todos above was in
+// the model's context, so id's answer gives its plan from the top.
 func (m *Mem) pushChain(id, thought string) {
 	var above []string
 	for p := parentOf(id); p != ""; p = parentOf(p) {
@@ -479,10 +480,10 @@ func (m *Mem) pushChain(id, thought string) {
 	me := caller()
 	for _, p := range above {
 		if it := m.get(p); it.Status == "" && m.holder(p, it, me) == "" {
-			m.enter(p, "", true)
+			m.enter(p, "", true, "")
 		}
 	}
-	m.push(id, thought)
+	m.enter(id, thought, false, goalOf(id))
 }
 
 // Push steps into the frame: it becomes this session's, the top of its
@@ -768,13 +769,15 @@ func lowestAt(stack []string, id string) int {
 // push enters frame id. thought is the text of the thought the frame was
 // made from, when the push follows its making.
 func (m *Mem) push(id, thought string) {
-	m.enter(id, thought, false)
+	m.enter(id, thought, false, "")
 }
 
 // enter enters frame id, as push; above, a todo entered on the way to one
 // under it (pushChain), is not held but marked as entered on the way (Via),
-// and says only where the model now also stands.
-func (m *Mem) enter(id, thought string, above bool) {
+// and says only where the model now also stands. from is the todo its plan
+// is given from, the top-level one for pushChain; "" gives it from the
+// todos above id that are not on the stack (planFrom).
+func (m *Mem) enter(id, thought string, above bool, from string) {
 	stack := frames()
 	switch {
 	case id == "":
@@ -856,15 +859,38 @@ func (m *Mem) enter(id, thought string, above bool) {
 	// reach the model as it starts the todo, with no search (QA,
 	// 2026-11-04: a test spec kept for this todo sat in mem while the next
 	// session wrote a different test).
-	if kept := thoughtLines(it.Notes, maxShownThoughts); kept != "" {
+	if kept := thoughtLines(it.Notes, maxShownThoughts, maxShownThought); kept != "" {
 		println("thoughts on it: " + kept)
 	}
-	if others := m.doneByOthers(id, me); others != "" {
-		print(others)
+	// Its plan so far, where the model lacks it: the todos above it that
+	// were not on the stack, and what was closed or begun under it before,
+	// by another session or in a visit of this one that a pop cut, with who
+	// did what others did (spec/DECISIONS.md item 526).
+	if from == "" {
+		from = m.planFrom(id, stack)
+	}
+	if plan := m.planSoFar(from, id, false); plan != "" {
+		head := "its todos so far:"
+		if from != id {
+			head = "its plan so far:"
+		}
+		println(head + "\n" + plan)
 	}
 	if w := m.workers(taskOf(id), me); w != "" && !subAgent() {
 		println(w + oneOrMany(w, " also works", " also work") + " on this plan now: keep to this todo's files, and take the next todo with mem.Next().")
 	}
+}
+
+// planFrom is the todo a push's plan is given from: the topmost of the
+// todos above id, up to the first that is on stack or is the session's
+// /goal, whose work is in the model's context; id itself when its parent
+// is one of those, or when it has none.
+func (m *Mem) planFrom(id string, stack []string) string {
+	from := id
+	for p := parentOf(id); p != "" && p != bound() && !onStack(stack, p); p = parentOf(p) {
+		from = p
+	}
+	return from
 }
 
 // oneOrMany is one or many, for a list joinList made.
@@ -1297,7 +1323,7 @@ func (m *Mem) printKept(it *Todo) {
 // several off (spec/DECISIONS.md item 525), so that each line says whose
 // they are.
 func (m *Mem) printKeptOf(id string, notes []note) {
-	kept := thoughtLines(notes, maxShownThoughts)
+	kept := thoughtLines(notes, maxShownThoughts, maxShownThought)
 	switch {
 	case kept == "":
 	case id == "":
@@ -1340,16 +1366,16 @@ func thoughtTexts(notes []note) string {
 }
 
 // thoughtLines is notes as a receipt lists them, oldest first: "`name`:
-// text", and the todo a thought became; at most max, the rest counted; ""
-// for none.
-func thoughtLines(notes []note, max int) string {
+// text", each cut to size bytes, and the todo a thought became; at most
+// max, the rest counted; "" for none.
+func thoughtLines(notes []note, max, size int) string {
 	var parts []string
 	for i, n := range notes {
 		if i == max {
 			parts = append(parts, "and "+strconv.Itoa(len(notes)-max)+" more, which mem.Show lists")
 			break
 		}
-		p := "`" + n.Name + "`: " + line(n.Text, maxShownThought)
+		p := "`" + n.Name + "`: " + line(n.Text, size)
 		if n.Step != "" {
 			p += " (now the todo `" + n.Step + "`)"
 		}

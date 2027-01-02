@@ -151,9 +151,10 @@ func asideCutBefore(entries []transcript.Entry, at int) int {
 	return at
 }
 
-// tellsOfSlide reports whether an entry is the hidden line that tells the
-// model of a slide, which the loop writes right after the slide
-// (agent.Room.Reminder).
+// tellsOfSlide reports whether an entry is a hidden note that tells the
+// model of a slide, which the loop writes right after the slide: its line
+// (agent.Room.Reminder), and what is given back with it (Room.Later: the
+// plan, spec/DECISIONS.md item 526).
 func tellsOfSlide(e *transcript.Entry) bool {
 	f, ok := loopOf(e)
 	return ok && f.Kind == agent.EntryNote && f.Source == "room"

@@ -2583,6 +2583,41 @@ messages; the way back drawn in its own task's tree, kept in sight in the
 folded list; the tests; the mending of what two independent reviews by
 other Claudes found, in two rounds before it was built and one after.
 
+Later that day, in the same session, after asking why the old tree had
+been so hard to pick back up:
+
+> the model should be able to see what the list for what it's working on
+> (active node), its ancestors (so it knows why it's working on it), and
+> also not necessarily all cousins of the active tree (esp future todos not
+> yet visited, which may become invalidated anyways later) but at least the
+> things that have been worked on or completed (for context of the current
+> task, so it can refer to them when needed). but this tree shouldn't be
+> there with every prompt... and if there's a slide, this tree view might
+> get lost so it might have to be reintroduced after a slide depending...
+> also another session worked on expanding the tree view with
+> ctrl-something. is it released?
+
+> also if another session in the same machine were to pick up a todo inside
+> a tree, it needs the same context unless it already has it, etc.
+
+Set: the model holds the plan of the todo it is in, given once where it
+lacks it (`spec/DECISIONS.md` item 526). His: what the model sees (the todo,
+its ancestors, what was worked on or done, not the todos to come), not with
+every prompt, again after a slide, and the same for another session taking
+up a todo inside a tree. Claude's own: the finding of where a model lacked
+it (a push from outside its parent, the todo's own earlier work, a slide, a
+summary); the plan's lines, with who did another's work, the counts and
+the room; the push giving it in mem; the rule that a frame of the active
+tree needs its level once part of its work is out of view and has it while
+the row that gave it is in view, with told-once marks in the session's
+file; the note after a slide's line, asked once the loop has let go of its
+log; the pop's answer and the summary's rows giving it; the slide before a
+typed prompt found told nowhere, and now told; the thoughts' words in the
+lines and the slide's line pointing at no mem.Show where the plan follows,
+both from a trial on Claude Haiku with invented conversations; the tests;
+and the mending of what two independent reviews by other Claudes found, in
+four rounds before it was built and one after.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

@@ -247,6 +247,10 @@ var (
 	forModel = regexp.MustCompile("^(?:Everything since you entered `|nothing came between, so nothing was removed from your context|" +
 		"That closes `[^`]+`, the whole plan: |`[^`]+` is `[^`]+` now; both names reach it|its thoughts, kept: |" +
 		"thoughts on it: `[^`]+`: the user's words(?: in full)?: [^`]*$|failed · mem · ran )")
+	// The head of the plan given the model where it lacks it: what a push
+	// or a pop back into a frame gives, its lines indented under it
+	// (spec/DECISIONS.md item 526). The person has the task list.
+	planHead = regexp.MustCompile("^(?:its plan|its todos|your plan) so far:$")
 	// How to work the todo entered, with no todo of its own to do now, and
 	// when to go on to the next.
 	pushWork = regexp.MustCompile("^(in `[^`]+`(?: \"(?:[^\"\\\\]|\\\\.)*\")?): (?:do it now, with your tools|its todos are ).*$")
@@ -305,8 +309,9 @@ func briefReceipt(receipt, code string) string {
 	lits := stringLiterals(code)
 	var out []string
 	closed := false // the last line kept is a close that names no next todo
+	plan := false   // in a plan given the model, under its header
 	for _, line := range lines {
-		if forModel.MatchString(line) {
+		if plan = planHead.MatchString(line) || plan && strings.HasPrefix(line, "  "); plan || forModel.MatchString(line) {
 			continue
 		}
 		if rest, ok := strings.CutPrefix(line, nothingKept); ok {

@@ -59,8 +59,9 @@ type sessionLog struct {
 	// afterStored are told of every entry once it is in the file, with
 	// what was written for it.
 	afterStored []func(ctx context.Context, e agent.Entry, written []transcript.Entry)
-	// slid are told what a slide took out of the view.
-	slid []func(ctx context.Context, cuts []transcript.Cut)
+	// slid are told what a slide took out of the view; what each returns
+	// is asked once the log is let go (agent.Room.Later).
+	slid []func(ctx context.Context, cuts []transcript.Cut) func(context.Context) []agent.Part
 	// cutFrom are the features' names for the entries at which a cut of
 	// theirs may yet begin (Contribution.CutFrom).
 	cutFrom []func() []string
@@ -682,23 +683,48 @@ func (l *sessionLog) MakeRoom(ctx context.Context, req agent.RoomRequest) (agent
 		notices = append(notices, fmt.Sprintf("slid %s: about %s tokens%s out of the model's context, instead of compacting", went, tokenCount(freed[i]), of))
 	}
 	room.Notice = strings.Join(notices, "; ")
-	// A prompt a person typed is about to carry the frame line, which
-	// tells the model of the slide. At every other moment the model is
-	// told here, and of the root's at every moment: the frame line names
-	// only the frames on the stack, and at the root there is none.
-	if l.texts != nil {
-		switch {
-		case req.Moment != agent.RoomBeforePrompt:
-			room.Reminder = l.texts.SlideLine(told)
-		default:
-			room.Reminder = l.texts.SlideLine(slices.DeleteFunc(told, func(t prompt.Slide) bool { return !t.Root }))
-		}
-	}
+	var later []func(context.Context) []agent.Part
 	for _, f := range l.slid {
 		func() {
 			defer func() { _ = recover() }()
-			f(ctx, cuts)
+			if then := f(ctx, cuts); then != nil {
+				later = append(later, then)
+			}
 		}()
+	}
+	// The model is told here at every moment: a prompt a person typed
+	// carries the frame line, but that line was made before this slide
+	// (the agent prepares a prompt before it makes room for it), so it
+	// names only slides made earlier. What a feature gives back after the
+	// line, the plan of the todo in hand (spec/DECISIONS.md item 526), is
+	// read once the loop has let go of its log; the line is made then too,
+	// and points at no mem.Show where a plan follows it.
+	line := func(given bool) string {
+		if l.texts == nil {
+			return ""
+		}
+		for i := range told {
+			told[i].Given = given
+		}
+		return l.texts.SlideLine(told)
+	}
+	if len(later) == 0 {
+		room.Reminder = line(false)
+	} else {
+		room.Later = func(ctx context.Context) []agent.Part {
+			var parts []agent.Part
+			for _, then := range later {
+				func() {
+					defer func() { _ = recover() }()
+					parts = append(parts, then(ctx)...)
+				}()
+			}
+			given := false
+			for _, p := range parts {
+				given = given || strings.TrimSpace(p.Text) != ""
+			}
+			return append([]agent.Part{{Source: "room", Text: line(given)}}, parts...)
+		}
 	}
 	if l.onCut != nil {
 		l.onCut()

@@ -23,6 +23,11 @@ const (
 	maxLine       = 160  // bytes of a result, wait or fact a line shows
 	maxList       = 5    // names a receipt lists before "and N more"
 	maxRun        = 5    // closed steps in a row an outline lists before folding them
+
+	maxPlan         = maxShow / 2 // about the most PlanSoFar writes
+	maxPlanThoughts = 3           // thoughts of a todo on the way PlanSoFar lists before "and N more"
+	maxLineThoughts = 2           // and of a todo beside it
+	maxLineThought  = 80          // bytes of such a thought
 )
 
 // Show returns mem as an outline: the rules, the questions for the user,
@@ -214,20 +219,7 @@ func (m *Mem) outlineSteps(sb *strings.Builder, name string, depth int, next str
 	fold := func() {
 		if len(run) > maxRun {
 			n := len(run) - 2
-			done := 0
-			for _, it := range runIts[:n] {
-				if it.Status == "done" {
-					done++
-				}
-			}
-			box, counts := "[x]", []string{strconv.Itoa(done) + " done"}
-			if dropped := n - done; dropped > 0 {
-				counts = append(counts, strconv.Itoa(dropped)+" dropped")
-			}
-			if done == 0 {
-				box, counts = "[-]", counts[1:]
-			}
-			sb.WriteString(strings.Repeat("  ", depth) + box + " `" + run[0] + "` … `" + run[n-1] + "`: " + strings.Join(counts, ", ") + "\n")
+			sb.WriteString(strings.Repeat("  ", depth) + foldedRun(run[0], run[n-1], runIts[:n]) + "\n")
 			run, runIts = run[n:], runIts[n:]
 		}
 		for i, step := range run {
@@ -261,9 +253,237 @@ func (m *Mem) outlineStep(sb *strings.Builder, name string, it *Todo, depth int,
 	}
 }
 
+// PlanSoFar is the plan of todo to as far as it has come, for gnosh to give
+// a model that lacks it (spec/DECISIONS.md item 526): the todos from from,
+// which is to or a todo above it, down to to, each with its thoughts, and
+// at each of their levels the todos closed, with what came of them, or
+// begun; those not begun are counted. It is "" when none of that is there,
+// or when from is not to or above it. gnosh gives it under a header of its
+// own once a slide, a last resort or a summary took part of a frame's work
+// out of the model's context; a push gives its own (enter).
+func (m *Mem) PlanSoFar(from, to string) string {
+	return m.planSoFar(from, to, true)
+}
+
+// planSoFar is PlanSoFar; own says whether to's own thoughts are in it,
+// which a push gives as "thoughts on it". Its lines are indented under the
+// header its caller writes. Past maxPlan it keeps the levels nearest to,
+// which matter most: those above keep their own line alone, the rest is
+// cut, and the last line says where it is.
+func (m *Mem) planSoFar(from, to string, own bool) string {
+	if m.get(to) == nil || m.get(from) == nil || from != to && !strings.HasPrefix(to, from+"/") {
+		return ""
+	}
+	var chain []string
+	for p := to; ; p = parentOf(p) {
+		chain = append([]string{p}, chain...)
+		if p == from {
+			break
+		}
+	}
+	here, stack, n := m.present(), frames(), len(chain)
+	// A push's own level only goes without its own line, which the push's
+	// first line gives.
+	bare := !own && n == 1
+	heads := make([]string, n)
+	// The lines of a level's todos before the one on the way down, and
+	// those after it with the count of the todos not begun.
+	before, after := make([][]string, n), make([][]string, n)
+	listed := false
+	for d, id := range chain {
+		it := m.get(id)
+		pad := strings.Repeat("  ", d+1)
+		if bare {
+			pad = ""
+		}
+		heads[d] = pad + ref(m.short(id), it.Title)
+		if id != to && !onStack(stack, id) {
+			// A todo above it that is on no stack: its line is the why,
+			// which nothing else in the context gives.
+			listed = true
+		}
+		if (own || id != to) && len(it.Notes) > 0 {
+			heads[d] += "; its thoughts: " + thoughtLines(it.Notes, maxPlanThoughts, maxLine)
+			listed = true
+		}
+		if id == here {
+			heads[d] += "  ← you are here"
+		}
+		on := ""
+		if d+1 < n {
+			on = chain[d+1]
+		}
+		lines := &before[d]
+		var run []string
+		var runIts []*Todo
+		fold := func() {
+			if len(run) > maxRun {
+				k := len(run) - 2
+				*lines = append(*lines, pad+"  "+foldedRun(m.short(run[0]), m.short(run[k-1]), runIts[:k]))
+				run, runIts = run[k:], runIts[k:]
+			}
+			for i, step := range run {
+				*lines = append(*lines, pad+"  "+m.planLine(step, runIts[i]))
+			}
+			run, runIts = nil, nil
+		}
+		notBegun := 0
+		m.eachStep(id, func(step string, s *Todo) bool {
+			switch {
+			case s.Status == "forgotten":
+			case step == on:
+				fold()
+				lines = &after[d]
+			case s.Status != "":
+				run = append(run, step)
+				runIts = append(runIts, s)
+			case m.begun(step, s):
+				fold()
+				line := pad + "  " + m.planLine(step, s)
+				if step == here {
+					line += "  ← you are here"
+				}
+				*lines = append(*lines, line)
+			default:
+				notBegun++
+			}
+			return false
+		})
+		fold()
+		if len(before[d])+len(after[d]) > 0 {
+			listed = true
+		}
+		switch {
+		case notBegun == 1:
+			after[d] = append(after[d], pad+"  1 todo not begun")
+		case notBegun > 1:
+			after[d] = append(after[d], pad+"  "+strconv.Itoa(notBegun)+" todos not begun")
+		}
+	}
+	if !listed {
+		return ""
+	}
+	// lines is the block with the levels above level cut down to their own
+	// line: the levels in order, each with its todos before the one on the
+	// way, then, from the deepest, those after it.
+	lines := func(cut int) []string {
+		var ls []string
+		for d := 0; d < n; d++ {
+			if !bare {
+				ls = append(ls, heads[d])
+			}
+			if d >= cut {
+				ls = append(ls, before[d]...)
+			}
+		}
+		for d := n - 1; d >= cut; d-- {
+			ls = append(ls, after[d]...)
+		}
+		return ls
+	}
+	size := func(ls []string) int {
+		total := 0
+		for _, l := range ls {
+			total += len(l) + 1
+		}
+		return total
+	}
+	cut, ls := 0, lines(0)
+	for size(ls) > maxPlan && cut < n-1 {
+		cut++
+		ls = lines(cut)
+	}
+	whole, keep := len(ls), n
+	if bare {
+		keep = 0
+	}
+	for size(ls) > maxPlan && len(ls) > keep {
+		ls = ls[:len(ls)-1]
+	}
+	if cut > 0 || len(ls) < whole {
+		ls = append(ls, "  … mem.Show(\""+m.short(chain[0])+"\") has the rest")
+	}
+	return strings.Join(ls, "\n")
+}
+
+// begun reports whether open todo step was taken up: someone is in it or
+// was, it is asked of the user, or a todo under it is done or dropped. One
+// with only a note left for it is not: the note reaches the model at its
+// push.
+func (m *Mem) begun(step string, s *Todo) bool {
+	if m.doer(step, s) != "" || s.Did != "" || s.For != "" || s.DoneSteps > 0 {
+		return true
+	}
+	dropped := false
+	m.eachStep(step, func(_ string, c *Todo) bool {
+		dropped = c.Status == "dropped"
+		return dropped
+	})
+	return dropped
+}
+
+// planLine is PlanSoFar's line for a todo closed or begun off the way down:
+// what came of it, and in parentheses who did it when another session did,
+// where it stands when it is open, and its thoughts by name.
+func (m *Mem) planLine(step string, s *Todo) string {
+	var parts []string
+	switch {
+	case s.Status == "":
+		parts = m.asideParts(step, s, false)
+		if len(s.Steps) > 0 {
+			parts = append(parts, progress(s))
+		}
+		if s.Did != "" && m.doer(step, s) == "" {
+			parts = append(parts, "left open")
+		}
+	case s.Status == "done" && s.Did != "" && s.Did != caller():
+		parts = append(parts, "done by "+who(s.Did))
+	}
+	if len(s.Notes) > 0 {
+		word := "thought "
+		if len(s.Notes) > 1 {
+			word = "thoughts "
+		}
+		parts = append(parts, word+thoughtLines(s.Notes, maxLineThoughts, maxLineThought))
+	}
+	aside := ""
+	if len(parts) > 0 {
+		aside = " (" + strings.Join(parts, " · ") + ")"
+	}
+	return mark(s) + " " + ref(m.short(step), s.Title) + arrow(s.Result) + aside
+}
+
+// foldedRun is the line that stands for a run of closed items, named by
+// the first and the last: "[x] `a` … `c`: 2 done, 1 dropped".
+func foldedRun(first, last string, its []*Todo) string {
+	done := 0
+	for _, it := range its {
+		if it.Status == "done" {
+			done++
+		}
+	}
+	box, counts := "[x]", []string{strconv.Itoa(done) + " done"}
+	if dropped := len(its) - done; dropped > 0 {
+		counts = append(counts, strconv.Itoa(dropped)+" dropped")
+	}
+	if done == 0 {
+		box, counts = "[-]", counts[1:]
+	}
+	return box + " `" + first + "` … `" + last + "`: " + strings.Join(counts, ", ")
+}
+
 // aside is what a line says in parentheses: progress, who and when for a
 // goal; a wait, a claim or whose move it is for any item.
 func (m *Mem) aside(name string, it *Todo, top bool) string {
+	parts := m.asideParts(name, it, top)
+	if len(parts) == 0 {
+		return ""
+	}
+	return " (" + strings.Join(parts, " · ") + ")"
+}
+
+// asideParts are the parts of aside, each its own.
+func (m *Mem) asideParts(name string, it *Todo, top bool) []string {
 	var parts []string
 	if top {
 		if len(it.Steps) > 0 {
@@ -293,10 +513,7 @@ func (m *Mem) aside(name string, it *Todo, top bool) string {
 			parts = append(parts, "then back to `"+back+"`")
 		}
 	}
-	if len(parts) == 0 {
-		return ""
-	}
-	return " (" + strings.Join(parts, " · ") + ")"
+	return parts
 }
 
 // resumes is the todo the session that is in it goes on with once it is

@@ -629,8 +629,12 @@ type Contribution struct {
 	// Slid, when not nil, is told what a slide took out of the model's
 	// view (transcript.Slide), after the slide is recorded: the reads to
 	// forget, the tokens that left. The loop holds its log while it runs:
-	// see Stored for what may be called from here.
-	Slid func(ctx context.Context, cuts []transcript.Cut)
+	// see Stored for what may be called from here. What it returns, when
+	// not nil, is asked once the loop has let go of its log (agent.Room's
+	// Later), and may wait: the parts it gives are stored as hidden notes
+	// after the slide's line, as the plan mem gives back is
+	// (spec/DECISIONS.md item 526).
+	Slid func(ctx context.Context, cuts []transcript.Cut) func(context.Context) []agent.Part
 
 	// CutFrom, when not nil, names the entries of the session's file at
 	// which a cut the feature may yet make begins (an exchange's): each is

@@ -490,6 +490,13 @@
 //     "removed from your context", never "left", and gives no number of
 //     tokens. Read at the moment of the pop, it is what keeps a model from
 //     looking for what is gone, or from editing a file it no longer sees.
+//   - plan-so-far (PlanSoFar) gives back, under "your plan so far:", the
+//     plan of the todo the model is in as mem.PlanSoFar writes it, where
+//     the model lacks it (spec/DECISIONS.md item 526): after the pop
+//     receipt of a call that lands it back in a frame whose work a slide
+//     or a summary took out of its context, and, wrapped as a note of its
+//     own, after a slide's line and after a summary's digest. The lines
+//     are mem's; gnosh adds only the head.
 //   - plan-gnovm (PlanRefusal) answers gnovm_run, gnovm_new and gnovm_drop
 //     while the session is in plan mode, where the model may look and not
 //     change: the tools stay in the list, so that the fixed prompt is the

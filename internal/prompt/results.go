@@ -85,6 +85,15 @@ func (s *Set) PopReceipt(p PopReceipt) string {
 	return s.fill(textPopReceipt, vals)
 }
 
+// PlanSoFar returns plan, mem's lines of the plan of the todo the model is
+// in, under its header: where the model lacks it, as a pop lands it back
+// in a frame whose work a slide or a summary took out of its context
+// (spec/DECISIONS.md item 526). After a slide's line or a summary it goes
+// as a note of its own, through Wrap.
+func (s *Set) PlanSoFar(plan string) string {
+	return s.fill(textPlanSoFar, values{"plan": plan})
+}
+
 // PlanRefusal returns what a call of a gnovm tool that runs or changes
 // something is answered with while the session is in plan mode: that
 // nothing in a machine or in mem changes while a plan is being made, which

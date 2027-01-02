@@ -465,6 +465,9 @@ type slideLog struct {
 	least bool // take the oldest round alone, whatever is asked
 	// during, when set, is run as room is asked for, before any is made.
 	during func(ctx context.Context)
+	// later, when set, is the room's Later: what it gives back once the
+	// loop has let go of the log.
+	later func(ctx context.Context) []Part
 }
 
 func (l *slideLog) MakeRoom(ctx context.Context, req RoomRequest) (Room, error) {
@@ -545,9 +548,13 @@ func (l *slideLog) MakeRoom(ctx context.Context, req RoomRequest) (Room, error) 
 		l.cut[e.ID] = true
 	}
 	room := Room{Freed: freed, Notice: fmt.Sprintf("slid: about %d tokens out of the model's context", freed)}
-	if req.Moment != RoomBeforePrompt {
-		room.Reminder = "<slid>The start of the conversation left your context to make room.</slid>"
+	line := "<slid>The start of the conversation left your context to make room.</slid>"
+	if l.later == nil {
+		room.Reminder = line
+		return room, nil
 	}
+	// As the app does: the line comes first from Later, then what follows.
+	room.Later = func(ctx context.Context) []Part { return append([]Part{{Source: "room", Text: line}}, l.later(ctx)...) }
 	return room, nil
 }
 

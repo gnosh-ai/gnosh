@@ -15000,3 +15000,130 @@ or kept with the reason said (27).
     offered to go back where nobody asked, doc comments mem.Help reads
     that said other than the code, untested parts, and claims here that
     were not what happened; all are mended.
+
+526. **The model holds the plan of the todo it is in, given once where it
+    lacks it.** Jae, 1 January 2027, after item 525: "the model should be
+    able to see what the list for what it's working on (active node), its
+    ancestors (so it knows why it's working on it), and also not
+    necessarily all cousins of the active tree (esp future todos not yet
+    visited, which may become invalidated anyways later) but at least the
+    things that have been worked on or completed (for context of the
+    current task, so it can refer to them when needed). but this tree
+    shouldn't be there with every prompt... and if there's a slide, this
+    tree view might get lost so it might have to be reintroduced after a
+    slide depending...", and "also if another session in the same machine
+    were to pick up a todo inside a tree, it needs the same context unless
+    it already has it, etc." A frame entered from the frame below has it by
+    the stack's own working: the push's answer and every pop's result since
+    stay in the context. It was lacking in four places: a push of a todo
+    whose parent was not on the stack (Next from the root gave the todos
+    above it their titles alone, "the todo above the next one"; a push from
+    elsewhere, another session's included, nothing of them); any push, of
+    what was closed under the todo before (`doneByOthers` gave others' work,
+    never this session's own from a visit a leave had cut); a slide, which
+    took the pops' results with its rows and said only that mem.Show has
+    them; and a summary. The rulings:
+    - *The plan* is, from the todo's top-level todo down, each todo's title
+      and thoughts, and at each level the todos closed, with what came of
+      them (dropped, with why), or begun (someone is in it or was, it is
+      asked of the user, a todo under it is done or dropped), each with its
+      thoughts' words cut short and, for another session's work, who did
+      it; the todo the session is in reads "← you are here". Those not
+      begun are counted, for they may change before they are reached, and
+      counts alone print nothing; a todo above that is on no stack is
+      listed by its line, the why. Runs of closed todos fold as Show's
+      outline does; past about 1500 bytes the levels nearest the todo are
+      kept whole.
+    - *A push gives it*, after "thoughts on it": from the first todo above
+      it that was not on the stack when the push began (from the top for
+      Next from the root; a `/goal` counts as on it), under "its plan so
+      far:"; with none, the todo's own level, "its todos so far:". It takes
+      the place of `doneByOthers` at the push alone: before "pop it with its
+      result" those lines stay.
+    - *A frame of the active tree needs its level* once part of its work is
+      out of the view (a slide took rows of its body; a last resort or a
+      summary its push round; for a `/goal`, a slide of the root and any
+      summary), and *has it* while the row that last gave it is in the view
+      and stands after the newest row that cut took. Lacking it, it is given
+      it once, at the moment at hand, under "your plan so far:": after a
+      slide's line, as a note that tells of the slide as the line does,
+      read once the loop has let go of its log (`agent.Room.Later`, which
+      gives the line and then the plan; a read of mem may wait, and making
+      room may not, so `Contribution.Slid` forgets the reads at once and
+      returns what is to be asked then), the line pointing at no mem.Show
+      where a plan follows it; after the pop receipt of a call
+      that lands there, when the pop took what gave it back or nothing did;
+      after a summary's digest. The row that gives it is marked beside it
+      (`mem.said` = `level:…`), so a session opened again reads the same.
+      The old tree gets its levels when the way back lands there, not while
+      other work runs on it. `mem.PlanSoFar(from, to)`, gnosh's alone
+      (`memNotCalls`), writes the lines; gnosh's reads of it leave the
+      session's peers record alone (`RunRequest.Read`).
+    - *Found on the way*: a slide made as a prompt the person typed went
+      out was told nowhere in its turn. The loop makes the prompt's frame
+      line before it makes room, and the room's note kept only the root's
+      slides. The note now tells of every slide, whatever the moment.
+    Weighed against: the tree with every prompt, or in the frame line (he
+    ruled that out); the todos not begun listed (he said they may be
+    invalidated); the results of a slide put in the note at its anchor (a
+    plain slide, the AI boxes', changes no row it keeps, for the server's
+    cache); the model told to call mem.Show (a turn of its own, and the
+    whole plan with what is to come); knowing exactly which earlier answer
+    a tree entered again from outside left in the view (such a push gives
+    its way again, rarely a repeat); thoughts by name alone (see the
+    trial). Trial, as items 474's and 525's, gnosh's own system prompt and
+    invented conversations, the first thing the model does judged by
+    Claude Haiku three times each: asked what an earlier todo found, after
+    a push into another session's tree, the model without the plan
+    searched mem (mem.Find) 3 of 3; with the plan and its thoughts by name
+    it read the thought named (mem.Thought) 3 of 3; with the thoughts'
+    words it answered from the plan 3 of 3. Told "go on" there, no run
+    started the todo not begun or did a done one again (9 of 9 with the
+    plan). Asked after a slide, the model without the plan called mem.Show
+    3 of 3; with the plan after a line that pointed at mem.Show, 2 of 3
+    still did; with the line pointing at nothing, none did. So the
+    thoughts' words are in the lines, and the line points at no mem.Show
+    where the plan follows it. Not done: the on-screen list leaves dropped
+    todos out (asked of him apart); a partial summary (the rewind menu's)
+    gives its levels at the next cut; an unbound session's slid root rounds
+    give nothing; a level not owed that stands between two owed ones may
+    use room before the lowest owed one, and a level cut to its own line
+    counts as given, which the cut line covers; in a note that gives the
+    plan, the line of a slide the plan does not cover (the old tree's, or
+    the rounds before the first frame) points at no mem.Show either, where
+    the frame lines after it still do; a second slide of a frame in one fit
+    may tell its line again; untested are a late call, a
+    last resort, a plain slide on a server that moves slides, and a rebound
+    `/goal`; the machines' own models are untried. Tests: mem's push
+    (another session deep in a tree, with others' work, a drop, a todo left
+    open and the counts; the todos above on a fresh plan, and a forgotten
+    todo not begun; a todo left and entered again; a push from the parent
+    with nothing under it; Next from the root, once; a `/goal`'s steps; the
+    fold and the room); the plan given back through the real program with
+    a scripted model at a small window (a slide, the note marked; a pop in
+    a later turn that took the note; /compact, each once; a later slide
+    that took the note, and a pop in the same turn that spared it; the old
+    tree slid during other work, giving nothing, then the way back landing
+    with its plan; a root slide in a `/goal` session); the active tree;
+    the room's Later outside the log's lock, giving the line first; a
+    frame's slide told before a typed prompt, without its pointer where a
+    plan follows; the person's short receipt without the plan; the
+    goldens. Two
+    independent reviews by other Claudes, one of the mechanics and one of
+    the design and wording, in four rounds before it was built, found: the
+    level given back lost for good once a later slide or the pop of a todo
+    above took the note (hence one rule, by rows, with marks); a `/goal`
+    session given the goal's plan at every step; `doneByOthers` still
+    serving the pop; the read of mem made while the loop held its log, and
+    Esc then leaving reads unforgotten; gnosh's reads rewriting the peers
+    record; the frame's own thoughts left out where nothing gave them; "you
+    are here" on a frame the session was not in; the room spent from the
+    top; rewind taking the note for a harness line it did not know; and the
+    note before a typed prompt dropping the rounds before the first frame
+    too. All are in what was built. Reviewed again once built, they found
+    a push into a fresh part of a tree giving none of the todos above it,
+    a partial summary placed where its entry is and not where what it
+    covers ends, forgotten todos counted as begun, a sub-agent's read not
+    marked as one, a read made for a call stored late, the rule's branches
+    untested, and docs that said other than the code; all are mended, and
+    the untested branches that remain are named above.

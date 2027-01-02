@@ -422,6 +422,14 @@ it open, either from anywhere inside it; a word to go back is no work of
 its own either. Your task list shows the work in hand and, under it, the
 tree it goes back to, with the todo it goes back to as "then back to".
 
+The agent holds the plan of the todo it is in: the todos above it, with
+their thoughts, and what was done or begun at each level, those not begun
+counted. It is given once, where the agent lacks it, never with every
+prompt: when it enters a todo without having stood in the todos above it
+(as another session taking up a todo inside your tree does), when a slide
+or a summary took part of that work out of its context, and when a pop
+brings it back to such a todo.
+
 A todo that was filed under one it is no part of is moved to the top, with
 the todos under it: `mem.Frame("fix-flaky/rename-port-flag").Top()`, or
 `/mem top fix-flaky/rename-port-flag` typed by you. Where a todo is filed
@@ -477,8 +485,9 @@ several todos side by side and marks each of them `.Parallel()`, with no
 todos under any, is refused, since there the mark does nothing and the plan
 would run in single file. Every rule that differs from one session's needs another session
 working now, so one session working alone sees the `mem.Next()` above. The
-one addition it can see: entering a todo, or being told to pop it, lists
-what each of its todos that another session did came to (five at most).
+one addition it can see: being told to pop a todo lists what each of its
+todos that another session did came to (five at most); entering one gives
+that in its plan, with who did it.
 While others work, the hint after a pop says `mem.Next()` rather than a
 todo's name, since another session may take it first. A todo a session
 entered on the way from the root is its own while it works: the others take

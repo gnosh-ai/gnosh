@@ -129,6 +129,58 @@ func TestUnknownWindowIsSmall(t *testing.T) {
 	r.checkLog()
 }
 
+// What the log's owner gives back after a slide (Room.Later) is asked once
+// the loop has let go of its log, and stored after the slide's line, as
+// part of what tells the model of the slide (spec/DECISIONS.md item 526).
+func TestTheRoomGivesBackOnceTheLogIsLetGo(t *testing.T) {
+	log := &slideLog{memLog: newMemLog()}
+	j := &job{want: 40}
+	r := newRig(t, func(o *Options) {
+		o.Model.Info.ContextWindow = 0
+		o.Log = log
+		o.Tools = []core.Tool{fileTool(1500)}
+	})
+	var mu sync.Mutex
+	asked, held := 0, 0
+	log.later = func(context.Context) []Part {
+		mu.Lock()
+		defer mu.Unlock()
+		asked++
+		if !r.a.logMu.TryLock() {
+			held++
+		} else {
+			r.a.logMu.Unlock()
+		}
+		return []Part{{Source: "mem:plan", Text: "your plan so far"}}
+	}
+	r.model.honest = true
+	r.model.window = UnknownWindow
+	r.model.answer(j.respond)
+	if res := r.run("read forty files"); res.Reason != EndCompleted {
+		t.Fatalf("result = %+v", res)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if asked == 0 || held != 0 {
+		t.Fatalf("Later was asked %d times, %d of them with the log held", asked, held)
+	}
+	given := 0
+	log.mu.Lock()
+	for _, e := range log.entries {
+		if e.Kind == EntryNote && len(e.Blocks) > 0 && e.Blocks[0].Text == "your plan so far" {
+			given++
+			if e.Source != "room" {
+				t.Errorf("what Later gave is stored under %q, not as what tells of the slide", e.Source)
+			}
+		}
+	}
+	log.mu.Unlock()
+	if given != asked {
+		t.Errorf("Later gave %d times and %d notes were stored", asked, given)
+	}
+	r.checkLog()
+}
+
 // When the provider refuses a request as too long, the same request is
 // never sent again: the log is asked for room, and what goes out next is
 // shorter.
@@ -1160,12 +1212,16 @@ func TestSwitchToASmallerWindow(t *testing.T) {
 	if len(log.asked) == 0 || log.asked[0].Moment != RoomBeforePrompt || log.asked[0].Protect != "" {
 		t.Fatalf("room was asked for as %+v", log.asked)
 	}
-	// Before a typed prompt the prompt's own lines can tell the model, so
-	// nothing was put into the conversation for it.
+	// Before a typed prompt too the model is told by a note: the prompt's
+	// lines were made before the room was (spec/DECISIONS.md item 526).
+	told := 0
 	for _, e := range r.log.of(EntryNote) {
 		if e.Source == "room" {
-			t.Errorf("a room note was stored before a typed prompt: %+v", e)
+			told++
 		}
+	}
+	if told == 0 {
+		t.Errorf("the model was not told of the room made before a typed prompt")
 	}
 	r.checkLog()
 }
