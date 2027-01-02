@@ -1225,6 +1225,32 @@ func TestTaskListKeepsTheWayBackInSight(t *testing.T) {
 	g.liveHas("[>] fix the login page", "[>] find the bug", "[ ] build the feature", "[ ] write the code", `[ ] then back to "the parser"`, "[ ] the lexer", "[ ] test it")
 }
 
+// A dropped task shows as dropped, and is no work: done or left, it counts
+// in neither the status line's tasks nor the count row's (spec/DECISIONS.md
+// item 527).
+func TestTaskListShowsWhatWasDropped(t *testing.T) {
+	g := newRig(t, 120, 34, text.NoColor)
+	tasks := []app.Task{
+		{Content: "ship it", Status: app.TaskInProgress},
+		{Content: "build", Status: app.TaskCompleted, Depth: 1},
+		{Content: "bisect it", Status: app.TaskDropped, Depth: 1},
+		{Content: "test", Status: app.TaskInProgress, Depth: 1, InHand: true},
+	}
+	g.ev(&app.TasksEvent{Tasks: tasks})
+	g.liveHas("[x] build", "[-] bisect it", "[>] test", "tasks 1/3")
+
+	// Folded, what is left out is counted, the dropped as dropped.
+	for n := 1; n <= 8; n++ {
+		tasks = append(tasks, app.Task{Content: fmt.Sprintf("old idea %d", n), Status: app.TaskDropped, Depth: 1})
+	}
+	g.ev(&app.TasksEvent{Tasks: tasks})
+	g.liveHas("[>] test", "tasks 1/3", "and 1 task done, 9 dropped")
+
+	// With every task dropped there is no work to count.
+	g.ev(&app.TasksEvent{Tasks: tasks[2:3]})
+	g.liveHas("[-] bisect it").liveLacks("tasks 0/0")
+}
+
 // What is done gives its rows up to what is not (Jae, 29 November 2026,
 // of the Mac Studio's list, which stood six rows of a loop's finished
 // ticks over the tick in hand and kept its open todos out of sight:

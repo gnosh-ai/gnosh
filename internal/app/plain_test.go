@@ -384,3 +384,16 @@ func TestActsOnTerminalHoldsEveryMarkThatTurnsText(t *testing.T) {
 		t.Errorf("PlainText of the Arabic letter mark = %q", got)
 	}
 }
+
+// Plain mode writes a dropped task as dropped (spec/DECISIONS.md item 527).
+func TestPlainTaskLinesShowWhatWasDropped(t *testing.T) {
+	got := taskLines([]Task{
+		{Content: "build", Status: TaskCompleted},
+		{Content: "bisect it", Status: TaskDropped},
+		{Content: "test", Status: TaskInProgress, Depth: 1},
+	})
+	want := []string{"[x] build", "[-] bisect it", "  [>] test"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("taskLines = %q, want %q", got, want)
+	}
+}

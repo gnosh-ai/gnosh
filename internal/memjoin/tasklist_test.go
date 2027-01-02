@@ -371,3 +371,27 @@ func TestReopenedSessionReadsItsTaskListFromMem(t *testing.T) {
 		t.Errorf("a session that had ended was shown a list: %s", b.list())
 	}
 }
+
+// A dropped todo shows as dropped: Jae, 1 January 2027, "dropped is its
+// own status, so it should show as dropped" (item 527).
+func TestTaskListShowsADroppedTodo(t *testing.T) {
+	b := newBench(t, Options{}, nil)
+	b.mem(`mem.Todo("ship", "build", "bisect", "test").Push()`)
+	b.mem(`mem.Drop("ship/bisect", "no good commit")`)
+	if got := b.list(); !strings.Contains(got, "· [-] bisect") || strings.Count(got, "bisect") != 1 {
+		t.Errorf("the task list shows no dropped todo as dropped:\n%s", got)
+	}
+}
+
+// A task whose todos were all dropped is still read to the model by its
+// own line; a dropped line is never read (item 527).
+func TestTheReminderKeepsATaskWhoseTodosWereDropped(t *testing.T) {
+	list := []gnovmtools.TaskLine{
+		{Name: "ship", Title: "ship it", State: gnovmtools.LineOpen},
+		{Name: "ship/tag", Title: "tag", State: gnovmtools.LineDropped, Depth: 1},
+	}
+	got := remindLines(list, nil)
+	if len(got) != 1 || got[0].Name != "ship" {
+		t.Errorf("the reminder reads %+v, want the task alone", got)
+	}
+}

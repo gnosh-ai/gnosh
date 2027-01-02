@@ -481,7 +481,7 @@ type Task struct {
 	// "Running the tests". An empty ActiveForm is shown as Content.
 	Content    string
 	ActiveForm string
-	// Status is "pending", "in_progress" or "completed".
+	// Status is "pending", "in_progress", "completed" or "dropped".
 	Status string
 	// Depth is how deep the line stands in the list's tree: 0 for a line
 	// at the left, and one more than the nearest line above it that is
@@ -498,11 +498,13 @@ type Task struct {
 	Back bool
 }
 
-// The values of Task.Status.
+// The values of Task.Status. A dropped task is closed, as a completed one
+// is, and is no work left to do (spec/DECISIONS.md item 527).
 const (
 	TaskPending    = "pending"
 	TaskInProgress = "in_progress"
 	TaskCompleted  = "completed"
+	TaskDropped    = "dropped"
 )
 
 // Contribution is what a feature adds to one session. Every field may be

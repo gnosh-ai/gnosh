@@ -177,11 +177,12 @@ next: `rename-port-flag`: mem.Next(), if what you were asked goes on to it; if n
 > s2: mem.Frame("fix-flaky-test/rename-port-flag").Push()
 in `rename-port-flag` "rename the port flag": do it now, with your tools; once what they return shows it done, pop it with that and what the next todo needs. Everything from here until the pop is removed from your context then, what you were told included; what matters after, keep as a thought first. Your result stays, and nothing you did is undone.
 its plan so far:
-  `fix-flaky-test` "fix the flaky test"
+  (key: [x] done, [-] dropped, [>] your todo or one above it)
+  [>] `fix-flaky-test` "fix the flaky test"
     [x] `reproduce` "reproduce it" → it fails 3 of 20 runs on the shared port (done by session s1 · thoughts `port`: the user says the shared port is 8080 (now the todo `fix-flaky-test/find-why-testflaky-fails/port`); `fails-3-20-runs`: it fails 3 of 20 runs; and 2 more, which mem.Show lists)
     [x] `find-why-testflaky-fails` "find why TestFlaky fails" → TestFlaky races on the shared port; fixed by picking a free port in setup (internal/net/listen_test.go:41) (done by session s1)
     [-] `rerun-suite-20-times` "rerun the suite 20 times" → twenty runs were enough (thought `flake-rate`: 3 of 20 runs failed before the fix (now the todo `fix-flaky-test/rerun-suite-20-times/flake-rate`))
-    `rename-port-flag` "rename the port flag"  ← you are here
+    [>] `rename-port-flag` "rename the port flag"  ← you are here
   [push `fix-flaky-test/rename-port-flag`]
 > s1: mem.Next()
 no next todo: nothing in `fix-flaky-test` can be done now: `rename-port-flag` is held by session s2.
@@ -300,12 +301,14 @@ ship/c doing s2
 > s1: mem.Frame("ship").Push()
 in `ship` "ship it": its todos are its work, mem.Next() steps into `a` "a"; once they are closed, pop it with what came of them and what the next todo needs. Everything from here until the pop is removed from your context then, what you were told included; what matters after, keep as a thought first. Your result stays, and nothing you did is undone.
 its todos so far:
+  (key: [ ] open)
   [ ] `c` "c" (held by session s2, 2m ago)
   2 todos not begun
   [push `ship`]
 > s1: mem.Next()
 in `a` "a": its todos are its work, and none can be done now (mem.Show("a") says why); once they are closed, pop it with what came of them and what the next todo needs. Everything from here until the pop is removed from your context then, what you were told included; what matters after, keep as a thought first. Your result stays, and nothing you did is undone.
 its todos so far:
+  (key: [?] asked of the user)
   [?] `which-key` "which key?"
   [push `ship/a`]
 > s1: mem.Next()
@@ -395,17 +398,19 @@ added `tidy-up/mop` "mop"
 > s6: mem.Frame("tidy-up/sweep").Push()
 in `sweep` "sweep": do it now, with your tools; once what they return shows it done, pop it with that and what the next todo needs. Everything from here until the pop is removed from your context then, what you were told included; what matters after, keep as a thought first. Your result stays, and nothing you did is undone.
 its plan so far:
-  `tidy-up` "tidy up"
-    `sweep` "sweep"  ← you are here
+  (key: [>] your todo or one above it)
+  [>] `tidy-up` "tidy up"
+    [>] `sweep` "sweep"  ← you are here
     1 todo not begun
   [push `tidy-up/sweep`]
 > s6: mem.Frame("tidy-up/mop").Push()
 in `mop` "mop": do it now, with your tools; once what they return shows it done, pop it with that and what the next todo needs. Everything from here until the pop is removed from your context then, what you were told included; what matters after, keep as a thought first. Your result stays, and nothing you did is undone.
 `sweep` "sweep" stays open under it, and held by you: mem keeps it as where you go on, and popping this one brings you back to it; if it is done already, pop it then with what came of it.
 its plan so far:
-  `tidy-up` "tidy up"
+  (key: [>] your todo or one above it, [ ] open)
+  [>] `tidy-up` "tidy up"
     [ ] `sweep` "sweep" (held by this session, 1m ago)
-    `mop` "mop"  ← you are here
+    [>] `mop` "mop"  ← you are here
   [push `tidy-up/mop`]
 > s6: mem.Pop("mopped")
 done `mop`

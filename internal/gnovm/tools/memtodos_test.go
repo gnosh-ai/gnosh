@@ -34,7 +34,8 @@ func (s *todoSetter) SetTodos(_ context.Context, sessionID string, todos []TaskL
 
 // mem is the one task list: a goal a call to it plans or changes is what
 // the session's todos show, its next step in progress; a read changes
-// nothing, and dropped steps are left out.
+// nothing, and a dropped step shows as dropped (spec/DECISIONS.md item
+// 527).
 func TestMemGoalIsTheSessionsTodos(t *testing.T) {
 	setter := &todoSetter{todos: map[string][]TaskLine{}}
 	run := toolsOver(newLazy(t), Options{OnMemGoals: SessionTodos(setter)}).Tool(RunToolName)
@@ -53,6 +54,7 @@ func TestMemGoalIsTheSessionsTodos(t *testing.T) {
 	require.Equal(t, []TaskLine{
 		todo("build", LineDone),
 		todo("test", LineWorking),
+		todo("tag", LineDropped),
 	}, setter.todos["session-1"])
 
 	delete(setter.todos, "session-1")
@@ -63,6 +65,7 @@ func TestMemGoalIsTheSessionsTodos(t *testing.T) {
 	require.Equal(t, []TaskLine{
 		todo("build", LineDone),
 		todo("test", LineDone),
+		todo("tag", LineDropped),
 	}, setter.todos["session-1"])
 }
 
@@ -117,8 +120,8 @@ func TestMemLines(t *testing.T) {
 	// line under the one it is a todo of, with its own todos beside it, so
 	// the session's stack reads down the tree. A todo on the way is in
 	// progress though the session only passed through it; one that was
-	// dropped has no line. What else the session has open at the top comes
-	// last.
+	// dropped shows as dropped. What else the session has open at the top
+	// comes last.
 	list := gnovm.MemList{
 		Goals: []gnovm.MemGoal{ship},
 		In:    "ship/test/race",
@@ -144,6 +147,7 @@ func TestMemLines(t *testing.T) {
 		line(2, "ship/test/race", "find the race", LineWorking),
 		line(3, "ship/test/race/rerun", "run it again", LineWorking),
 		line(3, "ship/test/race/why", "`why`", LineOpen),
+		line(2, "ship/test/old", "an old idea", LineDropped),
 		line(2, "ship/test/lint", "lint", LineOpen),
 		line(1, "ship/docs", "docs", LineOpen),
 		of(LineTop, "rename-port-flag", "rename the port flag"),
@@ -374,4 +378,37 @@ func TestMemListReachesTheSessionsList(t *testing.T) {
 	require.Equal(t, []string{":working:ship it", "·:working:build", "··:open:pick the compiler", "·:open:test"},
 		words(mem(`mem.Pop("the flag is --listen now")`)))
 	require.Equal(t, []string{"ship", "ship/build"}, stack)
+}
+
+// A tree of the way back keeps what was dropped as dropped: only what was
+// in progress there reads as open (item 527).
+func TestAWayBackTreeKeepsWhatWasDropped(t *testing.T) {
+	ship := gnovm.MemGoal{Name: "ship", Title: "ship it", Steps: []gnovm.MemStep{
+		{Name: "ship/build", Title: "build", Status: "dropped"},
+		{Name: "ship/test", Title: "test", Doing: "s1"},
+	}}
+	list := gnovm.MemList{
+		Goals: []gnovm.MemGoal{{Name: "flag", Title: "rename the flag"}},
+		In:    "flag",
+		Back:  []gnovm.MemBack{{Name: "ship/test", Title: "test", Goal: &ship}},
+	}
+	states := map[string]LineState{}
+	for _, l := range MemLines(list, "s1") {
+		states[l.Name] = l.State
+	}
+	if states["ship/build"] != LineDropped || states["ship/test"] != LineOpen {
+		t.Errorf("the tree of the way back reads %v, want the dropped todo dropped and the one in progress open", states)
+	}
+}
+
+// A task dropped itself, with its todos, reads as dropped, its own line too
+// (item 527).
+func TestADroppedTaskReadsAsDropped(t *testing.T) {
+	old := gnovm.MemGoal{Name: "old", Title: "the old plan", Status: "dropped", Steps: []gnovm.MemStep{
+		{Name: "old/a", Title: "a", Status: "dropped"},
+	}}
+	lines := MemLines(gnovm.MemList{Goals: []gnovm.MemGoal{old}}, "s1")
+	if len(lines) != 2 || lines[0].State != LineDropped || lines[1].State != LineDropped {
+		t.Errorf("a dropped task reads %+v, want its line and its todo dropped", lines)
+	}
 }

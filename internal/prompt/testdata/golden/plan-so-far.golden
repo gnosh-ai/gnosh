@@ -1,8 +1,9 @@
 === the plan given back ===
 your plan so far:
-  `fix-flaky` "fix the flaky test"; its thoughts: `race`: it flakes only under -race
+  (key: [x] done, [>] your todo or one above it)
+  [>] `fix-flaky` "fix the flaky test"; its thoughts: `race`: it flakes only under -race
     [x] `repro` "reproduce it" → fails 1 in 20 with -race (thought `seed-42`: seed 42 fails every time)
-    `find-cause` "find why TestFlaky fails"  ← you are here
+    [>] `find-cause` "find why TestFlaky fails"  ← you are here
       [x] `check-timers` "check the timers" → the timers are fine (done by session b)
       2 todos not begun
 

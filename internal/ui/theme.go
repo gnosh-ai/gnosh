@@ -162,9 +162,10 @@ type Theme struct {
 	ThinkMark string
 	// AskMark stands before the record of a question and its answer.
 	AskMark string
-	// TaskDone, TaskNow and TaskTodo stand before the lines of the task
-	// list: a task that is done, the one in hand, one still to do.
-	TaskDone, TaskNow, TaskTodo string
+	// TaskDone, TaskNow, TaskTodo and TaskDropped stand before the lines of
+	// the task list: a task that is done, the one in hand, one still to do,
+	// one dropped.
+	TaskDone, TaskNow, TaskTodo, TaskDropped string
 	// DeliverMark stands before a deliverable there is something to open
 	// of, and PendingMark before one that is claimed and not there yet.
 	DeliverMark, PendingMark string
@@ -262,19 +263,20 @@ func NewTheme(p text.Profile, pal Palette) Theme {
 		},
 		Wordmark: plain.Bold(),
 
-		PromptMark: "> ",
-		ShellMark:  "$ ",
-		ToolMark:   "▸",
-		FailMark:   "✗",
-		SubMark:    "↳",
-		ResultMark: "⎿",
-		BusyMark:   "*",
-		ThinkMark:  "~",
-		AskMark:    "?",
-		TaskDone:   "[x]",
-		TaskNow:    "[>]",
-		TaskTodo:   "[ ]",
-		Sep:        " · ",
+		PromptMark:  "> ",
+		ShellMark:   "$ ",
+		ToolMark:    "▸",
+		FailMark:    "✗",
+		SubMark:     "↳",
+		ResultMark:  "⎿",
+		BusyMark:    "*",
+		ThinkMark:   "~",
+		AskMark:     "?",
+		TaskDone:    "[x]",
+		TaskNow:     "[>]",
+		TaskTodo:    "[ ]",
+		TaskDropped: "[-]",
+		Sep:         " · ",
 
 		DeliverMark: "✦",
 		PendingMark: "✧",

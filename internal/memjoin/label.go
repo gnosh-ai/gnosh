@@ -262,7 +262,7 @@ func (j *join) labelInput(r askRecord) prompt.AskLabelInput {
 			continue
 		}
 		listed = append(listed, l.Name)
-		if l.State != gnovmtools.LineDone && l.Name != r.Name {
+		if !l.State.Closed() && l.Name != r.Name {
 			in.Open = append(in.Open, oneLineClip(askWords(asks, l.Name, l.Title), maxShownWords))
 		}
 	}

@@ -1383,10 +1383,10 @@ func TestDecodeParams(t *testing.T) {
 }
 
 // A goal as a task list (mem.md section 15): a todo with todos under it is
-// one line for each that is not dropped or forgotten; one with none is
-// itself.
+// one line for each that is not forgotten, a dropped one as dropped; one
+// with none is itself.
 func TestMemTodos(t *testing.T) {
-	names := map[string]string{"build": "ship/build", "test": "ship/test", "docs": "ship/docs", "tag it": "tag"}
+	names := map[string]string{"build": "ship/build", "test": "ship/test", "tag": "ship/tag", "docs": "ship/docs", "tag it": "tag"}
 	line := func(title string, state LineState) TaskLine {
 		return TaskLine{Name: names[title], Title: title, AtWork: title, State: state}
 	}
@@ -1399,14 +1399,15 @@ func TestMemTodos(t *testing.T) {
 	}
 	g := gnovm.MemGoal{Name: "ship", Title: "ship it", Next: "ship/test", Steps: steps}
 	// The one this session holds is in progress.
-	require.Equal(t, []TaskLine{line("build", LineDone), line("test", LineOpen), line("docs", LineWorking)}, MemTodos(g, "s1"))
+	require.Equal(t, []TaskLine{line("build", LineDone), line("test", LineOpen), line("tag", LineDropped), line("docs", LineWorking)}, MemTodos(g, "s1"))
 	// A session that holds none: the one next is in, or is under.
-	require.Equal(t, []TaskLine{line("build", LineDone), line("test", LineWorking), line("docs", LineOpen)}, MemTodos(g, "s2"))
+	require.Equal(t, []TaskLine{line("build", LineDone), line("test", LineWorking), line("tag", LineDropped), line("docs", LineOpen)}, MemTodos(g, "s2"))
 	g.Next = "ship/docs/intro"
-	require.Equal(t, []TaskLine{line("build", LineDone), line("test", LineOpen), line("docs", LineWorking)}, MemTodos(g, "s2"))
+	require.Equal(t, []TaskLine{line("build", LineDone), line("test", LineOpen), line("tag", LineDropped), line("docs", LineWorking)}, MemTodos(g, "s2"))
 
 	require.Equal(t, []TaskLine{line("tag it", LineWorking)}, MemTodos(gnovm.MemGoal{Name: "tag", Title: "tag it"}, "s1"))
 	require.Equal(t, []TaskLine{line("tag it", LineDone)}, MemTodos(gnovm.MemGoal{Name: "tag", Title: "tag it", Status: "done"}, "s1"))
+	require.Equal(t, []TaskLine{line("tag it", LineDropped)}, MemTodos(gnovm.MemGoal{Name: "tag", Title: "tag it", Status: "dropped"}, "s1"))
 
 	// A todo made of a thought has no title: its line reads by the last
 	// part of its name, as mem names it.

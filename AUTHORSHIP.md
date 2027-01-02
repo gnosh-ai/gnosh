@@ -2618,6 +2618,24 @@ both from a trial on Claude Haiku with invented conversations; the tests;
 and the mending of what two independent reviews by other Claudes found, in
 four rounds before it was built and one after.
 
+Later that evening, reading that plan's output:
+
+> dropped is its own status, so it should show as dropped, but if a branch
+> is dropped i guess we only need to show the user the topmost dropped node
+> unless expanded. and i think "its plan so far:..." there's no key, what
+> does X vs - mean, and `cause` and `env` are floating outside [.] items
+> it's not intuitive
+
+Set: a dropped todo shows as dropped on the task list (`spec/DECISIONS.md`
+item 527), and the plan of item 526 gets a key and a mark on every line.
+His: dropped as its own status, a dropped branch as its top todo, the key,
+and no line without a mark. Claude's own: `[-]` for dropped; dropped as no
+work in every count; `[>]` for the session's todo and each open one above
+it, as the screen marks the todos in hand; the key as the block's first
+line, naming only the marks it uses; asking whether Ctrl+T should open
+closed branches rather than building it; the tests; and the mending of
+what two independent reviews by other Claudes found.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

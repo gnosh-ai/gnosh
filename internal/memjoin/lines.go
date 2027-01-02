@@ -406,13 +406,20 @@ func remindLines(list []gnovmtools.TaskLine, stack []transcript.Frame) []gnovmto
 			under = true
 		}
 		switch {
-		case l.Kind == gnovmtools.LineWay:
+		case l.Kind == gnovmtools.LineWay, l.State == gnovmtools.LineDropped:
+			// A tree of the way back is there to be seen, not read, and so is
+			// what was dropped (spec/DECISIONS.md items 525 and 527).
 		case l.Kind != gnovmtools.LineStep, l.Depth == 1:
 			out = append(out, l)
 		case l.Depth == 0:
 			// The task's own line of a tree is left out: the lines under
-			// it are the list. A line with none under it is a todo.
-			if i+1 == len(list) || list[i+1].Depth == 0 {
+			// it are the list. A line with none under it, but for dropped
+			// ones, is a todo.
+			next := i + 1
+			for next < len(list) && list[next].State == gnovmtools.LineDropped {
+				next++
+			}
+			if next == len(list) || list[next].Depth == 0 {
 				out = append(out, l)
 			}
 		case under && i > hand && l.Depth == list[hand].Depth+1 && l.State != gnovmtools.LineDone:

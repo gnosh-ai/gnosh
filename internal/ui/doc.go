@@ -196,10 +196,12 @@
 // the frame's tasks). It stands above the prompt box, under the row that
 // says what gnosh is doing, a row a task, as Claude Code shows its list:
 // "[x]" for one that is done, "[>]" for one in hand, in the words it has
-// while it is being done, "[ ]" for one still to do. A task under another
-// stands two columns to the right of it, so the frames the session is in
-// read down the list as a stack, the innermost the one being worked. It takes eight
-// rows at most until Ctrl+T unfolds it, and what is done gives its rows up first: a longer list
+// while it is being done, "[ ]" for one still to do, "[-]" for one dropped,
+// which counts as no work, done or left (spec/DECISIONS.md item 527). A
+// task under another stands two columns to the right of it, so the frames
+// the session is in read down the list as a stack, the innermost the one
+// being worked. It takes eight rows at most until Ctrl+T unfolds it, and
+// what is done or dropped gives its rows up first: a longer list
 // shows what is not done, from the one in hand on when that is too long
 // as well, with the tasks that one stands under kept above it, and the way
 // back kept too (app.Task.Back: the task the session goes back to once it

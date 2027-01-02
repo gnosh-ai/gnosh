@@ -15033,7 +15033,12 @@ or kept with the reason said (27).
       counts alone print nothing; a todo above that is on no stack is
       listed by its line, the why. Runs of closed todos fold as Show's
       outline does; past about 1500 bytes the levels nearest the todo are
-      kept whole.
+      kept whole. Jae, of its first output: "there's no key, what does X
+      vs - mean, and `cause` and `env` are floating outside [.] items it's
+      not intuitive". So every line has a mark, the session's todo and each
+      open one above it `[>]`, as the screen marks the todos in hand, and a
+      key opens the block, naming only the marks it uses: "(key: [x] done,
+      [-] dropped, [>] your todo or one above it, [ ] open)".
     - *A push gives it*, after "thoughts on it": from the first todo above
       it that was not on the stack when the push began (from the top for
       Next from the root; a `/goal` counts as on it), under "its plan so
@@ -15083,8 +15088,7 @@ or kept with the reason said (27).
     3 of 3; with the plan after a line that pointed at mem.Show, 2 of 3
     still did; with the line pointing at nothing, none did. So the
     thoughts' words are in the lines, and the line points at no mem.Show
-    where the plan follows it. Not done: the on-screen list leaves dropped
-    todos out (asked of him apart); a partial summary (the rewind menu's)
+    where the plan follows it. Not done: a partial summary (the rewind menu's)
     gives its levels at the next cut; an unbound session's slid root rounds
     give nothing; a level not owed that stands between two owed ones may
     use room before the lowest owed one, and a level cut to its own line
@@ -15127,3 +15131,39 @@ or kept with the reason said (27).
     marked as one, a read made for a call stored late, the rule's branches
     untested, and docs that said other than the code; all are mended, and
     the untested branches that remain are named above.
+
+527. **A dropped todo shows as dropped on the task list.** Jae, 1 January
+    2027, asked whether the list should show dropped todos as dropped
+    rather than leave them out (item 526): "dropped is its own status, so
+    it should show as dropped, but if a branch is dropped i guess we only
+    need to show the user the topmost dropped node unless expanded." The
+    list left dropped and forgotten todos out, and showed done ones `[x]`.
+    Now a dropped todo is a line of its own, `[-]`, drawn quiet as a done
+    one is, wherever the list draws a todo: a direct todo of a level on
+    the way down, a task itself (after a drop at the root, the task in hand
+    is the one dropped), a tree of the way back, where only what was in
+    progress reads as open. A dropped task is closed and no work: the
+    status line's "tasks D/N", the count row of a folded list and plain
+    mode's "D of N done" leave it out of N, as mem's own "n/m done" does,
+    and the count row names what it leaves out as done and dropped ("and 1
+    task done, 9 dropped"). The fold gives up a dropped row as it gives up
+    a done one; the mem reminder and the label request still read no
+    dropped line, as before. Forgotten todos stay out. A dropped branch is
+    its top todo: the list never draws what is under a closed todo, done
+    ones included, so it is one line folded or unfolded; his "unless
+    expanded", whether Ctrl+T should open closed branches, waits on his
+    answer, and is not built. With no task left but dropped ones, the
+    status line gives no count, and plain mode's head none. A kept list
+    with a dropped line reads in an older gnosh as no list, which then
+    reads the list from mem again, as with item 525's "way" kind. Tests:
+    mem's list with dropped todos and a dropped task, a tree of the way
+    back keeping a dropped line dropped, the list through a session, the
+    reminder keeping a task whose todos were all dropped, the screen's
+    mark and counts and no count when all is dropped, plain mode's mark.
+    Two independent reviews by other Claudes before it was built found a
+    dropped task that would still read open, a tree of the way back
+    turning dropped lines open, the reminder reading them as pending, and
+    counts and the fold that took a dropped line for open work; all are in
+    what was built. Reviewed again once built, they found a golden written
+    before the key's last wording, a date, a count of no tasks, and a task
+    whose todos were all dropped going unread; all are mended.

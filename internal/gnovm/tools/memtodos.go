@@ -87,9 +87,14 @@ const (
 	LineWorking
 	// LineDone is a todo closed as done.
 	LineDone
+	// LineDropped is a todo closed as dropped (spec/DECISIONS.md item 527):
+	// a dropped branch shows as its top todo, for nothing under a closed
+	// todo is drawn.
+	LineDropped
 )
 
-// String names the state in a word: "open", "working" or "done".
+// String names the state in a word: "open", "working", "done" or
+// "dropped".
 func (s LineState) String() string {
 	switch s {
 	case LineOpen:
@@ -98,9 +103,14 @@ func (s LineState) String() string {
 		return "working"
 	case LineDone:
 		return "done"
+	case LineDropped:
+		return "dropped"
 	}
 	return "LineState(" + strconv.Itoa(int(s)) + ")"
 }
+
+// Closed reports whether the state is a todo's close: done or dropped.
+func (s LineState) Closed() bool { return s == LineDone || s == LineDropped }
 
 // TodoSetter is what SessionTodos writes a session's task list with. A
 // list that cannot be written is the setter's to tell the person of.
@@ -169,7 +179,7 @@ func MemLines(list gnovm.MemList, sessionID string) []TaskLine {
 		if r.Goal != nil {
 			from, found := len(lines), false
 			for _, l := range treeLines(*r.Goal, r.Name, r.Path, sessionID) {
-				if l.State != LineDone {
+				if l.State == LineWorking {
 					l.State = LineOpen
 				}
 				l.Kind = LineWay
@@ -195,7 +205,7 @@ func MemLines(list gnovm.MemList, sessionID string) []TaskLine {
 				// under it, the todo the session stands in too, and is
 				// never the one.)
 				at = slices.IndexFunc(in, func(l TaskLine) bool {
-					return l.Kind == LineStep && l.State != LineDone && holdsTodo(l.Name, r.Name) && !holdsTodo(l.Name, list.In)
+					return l.Kind == LineStep && !l.State.Closed() && holdsTodo(l.Name, r.Name) && !holdsTodo(l.Name, list.In)
 				})
 			} else {
 				// In a tree of the way back, the line of that todo, else the
@@ -208,7 +218,7 @@ func MemLines(list gnovm.MemList, sessionID string) []TaskLine {
 						at = i
 						break
 					}
-					if l.Depth > 0 && l.State != LineDone && holdsTodo(l.Name, r.Name) && (at < 0 || l.Depth > in[at].Depth) {
+					if l.Depth > 0 && !l.State.Closed() && holdsTodo(l.Name, r.Name) && (at < 0 || l.Depth > in[at].Depth) {
 						at = i
 					}
 				}
@@ -258,6 +268,8 @@ func treeLines(g gnovm.MemGoal, in string, path []gnovm.MemLevel, sessionID stri
 			switch {
 			case s.Status == "done":
 				state = LineDone
+			case s.Status == "dropped":
+				state = LineDropped
 			case s.Status != "":
 				continue
 			case on || s.Doing == sessionID:
@@ -272,8 +284,11 @@ func treeLines(g gnovm.MemGoal, in string, path []gnovm.MemLevel, sessionID stri
 		return out
 	}
 	task := TaskLine{Name: g.Name, Title: LineTitle(g.Name, g.Title), State: LineOpen}
-	if g.Status == "done" {
+	switch g.Status {
+	case "done":
 		task.State = LineDone
+	case "dropped":
+		task.State = LineDropped
 	}
 	task.AtWork = task.Title
 	tree := []TaskLine{task}
@@ -301,14 +316,17 @@ func treeLines(g gnovm.MemGoal, in string, path []gnovm.MemLevel, sessionID stri
 
 // MemTodos is goal g as a session's todos: its steps, the one this session
 // started, or else the one its next is in, in progress; the other open ones
-// pending; the done ones completed. Steps dropped or forgotten are left
-// out. A goal with no steps is one todo. A todo with no title reads by its
+// pending; the done ones completed, the dropped ones dropped. Steps forgotten
+// are left out. A goal with no steps is one todo. A todo with no title reads by its
 // name (LineTitle).
 func MemTodos(g gnovm.MemGoal, sessionID string) []TaskLine {
 	if len(g.Steps) == 0 {
 		state := LineWorking
-		if g.Status == "done" {
+		switch g.Status {
+		case "done":
 			state = LineDone
+		case "dropped":
+			state = LineDropped
 		}
 		title := LineTitle(g.Name, g.Title)
 		return []TaskLine{{Name: g.Name, Title: title, AtWork: title, State: state}}
@@ -323,6 +341,8 @@ func MemTodos(g gnovm.MemGoal, sessionID string) []TaskLine {
 		switch {
 		case s.Status == "done":
 			state = LineDone
+		case s.Status == "dropped":
+			state = LineDropped
 		case s.Status != "":
 			continue
 		case started && s.Doing == sessionID,

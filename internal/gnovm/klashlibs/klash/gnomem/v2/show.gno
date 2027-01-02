@@ -296,7 +296,7 @@ func (m *Mem) planSoFar(from, to string, own bool) string {
 		if bare {
 			pad = ""
 		}
-		heads[d] = pad + ref(m.short(id), it.Title)
+		heads[d] = pad + planMark(id, it, here) + " " + ref(m.short(id), it.Title)
 		if id != to && !onStack(stack, id) {
 			// A todo above it that is on no stack: its line is the why,
 			// which nothing else in the context gives.
@@ -323,7 +323,7 @@ func (m *Mem) planSoFar(from, to string, own bool) string {
 				run, runIts = run[k:], runIts[k:]
 			}
 			for i, step := range run {
-				*lines = append(*lines, pad+"  "+m.planLine(step, runIts[i]))
+				*lines = append(*lines, pad+"  "+m.planLine(step, runIts[i], here))
 			}
 			run, runIts = nil, nil
 		}
@@ -339,7 +339,7 @@ func (m *Mem) planSoFar(from, to string, own bool) string {
 				runIts = append(runIts, s)
 			case m.begun(step, s):
 				fold()
-				line := pad + "  " + m.planLine(step, s)
+				line := pad + "  " + m.planLine(step, s, here)
 				if step == here {
 					line += "  ← you are here"
 				}
@@ -388,8 +388,10 @@ func (m *Mem) planSoFar(from, to string, own bool) string {
 		}
 		return total
 	}
+	// Room is kept for the key, which opens the block.
+	room := maxPlan - len(planKey(nil)) - 1
 	cut, ls := 0, lines(0)
-	for size(ls) > maxPlan && cut < n-1 {
+	for size(ls) > room && cut < n-1 {
 		cut++
 		ls = lines(cut)
 	}
@@ -397,13 +399,33 @@ func (m *Mem) planSoFar(from, to string, own bool) string {
 	if bare {
 		keep = 0
 	}
-	for size(ls) > maxPlan && len(ls) > keep {
+	for size(ls) > room && len(ls) > keep {
 		ls = ls[:len(ls)-1]
 	}
 	if cut > 0 || len(ls) < whole {
 		ls = append(ls, "  … mem.Show(\""+m.short(chain[0])+"\") has the rest")
 	}
-	return strings.Join(ls, "\n")
+	return strings.Join(append([]string{planKey(ls)}, ls...), "\n")
+}
+
+// planMarks are the marks PlanSoFar's lines begin with, and what each
+// means, in the order its key names them.
+var planMarks = [][2]string{{"[x]", "done"}, {"[-]", "dropped"}, {"[>]", "your todo or one above it"}, {"[ ]", "open"}, {"[?]", "asked of the user"}}
+
+// planKey is the line that opens PlanSoFar's lines: what the marks they
+// use mean, and only those; with ls nil, every mark, the most it can be.
+func planKey(ls []string) string {
+	var parts []string
+	for _, mk := range planMarks {
+		used := ls == nil
+		for _, l := range ls {
+			used = used || strings.HasPrefix(strings.TrimLeft(l, " "), mk[0]+" ")
+		}
+		if used {
+			parts = append(parts, mk[0]+" "+mk[1])
+		}
+	}
+	return "  (key: " + strings.Join(parts, ", ") + ")"
 }
 
 // begun reports whether open todo step was taken up: someone is in it or
@@ -424,8 +446,8 @@ func (m *Mem) begun(step string, s *Todo) bool {
 
 // planLine is PlanSoFar's line for a todo closed or begun off the way down:
 // what came of it, and in parentheses who did it when another session did,
-// where it stands when it is open, and its thoughts by name.
-func (m *Mem) planLine(step string, s *Todo) string {
+// where it stands when it is open, and its thoughts' words, cut short.
+func (m *Mem) planLine(step string, s *Todo, here string) string {
 	var parts []string
 	switch {
 	case s.Status == "":
@@ -433,7 +455,7 @@ func (m *Mem) planLine(step string, s *Todo) string {
 		if len(s.Steps) > 0 {
 			parts = append(parts, progress(s))
 		}
-		if s.Did != "" && m.doer(step, s) == "" {
+		if s.Did != "" && m.doer(step, s) == "" && !leftNoted(s.Notes) {
 			parts = append(parts, "left open")
 		}
 	case s.Status == "done" && s.Did != "" && s.Did != caller():
@@ -450,7 +472,32 @@ func (m *Mem) planLine(step string, s *Todo) string {
 	if len(parts) > 0 {
 		aside = " (" + strings.Join(parts, " · ") + ")"
 	}
-	return mark(s) + " " + ref(m.short(step), s.Title) + arrow(s.Result) + aside
+	return planMark(step, s, here) + " " + ref(m.short(step), s.Title) + arrow(s.Result) + aside
+}
+
+// planMark is the mark of todo id's line in PlanSoFar: "[>]" for the todo
+// the session is in, here, and each open one above it, as the screen marks
+// the one in hand and the todos it stands under; otherwise as Show marks
+// it.
+func planMark(id string, it *Todo, here string) string {
+	if it.Status == "" && here != "" && (id == here || strings.HasPrefix(here, id+"/")) {
+		return "[>]"
+	}
+	return mark(it)
+}
+
+// leftNoted reports whether the thoughts a line of the plan shows hold the
+// one a leave kept, which says the todo was left open.
+func leftNoted(notes []note) bool {
+	for i, n := range notes {
+		if i == maxLineThoughts {
+			break
+		}
+		if strings.HasPrefix(n.Text, "left open") {
+			return true
+		}
+	}
+	return false
 }
 
 // foldedRun is the line that stands for a run of closed items, named by

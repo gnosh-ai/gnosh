@@ -427,9 +427,10 @@ func goldenFiles() []goldenFile {
 			texts: []string{textPlanSoFar},
 			cases: func(s *Set) []goldenCase {
 				return []goldenCase{
-					{"the plan given back", s.PlanSoFar("  `fix-flaky` \"fix the flaky test\"; its thoughts: `race`: it flakes only under -race\n" +
+					{"the plan given back", s.PlanSoFar("  (key: [x] done, [>] your todo or one above it)\n" +
+						"  [>] `fix-flaky` \"fix the flaky test\"; its thoughts: `race`: it flakes only under -race\n" +
 						"    [x] `repro` \"reproduce it\" → fails 1 in 20 with -race (thought `seed-42`: seed 42 fails every time)\n" +
-						"    `find-cause` \"find why TestFlaky fails\"  ← you are here\n" +
+						"    [>] `find-cause` \"find why TestFlaky fails\"  ← you are here\n" +
 						"      [x] `check-timers` \"check the timers\" → the timers are fine (done by session b)\n" +
 						"      2 todos not begun")},
 				}

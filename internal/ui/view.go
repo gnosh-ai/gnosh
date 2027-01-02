@@ -521,6 +521,8 @@ func (s *session) taskLines(width, fold, open int) (rows []string, unfold bool) 
 		switch t.Status {
 		case app.TaskCompleted:
 			row = th.Quiet.Render(th.TaskDone + " " + oneLine(t.Content))
+		case app.TaskDropped:
+			row = th.Quiet.Render(th.TaskDropped + " " + oneLine(t.Content))
 		case app.TaskInProgress:
 			row = th.Busy.Render(th.TaskNow) + " " + oneLine(firstNonEmpty(t.ActiveForm, t.Content))
 		default:
@@ -529,17 +531,31 @@ func (s *session) taskLines(width, fold, open int) (rows []string, unfold bool) 
 		rows = append(rows, fit(s.m, "  "+strings.Repeat("  ", min(max(t.Depth, 0), maxTaskDepth))+row, width))
 	}
 	if rest := n - len(listed); rest > 0 {
-		// What is not listed is counted: as done, when all of it is.
-		done, _ := s.taskCount()
-		doneListed := 0
-		for _, i := range listed {
-			if s.tasks[i].Status == app.TaskCompleted {
-				doneListed++
+		// What is not listed is counted: as done, or dropped, when all of
+		// it is.
+		done, total, _ := s.taskCount()
+		restDone, restDropped := 0, 0
+		for i, t := range s.tasks {
+			if slices.Contains(listed, i) {
+				continue
+			}
+			switch t.Status {
+			case app.TaskCompleted:
+				restDone++
+			case app.TaskDropped:
+				restDropped++
 			}
 		}
-		words := fmt.Sprintf("and %s (%d of %d done)", count(rest, "more task", "more tasks"), done, n)
-		if rest == done-doneListed {
-			words = count(rest, "task done", "tasks done")
+		words := fmt.Sprintf("and %s (%d of %d done)", count(rest, "more task", "more tasks"), done, total)
+		if rest == restDone+restDropped {
+			switch {
+			case restDropped == 0:
+				words = count(rest, "task done", "tasks done")
+			case restDone == 0:
+				words = count(rest, "task dropped", "tasks dropped")
+			default:
+				words = count(restDone, "task done", "tasks done") + ", " + fmt.Sprint(restDropped) + " dropped"
+			}
 			if len(listed) > 0 {
 				words = "and " + words
 			}
@@ -591,7 +607,7 @@ func (s *session) listedTasks(most int, all bool) []int {
 		return listed
 	}
 	for i, t := range s.tasks {
-		if t.Status != app.TaskCompleted {
+		if !closed(t) {
 			listed = append(listed, i)
 		}
 	}
@@ -603,7 +619,7 @@ func (s *session) listedTasks(most int, all bool) []int {
 		// after the way back's first two (room is what the one in hand
 		// leaves).
 		above := s.tasksAbove(hand)
-		above = slices.DeleteFunc(above, func(i int) bool { return s.tasks[i].Status == app.TaskCompleted })
+		above = slices.DeleteFunc(above, func(i int) bool { return closed(s.tasks[i]) })
 		way := s.wayTasks(hand, above)
 		room := max(keep-1, 0)
 		w := min(len(way), 2, room)
@@ -624,7 +640,7 @@ func (s *session) listedTasks(most int, all bool) []int {
 		// was just done. The turns of a loop come after every other.
 		done := make([]int, 0, n-len(listed))
 		for i, t := range s.tasks {
-			if t.Status == app.TaskCompleted {
+			if closed(t) {
 				done = append(done, i)
 			}
 		}
@@ -686,12 +702,12 @@ const maxTaskDepth = 8
 // wayTasks is the places of the way back's tasks that a folded list keeps:
 // the task the session goes back to next (app.Task.Back), then the first
 // task of its tree, then the tasks between them, the nearest first; none
-// that is done, the task in hand, or among skip. None when no task is the
+// that is closed, the task in hand, or among skip. None when no task is the
 // way back.
 func (s *session) wayTasks(hand int, skip []int) []int {
 	back := slices.IndexFunc(s.tasks, func(t app.Task) bool { return t.Back })
 	keep := func(i int) bool {
-		return i != hand && s.tasks[i].Status != app.TaskCompleted && !slices.Contains(skip, i)
+		return i != hand && !closed(s.tasks[i]) && !slices.Contains(skip, i)
 	}
 	if back < 0 || !keep(back) {
 		return nil
@@ -743,19 +759,23 @@ func (s *session) taskInHand() int {
 		}
 	}
 	for i, t := range s.tasks {
-		if t.Status != app.TaskCompleted {
+		if !closed(t) {
 			return i
 		}
 	}
 	return len(s.tasks) - 1
 }
 
-// taskCount is how many of the tasks are done, and what the one in hand
-// says while it is being done: the one the session is in, or else the
-// first being done.
-func (s *session) taskCount() (done int, doing string) {
+// taskCount is how many of the tasks are done, of how many not dropped (a
+// dropped task is no work, done or left: spec/DECISIONS.md item 527), and
+// what the one in hand says while it is being done: the one the session is
+// in, or else the first being done.
+func (s *session) taskCount() (done, total int, doing string) {
 	marked := false
 	for _, t := range s.tasks {
+		if t.Status != app.TaskDropped {
+			total++
+		}
 		switch t.Status {
 		case app.TaskCompleted:
 			done++
@@ -766,7 +786,12 @@ func (s *session) taskCount() (done int, doing string) {
 			}
 		}
 	}
-	return done, doing
+	return done, total, doing
+}
+
+// closed reports whether task t is closed: completed, or dropped.
+func closed(t app.Task) bool {
+	return t.Status == app.TaskCompleted || t.Status == app.TaskDropped
 }
 
 // hintLines is the short notice under the status line: one a key press
@@ -1220,11 +1245,10 @@ func (s *session) statusLine(width int) string {
 		}
 		segs = append(segs, segment{where, th.Status, 60})
 	}
-	if n := len(s.tasks); n > 0 {
-		// How far the task list has come; and the task in hand, when
-		// the list itself is out of sight.
-		done, doing := s.taskCount()
-		words, keep := fmt.Sprintf("tasks %d/%d", done, n), 55
+	if done, total, doing := s.taskCount(); total > 0 {
+		// How far the task list has come, of what is not dropped; and the
+		// task in hand, when the list itself is out of sight.
+		words, keep := fmt.Sprintf("tasks %d/%d", done, total), 55
 		if s.hideTasks && doing != "" {
 			words += ": " + s.m.Truncate(doing, 32, "...")
 			keep = 72

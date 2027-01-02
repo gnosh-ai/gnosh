@@ -113,7 +113,7 @@ func decodeTasks(value string) (list []gnovmtools.TaskLine, ok bool) {
 
 // lineState reads a line's state from the word the state gives itself.
 func lineState(word string) (gnovmtools.LineState, bool) {
-	for _, s := range []gnovmtools.LineState{gnovmtools.LineOpen, gnovmtools.LineWorking, gnovmtools.LineDone} {
+	for _, s := range []gnovmtools.LineState{gnovmtools.LineOpen, gnovmtools.LineWorking, gnovmtools.LineDone, gnovmtools.LineDropped} {
 		if s.String() == word {
 			return s, true
 		}
@@ -128,6 +128,8 @@ func taskStatus(s gnovmtools.LineState) string {
 		return app.TaskInProgress
 	case gnovmtools.LineDone:
 		return app.TaskCompleted
+	case gnovmtools.LineDropped:
+		return app.TaskDropped
 	}
 	return app.TaskPending
 }

@@ -675,17 +675,20 @@ todos closed, with what came of them, or begun, those not begun counted;
 with no such todo above it, what was closed or begun under it before, which
 a pop or a leave of an earlier visit took from the context, or another
 session did. Counts alone print nothing; a todo above it that is on no
-stack is listed by its line, the why. Another session's work says who did
-it, and a thought beside a line gives its words, cut short:
+stack is listed by its line, the why. Every line has a mark, the todos on
+the way down `[>]`, and a key opens the block, naming the marks it uses.
+Another session's work says who did it, and a thought beside a line gives
+its words, cut short:
 
 ```
 its plan so far:
-  `fix-flaky` "fix the flaky test"; its thoughts: `race`: it flakes only under -race
+  (key: [x] done, [-] dropped, [>] your todo or one above it, [ ] open)
+  [>] `fix-flaky` "fix the flaky test"; its thoughts: `race`: it flakes only under -race
     [x] `repro` "reproduce it" → fails 1 in 20 with -race (done by session s1 · thought `seed-42`: seed 42 fails every time)
-    `find-cause` "find why TestFlaky fails"
+    [>] `find-cause` "find why TestFlaky fails"
       [-] `bisect` "bisect it" → no good commit
-      [ ] `locks` "check the locks" (1/2 done · left open · thought `not-now`: left open: not now)
-      `env` "check the env"  ← you are here
+      [ ] `locks` "check the locks" (1/2 done · thought `not-now`: left open: not now)
+      [>] `env` "check the env"  ← you are here
     1 todo not begun
 ```
 
@@ -1685,19 +1688,21 @@ the call), and the harness shows it. Its lines, in order:
    in; at the root, the last one the call changed.
    - a todo with todos under it: its own line, at depth 0, in progress
      while a line under it is or the session stands in it, completed when
-     it is done; then one line per direct todo that is not dropped or
-     forgotten, at depth 1: done ones completed; the one this session
-     holds (or, if it holds none, the one `next` is in) in progress; the
-     rest pending;
-   - a todo with none: itself, in progress, or completed when done.
+     it is done, dropped when it is; then one line per direct todo that
+     is not forgotten, at depth 1: done ones completed; dropped ones
+     dropped (DECISIONS 527); the one this session holds (or, if it holds
+     none, the one `next` is in) in progress; the rest pending;
+   - a todo with none: itself, in progress, or completed when done, or
+     dropped.
 2. **The way down**: under the line of each todo between the task and the
    todo the session stands in, and under that one's, one line per direct
-   todo of it that is not dropped or forgotten, one deeper than its own
+   todo of it that is not forgotten, one deeper than its own
    (`MemList.Path`, which names each todo on the way with its direct
    todos). A todo the session stands in or under, or holds, is in
    progress. So every frame of the session's stack has a line, each under
    the one it was entered from, and the innermost is the line in hand; the
-   todos of a todo the session is not in are not listed. The front end
+   todos of a todo the session is not in are not listed, so a dropped
+   branch is its top todo, as a done one is. The front end
    draws a line two columns to the right for each step of depth.
 3. **The way back**: for each todo on the session's stack that it entered
    from outside it (`Resume`), nearest first, the todo it goes on with

@@ -712,6 +712,8 @@ func taskLine(tasks []app.Task) string {
 		switch t.Status {
 		case app.TaskCompleted:
 			parts = append(parts, in+"[x] "+t.Content)
+		case app.TaskDropped:
+			parts = append(parts, in+"[-] "+t.Content)
 		case app.TaskInProgress:
 			text := t.ActiveForm
 			if text == "" {

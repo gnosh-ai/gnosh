@@ -36,7 +36,7 @@ func TestThePlanComesBackWhereTheModelLacksIt(t *testing.T) {
 	}
 	w.Model.SetWindow(windowWithRoom(startTokens(t, "review the files")))
 	w.run("-y", "-p", "review the files").wantCode(t, 0)
-	plan := "your plan so far:\n  `review-files` \"review the files\"\n    [x] `check-names` \"check the names\" → the names are fine (thought `names`: every name is lower case)\n    `read-files` \"read the files\"  ← you are here"
+	plan := "your plan so far:\n  (key: [x] done, [>] your todo or one above it)\n  [>] `review-files` \"review the files\"\n    [x] `check-names` \"check the names\" → the names are fine (thought `names`: every name is lower case)\n    [>] `read-files` \"read the files\"  ← you are here"
 	reqs := w.script.requests()
 	given := -1
 	for i, req := range reqs {
@@ -65,7 +65,7 @@ func TestThePlanComesBackWhereTheModelLacksIt(t *testing.T) {
 	w.run("-y", "-c", "-p", "go on").wantCode(t, 0)
 	reqs = w.script.requests()
 	last = texts(reqs[len(reqs)-1])
-	has(t, "the answer of the pop back into the todo", last, "your plan so far:\n  `review-files` \"review the files\"  ← you are here\n    [x] `check-names` \"check the names\" → the names are fine (thought `names`: every name is lower case)\n    [x] `read-files` \"read the files\" → read all four")
+	has(t, "the answer of the pop back into the todo", last, "your plan so far:\n  (key: [x] done, [>] your todo or one above it)\n  [>] `review-files` \"review the files\"  ← you are here\n    [x] `check-names` \"check the names\" → the names are fine (thought `names`: every name is lower case)\n    [x] `read-files` \"read the files\" → read all four")
 	if n := strings.Count(last, "your plan so far:"); n != 1 {
 		t.Errorf("after the pop the plan is in the view %d times, want once:\n%s", n, last)
 	}
@@ -179,7 +179,7 @@ func TestTheWayBackLandsWithThePlan(t *testing.T) {
 	w.script.done()
 	reqs := w.script.requests()
 	has(t, "the answer of the way back", wholeTexts(reqs[len(reqs)-1]),
-		"your plan so far:\n  `review-files` \"review the files\"\n    [x] `check-names` \"check the names\" → the names are fine (thought `names`: every name is lower case)\n    [ ] `read-files` \"read the files\" (held by this session", "  ← you are here\n")
+		"your plan so far:\n  (key: [x] done, [>] your todo or one above it)\n  [>] `review-files` \"review the files\"\n    [x] `check-names` \"check the names\" → the names are fine (thought `names`: every name is lower case)\n    [>] `read-files` \"read the files\" (held by this session", "  ← you are here\n")
 }
 
 // A session /goal binds stands in its goal: a slide of the root rounds

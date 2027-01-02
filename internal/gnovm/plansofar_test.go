@@ -45,25 +45,26 @@ func TestAPushGivesItsPlanSoFar(t *testing.T) {
 
 	got := s.said("s2", `mem.Frame("flaky/cause/env").Push()`)
 	plan := "its plan so far:\n" +
-		"  `flaky` \"flaky\"; its thoughts: `race`: flakes only under -race\n" +
+		"  (key: [x] done, [-] dropped, [>] your todo or one above it, [ ] open)\n" +
+		"  [>] `flaky` \"flaky\"; its thoughts: `race`: flakes only under -race\n" +
 		"    [x] `repro` \"repro\" → fails 1 in 20 (done by session s1)\n" +
-		"    `cause` \"cause\"\n" +
+		"    [>] `cause` \"cause\"\n" +
 		"      [x] `timers` \"timers\" → timers fine (done by session s1)\n" +
 		"      [-] `bisect` \"bisect\" → no good commit\n" +
-		"      [ ] `locks` \"locks\" (1/2 done · left open"
+		"      [ ] `locks` \"locks\" (1/2 done · thought `"
 	require.Contains(t, got, plan, "another session taking up a todo deep in the tree")
-	require.Contains(t, got, "      `env` \"env\"  ← you are here\n    1 todo not begun\n")
+	require.Contains(t, got, "      [>] `env` \"env\"  ← you are here\n    1 todo not begun\n")
 	require.NotContains(t, got, "its todo `", "what others did is in the plan, not beside it")
 
 	// The todo left open, entered again from its parent: what was closed
 	// under it, which the leave cut from the context, comes back.
 	got = s.said("s1", `mem.Frame("flaky/cause/locks").Push()`)
-	require.Contains(t, got, "its todos so far:\n  [x] `mu` \"mu\" → mu is fine\n  1 todo not begun\n")
+	require.Contains(t, got, "its todos so far:\n  (key: [x] done)\n  [x] `mu` \"mu\" → mu is fine\n  1 todo not begun\n")
 	s.said("s1", `mem.Leave()`)
 
 	// For gnosh, a level with its own thoughts and where the session is.
 	got = s.said("s1", `print(mem.PlanSoFar("flaky", "flaky"))`)
-	require.Contains(t, got, "  `flaky` \"flaky\"; its thoughts: `race`: flakes only under -race\n")
+	require.Contains(t, got, "  [>] `flaky` \"flaky\"; its thoughts: `race`: flakes only under -race\n")
 	require.Contains(t, got, "    [x] `repro` \"repro\" → fails 1 in 20\n", "this session's own work says no one")
 	require.Empty(t, strings.TrimSpace(strings.SplitN(s.said("s1", `print(mem.PlanSoFar("flaky/cause", "flaky"))`), "\n", 2)[1]),
 		"a from that is not above to gives nothing")
@@ -80,7 +81,7 @@ func TestAPushGivesTheTodosAboveItOnAFreshPlan(t *testing.T) {
 	s.said("s1", `mem.Frame("fresh/part/other").Todo("gone")`)
 	s.said("s1", `mem.Forget("fresh/part/other/gone")`)
 	got := s.said("s2", `mem.Frame("fresh/part/leaf").Push()`)
-	require.Contains(t, got, "its plan so far:\n  `fresh` \"fresh\"\n    `part` \"part\"\n      `leaf` \"leaf\"  ← you are here\n      1 todo not begun\n")
+	require.Contains(t, got, "its plan so far:\n  (key: [>] your todo or one above it)\n  [>] `fresh` \"fresh\"\n    [>] `part` \"part\"\n      [>] `leaf` \"leaf\"  ← you are here\n      1 todo not begun\n")
 }
 
 // Next from the root enters the todos above the next one on the way, and
@@ -94,7 +95,7 @@ func TestNextFromTheRootGivesThePlanFromTheTop(t *testing.T) {
 	s.said("s1", `mem.Leave()`)
 	got := s.said("s2", `mem.Next()`)
 	require.Contains(t, got, "in `tidy` \"tidy\", the todo above the next one\n")
-	require.Contains(t, got, "its plan so far:\n  `tidy` \"tidy\"\n    [x] `sweep` \"sweep\" → swept (done by session s1)\n    `mop` \"mop\"  ← you are here\n")
+	require.Contains(t, got, "its plan so far:\n  (key: [x] done, [>] your todo or one above it)\n  [>] `tidy` \"tidy\"\n    [x] `sweep` \"sweep\" → swept (done by session s1)\n    [>] `mop` \"mop\"  ← you are here\n")
 	require.Equal(t, 1, strings.Count(got, "so far:"))
 
 	g := newFramesStory(t)
@@ -120,7 +121,7 @@ func TestThePlanFoldsAndKeepsToItsRoom(t *testing.T) {
 	}
 	s.said("s1", `mem.Leave()`)
 	got := s.said("s2", `mem.Frame("big/h").Push()`)
-	require.Contains(t, got, "    [x] `a` … `e`: 5 done\n    [x] `f` \"f\" → ok (done by session s1)\n    [x] `g` \"g\" → ok (done by session s1)\n    `h` \"h\"  ← you are here\n")
+	require.Contains(t, got, "    [x] `a` … `e`: 5 done\n    [x] `f` \"f\" → ok (done by session s1)\n    [x] `g` \"g\" → ok (done by session s1)\n    [>] `h` \"h\"  ← you are here\n")
 
 	w := newFramesStory(t)
 	w.said("s1", `mem.Todo("wide", "deep").Push()`)
@@ -135,6 +136,6 @@ func TestThePlanFoldsAndKeepsToItsRoom(t *testing.T) {
 	w.said("s1", `mem.Leave()`)
 	w.said("s1", `mem.Leave()`)
 	got = w.said("s2", `mem.Frame("wide/deep").Push()`)
-	require.Contains(t, got, "its plan so far:\n  `wide` \"wide\"\n    `deep` \"deep\"  ← you are here\n      [x] `inner` \"inner\" → inner done (done by session s1)\n  … mem.Show(\"wide\") has the rest\n",
+	require.Contains(t, got, "its plan so far:\n  (key: [x] done, [>] your todo or one above it)\n  [>] `wide` \"wide\"\n    [>] `deep` \"deep\"  ← you are here\n      [x] `inner` \"inner\" → inner done (done by session s1)\n  … mem.Show(\"wide\") has the rest\n",
 		"the todo's own level whole, the one above cut to its own line")
 }

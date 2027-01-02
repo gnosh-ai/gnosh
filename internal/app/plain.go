@@ -1097,22 +1097,30 @@ func (f *plain) printTasks(tasks []Task) {
 		f.say("tasks: none left on the list")
 		return
 	}
-	done := 0
+	// A dropped task is no work, done or left (spec/DECISIONS.md item 527).
+	done, total := 0, 0
 	for _, t := range tasks {
+		if t.Status != TaskDropped {
+			total++
+		}
 		if t.Status == TaskCompleted {
 			done++
 		}
 	}
-	f.say("tasks (%d of %d done):", done, len(tasks))
+	if total > 0 {
+		f.say("tasks (%d of %d done):", done, total)
+	} else {
+		f.say("tasks:")
+	}
 	for _, line := range taskLines(tasks) {
 		f.say("  %s", visible(line))
 	}
 }
 
 // taskLines writes a task list as lines: a box for each task, ticked when
-// it is done and pointed at when it is in hand, which is written the way
-// it reads while it is being done. A task under another stands two columns
-// to the right of it (Task.Depth).
+// it is done, crossed when it is dropped, and pointed at when it is in
+// hand, which is written the way it reads while it is being done. A task
+// under another stands two columns to the right of it (Task.Depth).
 func taskLines(tasks []Task) []string {
 	out := make([]string, 0, len(tasks))
 	for _, t := range tasks {
@@ -1120,6 +1128,8 @@ func taskLines(tasks []Task) []string {
 		switch t.Status {
 		case TaskCompleted:
 			out = append(out, in+"[x] "+oneLine(t.Content, 200))
+		case TaskDropped:
+			out = append(out, in+"[-] "+oneLine(t.Content, 200))
 		case TaskInProgress:
 			out = append(out, in+"[>] "+oneLine(firstOf(t.ActiveForm, t.Content), 200))
 		default:
